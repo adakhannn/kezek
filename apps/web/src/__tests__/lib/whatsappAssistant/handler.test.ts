@@ -57,6 +57,8 @@ function fakeStore(contact: Contact | null = bound) {
         dropHistory: jest.fn(async () => undefined),
         salonByCode: jest.fn(async (code: string) => (code === SALON.code ? SALON : null)),
         salon: jest.fn(async (bizId: string) => (bizId === BIZ ? SALON : null)),
+        // Null = a database without 20261231140000 (salonChoice.test.ts covers the list).
+        chooseSalons: jest.fn(async () => null),
         reserve: jest.fn(async () => ({ kind: 'allowed', usageId: USAGE })),
         createDraft: jest.fn(async () => ({ id: DRAFT, expires_at: '2026-12-15T06:30:00Z' })),
         claimDraft: jest.fn(),
@@ -148,7 +150,7 @@ describe('salon code and binding', () => {
         }
     });
 
-    test('a salon button id (old v1 drafts of a search) is stale; «другой салон» unbinds and points to the salon page', async () => {
+    test('a malformed list id is stale; a database without the salon choice: «другой салон» unbinds and points to the salon page as before', async () => {
         const store = fakeStore();
         expect((await handleInbound(deps(store).deps, lease({ kind: 'button', message_text: null, button_id: 'wa1:s:abc234' }))).outcome).toBe('stale_button');
         expect(store.salonByCode).not.toHaveBeenCalled();

@@ -13,7 +13,7 @@ import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
  *   code:         a text with a salon code «#k-xxxxxx» (the wa.me link of a salon page): may start a conversation;
  *   conversation: other free text: taken only from a live assistant conversation;
  *   start:        START: taken only from a number that sent STOP (or a live conversation);
- *   button:       a reply button of ours (wa1:…);
+ *   button:       a reply button or a list row of ours (wa1:…);
  *   reply:        a bare confirm/cancel word of the inbox grammar with no booking number («да», «ок», «отмена»,
  *                 «cancel»): taken only from a live assistant conversation, where it answers the assistant (the inbox
  *                 would confirm or cancel a real booking with it); from any other number it stays with the inbox;
@@ -88,7 +88,8 @@ export function parseAssistantInbound(body: unknown, receiver: string): Assistan
                     continue;
                 }
                 if (type === 'interactive') {
-                    const reply = obj(obj(message.interactive)?.button_reply);
+                    const interactive = obj(message.interactive);
+                    const reply = obj(interactive?.button_reply) ?? obj(interactive?.list_reply);
                     const buttonId = str(reply?.id);
                     if (buttonId && BUTTON_ID.test(buttonId)) {
                         out.push({ ...base, kind: 'button', text: null, button_id: buttonId, code: null, route: 'button' });

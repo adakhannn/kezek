@@ -2188,6 +2188,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.salon_name_words(text)": {
+      "arguments": "p_text text",
+      "body": "3f013aa3f6d140dabb31c7d706bd4b7e",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text[]",
+      "strict": false,
+      "volatility": "i"
+    },
     "private.schedule_planned_days(uuid[],date,date,boolean)": {
       "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
       "body": "3615ef5d1dd09888a5b7d8329d6e55cc",
@@ -10935,6 +10955,27 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_choose_salons(text,uuid,uuid,text)": {
+      "arguments": "p_phone_hash text, p_client uuid, p_exclude uuid, p_query text",
+      "body": "3f7a3c8b8f575de24fa00dfc534a52fa",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },

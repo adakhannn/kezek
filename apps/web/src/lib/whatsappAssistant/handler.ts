@@ -5,7 +5,7 @@ import type { NextResponse } from 'next/server';
 
 import { WHATSAPP_ASSISTANT_LIMITS, maskWhatsAppPhone } from './config';
 import { whatsAppAssistantText, type WhatsAppAssistantKey } from './messages';
-import type { Contact, InboundLease, SalonRef, StoredTurn, WhatsAppAssistantStore, WhatsAppPayload } from './store';
+import type { Contact, InboundLease, SalonChoice, SalonRef, StoredTurn, WhatsAppAssistantStore, WhatsAppPayload } from './store';
 import {
     clip, detectLocale, guestNameOf, isCancelText, isStartText, isStopText, isSwitchSalonText, salonCodeOf,
     toWhatsAppText,
@@ -30,6 +30,7 @@ import type { PublicBusinessPageData } from '@/lib/publicBusinessPageData';
 import type { QuickBookGuestInput } from '@/lib/quickBookGuestService';
 import type { QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
 /**
  * One inbound WhatsApp message of «Запись через WhatsApp» → the replies to send (docs/assistant/WHATSAPP_ASSISTANT.md).
@@ -107,6 +108,33 @@ function buttonsPayload(to: string, body: string, buttons: Array<{ id: string; t
     };
 }
 
+/**
+ * The «другой салон» list: the salons the client has booked at, then the others. Within Meta's limits (10 rows in all, titles
+ * of 24 characters, descriptions of 72); a name longer than its title is repeated whole in the description.
+ */
+export function salonListPayload(to: string, body: string, salons: SalonChoice[], locale: ReportsLocale): WhatsAppPayload {
+    const tr = (key: WhatsAppAssistantKey) => whatsAppAssistantText(locale, key);
+    const { maxListRows, maxListTitleChars, maxListDescriptionChars, maxInteractiveBodyChars, maxButtonTitleChars } = WHATSAPP_ASSISTANT_LIMITS;
+    const line = (value: string | null) => (value ?? '').replace(/\s+/g, ' ').trim();
+    const rows = salons.slice(0, maxListRows).map((salon) => {
+        const name = line(salon.name);
+        const description = clip([name.length > maxListTitleChars ? name : '', line(salon.address)].filter(Boolean).join(' • '), maxListDescriptionChars);
+        return { past: salon.past, row: { id: `wa1:s:${salon.biz_id}`, title: clip(name, maxListTitleChars), ...(description ? { description } : {}) } };
+    });
+    const sections = [
+        { title: clip(tr('server.whatsAppAssistant.choose.past'), maxListTitleChars), rows: rows.filter((item) => item.past).map((item) => item.row) },
+        { title: clip(tr('server.whatsAppAssistant.choose.others'), maxListTitleChars), rows: rows.filter((item) => !item.past).map((item) => item.row) },
+    ].filter((section) => section.rows.length > 0);
+    return {
+        messaging_product: 'whatsapp', recipient_type: 'individual', to: to.replace(/^\+/, ''), type: 'interactive',
+        interactive: {
+            type: 'list',
+            body: { text: clip(body, maxInteractiveBodyChars) },
+            action: { button: clip(tr('server.whatsAppAssistant.choose.button'), maxButtonTitleChars), sections },
+        },
+    };
+}
+
 const salonToday = (tz: string, now: number) => {
     try {
         return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
@@ -163,7 +191,10 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     const stored = await deps.store.contact(hash);
     const contact: Contact = stored ?? { phone_hash: hash, biz_id: null, locale: 'ru', opted_out_at: null, last_inbound_at: lease.provider_timestamp };
     const text = lease.kind === 'text' ? (lease.message_text ?? '').trim() : '';
-    const locale: ReportsLocale = (text && detectLocale(text, contact.locale)) || contact.locale;
+    // Choosing another salon: this text was sent while the choice was open. A salon name says nothing about the language.
+    const choosing = !!contact.choosing_until && Date.parse(lease.provider_timestamp) < Date.parse(contact.choosing_until);
+    const choosingText = choosing && !!text && !isSwitchSalonText(text) && !salonCodeOf(text);
+    const locale: ReportsLocale = (text && !choosingText && detectLocale(text, contact.locale)) || contact.locale;
     contact.locale = locale;
     const lastInbound = !stored || Date.parse(lease.provider_timestamp) > Date.parse(stored.last_inbound_at)
         ? lease.provider_timestamp : stored.last_inbound_at;
@@ -171,12 +202,14 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     const tr = (key: WhatsAppAssistantKey, values?: Record<string, string | number>) => whatsAppAssistantText(locale, key, values);
     const say = (body: string) => textPayload(sender, body);
     const salonLink = (slug: string) => `${deps.origin}/b/${slug}`;
+    const stopChoosing = () => { if (contact.choosing_until) contact.choosing_until = null; };
 
     // STOP: no answers until START (or a salon link); drafts and history of the number go now.
     if (text && isStopText(text)) {
         await deps.store.cancelOpenDrafts(hash, null);
         await deps.store.dropHistory(hash);
         Object.assign(contact, { opted_out_at: new Date(now()).toISOString(), biz_id: null });
+        stopChoosing();
         await persist();
         return DONE([say(tr('server.whatsAppAssistant.stopped'))], 'stop');
     }
@@ -191,12 +224,14 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     const bind = async (salon: SalonRef): Promise<HandleResult> => {
         if (contact.biz_id && contact.biz_id !== salon.biz_id) await deps.store.cancelOpenDrafts(hash, contact.biz_id);
         contact.biz_id = salon.biz_id;
+        stopChoosing();
         await persist();
         return DONE([say(tr('server.whatsAppAssistant.welcome', { salon: salon.name }))], 'salon_bound');
     };
     const bindCode = async (code: string): Promise<HandleResult> => {
         const salon = await deps.store.salonByCode(code);
         if (!salon) {
+            stopChoosing();
             await persist();
             return DONE([say(tr('server.whatsAppAssistant.codeUnknown'))], 'code_unknown');
         }
@@ -207,7 +242,15 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     if (lease.kind !== 'text' && lease.kind !== 'button') return { replies: [], status: 'ignored', outcome: 'not_text' };
 
     if (lease.kind === 'button') {
-        const match = /^wa1:([cx]):([0-9a-z-]{1,40})$/.exec(lease.button_id ?? '');
+        const match = /^wa1:([cxs]):([0-9a-z-]{1,40})$/.exec(lease.button_id ?? '');
+        if (match?.[1] === 's' && UUID.test(match[2])) {
+            // A list may be tapped days later: the salon must still take WhatsApp bookings. If not, nothing changes.
+            const salon = await deps.store.salonAvailable(match[2]) ? await deps.store.salon(match[2]) : null;
+            if (salon) return bind(salon);
+            await persist();
+            return DONE([say(tr('server.whatsAppAssistant.choose.unavailable'))], 'choice_unavailable');
+        }
+        stopChoosing();
         await persist();
         if (match && UUID.test(match[2])) {
             return match[1] === 'c' ? confirmDraft(deps, { draftId: match[2], hash, sender, locale }) : cancelDraft(deps, { draftId: match[2], hash, sender, locale });
@@ -225,18 +268,28 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
         const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
         if (salon) return bind(salon);
         contact.biz_id = null;
+        stopChoosing();
         await persist();
         return DONE([say(tr('server.whatsAppAssistant.started'))], 'start');
     }
+    const choice: Choice = {
+        deps, contact, hash, sender, locale, persist, stopChoosing,
+        until: new Date(now() + WHATSAPP_ASSISTANT_LIMITS.choosingMs).toISOString(),
+    };
     if (isSwitchSalonText(text)) {
+        const listed = await openChoice(choice);
+        if (listed) return listed;
+        // A database without 20261231140000: the answer before the list.
         if (contact.biz_id) await deps.store.cancelOpenDrafts(hash, contact.biz_id);
         contact.biz_id = null;
         await persist();
         return DONE([say(tr('server.whatsAppAssistant.otherSalon'))], 'switch_salon');
     }
 
-    // No salon: the assistant never asks «which salon?» nor searches by name (v1). The database only hands it free
-    // text from a live conversation, so this is a race with STOP or a switch: nothing is answered.
+    if (choosing) return chooseByText(choice, text);
+
+    // No salon: the assistant never asks «which salon?» nor searches by name outside the choice above. The database only
+    // hands it free text from a live conversation, so this is a race with STOP: nothing is answered.
     if (!contact.biz_id) {
         await persist();
         return { replies: [], status: 'ignored', outcome: 'not_bound' };
@@ -254,6 +307,77 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
         return DONE([say(tr('server.whatsAppAssistant.draftCancelled'))], 'drafts_cancelled');
     }
     return modelTurn(deps, { salon, hash, sender, text, locale, profileName: lease.profile_name, salonLink: salonLink(salon.slug) });
+}
+
+// ------------------------------------------------------------------------------------------------ another salon
+
+/**
+ * «другой салон» (docs/assistant/WHATSAPP_ASSISTANT.md, «Смена салона»). The present salon and its open proposals stay until
+ * another one is tapped, so a client who changes their mind goes on where they were. No model call and no salon's quota:
+ * the database limits lists and searches per number. A salon is never bound from a typed text, one match included.
+ */
+type Choice = {
+    deps: HandlerDeps; contact: Contact; hash: string; sender: string; locale: ReportsLocale; until: string;
+    persist: () => Promise<void>; stopChoosing: () => void;
+};
+
+const choiceTexts = ({ sender, locale }: Choice) => {
+    const tr = (key: WhatsAppAssistantKey, values?: Record<string, string | number>) => whatsAppAssistantText(locale, key, values);
+    return { tr, say: (body: string) => textPayload(sender, body) };
+};
+
+const presentSalon = ({ deps, contact }: Choice) => (contact.biz_id ? deps.store.salon(contact.biz_id) : Promise.resolve(null));
+
+async function findChoices({ deps, contact, hash, sender }: Choice, query: string | null) {
+    // The client's own past salons: only through the one account proven to own the number; any doubt = the general list.
+    let clientId: string | null = null;
+    try {
+        clientId = await deps.findOwner(sender);
+    } catch {
+        logWarn('WhatsAppAssistant', 'Account lookup for the salon list failed', { phone: maskWhatsAppPhone(sender) });
+    }
+    return deps.store.chooseSalons({ phoneHash: hash, clientId, excludeBizId: query === null ? contact.biz_id : null, query });
+}
+
+/** The list of other salons; null when the database cannot give one yet. */
+async function openChoice(choice: Choice): Promise<HandleResult | null> {
+    const { contact, sender, locale } = choice;
+    const { tr, say } = choiceTexts(choice);
+    const found = await findChoices(choice, null);
+    if (!found) return null;
+    if (found.limited) {
+        await choice.persist();
+        return DONE([say(tr('server.whatsAppAssistant.choose.limited'))], 'choice_limited');
+    }
+    const present = await presentSalon(choice);
+    if (found.salons.length === 0) {
+        choice.stopChoosing();
+        await choice.persist();
+        const stay = present ? `\n\n${tr('server.whatsAppAssistant.choose.stay', { salon: present.name })}` : '';
+        return DONE([say(tr('server.whatsAppAssistant.choose.none') + stay)], 'choice_none');
+    }
+    contact.choosing_until = choice.until;
+    await choice.persist();
+    const hint = present ? `\n\n${tr('server.whatsAppAssistant.choose.stayHint', { salon: present.name })}` : '';
+    return DONE([salonListPayload(sender, tr('server.whatsAppAssistant.choose.body') + hint, found.salons, locale)], 'choice_list');
+}
+
+/** A text while choosing: «отмена» leaves the choice, «да» is no salon name, anything else is searched. */
+async function chooseByText(choice: Choice, text: string): Promise<HandleResult> {
+    const { tr, say } = choiceTexts(choice);
+    const command = parseInboxCommand(text).command;
+    if (isCancelText(text) || command === 'cancel') {
+        choice.stopChoosing();
+        const present = await presentSalon(choice);
+        await choice.persist();
+        return DONE([say(present ? tr('server.whatsAppAssistant.choose.stay', { salon: present.name }) : tr('server.whatsAppAssistant.choose.left'))], 'choice_left');
+    }
+    await choice.persist();
+    if (command === 'confirm') return DONE([say(tr('server.whatsAppAssistant.choose.body'))], 'choice_prompt');
+    const found = await findChoices(choice, text);
+    if (found?.limited) return DONE([say(tr('server.whatsAppAssistant.choose.limited'))], 'choice_limited');
+    if (!found || found.salons.length === 0) return DONE([say(tr('server.whatsAppAssistant.choose.notFound'))], 'choice_not_found');
+    return DONE([salonListPayload(choice.sender, tr('server.whatsAppAssistant.choose.found'), found.salons, choice.locale)], 'choice_found');
 }
 
 // ------------------------------------------------------------------------------------------------ the model

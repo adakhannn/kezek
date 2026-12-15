@@ -7479,6 +7479,9 @@ export type Database = {
             "whatsapp_assistant_contacts": {
                 Row: {
                     "biz_id": string | null;
+                    "choice_count": number;
+                    "choice_window_at": string | null;
+                    "choosing_until": string | null;
                     "created_at": string;
                     "last_inbound_at": string;
                     "locale": string;
@@ -7489,6 +7492,9 @@ export type Database = {
                 ComputedFields: never;
                 Insert: {
                     "biz_id"?: string | null;
+                    "choice_count"?: number;
+                    "choice_window_at"?: string | null;
+                    "choosing_until"?: string | null;
                     "created_at"?: string;
                     "last_inbound_at"?: string;
                     "locale"?: string;
@@ -7498,6 +7504,9 @@ export type Database = {
                 };
                 Update: {
                     "biz_id"?: string | null;
+                    "choice_count"?: number;
+                    "choice_window_at"?: string | null;
+                    "choosing_until"?: string | null;
                     "created_at"?: string;
                     "last_inbound_at"?: string;
                     "locale"?: string;
@@ -13074,6 +13083,15 @@ export type Database = {
                     "p_phone_hash": string;
                 };
                 Returns: number;
+            };
+            "whatsapp_assistant_choose_salons": {
+                Args: {
+                    "p_client": string;
+                    "p_exclude": string;
+                    "p_phone_hash": string;
+                    "p_query": string;
+                };
+                Returns: Json;
             };
             "whatsapp_assistant_claim": {
                 Args: {

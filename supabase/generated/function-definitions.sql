@@ -3004,6 +3004,26 @@ end;
 $function$
 ;
 
+-- signature: private.salon_name_words(text)
+CREATE OR REPLACE FUNCTION private.salon_name_words(p_text text)
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    with words as (
+        select w.word, w.n
+          from regexp_split_to_table(translate(lower(coalesce(p_text, '')), 'ёңөү', 'еноу'), '[^a-z0-9а-я]+')
+               with ordinality as w(word, n)
+         where w.word <> ''
+    )
+    select coalesce(
+        (select array_agg(word order by n) from words where word not in ('салон', 'салону', 'салонго', 'salon')),
+        (select array_agg(word order by n) from words),
+        '{}'::text[]);
+$function$
+;
+
 -- signature: private.schedule_planned_days(uuid[],date,date,boolean)
 CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false)
  RETURNS TABLE(staff_id uuid, day date, planned jsonb)
@@ -22292,6 +22312,73 @@ begin
      where phone_hash = p_phone_hash and status = 'proposed' and (p_biz is null or biz_id = p_biz);
     get diagnostics v_count = row_count;
     return v_count;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_choose_salons(text,uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_choose_salons(p_phone_hash text, p_client uuid, p_exclude uuid, p_query text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+declare
+    c_per_hour constant integer := 20;
+    c_rows constant integer := 10;
+    v_count integer;
+    v_query text[];
+    v_salons jsonb := '[]'::jsonb;
+    v_biz record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' or char_length(coalesce(p_query, '')) > 4096 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    insert into public.whatsapp_assistant_contacts as c (phone_hash, choice_window_at, choice_count)
+    values (p_phone_hash, now(), 1)
+    on conflict (phone_hash) do update set
+        choice_count = case when c.choice_window_at > now() - interval '1 hour' then least(c.choice_count + 1, c_per_hour + 1) else 1 end,
+        choice_window_at = case when c.choice_window_at > now() - interval '1 hour' then c.choice_window_at else now() end
+    returning c.choice_count into v_count;
+    if v_count > c_per_hour then
+        return jsonb_build_object('limited', true, 'salons', v_salons);
+    end if;
+    if not private.whatsapp_assistant_global() then
+        return jsonb_build_object('limited', false, 'salons', v_salons);
+    end if;
+    if p_query is not null then
+        v_query := private.salon_name_words(left(p_query, 100));
+        if char_length(array_to_string(v_query, '')) < 2 then
+            return jsonb_build_object('limited', false, 'salons', v_salons);
+        end if;
+    end if;
+    for v_biz in
+        with past as (
+            select k.biz_id, max(k.start_at) as last_at
+              from public.bookings k
+             where k.client_id = p_client and k.status <> 'cancelled'
+             group by k.biz_id
+        )
+        select b.id, b.name, b.address, p.last_at is not null as past
+          from public.businesses b
+          left join past p on p.biz_id = b.id
+         cross join lateral (select private.salon_name_words(b.name) as words) n
+         where b.whatsapp_assistant_enabled and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
+           and (v_query is null
+                or starts_with(array_to_string(n.words, ''), array_to_string(v_query, ''))
+                or not exists (select 1 from unnest(v_query) q
+                                where not exists (select 1 from unnest(n.words) w where starts_with(w, q))))
+         order by p.last_at desc nulls last, lower(b.name), b.id
+    loop
+        -- The one availability rule of the WhatsApp booking (the salon page button uses it too).
+        if (select s.available from private.whatsapp_assistant_state(v_biz.id) s) then
+            v_salons := v_salons || jsonb_build_object('biz_id', v_biz.id, 'name', v_biz.name, 'address', v_biz.address, 'past', v_biz.past);
+            exit when jsonb_array_length(v_salons) >= c_rows;
+        end if;
+    end loop;
+    return jsonb_build_object('limited', false, 'salons', v_salons);
 end;
 $function$
 ;

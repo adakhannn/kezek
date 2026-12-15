@@ -17,6 +17,8 @@
 //   * reserve: the shared client chat quota (site + WhatsApp in one counter), one in flight per number, 20 a day per number;
 //   * drafts: exactly one of account / guest contact, claim once, double confirm, other numbers see nothing, cancel,
 //     a late confirm settled from the booking receipt of the guest secret; the client name leaves the summary at the end;
+//   * «другой салон» (20261231140000): at most 10 salons that can answer, the account's own past ones first, the search by
+//     name, 20 calls an hour per number, the inbox routes while choosing;
 //   * forget (account deletion) and the retention sweep; the channel split of the super-admin card.
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
@@ -101,7 +103,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             grant usage on schema public to anon, authenticated, service_role;
             create table auth.users(id uuid primary key, phone text, phone_confirmed_at timestamptz, deleted_at timestamptz);
             create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
-            create table public.businesses(id uuid primary key, owner_id uuid, tz text, name text, slug text, is_approved boolean);
+            create table public.businesses(id uuid primary key, owner_id uuid, tz text, name text, slug text, is_approved boolean, address text);
             create table public.branches(id uuid primary key, biz_id uuid, name text);
             create table public.roles(id uuid primary key, key text, scope text);
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
@@ -152,6 +154,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // are the live ones (test-billing-isolated.cjs calls it with the kill switch key).
         await sql(liveFunctionSql('public.update_billing_settings(jsonb,uuid)'));
         await sql(read('20261231130000_whatsapp_assistant.sql'));
+        await sql(read('20261231140000_whatsapp_assistant_salon_choice.sql'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values
@@ -173,7 +176,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         }
         const fns = (await sql(`select string_agg(p.oid::regprocedure::text, '|' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and (p.proname like 'whatsapp\\_assistant\\_%' or p.proname = 'client_assistant_channel_usage');`)).split('|');
-        assert.equal(fns.length, 18, 'eighteen public functions');
+        assert.equal(fns.length, 19, 'nineteen public functions');
         for (const fn of fns) {
             const access = await sql(`select has_function_privilege('anon', '${fn}', 'execute') || ',' || has_function_privilege('authenticated', '${fn}', 'execute')
                 || ',' || has_function_privilege('service_role', '${fn}', 'execute');`);
@@ -454,6 +457,67 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         const settled = await draftRow(stuck.id);
         assert.deepEqual([settled.status, settled.booking_id, settled.contact, settled.summary.client], ['confirmed', stuckBooking, null, undefined], 'settled from the receipt');
         console.log('PASS drafts: one identity, claim once, double press, release, cancel, STOP, settled from the receipt');
+
+        // ---------------------------------------------------------------- «другой салон»: the list and the search
+        const extra = Array.from({ length: 12 }, () => id());
+        const names = (result) => result.salons.map((x) => x.name);
+        const choose = (opts = {}) => json(`select public.whatsapp_assistant_choose_salons('${opts.hash ?? phone(20)}', ${opts.client ? `'${opts.client}'` : 'null'},
+            ${opts.exclude ? `'${opts.exclude}'` : 'null'}, ${opts.query === undefined ? 'null' : q(opts.query)});`);
+        assert.deepEqual(names(await choose({ exclude: biz.a })), ['Салон 100% красоты'], 'the others, without the present salon and the unapproved one');
+        assert.deepEqual((await choose({ exclude: biz.b })).salons, [{ biz_id: biz.a, name: 'Тестовый бизнес 1', address: null, past: false }]);
+        await toggle('b', false);
+        assert.deepEqual(names(await choose({ exclude: biz.a })), [], 'a salon that turned WhatsApp off is gone');
+        assert.equal((await json(`select public.whatsapp_assistant_status('${biz.b}');`)).available, false, 'and a tap on an old list is refused by the same rule');
+        await toggle('b', true);
+        await sql(`insert into public.client_assistant_usage(biz_id, client_id, status) select '${biz.b}', '${owners.a}', 'answered' from generate_series(1, 100);`);
+        assert.deepEqual(names(await choose({ exclude: biz.a })), [], 'no messages left this month: it cannot answer');
+        await sql(`delete from public.client_assistant_usage where biz_id = '${biz.b}' and client_id = '${owners.a}';`);
+        await sql(`update public.billing_settings set client_assistant_prelaunch_quota = 0;`);
+        assert.deepEqual(names(await choose()), [], 'no client chat in the tariff');
+        await sql(`update public.billing_settings set client_assistant_prelaunch_quota = 100, whatsapp_assistant_enabled = false;`);
+        assert.deepEqual(names(await choose()), [], 'platform switch off');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = true;
+            insert into public.businesses(id, owner_id, tz, name, slug, is_approved, whatsapp_assistant_enabled, whatsapp_code, address)
+            values ${extra.map((b, i) => `('${b}', '${owners.a}', 'Asia/Bishkek', '${['Айгүл Nails', 'Beauty Box', 'Салон Ёлка'][i] ?? `Мастерская ${i}`}', 'x-${i}', true, true, 'zzzz${'abcdefghijkm'[i]}2', 'ул. ${i}')`).join(', ')};
+            insert into public.bookings(biz_id, client_id, status, start_at) values
+                ('${extra[10]}', '${account}', 'confirmed', now() - interval '40 days'), ('${extra[11]}', '${account}', 'paid', now() - interval '3 days'),
+                ('${extra[9]}', '${account}', 'cancelled', now() - interval '1 day'), ('${extra[8]}', '${owners.b}', 'paid', now() - interval '1 day');`);
+        const own = await choose({ client: account, exclude: biz.a });
+        assert.equal(own.salons.length, 10, 'more than ten salons: ten rows in all');
+        assert.deepEqual(names(own).slice(0, 2), ['Мастерская 11', 'Мастерская 10'], 'own past salons first, the latest first');
+        assert.deepEqual(own.salons.filter((x) => x.past).map((x) => x.biz_id), [extra[11], extra[10]], 'a cancelled booking and somebody else\'s do not count');
+        const general = await choose({ hash: phone(21) });
+        assert.ok(general.salons.every((x) => x.past === false), 'no proven account: nothing about anybody\'s bookings');
+        for (const [query, expected] of [['айгул', ['Айгүл Nails']], ['nails АЙГҮЛ', ['Айгүл Nails']], ['beautybox', ['Beauty Box']], ['салон елка', ['Салон Ёлка']],
+            ['100', ['Салон 100% красоты']], ['Мастерская 11', ['Мастерская 11']], ['%', []], ['__', []], ['а', []], ['ails', []], ['скрытый', []], ['', []], ['x'.repeat(4000), []]]) {
+            assert.deepEqual(names(await choose({ hash: createHash('sha256').update(query).digest('hex'), query })), expected, `search «${query.slice(0, 20)}»`);
+        }
+        assert.equal((await choose({ hash: phone(22), query: 'мастерская' })).salons.length, 9, 'every match up to ten');
+        let twentieth;
+        for (let i = 0; i < 20; i += 1) twentieth = await choose({ hash: phone(23), query: 'beauty' });
+        assert.deepEqual([twentieth.limited, names(twentieth)], [false, ['Beauty Box']], 'twenty an hour');
+        assert.deepEqual(await choose({ hash: phone(23), query: 'beauty' }), { limited: true, salons: [] }, 'the 21st is refused');
+        assert.equal((await choose({ hash: phone(24) })).limited, false, 'per number');
+        await sql(`update public.whatsapp_assistant_contacts set choice_window_at = now() - interval '61 minutes' where phone_hash = '${phone(23)}';`);
+        assert.equal((await choose({ hash: phone(23) })).limited, false, 'an hour later again');
+        await fails(`set role service_role; select public.whatsapp_assistant_choose_salons('bad', null, null, null);`, /WHATSAPP_ASSISTANT_ARGUMENT_INVALID/);
+        // The webhook while choosing: the number is still bound, so a name is taken as free text; commands stay with the inbox.
+        const picker = { phone_hash: phone(25), sender: '+996555002525' };
+        const routes = (n) => [message(n, { ...picker, text: 'Beauty' }), message(n + 1, { ...picker, route: 'reply', text: 'отмена' }),
+            message(n + 2, { ...picker, route: 'command', text: 'отмена 1' }), message(n + 3, { ...picker, route: 'command', text: 'мои записи' }),
+            message(n + 4, { ...picker, route: 'command', text: 'помощь' }),
+            message(n + 5, { ...picker, route: 'button', kind: 'button', text: null, button_id: `wa1:s:${extra[1]}` })];
+        assert.deepEqual(await receive(routes(700)), [], 'a number that never talked to the assistant: all to the inbox');
+        await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id, last_inbound_at, choosing_until) values ('${phone(25)}', '${biz.a}', now(), now() + interval '15 minutes');`);
+        const picking = routes(710);
+        assert.deepEqual(await receive(picking), [picking[0], picking[1], picking[5]].map((m) => m.message_id),
+            'choosing: the name, a bare «отмена» and the tap; numbered commands, «мои записи», «помощь» to the inbox');
+        await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now() - interval '3 days', choosing_until = now() - interval '3 days' where phone_hash = '${phone(25)}';`);
+        const oldList = routes(720);
+        assert.deepEqual(await receive(oldList), [oldList[5].message_id], 'days later only the tap on the old list is taken');
+        await sql(`delete from public.bookings where client_id in ('${account}', '${owners.b}');
+            delete from public.businesses where id in (${extra.map((b) => `'${b}'`).join(', ')});`);
+        console.log('PASS another salon: who can answer, own past first, ten rows, search by name, hourly limit, inbox routes while choosing');
 
         // ---------------------------------------------------------------- forget (account deletion only) and sweep
         await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id) values ('${phone(1)}', '${biz.a}') on conflict do nothing;

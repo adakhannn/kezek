@@ -30,7 +30,7 @@ export function isStartText(text: string): boolean {
     return /^(?:start|subscribe|старт|начать|баштоо|башта)$/.test(normalize(text));
 }
 
-/** «Другой салон»: unbind and ask which salon. */
+/** «Другой салон»: the list of other salons; the present one stays until a row is tapped. */
 export function isSwitchSalonText(text: string): boolean {
     return /^(?:другой салон|сменить салон|выбрать салон|поменять салон|change salon|another salon|other salon|switch salon|башка салон|салонду алмаштыруу)$/.test(normalize(text));
 }
@@ -83,7 +83,8 @@ export function toWhatsAppText(markdown: string, max: number): string {
 
 export function clip(text: string, max: number): string {
     if (text.length <= max) return text;
-    const cut = text.slice(0, max - 1);
+    // Never half of a surrogate pair (an emoji in a salon name): Meta would refuse the message.
+    const cut = text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
     const boundary = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf(' '));
     return `${(boundary > max * 0.6 ? cut.slice(0, boundary) : cut).trimEnd()}…`;
 }

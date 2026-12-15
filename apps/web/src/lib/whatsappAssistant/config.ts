@@ -72,6 +72,12 @@ export const WHATSAPP_ASSISTANT_LIMITS = {
     maxTextChars: 4096,
     maxInteractiveBodyChars: 1024,
     maxButtonTitleChars: 20,
+    /** WhatsApp list limits: 10 rows in all sections, the opening button 20, a section or row title 24, a description 72. */
+    maxListRows: 10,
+    maxListTitleChars: 24,
+    maxListDescriptionChars: 72,
+    /** «другой салон»: how long a typed text is a salon name (from the last list, not renewed by a search). */
+    choosingMs: 15 * 60_000,
     /** Inbound messages one worker run handles (each may call the model). */
     workerBatch: 4,
     /** Worker time budget inside the function's 300 s; a lease is 280 s. */

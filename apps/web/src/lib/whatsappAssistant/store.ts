@@ -39,7 +39,12 @@ export type Contact = {
     locale: ReportsLocale;
     opted_out_at: string | null;
     last_inbound_at: string;
+    /** Choosing another salon until this time; undefined on a database without 20261231140000 (then never written). */
+    choosing_until?: string | null;
 };
+
+/** A row of the «другой салон» list: past = the client's account has booked there. */
+export type SalonChoice = { biz_id: string; name: string; address: string | null; past: boolean };
 
 export type SalonRef = { biz_id: string; slug: string; name: string; code: string };
 
@@ -137,7 +142,8 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
 
         contact: async (phoneHash: string): Promise<Contact | null> => {
             const { data, error } = await db.from('whatsapp_assistant_contacts')
-                .select('phone_hash,biz_id,locale,opted_out_at,last_inbound_at').eq('phone_hash', phoneHash).maybeSingle();
+                // All columns: naming choosing_until would fail on a database without 20261231140000.
+                .select('*').eq('phone_hash', phoneHash).maybeSingle();
             check(error);
             if (!data) return null;
             return {
@@ -146,6 +152,7 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
                 locale: LOCALES.find((locale) => locale === data.locale) ?? 'ru',
                 opted_out_at: data.opted_out_at,
                 last_inbound_at: data.last_inbound_at,
+                choosing_until: data.choosing_until,
             };
         },
         saveContact: async (contact: Omit<Contact, 'last_inbound_at'> & { last_inbound_at?: string }) => {
@@ -154,6 +161,7 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
                 biz_id: contact.biz_id,
                 locale: contact.locale,
                 opted_out_at: contact.opted_out_at,
+                ...(contact.choosing_until !== undefined ? { choosing_until: contact.choosing_until } : {}),
                 ...(contact.last_inbound_at ? { last_inbound_at: contact.last_inbound_at } : {}),
                 updated_at: new Date().toISOString(),
             }, { onConflict: 'phone_hash' });
@@ -182,6 +190,30 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
 
         salonByCode: async (code: string) => salonOf(await rpc('whatsapp_assistant_salon_by_code', { p_code: code })),
         salon: async (bizId: string) => salonOf(await rpc('whatsapp_assistant_salon', { p_biz: bizId })),
+
+        /** The salon can answer in WhatsApp right now: the salon page button's own rule (whatsapp_assistant_status). */
+        salonAvailable: async (bizId: string): Promise<boolean> => row(await rpc('whatsapp_assistant_status', { p_biz: bizId }))?.available === true,
+        /**
+         * Up to 10 salons to choose from: a list (query null) or a search by name. Null = the database has no
+         * 20261231140000 yet: the caller keeps the old answer.
+         */
+        chooseSalons: async (params: { phoneHash: string; clientId: string | null; excludeBizId: string | null; query: string | null }):
+        Promise<{ limited: boolean; salons: SalonChoice[] } | null> => {
+            let data: unknown;
+            try {
+                data = await rpc('whatsapp_assistant_choose_salons', {
+                    p_phone_hash: params.phoneHash, p_client: nullableArg(params.clientId), p_exclude: nullableArg(params.excludeBizId), p_query: nullableArg(params.query),
+                });
+            } catch (error) {
+                if (error instanceof WhatsAppAssistantStoreError && error.code === 'WHATSAPP_ASSISTANT_SCHEMA_MISSING') return null;
+                throw error;
+            }
+            const r = row(data);
+            if (!r || !Array.isArray(r.salons)) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+            const salons = r.salons.map(row).filter((item): item is Record<string, unknown> => !!item && typeof item.biz_id === 'string' && UUID.test(item.biz_id) && !!text(item.name))
+                .map((item) => ({ biz_id: item.biz_id as string, name: item.name as string, address: text(item.address), past: item.past === true }));
+            return { limited: r.limited === true, salons };
+        },
 
         reserve: async (bizId: string, phoneHash: string): Promise<ReserveResult> => {
             let data: unknown;
