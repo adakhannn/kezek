@@ -22361,11 +22361,16 @@ begin
              where k.client_id = p_client and k.status <> 'cancelled'
              group by k.biz_id
         )
-        select b.id, b.name, b.address, p.last_at is not null as past
+        select b.id, b.name, p.last_at is not null as past,
+               coalesce(nullif(btrim(b.address), ''),
+                        (select btrim(r.address) from public.branches r
+                          where r.biz_id = b.id and r.is_active and btrim(r.address) <> ''
+                          order by r.created_at nulls last, r.id limit 1)) as address
           from public.businesses b
           left join past p on p.biz_id = b.id
          cross join lateral (select private.salon_name_words(b.name) as words) n
          where b.whatsapp_assistant_enabled and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
+           and b.name ~ '[^[:space:]]'
            and (v_query is null
                 or starts_with(array_to_string(n.words, ''), array_to_string(v_query, ''))
                 or not exists (select 1 from unnest(v_query) q

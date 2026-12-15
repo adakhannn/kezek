@@ -7,7 +7,7 @@ import { WHATSAPP_ASSISTANT_LIMITS, maskWhatsAppPhone } from './config';
 import { whatsAppAssistantText, type WhatsAppAssistantKey } from './messages';
 import type { Contact, InboundLease, SalonChoice, SalonRef, StoredTurn, WhatsAppAssistantStore, WhatsAppPayload } from './store';
 import {
-    clip, detectLocale, guestNameOf, isCancelText, isStartText, isStopText, isSwitchSalonText, salonCodeOf,
+    clip, detectLocale, guestNameOf, isCancelText, isConfirmText, isStartText, isStopText, isSwitchSalonText, salonCodeOf,
     toWhatsAppText,
 } from './text';
 
@@ -30,7 +30,6 @@ import type { PublicBusinessPageData } from '@/lib/publicBusinessPageData';
 import type { QuickBookGuestInput } from '@/lib/quickBookGuestService';
 import type { QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
-import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
 /**
  * One inbound WhatsApp message of «Запись через WhatsApp» → the replies to send (docs/assistant/WHATSAPP_ASSISTANT.md).
@@ -110,15 +109,18 @@ function buttonsPayload(to: string, body: string, buttons: Array<{ id: string; t
 
 /**
  * The «другой салон» list: the salons the client has booked at, then the others. Within Meta's limits (10 rows in all, titles
- * of 24 characters, descriptions of 72); a name longer than its title is repeated whole in the description.
+ * of 24 characters, descriptions of 72); a name longer than its title is repeated in the description, before the address, which always keeps its room.
  */
 export function salonListPayload(to: string, body: string, salons: SalonChoice[], locale: ReportsLocale): WhatsAppPayload {
     const tr = (key: WhatsAppAssistantKey) => whatsAppAssistantText(locale, key);
-    const { maxListRows, maxListTitleChars, maxListDescriptionChars, maxInteractiveBodyChars, maxButtonTitleChars } = WHATSAPP_ASSISTANT_LIMITS;
+    const { maxListRows, maxListTitleChars, maxListDescriptionChars, maxListAddressChars, maxInteractiveBodyChars, maxButtonTitleChars } = WHATSAPP_ASSISTANT_LIMITS;
     const line = (value: string | null) => (value ?? '').replace(/\s+/g, ' ').trim();
     const rows = salons.slice(0, maxListRows).map((salon) => {
         const name = line(salon.name);
-        const description = clip([name.length > maxListTitleChars ? name : '', line(salon.address)].filter(Boolean).join(' • '), maxListDescriptionChars);
+        const long = name.length > maxListTitleChars;
+        const address = clip(line(salon.address), long ? maxListAddressChars : maxListDescriptionChars);
+        const room = maxListDescriptionChars - (address ? address.length + 3 : 0);
+        const description = [long ? clip(name, room) : '', address].filter(Boolean).join(' • ');
         return { past: salon.past, row: { id: `wa1:s:${salon.biz_id}`, title: clip(name, maxListTitleChars), ...(description ? { description } : {}) } };
     });
     const sections = [
@@ -193,8 +195,10 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     const text = lease.kind === 'text' ? (lease.message_text ?? '').trim() : '';
     // Choosing another salon: this text was sent while the choice was open. A salon name says nothing about the language.
     const choosing = !!contact.choosing_until && Date.parse(lease.provider_timestamp) < Date.parse(contact.choosing_until);
-    const choosingText = choosing && !!text && !isSwitchSalonText(text) && !salonCodeOf(text);
-    const locale: ReportsLocale = (text && !choosingText && detectLocale(text, contact.locale)) || contact.locale;
+    // A question to the present salon («сколько стоит стрижка?») ends the choice and goes to its chat.
+    const question = choosing && !!contact.biz_id && text.includes('?') && !bareWord(text);
+    const nameTyped = choosing && !question && !!text && !isSwitchSalonText(text) && !salonCodeOf(text);
+    const locale: ReportsLocale = (text && !nameTyped && detectLocale(text, contact.locale)) || contact.locale;
     contact.locale = locale;
     const lastInbound = !stored || Date.parse(lease.provider_timestamp) > Date.parse(stored.last_inbound_at)
         ? lease.provider_timestamp : stored.last_inbound_at;
@@ -244,6 +248,11 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     if (lease.kind === 'button') {
         const match = /^wa1:([cxs]):([0-9a-z-]{1,40})$/.exec(lease.button_id ?? '');
         if (match?.[1] === 's' && UUID.test(match[2])) {
+            // Delivered late, after a newer message was answered: the conversation has moved on. Messages of a number are
+            // leased strictly in order and a retry carries the same time, so it is never taken for a late one.
+            if (stored && Date.parse(lease.provider_timestamp) < Date.parse(stored.last_inbound_at)) {
+                return { replies: [], status: 'ignored', outcome: 'stale_tap' };
+            }
             // A list may be tapped days later: the salon must still take WhatsApp bookings. If not, nothing changes.
             const salon = await deps.store.salonAvailable(match[2]) ? await deps.store.salon(match[2]) : null;
             if (salon) return bind(salon);
@@ -286,7 +295,8 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
         return DONE([say(tr('server.whatsAppAssistant.otherSalon'))], 'switch_salon');
     }
 
-    if (choosing) return chooseByText(choice, text);
+    if (question) stopChoosing();
+    else if (choosing) return chooseByText(choice, text);
 
     // No salon: the assistant never asks «which salon?» nor searches by name outside the choice above. The database only
     // hands it free text from a live conversation, so this is a race with STOP: nothing is answered.
@@ -328,6 +338,13 @@ const choiceTexts = ({ sender, locale }: Choice) => {
 
 const presentSalon = ({ deps, contact }: Choice) => (contact.biz_id ? deps.store.salon(contact.biz_id) : Promise.resolve(null));
 
+/**
+ * How to leave the choice. The word must never be one the inbox takes as a command («отмена», «cancel»): the list stays in
+ * the chat, and typed after the conversation ended such a word would cancel a real booking.
+ */
+const stayHint = (choice: Choice, present: SalonRef | null) =>
+    (present ? `\n\n${choiceTexts(choice).tr('server.whatsAppAssistant.choose.stayHint', { salon: present.name })}` : '');
+
 async function findChoices({ deps, contact, hash, sender }: Choice, query: string | null) {
     // The client's own past salons: only through the one account proven to own the number; any doubt = the general list.
     let clientId: string | null = null;
@@ -339,17 +356,23 @@ async function findChoices({ deps, contact, hash, sender }: Choice, query: strin
     return deps.store.chooseSalons({ phoneHash: hash, clientId, excludeBizId: query === null ? contact.biz_id : null, query });
 }
 
+/** Too many lists and searches: the choice ends, the client goes on with the present salon. */
+async function choiceLimited(choice: Choice, present: SalonRef | null): Promise<HandleResult> {
+    const { tr, say } = choiceTexts(choice);
+    choice.stopChoosing();
+    await choice.persist();
+    const stay = present ? `\n\n${tr('server.whatsAppAssistant.choose.stay', { salon: present.name })}` : '';
+    return DONE([say(tr('server.whatsAppAssistant.choose.limited') + stay)], 'choice_limited');
+}
+
 /** The list of other salons; null when the database cannot give one yet. */
 async function openChoice(choice: Choice): Promise<HandleResult | null> {
     const { contact, sender, locale } = choice;
     const { tr, say } = choiceTexts(choice);
     const found = await findChoices(choice, null);
     if (!found) return null;
-    if (found.limited) {
-        await choice.persist();
-        return DONE([say(tr('server.whatsAppAssistant.choose.limited'))], 'choice_limited');
-    }
     const present = await presentSalon(choice);
+    if (found.limited) return choiceLimited(choice, present);
     if (found.salons.length === 0) {
         choice.stopChoosing();
         await choice.persist();
@@ -358,26 +381,33 @@ async function openChoice(choice: Choice): Promise<HandleResult | null> {
     }
     contact.choosing_until = choice.until;
     await choice.persist();
-    const hint = present ? `\n\n${tr('server.whatsAppAssistant.choose.stayHint', { salon: present.name })}` : '';
-    return DONE([salonListPayload(sender, tr('server.whatsAppAssistant.choose.body') + hint, found.salons, locale)], 'choice_list');
+    return DONE([salonListPayload(sender, tr('server.whatsAppAssistant.choose.body') + stayHint(choice, present), found.salons, locale)], 'choice_list');
 }
 
-/** A text while choosing: «отмена» leaves the choice, «да» is no salon name, anything else is searched. */
+/** A bare yes or no, with whatever punctuation follows it («да!», «отмена)»): never a salon name. */
+function bareWord(text: string): 'yes' | 'no' | null {
+    const word = text.replace(/[\s.!?,;:…)]+$/, '');
+    if (isCancelText(word)) return 'no';
+    return isConfirmText(word) ? 'yes' : null;
+}
+
+/** A text while choosing: «нет» / «отмена» leaves the choice, «да» is no salon name, anything else is searched. */
 async function chooseByText(choice: Choice, text: string): Promise<HandleResult> {
     const { tr, say } = choiceTexts(choice);
-    const command = parseInboxCommand(text).command;
-    if (isCancelText(text) || command === 'cancel') {
+    const word = bareWord(text);
+    const present = await presentSalon(choice);
+    if (word === 'no') {
         choice.stopChoosing();
-        const present = await presentSalon(choice);
         await choice.persist();
         return DONE([say(present ? tr('server.whatsAppAssistant.choose.stay', { salon: present.name }) : tr('server.whatsAppAssistant.choose.left'))], 'choice_left');
     }
     await choice.persist();
-    if (command === 'confirm') return DONE([say(tr('server.whatsAppAssistant.choose.body'))], 'choice_prompt');
+    const hint = stayHint(choice, present);
+    if (word === 'yes') return DONE([say(tr('server.whatsAppAssistant.choose.body') + hint)], 'choice_prompt');
     const found = await findChoices(choice, text);
-    if (found?.limited) return DONE([say(tr('server.whatsAppAssistant.choose.limited'))], 'choice_limited');
-    if (!found || found.salons.length === 0) return DONE([say(tr('server.whatsAppAssistant.choose.notFound'))], 'choice_not_found');
-    return DONE([salonListPayload(choice.sender, tr('server.whatsAppAssistant.choose.found'), found.salons, choice.locale)], 'choice_found');
+    if (found?.limited) return choiceLimited(choice, present);
+    if (!found || found.salons.length === 0) return DONE([say(tr('server.whatsAppAssistant.choose.notFound') + hint)], 'choice_not_found');
+    return DONE([salonListPayload(choice.sender, tr('server.whatsAppAssistant.choose.found') + hint, found.salons, choice.locale)], 'choice_found');
 }
 
 // ------------------------------------------------------------------------------------------------ the model

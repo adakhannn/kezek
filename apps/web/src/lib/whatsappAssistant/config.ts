@@ -76,6 +76,8 @@ export const WHATSAPP_ASSISTANT_LIMITS = {
     maxListRows: 10,
     maxListTitleChars: 24,
     maxListDescriptionChars: 72,
+    /** Of the description: the address next to a long name (two salons with one long name must still differ). */
+    maxListAddressChars: 45,
     /** «другой салон»: how long a typed text is a salon name (from the last list, not renewed by a search). */
     choosingMs: 15 * 60_000,
     /** Inbound messages one worker run handles (each may call the model). */

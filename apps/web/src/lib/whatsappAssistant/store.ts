@@ -210,7 +210,9 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
             }
             const r = row(data);
             if (!r || !Array.isArray(r.salons)) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
-            const salons = r.salons.map(row).filter((item): item is Record<string, unknown> => !!item && typeof item.biz_id === 'string' && UUID.test(item.biz_id) && !!text(item.name))
+            // A name of invisible characters only would make Meta refuse the whole list.
+            const visible = (value: unknown) => /[^\p{C}\s]/u.test(text(value) ?? '');
+            const salons = r.salons.map(row).filter((item): item is Record<string, unknown> => !!item && typeof item.biz_id === 'string' && UUID.test(item.biz_id) && visible(item.name))
                 .map((item) => ({ biz_id: item.biz_id as string, name: item.name as string, address: text(item.address), past: item.past === true }));
             return { limited: r.limited === true, salons };
         },

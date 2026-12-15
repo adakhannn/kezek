@@ -44,6 +44,11 @@ export function isCancelText(text: string): boolean {
     return /^(?:отмена|отменить(?: бронь| запись)?|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
 }
 
+/** A bare yes («да», «ок», «ооба»): while a salon is being chosen it is no salon name. */
+export function isConfirmText(text: string): boolean {
+    return /^(?:подтвердить|подтверди|подтверждаю|confirm|да|ок|ok|yes|ооба|макул)$/.test(normalize(text));
+}
+
 /** Kyrgyz words typed on a Russian keyboard (no ң ө ү) that are not Russian words. */
 const KYRGYZ_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|кыргызча\S*|жаз(?:ыл|са|ып|ган|гыл|уу|дыр)\S*|канча\S*|качан|рахмат|ооба|кечээ|бугун|эртен|мен|мага|сиз|сизде|сиздер\S*|силер\S*|бизге|болобу|болот|болсо|болбойбу|керек|барбы|жокпу|кайсы|кандай|кайда|саат\S*|жатам|жатат|жооп|тушун\S*|келе[мт]|келсем|башка|дагы|эмне|ушул|жума\S*|дуйшомбу|шейшемби|шаршемби|бейшемби|ишемби|жекшемби|чач|тырмак)$/;
 /** Words that only a Russian message has; enough to leave Kyrgyz for Russian. */

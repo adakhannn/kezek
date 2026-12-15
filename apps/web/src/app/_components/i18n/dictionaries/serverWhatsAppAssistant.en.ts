@@ -9,7 +9,7 @@ export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.choose.past': 'You have booked here',
     'server.whatsAppAssistant.choose.others': 'Other salons',
     'server.whatsAppAssistant.choose.body': 'Choose a salon from the list. If yours is not there, type its name.',
-    'server.whatsAppAssistant.choose.stayHint': 'To stay with «{salon}», write «cancel».',
+    'server.whatsAppAssistant.choose.stayHint': 'To stay with «{salon}», write «no».',
     'server.whatsAppAssistant.choose.found': 'Here is what I found. Choose a salon from the list or type another name.',
     'server.whatsAppAssistant.choose.notFound': 'I found no such salon among those that take WhatsApp bookings. Check the name, or write «another salon» to see the list again.',
     'server.whatsAppAssistant.choose.none': 'No other salons take WhatsApp bookings yet.',

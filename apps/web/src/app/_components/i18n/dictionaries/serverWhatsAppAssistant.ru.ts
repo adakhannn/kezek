@@ -1,7 +1,8 @@
 // The messages «Запись через WhatsApp» sends to a client (docs/assistant/WHATSAPP_ASSISTANT.md): the exact Russian text,
 // ky and en translate it. Picked by the language of the client's message (src/lib/whatsappAssistant/messages.ts). Only
 // free-form replies inside the 24-hour customer-service window: no templates, nothing Kezek starts itself.
-// Button titles are at most 20 characters (WhatsApp).
+// Button titles are at most 20 characters (WhatsApp). Never tell the client to type an inbox command («отмена», «да»):
+// outside a live conversation it changes a real booking.
 export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.prefill': 'Запись в «{salon}» #k-{code}',
     'server.whatsAppAssistant.welcome': 'Здравствуйте! Это запись в «{salon}» через Kezek. Напишите, какая услуга нужна и когда удобно, и я подберу свободное время.\n\nДругой салон: напишите «другой салон». Чтобы я больше не писал: «стоп».',
@@ -10,7 +11,7 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.choose.past': 'Вы здесь записывались',
     'server.whatsAppAssistant.choose.others': 'Другие салоны',
     'server.whatsAppAssistant.choose.body': 'Выберите салон из списка. Если нужного нет, напишите его название.',
-    'server.whatsAppAssistant.choose.stayHint': 'Чтобы остаться в «{salon}», напишите «отмена».',
+    'server.whatsAppAssistant.choose.stayHint': 'Чтобы остаться в «{salon}», напишите «нет».',
     'server.whatsAppAssistant.choose.found': 'Вот что нашлось. Выберите салон из списка или напишите другое название.',
     'server.whatsAppAssistant.choose.notFound': 'Не нашёл такого салона среди тех, где можно записаться через WhatsApp. Проверьте название или напишите «другой салон», чтобы снова увидеть список.',
     'server.whatsAppAssistant.choose.none': 'Других салонов с записью через WhatsApp пока нет.',

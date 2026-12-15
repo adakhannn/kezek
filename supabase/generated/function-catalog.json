@@ -10960,7 +10960,7 @@
     },
     "public.whatsapp_assistant_choose_salons(text,uuid,uuid,text)": {
       "arguments": "p_phone_hash text, p_client uuid, p_exclude uuid, p_query text",
-      "body": "3f7a3c8b8f575de24fa00dfc534a52fa",
+      "body": "d46b71cb2e0784d3ff53cda86e7330d8",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"

@@ -13,6 +13,8 @@
 --      {limited, salons: [{biz_id, name, address, past}]}: at most 10 salons that can answer in WhatsApp now
 --      (private.whatsapp_assistant_state().available: platform switch, approved, the salon's toggle, the client chat in
 --      the tariff and messages left); the salons p_client has booked at come first, the latest first, then by name.
+--      address: the salon's own, or (the field is deprecated, empty for new salons) the one of its oldest active branch
+--      that has an address; salons with the same name differ by it. A salon with a blank name is not listed.
 --      p_client is the one account that owns the number by verified data, null when there is none or several.
 --      p_query null = the list; otherwise every word of it starts a word of the name. No model, no quota: 20 calls an
 --      hour per number, then {limited: true}.
@@ -104,11 +106,16 @@ begin
              where k.client_id = p_client and k.status <> 'cancelled'
              group by k.biz_id
         )
-        select b.id, b.name, b.address, p.last_at is not null as past
+        select b.id, b.name, p.last_at is not null as past,
+               coalesce(nullif(btrim(b.address), ''),
+                        (select btrim(r.address) from public.branches r
+                          where r.biz_id = b.id and r.is_active and btrim(r.address) <> ''
+                          order by r.created_at nulls last, r.id limit 1)) as address
           from public.businesses b
           left join past p on p.biz_id = b.id
          cross join lateral (select private.salon_name_words(b.name) as words) n
          where b.whatsapp_assistant_enabled and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
+           and b.name ~ '[^[:space:]]'
            and (v_query is null
                 or starts_with(array_to_string(n.words, ''), array_to_string(v_query, ''))
                 or not exists (select 1 from unnest(v_query) q

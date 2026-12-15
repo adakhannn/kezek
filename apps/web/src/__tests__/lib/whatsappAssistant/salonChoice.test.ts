@@ -5,6 +5,8 @@ import { handleInbound, salonListPayload, type HandlerDeps } from '@/lib/whatsap
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
 import type { Contact, InboundLease, SalonChoice, WhatsAppAssistantStore } from '@/lib/whatsappAssistant/store';
 import { createWhatsAppAssistantStore } from '@/lib/whatsappAssistant/store';
+import { isCancelText } from '@/lib/whatsappAssistant/text';
+import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
 /*
  * «Запись через WhatsApp», «другой салон»: the list, the search by name and the tap. The SQL side (who is listed, the
@@ -130,6 +132,27 @@ describe('the list of other salons', () => {
     });
 });
 
+test('salons with one long name differ by the address; a short name leaves the description to the address', () => {
+    const name = 'Студия красоты и здоровья «Айгерим» на Курманжан Датка';
+    const rows = (salonListPayload('+996555000111', 'x', [
+        { biz_id: A, name, address: 'г. Ош, ул. Ленина, 1', past: false }, { biz_id: B, name, address: 'г. Ош, ул. Ленина, 2', past: false },
+    ], 'ru').interactive as List).action.sections[0].rows;
+    expect(rows[0].description).not.toBe(rows[1].description);
+    expect(rows.every((row) => row.description!.length <= 72)).toBe(true);
+    expect(rows[1].description).toMatch(/^Студия красоты.* • г\. Ош, ул\. Ленина, 2$/);
+});
+
+describe('no text tells the client to type a word the inbox takes as a command', () => {
+    test.each([['ru', serverWhatsAppAssistantRu], ['ky', serverWhatsAppAssistantKy], ['en', serverWhatsAppAssistantEn]] as const)('%s', (_locale, d) => {
+        const word = [...d['server.whatsAppAssistant.choose.stayHint'].matchAll(/«([^»{]+)»/g)].map((m) => m[1]);
+        expect(word).toHaveLength(1);
+        expect(isCancelText(word[0])).toBe(true);
+        for (const [key, value] of Object.entries(d)) {
+            for (const [, quoted] of value.matchAll(/«([^»]+)»/g)) expect([key, parseInboxCommand(quoted).command]).toEqual([key, 'booking_info']);
+        }
+    });
+});
+
 describe('the tap', () => {
     test('binds, greets, cancels the proposals of the old salon only now, ends the choice', async () => {
         const chat = setup({ choosing_until: OPEN });
@@ -149,6 +172,17 @@ describe('the tap', () => {
         expect(result.outcome).toBe('choice_unavailable');
         expect(off.store.cancelOpenDrafts).not.toHaveBeenCalled();
         expect(off.state()).toMatchObject({ biz_id: A, choosing_until: OPEN });
+    });
+
+    test('a tap delivered after a newer message changes nothing; a retry of the tap itself still works', async () => {
+        const late = setup({ last_inbound_at: new Date(NOW + 1000).toISOString() });
+        expect(await late.tap(`wa1:s:${B}`)).toMatchObject({ replies: [], status: 'ignored', outcome: 'stale_tap' });
+        expect(late.state().biz_id).toBe(A);
+        const retry = setup();
+        await retry.tap(`wa1:s:${B}`);
+        expect(Date.parse(retry.state().last_inbound_at)).toBe(NOW);
+        expect((await retry.tap(`wa1:s:${B}`)).outcome).toBe('salon_bound');
+        expect(retry.store.cancelOpenDrafts).toHaveBeenCalledTimes(1);
     });
 
     test('the present salon tapped keeps its proposals; after STOP a tap is not answered', async () => {
@@ -174,20 +208,36 @@ describe('a name typed while choosing', () => {
         expect(result.outcome).toBe('choice_found');
         expect(list(result).action.sections[0].rows).toHaveLength(1);
         expect(list(result).action.button).toBe('Выбрать салон');
+        expect(list(result).body.text).toContain('Чтобы остаться в «Айгүл», напишите «нет».');
         expect(chat.store.chooseSalons).toHaveBeenCalledWith({ phoneHash: HASH, clientId: null, excludeBizId: null, query: 'Beauty' });
         expect(chat.state()).toMatchObject({ biz_id: A, locale: 'ru', choosing_until: OPEN });
         expect(chat.store.reserve).not.toHaveBeenCalled();
     });
 
-    test('no match and the limit: a short answer, still choosing, no model', async () => {
+    test('no match: a short answer, still choosing, no model; the limit ends the choice', async () => {
         const none = setup({ choosing_until: OPEN }, { salons: [] });
-        expect((await none.text('Незнакомый')).outcome).toBe('choice_not_found');
+        const miss = await none.text('Незнакомый');
+        expect(miss.outcome).toBe('choice_not_found');
+        expect(said(miss)).toContain('Чтобы остаться в «Айгүл», напишите «нет».');
         expect(none.state().choosing_until).toBe(OPEN);
-        expect((await setup({ choosing_until: OPEN }, { limited: true }).text('Beauty')).outcome).toBe('choice_limited');
+        const limited = setup({ choosing_until: OPEN }, { limited: true });
+        const refusal = await limited.text('Beauty');
+        expect(refusal.outcome).toBe('choice_limited');
+        expect(said(refusal)).toContain('Остаёмся в «Айгүл»');
+        expect(limited.state()).toMatchObject({ biz_id: A, choosing_until: null });
         expect(none.store.reserve).not.toHaveBeenCalled();
     });
 
-    test.each(['отмена', 'Отменить запись', 'нет', 'cancel', 'жок'])('%s leaves the choice only: no booking, no proposal is cancelled', async (word) => {
+    test('a question ends the choice and goes to the chat of the present salon; without a salon it is searched', async () => {
+        const chat = setup({ choosing_until: OPEN });
+        expect((await chat.text('How much is a haircut?')).outcome).toBe('model_disabled');
+        expect(chat.store.chooseSalons).not.toHaveBeenCalled();
+        expect(chat.state()).toMatchObject({ biz_id: A, locale: 'en', choosing_until: null });
+        const unbound = setup({ biz_id: null, choosing_until: OPEN });
+        expect((await unbound.text('Beauty Box?')).outcome).toBe('choice_found');
+    });
+
+    test.each(['отмена', 'Отменить запись', 'нет', 'cancel', 'no', 'жок', 'Отмена!', 'нет?', 'отмена )'])('%s leaves the choice only: no booking, no proposal is cancelled', async (word) => {
         const chat = setup({ choosing_until: OPEN });
         const result = await chat.text(word);
         expect(result.outcome).toBe('choice_left');
@@ -197,7 +247,7 @@ describe('a name typed while choosing', () => {
         expect(chat.store.chooseSalons).not.toHaveBeenCalled();
     });
 
-    test.each(['да', 'ок', 'подтвердить'])('%s confirms nothing and is not searched', async (word) => {
+    test.each(['да', 'ок', 'подтвердить', 'ооба', 'Да!', 'ок.', 'да?', 'да)'])('%s confirms nothing and is not searched', async (word) => {
         const chat = setup({ choosing_until: OPEN });
         expect((await chat.text(word)).outcome).toBe('choice_prompt');
         expect(chat.store.chooseSalons).not.toHaveBeenCalled();
@@ -251,7 +301,7 @@ describe('a database without 20261231140000', () => {
         await expect(ask()).resolves.toBeNull();
         answer.error = { code: '57014' };
         await expect(ask()).rejects.toMatchObject({ code: 'WHATSAPP_ASSISTANT_DATABASE_FAILED' });
-        Object.assign(answer, { error: null, data: { limited: false, salons: [{ biz_id: B, name: 'B', address: '', past: true }, { biz_id: 'bad', name: 'x' }] } });
+        Object.assign(answer, { error: null, data: { limited: false, salons: [{ biz_id: B, name: 'B', address: '', past: true }, { biz_id: 'bad', name: 'x' }, { biz_id: A, name: ' \u200B ' }] } });
         await expect(ask()).resolves.toEqual({ limited: false, salons: [{ biz_id: B, name: 'B', address: null, past: true }] });
         await store.saveContact((await store.contact(HASH))!);
         expect(upsert.mock.calls[0][0]).not.toHaveProperty('choosing_until');

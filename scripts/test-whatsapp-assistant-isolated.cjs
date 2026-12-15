@@ -104,7 +104,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             create table auth.users(id uuid primary key, phone text, phone_confirmed_at timestamptz, deleted_at timestamptz);
             create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
             create table public.businesses(id uuid primary key, owner_id uuid, tz text, name text, slug text, is_approved boolean, address text);
-            create table public.branches(id uuid primary key, biz_id uuid, name text);
+            create table public.branches(id uuid primary key, biz_id uuid, name text, address text, is_active boolean default true, created_at timestamptz default now());
             create table public.roles(id uuid primary key, key text, scope text);
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
@@ -465,6 +465,18 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             ${opts.exclude ? `'${opts.exclude}'` : 'null'}, ${opts.query === undefined ? 'null' : q(opts.query)});`);
         assert.deepEqual(names(await choose({ exclude: biz.a })), ['Салон 100% красоты'], 'the others, without the present salon and the unapproved one');
         assert.deepEqual((await choose({ exclude: biz.b })).salons, [{ biz_id: biz.a, name: 'Тестовый бизнес 1', address: null, past: false }]);
+        // businesses.address is deprecated: an empty one gives the oldest active branch that has an address.
+        const branch = (address, active, days) => `('${id()}', '${biz.a}', 'f', ${address === null ? 'null' : q(address)}, ${active}, now() - interval '${days} days')`;
+        await sql(`update public.businesses set address = '  ' where id = '${biz.a}';
+            insert into public.branches(id, biz_id, name, address, is_active, created_at) values ${[
+        branch('закрытый', false, 9), branch(null, true, 8), branch(' ', true, 7), branch(' ул. Первая 1 ', true, 6), branch('ул. Вторая 2', true, 5)].join(', ')};`);
+        assert.equal((await choose({ exclude: biz.b })).salons[0].address, 'ул. Первая 1', 'no business address: the branch');
+        await sql(`update public.businesses set address = 'ул. Своя 3' where id = '${biz.a}';`);
+        assert.equal((await choose({ exclude: biz.b })).salons[0].address, 'ул. Своя 3', 'the business address first');
+        await sql(`update public.businesses set address = null where id = '${biz.a}'; delete from public.branches where biz_id = '${biz.a}' and name = 'f';
+            update public.businesses set name = E' \\t' where id = '${biz.b}';`);
+        assert.deepEqual(names(await choose({ exclude: biz.a })), [], 'a blank name is not listed');
+        await sql(`update public.businesses set name = 'Салон 100% красоты' where id = '${biz.b}';`);
         await toggle('b', false);
         assert.deepEqual(names(await choose({ exclude: biz.a })), [], 'a salon that turned WhatsApp off is gone');
         assert.equal((await json(`select public.whatsapp_assistant_status('${biz.b}');`)).available, false, 'and a tap on an old list is refused by the same rule');
