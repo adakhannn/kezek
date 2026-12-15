@@ -2,10 +2,11 @@ import { useCallback } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import Button from '../../components/ui/Button';
 import { colors } from '../../constants/colors';
 import { useToast } from '../../contexts/ToastContext';
-import { LanguageSwitcher, useLanguage, type MobileI18nKey } from '../../i18n';
+import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { loadAppleAuthentication } from '../../lib/appleAuth';
 import { supabase } from '../../lib/supabase';
 import { webPageUrl } from '../../lib/webLinks';
@@ -160,7 +161,7 @@ export default function SignInScreen() {
   return (
     <View style={styles.page}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} testID="sign-in-page">
-        {/* The language can be chosen before signing in (KG / RU / EN). */}
+        {/* The language can be chosen before signing in. */}
         <LanguageSwitcher style={styles.languageSwitcher} />
         <View style={styles.header}>
           <AuthHeroBadge />

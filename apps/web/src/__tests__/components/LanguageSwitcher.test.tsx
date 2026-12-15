@@ -2,8 +2,8 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
 
 const mockRefresh = jest.fn();
 
@@ -16,6 +16,11 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 }));
 
 const setLocale = jest.fn();
+const trigger = () => screen.getByRole('button', { name: 'Язык: Русский' });
+const open = () => {
+    render(<LanguageSwitcher />);
+    fireEvent.click(trigger());
+};
 
 describe('LanguageSwitcher', () => {
     beforeEach(() => {
@@ -29,34 +34,58 @@ describe('LanguageSwitcher', () => {
         });
     });
 
-    it('exposes the language group and current selection to assistive technologies', () => {
+    it('shows the current language by its own name without opening anything', () => {
         render(<LanguageSwitcher />);
 
-        expect(screen.getByRole('group', { name: 'Язык' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Кыргызча' }).getAttribute('aria-pressed')).toBe('false');
-        expect(screen.getByRole('button', { name: 'Русский' }).getAttribute('aria-pressed')).toBe('true');
-        expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
+        expect(trigger().textContent).toBe('Русский');
+        expect(trigger().getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByRole('menu')).toBeNull();
     });
 
-    it('switches language and runs the optional close callback', () => {
-        const onLanguageChange = jest.fn();
-        render(<LanguageSwitcher onLanguageChange={onLanguageChange} />);
+    it('lists every language in its own words, marked for speech, with the current one focused', () => {
+        open();
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        expect(screen.getByRole('menu', { name: 'Язык' })).toBeTruthy();
+        const items = screen.getAllByRole('menuitemradio');
+        expect(items.map((item) => [item.textContent, item.getAttribute('lang'), item.getAttribute('aria-checked')])).toEqual([
+            ['Кыргызча', 'ky', 'false'],
+            ['Русский', 'ru', 'true'],
+            ['English', 'en', 'false'],
+        ]);
+        expect(document.activeElement).toBe(items[1]);
+    });
+
+    it('switches the language, refreshes the server text, closes and returns the focus', () => {
+        open();
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
 
         expect(setLocale).toHaveBeenCalledWith('en');
-        expect(onLanguageChange).toHaveBeenCalledTimes(1);
         expect(mockRefresh).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(trigger());
     });
 
-    it('does not refresh server components when the selected language is already active', () => {
-        const onLanguageChange = jest.fn();
-        render(<LanguageSwitcher onLanguageChange={onLanguageChange} />);
+    it('picking the language already shown makes it a choice and does not refresh the page', () => {
+        open();
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Русский' }));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Русский' }));
-
-        expect(setLocale).not.toHaveBeenCalled();
+        expect(setLocale).toHaveBeenCalledWith('ru');
         expect(mockRefresh).not.toHaveBeenCalled();
-        expect(onLanguageChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves with the arrow keys and closes on Escape or a press outside', () => {
+        open();
+        const items = screen.getAllByRole('menuitemradio');
+        fireEvent.keyDown(items[1], { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(items[2]);
+        fireEvent.keyDown(items[2], { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(items[0]);
+        fireEvent.keyDown(items[0], { key: 'Escape' });
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(trigger());
+
+        fireEvent.click(trigger());
+        fireEvent.mouseDown(document.body);
+        expect(screen.queryByRole('menu')).toBeNull();
     });
 });

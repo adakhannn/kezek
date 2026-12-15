@@ -56,9 +56,10 @@ describe('auth screens in Kyrgyz', () => {
 
         expect(await screen.findByText("Kezek'ке кирүү", {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Google менен улантуу')).toBeTruthy();
-        expect(screen.getByLabelText('Кыргызча').props.accessibilityState).toMatchObject({ selected: true });
+        expect(screen.getByText('Кыргызча')).toBeTruthy();
 
-        fireEvent.press(screen.getByText('RU'));
+        fireEvent.press(screen.getByLabelText('Тил: Кыргызча'));
+        fireEvent.press(screen.getByTestId('language-option-ru'));
         expect(screen.getByText('Вход в Kezek')).toBeTruthy();
         expect(screen.getByText('Продолжить с Google')).toBeTruthy();
         expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, 'ru');

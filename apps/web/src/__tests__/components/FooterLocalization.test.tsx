@@ -24,11 +24,13 @@ describe('Footer localization', () => {
             </LanguageProvider>,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Кыргызча' }));
         expect(screen.getByRole('link', { name: 'Бизнести кошуу' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Командага кошулуу' })).toBeTruthy();
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
         expect(screen.getByRole('link', { name: 'Connect a business' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Join a team' })).toBeTruthy();
     });

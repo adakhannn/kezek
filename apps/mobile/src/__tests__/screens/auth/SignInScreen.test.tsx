@@ -480,8 +480,8 @@ describe('SignInScreen', () => {
         render(<SignInScreen />);
 
         fireEvent.press(screen.getByTestId('sign-in-terms'));
-        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/terms$/)));
+        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/terms\?lang=ru$/)));
         fireEvent.press(screen.getByTestId('sign-in-privacy'));
-        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/privacy$/)));
+        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/privacy\?lang=ru$/)));
     });
 });

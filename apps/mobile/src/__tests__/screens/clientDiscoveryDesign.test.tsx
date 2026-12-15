@@ -7,7 +7,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { formatCalendarDayShort } from '@shared-client/visitFormat';
 
 import { SalonListState } from '../../screens/home/DiscoverySections';
-import { HomeHeaderSignIn } from '../../screens/home/HomeHeaderBar';
+import { NavigationSessionProvider } from '../../navigation/NavigationSessionContext';
+import { HomeHeaderActions, HomeHeaderSignIn } from '../../screens/home/HomeHeaderBar';
 import { SalonRow } from '../../screens/home/SalonSections';
 import { ServiceTilesSection } from '../../screens/home/ServiceTilesSection';
 import {
@@ -254,5 +255,15 @@ describe('Home header', () => {
         render(<HomeHeaderSignIn />);
         fireEvent.press(screen.getByText('Войти'));
         expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
+    });
+
+    test.each([false, true])('the language is in the header, signed in: %s', (hasSession) => {
+        render(
+            <NavigationSessionProvider value={{ session: null, hasSession }}>
+                <HomeHeaderActions />
+            </NavigationSessionProvider>,
+        );
+        expect(screen.getByLabelText('Язык: Русский')).toBeTruthy();
+        expect(screen.queryByText('Войти') === null).toBe(hasSession);
     });
 });

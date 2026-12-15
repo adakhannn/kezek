@@ -7,7 +7,7 @@
  */
 export type Locale = 'ru' | 'ky' | 'en';
 
-/** Display order of the language switcher, as on the website: KG / RU / EN. */
+/** Display order of the language switcher, as on the website: Кыргызча, Русский, English. */
 export const LOCALES: readonly Locale[] = ['ky', 'ru', 'en'];
 
 export const DEFAULT_LOCALE: Locale = 'ru';

@@ -43,14 +43,16 @@ describe('BranchRatingCard', () => {
         expect(screen.getByTestId('rating-index-caption').textContent).toBe('Индекс работы, видит только команда');
         expect(screen.getByText('Отзывы клиентов')).toBeTruthy();
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
         expect(screen.getByRole('heading', { name: 'Branch rating' })).toBeTruthy();
         expect(screen.getByText('No data yet')).toBeTruthy();
         expect(screen.getByTestId('rating-index-caption').textContent).toBe('Work index, visible to the team only');
         expect(screen.getByText('Client reviews')).toBeTruthy();
         expect(screen.queryByText('Рейтинг филиала')).toBeNull();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Кыргызча' }));
         expect(screen.getByRole('heading', { name: 'Филиалдын рейтинги' })).toBeTruthy();
         expect(screen.getByText('Азырынча маалымат жок')).toBeTruthy();
         expect(screen.getByText('Кардарлардын пикирлери')).toBeTruthy();

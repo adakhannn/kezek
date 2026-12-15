@@ -21,7 +21,8 @@ async function signInMultiRoleUser(page: Page) {
 }
 
 function switcher(page: Page) {
-    return page.locator('header button[aria-haspopup="menu"]').first();
+    // The language menu stands before the account menu in the header.
+    return page.locator('header button[aria-haspopup="menu"]:not([data-testid="language-trigger"])').first();
 }
 
 test.describe('Переключение ролей и бизнеса', () => {

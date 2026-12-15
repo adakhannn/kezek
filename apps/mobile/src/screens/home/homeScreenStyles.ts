@@ -27,6 +27,7 @@ export const styles = StyleSheet.create({
     listFooter: { paddingVertical: space.xxl },
     footerBlock: { marginTop: space.xxl, gap: space.xxl },
 
+    headerActions: { flexDirection: 'row', alignItems: 'center', paddingRight: space.xs },
     headerSignIn: {
         minHeight: MIN_TOUCH_TARGET,
         minWidth: MIN_TOUCH_TARGET,

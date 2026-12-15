@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { LanguageRow } from '../../components/LanguageSwitcher';
 import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -10,7 +11,7 @@ import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
-import { LanguageSwitcher, useLanguage } from '../../i18n';
+import { useLanguage } from '../../i18n';
 import { CabinetWorkspacesBlock } from '../cabinet/CabinetWorkspacesBlock';
 import { AccountDeletionCard } from './AccountDeletionCard';
 import { LoginConnectionsCard } from './MessengerConnections';
@@ -60,6 +61,9 @@ export function ProfileScreenSections({ data }: Props) {
                         <Text style={local.heroName} numberOfLines={1}>{displayName}</Text>
                     </View>
                 </View>
+
+                {/* First: someone who cannot read the screen finds it without scrolling. */}
+                <LanguageRow />
 
                 <Section title={t('cabinet.profile.personal')} gap={0}>
                     <Card variant="plain" padding="md" style={local.formCard}>
@@ -207,10 +211,6 @@ export function ProfileScreenSections({ data }: Props) {
                     size="lg"
                     fullWidth
                 />
-
-                <Section title={t('common.language.title')} caption={t('common.language.hint')}>
-                    <LanguageSwitcher />
-                </Section>
 
                 <Section title={t('cabinet.profile.account.title')} gap={space.md}>
                     <ListGroup inset>

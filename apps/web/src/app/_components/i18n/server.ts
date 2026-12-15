@@ -17,7 +17,22 @@ const dictionaries: Dictionaries = {
 };
 
 /**
- * Серверная функция для получения локали из cookie
+ * A first visit has no cookie yet: the browser's first language, by the same rule as the client
+ * (navigator.language in LanguageProvider), so the page is not sent in Russian and then half-switched.
+ */
+async function browserLocale(): Promise<Locale | null> {
+    try {
+        const { headers } = await import('next/headers');
+        const first = (await headers()).get('accept-language')?.trim().slice(0, 2).toLowerCase();
+        return first === 'ru' || first === 'ky' || first === 'en' ? first : null;
+    } catch {
+        // Outside a request scope.
+        return null;
+    }
+}
+
+/**
+ * Серверная функция для получения локали: cookie, затем язык браузера, затем русский
  * Используется в server components для определения текущей локали
  */
 export async function getServerLocale(): Promise<Locale> {
@@ -30,14 +45,14 @@ export async function getServerLocale(): Promise<Locale> {
     } catch {
         // ignore
     }
-    return defaultLocale;
+    return (await browserLocale()) ?? defaultLocale;
 }
 
 /**
  * Серверная функция для получения переводов в server components
  * 
  * @param locale - Если передана локаль, функция работает синхронно и использует её
- *                 Если не передана, функция работает асинхронно и читает локаль из cookie
+ *                 Если не передана, функция работает асинхронно и берёт локаль из getServerLocale()
  */
 export function getT(locale: Locale): <K extends I18nKey>(key: K, fallback?: string) => string;
 export function getT(): Promise<<K extends I18nKey>(key: K, fallback?: string) => string>;
@@ -58,20 +73,10 @@ export function getT(locale?: Locale): (<K extends I18nKey>(key: K, fallback?: s
         return t as <K extends I18nKey>(key: K, fallback?: string) => string;
     }
     
-    // Если локаль не передана, работаем асинхронно и читаем из cookie
+    // Если локаль не передана, работаем асинхронно: cookie, язык браузера, русский
     return (async () => {
-        let actualLocale: Locale = defaultLocale;
-        
-        try {
-            const { getLocaleFromCookieServer } = await import('@/lib/cookies');
-            const cookieLocale = await getLocaleFromCookieServer();
-            if (cookieLocale) {
-                actualLocale = cookieLocale;
-            }
-        } catch {
-            // ignore, используем defaultLocale
-        }
-        
+        const actualLocale = await getServerLocale();
+
         return <K extends I18nKey>(key: K, fallback?: string): string => {
             const dict = dictionaries[actualLocale] || {};
             if (Object.prototype.hasOwnProperty.call(dict, key)) {

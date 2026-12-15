@@ -1,13 +1,12 @@
 ﻿'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { CabinetLinkList } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
-import { LanguageSwitcher } from './i18n/LanguageSwitcher';
 
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { ShellAccount } from '@/lib/shellAccount';
@@ -17,7 +16,7 @@ type MobileHeaderMenuProps = {
     account: ShellAccount | null;
 };
 
-/** The burger below 1024 px: language, the account's cabinets, «Войти» or «Выйти» (client design §4.7). */
+/** The burger below 1024 px: the account's cabinets, «Войти» or «Выйти» (client design §4.7). */
 export function MobileHeaderMenu({ account }: MobileHeaderMenuProps) {
     const pathname = usePathname();
     return <MobileHeaderMenuContent key={pathname} account={account} />;
@@ -26,6 +25,7 @@ export function MobileHeaderMenu({ account }: MobileHeaderMenuProps) {
 function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
     const [isOpen, setIsOpen] = useState(false);
     const { t } = useLanguage();
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -36,14 +36,25 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
             }
         };
 
+        // The language menu beside the burger opens over the same area: only one is open at a time.
+        const onPointerDown = (event: MouseEvent | TouchEvent) => {
+            if (event.target instanceof Node && !containerRef.current?.contains(event.target)) setIsOpen(false);
+        };
+
         document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
+        document.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('touchstart', onPointerDown);
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('mousedown', onPointerDown);
+            document.removeEventListener('touchstart', onPointerDown);
+        };
     }, [isOpen]);
 
     const close = () => setIsOpen(false);
 
     return (
-        <>
+        <div ref={containerRef}>
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
@@ -80,12 +91,7 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                                 </section>
                             ) : null}
 
-                            <section className="flex items-center justify-between gap-3 px-3">
-                                <p className="text-sm text-[var(--text-secondary)]">{t('header.language', 'Язык')}</p>
-                                <LanguageSwitcher onLanguageChange={close} />
-                            </section>
-
-                            <div className="border-t border-[var(--border-subtle)] pt-4">
+                            <div className={account ? 'border-t border-[var(--border-subtle)] pt-4' : undefined}>
                                 {account ? (
                                     <SignOutButton
                                         onAction={close}
@@ -102,6 +108,6 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                     </div>
                 </>
             ) : null}
-        </>
+        </div>
     );
 }

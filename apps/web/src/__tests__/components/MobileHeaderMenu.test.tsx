@@ -57,6 +57,15 @@ describe('MobileHeaderMenu', () => {
         expect(screen.getByRole('button', { name: 'Меню', expanded: false })).toBeTruthy();
     });
 
+    test('a press outside closes it, so the language menu beside it never opens under it', () => {
+        render(<MobileHeaderMenu account={null} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+        fireEvent.mouseDown(screen.getByRole('link', { name: 'Войти' }));
+        expect(screen.getByRole('button', { name: 'Меню', expanded: true })).toBeTruthy();
+        fireEvent.mouseDown(document.body);
+        expect(screen.getByRole('button', { name: 'Меню', expanded: false })).toBeTruthy();
+    });
+
     test('closes immediately when the sign-in link is selected', async () => {
         render(<MobileHeaderMenu account={null} />);
 

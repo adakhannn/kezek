@@ -4,7 +4,7 @@ import { useUserRole } from '../hooks/useUserRole';
 import { useLanguage } from '../i18n';
 import DashboardScreen from '../screens/DashboardScreen';
 import HomeScreen from '../screens/HomeScreen';
-import { HomeHeaderSignIn, HomeHeaderTitle } from '../screens/home/HomeHeaderBar';
+import { HomeHeaderActions, HomeHeaderTitle } from '../screens/home/HomeHeaderBar';
 import StaffScreen from '../screens/StaffScreen';
 import { CabinetNavigator } from './CabinetNavigator';
 import {
@@ -33,10 +33,10 @@ export default function MainNavigator() {
                 component={HomeScreen}
                 options={{
                     title: t('nav.home'),
-                    // Client design §4.1: the wordmark instead of a «Главная» title; «Войти» while signed out.
+                    // Client design §4.1: the wordmark instead of a «Главная» title; the language, and «Войти» while signed out.
                     headerTitle: HomeHeaderTitle,
                     headerTitleAlign: 'left',
-                    headerRight: hasSession ? undefined : HomeHeaderSignIn,
+                    headerRight: HomeHeaderActions,
                     tabBarLabel: t('nav.home'),
                     tabBarAccessibilityLabel: t('nav.homeTabA11y'),
                     tabBarIcon: renderTabIcon('home'),

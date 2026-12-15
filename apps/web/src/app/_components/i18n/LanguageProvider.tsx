@@ -7,7 +7,7 @@ import { loadDictionary, loadedDictionary, rememberDictionary, russianDictionary
 
 import { getLocaleFromCookie, setLocaleInCookie } from '@/lib/cookies';
 import { logWarn } from '@/lib/log';
-import { savePreferredLocale } from '@/lib/preferredLocaleSync';
+import { rememberLocaleChoice, savePreferredLocale } from '@/lib/preferredLocaleSync';
 
 type Locale = 'ky' | 'ru' | 'en';
 
@@ -61,6 +61,15 @@ function persistLocale(locale: Locale) {
     document.documentElement.lang = locale;
 }
 
+/**
+ * Shows the language the signed-in account already has (AuthStatusUpdater), on a browser where nobody
+ * chose one. Not a choice of this browser: nothing is sent to the profile.
+ */
+export function adoptLocale(next: Locale) {
+    persistLocale(next);
+    window.dispatchEvent(new CustomEvent(LOCALE_CHANGED, { detail: next }));
+}
+
 function createLocaleStore(fallback: Locale) {
     // Only an explicit choice that could not be persisted needs an in-memory fallback.
     let transientLocale: Locale | null = null;
@@ -85,6 +94,7 @@ function createLocaleStore(fallback: Locale) {
         };
     };
     const setLocale = (next: Locale) => {
+        rememberLocaleChoice();
         persistLocale(next);
         // The signed-in user's notifications follow the site language (FE-10).
         savePreferredLocale(next);

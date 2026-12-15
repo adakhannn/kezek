@@ -1,7 +1,19 @@
 import { apiRequest } from '../lib/api';
 import { logDebug } from '../lib/log';
 import { supabase } from '../lib/supabase';
-import type { Locale } from './locale';
+import { isLocale, type Locale } from './locale';
+
+/** The language saved in the profile, or null when it has none or cannot be read. */
+export async function readProfileLocale(userId: string): Promise<Locale | null> {
+    try {
+        const { data, error } = await supabase.from('profiles').select('preferred_locale').eq('id', userId).maybeSingle();
+        const value = error ? null : (data as { preferred_locale?: unknown } | null)?.preferred_locale;
+        return isLocale(value) ? value : null;
+    } catch (error) {
+        logDebug('i18n', 'Failed to read the profile language', { error });
+        return null;
+    }
+}
 
 /**
  * Saves the app language as profiles.preferred_locale, the language of the user's notifications,

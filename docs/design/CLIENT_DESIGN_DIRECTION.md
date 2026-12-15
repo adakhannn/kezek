@@ -380,7 +380,7 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 
 **Phone (top to bottom):**
 
-1. Top bar 56: wordmark (left); right: language «KG · RU» (web only; the app keeps language in Profile) and «Войти» ghost button when signed out (signed in: nothing — the account is in the tab bar / header menu).
+1. Top bar 56: wordmark (left); right: the language (a globe and the current language by its own name, e.g. «Кыргызча»; it opens the list «Кыргызча / Русский / English»; site and app, signed in and out, since 2026-12-15) and «Войти» ghost button when signed out (signed in: no account entry — it is in the tab bar / header menu). On the site the language is in the header on every page and at every width, never inside the burger; in the app it is also on the sign-in screen and is the first row of Profile. No flags, no KG / RU / EN codes.
 2. Signed-in extras, only when present, as one compact row each above the question: the live queue ticket and the next visit «Ваша запись: ср, 9 дек. • 14:00 · Айгерим Бьюти ›» (existing data and components, restyled as a surface row).
 3. `display` «Что сделаем?» / «Эмне кылабыз?» / «What would you like?», 12 top. On its right, the audience control as a small ghost dropdown «Женщинам ▾» / «Аялдарга ▾» / «For women ▾» (36 visual, 44 hit) opening a sheet with «Женщинам / Мужчинам / Всем» (existing audience values and the first-visit question stay).
 4. `ServiceTiles` (§3.1), 14 top.

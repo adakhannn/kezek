@@ -3,9 +3,21 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { adoptLocale } from './i18n/LanguageProvider';
+
 import { getLocaleFromCookie } from '@/lib/cookies';
-import { syncPreferredLocaleForUser } from '@/lib/preferredLocaleSync';
+import { isLocale, syncPreferredLocaleForUser, type Locale } from '@/lib/preferredLocaleSync';
 import { supabase } from '@/lib/supabaseClient';
+
+/** The language saved in the caller's profile; null when none, undefined when it cannot be read. */
+async function readProfileLocale(userId: string): Promise<Locale | null | undefined> {
+    // Outside the auth callback: supabase-js must not be re-entered from inside it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const { data, error } = await supabase.from('profiles').select('preferred_locale').eq('id', userId)
+        .maybeSingle<{ preferred_locale: string | null }>();
+    if (error || !data) return undefined;
+    return isLocale(data.preferred_locale) ? data.preferred_locale : null;
+}
 
 /**
  * Keeps Server Components in sync with meaningful authentication changes.
@@ -29,6 +41,18 @@ export function AuthStatusUpdater() {
             }, 150);
         };
 
+        // Notifications and the site speak one language to a signed-in user (FE-10).
+        const syncLocale = (userId: string | null) => {
+            void syncPreferredLocaleForUser(userId, getLocaleFromCookie(), {
+                readSaved: readProfileLocale,
+                adopt: (locale) => {
+                    if (!mounted) return;
+                    adoptLocale(locale);
+                    router.refresh();
+                },
+            });
+        };
+
         const {
             data: { subscription },
         } = supabase.auth.onAuthStateChange((event, session) => {
@@ -39,15 +63,14 @@ export function AuthStatusUpdater() {
             if (event === 'INITIAL_SESSION' || !initialized) {
                 initialized = true;
                 lastUserId = currentUserId;
-                // Booking notifications follow the site language of the signed-in user (FE-10).
-                syncPreferredLocaleForUser(currentUserId, getLocaleFromCookie());
+                syncLocale(currentUserId);
                 return;
             }
 
             if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
                 if (lastUserId !== currentUserId) {
                     lastUserId = currentUserId;
-                    syncPreferredLocaleForUser(currentUserId, getLocaleFromCookie());
+                    syncLocale(currentUserId);
                     queueRefresh();
                 }
                 return;

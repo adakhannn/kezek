@@ -9,8 +9,9 @@ import { getShellViewer } from '@/lib/shellViewer';
 
 /**
  * A 64 px bar on the page surface with a hairline (client design §4.7). From 1024 px: wordmark,
- * language, «Мои записи» or «Войти», the account menu. Below: the wordmark and the burger, which
- * holds everything, so nothing overflows between 640 and 1024 px.
+ * language, «Мои записи» or «Войти», the account menu. Below: the wordmark, the language and the
+ * burger, which holds the rest, so nothing overflows between 320 and 1024 px. The language is never
+ * inside the burger: a visitor who cannot read the page would not look for it there.
  */
 export async function AppShellHeader() {
     const viewer = await getShellViewer();
@@ -19,14 +20,12 @@ export async function AppShellHeader() {
         : null;
     return (
         <AppShellHeaderFrame>
-            <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-1 px-4 sm:px-6 lg:gap-3 lg:px-8">
                 <div className="mr-auto flex min-w-0 items-center">
                     <Logo />
                 </div>
 
-                <div className="hidden lg:block">
-                    <LanguageSwitcher />
-                </div>
+                <LanguageSwitcher />
 
                 <AuthStatusServer />
 

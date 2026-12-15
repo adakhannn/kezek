@@ -1,5 +1,6 @@
 import { Linking } from 'react-native';
 
+import { getRequestLocale } from '../i18n/locale';
 import { apiRequest } from './api';
 import { getMobileApiUrl } from './apiUrl';
 
@@ -34,9 +35,9 @@ export async function openWebAsCurrentUser(next: string): Promise<void> {
     await Linking.openURL(response.url);
 }
 
-/** A public page of the website, e.g. `/privacy`. */
+/** A public page of the website, e.g. `/privacy`, in the app's language. */
 export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion'): string {
-    return `${getMobileApiUrl()}${path}`;
+    return `${getMobileApiUrl()}${path}?lang=${getRequestLocale()}`;
 }
 
 /** The web profile: Yandex linking, whose OAuth state lives in a browser cookie, runs there. */

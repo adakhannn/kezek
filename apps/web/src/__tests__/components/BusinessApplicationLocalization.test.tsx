@@ -36,12 +36,14 @@ describe('Business application localization', () => {
         expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kezek' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Войдите перед отправкой заявки' })).toBeTruthy();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Кыргызча' }));
         expect(screen.getByRole('heading', { name: 'Бизнести Kezekке кошуу' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Арыз жөнөтүүдөн мурун кириңиз' })).toBeTruthy();
         expect(document.documentElement.lang).toBe('ky');
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
         expect(screen.getByRole('heading', { name: 'Connect a business to Kezek' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Sign in before submitting an application' })).toBeTruthy();
         expect(document.documentElement.lang).toBe('en');
@@ -58,7 +60,8 @@ describe('Business application localization', () => {
         const { container } = renderPage(true);
         await screen.findByLabelText('Ваше имя');
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
 
         expect(screen.getByLabelText('Your name')).toBeTruthy();
         expect(screen.getByLabelText('Business category')).toBeTruthy();
@@ -73,7 +76,8 @@ describe('Business application localization', () => {
             'You already have the maximum number of active applications. Wait for a decision or cancel an unnecessary application.',
         )).toBeTruthy());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
+        fireEvent.click(screen.getByTestId('language-trigger'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Кыргызча' }));
         expect(screen.getByText(
             'Активдүү арыздардын максималдуу санына жеттиңиз. Чечимди күтүңүз же керексиз арызды жокко чыгарыңыз.',
         )).toBeTruthy();

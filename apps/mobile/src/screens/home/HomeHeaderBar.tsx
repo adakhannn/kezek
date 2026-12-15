@@ -1,9 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import Logo from '../../components/Logo';
 import { useLanguage } from '../../i18n';
+import { useNavigationSession } from '../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../navigation/types';
 
 import { styles } from './homeScreenStyles';
@@ -13,7 +15,21 @@ export function HomeHeaderTitle() {
     return <Logo variant="wordmark" height={24} />;
 }
 
-/** «Войти» on the right of the Home header, only while signed out. */
+/**
+ * The right of the Home header, the first screen everyone sees: the language, and «Войти» while
+ * signed out.
+ */
+export function HomeHeaderActions() {
+    const { hasSession } = useNavigationSession();
+    return (
+        <View style={styles.headerActions}>
+            <LanguageSwitcher />
+            {hasSession ? null : <HomeHeaderSignIn />}
+        </View>
+    );
+}
+
+/** «Войти», only while signed out. */
 export function HomeHeaderSignIn() {
     const { t } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -26,7 +42,7 @@ export function HomeHeaderSignIn() {
             style={({ pressed }) => [styles.headerSignIn, pressed ? styles.pressed : null]}
             testID="home-header-sign-in"
         >
-            <Text style={styles.headerSignInText}>{t('discovery.home.signIn')}</Text>
+            <Text style={styles.headerSignInText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{t('discovery.home.signIn')}</Text>
         </Pressable>
     );
 }

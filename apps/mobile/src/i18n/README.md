@@ -1,6 +1,6 @@
 # Переводы мобильного приложения
 
-Статус: текущее руководство. Обновлено 24 ноября 2026. Для тех, кто переводит экраны `apps/mobile`. Источник: код этой папки и [scripts/check-i18n.mjs](../../../../scripts/check-i18n.mjs).
+Статус: текущее руководство. Обновлено 15 декабря 2026. Для тех, кто переводит экраны `apps/mobile`. Источник: код этой папки и [scripts/check-i18n.mjs](../../../../scripts/check-i18n.mjs).
 
 Языки — `ru` (по умолчанию), `ky`, `en`, как на сайте. Переведены все экраны; русский текст вне `t()` остался в нескольких внутренних местах и учтён в [базе](../../../../scripts/i18n-untranslated-baseline.json) под путями `apps/mobile/…`.
 
@@ -31,19 +31,19 @@
 
 | Файл | Что делает |
 |---|---|
-| `index.ts` | Публичный вход: `LanguageProvider`, `useLanguage`, `LanguageSwitcher`, `MobileI18nKey`, `Translate`, `Locale`, `translate`, `translatePlural`, `pluralForm` |
+| `index.ts` | Публичный вход: `LanguageProvider`, `useLanguage`, `MobileI18nKey`, `Translate`, `Locale`, `translate`, `translatePlural`, `pluralForm` |
 | `LanguageProvider.tsx` | Контекст `{ locale, setLocale, t, ready }`, подключён в `App.tsx` снаружи `ErrorBoundary`, поэтому экран ошибки тоже на выбранном языке. Без провайдера (unit-тесты) `useLanguage()` отдаёт русский. `RootNavigator` ждёт `ready`, чтобы первый экран сразу был на сохранённом языке |
-| `locale.ts` | `Locale`, `LOCALES` (порядок KG / RU / EN), язык запросов и `withLocaleHeader()` |
+| `locale.ts` | `Locale`, `LOCALES` (порядок Кыргызча, Русский, English), язык запросов и `withLocaleHeader()` |
 | `localeStorage.ts` | Выбор хранится в `expo-secure-store` под ключом `kezek_locale` на устройстве и переживает выход из аккаунта. `readStoredLocale()` отдаёт `null`, если выбора нет; `loadStoredLocale()` в этом случае отдаёт русский |
-| `profileLocaleSync.ts` | `POST /api/profile/locale` с Bearer-токеном: язык уведомлений в `profiles.preferred_locale` |
-| `LanguageSwitcher.tsx` | Переключатель KG / RU / EN: экран входа и профиль |
+| `profileLocaleSync.ts` | `POST /api/profile/locale` с Bearer-токеном: язык уведомлений в `profiles.preferred_locale`; чтение этого языка для устройства без выбора |
+| [`../components/LanguageSwitcher.tsx`](../components/LanguageSwitcher.tsx) | Выбор языка, как в шапке сайта: глобус и название текущего языка на нём самом, по нажатию — список из трёх языков. Кнопка `LanguageSwitcher` — в шапке главной (с входом и без) и на экране входа, строка `LanguageRow` — первая в профиле |
 | `plural.ts` | `pluralForm()` и `translatePlural()`: форма текста с числом в ru, ky и en |
 | `translate.ts` | `translate()` и `createTranslate()`: поиск ключа и подстановка `{параметров}` за один проход; `t.locale` — язык `t` |
 | `dictionaries/` | Словари; проверка русского текста эту папку не сканирует |
 
 ## Язык на сервере
 
-- Каждый запрос `lib/api.ts` (`apiRequest`) и `lib/fetchWithTimeout.ts` отправляет заголовок `X-Kezek-Locale: ru|ky|en`. Web API ([serverMessages.ts](../../../web/src/lib/serverMessages.ts)) берёт язык из cookie `kezek_lang`, иначе из этого заголовка, иначе русский, и переводит поля `message`/`error` ответа.
-- Язык, выбранный после входа, сразу сохраняется в профиль. После каждого входа (`SIGNED_IN`) язык отправляется в профиль, если на этом устройстве он выбран явно: сохранён в SecureStore или выбран переключателем в этом запуске. Русский по умолчанию, который никто не выбирал, не отправляется. Пара «пользователь — язык» отправляется один раз за запуск, а смена языка это сбрасывает: KG → выход → EN на экране входа → вход снова отправляет язык. Ошибки игнорируются: язык экрана от них не зависит.
+- Каждый запрос `lib/api.ts` (`apiRequest`) и `lib/fetchWithTimeout.ts` отправляет заголовок `X-Kezek-Locale: ru|ky|en`. Web API ([serverMessages.ts](../../../web/src/lib/serverMessages.ts)) берёт язык из этого заголовка, иначе из cookie `kezek_lang`, иначе русский, и переводит поля `message`/`error` ответа.
+- Язык, выбранный после входа, сразу сохраняется в профиль. После каждого входа (`SIGNED_IN`) язык отправляется в профиль, если на этом устройстве он выбран явно: сохранён в SecureStore или выбран переключателем в этом запуске. Русский по умолчанию, который никто не выбирал, не отправляется: новое или переустановленное приложение после входа показывает язык профиля (выбранный раньше здесь или на сайте). Он хранится отдельно (`kezek_locale_account`) и выбором не считается: следующий запуск сразу открывается на нём, а в чужой профиль он не попадёт. Сайт делает так же ([preferredLocaleSync.ts](../../../web/src/lib/preferredLocaleSync.ts)). Пара «пользователь — язык» отправляется один раз за запуск, а смена языка это сбрасывает: кыргызский → выход → английский на экране входа → вход снова отправляет язык. Ошибки игнорируются: язык экрана от них не зависит.
 
 Проверки: [LanguageProvider.test.tsx](../__tests__/i18n/LanguageProvider.test.tsx), [plural.test.ts](../__tests__/i18n/plural.test.ts), [CrashScreen.test.tsx](../__tests__/i18n/CrashScreen.test.tsx), [localeHeader.test.ts](../__tests__/i18n/localeHeader.test.ts), [errors.test.ts](../__tests__/lib/errors.test.ts), [AuthScreensKyrgyz.test.tsx](../__tests__/screens/auth/AuthScreensKyrgyz.test.tsx).
