@@ -27,9 +27,12 @@ export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) 
  */
 export const LEGAL_UPDATED_AT = new Date('2026-11-28T12:00:00+06:00');
 
+/** The privacy policy changed later than the other legal pages: the list of processors (15 December 2026). */
+export const PRIVACY_UPDATED_AT = new Date('2026-12-15T12:00:00+06:00');
+
 /** The update date in the owner's style: «28 ноября 2026», «2026-ж., 28-ноябрь», «November 28, 2026». */
-export function formatLegalUpdatedAt(locale: Locale): string {
-    const formatted = formatLocalizedDate(LEGAL_UPDATED_AT, locale, {
+export function formatLegalUpdatedAt(locale: Locale, date: Date = LEGAL_UPDATED_AT): string {
+    const formatted = formatLocalizedDate(date, locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',

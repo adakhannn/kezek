@@ -3,7 +3,7 @@
 // a fixed update date, no SMS, no analytics cookies, deletion after 7 days by a daily job.
 import { render } from '@testing-library/react';
 
-import { formatLegalUpdatedAt } from '@/app/_components/i18n/legal';
+import { formatLegalUpdatedAt, PRIVACY_UPDATED_AT } from '@/app/_components/i18n/legal';
 import DataDeletionPage from '@/app/data-deletion/page';
 import PrivacyPage from '@/app/privacy/page';
 import TermsPage from '@/app/terms/page';
@@ -42,13 +42,36 @@ describe('legal pages state the facts of the code', () => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    it.each(pages)('%s shows the fixed update date, not the day it is opened', async (_name, Page) => {
+    // The privacy policy got its list of processors on 15 December 2026; terms and data deletion did not change.
+    const dates = {
+        privacy: ['15 декабря 2026', 'December 15, 2026', '2026-ж., 15-декабрь'],
+        terms: ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
+        'data-deletion': ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
+    } as const;
+
+    it('the privacy date is formatted in the owner style', () => {
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('15 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 15-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 15, 2026');
+    });
+
+    it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {
         jest.useFakeTimers({ now: new Date('2027-03-15T09:00:00Z') });
+        const [ruDate, enDate, kyDate] = dates[name];
         const ru = await textOf(Page, 'ru');
-        expect(ru).toContain('Последнее обновление: 28 ноября 2026');
+        expect(ru).toContain(`Последнее обновление: ${ruDate}`);
         expect(ru).not.toContain('2027');
-        expect(await textOf(Page, 'en')).toContain('Last updated: November 28, 2026');
-        expect(await textOf(Page, 'ky')).toContain('Акыркы жаңыртуу: 2026-ж., 28-ноябрь');
+        expect(await textOf(Page, 'en')).toContain(`Last updated: ${enDate}`);
+        expect(await textOf(Page, 'ky')).toContain(`Акыркы жаңыртуу: ${kyDate}`);
+    });
+
+    it.each(locales)('%s: privacy names every processor, where it is, and the cross-border transfer', async (locale) => {
+        const text = await textOf(PrivacyPage, locale);
+        for (const name of ['Supabase', 'Vercel', 'Anthropic', 'Meta', 'WhatsApp Business Platform', 'Resend', 'Expo', 'Sentry', 'Upstash', 'Telegram']) {
+            expect(text).toContain(name);
+        }
+        expect(text).toMatch(/Цифрового кодекса|Санариптик кодексинин|Digital Code/);
+        expect(text).toMatch(/Швеци|Швецияда|Sweden/);
     });
 
     it.each(pages)('%s promises no SMS, no feedback form and no analytics companies', async (_name, Page) => {
