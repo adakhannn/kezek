@@ -60,15 +60,21 @@ const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко
  * Kyrgyz letters or words = Kyrgyz; «орусча» / «по-русски» = Russian; Latin without Cyrillic = English; other Cyrillic =
  * Russian, except that a Kyrgyz conversation stays Kyrgyz until a clearly Russian word («Адахан» changes nothing). Null
  * when the message has no letters (a code, digits, an emoji): the caller keeps the last language.
+ * A name in «» says nothing about the language: the English link reads «Booking at «Тестовый бизнес 2» #k-…». Mostly
+ * Latin words with a Cyrillic name («Book a haircut with Адахан») are English too.
  */
 export function detectLocale(text: string, previous: ReportsLocale | null = null): ReportsLocale | null {
-    const body = textWithoutCode(text).toLowerCase();
+    // In a link message the name is everything between the first « and the last »: a name may have quotes of its own.
+    const quoted = salonCodeOf(text) ? /«.*»/g : /«[^»]*»/g;
+    const body = textWithoutCode(text).replace(quoted, ' ').toLowerCase();
     const words = body.split(/[^a-zа-яёңөү]+/).filter(Boolean);
     if (words.some((word) => /^(?:орусча|русски)$/.test(word))) return 'ru';
     if (/[ңөү]/.test(body) || words.some((word) => KYRGYZ_WORD.test(word))) return 'ky';
     const cyrillic = /[а-яё]/.test(body);
-    if (/[a-z]/.test(body) && !cyrillic) return 'en';
+    const latinWords = words.filter((word) => /^[a-z]+$/.test(word)).length;
+    if (latinWords && !cyrillic) return 'en';
     if (!cyrillic) return null;
+    if (latinWords * 2 > words.length && !words.some((word) => RUSSIAN_WORD.test(word))) return 'en';
     return previous === 'ky' && !words.some((word) => RUSSIAN_WORD.test(word)) ? 'ky' : 'ru';
 }
 

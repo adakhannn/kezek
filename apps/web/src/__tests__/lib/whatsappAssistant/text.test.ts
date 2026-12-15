@@ -1,4 +1,5 @@
 import { maskWhatsAppPhone, whatsAppAssistantDeployment, whatsAppPhoneHash } from '@/lib/whatsappAssistant/config';
+import { whatsAppAssistantText } from '@/lib/whatsappAssistant/messages';
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
 import { salonWhatsAppUrl } from '@/lib/whatsappAssistant/settings';
 import {
@@ -65,6 +66,21 @@ describe('commands and language', () => {
         for (const text of ['Я хочу на стрижку в понедельник', 'Есть ещё другой мастер?', 'Запишите меня на завтра']) {
             expect(detectLocale(text)).toBe('ru');
         }
+    });
+
+    test('the link message is read in its own language, whatever the name and the last language (15 Dec 2026)', () => {
+        for (const locale of ['ru', 'ky', 'en'] as const) {
+            for (const salon of ['Тестовый бизнес 2', 'Сулуу чач', 'Гүлзат', 'Beauty Room', 'Салон «У Анны»', 'Я и ты']) {
+                const text = whatsAppAssistantText(locale, 'server.whatsAppAssistant.prefill', { salon, code: 'abc234' });
+                for (const previous of [null, 'ru', 'ky', 'en'] as const) expect([text, previous, detectLocale(text, previous)]).toEqual([text, previous, locale]);
+            }
+        }
+    });
+
+    test('an English message with a Cyrillic name is English; a Russian one with a Latin service name stays Russian', () => {
+        expect(detectLocale('Can I book a haircut with Адахан?', 'ky')).toBe('en');
+        expect(detectLocale('Запишите на LIVE TEST Service', 'en')).toBe('ru');
+        expect(detectLocale('Стрижка fade', 'ru')).toBe('ru');
     });
 
     test('a Kyrgyz conversation stays Kyrgyz on a name and leaves it on Russian words', () => {
