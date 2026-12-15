@@ -25,6 +25,7 @@
 
 | Вопрос | Источник |
 | --- | --- |
+| Какие баги нужно исправить сейчас | [Реестр багов](BUGS.md): действующий список, пополняется из чата с владельцем |
 | Какие проблемы найдены статическим анализом | [Инженерный реестр](ENGINEERING_FINDINGS.md). Открытые выводы по коду, без утверждения live-воспроизведения |
 | Как обращаться с закрытой WEB-кампанией | [WEB_AGENT_HANDOFF.md](WEB_AGENT_HANDOFF.md). Ограничения и передача процесса |
 | Какие требования и случаи приняты | [WEB_VERIFICATION_LEDGER.json](WEB_VERIFICATION_LEDGER.json): выбранные `requirements`, `cases`, `currentFindings`, `releaseGates`, `nextBatch` |
