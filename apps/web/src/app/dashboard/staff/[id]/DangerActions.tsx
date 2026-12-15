@@ -8,7 +8,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
-export default function DangerActions({ staffId, allowPermanentDelete = true }: { staffId: string; allowPermanentDelete?: boolean }) {
+export default function DangerActions({ staffId, staffName, allowPermanentDelete = true }: { staffId: string; staffName: string; allowPermanentDelete?: boolean }) {
     const { t } = useLanguage();
     const r = useRouter();
     const [busy, setBusy] = useState(false);
@@ -77,7 +77,7 @@ export default function DangerActions({ staffId, allowPermanentDelete = true }: 
                             : t('staff.danger.dismiss.button', 'Уволить сотрудника')}
                     </Button>
                     <p className="mt-2 text-xs leading-relaxed text-red-700 dark:text-red-400">
-                        {t('staff.danger.dismiss.desc', 'Сотрудник будет скрыт (is_active = false), но все данные сохранятся. Можно восстановить позже.')}
+                        {t('staff.danger.dismiss.desc', 'Сотрудник будет скрыт, но все данные сохранятся. Можно восстановить позже.')}
                     </p>
                 </div>
                 {allowPermanentDelete && <div className="border-t border-red-200 pt-3 dark:border-red-800">
@@ -102,8 +102,8 @@ export default function DangerActions({ staffId, allowPermanentDelete = true }: 
                 onClose={() => setConfirmMode(null)}
                 onConfirm={dismiss}
                 title={t('staff.danger.dismiss.title', 'Уволить сотрудника?')}
-                message={t('staff.danger.dismiss.confirm', 'Уволить сотрудника? Будущие записи должны быть отменены заранее. Сотрудник будет скрыт, но данные сохранятся.')}
-                confirmLabel={t('staff.danger.dismiss.button', 'Уволить сотрудника')}
+                message={t('staff.danger.dismiss.confirm', '{name} потеряет доступ к кабинету этого бизнеса.').replace('{name}', staffName)}
+                confirmLabel={t('staff.actions.dismiss', 'Уволить')}
                 cancelLabel={t('common.cancel', 'Отмена')}
                 confirmVariant="danger"
                 isLoading={busy && confirmMode === 'dismiss'}

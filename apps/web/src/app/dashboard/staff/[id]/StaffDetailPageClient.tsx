@@ -357,7 +357,7 @@ export default function StaffDetailPageClient({
                 </p>
             </Card>
 
-            <DangerActions staffId={String(staff.id)} allowPermanentDelete={!explicitScheduling} />
+            <DangerActions staffId={String(staff.id)} staffName={staff.full_name} allowPermanentDelete={!explicitScheduling} />
         </div>
     );
 }

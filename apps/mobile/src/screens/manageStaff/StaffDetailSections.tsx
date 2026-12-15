@@ -303,9 +303,10 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
 }
 
 /** The website's DangerActions: dismiss (data kept) and permanent delete, both confirmed. */
-export function StaffDangerZone({ bizId, staffId, allowPermanentDelete, onDone }: {
+export function StaffDangerZone({ bizId, staffId, staffName, allowPermanentDelete, onDone }: {
     bizId: string;
     staffId: string;
+    staffName: string;
     allowPermanentDelete: boolean;
     onDone: (action: 'dismiss' | 'delete') => void;
 }) {
@@ -322,7 +323,7 @@ export function StaffDangerZone({ bizId, staffId, allowPermanentDelete, onDone }
         };
         const accepted = await confirm({
             title: t(keys[action].title),
-            message: t(keys[action].message),
+            message: t(keys[action].message, { name: staffName }),
             confirmLabel: t(keys[action].button),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',

@@ -62,7 +62,7 @@ export const serverStaffKy = {
     'server.staff.staffNotInBusiness': 'Кызматкер бул бизнеске таандык эмес',
     'server.staff.staffHasHistory': 'Жазылуулары, сменалары жана жарыяланган графиги жок кызматкерди гана жок кылууга болот. Бул кызматкердин иш тарыхы бар — аны карточкасында иштен бошотуңуз: маалыматтар сакталат.',
     'server.staff.staffDeleteFailed': 'Кызматкерди жок кылуу мүмкүн болгон жок',
-    'server.staff.staffHasFutureBookings': 'Кызматкердин келечектеги брондоолору бар',
+    'server.staff.staffHasFutureBookings': 'Кызматкердин алдыдагы жазылуулары бар. Аларды жокко чыгарып, кайра аракет кылыңыз.',
     'server.staff.invalidStaffName': 'Кызматкердин аты туура эмес',
     'server.staff.invalidBranchId': 'Филиалдын ID-си туура эмес',
     'server.staff.targetBranchInactive': 'Тандалган филиал активдүү эмес',
