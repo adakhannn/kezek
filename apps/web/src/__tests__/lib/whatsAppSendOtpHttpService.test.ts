@@ -40,6 +40,7 @@ describe('whatsAppSendOtpHttpService', () => {
     expect(runWhatsAppSendOtpRoute).toHaveBeenCalledWith({
       supabase: mockSupabase,
       phone: '+996555123456',
+      locale: null,
     });
     expect(response.status).toBe(200);
     expect(body.data.message).toBe('sent');
@@ -82,7 +83,7 @@ describe('whatsAppSendOtpHttpService with the mobile Bearer token (B5)', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(runWhatsAppSendOtpRoute).toHaveBeenCalledWith({ supabase: { kind: 'bearer-client' }, phone: '+996555123456' });
+    expect(runWhatsAppSendOtpRoute).toHaveBeenCalledWith({ supabase: { kind: 'bearer-client' }, phone: '+996555123456', locale: null });
     expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
 });

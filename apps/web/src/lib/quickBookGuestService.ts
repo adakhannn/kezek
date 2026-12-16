@@ -1,5 +1,6 @@
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { createConfirmedBooking, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
+import type { ServerLocale } from '@/lib/serverMessages';
 
 export type QuickBookGuestInput = {
     biz_id: string;
@@ -11,6 +12,8 @@ export type QuickBookGuestInput = {
     client_name: string;
     client_phone: string;
     client_email?: string | null;
+    /** The language the guest booked in (B-005), null = not known. Stored as bookings.client_locale (20261231260000). */
+    client_locale?: ServerLocale | null;
 };
 export type QuickBookGuestSupabasePort = BookingRequestSupabasePort;
 

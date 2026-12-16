@@ -1,14 +1,15 @@
 import {
-    getWhatsAppAuthTemplateLanguage,
     getWhatsAppAuthTemplateName,
     hasUsableWhatsAppOtpHashSecret,
 } from '@/lib/env';
 import { createProfileWhatsAppOtpStore, type ProfileWhatsAppOtpStore } from '@/lib/profileWhatsAppOtpStore';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
+import type { ServerLocale } from '@/lib/serverMessages';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { hashWhatsappOtp } from '@/lib/whatsAppOtpHash';
 import { normalizeWhatsAppOtpPhone, reserveWhatsAppOtpSend, whatsAppOtpDenialFields, whatsAppOtpPhoneRefusal } from '@/lib/whatsAppOtpLimits';
+import { sendWhatsAppOtpTemplate, whatsAppOtpTemplateLanguage } from '@/lib/whatsAppOtpTemplate';
 import {
     type WhatsAppSendOtpResult as SendResult,
     sendProfileWhatsAppOtp,
@@ -31,13 +32,22 @@ export async function reserveProfileOtpSend({ phone, userId }: { phone: string; 
     return { ok: false, error: fields.error === 'service_unavailable' ? 'service_unavailable' : 'rate_limit', message: fields.message, details: fields.details, status: fields.status };
 }
 
+/** The code in the chosen translation (requireTemplate: there is always a template). */
+async function sendProfileOtpMessage(message: Parameters<typeof sendWhatsApp>[0]): Promise<void> {
+    if (message.template) await sendWhatsAppOtpTemplate({ ...message, template: message.template });
+    else await sendWhatsApp(message);
+}
+
 export async function runWhatsAppSendOtpRoute({
     supabase,
     phone,
+    locale = null,
     otpStore,
 }: {
     supabase: WhatsAppSendOtpSupabaseLike;
     phone?: string;
+    /** The language of the profile screen; null = not known, the default translation. */
+    locale?: ServerLocale | null;
     otpStore?: ProfileWhatsAppOtpStore;
 }): Promise<WhatsAppSendOtpRouteResult> {
     if (!hasUsableWhatsAppOtpHashSecret()) {
@@ -54,9 +64,9 @@ export async function runWhatsAppSendOtpRoute({
         supabase,
         phone,
         normalizePhone: normalizePhoneToE164,
-        sendMessage: sendWhatsApp,
+        sendMessage: sendProfileOtpMessage,
         authTemplateName: getWhatsAppAuthTemplateName(),
-        authTemplateLanguage: getWhatsAppAuthTemplateLanguage(),
+        authTemplateLanguage: whatsAppOtpTemplateLanguage(locale),
         requireTemplate: true,
         otpStore: otpStore ?? createProfileWhatsAppOtpStore(createSupabaseAdminClient()),
         hashOtp: hashWhatsappOtp,

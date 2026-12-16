@@ -2,7 +2,6 @@ import crypto from 'crypto';
 
 import { publicErrorMessage } from '@/lib/apiErrorHandler';
 import {
-    getWhatsAppAuthTemplateLanguage,
     getWhatsAppAuthTemplateName,
     getWhatsAppOtpTemplateComponentsJson,
     getWhatsAppOtpTemplateType,
@@ -10,7 +9,7 @@ import {
 } from '@/lib/env';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { MOBILE_CODE_CHALLENGE_RE } from '@/lib/mobileExchangeService';
-import { sendWhatsApp } from '@/lib/senders/whatsapp';
+import type { ServerLocale } from '@/lib/serverMessages';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import { trackWhatsAppMobileMetric } from '@/lib/whatsAppMobileMetricsService';
 import { mapWhatsAppProviderError } from '@/lib/whatsAppMobileProviderErrorMapping';
@@ -21,6 +20,7 @@ import {
     whatsAppOtpDenialFields,
     whatsAppOtpPhoneRefusal,
 } from '@/lib/whatsAppOtpLimits';
+import { sendWhatsAppOtpTemplate, whatsAppOtpTemplateLanguage } from '@/lib/whatsAppOtpTemplate';
 
 type AdminLike = DbTableClient;
 
@@ -166,10 +166,13 @@ export async function runWhatsAppMobileStartRoute({
     admin,
     phone,
     codeChallenge,
+    locale = null,
 }: {
     admin: AdminLike;
     phone?: string | null;
     codeChallenge: string;
+    /** The language of the sign-in screen; null = not known, the default translation. */
+    locale?: ServerLocale | null;
 }): Promise<WhatsAppMobileStartRouteResult> {
     if (!hasUsableWhatsAppOtpHashSecret()) {
         logError('WhatsAppMobileAuth', 'WHATSAPP_OTP_HASH_SECRET is not configured');
@@ -201,7 +204,7 @@ export async function runWhatsAppMobileStartRoute({
     const phoneE164 = normalizedPhone.phone;
 
     const authTemplateName = getWhatsAppAuthTemplateName();
-    const authTemplateLanguage = getWhatsAppAuthTemplateLanguage();
+    let templateLanguage = whatsAppOtpTemplateLanguage(locale);
     const templateType = getWhatsAppOtpTemplateType();
     if (!authTemplateName) {
         return {
@@ -265,12 +268,12 @@ export async function runWhatsAppMobileStartRoute({
     }
 
     try {
-        await sendWhatsApp({
+        templateLanguage = await sendWhatsAppOtpTemplate({
             to: phoneE164,
             text: `Ваш код входа: ${otpCode}`,
             template: {
                 name: authTemplateName,
-                language: authTemplateLanguage,
+                language: templateLanguage,
                 components: templateComponents,
             },
         });
@@ -313,7 +316,7 @@ export async function runWhatsAppMobileStartRoute({
         phoneHash,
         metadata: {
             template: authTemplateName,
-            language: authTemplateLanguage,
+            language: templateLanguage,
             templateType,
         },
     });

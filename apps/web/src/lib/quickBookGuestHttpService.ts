@@ -11,6 +11,7 @@ import {
     type QuickBookGuestInput,
     runQuickBookGuest,
 } from '@/lib/quickBookGuestService';
+import { knownRequestLocale } from '@/lib/serverMessages';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { quickBookGuestSchema } from '@/lib/validation/bookingSchemas';
@@ -93,7 +94,9 @@ export async function runQuickBookGuestHttp(req: Request): Promise<NextResponse>
             admin,
             identity,
         },
-        normalized,
+        // From the request, not the body: a retry after a language switch stays the same booking request. A database
+        // without 20261231260000 ignores the field.
+        { ...normalized, client_locale: await knownRequestLocale() },
     );
 
     if (result instanceof NextResponse) {

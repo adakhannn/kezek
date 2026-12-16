@@ -12,7 +12,21 @@
 
 [Planner](BookingNotificationPlanner.ts) повторно использует общие [email recipients](emailRecipients.ts), [email payload](emailPayload.ts), [Telegram recipients](telegramRecipients.ts), [WhatsApp eligibility](whatsappRecipients.ts) и шаблоны сообщений. Он загружает предпочтения строго: ошибка чтения не превращается в пустой успешный список. Payload получателя, включая персонализацию и календарный файл, сохраняется один раз перед отправкой. Credentials в payload не записываются. Provider configuration проверяется при отправке: её отсутствие приводит к повтору/ошибке, а не к тихому пропуску.
 
-Язык сообщения — `profiles.preferred_locale` каждого получателя ([тексты](notificationText.ts), словарь `serverNotifications`, FE-10): клиент, мастер и владелец получают письмо, Telegram и WhatsApp каждый на своём языке, включая тему письма, приветствие, статус, формат даты и название услуги (`name_ky`/`name_en` с откатом на `name_ru`). `NULL`, гости и адреса `email_notify_to` получают русский. Общий адрес, чат или номер получает язык первого по порядку получателя. Язык сохраняет [`POST /api/profile/locale`](../../../../../docs/api/BOOKING_AND_CATALOG.md#post-apiprofilelocale).
+Язык сообщения — `profiles.preferred_locale` каждого получателя ([тексты](notificationText.ts), словарь `serverNotifications`, FE-10): клиент, мастер и владелец получают письмо, Telegram и WhatsApp каждый на своём языке, включая тему письма, приветствие, статус, формат даты и название услуги (`name_ky`/`name_en` с откатом на `name_ru`). `NULL` и адреса `email_notify_to` получают русский. Гость — на языке, на котором записался (ниже). Общий адрес, чат или номер получает язык первого по порядку получателя. Язык сохраняет [`POST /api/profile/locale`](../../../../../docs/api/BOOKING_AND_CATALOG.md#post-apiprofilelocale).
+
+Язык гостя (B-005) — `bookings.client_locale` (миграция [20261231260000](../../../../../supabase/migrations/20261231260000_guest_booking_language.sql)): его сохраняет гостевая запись на сайте (язык страницы, заголовок `X-Kezek-Locale`, иначе cookie `kezek_lang`) и запись гостя через ассистента в WhatsApp и Telegram (язык разговора). [ParticipantDataService](ParticipantDataService.ts) читает его для записи без `client_id`; если у записи языка нет (её создал салон), берётся язык последней онлайн-записи с этого же номера в этом же бизнесе. Язык сотрудника салона языком гостя не считается. Неизвестный язык и база без этой колонки — русский, как раньше.
+
+Что доходит до гостя:
+
+| Сообщение | Канал | Язык |
+| --- | --- | --- |
+| Подтверждение, напоминания за 24 ч и 2 ч, отмена, перенос салоном | никакого: адрес и номер из формы не подтверждены (пакет безопасности 3A), приложения и Telegram у гостя нет | язык гостя уже передаётся planner и сработает, если канал появится |
+| Просьба об отзыве | WhatsApp, если задан `WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME` | язык гостя |
+| «Пора вернуться» | WhatsApp, если задан `WHATSAPP_RETURN_REMINDER_TEMPLATE_NAME` | язык гостя |
+| Разговор и подтверждение в ассистенте | тот же чат WhatsApp или Telegram | язык разговора, как раньше |
+| Ответы на команды «мои записи», «отмена 1» ([whatsappInbox](../whatsappInbox/worker.ts)) | WhatsApp | всегда русский, и для клиентов с аккаунтом: тексты собирает SQL `process_whatsapp_inbox` |
+
+Перевод шаблона WhatsApp выбирается как у всех: без `WHATSAPP_BOOKING_TEMPLATE_LANG_KY` / `_EN` уходит перевод по умолчанию.
 
 Клиентские Telegram/WhatsApp требуют verified binding; служебные staff/owner сохраняют существующую политику привязки. Явные настройки каналов учитываются. Одинаковые email, chat ID и WhatsApp-номер получают одно сообщение в пределах события. Максимум — 200 получателей; превышение является ошибкой подготовки.
 
@@ -130,7 +144,7 @@ Service role имеет чтение outbox, но изменения выпол�
 - «Итоги недели» владельцу — свой outbox в таблице `weekly_digests` ([weeklyDigestService](../weeklyDigest/weeklyDigestService.ts), миграция `20261231120000`, [WEEKLY_DIGEST](../../../../../docs/digest/WEEKLY_DIGEST.md)): письмо (Resend, `Idempotency-Key: weekly-digest/<id>/<sha256(lower(email))>`, 409 — повтор; `List-Unsubscribe` на API-маршрут one-click) при «Итоги недели на почту» и push `{ type: 'weekly_digest', bizId }` без сумм и имён при «Итоги недели в приложении»; уже доставленный канал не повторяется, повтор 5 мин × 2^(n−1), до 8 попыток. У push нет ключа идемпотентности: после потери аренды он может прийти дважды. Тексты — `server.notifications.weeklyDigest.*`.
 - [Заявки и приглашения](../businessRoleApplicationNotificationService.ts) — заявитель, владелец, каждый супер-админ и приглашённый получают email и Telegram на своём языке. WhatsApp здесь — одобренный шаблон Meta на языке `WHATSAPP_APPLICATION_TEMPLATE_LANGUAGE`: он не переводится. У приглашения WhatsApp нет.
 
-На русском остаются письмо с временным паролем (аккаунт создан тем же запросом и языка не имеет), SMS и ответы ботов.
+На русском остаются письмо с временным паролем (аккаунт создан тем же запросом и языка не имеет), SMS и ответы ботов. Код входа в WhatsApp — на языке экрана, если задан код перевода шаблона ([WHATSAPP_SETUP](../../../../../WHATSAPP_SETUP.md)).
 
 ## Локальные проверки
 

@@ -635,7 +635,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         result = await deps.bookGuest({ requestId: scope.draftId, guestSecret: claim.contact.secret }, {
             biz_id: input.biz_id, branch_id: input.branch_id ?? '', staff_id: input.staff_id, start_at: input.start_at,
             service_id: serviceId, ...(input.services ? { services: input.services } : {}),
-            client_name: claim.contact.name, client_phone: claim.contact.phone,
+            client_name: claim.contact.name, client_phone: claim.contact.phone, client_locale: locale,
         });
     }
 

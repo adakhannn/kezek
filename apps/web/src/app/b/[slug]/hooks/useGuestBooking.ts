@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Service } from '../types';
 import { fmtErr, isBookingLimitError, isCaptchaError, isNetworkError, withNetworkRetry } from '../utils';
 
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getTurnstileSiteKey } from '@/components/TurnstileWidget';
 import { getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
@@ -35,6 +36,7 @@ type UseGuestBookingParams = {
 
 export function useGuestBooking(params: UseGuestBookingParams) {
     const { bizId, businessTz, services, staffId, branchId, t, onBookingCreated, feedback } = params;
+    const { locale } = useLanguage();
 
     const [modalOpen, setModalOpen] = useState(false);
     const [slotTime, setSlotTime] = useState<Date | null>(null);
@@ -245,7 +247,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
 
             const { bookingId } = await withNetworkRetry(
                 // booking_success is recorded by the server under this session (FUNNEL_SESSION_HEADER).
-                () => createGuestBookingRequest(requestBody, { captchaToken, funnelSessionId: getSessionId() }),
+                () => createGuestBookingRequest(requestBody, { captchaToken, funnelSessionId: getSessionId(), locale }),
                 { retries: 1, delayMs: 700, scope: 'GuestBooking' },
             );
 

@@ -2,10 +2,15 @@
 
 import { type SupabaseClient } from '@supabase/supabase-js';
 
-import { notificationLocale } from './notificationText';
+import { notificationLocale, type NotificationLocale } from './notificationText';
 import type { ParticipantData, BookingRow, StaffRow, BizRow } from './types';
+import { first } from './utils';
 
 import { logDebug, logError } from '@/lib/log';
+import { normalizePhoneToE164 } from '@/lib/senders/sms';
+
+/** PostgreSQL undefined_column: the database does not have bookings.client_locale (20261231260000) yet. */
+const UNDEFINED_COLUMN = '42703';
 
 export class ParticipantDataService {
     constructor(
@@ -37,6 +42,30 @@ export class ParticipantDataService {
                     .filter(Boolean),
             ),
         );
+    }
+
+    /**
+     * The language of a guest (B-005): the one this booking was made in, else the latest one the same phone booked online in
+     * at the same business (a visit the desk typed in). Null = not known, so Russian.
+     */
+    private async getGuestLocale(booking: BookingRow): Promise<NotificationLocale | null> {
+        // A caller may ask about the contacts alone (bookingMoveService): no row, no language.
+        if (!booking.id) return null;
+        const own = await this.admin.from('bookings').select('client_locale').eq('id', booking.id)
+            .maybeSingle<{ client_locale: string | null }>();
+        if (own.error?.code === UNDEFINED_COLUMN) return null;
+        this.assertLookup(own.error);
+        if (own.data?.client_locale) return notificationLocale(own.data.client_locale);
+
+        const bizId = first(booking.biz)?.id;
+        const phone = booking.client_phone ? normalizePhoneToE164(booking.client_phone) : null;
+        if (!bizId || !phone) return null;
+        const latest = await this.admin.from('bookings').select('client_locale')
+            .eq('biz_id', bizId).eq('source', 'guest').is('client_id', null).eq('client_phone', phone)
+            .not('client_locale', 'is', null).order('created_at', { ascending: false }).limit(1)
+            .maybeSingle<{ client_locale: string | null }>();
+        this.assertLookup(latest.error);
+        return latest.data?.client_locale ? notificationLocale(latest.data.client_locale) : null;
     }
 
     /**
@@ -115,6 +144,8 @@ export class ParticipantDataService {
             if (data.notificationEmails.length > 0) {
                 data.email = data.notificationEmails[0];
             }
+        } else {
+            data.locale = await this.getGuestLocale(booking);
         }
 
         // Fallback для гостевых броней

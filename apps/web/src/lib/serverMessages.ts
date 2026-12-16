@@ -64,6 +64,7 @@ import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.r
 import { serverSuppliesEn } from '@/app/_components/i18n/dictionaries/serverSupplies.en';
 import { serverSuppliesKy } from '@/app/_components/i18n/dictionaries/serverSupplies.ky';
 import { serverSuppliesRu } from '@/app/_components/i18n/dictionaries/serverSupplies.ru';
+import { LOCALE_HEADER } from '@/lib/localeHeader';
 
 export type ServerLocale = 'ru' | 'ky' | 'en';
 
@@ -172,20 +173,18 @@ async function readUpTo(response: Response, limit: number): Promise<string | nul
     }
 }
 
-/** Header with the language of the mobile app. The website never sends it. */
-export const LOCALE_HEADER = 'x-kezek-locale';
-
 function isServerLocale(value: unknown): value is ServerLocale {
     return value === 'ru' || value === 'ky' || value === 'en';
 }
 
 /**
- * The language of the current request: the `X-Kezek-Locale` header (the mobile app), then the
- * `kezek_lang` cookie (the website), then Russian. The header comes first: on Android the app's
+ * The language of the current request: the `X-Kezek-Locale` header (the mobile app, some website
+ * requests), then the `kezek_lang` cookie (the website). The header comes first: on Android the app's
  * requests also carry the cookies of its WebView (the map sets kezek_lang), which must not
- * override the language the app asks for. Russian outside a request or when neither can be read.
+ * override the language the app asks for. Null outside a request or when neither can be read: what is
+ * stored for later must not turn «unknown» into Russian.
  */
-export async function requestLocale(): Promise<ServerLocale> {
+export async function knownRequestLocale(): Promise<ServerLocale | null> {
     try {
         const { headers } = await import('next/headers');
         const value = (await headers()).get(LOCALE_HEADER)?.trim().toLowerCase();
@@ -200,7 +199,12 @@ export async function requestLocale(): Promise<ServerLocale> {
     } catch {
         // No cookie store.
     }
-    return 'ru';
+    return null;
+}
+
+/** The language of the current request (knownRequestLocale), Russian when it is not known. */
+export async function requestLocale(): Promise<ServerLocale> {
+    return (await knownRequestLocale()) ?? 'ru';
 }
 
 /**

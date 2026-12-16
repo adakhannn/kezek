@@ -47,7 +47,8 @@ describe('whatsAppWebAuthClient', () => {
         }),
       );
 
-    const start = await startWhatsAppWebAuth(fetcher as unknown as typeof fetch, '+996500574029', 'a'.repeat(64));
+    const start = await startWhatsAppWebAuth(fetcher as unknown as typeof fetch, '+996500574029', 'a'.repeat(64), undefined, 'ky');
+    expect(fetcher.mock.calls[0][1].headers).toMatchObject({ 'x-kezek-locale': 'ky' });
     expect(start.attemptId).toBe('attempt-1');
 
     const verify = await verifyWhatsAppWebOtp(fetcher as unknown as typeof fetch, {

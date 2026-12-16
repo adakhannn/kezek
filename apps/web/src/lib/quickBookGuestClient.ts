@@ -1,6 +1,7 @@
 import type { ApiErrorResponse } from './apiErrorHandler';
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from './bookingRequestClient';
 import { FUNNEL_SESSION_HEADER } from './funnelEvents';
+import { LOCALE_HEADER } from './localeHeader';
 
 export type QuickBookGuestClientInput = {
     biz_id: string;
@@ -73,6 +74,8 @@ export async function createGuestBookingRequest(
         captchaToken?: string | null;
         /** The website's anonymous funnel session: the server records booking_success under it. */
         funnelSessionId?: string | null;
+        /** The page language: messages about the booking follow it. A header, so it never changes the request identity. */
+        locale?: string;
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
@@ -83,6 +86,7 @@ export async function createGuestBookingRequest(
             'content-type': 'application/json',
             ...requestHeaders,
             ...(deps.captchaToken ? { 'X-Turnstile-Token': deps.captchaToken } : {}),
+            ...(deps.locale ? { [LOCALE_HEADER]: deps.locale } : {}),
             ...(deps.funnelSessionId ? { [FUNNEL_SESSION_HEADER]: deps.funnelSessionId } : {}),
         },
         body: JSON.stringify(input),

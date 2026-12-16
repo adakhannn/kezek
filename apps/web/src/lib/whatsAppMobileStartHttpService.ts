@@ -4,6 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { isSupabaseServiceRoleConfigured } from '@/lib/env';
 import { logWarn } from '@/lib/log';
 import { MOBILE_CODE_CHALLENGE_RE } from '@/lib/mobileExchangeService';
+import { knownRequestLocale } from '@/lib/serverMessages';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import {
     buildWhatsAppMobileIdempotencyKey,
@@ -77,6 +78,7 @@ export async function runWhatsAppMobileStartHttp(req: Request): Promise<NextResp
         admin: createSupabaseAdminClient(),
         phone: body.phone,
         codeChallenge: body.codeChallenge,
+        locale: await knownRequestLocale(),
     });
 
     if (!result.ok) {

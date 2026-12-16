@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { createRequestSupabaseClient } from '@/lib/requestAuthContext';
+import { knownRequestLocale } from '@/lib/serverMessages';
 import { runWhatsAppSendOtpRoute } from '@/lib/whatsAppSendOtpRouteService';
 
 export async function runWhatsAppSendOtpHttp(req: Request): Promise<NextResponse> {
@@ -18,6 +19,7 @@ export async function runWhatsAppSendOtpHttp(req: Request): Promise<NextResponse
     // The web session cookie or the app's Bearer token (B5).
     supabase: await createRequestSupabaseClient(req),
     phone,
+    locale: await knownRequestLocale(),
   });
 
   if (!result.ok) {

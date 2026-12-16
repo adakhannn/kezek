@@ -229,6 +229,19 @@ export function getWhatsAppAuthTemplateLanguage(): string {
     });
 }
 
+/**
+ * Meta language code of one translation of the OTP template: WHATSAPP_OTP_TEMPLATE_LANG_RU / _KY / _EN, set only when that
+ * translation is approved. Empty: the code goes in getWhatsAppAuthTemplateLanguage(), as before the languages were split.
+ */
+export function getWhatsAppOtpTemplateTranslation(locale: 'ru' | 'ky' | 'en'): string {
+    const codes: Record<typeof locale, string | undefined> = {
+        ru: process.env.WHATSAPP_OTP_TEMPLATE_LANG_RU,
+        ky: process.env.WHATSAPP_OTP_TEMPLATE_LANG_KY,
+        en: process.env.WHATSAPP_OTP_TEMPLATE_LANG_EN,
+    };
+    return codes[locale]?.trim() ?? '';
+}
+
 /** Optional template settings for workflow notifications. Empty names mean the
  * corresponding channel is not enabled yet, while Email and Telegram continue
  * to work independently. */

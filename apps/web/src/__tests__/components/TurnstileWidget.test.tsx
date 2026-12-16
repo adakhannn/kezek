@@ -125,7 +125,7 @@ describe('useGuestBooking captcha flow', () => {
         expect(result.current.captchaRequired).toBe(false);
         fill(result);
         await act(async () => { await result.current.createGuestBooking(); });
-        expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.any(Object), { captchaToken: null });
+        expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ captchaToken: null }));
     });
 
     test('with a site key: no token, no request; the token is sent; a failure resets the widget', async () => {
@@ -143,7 +143,7 @@ describe('useGuestBooking captcha flow', () => {
         );
         act(() => result.current.setCaptchaToken('tok-1'));
         await act(async () => { await result.current.createGuestBooking(); });
-        expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.any(Object), { captchaToken: 'tok-1' });
+        expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ captchaToken: 'tok-1' }));
         expect(showError).toHaveBeenLastCalledWith(ru['booking.guest.captchaFailed']);
         expect(result.current.captchaToken).toBeNull();
         expect(result.current.captchaResetKey).toBe(1);

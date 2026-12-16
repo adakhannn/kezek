@@ -27,7 +27,7 @@ type Step = 'phone' | 'otp';
 function WhatsAppAuthContent() {
   const router = useRouter();
   const sp = useSearchParams();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const redirect = sanitizeAuthReturnPath(sp.get('redirect'));
 
   const [step, setStep] = useState<Step>('phone');
@@ -54,7 +54,7 @@ function WhatsAppAuthContent() {
 
     try {
       const proof = await createAuthProof();
-      const payload = await startWhatsAppWebAuth(fetch, phone, proof.codeChallenge, t);
+      const payload = await startWhatsAppWebAuth(fetch, phone, proof.codeChallenge, t, locale);
       setCodeVerifier(proof.codeVerifier);
       setAttemptId(payload.attemptId);
       setMaskedDestination(payload.maskedDestination ?? null);

@@ -4,6 +4,7 @@ const mockHasSecret = jest.fn(() => true);
 jest.mock('@/lib/env', () => ({
     getWhatsAppAuthTemplateName: () => 'test_auth_template',
     getWhatsAppAuthTemplateLanguage: () => 'ru',
+    getWhatsAppOtpTemplateTranslation: (locale: string) => (locale === 'ky' ? 'ky_KG' : ''),
     hasUsableWhatsAppOtpHashSecret: () => mockHasSecret(),
 }));
 
@@ -24,7 +25,6 @@ jest.mock('@/lib/whatsAppSendOtpService', () => ({
 }));
 
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
-import { sendWhatsApp } from '@/lib/senders/whatsapp';
 import { hashWhatsappOtp } from '@/lib/whatsAppOtpHash';
 import { sendProfileWhatsAppOtp } from '@/lib/whatsAppSendOtpService';
 
@@ -55,15 +55,16 @@ describe('whatsAppSendOtpRouteService', () => {
             supabase: supabase as never,
             phone: '+996555123456',
             otpStore,
+            locale: 'ky',
         });
 
         expect(sendProfileWhatsAppOtp).toHaveBeenCalledWith({
             supabase,
             phone: '+996555123456',
             normalizePhone: normalizePhoneToE164,
-            sendMessage: sendWhatsApp,
+            sendMessage: expect.any(Function),
             authTemplateName: 'test_auth_template',
-            authTemplateLanguage: 'ru',
+            authTemplateLanguage: 'ky_KG',
             requireTemplate: true,
             otpStore,
             hashOtp: hashWhatsappOtp,

@@ -14,6 +14,17 @@ import { getWhatsAppAccessToken, getWhatsAppPhoneNumberId } from '../env';
 import { logDebug, logError } from '../log';
 import { resolveWhatsAppGraphApiVersion } from '../whatsAppGraphApi';
 
+/** Graph API refused the message: providerCode is Meta's error code (null when the answer has none). */
+export class WhatsAppSendError extends Error {
+    readonly providerCode: number | null;
+
+    constructor(message: string, providerCode: number | null) {
+        super(message);
+        this.name = 'WhatsAppSendError';
+        this.providerCode = providerCode;
+    }
+}
+
 /**
  * Отправка сообщения через WhatsApp Cloud API
  * Документация: https://developers.facebook.com/docs/whatsapp/cloud-api
@@ -102,10 +113,12 @@ export async function sendWhatsApp(opts: SendWhatsAppOpts) {
         const errText = await resp.text();
         let errorMessage = `WhatsApp API error: HTTP ${resp.status}`;
         let errorDetails: unknown = null;
+        let providerCode: number | null = null;
         try {
             const errJson = JSON.parse(errText);
             errorMessage += ` — ${errJson.error?.message || errText.slice(0, 500)}`;
             errorDetails = errJson.error;
+            providerCode = typeof errJson.error?.code === 'number' ? errJson.error.code : null;
             
             // Дополнительная информация об ошибке
             if (errJson.error?.type === 'OAuthException') {
@@ -149,7 +162,7 @@ export async function sendWhatsApp(opts: SendWhatsAppOpts) {
             phoneNumberId: phoneNumberId,
             url
         });
-        throw new Error(errorMessage);
+        throw new WhatsAppSendError(errorMessage, providerCode);
     }
 
     const result = await resp.json();

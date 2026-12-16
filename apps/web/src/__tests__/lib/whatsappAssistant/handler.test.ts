@@ -354,7 +354,7 @@ describe('the buttons', () => {
         const result = await handleInbound(d, press(`wa1:c:${DRAFT}`));
         expect(result.outcome).toBe('booked');
         expect(d.bookGuest).toHaveBeenCalledWith({ requestId: DRAFT, guestSecret: 's'.repeat(64) }, expect.objectContaining({
-            biz_id: BIZ, branch_id: BRANCH, staff_id: STAFF, start_at: '2026-12-16T04:00:00Z', service_id: SERVICE, client_name: 'Айгерим', client_phone: SENDER,
+            biz_id: BIZ, branch_id: BRANCH, staff_id: STAFF, start_at: '2026-12-16T04:00:00Z', service_id: SERVICE, client_name: 'Айгерим', client_phone: SENDER, client_locale: 'ru',
         }));
         expect(store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, BOOKING);
         const text = bodies(result)[0];

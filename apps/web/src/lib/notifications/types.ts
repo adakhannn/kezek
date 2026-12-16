@@ -133,7 +133,7 @@ export interface ParticipantData {
     notifyTelegram: boolean;
     whatsappVerified: boolean;
     telegramVerified: boolean;
-    /** profiles.preferred_locale of the participant; absent or null means Russian (FE-10). */
+    /** profiles.preferred_locale of the participant, for a guest the language they booked in (B-005); absent or null means Russian. */
     locale?: NotificationLocale | null;
 }
 

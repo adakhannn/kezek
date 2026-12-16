@@ -90,7 +90,7 @@ export async function planReturnReminder(
     now: () => number = Date.now,
 ): Promise<PreparedDelivery[]> {
     const client = await new ParticipantDataService(admin, admin, true).getClientData(booking);
-    const locale: NotificationLocale = booking.client_id ? notificationLocale(client.locale) : 'ru';
+    const locale: NotificationLocale = notificationLocale(client.locale);
     const biz = first(booking.biz);
     const service = await drivingService(admin, booking, check.serviceId);
     const elapsedDays = check.elapsedDays ?? daysSince(booking.start_at, now());

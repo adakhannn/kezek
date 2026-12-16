@@ -107,7 +107,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 
 Источники: [route](../../apps/web/src/app/api/quick-book-guest/route.ts) → [HTTP](../../apps/web/src/lib/quickBookGuestHttpService.ts) → [service](../../apps/web/src/lib/quickBookGuestService.ts); `quickBookGuestSchema` в [bookingSchemas.ts](../../apps/web/src/lib/validation/bookingSchemas.ts) и [доменный validator](../../packages/core-domain/src/booking/validation.ts).
 
-Контракт обновлён 2026-11-10. Доступ HTTP публичный; после валидации используется серверный service client, `p_actor_id = NULL`. Limiter: 30 / мин на адрес (пакет 3B, было `public` 10). Требуются `Idempotency-Key` UUID v4 и `X-Booking-Client-Token` — случайный секрет из 64 lowercase hex символов. Клиент сохраняет оба значения до POST; секрет не передаётся в логи. Формат `biz_id`, `staff_id`, `service_id` / `services`, `start_at` совпадает с `quick-hold`, но **`branch_id` обязателен**. Дополнительные поля:
+Контракт обновлён 2026-11-10. Доступ HTTP публичный; после валидации используется серверный service client, `p_actor_id = NULL`. Limiter: 30 / мин на адрес (пакет 3B, было `public` 10). Требуются `Idempotency-Key` UUID v4 и `X-Booking-Client-Token` — случайный секрет из 64 lowercase hex символов. Клиент сохраняет оба значения до POST; секрет не передаётся в логи. Формат `biz_id`, `staff_id`, `service_id` / `services`, `start_at` совпадает с `quick-hold`, но **`branch_id` обязателен**. Необязательный заголовок `X-Kezek-Locale` (`ru`, `ky`, `en`; иначе cookie `kezek_lang`) — язык записи: сохраняется в `bookings.client_locale`, на нём гость получает сообщения; в идентичность запроса не входит, неизвестное значение не отклоняет запись. Дополнительные поля:
 
 | Поле | Проверка |
 | --- | --- |

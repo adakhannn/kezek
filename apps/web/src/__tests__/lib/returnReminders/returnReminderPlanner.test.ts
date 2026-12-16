@@ -203,7 +203,7 @@ describe('planReturnReminder', () => {
         expect(await planReturnReminder(admin({ whatsappAllowed: false }), booking, check, issue)).toEqual([]);
     });
 
-    test('a guest: only WhatsApp to the phone of the visit, in Russian; no e-mail ever', async () => {
+    test('a guest: only WhatsApp to the phone of the visit, in Russian while the language is not known; no e-mail ever', async () => {
         jest.mocked(getWhatsAppReturnReminderTemplateName).mockReturnValue('kezek_return_reminder');
         mockClient(participant({ telegramId: 5, telegramVerified: true }));
         const plan = await planReturnReminder(admin(), guest, check, issuer().issue);

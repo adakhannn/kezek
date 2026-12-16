@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { LOCALE_HEADER } from '@/lib/localeHeader';
 import { logError } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -53,7 +54,7 @@ const TelegramProfileConnection = process.env.NEXT_PUBLIC_TELEGRAM_BOT_LINK_ENAB
 
 export default function ProfileForm() {
     const router = useRouter();
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     // The server/first client render must not advertise an empty, unlinked identity.
     const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [saving, setSaving] = useState(false);
@@ -308,7 +309,7 @@ export default function ProfileForm() {
         try {
             const res = await fetch('/api/whatsapp/send-otp', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', [LOCALE_HEADER]: locale },
                 body: JSON.stringify({ phone: normalizedWhatsAppPhone }),
             });
 

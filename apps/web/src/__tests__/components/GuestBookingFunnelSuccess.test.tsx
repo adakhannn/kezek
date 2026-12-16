@@ -25,7 +25,7 @@ it('sends the anonymous funnel session with the booking; the server records book
     const { result } = setup();
     act(() => { result.current.openModal(new Date('2026-10-12T03:00:00Z'), 'actual-staff'); result.current.setForm({ client_name: 'LIVE TEST Guest', client_phone: '+996500574029', client_email: '' }); });
     await act(async () => { await result.current.createGuestBooking(); });
-    expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.anything(), { captchaToken: null, funnelSessionId: 'anonymous-session' });
+    expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.anything(), { captchaToken: null, funnelSessionId: 'anonymous-session', locale: 'ru' });
     expect(trackFunnelEvent).not.toHaveBeenCalled();
     expect(getSessionId).toHaveBeenCalledTimes(1);
     expect(created).toHaveBeenCalledTimes(1);

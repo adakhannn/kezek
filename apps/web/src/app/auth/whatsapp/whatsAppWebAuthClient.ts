@@ -1,3 +1,5 @@
+import { LOCALE_HEADER } from '@/lib/localeHeader';
+
 export type StartResponseData = {
   attemptId: string;
   maskedDestination?: string;
@@ -46,10 +48,12 @@ export async function startWhatsAppWebAuth(
   phone: string,
   codeChallenge: string,
   t: Translate = russianFallback,
+  /** The language of the sign-in page: the code message follows it. */
+  locale?: string,
 ): Promise<StartResponseData> {
   const response = await fetcher('/api/auth/whatsapp/mobile/start', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(locale ? { [LOCALE_HEADER]: locale } : {}) },
     body: JSON.stringify({ phone: phone.trim(), codeChallenge }),
   });
   const data = (await response.json()) as ApiPayload;
