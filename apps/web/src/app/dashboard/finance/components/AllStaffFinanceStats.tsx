@@ -10,9 +10,12 @@ import {
 import { FinanceCashReportSection } from './FinanceCashReportSection';
 import { FinancePackagesSection } from './FinancePackagesSection';
 import { FinancePayoutsSection } from './FinancePayoutsSection';
+import { financePeriodRange } from './financePeriodDate';
 import { useAllStaffFinanceStatsData } from './useAllStaffFinanceStatsData';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { FinanceOffNote, useFinanceOff } from '@/app/_components/sections/FinanceOffNote';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -34,6 +37,12 @@ export default function AllStaffFinanceStats() {
         setBranchId,
         loadStats,
     } = useAllStaffFinanceStatsData({ t });
+
+    const bizId = useDashboardBizId();
+    const range = date ? financePeriodRange(period, date) : { dateFrom: '', dateTo: '' };
+    const financeOff = useFinanceOff({ bizId, branchId: branchId === 'all' ? null : branchId, from: range.dateFrom, to: range.dateTo });
+    // Days without finance have no sums: zeros of such a period are not a result, so they are not drawn.
+    const noAmounts = financeOff.off?.whole === true && (totalStats?.totalShifts ?? 0) === 0;
 
     const formatPeriodLabel = () => {
         if (period === 'day') {
@@ -116,7 +125,9 @@ export default function AllStaffFinanceStats() {
         <div className="space-y-4 sm:space-y-6">
             {filters}
 
-            {totalStats && (
+            <FinanceOffNote state={financeOff} />
+
+            {totalStats && !noAmounts && (
                 <AllStaffFinanceStatsTotals
                     totalStats={totalStats}
                     periodLabel={formatPeriodLabel()}
@@ -127,9 +138,9 @@ export default function AllStaffFinanceStats() {
 
             <AllStaffFinancePreliminary preliminary={totalStats?.preliminary} locale={locale} t={t} />
 
-            <AllStaffFinanceStatsTable staffStats={staffStats} period={period} locale={locale} t={t} />
+            {noAmounts ? null : <AllStaffFinanceStatsTable staffStats={staffStats} period={period} locale={locale} t={t} />}
 
-            <FinanceCashReportSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
+            <FinanceCashReportSection period={period} date={date} branchId={branchId} locale={locale} t={t} financeOff={financeOff} />
 
             <FinancePayoutsSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
 

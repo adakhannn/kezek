@@ -1,6 +1,7 @@
 'use client';
 
 import type { SwitchableSection } from '@shared-client/sections';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -33,8 +34,9 @@ function useTurnOn(section: SwitchableSection) {
 /**
  * A page of a section the owner switched off, opened by an old link, a bookmark or a message (docs/BUSINESS_SECTIONS.md).
  * ownerBizId: the business of the owner who can switch it on right here; the rest of the team reads whom to ask.
+ * pastHref: where the owner looks at what was recorded before («Финансы»).
  */
-export function SectionOff({ section, ownerBizId }: { section: SwitchableSection; ownerBizId?: string }) {
+export function SectionOff({ section, ownerBizId, pastHref }: { section: SwitchableSection; ownerBizId?: string; pastHref?: string }) {
     const { t } = useLanguage();
     const { busy, error, turnOn } = useTurnOn(section);
 
@@ -48,6 +50,7 @@ export function SectionOff({ section, ownerBizId }: { section: SwitchableSection
                     ? <Button type="button" isLoading={busy} onClick={() => void turnOn(ownerBizId)} data-testid="section-turn-on">{t('sections.turnOn')}</Button>
                     : undefined}
             />
+            {pastHref ? <p className="text-center"><Link href={pastHref} className="type-label underline" data-testid="section-past">{t('sections.financePast.open')}</Link></p> : null}
         </div>
     );
 }

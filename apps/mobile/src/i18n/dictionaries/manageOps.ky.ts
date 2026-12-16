@@ -369,6 +369,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.packages.sold.title': 'Сатылган пакеттер',
     'ops.packages.subtitle': 'Кардарларга сатуу үчүн пакет түрлөрү',
     'ops.packages.tabPlans': 'Пакет түрлөрү',
+    'ops.packages.tabUses': 'Эсептен чыгаруу',
     'ops.packages.tabSold': 'Сатылган пакеттер',
     'ops.packages.title': 'Визит пакеттери',
     'ops.packages.validityDays': 'Мөөнөт (күн)',

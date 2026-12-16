@@ -24,8 +24,12 @@ import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n'
 import { getErrorMessage } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { shortDate, useCurrentBusinessReady } from '../opsKit/format';
+import { todayInTz } from '../opsKit/dates';
 import { formatMoney } from '../opsKit/money';
-import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
+import { LoadError, ScreenSkeleton, Stepper, ui } from '../opsKit/ui';
+import { shiftFinanceAnchor } from '../finance/financeData';
+import FinancePackagesSection from '../finance/FinancePackagesSection';
+import { financePeriodLabel } from '../finance/FinancePeriodPicker';
 import { usePlanFeatureGate } from '../billing/planErrors';
 import { useTurnOnSection } from '../sections/SectionGate';
 import { useBusinessSections } from '../sections/useBusinessSections';
@@ -56,7 +60,7 @@ function ymdShort(value: string, timeZone?: string | null): string {
     return match ? `${match[3]}.${match[2]}.${match[1]}` : shortDate(value, timeZone);
 }
 
-type Tab = 'plans' | 'sold';
+type Tab = 'plans' | 'sold' | 'uses';
 
 const SOLD_STATUS: Record<SoldStatusFilter, MobileI18nKey> = {
     active: 'ops.packages.sold.statusActive',
@@ -81,8 +85,9 @@ export default function ManageVisitPackagesScreen() {
     const sections = useBusinessSections({ bizId: params.bizId });
     const closing = sections.isClosing('visit_packages');
     const turnOn = useTurnOnSection('visit_packages');
-    const [chosenTab, setTab] = useState<Tab>('plans');
-    const tab: Tab = closing ? 'sold' : chosenTab;
+    const [chosenTab, setTab] = useState<Tab>(params.tab ?? 'plans');
+    const tab: Tab = closing && chosenTab === 'plans' ? 'sold' : chosenTab;
+    const [usesMonth, setUsesMonth] = useState(() => todayInTz(params.tz));
     const [soldStatus, setSoldStatus] = useState<SoldStatusFilter>('active');
     const [soldBranch, setSoldBranch] = useState('');
     const [refreshing, setRefreshing] = useState(false);
@@ -118,7 +123,10 @@ export default function ManageVisitPackagesScreen() {
     };
     const onRefresh = async () => {
         setRefreshing(true);
-        try { await (tab === 'plans' ? plans.refetch() : sold.refetch()); } finally { setRefreshing(false); }
+        try {
+            if (tab === 'uses') await queryClient.invalidateQueries({ queryKey: ['manage-packages-finance', params.bizId] });
+            else await (tab === 'plans' ? plans.refetch() : sold.refetch());
+        } finally { setRefreshing(false); }
     };
 
 
@@ -151,15 +159,31 @@ export default function ManageVisitPackagesScreen() {
                         <Button title={t('sections.turnOn')} onPress={() => void turnOn.turnOn(params.bizId)} loading={turnOn.saving} variant="outline" testID="section-turn-on" />
                     ) : null}
                 </Section>
-            ) : (
-                <SegmentedTabs
-                    tabs={[{ key: 'plans', label: t('ops.packages.tabPlans') }, { key: 'sold', label: t('ops.packages.tabSold') }]}
-                    value={tab}
-                    onChange={setTab}
-                    testID="visit-packages-tabs"
-                />
-            )}
-            {tab === 'plans' ? (
+            ) : null}
+            <SegmentedTabs
+                tabs={[
+                    ...(closing ? [] : [{ key: 'plans' as const, label: t('ops.packages.tabPlans') }]),
+                    { key: 'sold' as const, label: t('ops.packages.tabSold') },
+                    // The undo of a wrongly used visit, reachable here also while «Финансы» are off.
+                    { key: 'uses' as const, label: t('ops.packages.tabUses') },
+                ]}
+                value={tab}
+                onChange={setTab}
+                testID="visit-packages-tabs"
+            />
+            {tab === 'uses' ? (
+                <>
+                    <Stepper
+                        label={financePeriodLabel('month', usesMonth, locale)}
+                        onPrev={() => setUsesMonth(shiftFinanceAnchor('month', usesMonth, -1))}
+                        onNext={() => setUsesMonth(shiftFinanceAnchor('month', usesMonth, 1))}
+                        prevLabel={t('ops.common.prev')}
+                        nextLabel={t('ops.common.next')}
+                        testID="package-uses-month"
+                    />
+                    <FinancePackagesSection bizId={params.bizId} period="month" anchor={usesMonth} branchId="all" timeZone={params.tz} usesOnly />
+                </>
+            ) : tab === 'plans' ? (
                 plans.isLoading ? <SkeletonList rows={3} avatar={false} testID="visit-plans-loading" /> : plans.error ? (
                     <LoadError title={t('ops.packages.loadError')} onRetry={() => void plans.refetch()} />
                 ) : planList.length === 0 ? (

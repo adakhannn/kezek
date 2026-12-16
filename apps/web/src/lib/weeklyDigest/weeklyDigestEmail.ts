@@ -1,3 +1,5 @@
+import { financeOffLines } from '@shared-client/sections';
+
 import { escapeHtml } from '@/lib/htmlEscape';
 import { notificationText, type NotificationLocale, type NotificationTextKey } from '@/lib/notifications/notificationText';
 import type { DigestMetric, DigestPlanRef, WeeklyDigest } from '@/lib/weeklyDigest/weeklyDigestTypes';
@@ -12,7 +14,7 @@ type Key = 'subject' | 'heading' | 'intro' | 'turnover' | 'visits' | 'bookings' 
     | 'moneyLocked' | 'moneyLockedNoPlan' | 'lapsedTitle' | 'lapsedLine' | 'lapsedMore' | 'lapsedNone' | 'nextWeekTitle'
     | 'nextWeekTotal' | 'staffLine' | 'staffBusy' | 'staffFree' | 'noStaff' | 'hoursMinutes' | 'hours' | 'minutes'
     | 'adviceTitle' | 'adviceNote' | 'openReports' | 'footer' | 'unsubscribe' | 'settingsHint' | 'pushTitle' | 'pushBody'
-    | 'money' | 'lapsedLocked' | 'lapsedLockedNoPlan' | 'staffLocked' | 'staffLockedNoPlan';
+    | 'money' | 'financeOff.period' | 'financeOff.day' | 'financeOff.open' | 'financeOff.visits' | 'financeOff.package' | 'financeOff.whole' | 'lapsedLocked' | 'lapsedLockedNoPlan' | 'staffLocked' | 'staffLockedNoPlan';
 
 const text = (locale: NotificationLocale, key: Key, values?: Record<string, string | number>) =>
     notificationText(locale, `server.notifications.weeklyDigest.${key}` as NotificationTextKey, values);
@@ -86,7 +88,10 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     const reportsUrl = params.reportsVisible === false ? null : `${params.origin}/dashboard/analytics`;
     const rows: Row[] = [];
     let moneyNote: string | null = null;
-    if (digest.money.locked) {
+    if (digest.finance_off) {
+        moneyNote = financeOffLines(digest.finance_off, (key) => text(locale, key.replace('sections.', '') as Key), dayMonth,
+            (amount) => formatDigestMoney(amount, locale)).join(' ');
+    } else if (digest.money.locked) {
         moneyNote = lockedLine(locale, 'moneyLocked', 'moneyLockedNoPlan', digest.money.required_plan);
     } else {
         rows.push(metricRow(locale, 'turnover', digest.money.turnover, true), metricRow(locale, 'visits', digest.money.visits));

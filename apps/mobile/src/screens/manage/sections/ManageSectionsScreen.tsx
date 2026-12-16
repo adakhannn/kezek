@@ -3,7 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-    QUEUE_MODES, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
+    QUEUE_MODES, financeOffBlocked, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
 } from '@shared-client/sections';
 
 import Button from '../../../components/ui/Button';
@@ -20,14 +20,16 @@ import { useLanguage, type Translate } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { catalogErrorText } from '../catalog/catalogErrors';
+import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
+import FinanceOffBlocked from './FinanceOffBlocked';
 import { fetchSectionsSettings, saveFeature, saveSection, sectionsKeys } from './sectionsApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageSections'>;
 type OnOffFeature = Extract<FeatureSwitchState, { on: boolean }>;
 
 /** What switching the section off does, the website's SectionOffDetails. Numbers that were not read are left out. */
-function offLines(section: SwitchableSection, { supplies_pending: pending, obligations }: SectionsSettings, t: Translate): string[] {
+function offLines(section: SwitchableSection, { supplies_pending: pending, obligations, finance }: SectionsSettings, t: Translate): string[] {
     const lines = [t(`sections.off.${section}`)];
     if (section === 'supplies' && pending) lines.push(t('sections.off.suppliesPending', { count: pending }));
     if (section === 'visit_packages') {
@@ -37,6 +39,12 @@ function offLines(section: SwitchableSection, { supplies_pending: pending, oblig
     if (section === 'promotions' && obligations?.promotions) {
         const bookings = obligations.promotion_bookings ? ` ${t('sections.off.promotionBookings', { count: obligations.promotion_bookings })}` : '';
         lines.push(t('sections.off.promotionsActive', { promotions: obligations.promotions }) + bookings);
+    }
+    if (section === 'finance') {
+        lines.push(t('sections.off.financeLost'), t('sections.off.financeMasters'), t('sections.off.financePackages'));
+        if (finance?.unfinished_visits) lines.push(t('sections.off.financeUnfinished', { count: finance.unfinished_visits }));
+        if (finance?.advances.length) lines.push(t('sections.off.financeAdvances', { list: finance.advances.map((row) => `${row.name}: ${formatMoney(row.amount, t)}`).join(', ') }));
+        lines.push(t('sections.off.financeOffline'));
     }
     return [...lines, t('sections.off.price')];
 }
@@ -52,6 +60,7 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
     const { confirm } = useConfirm();
     const queryClient = useQueryClient();
     const [saving, setSaving] = useState(false);
+    const [blocked, setBlocked] = useState(false);
     const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
     const query = useQuery({ queryKey: sectionsKeys.settings(bizId), queryFn: () => fetchSectionsSettings(bizId), retry: false });
 
@@ -90,9 +99,15 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
 
     const switchSection = async (section: SwitchableSection, on: boolean) => {
         if (on) return change(() => saveSection(bizId, section, true));
+        // Read again before the question: a shift may have been opened or closed since the screen was drawn.
+        const current = section === 'finance' ? (await query.refetch()).data ?? settings : settings;
+        if (section === 'finance' && financeOffBlocked(current.finance)) {
+            setBlocked(true);
+            return;
+        }
         const accepted = await confirm({
             title: t('sections.off.title', { name: t(`sections.${section}`) }),
-            message: offLines(section, settings, t).join('\n\n'),
+            message: offLines(section, current, t).join('\n\n'),
             confirmLabel: t('sections.turnOff'),
             cancelLabel: t('catalog.common.cancel'),
         });
@@ -119,6 +134,19 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
 
     return (
         <Screen testID="manage-sections-screen">
+            <FinanceOffBlocked
+                finance={settings.finance}
+                visible={blocked && financeOffBlocked(settings.finance)}
+                onClose={() => setBlocked(false)}
+                onPay={(debt) => {
+                    setBlocked(false);
+                    navigation.navigate('ManageStaffFinanceStats', { bizId, bizName, tz: tz ?? null, staffId: debt.staff_id, staffName: debt.name, payout: debt.amount });
+                }}
+                onPackages={() => {
+                    setBlocked(false);
+                    navigation.navigate('ManageVisitPackages', { bizId, bizName, tz: tz ?? null, tab: 'sold' });
+                }}
+            />
             <Text style={styles.text}>{t('sections.description')}</Text>
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
             <Section title={t('sections.groupMenu')} caption={t('sections.groupMenuHint')}>

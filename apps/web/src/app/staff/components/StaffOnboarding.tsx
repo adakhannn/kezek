@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 
+import { useStaffFinanceOn } from '../staffSelectionContext';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Card } from '@/components/ui/Card';
 
@@ -40,6 +42,7 @@ function createOnboardingStore() {
 export function StaffOnboarding() {
     const { t } = useLanguage();
     const [store] = useState(createOnboardingStore);
+    const financeOn = useStaffFinanceOn();
     const visible = useSyncExternalStore(store.subscribe, store.getSnapshot, () => false);
 
     if (!visible) return null;
@@ -93,7 +96,7 @@ export function StaffOnboarding() {
                         {t('staff.onboarding.subtitle', 'Здесь вы можете управлять записями, расписанием и учётом смен.')}
                     </p>
                     <ul className="space-y-3">
-                        {tips.map((item) => (
+                        {tips.filter((item) => financeOn || item.href !== '/staff/finance').map((item) => (
                             <li key={item.href}>
                                 <Link
                                     href={item.href}

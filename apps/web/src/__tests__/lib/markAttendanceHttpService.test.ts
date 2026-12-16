@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { runMarkAttendanceHttp } from '@/lib/markAttendanceHttpService';
+import { runMarkAttendanceHttp, runMarkOwnVisitHttp } from '@/lib/markAttendanceHttpService';
 
 jest.mock('@/lib/authBiz', () => ({
   getBizContextForManagers: jest.fn(),
@@ -39,6 +39,38 @@ import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { runMarkAttendance } from '@/lib/markAttendanceService';
+
+describe('mark-own-visit', () => {
+  const call = () => runMarkOwnVisitHttp(new Request('http://localhost/api/bookings/booking-1/mark-own-visit', { method: 'POST' }), { params: { id: 'booking-1' } });
+  const admin = (data: unknown, error: unknown = null) => {
+    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data, error }) };
+    (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn(() => chain), rpc: jest.fn() });
+  };
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getRouteParamUuid as jest.Mock).mockResolvedValue('booking-1');
+    (resolveRequestAuthContext as jest.Mock).mockResolvedValue({ user: { id: 'master-1' } });
+  });
+
+  test('always «Пришёл», as the caller, in the business of the booking; the body is not read', async () => {
+    admin({ biz_id: 'biz-9' });
+    (runMarkAttendance as jest.Mock).mockResolvedValue({ ok: true, payload: { status: 'paid' } });
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(runMarkAttendance).toHaveBeenCalledWith(expect.objectContaining({ bookingId: 'booking-1', bizId: 'biz-9', actorId: 'master-1', attended: true }));
+    expect(validateRequest).not.toHaveBeenCalled();
+  });
+
+  test('no such booking is 404; a refusal of the database is passed on', async () => {
+    admin(null);
+    expect((await call()).status).toBe(404);
+    admin({ biz_id: 'biz-9' });
+    (runMarkAttendance as jest.Mock).mockResolvedValue({ ok: false, errorType: 'conflict', statusCode: 409, message: 'Раздел «Финансы» снова включён. Завершите визит в смене.' });
+    const response = await call();
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toBe('Раздел «Финансы» снова включён. Завершите визит в смене.');
+  });
+});
 
 describe('markAttendanceHttpService', () => {
   beforeEach(() => {

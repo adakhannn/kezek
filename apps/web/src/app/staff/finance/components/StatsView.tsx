@@ -7,6 +7,8 @@ import type { Stats, PeriodKey } from '../types';
 import { MyPayoutsSummary } from './MyPayoutsSummary';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { FinanceOffNote, useFinanceOff } from '@/app/_components/sections/FinanceOffNote';
+import { useSelectedStaffId } from '@/app/staff/staffSelectionContext';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import { Card } from '@/components/ui/Card';
@@ -58,6 +60,9 @@ export function StatsView({
     const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
     const payoutRange = statsPayoutRange(statsPeriod, selectedDate, selectedMonth, selectedYear, tz);
     const today = formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+    // All time starts before any business here: the database names every period without amounts.
+    const financeOff = useFinanceOff({ staffId: useSelectedStaffId(), from: statsPeriod === 'all' ? '2020-01-01' : payoutRange.dateFrom, to: payoutRange.dateTo });
+    const noAmounts = financeOff.off?.whole === true && stats.totalAmount === 0 && stats.totalMaster === 0;
     // The page keeps a day, a month and a year apart; the picker works with one business-local day anchor.
     const anchor = statsPeriod === 'month'
         ? `${formatInTimeZone(selectedMonth, tz, 'yyyy-MM')}-01`
@@ -95,9 +100,11 @@ export function StatsView({
                 testId="staff-stats-period"
             />
 
+            <FinanceOffNote state={financeOff} />
+
             {/* The master's own money first: earnings, then what is paid and still to pay. The salon's
                 share is the owner's figure (docs/FINANCE_RULES.md glossary), as in the app. */}
-            <div className="grid sm:grid-cols-3 gap-4 text-sm">
+            {noAmounts ? null : <div className="grid sm:grid-cols-3 gap-4 text-sm">
                 <div data-testid="my-earnings" className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/50 dark:bg-emerald-900/20">
                     <div className="text-emerald-700 dark:text-emerald-300">{t('finance.yourEarnings', 'Ваш заработок')}</div>
                     <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{money(stats.totalMaster)}</div>
@@ -106,7 +113,7 @@ export function StatsView({
                     <div className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Оборот')}</div>
                     <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">{money(stats.totalAmount)}</div>
                 </div>
-            </div>
+            </div>}
             <MyPayoutsSummary dateFrom={payoutRange.dateFrom} dateTo={payoutRange.dateTo} allTime={statsPeriod === 'all'} />
             {stats.totalLateMinutes > 0 && (
                 <div className="mt-3 text-sm text-amber-700 dark:text-amber-300">

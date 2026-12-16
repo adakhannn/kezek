@@ -5,6 +5,7 @@ import StaffFinanceStats from '../components/StaffFinanceStats';
 
 import { ErrorBanner } from '@/app/_components/ErrorBanner';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -19,6 +20,7 @@ export default function StaffFinanceStatsPageClient({
     fullName: string | null;
 }) {
     const { t } = useLanguage();
+    const financeIsOff = useDashboardSections()?.finance === 'off';
 
     return (
         <div className="mx-auto max-w-[var(--container-2xl)] space-y-6 px-4 py-6 lg:px-8 lg:py-8">
@@ -26,7 +28,7 @@ export default function StaffFinanceStatsPageClient({
                 <PageHeader
                     eyebrow={
                         <div className="flex flex-wrap items-center gap-2">
-                            <a
+                            {financeIsOff ? null : <a
                                 href={`/dashboard/staff/${id}/finance`}
                                 className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-default)]"
                             >
@@ -34,7 +36,7 @@ export default function StaffFinanceStatsPageClient({
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                                 </svg>
                                 {t('staff.finance.backToShift', 'Back to shift workspace')}
-                            </a>
+                            </a>}
                             <Badge variant="accent">{t('finance.staffStats.title', 'Finance analytics')}</Badge>
                         </div>
                     }

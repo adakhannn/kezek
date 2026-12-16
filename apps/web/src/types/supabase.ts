@@ -2277,6 +2277,40 @@ export type Database = {
                     }
                 ];
             };
+            "business_finance_off_periods": {
+                Row: {
+                    "biz_id": string;
+                    "id": number;
+                    "off_from": string;
+                    "off_to": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "id"?: never;
+                    "off_from"?: string;
+                    "off_to"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "id"?: never;
+                    "off_from"?: string;
+                    "off_to"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_finance_off_periods_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "business_hourly_load": {
                 Row: {
                     "biz_id": string;
@@ -9293,6 +9327,12 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_finance_obligations": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "business_is_bookable": {
                 Args: {
                     "p_biz_id": string;
@@ -11031,6 +11071,17 @@ export type Database = {
                     "p_biz_id": string;
                     "p_branch_id"?: string;
                     "p_date": string;
+                };
+                Returns: Json;
+            };
+            "read_finance_off_periods": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch"?: string;
+                    "p_from": string;
+                    "p_staff"?: string;
+                    "p_to": string;
                 };
                 Returns: Json;
             };

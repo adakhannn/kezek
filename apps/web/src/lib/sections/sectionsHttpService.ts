@@ -4,7 +4,9 @@ import {
 import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { canEditSections, deploymentSections, readSectionObligations, readSectionRows, sectionObligations, sectionStates } from './businessSections';
+import {
+    canEditSections, deploymentSections, readFinanceObligations, readFinanceOffPeriods, readSectionObligations, readSectionRows, sectionObligations, sectionStates,
+} from './businessSections';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { serverSectionsRu as M } from '@/app/_components/i18n/dictionaries/serverSections.ru';
@@ -30,7 +32,8 @@ import { readWhatsAppSettings } from '@/lib/whatsappAssistant/settings';
  * HTTP layer of «Настройки → Разделы» (docs/BUSINESS_SECTIONS.md, docs/api/BUSINESS_WORKFLOWS.md):
  *   GET /api/dashboard/sections               the screen: sections, and the features that have their own switch;
  *   PUT /api/dashboard/sections {section,on}  switches a section; both for the owner or a platform admin;
- *   GET /api/me/business-sections             the states for anybody on the team (the app's menus).
+ *   GET /api/me/business-sections             the states for anybody on the team (the app's menus);
+ *   GET /api/me/finance-off-periods           the days without amounts inside a report's period.
  * The features are only read here; the screen changes them through their own routes (featureSwitchRequest).
  */
 
@@ -113,11 +116,12 @@ async function pendingSupplies(admin: Admin, bizId: string): Promise<number | nu
 
 async function readSettings(scope: Scope): Promise<NextResponse> {
     const deployment = deploymentSections();
-    const [rows, features, pending, obligations] = await Promise.all([
+    const [rows, features, pending, obligations, finance] = await Promise.all([
         readSectionRows(scope.admin, scope.bizId),
         readFeatures(scope),
         deployment.supplies ? pendingSupplies(scope.admin, scope.bizId) : Promise.resolve(null),
         readSectionObligations(scope.admin, scope.bizId),
+        readFinanceObligations(scope.admin, scope.bizId),
     ]);
     // Menus show everything after a failed read; a settings screen must not show a switch it does not know.
     if (!rows) return unavailable();
@@ -129,6 +133,7 @@ async function readSettings(scope: Scope): Promise<NextResponse> {
         features,
         supplies_pending: pending,
         obligations,
+        finance,
     };
     return createSuccessResponse(undefined, body);
 }
@@ -148,6 +153,10 @@ export async function changeSection(admin: Admin, bizId: string, actor: string, 
     const { error } = await admin.rpc('set_business_section', { p_biz: bizId, p_section: parsed.data.section, p_on: parsed.data.on, p_actor: actor });
     if (!error) return null;
     if (String(error.message ?? '').includes('SECTION_FORBIDDEN')) return ownerOnly();
+    // «Финансы» stay on while a shift is open or money is owed: the body names what is left to settle.
+    if (String(error.message ?? '').includes('SECTION_FINANCE_OPEN')) {
+        return createErrorResponse('section_finance_open', M['server.sections.financeOpen'], { section: 'finance', finance: await readFinanceObligations(admin, bizId) }, 409);
+    }
     logError('BusinessSections', 'set_business_section failed', { bizId, code: error.code });
     return unavailable();
 }
@@ -158,6 +167,35 @@ export async function runSectionsWriteHttp(req: Request): Promise<NextResponse> 
     if (isResponse(scope)) return scope;
     const refused = await changeSection(scope.admin, scope.bizId, scope.userId, await req.json().catch(() => undefined));
     return refused ?? readSettings(scope);
+}
+
+const periodSchema = z.object({
+    bizId: z.string().regex(UUID).optional(), staffId: z.string().regex(UUID).optional(), branchId: z.string().regex(UUID).optional(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+}).refine((value) => (value.bizId || value.staffId) && value.from <= value.to);
+
+/**
+ * GET /api/me/finance-off-periods?bizId=|staffId=&from=&to=&branchId= → {off_now, whole, periods}: what every screen with sums
+ * asks about its own period, so it can name the days without amounts. The manager or the master himself; 403 for others.
+ */
+export async function runFinanceOffPeriodsHttp(req: Request): Promise<NextResponse> {
+    const query = periodSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+    if (!query.success) return createErrorResponse('validation', serverCommonRu['server.common.validationError'], undefined, 400);
+    const supabase = await createRequestSupabaseClient(req);
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return createErrorResponse('auth', serverCommonRu['server.common.authRequired'], undefined, 401);
+    const admin = getServiceClient();
+    const { staffId, branchId, from, to } = query.data;
+    let bizId = query.data.bizId;
+    if (!bizId) {
+        const { data: staff, error } = await admin.from('staff').select('biz_id').eq('id', staffId!).maybeSingle();
+        if (error) return unavailable();
+        if (!staff) return createErrorResponse('forbidden', M['server.sections.forbidden'], undefined, 403);
+        bizId = staff.biz_id;
+    }
+    const periods = await readFinanceOffPeriods(admin, { bizId, actorId: auth.user.id, from, to, branchId, staffId });
+    if (periods === 'forbidden') return createErrorResponse('forbidden', M['server.sections.forbidden'], undefined, 403);
+    return periods ? createSuccessResponse(undefined, periods) : unavailable();
 }
 
 /**

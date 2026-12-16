@@ -22,6 +22,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { formatYmd } from '../../../utils/format';
 import { isBusinessMismatch } from '../assistant/assistantApi';
 import { formatMoney, formatNumber } from '../opsKit/money';
+import { FinanceOffNote } from '../sections/FinanceOffNote';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { useBusinessSections } from '../sections/useBusinessSections';
 import {
@@ -185,7 +186,7 @@ function MoneySection({ digest, onOpenPlans }: { digest: WeeklyDigest; onOpenPla
     const money = digest.money;
     return (
         <Section title={t('reports.digest.money')} testID="weekly-digest-money">
-            {money.locked ? (
+            {digest.finance_off ? <FinanceOffNote state={{ off: digest.finance_off, failed: false }} /> : money.locked ? (
                 <LockedNote text={moneyLockedText(money.required_plan, t)} onOpenPlans={onOpenPlans} testID="weekly-digest-money" />
             ) : (
                 <StatGrid>

@@ -18,6 +18,7 @@ import { getApiErrorStatus, getErrorMessage } from '../../../lib/errors';
 import { planErrorMessage } from '../billing/planErrors';
 import { formatMoney } from '../opsKit/money';
 import { ui } from '../opsKit/ui';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import {
     fetchPlans,
     invalidatePackageQueries,
@@ -78,7 +79,11 @@ export default function SellPackageModal({
         // The sale is made at the plan's current price: read it fresh each time the dialog opens (M2).
         staleTime: 0,
     });
-    const active = (plans.data ?? []).filter((plan) => plan.is_active);
+    // The money of a prepaid package is counted in «Финансы»: while the section is off only discount cards are sold.
+    const financeIsOff = useBusinessSections(visible ? { bizId } : null).isOff('finance');
+    const onSale = (plans.data ?? []).filter((plan) => plan.is_active);
+    const active = financeIsOff ? onSale.filter((plan) => plan.price == null) : onSale;
+    const hiddenPrepaid = active.length < onSale.length;
     const selectedPlan = active.find((plan) => plan.id === planId) ?? null;
     const priced = selectedPlan?.price != null;
     const branchChoices = saleBranches(branches, selectedPlan);
@@ -169,7 +174,8 @@ export default function SellPackageModal({
                             <ErrorState compact title={t('ops.packages.loadError')} onRetry={() => void plans.refetch()} testID="sell-plans-error" />
                         ) : null}
                         {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
-                        {!plans.isLoading && !plans.error && active.length === 0 ? (
+                        {hiddenPrepaid ? <FeedbackBanner variant="info" message={t('sections.financeSale')} compact /> : null}
+                        {!plans.isLoading && !plans.error && active.length === 0 && !hiddenPrepaid ? (
                             <EmptyState compact icon="pricetags-outline" title={t('ops.packages.sell.noPlansTitle')} message={t('ops.packages.sell.noPlans')} />
                         ) : null}
                         {active.length > 0 ? (

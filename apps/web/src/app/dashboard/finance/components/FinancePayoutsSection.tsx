@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Period } from './allStaffFinanceStatsTypes';
 import { financePeriodRange } from './financePeriodDate';
 
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import type { BusinessPayoutsSummary } from '@/lib/finance/payoutsService';
 
@@ -20,6 +21,7 @@ export function FinancePayoutsSection({ period, date, branchId, locale, t }: {
     locale: string;
     t: Translate;
 }) {
+    const financeIsOff = useDashboardSections()?.finance === 'off';
     const [summary, setSummary] = useState<BusinessPayoutsSummary | null>(null);
     const [error, setError] = useState<string | null>(null);
     const sequence = useRef(0);
@@ -84,7 +86,7 @@ export function FinancePayoutsSection({ period, date, branchId, locale, t }: {
                                         <td data-label={t('finance.payouts.paid', 'Выплачено')} className="py-2 pr-3 text-right">{money(row.paid)}</td>
                                         <td data-label={t('finance.payouts.toPay', 'К выплате')} className={`py-2 pr-3 text-right font-semibold ${row.outstanding < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{money(row.outstanding)}</td>
                                         <td className="py-2 text-right">
-                                            <a href={`/dashboard/staff/${row.staffId}/finance/stats`} className="inline-flex items-center text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                                            <a href={`/dashboard/staff/${row.staffId}/finance/stats${financeIsOff ? '?past=1' : ''}`} className="inline-flex items-center text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                                                 {t('finance.payouts.open', 'Выплаты мастера')}
                                             </a>
                                         </td>

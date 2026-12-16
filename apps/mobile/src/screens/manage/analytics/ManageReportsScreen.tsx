@@ -26,6 +26,7 @@ import { clientCardRef, clientDisplayName } from '../clients/clientsData';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatNumber } from '../opsKit/money';
 import { BarList, CHART_COLOR, Field, LoadError, ScreenSkeleton } from '../opsKit/ui';
+import { FinanceOffNote, useFinanceOff } from '../sections/FinanceOffNote';
 import { fetchDashboardBranches } from '../visitPackages/visitPackagesData';
 import {
     chartDay,
@@ -184,10 +185,17 @@ export default function ManageReportsScreen() {
         enabled: business.ready && filtersOpen,
     });
 
+    const financeOff = useFinanceOff({
+        bizId: params.bizId, branchId: branchId === 'all' ? null : branchId, staffId: staffId === 'all' ? null : staffId,
+        from: query.data?.period.from ?? '', to: query.data?.period.to ?? '',
+    });
+
     if (business.error) return <LoadError screen title={t('manager.manage.selectError')} onRetry={business.retry} />;
     if (!business.ready) return <ScreenSkeleton />;
 
     const data = query.data;
+    // Money, services and the masters' turnover come from shifts; without them they are not zero but absent.
+    const noAmounts = financeOff.off?.whole === true && !!data?.money && data.money.visits === 0 && data.money.turnover === 0;
     const openPlans = () => navigation.navigate('ManageBilling', routeParams);
     const lock = (name: ReportsLock) => <LockCard lock={name} onOpenPlans={openPlans} testID={`reports-locked-${name}`} />;
     const branchOptions = branches.data ?? [];
@@ -254,10 +262,11 @@ export default function ManageReportsScreen() {
                 />
             ) : data ? (
                 <View style={[styles.body, { opacity: query.isPlaceholderData ? 0.6 : 1 }]}>
+                    <FinanceOffNote state={financeOff} />
                     <BookingsSection bookings={data.bookings} />
-                    <Section title={t('reports.money.title')} caption={data.money ? t('reports.money.caption') : undefined} testID="reports-money">
+                    {noAmounts ? null : <Section title={t('reports.money.title')} caption={data.money ? t('reports.money.caption') : undefined} testID="reports-money">
                         {data.money ? <MoneyBody money={data.money} /> : lock('money')}
-                    </Section>
+                    </Section>}
                     <Section title={t('reports.clients.title')} testID="reports-clients">
                         {data.clients ? (
                             <ClientsBody
@@ -266,12 +275,12 @@ export default function ManageReportsScreen() {
                             />
                         ) : lock('clients')}
                     </Section>
-                    <Section title={t('reports.services.title')} caption={data.services ? t('reports.services.caption') : undefined} testID="reports-services">
+                    {noAmounts ? null : <Section title={t('reports.services.title')} caption={data.services ? t('reports.services.caption') : undefined} testID="reports-services">
                         {data.services ? <ServicesBody services={data.services} /> : lock('services')}
-                    </Section>
-                    <Section title={t('reports.staff.title')} testID="reports-staff">
+                    </Section>}
+                    {noAmounts ? null : <Section title={t('reports.staff.title')} testID="reports-staff">
                         {data.staff ? <StaffBody staff={data.staff} /> : lock('staff')}
-                    </Section>
+                    </Section>}
                     <Section title={t('reports.load.title')} caption={data.load ? t('reports.load.caption') : undefined} testID="reports-load">
                         {data.load ? <LoadHeatmap load={data.load} /> : lock('load')}
                     </Section>

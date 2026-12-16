@@ -12,6 +12,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { getStaffContextForRequest } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import { getServiceClient } from '@/lib/supabaseService';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
@@ -54,13 +55,15 @@ export type BusinessPayoutsRow = {
 };
 export type BusinessPayoutsSummary = { dateFrom: string; dateTo: string; branchId: string | null; staff: BusinessPayoutsRow[] };
 
-type Failure = { status: 400 | 403 | 409 | 500; error: 'validation' | 'forbidden' | 'conflict' | 'internal'; message: string };
+type Failure = { status: 400 | 403 | 409 | 500; error: 'validation' | 'forbidden' | 'conflict' | 'internal' | 'section_off'; message: string; details?: Record<string, unknown> };
 type Result<T> = { ok: true; data: T } | ({ ok: false } & Failure);
 type RpcError = { code?: string; message?: string } | null;
 
 /** The SQL error as a fixed public message; the database text is logged, never returned. */
 export function mapPayoutError(error: RpcError, fallback: string): Failure {
     const message = error?.message ?? '';
+    const off = sectionOffFailure(error, 'finance');
+    if (off) return { status: off.status, error: off.error, message: off.message, details: off.details };
     if (message.includes('PAYOUT_REASON_REQUIRED')) return { status: 400, error: 'validation', message: serverStaffRu['server.staff.payoutReasonRequired'] };
     if (message.includes('PAYOUT_DATE_INVALID')) return { status: 400, error: 'validation', message: serverStaffRu['server.staff.payoutDateInvalid'] };
     if (message.includes('PAYOUT_INVALID')) return { status: 400, error: 'validation', message: serverStaffRu['server.staff.payoutInvalid'] };
@@ -149,7 +152,7 @@ async function invalidQuery(response: Response): Promise<NextResponse> {
 }
 
 function respond<T>(result: Result<T>): NextResponse {
-    if (!result.ok) return createErrorResponse(result.error, result.message, undefined, result.status);
+    if (!result.ok) return createErrorResponse(result.error, result.message, result.details, result.status);
     return createSuccessResponse(result.data);
 }
 

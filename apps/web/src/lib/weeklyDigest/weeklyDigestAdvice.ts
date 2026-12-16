@@ -41,11 +41,13 @@ const LANGUAGE: Record<ReportsLocale, string> = { ru: 'Russian', ky: 'Kyrgyz', e
 
 /** The facts the model gets: aggregates only. Exported for tests (no names may appear here). */
 export function adviceFacts(data: WeeklyDigestData, week: { from: string; to: string }) {
+    // The model must not take a week without amounts for a week without work.
+    const noMoney = data.finance_off ? 'not counted: the owner switched finance off' : 'not shown on this plan';
     const staff = data.upcoming.staff.locked ? null : data.upcoming.staff.rows;
     return {
         week,
-        turnover_som: data.money.locked ? 'not shown on this plan' : { this_week: data.money.turnover.value, previous_week: data.money.turnover.previous, change_pct: data.money.turnover.change_pct },
-        visits: data.money.locked ? 'not shown on this plan' : { this_week: data.money.visits.value, previous_week: data.money.visits.previous, change_pct: data.money.visits.change_pct },
+        turnover_som: data.money.locked ? noMoney : { this_week: data.money.turnover.value, previous_week: data.money.turnover.previous, change_pct: data.money.turnover.change_pct },
+        visits: data.money.locked ? noMoney : { this_week: data.money.visits.value, previous_week: data.money.visits.previous, change_pct: data.money.visits.change_pct },
         bookings: { this_week: data.bookings.total.value, previous_week: data.bookings.total.previous },
         no_shows: { this_week: data.bookings.no_show.value, previous_week: data.bookings.no_show.previous },
         cancellations: { this_week: data.bookings.cancelled.value, previous_week: data.bookings.cancelled.previous },

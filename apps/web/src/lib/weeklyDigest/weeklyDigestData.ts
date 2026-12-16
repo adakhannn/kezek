@@ -1,5 +1,6 @@
 import { readPlanAccess } from '@/lib/billing/planAccess';
 import { lockedReportSections, readBusinessReports, type ReportSection, type ReportsResponse } from '@/lib/reports/reportsService';
+import { readFinanceOffPeriods } from '@/lib/sections/businessSections';
 import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
 import type { DigestLapsedClient, DigestMetric, DigestPlanRef, DigestStaffLevel, WeeklyDigestData } from '@/lib/weeklyDigest/weeklyDigestTypes';
 
@@ -117,7 +118,7 @@ export async function buildWeeklyDigestData(admin: Admin, input: DigestBuildInpu
     const today = input.today ?? addDays(input.weekStart, 7);
     const loadDays = Math.min(14, Math.max(1, daysBetween(today, addDays(input.weekStart, 14))));
     const skipped = { data: null, error: null };
-    const [current, previous, lapsedAnswer, loadAnswer, staffAnswer, analyticsPlan, staffPlan] = await Promise.all([
+    const [current, previous, lapsedAnswer, loadAnswer, staffAnswer, analyticsPlan, staffPlan, financeOff] = await Promise.all([
         weekReport(admin, { bizId: input.bizId, ownerId: input.ownerId, from: input.weekStart, to: weekEnd, locked }),
         weekReport(admin, { bizId: input.bizId, ownerId: input.ownerId, from: addDays(input.weekStart, -7), to: addDays(input.weekStart, -1), locked }),
         clientsLocked ? Promise.resolve(skipped)
@@ -127,7 +128,12 @@ export async function buildWeeklyDigestData(admin: Admin, input: DigestBuildInpu
             : admin.from('staff').select('id,full_name,is_active').eq('biz_id', input.bizId).eq('is_active', true),
         moneyLocked || clientsLocked ? planWith(admin, 'analytics_full') : Promise.resolve(null),
         staffLocked ? planWith(admin, 'branch_analytics') : Promise.resolve(null),
+        moneyLocked ? Promise.resolve(undefined)
+            : readFinanceOffPeriods(admin, { bizId: input.bizId, actorId: input.ownerId, from: addDays(input.weekStart, -7), to: weekEnd }),
     ]);
+    // Unknown days without amounts would make the turnover a guess: the next run reads it again.
+    if (financeOff === null || financeOff === 'forbidden') throw new DigestBuildError('finance_off_failed');
+    const uncounted = financeOff && financeOff.periods.length > 0 ? financeOff : undefined;
     if (lapsedAnswer.error) throw new DigestBuildError('lapsed_failed');
     if (loadAnswer.error) throw new DigestBuildError('load_failed');
     if (staffAnswer.error) throw new DigestBuildError('staff_failed');
@@ -171,8 +177,9 @@ export async function buildWeeklyDigestData(admin: Admin, input: DigestBuildInpu
     const data: WeeklyDigestData = {
         version: 1,
         tz: current.period.tz,
-        money: moneyLocked || !current.money || !previous.money
-            ? { locked: true, required_plan: analyticsPlan }
+        ...(uncounted ? { finance_off: uncounted } : {}),
+        money: moneyLocked || uncounted || !current.money || !previous.money
+            ? { locked: true, required_plan: moneyLocked ? analyticsPlan : null }
             : { locked: false, turnover: metric(current.money.turnover, previous.money.turnover), visits: metric(current.money.visits, previous.money.visits) },
         bookings: {
             total: metric(current.bookings.total, previous.bookings.total),

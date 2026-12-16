@@ -31,6 +31,7 @@ function makeAdmin(overrides: Partial<Record<string, unknown>> = {}) {
                 ? { data: report('2026-12-07', '2026-12-13', { total: 30, noShow: 2, cancelled: 1 }, args.p_sections && (args.p_sections as string[]).includes('money') ? { turnover: 15400, visits: 22 } : null), error: null }
                 : { data: report('2026-11-30', '2026-12-06', { total: 25, noShow: 0, cancelled: 3 }, (args.p_sections as string[]).includes('money') ? { turnover: 14000, visits: 25 } : null), error: null };
         }
+        if (name === 'read_finance_off_periods') return { data: { off_now: false, whole: false, periods: [] }, error: null };
         if (name === 'assistant_lapsed_clients') {
             return { data: { total: 4, regulars: 7, clients: [
                 { ref: 'c1', firstName: 'Айгуль', lastInitial: 'Б', visits: 6, lastVisit: '2026-10-20', daysSinceLastVisit: 55, spent: 9000 },
@@ -87,6 +88,21 @@ describe('weekly digest data', () => {
         });
         expect(data.tz).toBe('Asia/Bishkek');
         expect(empty).toBe(false);
+    });
+
+    test('a day without finance in either week: no turnover, no visits, no comparison, the days are named', async () => {
+        const off = { off_now: false, whole: false, periods: [{ from: '2026-12-03', to: '2026-12-08', visits: 9, package_visits: 0, package_amount: 0 }] };
+        const admin = makeAdmin({ read_finance_off_periods: { data: off, error: null } });
+        const { data } = await buildWeeklyDigestData(admin, input);
+        expect(admin.rpc).toHaveBeenCalledWith('read_finance_off_periods', { p_biz: 'biz-1', p_actor: 'owner-1', p_from: '2026-11-30', p_to: '2026-12-13' });
+        expect(data.money).toEqual({ locked: true, required_plan: null });
+        expect(data.finance_off).toEqual(off);
+        expect(data.bookings.total.value).toBe(30);
+    });
+
+    test('the days could not be read: the build fails and is tried again, it never sends zeros', async () => {
+        const admin = makeAdmin({ read_finance_off_periods: { data: null, error: { code: '57014' } } });
+        await expect(buildWeeklyDigestData(admin, input)).rejects.toThrow('finance_off_failed');
     });
 
     test('overdue regulars: 2+ visits, at most three, first name and initial, never a phone', async () => {

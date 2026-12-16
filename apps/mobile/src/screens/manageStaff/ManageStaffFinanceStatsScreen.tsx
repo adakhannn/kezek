@@ -28,7 +28,9 @@ import type { RootStackParamList } from '../../navigation/types';
 import { formatHours, formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
-import { payoutQueryKeys } from '../manage/finance/payoutsData';
+import { financePeriodRange, payoutQueryKeys } from '../manage/finance/payoutsData';
+import { FinanceOffNote, useFinanceOff } from '../manage/sections/FinanceOffNote';
+import { useBusinessSections } from '../manage/sections/useBusinessSections';
 import { todayInTz } from '../manage/opsKit/dates';
 import { salonShareWithConsumables } from '../manage/opsKit/money';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
@@ -78,6 +80,11 @@ export default function ManageStaffFinanceStatsScreen() {
     // block must not wait for (or disappear with) a failed stats request.
     const shownDate = date ?? stats.data?.dateFrom ?? todayInTz(params.tz);
     const stepping = stats.isFetching;
+    const range = financePeriodRange(period, shownDate);
+    const financeOff = useFinanceOff({ staffId: params.staffId, from: range.dateFrom, to: range.dateTo });
+    const noAmounts = financeOff.off?.whole === true && (stats.data?.shifts.length ?? 0) === 0;
+    // The owner looks at earlier periods while «Финансы» are off: nothing is changed here then.
+    const readOnly = useBusinessSections({ bizId: params.bizId }).isOff('finance');
     // The payouts block has its own request; a reload of the screen reloads it too.
     const reloadPayouts = () => queryClient.invalidateQueries({ queryKey: payoutQueryKeys.business(params.bizId) });
 
@@ -171,7 +178,7 @@ export default function ManageStaffFinanceStatsScreen() {
                         right={<Badge label={translatePlural(t, 'manageStaff.shiftCount', data.shifts.length)} />}
                     >
                         {data.shifts.map((shift) => (
-                            <ShiftCard key={shift.id} bizId={params.bizId} shift={shift} onHoursUpdated={() => stats.refetch()} />
+                            <ShiftCard key={shift.id} bizId={params.bizId} shift={shift} readOnly={readOnly} onHoursUpdated={() => stats.refetch()} />
                         ))}
                     </Section>
                 ) : null}
@@ -194,10 +201,12 @@ export default function ManageStaffFinanceStatsScreen() {
                 onRefresh={() => { void stats.refetch(); void reloadPayouts(); }}
             />
 
-            {body}
+            <FinanceOffNote state={financeOff} />
+
+            {noAmounts ? null : body}
 
             {/* Accrued, paid and «К выплате» of the same period, and «Записать выплату» (wave 2b). */}
-            <StaffPayoutsSection bizId={params.bizId} staffId={params.staffId} period={period} date={shownDate} timeZone={params.tz} />
+            <StaffPayoutsSection bizId={params.bizId} staffId={params.staffId} period={period} date={shownDate} timeZone={params.tz} readOnly={readOnly} owed={params.payout} />
 
             <Section
                 title={t('manageStaff.finance.auditLog.title')}
@@ -240,7 +249,7 @@ export default function ManageStaffFinanceStatsScreen() {
 }
 
 /** The website's StaffFinanceShiftCard: one shift's money, its clients and the hours correction. */
-function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: StaffFinanceStatsShift; onHoursUpdated: () => Promise<unknown> }) {
+function ShiftCard({ bizId, shift, readOnly, onHoursUpdated }: { bizId: string; shift: StaffFinanceStatsShift; readOnly: boolean; onHoursUpdated: () => Promise<unknown> }) {
     const { t, locale } = useLanguage();
     const [expanded, setExpanded] = useState(shift.status === 'open');
     const [editing, setEditing] = useState(false);
@@ -337,7 +346,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                         <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
                     ) : null}
                     <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked != null ? t('staff.hours', { hours: formatHours(shift.hours_worked, locale) }) : '—'} />
-                    {shift.status === 'closed' || editing ? (
+                    {!readOnly && (shift.status === 'closed' || editing) ? (
                         <View style={ui.gap}>
                             {!editing ? (
                                 <Button title={t('manageStaff.finance.staffStats.editHours')} onPress={startEdit}

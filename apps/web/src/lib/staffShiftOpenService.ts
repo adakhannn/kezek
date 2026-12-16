@@ -6,6 +6,7 @@ import { isFinanceDate, readFinanceCalendar } from '@/lib/finance/calendar';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { readScheduledDay } from '@/lib/scheduling/read';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 import { dateAtTz } from '@/lib/time';
 
@@ -58,7 +59,7 @@ type ShiftOpenRpcResult = {
 type ShiftOpenFailure = {
     ok: false;
     status: 400 | 403 | 409 | 500;
-    error: 'validation' | 'forbidden' | 'internal' | 'shift_too_far' | 'location_required' | 'location_imprecise';
+    error: 'section_off' | 'validation' | 'forbidden' | 'internal' | 'shift_too_far' | 'location_required' | 'location_imprecise';
     message: string;
     details?: Record<string, unknown>;
 };
@@ -114,6 +115,8 @@ export async function runOpenStaffShift({
     });
 
     if (rpcError) {
+        const off = sectionOffFailure(rpcError, 'finance');
+        if (off) return off;
         const located = shiftLocationFailure(rpcError.message ?? '');
         if (located) return located;
         logError('StaffShiftOpen', 'Error calling open_staff_shift_safe RPC', rpcError);

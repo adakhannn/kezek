@@ -16,7 +16,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { readAdminBusinessDetail } from '@/lib/adminPanelReadService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
-import { readSectionObligations, readSectionsForAdmin } from '@/lib/sections/businessSections';
+import { readFinanceObligations, readSectionObligations, readSectionsForAdmin } from '@/lib/sections/businessSections';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -67,7 +67,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
     if (!isSuperAdmin) return <div className="p-4">{t('admin.noAccess.title', 'Нет доступа')}</div>;
 
     const admin = createSupabaseAdminClient();
-    const [detail, sections, obligations] = await Promise.all([readAdminBusinessDetail(admin, id), readSectionsForAdmin(admin, id), readSectionObligations(admin, id)]);
+    const [detail, sections, obligations, finance] = await Promise.all([readAdminBusinessDetail(admin, id), readSectionsForAdmin(admin, id), readSectionObligations(admin, id), readFinanceObligations(admin, id)]);
 
     if (!detail.ok && detail.error === 'load') {
         return <div className="p-4">{t('admin.error.load', 'Ошибка')}: {detail.message}</div>;
@@ -380,6 +380,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                     <BusinessSectionsEditor
                         businessId={business.id}
                         obligations={obligations}
+                        finance={finance}
                         rows={sections?.map((row) => ({
                             section: row.section,
                             isOn: row.isOn,

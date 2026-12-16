@@ -178,7 +178,7 @@ Common rule: hidden from menus, home cards, shortcuts and settings entries; noth
 
 Stopping plans and promotions by their own `is_active` means the public page, price calculation and sales code need no extra check. This is the main simplification.
 
-Finance needs a separate look before building: the queue may require an open shift (`walk_in_requires_shift`), while a visit can be marked attended without a shift (`mark_booking_attendance_command` sets `paid`). So a salon can work without finance in principle. Master shifts, review requests and reports in that mode are **not verified**. *Verified on 16 December 2026, see [B10](#b10-finance-checked-on-16-december-2026-not-built).*
+Finance needs a separate look before building: the queue may require an open shift (`walk_in_requires_shift`), while a visit can be marked attended without a shift (`mark_booking_attendance_command` sets `paid`). So a salon can work without finance in principle. Master shifts, review requests and reports in that mode are **not verified**. *Verified on 16 December 2026, see [B10](#b10-finance-option-1-built-on-16-december-2026).*
 
 ## B3. Tariffs, existing switches, roles
 - Visible = the deployment has it **and** the tariff allows it **and** the owner has not switched it off.
@@ -244,7 +244,7 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 1. **Frame plus supplies, assistant, reports**; settings screen shows the existing switches too; site and app. **L**
 2. **Promotions and visit packages** with stopping and the "closing" state. **M**
 3. **Defaults for new businesses, home card, «Ещё разделы».** **S**
-4. **Finance**, after the separate check. **M to L**. *Checked, waits for a decision: [B10](#b10-finance-checked-on-16-december-2026-not-built)*
+4. **Finance**, after the separate check. **M to L**. *Built, option 1: [B10](#b10-finance-option-1-built-on-16-december-2026)*
 
 ## B8. Tests
 - Resolver: every combination of deployment, tariff, row and obligations.
@@ -259,9 +259,9 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 - Hiding sold packages would harm clients. Covered by the closing state.
 - Paid features are seen less. Covered by the home card; measure with the section states in admin.
 
-## B10. Finance: checked on 16 December 2026, not built
+## B10. Finance: option 1, built on 16 December 2026
 
-**Status: stopped at the design, waits for the owner's choice between options 1 and 2.**
+**Status: the owner chose option 1 on 16 December 2026; built in `20261231230000_sections_finance.sql`, rules in [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены).** The analysis below is the one the choice was made on.
 The approved rules are: off hides finance from the owner and the staff; nothing new can be created there; data is kept and
 comes back; the price does not change; switching off is refused while a shift is open or the business owes a master.
 Taken literally, they lose money data that cannot be entered later. Checked by reading the SQL and by running it on a clean

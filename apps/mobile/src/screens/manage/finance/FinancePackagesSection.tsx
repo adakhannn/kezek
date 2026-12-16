@@ -46,12 +46,14 @@ const METHOD_LABEL: Record<string, MobileI18nKey> = {
  * пакетов» of the period, «Аванс по пакетам (остаток)», the sales and the debited visits with
  * «Отменить списание». A sale is money of the sale day, not service turnover.
  */
-export default function FinancePackagesSection({ bizId, period, anchor, branchId, timeZone }: {
+export default function FinancePackagesSection({ bizId, period, anchor, branchId, timeZone, usesOnly = false }: {
     bizId: string;
     period: FinancePeriod;
     anchor: string;
     branchId: string;
     timeZone?: string | null;
+    /** On the packages screen: only the visits used and their undo, without the sums of the sales. */
+    usesOnly?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const queryClient = useQueryClient();
@@ -69,8 +71,9 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
     const day = (iso: string) => (iso ? formatYmd(formatInTimeZone(new Date(iso), tz, 'yyyy-MM-dd'), locale) : '');
     const report = query.data;
     const sectionOff = useBusinessSections({ bizId }).isOff('visit_packages');
+    const empty = !report || (usesOnly ? report.uses.length === 0 : isPackagesFinanceEmpty(report));
     // «Пакеты визитов» is switched off and there is nothing to report: no empty block. Money that exists is always shown.
-    if (sectionOff && !query.error && (!report || isPackagesFinanceEmpty(report))) return null;
+    if (sectionOff && !query.error && empty) return null;
 
     let body;
     if (query.isLoading && !report) {
@@ -89,7 +92,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                 onRetry={() => void query.refetch()}
             />
         );
-    } else if (!report || isPackagesFinanceEmpty(report)) {
+    } else if (!report || empty) {
         body = <EmptyState compact icon="pricetags-outline" title={t('finance.packages.empty')} message={t('finance.packages.emptyHint')} />;
     } else {
         const uses = showAll ? report.uses : report.uses.slice(0, USES_SHOWN);
@@ -98,7 +101,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
         const method = (value: string | null) => (value && METHOD_LABEL[value] ? t(METHOD_LABEL[value]) : null);
         body = (
             <>
-                <StatGrid>
+                {usesOnly ? null : <StatGrid>
                     <StatTile
                         icon="pricetags-outline"
                         label={t('finance.packages.sales')}
@@ -131,9 +134,9 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                     {report.expiredUnused > 0 ? (
                         <StatTile label={t('finance.packages.expired')} value={money(report.expiredUnused)} tone="warning" />
                     ) : null}
-                </StatGrid>
+                </StatGrid>}
 
-                {report.salesList.length > 0 ? (
+                {!usesOnly && report.salesList.length > 0 ? (
                     <>
                         <Text style={styles.overline} accessibilityRole="header">{t('finance.packages.salesList')}</Text>
                         <View style={styles.list} testID="packages-sales-list">
@@ -155,7 +158,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                     </>
                 ) : null}
 
-                {report.refundsList.length > 0 ? (
+                {!usesOnly && report.refundsList.length > 0 ? (
                     <>
                         <Text style={styles.overline} accessibilityRole="header">{t('finance.packages.refundsList')}</Text>
                         <View style={styles.list} testID="packages-refunds-list">
@@ -185,7 +188,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
 
                 {report.uses.length > 0 ? (
                     <>
-                        <Text style={styles.overline} accessibilityRole="header">{t('finance.packages.uses')}</Text>
+                        {usesOnly ? null : <Text style={styles.overline} accessibilityRole="header">{t('finance.packages.uses')}</Text>}
                         <View style={styles.list} testID="packages-uses">
                             {uses.map((use, index) => (
                                 <Fragment key={use.id || String(index)}>
@@ -236,7 +239,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
     }
 
     return (
-        <Section title={t('finance.packages.title')} caption={t('finance.packages.description')} testID="finance-packages">
+        <Section title={t(usesOnly ? 'finance.packages.uses' : 'finance.packages.title')} caption={usesOnly ? undefined : t('finance.packages.description')} testID="finance-packages">
             {body}
             <RevertUseModal
                 bizId={bizId}

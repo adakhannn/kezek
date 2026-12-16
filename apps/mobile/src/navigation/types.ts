@@ -74,7 +74,14 @@ export type RootStackParamList = {
     ManageStaffSlots: ManageStaffRouteParams;
     ManageStaffFinance: ManageStaffRouteParams;
     /** One master's money of a period; opened from Finance it starts on the period shown there. */
-    ManageStaffFinanceStats: ManageStaffRouteParams & { period?: 'day' | 'month' | 'year'; date?: string | null };
+    ManageStaffFinanceStats: ManageStaffRouteParams & {
+        period?: 'day' | 'month' | 'year';
+        date?: string | null;
+        /** «Записать выплату» of «Разделы»: the form opens with this sum; the owner still saves it himself. */
+        payout?: number;
+        /** The owner looks at earlier periods while «Финансы» are off (docs/BUSINESS_SECTIONS.md): read only. */
+        past?: boolean;
+    };
     /** The master books a client who calls or walks in (web /staff/bookings "Создать запись"). */
     StaffCreateBooking: undefined;
     /** Every active promotion of a business by branch (web /b/<slug>/promotions). */
@@ -124,12 +131,13 @@ export type RootStackParamList = {
      * kezek://weekly-digest/<bizId> of the Monday push ({ type: 'weekly_digest', bizId }).
      */
     ManageWeeklyDigest: ManageRouteParams;
-    ManageFinance: ManageRouteParams;
-    ManageCashReport: ManageRouteParams;
+    /** past: the owner looks at earlier periods while the section is off (docs/BUSINESS_SECTIONS.md). */
+    ManageFinance: ManageRouteParams & { past?: boolean };
+    ManageCashReport: ManageRouteParams & { past?: boolean };
     /** One master's finance stats of the period (the website's /api/dashboard/finance/[id]/stats). */
     /** Old route: replaces itself with ManageStaffFinanceStats. */
     ManageFinanceStaff: ManageRouteParams & { staffId: string; staffName?: string | null };
-    ManageVisitPackages: ManageRouteParams;
+    ManageVisitPackages: ManageRouteParams & { tab?: 'sold' };
     /** A visit package type: new without planId, else edited. */
     ManageVisitPackagePlan: ManageRouteParams & { planId?: string };
     ManageRoleApplications: ManageRouteParams;

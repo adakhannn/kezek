@@ -17,6 +17,12 @@ describe('weekly digest advice', () => {
         expect(facts).toMatch(/overdue_regular_clients":5/);
     });
 
+    test('a week without finance: the model is told it was not counted, not a zero', () => {
+        const facts = JSON.stringify(adviceFacts({ ...digestData, money: { locked: true, required_plan: null }, finance_off: { off_now: true, whole: true, periods: [] } }, week));
+        expect(facts).toContain('the owner switched finance off');
+        expect(facts).not.toContain('not shown on this plan');
+    });
+
     test('request: cached frozen system prompt, adaptive thinking, low effort, fallbacks; usage and cost recorded', async () => {
         const create = jest.fn().mockResolvedValue({
             model: 'claude-opus-5-5', stop_reason: 'end_turn',

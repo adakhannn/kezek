@@ -1,10 +1,11 @@
+import { serverSectionsRu } from '@/app/_components/i18n/dictionaries/serverSections.ru';
 import { measurePerformance } from '@/lib/performanceServer';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 import type { FinanceCommandClient } from '@/lib/staffShift/financeCommand';
 
 type Result = { ok: true; payload: Record<string, unknown> } | {
     ok: false; statusCode: 400 | 403 | 404 | 409 | 500;
-    errorType: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string;
+    errorType: 'validation' | 'conflict' | 'forbidden' | 'not_found' | 'internal'; message: string;
 };
 export async function runMarkAttendance({ admin, bookingId, bizId, actorId, attended }: {
     admin: FinanceCommandClient; bookingId: string; bizId: string; actorId: string; attended: boolean;
@@ -13,6 +14,10 @@ export async function runMarkAttendance({ admin, bookingId, bizId, actorId, atte
     const { data, error } = await measurePerformance(attended ? 'apply_promotion' : 'update_booking_status', async () =>
         await admin.rpc('mark_booking_attendance_command', { p_booking_id: bookingId, p_biz_id: bizId, p_actor_id: actorId, p_attended: attended }));
     if (error) {
+        // The master's own «Пришёл» is for the time «Финансы» are off; with them on the shift finishes the visit.
+        if (error.message?.includes('ATTENDANCE_NEEDS_SHIFT')) {
+            return { ok: false, statusCode: 409, errorType: 'conflict', message: serverSectionsRu['server.sections.attendanceNeedsShift'] };
+        }
         if (error.code === '42501') return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };
         if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Бронь не найдена' };
         if (error.code === '22023') return { ok: false, statusCode: 400, errorType: 'validation', message: 'Можно отмечать посещение только для прошедших броней' };

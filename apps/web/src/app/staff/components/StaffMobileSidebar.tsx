@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { StaffBusinessSwitcher } from '../StaffBusinessChooser';
+import { useStaffFinanceOn } from '../staffSelectionContext';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WorkspaceNavItem, WorkspaceSidebarShell } from '@/app/_components/workspace/WorkspaceNavigation';
@@ -13,6 +14,7 @@ import type { StaffOptionLabel } from '@/lib/staffSelection';
 export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled = false }: { staffId: string; staffOptions?: StaffOptionLabel[]; suppliesEnabled?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();
+    const financeOn = useStaffFinanceOn();
     const [isOpen, setIsOpen] = useState(false);
     const [previousPathname, setPreviousPathname] = useState(pathname);
 
@@ -65,7 +67,7 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
                     </svg>
                 ),
             } satisfies WorkspaceNavItem] : []),
-            {
+            ...(financeOn ? [{
                 href: '/staff/finance',
                 label: t('staff.nav.finance', 'Финансы'),
                 mobilePrimary: true,
@@ -74,9 +76,9 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h4v11H3zM10 3h4v18h-4zM17 8h4v13h-4z" />
                     </svg>
                 ),
-            },
+            } satisfies WorkspaceNavItem] : []),
         ],
-        [t, suppliesEnabled],
+        [t, suppliesEnabled, financeOn],
     );
 
     // A master of several businesses sees which one is open and can switch (ARCH-02).

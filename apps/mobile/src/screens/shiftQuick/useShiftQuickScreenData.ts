@@ -14,7 +14,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCurrentStaff } from '../../hooks/useCurrentStaff';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
-import { getErrorMessage } from '../../lib/errors';
+import { getApiErrorCode, getErrorMessage } from '../../lib/errors';
 import { readShiftPosition, shiftLocationMessage } from '../../lib/shiftPosition';
 import { isBookingRowLockedError } from '../../lib/shiftLine';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
@@ -34,6 +34,9 @@ export function useShiftQuickScreenData() {
     const { showToast } = useToast();
     const { t } = useLanguage();
     const reviewMessage = t('staff.shiftQuick.reviewMessage');
+    // The owner switched «Финансы» off meanwhile: the rows stay on the phone, and the master reads why.
+    const reviewReason = useCallback((error: unknown) => isBookingRowLockedError(error) ? t('finance.bookingRowLocked')
+        : getApiErrorCode(error) === 'section_off' ? t('sections.financeOff.unsaved') : reviewMessage, [reviewMessage, t]);
     const queryClient = useQueryClient();
     const [refreshing, setRefreshing] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -167,8 +170,7 @@ export function useShiftQuickScreenData() {
                         const status = errorStatus(error);
                         assertOwner();
                         if ((status !== undefined && status < 500) || error instanceof UnconfirmedShiftCommandError) {
-                            const reason = isBookingRowLockedError(error) ? t('finance.bookingRowLocked') : reviewMessage;
-                            await persistQueue([{ ...operation, state: 'review', reason }, ...pending.slice(1)]);
+                            await persistQueue([{ ...operation, state: 'review', reason: reviewReason(error) }, ...pending.slice(1)]);
                         }
                         break;
                     }
@@ -179,7 +181,7 @@ export function useShiftQuickScreenData() {
         } catch {
             // Storage failure is visible and blocks writes; leave persisted data intact.
         }
-    }, [owner, financeQuery.data, runLocked, readQueue, assertOwner, persistQueue, sendOperation, reviewMessage, t]);
+    }, [owner, financeQuery.data, runLocked, readQueue, assertOwner, persistQueue, sendOperation, reviewReason, t]);
     useEffect(() => {
         void processOfflineQueue();
         const interval = setInterval(() => void processOfflineQueue(), 30000);
@@ -209,8 +211,8 @@ export function useShiftQuickScreenData() {
             // not help, so the person reads why instead of a queued conflict.
             if (isBookingRowLockedError(error)) throw new Error(t('finance.bookingRowLocked'));
             const review = status === 409 || error instanceof UnconfirmedShiftCommandError;
-            await persistQueue([{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewMessage : undefined }]);
-            if (review) throw new Error(reviewMessage);
+            await persistQueue([{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewReason(error) : undefined }]);
+            if (review) throw new Error(reviewReason(error));
             return { queued: true };
         }
         if (replacing) await persistQueue([]);

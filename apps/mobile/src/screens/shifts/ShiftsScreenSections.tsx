@@ -18,6 +18,8 @@ import { rowBenefit, shiftLineNotes } from '../../lib/shiftLine';
 import { localizedClientName } from '../../utils/clientName';
 import { formatHours, formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
+import { financePeriodRange } from '../manage/finance/payoutsData';
+import { FinanceOffNote, useFinanceOff } from '../manage/sections/FinanceOffNote';
 import MyPayoutsSection from './MyPayoutsSection';
 import type { Shift, ShiftStats } from './types';
 
@@ -64,6 +66,10 @@ export function ShiftsScreenSections({
         ? t('staff.shifts.percentOfRevenue', { percent: formatNumber((stats.totalMaster / stats.totalAmount) * 100, locale, 1) })
         : undefined;
 
+    const range = financePeriodRange(period, date);
+    const financeOff = useFinanceOff({ staffId, from: range.dateFrom, to: range.dateTo });
+    const noAmounts = financeOff.off?.whole === true && stats.shifts.length === 0;
+
     return (
         <Screen refreshing={refreshing} onRefresh={onRefresh} testID="shifts-screen">
             {/* The header says "Смены и статистика": the screen starts with whose numbers these are. */}
@@ -79,7 +85,9 @@ export function ShiftsScreenSections({
                 onRefresh={onReload}
             />
 
-            <View style={styles.kpis}>
+            <FinanceOffNote state={financeOff} />
+
+            {noAmounts ? null : <View style={styles.kpis}>
                 {/* The master's key number is what they earned; the turnover is secondary. */}
                 <StatTile
                     label={t('staff.shifts.staffShare')}
@@ -108,7 +116,7 @@ export function ShiftsScreenSections({
                         <StatTile label={t('finance.topup.master')} value={money(stats.totalTopupAmount ?? 0)} icon="arrow-up-circle-outline" />
                     ) : null}
                 </StatGrid>
-            </View>
+            </View>}
 
             <PreliminaryStatsBlock
                 preliminary={stats.preliminary}
@@ -125,7 +133,7 @@ export function ShiftsScreenSections({
                         <ShiftCard key={shift.id} shift={shift} timeZone={timeZone} />
                     ))}
                 </Section>
-            ) : (
+            ) : noAmounts ? null : (
                 <EmptyState
                     icon="calendar-outline"
                     title={t('staff.shifts.emptyTitle')}

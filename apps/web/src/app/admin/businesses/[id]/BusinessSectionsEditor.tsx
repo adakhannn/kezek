@@ -1,10 +1,11 @@
 'use client';
 
-import type { SectionObligations, SwitchableSection } from '@shared-client/sections';
+import { financeOffBlocked, type FinanceObligations, type SectionObligations, type SwitchableSection } from '@shared-client/sections';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { FinanceOffBlocked } from '@/app/_components/sections/FinanceOffBlocked';
 import { SectionOffDetails } from '@/app/_components/sections/SectionOffDetails';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
@@ -18,14 +19,15 @@ export type AdminSectionRow = { section: SwitchableSection; isOn: boolean; chang
  * The owner's «Настройки → Разделы» for support: what is off, who changed it and when (docs/BUSINESS_SECTIONS.md).
  * Switching off asks first with the owner's own text: «Акции» off stops the active promotions.
  */
-export function BusinessSectionsEditor({ businessId, rows, obligations = null }: {
-    businessId: string; rows: AdminSectionRow[] | null; obligations?: SectionObligations | null;
+export function BusinessSectionsEditor({ businessId, rows, obligations = null, finance = null }: {
+    businessId: string; rows: AdminSectionRow[] | null; obligations?: SectionObligations | null; finance?: FinanceObligations | null;
 }) {
     const { t } = useLanguage();
     const router = useRouter();
     const [saving, setSaving] = useState<SwitchableSection | null>(null);
     const [refreshing, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
+    const [blocked, setBlocked] = useState(false);
     const [closing, setClosing] = useState<SwitchableSection | null>(null);
 
     async function change(section: SwitchableSection, on: boolean) {
@@ -39,7 +41,11 @@ export function BusinessSectionsEditor({ businessId, rows, obligations = null }:
             });
             const payload = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
             if (response.ok && payload?.ok) startTransition(() => router.refresh());
-            else setError(payload?.message || t('admin.businessDetail.sections.error'));
+            else {
+                setError(payload?.message || t('admin.businessDetail.sections.error'));
+                // The reasons of a refusal are read with the page.
+                startTransition(() => router.refresh());
+            }
         } catch {
             setError(t('admin.businessDetail.sections.error'));
         } finally {
@@ -66,18 +72,20 @@ export function BusinessSectionsEditor({ businessId, rows, obligations = null }:
                                 <p className="type-caption text-[var(--text-muted)]">{row.changed ?? t('admin.businessDetail.sections.never')}</p>
                             </div>
                             <Button type="button" size="sm" variant="outline" isLoading={saving === row.section} disabled={saving !== null || refreshing}
-                                onClick={() => (row.isOn ? setClosing(row.section) : void change(row.section, true))}>
+                                onClick={() => (!row.isOn ? void change(row.section, true)
+                                    : row.section === 'finance' && financeOffBlocked(finance) ? setBlocked(true) : setClosing(row.section))}>
                                 {row.isOn ? t('sections.turnOff') : t('sections.turnOn')}
                             </Button>
                         </li>
                     ))}
                 </ul>
             )}
+            <FinanceOffBlocked open={blocked} finance={finance} onClose={() => setBlocked(false)} />
             <ConfirmDialog
                 open={closing !== null}
                 title={closing ? t('sections.off.title').replace('{name}', t(`sections.${closing}`)) : ''}
                 message={closing ? (
-                    <div className="type-body space-y-3 text-[var(--text-secondary)]"><SectionOffDetails section={closing} obligations={obligations} /></div>
+                    <div className="type-body space-y-3 text-[var(--text-secondary)]"><SectionOffDetails section={closing} obligations={obligations} finance={finance} /></div>
                 ) : undefined}
                 confirmLabel={t('sections.turnOff')}
                 cancelLabel={t('common.cancel')}

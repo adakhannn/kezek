@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Period } from './allStaffFinanceStatsTypes';
 import { financePeriodRange } from './financePeriodDate';
 
+import { useFinanceOffText, type FinanceOffState } from '@/app/_components/sections/FinanceOffNote';
 import { downloadCsvRows } from '@/lib/csvDownload';
 import type { CashReport, ShiftLineExportRow } from '@/lib/finance/cashReportService';
 import { formatMoney, formatMoneyPlain } from '@/lib/finance/financeFormat';
@@ -55,7 +56,7 @@ function branchHasMoney(branch: CashReport['branches'][number]): boolean {
 }
 
 export function FinanceCashReportSection({
-    period, date, branchId, locale, t,
+    period, date, branchId, locale, t, financeOff,
 }: {
     period: Period;
     /** The business-local day anchor of the page (YYYY-MM-DD); '' until the server answered. */
@@ -63,7 +64,10 @@ export function FinanceCashReportSection({
     branchId: string | 'all';
     locale: string;
     t: Translate;
+    /** The days of the period without amounts: named in the file too. */
+    financeOff?: FinanceOffState;
 }) {
+    const financeOffText = useFinanceOffText();
     const [report, setReport] = useState<CashReport | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [exportError, setExportError] = useState<string | null>(null);
@@ -103,7 +107,11 @@ export function FinanceCashReportSection({
             const response = await fetch(`/api/dashboard/finance/lines?${params.toString()}`, { cache: 'no-store' });
             const json = (await response.json()) as ApiAnswer<{ lines: ShiftLineExportRow[] }>;
             if (!response.ok || !json.ok || !json.data) throw new Error(json.message || t('finance.export.failed', 'Не удалось выгрузить строки'));
-            downloadCsvRows(`shift_lines_${dateFrom}_${dateTo}.csv`, shiftLinesCsvRows(json.data.lines, t));
+            downloadCsvRows(`shift_lines_${dateFrom}_${dateTo}.csv`, [
+                ...shiftLinesCsvRows(json.data.lines, t),
+                // The file outlives the screen: a period without finance is named in it as well.
+                ...(financeOff?.off ? financeOffText(financeOff.off) : financeOff?.failed ? [t('sections.financeOff.unknown')] : []).map((line) => [line]),
+            ]);
         } catch (value) {
             setExportError(value instanceof Error ? value.message : t('finance.export.failed', 'Не удалось выгрузить строки'));
         } finally {

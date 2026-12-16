@@ -10,6 +10,9 @@ import { StaffPayoutsSection } from './StaffPayoutsSection';
 import { useStaffFinanceStatsData } from './useStaffFinanceStatsData';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { FinanceOffNote, useFinanceOff } from '@/app/_components/sections/FinanceOffNote';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
+import { financePeriodRange } from '@/app/dashboard/finance/components/financePeriodDate';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -30,6 +33,12 @@ export default function StaffFinanceStats({ staffId }: { staffId: string }) {
         setDate,
         loadStats,
     } = useStaffFinanceStatsData({ staffId, t });
+
+    const range = date ? financePeriodRange(period, date) : { dateFrom: '', dateTo: '' };
+    const financeOff = useFinanceOff({ staffId, from: range.dateFrom, to: range.dateTo });
+    const noAmounts = financeOff.off?.whole === true && (stats?.shifts.length ?? 0) === 0;
+    // The owner looks at earlier periods while «Финансы» are off: nothing is changed here then.
+    const readOnly = useDashboardSections()?.finance === 'off';
 
     const formatPeriodLabel = () => {
         if (period === 'day') {
@@ -95,21 +104,26 @@ export default function StaffFinanceStats({ staffId }: { staffId: string }) {
 
             {loading && stats ? <StaffFinanceStatsRefreshing t={t} /> : null}
 
-            <StaffFinanceStatsSummary
-                stats={stats}
-                period={period}
-                periodLabel={formatPeriodLabel()}
-                locale={locale}
-                t={t}
-            />
+            <FinanceOffNote state={financeOff} />
 
-            <StaffPayoutsSection staffId={staffId} period={period} date={date} locale={locale} t={t} />
+            {noAmounts ? null : (
+                <StaffFinanceStatsSummary
+                    stats={stats}
+                    period={period}
+                    periodLabel={formatPeriodLabel()}
+                    locale={locale}
+                    t={t}
+                />
+            )}
+
+            <StaffPayoutsSection staffId={staffId} period={period} date={date} locale={locale} t={t} readOnly={readOnly} />
 
             <StaffFinanceStatsShifts
                 stats={stats}
                 locale={locale}
                 t={t}
                 onHoursUpdated={loadStats}
+                readOnly={readOnly}
             />
 
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />

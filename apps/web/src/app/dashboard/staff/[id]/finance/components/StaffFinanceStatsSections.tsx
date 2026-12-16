@@ -228,11 +228,13 @@ export function StaffFinanceStatsShifts({
     locale,
     t,
     onHoursUpdated,
+    readOnly = false,
 }: {
     stats: StaffFinanceStatsPayload;
     locale: string;
     t: (key: string, fallback: string) => string;
     onHoursUpdated: () => void | Promise<void>;
+    readOnly?: boolean;
 }) {
     if (stats.shifts.length === 0) {
         return null;
@@ -256,6 +258,7 @@ export function StaffFinanceStatsShifts({
                         locale={locale}
                         t={t}
                         onHoursUpdated={onHoursUpdated}
+                        readOnly={readOnly}
                     />
                 ))}
             </div>

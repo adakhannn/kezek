@@ -126,6 +126,8 @@ export const dashboardRu = {
     'dashboard.visitPackages.sell.button': 'Продать пакет',
     'dashboard.visitPackages.tabPlans': 'Типы пакетов',
     'dashboard.visitPackages.tabSold': 'Проданные пакеты',
+    'dashboard.visitPackages.tabUses': 'Списания',
+    'dashboard.visitPackages.usesMonth': 'Месяц',
     'dashboard.visitPackages.sold.title': 'Проданные пакеты',
     'dashboard.visitPackages.sold.subtitle': 'Список проданных пакетов по бизнесу с остатком визитов и датой окончания',
     'dashboard.visitPackages.sold.filterStatus': 'Статус',

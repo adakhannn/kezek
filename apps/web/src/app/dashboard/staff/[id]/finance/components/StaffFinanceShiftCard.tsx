@@ -20,11 +20,14 @@ export function StaffFinanceShiftCard({
     locale,
     t,
     onHoursUpdated,
+    readOnly = false,
 }: {
     shift: StaffFinanceStatsShift;
     locale: string;
     t: (key: string, fallback: string) => string;
     onHoursUpdated?: () => void | Promise<void>;
+    /** «Финансы» are off: the hours of a closed shift are not changed. */
+    readOnly?: boolean;
 }) {
     const [isExpanded, setIsExpanded] = useState(shift.status === 'open');
     const [isEditingHours, setIsEditingHours] = useState(false);
@@ -172,7 +175,7 @@ export function StaffFinanceShiftCard({
                         </div>
                     </div>
 
-                    {shift.status === 'closed' || isEditingHours ? (
+                    {!readOnly && (shift.status === 'closed' || isEditingHours) ? (
                         <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <button

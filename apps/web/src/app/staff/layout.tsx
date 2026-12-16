@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type LayoutState =
-    | { staffId: string; staffOptions: StaffOptionLabel[]; timeZone: string; supplies: boolean }
+    | { staffId: string; staffOptions: StaffOptionLabel[]; timeZone: string; supplies: boolean; finance: boolean }
     | { chooser: StaffOptionLabel[] }
     | { error: ErrorDisplayProps };
 
@@ -39,7 +39,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             loadBusinessTimeZone(bizId),
             loadSectionStates(bizId),
         ]);
-        result = { staffId, staffOptions: labels, timeZone, supplies: sectionVisible(sections, 'supplies') };
+        result = { staffId, staffOptions: labels, timeZone, supplies: sectionVisible(sections, 'supplies'), finance: sectionVisible(sections, 'finance') };
     } catch (e: unknown) {
         const code = e instanceof BizAccessError ? e.code : e instanceof Error ? e.message : null;
         if (e instanceof StaffSelectionRequiredError) {
@@ -55,7 +55,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     if ('error' in result) return <ErrorDisplay {...result.error} context="staff" />;
     if ('chooser' in result) return <StaffBusinessChooser options={result.chooser} />;
     return (
-        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions} suppliesEnabled={result.supplies}>
+        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions} suppliesEnabled={result.supplies} financeOn={result.finance}>
             <BusinessTimeZoneProvider timeZone={result.timeZone}>
                 <ErrorBoundary>{children}</ErrorBoundary>
             </BusinessTimeZoneProvider>

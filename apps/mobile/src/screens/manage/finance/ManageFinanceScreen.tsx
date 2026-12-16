@@ -20,11 +20,13 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatShare, salonShareWithConsumables } from '../opsKit/money';
+import { FinanceOffNote, useFinanceOff } from '../sections/FinanceOffNote';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
 import FinancePackagesSection from './FinancePackagesSection';
 import FinancePayoutsSection from './FinancePayoutsSection';
 import FinancePeriodPicker from './FinancePeriodPicker';
+import { financePeriodRange } from './payoutsData';
 
 /** The state of a master in the report: the day's shift, or (month, year) whether they still work. */
 function staffStatus(period: FinancePeriod, stat: StaffStat): { key: MobileI18nKey; tone: Tone } {
@@ -71,12 +73,18 @@ export default function ManageFinanceScreen() {
         refetchInterval: period === 'day' ? 60_000 : false,
     });
 
+    const financeDay = anchor ?? query.data?.dateFrom ?? '';
+    const { dateFrom, dateTo } = financeDay ? financePeriodRange(period, financeDay) : { dateFrom: '', dateTo: '' };
+    const financeOff = useFinanceOff({ bizId: params.bizId, branchId: branchId === 'all' ? null : branchId, from: dateFrom, to: dateTo });
+
     if (business.error) return <LoadError screen title={t('manager.manage.selectError')} onRetry={business.retry} />;
     if (!business.ready || (query.isLoading && !query.data)) return <ScreenSkeleton testID="manage-finance-loading" />;
 
     const data = query.data;
     const shownAnchor = anchor ?? data?.dateFrom ?? '';
     const totals = data?.totalStats ?? null;
+    // Days without finance have no sums: zeros of such a period are not a result, so they are not drawn.
+    const noAmounts = financeOff.off?.whole === true && (totals?.totalShifts ?? 0) === 0;
     // Turnover is what clients paid for services (docs/FINANCE_RULES.md); shares are percents of it.
     // Consumables go to the salon on top, so «Мастерам» + «Салону» = turnover + consumables.
     const turnover = totals?.totalAmount ?? 0;
@@ -107,7 +115,7 @@ export default function ManageFinanceScreen() {
                         iconTone="success"
                         title={t('finance.cash.title')}
                         subtitle={t('finance.cash.open')}
-                        onPress={() => navigation.navigate('ManageCashReport', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null })}
+                        onPress={() => navigation.navigate('ManageCashReport', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null, past: params.past })}
                         testID="finance-cash-report"
                     />
                 </ListGroup>
@@ -122,7 +130,9 @@ export default function ManageFinanceScreen() {
                 ) : null}
             </Section>
 
-            {query.error && !query.isFetching ? (
+            <FinanceOffNote state={financeOff} />
+
+            {noAmounts ? null : query.error && !query.isFetching ? (
                 <LoadError title={t('ops.finance.error.title')} onRetry={() => void query.refetch()} />
             ) : !totals && staffStats.length === 0 ? (
                 <EmptyState icon="wallet-outline" title={t('ops.finance.empty.title')} message={t('ops.finance.empty.description')} />
@@ -194,7 +204,7 @@ export default function ManageFinanceScreen() {
                                             trailing={<StatusPill label={t(status.key)} tone={status.tone} />}
                                             onPress={() => navigation.navigate('ManageStaffFinanceStats', {
                                                 bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null, staffId: stat.staffId, staffName: stat.staffName,
-                                                period, date: anchor,
+                                                period, date: anchor, past: params.past,
                                             })}
                                             accessibilityHint={t('ops.finance.staffStats.details')}
                                             testID={`finance-staff-${stat.staffId}`}
@@ -222,7 +232,7 @@ export default function ManageFinanceScreen() {
                 branchId={branchId}
                 onOpenStaff={(row) => navigation.navigate('ManageStaffFinanceStats', {
                     bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null, staffId: row.staffId, staffName: row.staffName,
-                    period, date: anchor,
+                    period, date: anchor, past: params.past,
                 })}
             />
 

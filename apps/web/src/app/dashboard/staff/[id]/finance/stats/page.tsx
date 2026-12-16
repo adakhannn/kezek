@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 
 import StaffFinanceStatsPageClient from './StaffFinanceStatsPageClient';
 
+import { FinanceGate } from '@/app/dashboard/components/SectionGate';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logError, logDebug } from '@/lib/log';
@@ -11,8 +12,10 @@ export const runtime = 'nodejs';
 
 export default async function StaffFinanceStatsPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ id: string }>;
+    searchParams: Promise<{ past?: string | string[] }>;
 }) {
     const { id } = await params;
     let fullName: string | null;
@@ -45,5 +48,9 @@ export default async function StaffFinanceStatsPage({
         }
         throw e;
     }
-    return <StaffFinanceStatsPageClient id={id} fullName={fullName} />;
+    return (
+        <FinanceGate past={(await searchParams).past} pastHref={`/dashboard/staff/${id}/finance/stats?past=1`}>
+            <StaffFinanceStatsPageClient id={id} fullName={fullName} />
+        </FinanceGate>
+    );
 }

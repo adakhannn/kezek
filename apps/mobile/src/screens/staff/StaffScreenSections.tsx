@@ -9,6 +9,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
@@ -23,6 +24,7 @@ import { getServiceName } from '../../utils/i18n';
 import { PinnedMark } from '../manage/clients/PinnedNotesNotice';
 import type { PinnedByBooking } from '../manage/clients/clientNotes';
 import { BookingStatusPill } from './bookingStatusPill';
+import { canMarkOwnVisit } from './ownVisit';
 import { StaffAvatarEditor } from './StaffAvatarEditor';
 import { StaffRankingBlock } from './StaffRankingBlock';
 import type { StaffBookingsTab, StaffInfo, UpcomingBooking } from './types';
@@ -43,6 +45,9 @@ export type StaffBookingsList = {
     pinned?: PinnedByBooking;
     /** «Не смогу принять» sent and waiting for the managers. */
     asked?: ReadonlySet<string>;
+    /** «Пришёл» on the master's own started visit, only while «Финансы» are off (docs/BUSINESS_SECTIONS.md). */
+    onMarkVisit?: (booking: UpcomingBooking) => void;
+    markingId?: string | null;
 };
 
 type Props = {
@@ -50,8 +55,11 @@ type Props = {
     list: StaffBookingsList;
     refreshing: boolean;
     onRefresh: () => Promise<void>;
-    onOpenShiftQuick: () => void;
-    onOpenShifts: () => void;
+    /** Both absent while the owner keeps «Финансы» off: no shift is opened then. */
+    onOpenShiftQuick?: () => void;
+    onOpenShifts?: () => void;
+    /** «Финансы» are off and this phone still holds rows of a shift that were not sent. */
+    unsentShift?: boolean;
     onOpenSchedule: () => void;
     /** «Закупки» of the branch (supplies SPEC §7); absent while the server does not have the feature. */
     onOpenSupplies?: () => void;
@@ -78,6 +86,7 @@ export function StaffScreenSections({
     onRefresh,
     onOpenShiftQuick,
     onOpenShifts,
+    unsentShift = false,
     onOpenSchedule,
     onOpenSupplies,
     suppliesSubtitle,
@@ -96,13 +105,16 @@ export function StaffScreenSections({
             <StaffAvatarEditor staffId={staffInfo.id} name={staffInfo.full_name} avatarUrl={staffInfo.avatar_url} />
 
             <View style={styles.actions}>
-                <Button
-                    title={t('staff.myShift')}
-                    onPress={onOpenShiftQuick}
-                    size="lg"
-                    fullWidth
-                    leadingIcon={<Ionicons name="time-outline" size={20} color={colors.accent.onFill} />}
-                />
+                {onOpenShiftQuick ? (
+                    <Button
+                        title={t('staff.myShift')}
+                        onPress={onOpenShiftQuick}
+                        size="lg"
+                        fullWidth
+                        leadingIcon={<Ionicons name="time-outline" size={20} color={colors.accent.onFill} />}
+                    />
+                ) : null}
+                {unsentShift ? <FeedbackBanner variant="warning" message={t('sections.financeOff.unsaved')} compact /> : null}
                 <ListGroup inset>
                     {onCreateBooking ? (
                         <ListRow
@@ -123,7 +135,7 @@ export function StaffScreenSections({
                             testID="staff-supplies-entry"
                         />
                     ) : null}
-                    <ListRow icon="stats-chart-outline" iconTone="success" title={t('staff.workspace.stats')} onPress={onOpenShifts} />
+                    {onOpenShifts ? <ListRow icon="stats-chart-outline" iconTone="success" title={t('staff.workspace.stats')} onPress={onOpenShifts} /> : null}
                 </ListGroup>
             </View>
 
@@ -184,6 +196,8 @@ export function StaffScreenSections({
                     testID="staff-bookings-tabs"
                 />
 
+                {list.onMarkVisit ? <FeedbackBanner variant="info" message={t('sections.ownVisit.hint')} compact /> : null}
+
                 {list.error && list.bookings.length === 0 ? (
                     <ErrorState compact title={t('staff.workspace.bookingsLoadError')} onRetry={list.onRetry} />
                 ) : list.bookings.length > 0 ? (
@@ -197,6 +211,8 @@ export function StaffScreenSections({
                                     important={!!list.pinned?.[booking.id]}
                                     asked={!!list.asked?.has(booking.id)}
                                     onOpen={() => list.onOpenBooking(booking.id)}
+                                    onMark={list.onMarkVisit && canMarkOwnVisit(booking) ? () => list.onMarkVisit?.(booking) : undefined}
+                                    marking={list.markingId === booking.id}
                                 />
                             ))}
                         </ListGroup>
@@ -233,7 +249,9 @@ export function StaffScreenSections({
 }
 
 /** One booking: start time on the left, service and client, the status, and the client's contacts. */
-function BookingItem({ booking, tz, important, asked, onOpen }: { booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; asked?: boolean; onOpen: () => void }) {
+function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }: {
+    booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; asked?: boolean; onOpen: () => void; onMark?: () => void; marking?: boolean;
+}) {
     const { t, locale } = useLanguage();
     const service = getServiceName(booking.service, locale) || t('staff.service');
     const start = formatTime(booking.start_at, tz);
@@ -266,6 +284,7 @@ function BookingItem({ booking, tz, important, asked, onOpen }: { booking: Upcom
                     {important ? <PinnedMark testID={`staff-booking-pinned-${booking.id}`} /> : null}
                 </View>
             </Pressable>
+            {onMark ? <Button title={t('sections.ownVisit.mark')} onPress={onMark} loading={marking} variant="outline" fullWidth testID={`own-visit-mark-${booking.id}`} /> : null}
             <ClientContactActions phone={booking.client_phone} />
         </View>
     );

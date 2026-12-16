@@ -371,6 +371,7 @@ export const manageOpsRu = {
     'ops.packages.sold.title': 'Проданные пакеты',
     'ops.packages.subtitle': 'Типы пакетов для продажи клиентам',
     'ops.packages.tabPlans': 'Типы пакетов',
+    'ops.packages.tabUses': 'Списания',
     'ops.packages.tabSold': 'Проданные пакеты',
     'ops.packages.title': 'Пакеты визитов',
     'ops.packages.validityDays': 'Срок (дней)',

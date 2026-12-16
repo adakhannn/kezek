@@ -175,7 +175,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Поле | Значение |
 | --- | --- |
 | Доступ | `getBizContextForManagers`, затем только владелец или платформенный админ (остальным 403 `forbidden`). Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`. Limiter `normal` |
-| Успех | 200 `{ ok: true, sections, features, supplies_pending, obligations }`. `sections` — `[{ key: supplies \| visit_packages \| promotions \| assistant \| reports, state: on \| closing \| off }]`; `closing` бывает у `visit_packages`: выключен, но у клиентов есть неиспользованные визиты; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано. `obligations` — `{ packages, package_clients, package_visits, promotions, promotion_bookings }` (пакеты с визитами, их клиенты и визиты; действующие акции и будущие записи в их филиалах), `null` — не прочитано |
+| Успех | 200 `{ ok: true, sections, features, supplies_pending, obligations, finance }`. `sections` — `[{ key: supplies \| visit_packages \| promotions \| assistant \| reports \| finance, state: on \| closing \| off }]`; `closing` бывает у `visit_packages`: выключен, но у клиентов есть неиспользованные визиты; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано. `obligations` — `{ packages, package_clients, package_visits, promotions, promotion_bookings }` (пакеты с визитами, их клиенты и визиты; действующие акции и будущие записи в их филиалах), `null` — не прочитано. `finance` — что мешает выключить «Финансы» и о чём предупредить: `{ open_shifts: [{ staff_id, name, date }], debts: [{ staff_id, name, is_active, amount }], prepaid_packages, prepaid_clients, prepaid_visits, advances: [{ staff_id, name, amount }], unfinished_visits }`; первые три причины — отказ, `advances` (мастер получил больше, чем заработал) и `unfinished_visits` (прошедшие «Подтверждено» за 30 дней) — нет; `null` — не прочитано |
 | Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (в том числе миграция не применена) |
 
 ### PUT `/api/dashboard/sections`
@@ -185,9 +185,9 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Поле | Значение |
 | --- | --- |
 | Доступ | Как у GET; SQL `set_business_section` проверяет право ещё раз. Limiter `normal` |
-| Тело | `{ section: "supplies" \| "visit_packages" \| "promotions" \| "assistant" \| "reports", on: boolean }` (strict), иначе 400 `validation` |
+| Тело | `{ section: "supplies" \| "visit_packages" \| "promotions" \| "assistant" \| "reports" \| "finance", on: boolean }` (strict), иначе 400 `validation` |
 | Успех | 200 — то же тело, что у GET, после изменения. Повтор безопасен. Выключение `promotions` останавливает действующие акции; включение их не запускает |
-| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 503 |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 409 `section_finance_open` — «Финансы» нельзя выключить: открытая смена, долг мастеру или предоплаченный пакет с визитами, `details: { section: "finance", finance }` в форме поля `finance` выше, ничего не меняется; 429; 503 |
 
 Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим; экран называет им бизнес тем же заголовком `X-Kezek-Biz-Id`, и каждый отвечает 409 `business_mismatch`, если текущим стал другой.
 
@@ -204,7 +204,20 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Успех | 200 `{ ok: true, biz_id, can_edit, sections }`: `sections` — `{ [раздел]: on \| closing \| off \| locked \| unavailable }` для всех шести разделов; `can_edit` — владелец или платформенный админ |
 | Ошибки | 400; 401; 403 `forbidden`; 503. Приложение при любом сбое показывает все разделы |
 
-Источники: [routes](../../apps/web/src/app/api/dashboard/sections/route.ts), [меню](../../apps/web/src/app/api/me/business-sections/route.ts), [HTTP](../../apps/web/src/lib/sections/sectionsHttpService.ts), [SQL](../../supabase/migrations/20261231180000_business_sections.sql), [SQL пакетов и акций](../../supabase/migrations/20261231210000_sections_packages_promotions.sql), [изолированный тест](../../scripts/test-business-sections-isolated.cjs).
+### GET `/api/me/finance-off-periods`
+
+<!-- api-contract: GET /api/me/finance-off-periods -->
+
+Дни без сумм внутри выбранного периода: их называет каждый экран с деньгами, чтобы ноль не выглядел результатом ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены)). Бизнес называет сам запрос.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Сессия (cookie или Bearer). SQL `read_finance_off_periods`: владелец, админ или менеджер бизнеса; мастер — только о себе (`staffId`) |
+| Вход | `from`, `to` (`YYYY-MM-DD`, не длиннее 367 дней) и `bizId` или `staffId`; по желанию `branchId` — визиты одного филиала. Иначе 400 `validation` |
+| Успех | 200 `{ ok: true, off_now, whole, periods }`: `periods` — `[{ from, to, visits, package_visits, package_amount }]` целыми днями бизнеса, `to: null` — выключено и сейчас; `visits` — завершённые визиты без строки смены, из них `package_visits` на `package_amount` оплачены предоплаченным пакетом; `whole` — весь период без «Финансов». Пустой `periods` — деньги считались всё время |
+| Ошибки | 400; 401; 403 `forbidden`; 503. Экран при сбое пишет «Не удалось проверить…», а не «всё считалось» |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/sections/route.ts), [меню](../../apps/web/src/app/api/me/business-sections/route.ts), [HTTP](../../apps/web/src/lib/sections/sectionsHttpService.ts), [SQL](../../supabase/migrations/20261231180000_business_sections.sql), [SQL пакетов и акций](../../supabase/migrations/20261231210000_sections_packages_promotions.sql), [SQL финансов](../../supabase/migrations/20261231230000_sections_finance.sql), [дни без сумм](../../apps/web/src/app/api/me/finance-off-periods/route.ts), [изолированный тест](../../scripts/test-business-sections-isolated.cjs), [тест финансов](../../scripts/test-sections-finance-db.mjs).
 
 ### GET `/api/dashboard/assistant/quota`
 

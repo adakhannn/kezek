@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 
 import StaffFinancePageClient from './StaffFinancePageClient';
 
+import { FinanceGate } from '@/app/dashboard/components/SectionGate';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logError, logDebug } from '@/lib/log';
@@ -51,5 +52,5 @@ export default async function StaffFinancePage({
         // Пробрасываем ошибку дальше, чтобы layout мог её обработать
         throw e;
     }
-    return <StaffFinancePageClient id={id} fullName={fullName} />;
+    return <FinanceGate><StaffFinancePageClient id={id} fullName={fullName} /></FinanceGate>;
 }

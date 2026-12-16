@@ -2168,6 +2168,31 @@ AS $function$
 $function$
 ;
 
+-- signature: private.enforce_finance_on()
+CREATE OR REPLACE FUNCTION private.enforce_finance_on()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_biz uuid;
+begin
+    if tg_table_name = 'client_visit_packages' then
+        select p.biz_id into v_biz from public.visit_package_plans p where p.id = new.plan_id;
+    else
+        v_biz := new.biz_id;
+    end if;
+    -- A missing plan is refused by the foreign key.
+    if v_biz is null then return new; end if;
+    perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':finance', 0));
+    if not private.business_section_on(v_biz, 'finance') then
+        raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = 'finance';
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.enforce_plan_feature()
 CREATE OR REPLACE FUNCTION private.enforce_plan_feature()
  RETURNS trigger
@@ -4664,7 +4689,8 @@ begin
             v_reason := 'not_working_today';
         end if;
     end if;
-    if v_reason is null and p_as = 'client' and v_biz.walk_in_requires_shift
+    -- 20261231230000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
+    if v_reason is null and p_as = 'client' and v_biz.walk_in_requires_shift and private.business_section_on(p_biz, 'finance')
         and not exists (select 1 from public.staff_shifts sh where sh.staff_id = p_staff and sh.shift_date = p_day and sh.status = 'open') then
         v_reason := 'shift_not_open';
     end if;
@@ -8781,6 +8807,48 @@ AS $function$
 $function$
 ;
 
+-- signature: public.business_finance_obligations(uuid)
+CREATE OR REPLACE FUNCTION public.business_finance_obligations(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with today as (
+        select (now() at time zone public.finance_business_timezone(p_biz))::date as day
+    ), accrued as (
+        select sh.staff_id, sum(coalesce(sh.master_share, 0) + coalesce((
+                   select sum(i.tip_amount) from public.staff_shift_items i
+                    where i.shift_id = sh.id and i.payment_method in ('card', 'transfer')), 0)) as amount
+          from public.staff_shifts sh where sh.biz_id = p_biz and sh.status = 'closed' group by sh.staff_id
+    ), paid as (
+        select p.staff_id, sum(p.amount) as amount from public.staff_payouts p where p.biz_id = p_biz group by p.staff_id
+    ), balance as (
+        select st.id, st.full_name, st.is_active, round(coalesce(a.amount, 0) - coalesce(p.amount, 0), 2) as amount
+          from public.staff st left join accrued a on a.staff_id = st.id left join paid p on p.staff_id = st.id
+         where st.biz_id = p_biz
+    ), packages as (
+        select c.id, c.client_id, c.remaining_visits
+          from public.client_visit_packages c join public.visit_package_plans p on p.id = c.plan_id, today
+         where p.biz_id = p_biz and c.kind = 'prepaid' and c.cancelled_at is null and c.remaining_visits > 0 and c.valid_until >= today.day
+    )
+    select jsonb_build_object(
+        'open_shifts', coalesce((select jsonb_agg(jsonb_build_object('staff_id', st.id, 'name', st.full_name, 'date', sh.shift_date)
+                                        order by sh.shift_date, st.full_name, st.id)
+                                   from public.staff_shifts sh join public.staff st on st.id = sh.staff_id
+                                  where sh.biz_id = p_biz and sh.status = 'open'), '[]'::jsonb),
+        'debts', coalesce((select jsonb_agg(jsonb_build_object('staff_id', b.id, 'name', b.full_name, 'is_active', b.is_active, 'amount', b.amount)
+                                  order by b.amount desc, b.full_name, b.id) from balance b where b.amount > 0), '[]'::jsonb),
+        'advances', coalesce((select jsonb_agg(jsonb_build_object('staff_id', b.id, 'name', b.full_name, 'amount', -b.amount)
+                                     order by b.amount, b.full_name, b.id) from balance b where b.amount < 0), '[]'::jsonb),
+        'prepaid_packages', (select count(*) from packages),
+        'prepaid_clients', (select count(distinct coalesce(client_id, id)) from packages),
+        'prepaid_visits', (select coalesce(sum(remaining_visits), 0) from packages),
+        'unfinished_visits', (select count(*) from public.bookings b
+            where b.biz_id = p_biz and b.status = 'confirmed' and b.start_at < now() and b.start_at > now() - interval '30 days'))
+$function$
+;
+
 -- signature: public.business_is_bookable(uuid)
 CREATE OR REPLACE FUNCTION public.business_is_bookable(p_biz_id uuid)
  RETURNS boolean
@@ -9636,18 +9704,24 @@ begin
     end if;
 
     -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
+    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231230000).
     if v_total_shifts > 0 then
         v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
         if v_shifts_with_late > 0 then
             v_discipline_score := v_discipline_score - ((v_shifts_with_late::numeric / v_total_shifts::numeric) * 100.0 * 0.3);
         end if;
-    else
+    elsif not exists (select 1 from public.business_finance_off_periods o
+                       where o.biz_id = v_biz_id and (o.off_from at time zone v_tz)::date <= p_metric_date
+                         and (coalesce(o.off_to, now()) at time zone v_tz)::date >= p_metric_date) then
         v_discipline_score := 100.0;
     end if;
-    v_discipline_score := greatest(0, least(100, v_discipline_score));
+    if v_discipline_score is not null then
+        v_discipline_score := greatest(0, least(100, v_discipline_score));
+    end if;
 
     -- The weighted mean of the parts the day has.
-    v_weight_sum := v_w_productivity + v_w_discipline
+    v_weight_sum := v_w_productivity
+        + case when v_discipline_score is not null then v_w_discipline else 0 end
         + case when v_reviews_score is not null then v_w_reviews else 0 end
         + case when v_loyalty_score is not null then v_w_loyalty else 0 end;
     if v_weight_sum > 0 then
@@ -9655,7 +9729,7 @@ begin
             coalesce(v_reviews_score * v_w_reviews, 0)
             + v_productivity_score * v_w_productivity
             + coalesce(v_loyalty_score * v_w_loyalty, 0)
-            + v_discipline_score * v_w_discipline
+            + coalesce(v_discipline_score * v_w_discipline, 0)
         ) / v_weight_sum;
         v_day_score := round(greatest(0, least(100, v_day_score)), 2);
     end if;
@@ -16238,16 +16312,28 @@ CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(p_booking_id u
 AS $function$
 declare v_booking public.bookings%rowtype; v_target public.booking_status;
     v_role text:=coalesce(nullif(current_setting('role',true),'none'),session_user);
-    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean;
+    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean;
 begin
+    v_manager:=p_actor_id is not null and public.finance_can_manage_business(p_actor_id,p_biz_id);
+    -- 20261231230000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
     if v_role not in ('service_role','postgres','supabase_admin') or p_actor_id is null
-        or not public.finance_can_manage_business(p_actor_id,p_biz_id) then
+        or not (v_manager or p_attended is not false) then
         raise exception using errcode='42501',message='BOOKING_FORBIDDEN';
     end if;
     if p_attended is null then raise exception using errcode='22023',message='ATTENDANCE_REQUIRED'; end if;
     -- Shared transition helper takes staff before booking, matching Save/Close.
     v_booking:=public._assert_booking_transition_access(p_booking_id);
     if v_booking.biz_id is distinct from p_biz_id then raise exception using errcode='42501',message='BOOKING_FORBIDDEN'; end if;
+    if not v_manager then
+        if not private.booking_own_master(p_actor_id,p_biz_id,v_booking.staff_id) then
+            raise exception using errcode='42501',message='BOOKING_FORBIDDEN';
+        end if;
+        -- With finance on the master finishes visits in the shift, where the amount is written.
+        perform pg_advisory_xact_lock_shared(hashtextextended('section:'||p_biz_id::text||':finance',0));
+        if private.business_section_on(p_biz_id,'finance') then
+            raise exception using errcode='PT409',message='ATTENDANCE_NEEDS_SHIFT';
+        end if;
+    end if;
     v_target:=case when p_attended then 'paid'::public.booking_status else 'no_show'::public.booking_status end;
     v_has_ledger:=exists(select 1 from public.staff_shift_items where booking_id=p_booking_id);
     v_has_benefit:=v_booking.promotion_applied is not null or v_booking.subscription_applied is not null
@@ -17359,6 +17445,63 @@ begin
            and (cvp.purchased_at at time zone v_tz)::date=p_date;
     end if;
     return v_result||jsonb_build_object('unassignedPackageSales',coalesce(v_unassigned,jsonb_build_object('total',0,'cash',0,'count',0)));
+end;
+$function$
+;
+
+-- signature: public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.read_finance_off_periods(p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_tz text; v_today date; v_result jsonb;
+begin
+    if p_biz is null or p_from is null or p_to is null or p_to - p_from not between 0 and 366 then
+        raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
+    end if;
+    if not (coalesce(public.finance_can_manage_business(p_actor, p_biz), false)
+            or (p_staff is not null and private.booking_own_master(p_actor, p_biz, p_staff))) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    v_tz := public.finance_business_timezone(p_biz);
+    v_today := (now() at time zone v_tz)::date;
+    with raw as (
+        select (o.off_from at time zone v_tz)::date as d_from, (coalesce(o.off_to, now()) at time zone v_tz)::date as d_to, o.off_to is null as is_open
+          from public.business_finance_off_periods o where o.biz_id = p_biz
+    ), marked as (
+        select r.*, case when r.d_from <= max(r.d_to) over (order by r.d_from, r.d_to rows between unbounded preceding and 1 preceding) + 1 then 0 else 1 end as starts
+          from raw r
+    ), grouped as (
+        select m.*, sum(m.starts) over (order by m.d_from, m.d_to rows unbounded preceding) as grp from marked m
+    ), periods as (
+        select min(d_from) as d_from, max(d_to) as d_to, bool_or(is_open) as is_open from grouped group by grp
+    ), counted as (
+        select p.*, c.visits, c.package_visits, c.package_amount
+          from periods p
+          cross join lateral (
+            select count(*) as visits, count(u.amount) as package_visits, coalesce(sum(u.amount), 0) as package_amount
+              from public.bookings b
+              left join lateral (select sum(x.visit_amount) as amount from public.client_visit_package_uses x
+                                   join public.client_visit_packages k on k.id = x.client_visit_package_id and k.kind = 'prepaid'
+                                  where x.booking_id = b.id and x.reverted_at is null) u on true
+             where b.biz_id = p_biz and b.status = 'paid'
+               and b.start_at >= greatest(p.d_from, p_from)::timestamp at time zone v_tz
+               and b.start_at < (least(p.d_to, p_to) + 1)::timestamp at time zone v_tz
+               and (p_branch is null or b.branch_id = p_branch) and (p_staff is null or b.staff_id = p_staff)
+               and not exists (select 1 from public.staff_shift_items i where i.booking_id = b.id)) c
+         where p.d_from <= p_to and p.d_to >= p_from and (p.is_open or p.d_to > p.d_from or c.visits > 0)
+    )
+    select jsonb_build_object(
+        'off_now', not private.business_section_on(p_biz, 'finance'),
+        'whole', p_from <= v_today and not exists (
+            select 1 from generate_series(p_from, least(p_to, v_today), interval '1 day') d(day)
+             where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to)),
+        'periods', coalesce((select jsonb_agg(jsonb_build_object('from', c.d_from, 'to', case when not c.is_open then c.d_to end,
+            'visits', c.visits, 'package_visits', c.package_visits, 'package_amount', c.package_amount) order by c.d_from) from counted c), '[]'::jsonb))
+      into v_result;
+    return v_result;
 end;
 $function$
 ;
@@ -20367,13 +20510,12 @@ CREATE OR REPLACE FUNCTION public.set_business_section(p_biz uuid, p_section tex
  SET search_path TO 'pg_catalog', 'public'
  SET lock_timeout TO '5s'
 AS $function$
-declare v_row public.business_sections;
+declare v_row public.business_sections; v_open jsonb;
 begin
     if not private.business_section_can_edit(p_biz, p_actor) then
         raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
     end if;
-    -- The sections built so far; finance is the last step of the design.
-    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'promotions', 'assistant', 'reports') then
+    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance') then
         raise exception using errcode = '22023', message = 'SECTION_INVALID';
     end if;
     if p_section = 'promotions' and not p_on then
@@ -20382,6 +20524,16 @@ begin
     end if;
     -- Waits for a sale or a new promotion in flight; a later one sees the new state (private.enforce_section_on).
     perform pg_advisory_xact_lock(hashtextextended('section:' || p_biz::text || ':' || p_section, 0));
+    if p_section = 'finance' and not p_on and private.business_section_on(p_biz, 'finance') then
+        -- Read after the lock: a shift, a payout or a sale in flight is either committed (and counted) or will be refused.
+        v_open := public.business_finance_obligations(p_biz);
+        if v_open -> 'open_shifts' <> '[]'::jsonb or v_open -> 'debts' <> '[]'::jsonb or (v_open ->> 'prepaid_packages')::integer > 0 then
+            raise exception using errcode = 'PT409', message = 'SECTION_FINANCE_OPEN';
+        end if;
+        insert into public.business_finance_off_periods (biz_id, off_from) values (p_biz, now());
+    elsif p_section = 'finance' and p_on then
+        update public.business_finance_off_periods set off_to = greatest(now(), off_from) where biz_id = p_biz and off_to is null;
+    end if;
     -- A repeated press keeps who changed the section and when.
     insert into public.business_sections as s (biz_id, section, is_on, changed_by, changed_at)
     values (p_biz, p_section, p_on, p_actor, now())

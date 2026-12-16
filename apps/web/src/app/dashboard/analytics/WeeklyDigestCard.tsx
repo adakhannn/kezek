@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { useReportFormat } from './ReportsSections';
 
+import { useFinanceOffText } from '@/app/_components/sections/FinanceOffNote';
 import { planDisplayName } from '@/lib/billing/billingFormat';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { DigestMetric, DigestPlanRef, WeeklyDigest, WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
@@ -90,7 +91,8 @@ function lockedLine(f: Format, withPlan: string, noPlan: string, plan: DigestPla
 }
 
 function Metrics({ f, digest }: { f: Format; digest: WeeklyDigest }) {
-    const lockedNote = digest.money.locked
+    const financeOffText = useFinanceOffText();
+    const lockedNote = digest.finance_off ? financeOffText(digest.finance_off).join(' ') : digest.money.locked
         ? lockedLine(f, 'reports.digest.moneyLocked', 'reports.digest.moneyLockedNoPlan', digest.money.required_plan)
         : null;
     return (

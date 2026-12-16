@@ -5,11 +5,11 @@
  * to create anything in a section that is off).
  */
 
-/** Every section of the design; only SWITCHABLE_SECTIONS can be switched so far (set_business_section has the same list). */
+/** Every section of the design and the ones that can be switched (set_business_section has the same list). */
 export const BUSINESS_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'] as const;
 export type BusinessSection = (typeof BUSINESS_SECTIONS)[number];
 
-export const SWITCHABLE_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports'] as const satisfies readonly BusinessSection[];
+export const SWITCHABLE_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'] as const satisfies readonly BusinessSection[];
 export type SwitchableSection = (typeof SWITCHABLE_SECTIONS)[number];
 
 /**
@@ -148,6 +148,81 @@ export function parseSectionObligations(value: unknown): SectionObligations | nu
     return Object.fromEntries(keys.map((key) => [key, record[key]])) as SectionObligations;
 }
 
+/** What must be settled before «Финансы» can be switched off, and what the owner reads first (business_finance_obligations). */
+export type FinanceObligations = {
+    /** Refusals: an open shift, money owed to a master (a dismissed one too), a prepaid package with visits left. */
+    open_shifts: Array<{ staff_id: string; name: string; date: string }>;
+    debts: Array<{ staff_id: string; name: string; is_active: boolean; amount: number }>;
+    prepaid_packages: number;
+    prepaid_clients: number;
+    prepaid_visits: number;
+    /** Not refusals: masters who owe the business, and past visits nobody finished. */
+    advances: Array<{ staff_id: string; name: string; amount: number }>;
+    unfinished_visits: number;
+};
+
+export function parseFinanceObligations(value: unknown): FinanceObligations | null {
+    if (!value || typeof value !== 'object') return null;
+    const record = value as Record<string, unknown>;
+    const counts = ['prepaid_packages', 'prepaid_clients', 'prepaid_visits', 'unfinished_visits'] as const;
+    const lists = ['open_shifts', 'debts', 'advances'] as const;
+    if (counts.some((key) => typeof record[key] !== 'number') || lists.some((key) => !Array.isArray(record[key]))) return null;
+    return Object.fromEntries([...counts, ...lists].map((key) => [key, record[key]])) as FinanceObligations;
+}
+
+/** Whether the database would refuse to switch «Финансы» off now; it checks again itself. */
+export function financeOffBlocked(open: FinanceObligations | null): boolean {
+    return open !== null && (open.open_shifts.length > 0 || open.debts.length > 0 || open.prepaid_packages > 0);
+}
+
+// ---------------------------------------------------------------- the time «Финансы» were off
+
+/** One stretch of days without amounts; to: null = still off. Days of the business's own calendar, YYYY-MM-DD. */
+export type FinanceOffPeriod = {
+    from: string;
+    to: string | null;
+    /** Visits that took place and have no amount. */
+    visits: number;
+    /** Of them, visits a prepaid package paid, and their money: they are in the package's ledger, not in the turnover. */
+    package_visits: number;
+    package_amount: number;
+};
+/** whole: the asked period lies inside such days entirely, so its sums are not zeros but absent. */
+export type FinanceOffPeriods = { off_now: boolean; whole: boolean; periods: FinanceOffPeriod[] };
+
+export function parseFinanceOffPeriods(value: unknown): FinanceOffPeriods | null {
+    const record = value as Partial<FinanceOffPeriods> | null;
+    if (!record || typeof record !== 'object' || !Array.isArray(record.periods)) return null;
+    const day = (item: unknown) => typeof item === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item);
+    return {
+        off_now: record.off_now === true,
+        whole: record.whole === true,
+        periods: record.periods.filter((period) => day(period?.from) && (period.to === null || day(period.to))).map((period) => ({
+            from: period.from, to: period.to,
+            visits: Number(period.visits) || 0, package_visits: Number(period.package_visits) || 0, package_amount: Number(period.package_amount) || 0,
+        })),
+    };
+}
+
+/**
+ * What a screen, a letter or a file with sums says about the days without them, one sentence an item; empty when finance was
+ * on. The caller brings its dictionary (sections.financeOff.*), and its own format of a day and of money.
+ */
+export function financeOffLines(off: FinanceOffPeriods, t: (key: string) => string, day: (date: string) => string, money: (amount: number) => string): string[] {
+    const fill = (key: string, values: Record<string, string | number>) =>
+        Object.entries(values).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), t(`sections.financeOff.${key}`));
+    const lines = off.periods.flatMap((period) => {
+        const key = period.to === null ? 'open' : period.to === period.from ? 'day' : 'period';
+        const sentence = [
+            fill(key, { from: day(period.from), to: period.to ? day(period.to) : '' }),
+            ...(period.visits > 0 ? [fill('visits', { visits: period.visits })] : []),
+            ...(period.package_visits > 0 ? [fill('package', { count: period.package_visits, amount: money(period.package_amount) })] : []),
+        ];
+        return [sentence.join(' ')];
+    });
+    return off.whole && lines.length > 0 ? [...lines, t('sections.financeOff.whole')] : lines;
+}
+
 export type SectionSetting = { key: SwitchableSection; state: SectionState };
 
 /** GET /api/dashboard/sections and the answer of its PUT. */
@@ -158,6 +233,8 @@ export type SectionsSettings = {
     supplies_pending: number | null;
     /** null = unread: the dialog then says the same without numbers. */
     obligations: SectionObligations | null;
+    /** null = unread: the dialog has no numbers then, and the server still refuses. */
+    finance: FinanceObligations | null;
 };
 
 export function parseSectionsSettings(value: unknown): SectionsSettings | null {
@@ -170,5 +247,6 @@ export function parseSectionsSettings(value: unknown): SectionsSettings | null {
         features: record.features.filter((row) => (FEATURE_SWITCHES as readonly string[]).includes(row?.key)),
         supplies_pending: typeof record.supplies_pending === 'number' ? record.supplies_pending : null,
         obligations: parseSectionObligations(record.obligations),
+        finance: parseFinanceObligations(record.finance),
     };
 }

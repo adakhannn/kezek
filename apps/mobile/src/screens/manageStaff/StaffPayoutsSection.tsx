@@ -41,13 +41,17 @@ const METHODS: PayoutMethod[] = ['cash', 'card', 'transfer'];
  * «Начислено», «Выплачено» and «К выплате» of the shown period, the records of the period and the
  * «Записать выплату» form. The ledger is append-only: a mistake is fixed with a correction.
  */
-export default function StaffPayoutsSection({ bizId, staffId, period, date, timeZone }: {
+export default function StaffPayoutsSection({ bizId, staffId, period, date, timeZone, readOnly = false, owed }: {
     bizId: string;
     staffId: string;
     period: FinancePeriod;
     /** The shown day anchor (YYYY-MM-DD); '' until the server named the period. */
     date: string;
     timeZone?: string | null;
+    /** «Финансы» are off: the records can be read, nothing is added. */
+    readOnly?: boolean;
+    /** Opened from «Разделы»: the form starts with the debt; the owner still saves it himself. */
+    owed?: number;
 }) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
@@ -58,7 +62,7 @@ export default function StaffPayoutsSection({ bizId, staffId, period, date, time
         enabled: !!date,
         placeholderData: keepPreviousData,
     });
-    const [formOpen, setFormOpen] = useState(false);
+    const [formOpen, setFormOpen] = useState(!!owed && owed > 0);
     const money = (value: number) => formatMoney(value, t);
     // A failed load of another period never shows the previous period's figures as this one's.
     const failed = !!query.error && (!query.data || query.isPlaceholderData);
@@ -97,10 +101,11 @@ export default function StaffPayoutsSection({ bizId, staffId, period, date, time
             ) : null}
             {report && report.totals.openShifts > 0 ? <Text style={styles.warning}>{t('finance.payouts.openShifts')}</Text> : null}
 
-            {formOpen ? (
+            {readOnly ? null : formOpen ? (
                 <PayoutFormCard
                     staffId={staffId}
                     timeZone={timeZone}
+                    owed={owed}
                     onCancel={() => setFormOpen(false)}
                     onSaved={() => {
                         setFormOpen(false);
@@ -128,16 +133,17 @@ export default function StaffPayoutsSection({ bizId, staffId, period, date, time
 }
 
 /** The «Записать выплату» form: kind, amount, method, reason (required for a correction) and date. */
-function PayoutFormCard({ staffId, timeZone, onCancel, onSaved }: {
+function PayoutFormCard({ staffId, timeZone, owed, onCancel, onSaved }: {
     staffId: string;
     timeZone?: string | null;
+    owed?: number;
     onCancel: () => void;
     onSaved: () => void;
 }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const today = todayInTz(timeZone);
-    const [form, setForm] = useState<PayoutForm>({ kind: 'payout', amount: '', method: 'cash', reason: '', date: today });
+    const [form, setForm] = useState<PayoutForm>({ kind: 'payout', amount: owed && owed > 0 ? String(owed) : '', method: 'cash', reason: '', date: today });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // One Idempotency-Key per submission of the same form: a retry after a lost answer is recorded

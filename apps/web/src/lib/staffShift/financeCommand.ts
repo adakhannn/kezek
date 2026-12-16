@@ -1,5 +1,6 @@
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import type { ShiftFinancials } from '@/lib/financeDomain/shift';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 
 export type FinanceCommandClient = {
@@ -10,6 +11,9 @@ export type FinanceCommandClient = {
 };
 
 export function financeCommandFailure(error: { code?: string; message?: string }) {
+    // The owner keeps «Финансы» off: no new or reopened shift (docs/BUSINESS_SECTIONS.md).
+    const off = sectionOffFailure(error, 'finance');
+    if (off) return { ok: false as const, statusCode: off.status, errorType: off.error, message: off.message, details: off.details };
     // A saved booking row cannot be removed or relinked (20261216090000).
     if (error.message?.includes('SHIFT_BOOKING_ROW_LOCKED')) {
         return { ok: false as const, statusCode: 409, errorType: 'validation' as const,

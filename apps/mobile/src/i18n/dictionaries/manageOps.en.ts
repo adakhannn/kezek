@@ -369,6 +369,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.packages.sold.title': 'Sold packages',
     'ops.packages.subtitle': 'Package types to sell to clients',
     'ops.packages.tabPlans': 'Package types',
+    'ops.packages.tabUses': 'Used',
     'ops.packages.tabSold': 'Sold packages',
     'ops.packages.title': 'Visit packages',
     'ops.packages.validityDays': 'Validity (days)',

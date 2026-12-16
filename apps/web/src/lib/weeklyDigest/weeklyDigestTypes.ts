@@ -4,6 +4,8 @@
  * (apps/mobile/src/screens/manage/analytics/weeklyDigestData.ts).
  */
 
+import type { FinanceOffPeriods } from '@shared-client/sections';
+
 /** A number of the past week against the week before. change_pct is rounded; null when the week before had 0. */
 export type DigestMetric = { value: number; previous: number; change_pct: number | null };
 
@@ -20,6 +22,11 @@ export type WeeklyDigestData = {
     tz: string;
     /** Turnover and visits are the «Отчёты» / Finance numbers; a plan without full analytics gets the locked line. */
     money: { locked: false; turnover: DigestMetric; visits: DigestMetric } | { locked: true; required_plan: DigestPlanRef | null };
+    /**
+     * Present when «Финансы» were off on some day of the week or of the week before (docs/BUSINESS_SECTIONS.md): money is
+     * then locked without a plan, because neither the sum nor the comparison would be true, and these days are named instead.
+     */
+    finance_off?: FinanceOffPeriods;
     bookings: { total: DigestMetric; no_show: DigestMetric; cancelled: DigestMetric };
     /**
      * Regular clients (2+ visits) overdue 30+ days with nothing booked: total is the real count, at most 3 named (first

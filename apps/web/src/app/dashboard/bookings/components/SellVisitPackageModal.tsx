@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
+import { useDashboardBizId, useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +55,9 @@ export function SellVisitPackageModal({
     const { t, locale } = useLanguage();
     const bizId = useDashboardBizId();
     const toast = useToast();
+    // The money of a prepaid package is counted in «Финансы»: while the section is off only discount cards are sold.
+    const financeIsOff = useDashboardSections()?.finance === 'off';
+    const [hiddenPrepaid, setHiddenPrepaid] = useState(false);
     const [plans, setPlans] = useState<Plan[]>([]);
     const [loading, setLoading] = useState(false);
     const [selling, setSelling] = useState(false);
@@ -78,7 +81,8 @@ export function SellVisitPackageModal({
                 setError(t('dashboard.visitPackages.loadError', 'Не удалось загрузить список пакетов'));
                 return;
             }
-            const activePlans = (json.data.plans as Plan[]).filter((plan) => plan.is_active);
+            const activePlans = (json.data.plans as Plan[]).filter((plan) => plan.is_active && (!financeIsOff || plan.price == null));
+            setHiddenPrepaid(financeIsOff && (json.data.plans as Plan[]).some((plan) => plan.is_active && plan.price != null));
             setPlans(activePlans);
             setSelectedPlanId(activePlans[0]?.id ?? '');
         } catch {
@@ -87,7 +91,7 @@ export function SellVisitPackageModal({
         } finally {
             setLoading(false);
         }
-    }, [t]);
+    }, [t, financeIsOff]);
 
     const fetchBranches = useCallback(async () => {
         try {
@@ -246,7 +250,9 @@ export function SellVisitPackageModal({
                 {error && !loading ? <AlertBanner variant="danger" message={error} /> : null}
                 {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
-                {!loading && plans.length === 0 && !error ? (
+                {hiddenPrepaid && !loading ? <div data-testid="sell-package-finance-off"><AlertBanner variant="info" message={t('sections.financeSale')} compact /></div> : null}
+
+                {!loading && plans.length === 0 && !error && !hiddenPrepaid ? (
                     <EmptyState
                         compact
                         title={t('dashboard.visitPackages.sell.noPlansTitle', 'Нет активных пакетов')}

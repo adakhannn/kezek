@@ -1888,6 +1888,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.enforce_finance_on()": {
+      "arguments": "",
+      "body": "a0ab1b0e76bc4290f765487d56c2bce2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.enforce_plan_feature()": {
       "arguments": "",
       "body": "66d6defbc230d1732c66bb2d1dda007b",
@@ -3671,7 +3691,7 @@
     },
     "private.walk_in_evaluate(uuid,uuid,uuid,jsonb,text,date)": {
       "arguments": "p_biz uuid, p_branch uuid, p_staff uuid, p_services jsonb, p_as text, p_day date",
-      "body": "29ca781404a37ef4a579b9a58889cb50",
+      "body": "5dbe2407c738b6ab01e73534eebae2aa",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5331,6 +5351,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.business_finance_obligations(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "e7c73e2a7a9fb010fb6502d882d46ada",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_is_bookable(uuid)": {
       "arguments": "p_biz_id uuid",
       "body": "213e7039de7906bf98b6280577fd6849",
@@ -5525,7 +5565,7 @@
     },
     "public.calculate_staff_day_metrics(uuid,date)": {
       "arguments": "p_staff_id uuid, p_metric_date date",
-      "body": "2a1611698a1e5332086ac1d0e3308c99",
+      "body": "544ab77b65ba352a81efb85dad679b49",
       "config": [],
       "definer": false,
       "execute": {
@@ -8317,7 +8357,7 @@
     },
     "public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean",
-      "body": "be714d5bbba11d49576427203b7dfe9b",
+      "body": "4882fcab3eac5a144bf05bf6425504e2",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -8860,6 +8900,26 @@
     "public.read_daily_cash_report(uuid,uuid,date,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_date date, p_branch_id uuid DEFAULT NULL::uuid",
       "body": "a92086dfa610ac76c0f29ba5731a9ed0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
+      "body": "8be82ab1c762d4573d3ed1646dc161b3",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10346,7 +10406,7 @@
     },
     "public.set_business_section(uuid,text,boolean,uuid)": {
       "arguments": "p_biz uuid, p_section text, p_on boolean, p_actor uuid",
-      "body": "43c74339e3c365ab537b5fed5077b1e7",
+      "body": "f3cfe6005e5485110d9763ad3cda711e",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

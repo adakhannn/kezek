@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -57,6 +58,7 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
     const [callTimeoutMin, setCallTimeoutMin] = useState(String(initial.call_timeout_min));
     const [noRadius, setNoRadius] = useState(initial.join_radius_m === null);
     const [radius, setRadius] = useState(String(initial.join_radius_m ?? 500));
+    const financeIsOff = useDashboardSections()?.finance === 'off';
     const [requiresShift, setRequiresShift] = useState(initial.requires_shift);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
@@ -141,10 +143,11 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
                         <span className="type-body">{t('queue.settings.noRadius', 'Не проверять, где клиент')}</span>
                     </label>
                 </div>
-                <label className="flex min-h-[44px] items-start gap-2 md:col-span-2">
+                {/* Without «Финансы» nobody opens a shift, so the rule does not apply (docs/BUSINESS_SECTIONS.md). */}
+                {financeIsOff ? null : <label className="flex min-h-[44px] items-start gap-2 md:col-span-2">
                     <input type="checkbox" className="mt-1 h-4 w-4" disabled={!on} checked={requiresShift} onChange={(event) => setRequiresShift(event.target.checked)} />
                     <span className="type-body">{t('queue.settings.requiresShift', 'Клиент встаёт сам, только когда у мастера открыта смена')}</span>
-                </label>
+                </label>}
             </div>
             <Button type="button" className="mt-4" isLoading={saving} onClick={() => void save()} data-testid="walk-in-settings-save">
                 {t('queue.settings.save', 'Сохранить')}

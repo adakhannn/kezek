@@ -383,6 +383,11 @@ async function main() {
         assert.equal(elsewhere.entry.status, 'waiting');
         act(elsewhere.entry.id, 'leave', actors.c2, 'client');
         setBiz(B2, `walk_in_queue_mode = 'off', walk_in_requires_shift = true`);
+        // «Финансы» off: no shifts exist, so the rule waits until the section is on again (20261231230000).
+        assert.equal(preview(B1, BR2, M.m7, [SB], actors.c6, 'client_app').reason, 'shift_not_open');
+        sql(`insert into public.business_sections(biz_id, section, is_on) values (${lit(B1)}, 'finance', false);`);
+        assert.equal(preview(B1, BR2, M.m7, [SB], actors.c6, 'client_app').available, true, 'finance off');
+        sql(`delete from public.business_sections where biz_id = ${lit(B1)};`);
         // No shift needed when the salon says so; masters hidden by the plan stay with the reception (not tested: billing off).
         setBiz(B1, 'walk_in_requires_shift = false');
         const noShift = join(actors.c6, 'client_app', own(M.m7, { branch_id: BR2, service_ids: [SB], lat: null, lon: null }));

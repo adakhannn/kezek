@@ -20,6 +20,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { addDaysToDate } from '../opsKit/dates';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney } from '../opsKit/money';
+import { FinanceOffNote, useFinanceOff } from '../sections/FinanceOffNote';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchCashReport, type CashReportBranch } from './financeData';
 
@@ -45,6 +46,9 @@ export default function ManageCashReportScreen() {
         enabled: business.ready,
         placeholderData: keepPreviousData,
     });
+
+    const cashDay = date ?? query.data?.date ?? '';
+    const financeOff = useFinanceOff({ bizId: params.bizId, from: cashDay, to: cashDay });
 
     if (business.error) return <LoadError screen title={t('manager.manage.selectError')} onRetry={business.retry} />;
     if (!business.ready || (query.isLoading && !query.data)) return <ScreenSkeleton testID="manage-cash-report-loading" />;
@@ -77,13 +81,15 @@ export default function ManageCashReportScreen() {
                 ) : null}
             </Section>
 
+            <FinanceOffNote state={financeOff} />
+
             {query.error && !query.isFetching ? (
                 <ErrorState
                     title={t('finance.cash.failed')}
                     message={t('staff.checkConnection')}
                     onRetry={() => void query.refetch()}
                 />
-            ) : !hasLines ? (
+            ) : !hasLines && financeOff.off?.whole ? null : !hasLines ? (
                 <EmptyState
                     icon="cash-outline"
                     title={t('finance.cash.empty')}

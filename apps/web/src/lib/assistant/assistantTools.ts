@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import type { FinanceOffPeriods } from '@shared-client/sections';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
@@ -13,6 +14,7 @@ import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
 import { logError, logWarn } from '@/lib/log';
 import { lockedReportSections, readBusinessReports } from '@/lib/reports/reportsService';
 import type { ReportSection, ReportsLocale, ReportsResponse } from '@/lib/reports/reportsTypes';
+import { readFinanceOffPeriods } from '@/lib/sections/businessSections';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
 /**
@@ -367,7 +369,34 @@ async function getReport(ctx: ToolContext, input: z.infer<typeof INPUTS.get_repo
         if (result.status === 403) return fail('forbidden', 'The user may not read reports.');
         return fail('report_failed', 'The report could not be built right now.');
     }
-    return { content: fitReport(compactReport(result.data, requested, planLocked), requested), isError: false };
+    const report = compactReport(result.data, requested, planLocked);
+    const counted = FINANCE_SECTIONS.filter((section) => requested.includes(section) && !planLocked.includes(section));
+    if (counted.length > 0) {
+        Object.assign(report, withoutFinance(await readFinanceOffPeriods(ctx.admin, {
+            bizId: ctx.bizId, actorId: ctx.userId, from: input.from, to: input.to, branchId: input.branch_id, staffId: input.staff_id,
+        }), result.data.money, counted));
+    }
+    return { content: fitReport(report, requested), isError: false };
+}
+
+/** The sections whose numbers come from shifts. */
+const FINANCE_SECTIONS = ['money', 'services', 'staff'] as const;
+
+/**
+ * What the model is told about the days «Финансы» were off (docs/BUSINESS_SECTIONS.md): such a day has visits without
+ * amounts, so its zeros are no result; a period wholly without finance has no such sections at all. Exported for tests.
+ */
+export function withoutFinance(off: FinanceOffPeriods | 'forbidden' | null, money: ReportsResponse['money'] | undefined, sections: readonly string[]): Record<string, unknown> {
+    if (off === null || off === 'forbidden') return { finance_off: { unknown: true, note: 'It could not be checked whether finance was switched off on some days: say that the sums may be incomplete.' } };
+    if (off.periods.length === 0) return {};
+    const absent = off.whole && (!money || (money.turnover === 0 && money.visits === 0));
+    return {
+        finance_off: {
+            note: 'The owner kept the finance section off on these days: visits took place but no amounts were counted. Name the days; never call their zeros a result or compare them with other days.',
+            periods: off.periods.map((period) => ({ from: period.from, to: period.to ?? 'now', visitsWithoutAmounts: period.visits, prepaidPackageVisits: period.package_visits, prepaidPackageSom: period.package_amount })),
+        },
+        ...(absent ? Object.fromEntries(sections.map((section) => [section, { not_counted: true }])) : {}),
+    };
 }
 
 /**

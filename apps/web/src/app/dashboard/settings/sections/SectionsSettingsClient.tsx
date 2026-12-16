@@ -1,13 +1,14 @@
 'use client';
 
 import {
-    QUEUE_MODES, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
+    QUEUE_MODES, financeOffBlocked, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
 } from '@shared-client/sections';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { FinanceOffBlocked } from '@/app/_components/sections/FinanceOffBlocked';
 import { SectionOffDetails } from '@/app/_components/sections/SectionOffDetails';
 import { loadSections, saveFeature, saveSection } from '@/app/_components/sections/sectionsClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
@@ -31,12 +32,14 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<Message | null>(null);
     const [closing, setClosing] = useState<SwitchableSection | null>(null);
+    const [blocked, setBlocked] = useState(false);
     const [digestOff, setDigestOff] = useState(false);
 
     const load = useCallback(async () => {
         const result = await loadSections(bizId);
         setFailed(!result.ok);
         if (result.ok) setSettings(result.data);
+        return result.ok ? result.data : null;
     }, [bizId]);
 
     useEffect(() => {
@@ -49,13 +52,15 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
 
     const digests = settings.features.filter((feature) => (feature.key === 'digest_email' || feature.key === 'digest_push') && 'on' in feature && feature.on);
 
-    async function change(action: () => Promise<{ ok: true } | { ok: false; message: string | null }>) {
+    async function change(action: () => Promise<{ ok: true } | { ok: false; message: string | null }>, section?: SwitchableSection) {
         setSaving(true);
         setMessage(null);
         const result = await action();
         // Read back in both cases: the screen shows what is stored, also after a half-finished change.
-        await load();
+        const stored = await load();
         setSaving(false);
+        // A shift opened or a debt appeared after the screen was read: the same reasons as before the question.
+        if (!result.ok && section === 'finance' && financeOffBlocked(stored?.finance ?? null)) return setBlocked(true);
         setMessage(result.ok ? { variant: 'success', text: t('sections.saved') } : { variant: 'danger', text: result.message ?? t('sections.saveError') });
     }
 
@@ -70,7 +75,7 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
                 if (!stopped.ok) return stopped;
             }
             return { ok: true };
-        });
+        }, on ? undefined : section);
     }
 
     const switchFeature = (key: FeatureSwitch, value: boolean | QueueMode) => change(() => saveFeature(bizId, key, value));
@@ -87,6 +92,7 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
                             : state === 'closing' ? <p className="type-caption mt-1 text-[var(--text-muted)]" data-testid="section-closing-note">{t('sections.closing.note')}</p> : null}
                         onChange={(on) => {
                             if (on) void switchSection(key, true);
+                            else if (key === 'finance' && financeOffBlocked(settings.finance)) setBlocked(true);
                             else { setDigestOff(false); setClosing(key); }
                         }}
                     />
@@ -110,12 +116,13 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
                     />
                 )))}
             </Group>
+            <FinanceOffBlocked open={blocked} finance={settings.finance} links onClose={() => setBlocked(false)} />
             <ConfirmDialog
                 open={closing !== null}
                 title={closing ? t('sections.off.title').replace('{name}', t(`sections.${closing}`)) : ''}
                 message={closing ? (
                     <div className="type-body space-y-3 text-[var(--text-secondary)]">
-                        <SectionOffDetails section={closing} obligations={settings.obligations} suppliesPending={settings.supplies_pending} />
+                        <SectionOffDetails section={closing} obligations={settings.obligations} suppliesPending={settings.supplies_pending} finance={settings.finance} />
                         {closing === 'reports' && digests.length > 0 ? (
                             <label className="flex min-h-11 items-center gap-3 text-[var(--text-primary)]">
                                 <input type="checkbox" className="h-5 w-5" checked={digestOff} onChange={(event) => setDigestOff(event.target.checked)} data-testid="sections-digest-off" />

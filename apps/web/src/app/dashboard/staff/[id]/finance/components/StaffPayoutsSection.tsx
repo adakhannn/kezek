@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { financePeriodRange } from '@/app/dashboard/finance/components/financePeriodDate';
@@ -25,19 +26,24 @@ function newRequestId(): string {
  * «Выплаты» of one master on the owner's master finance page: the period totals, the records of the
  * period and the form to record a payout, an advance or a correction (append-only, 20261218090000).
  */
-export function StaffPayoutsSection({ staffId, period, date, locale, t }: {
+export function StaffPayoutsSection({ staffId, period, date, locale, t, readOnly = false }: {
     staffId: string;
     period: StaffFinanceStatsPeriod;
     /** The business-local day anchor of the page; '' until the server answered. */
     date: string;
     locale: string;
     t: Translate;
+    /** «Финансы» are off: the records can be read, nothing is added. */
+    readOnly?: boolean;
 }) {
+    // «Записать выплату» of «Настройки → Разделы»: the form opens with what is owed; the owner still saves it himself.
+    const owed = Number(useSearchParams()?.get('payout'));
+    const prefilled = !readOnly && Number.isFinite(owed) && owed > 0 ? String(owed) : '';
     const [report, setReport] = useState<StaffPayoutsReport | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [formOpen, setFormOpen] = useState(false);
+    const [formOpen, setFormOpen] = useState(prefilled !== '');
     const [kind, setKind] = useState<PayoutKind>('payout');
-    const [amount, setAmount] = useState('');
+    const [amount, setAmount] = useState(prefilled);
     const [method, setMethod] = useState<PayoutMethod>('cash');
     const [reason, setReason] = useState('');
     const [saving, setSaving] = useState(false);
@@ -109,14 +115,16 @@ export function StaffPayoutsSection({ staffId, period, date, locale, t }: {
                     <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('finance.payouts.title', 'Выплаты мастерам')}</h2>
                     <p className="text-xs text-[var(--text-muted)]">{t('finance.payouts.description', '')}</p>
                 </div>
-                <Button type="button" size="sm" onClick={() => { setFormOpen((open) => !open); setFormError(null); }}>
-                    {t('finance.payouts.record', 'Записать выплату')}
-                </Button>
+                {readOnly ? null : (
+                    <Button type="button" size="sm" onClick={() => { setFormOpen((open) => !open); setFormError(null); }}>
+                        {t('finance.payouts.record', 'Записать выплату')}
+                    </Button>
+                )}
             </div>
 
             {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
 
-            {formOpen && (
+            {formOpen && !readOnly && (
                 <form onSubmit={(event) => { void submit(event); }} className="grid gap-3 sm:grid-cols-2 rounded-lg border border-[var(--border-subtle)] p-3">
                     <label className="text-sm space-y-1">
                         <span className="text-[var(--text-secondary)]">{t('finance.payouts.kind', 'Вид')}</span>

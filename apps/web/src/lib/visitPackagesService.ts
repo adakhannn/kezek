@@ -4,7 +4,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
-import { sectionOffFailure } from '@/lib/sections/sectionOff';
+import { packageSaleOffFailure } from '@/lib/sections/sectionOff';
 import { nullableArg, type DbQueryClient, type DbTableClient } from '@/lib/supabaseTypes';
 
 export type VisitPackagesListQuery = {
@@ -351,7 +351,7 @@ export function mapVisitPackageRpcError(
   const text = error?.message ?? '';
   const has = (code: string) => text.includes(code);
   const ru = serverBookingRu;
-  const off = sectionOffFailure(error, 'visit_packages');
+  const off = packageSaleOffFailure(error);
   if (off) return { error: off.error, status: off.status, message: off.message, details: off.details };
   if (has('PACKAGE_PRICE_CHANGED')) {
     const price = error?.details ? Number(error.details) : null;

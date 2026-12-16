@@ -12,6 +12,7 @@ import { space } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { getApiErrorStatus } from '../../lib/errors';
 import { catalogApi, catalogKeys, type BusinessSettings, type WalkInQueueSettingsRead } from '../manage/catalog/catalogApi';
+import { useBusinessSections } from '../manage/sections/useBusinessSections';
 import { catalogErrorText } from '../manage/catalog/catalogErrors';
 
 type Mode = WalkInQueueSettingsRead['mode'];
@@ -67,6 +68,7 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
         callTimeoutMin: String(initial.call_timeout_min),
     });
     const [radius, setRadius] = useState<number | null>(initial.join_radius_m);
+    const financeIsOff = useBusinessSections({ bizId }).isOff('finance');
     const [requiresShift, setRequiresShift] = useState(initial.requires_shift);
     const [errors, setErrors] = useState<Partial<Record<Limit, string>>>({});
     const [saving, setSaving] = useState(false);
@@ -176,7 +178,8 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
                             />
                         </Card>
                     </FieldGroup>
-                    <Card variant="plain" padding="md">
+                    {/* Without «Финансы» nobody opens a shift, so the rule does not apply (docs/BUSINESS_SECTIONS.md). */}
+                    {financeIsOff ? null : <Card variant="plain" padding="md">
                         <SwitchRow
                             label={t('queue.settings.requiresShift')}
                             hint={t('queue.settings.requiresShiftHint')}
@@ -185,7 +188,7 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
                             disabled={saving}
                             testID="queue-settings-requires-shift"
                         />
-                    </Card>
+                    </Card>}
                 </View>
             ) : null}
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}

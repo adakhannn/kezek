@@ -38,6 +38,14 @@ describe('weekly digest letter', () => {
         expect(letter.pushBody).not.toMatch(/сом|Айгуль/);
     });
 
+    test('a week without finance names the days and shows no turnover and no plan line', () => {
+        const letter = buildWeeklyDigestLetter({ ...digest, money: { locked: true, required_plan: null },
+            finance_off: { off_now: true, whole: false, periods: [{ from: '2026-12-09', to: null, visits: 12, package_visits: 0, package_amount: 0 }] } }, { ...params, locale: 'ru' });
+        expect(letter.text).toMatch(/С 0?9[^ ]* ?.*раздел «Финансы» выключен\. Визитов без сумм: 12\./);
+        expect(letter.text).not.toMatch(/Выручка:|тариф/);
+        expect(letter.text).toContain('Записи: 30');
+    });
+
     test('Kyrgyz and English come from their dictionaries', () => {
         const ky = buildWeeklyDigestLetter(digest, { ...params, locale: 'ky' });
         expect(ky.subject).toBe('Жуманын жыйынтыгы 7–13.12.2026: Barber <X>');

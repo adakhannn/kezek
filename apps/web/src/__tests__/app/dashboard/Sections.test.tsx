@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 
+import type { FinanceObligations } from '@shared-client/sections';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { BusinessSectionsEditor } from '@/app/admin/businesses/[id]/BusinessSectionsEditor';
@@ -16,10 +17,14 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }
 /** «Настройки → Разделы» and «Раздел выключен» on the site (docs/BUSINESS_SECTIONS.md). */
 const settings = {
     ok: true,
-    sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' }],
+    sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' }, { key: 'finance', state: 'on' }],
     features: [{ key: 'walk_in_queue', mode: 'off' }, { key: 'digest_email', on: true }, { key: 'digest_push', on: false }, { key: 'whatsapp_chat', on: false, block: 'not_connected' }],
     supplies_pending: 4,
     obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
+    finance: {
+        open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, unfinished_visits: 2,
+        advances: [{ staff_id: 's-2', name: 'Нурбек', amount: 300 }],
+    } as FinanceObligations,
 };
 const fetchMock = jest.fn();
 const answer = (body: unknown, ok = true) => ({ ok, json: async () => body });
@@ -77,6 +82,34 @@ describe('SectionsSettingsClient', () => {
         expect(within(dialog).getByText('Клиенты перестанут видеть акции на странице салона, при записи и в приложении. Для тех, кто уже записался, скидки сохранятся.')).toBeTruthy();
         expect(within(dialog).getByTestId('sections-promotions-active').textContent)
             .toBe('Действующих акций: 2. Они остановятся, и сами потом не включатся: когда вернёте раздел, запустите нужные заново. Будущих записей клиентов в филиалах с акциями: 5.');
+    });
+
+    it('finance: says what is never saved and who owes the business, then switches off', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-finance'));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByTestId('sections-finance-lost').textContent)
+            .toBe('Суммы визитов, чаевые и заработок мастеров за это время не сохранятся, внести их позже нельзя. В отчётах будет указано, за какие дни сумм нет.');
+        expect(within(dialog).getByTestId('sections-finance-unfinished').textContent).toContain('Прошедших визитов без отметки: 2.');
+        expect(within(dialog).getByTestId('sections-finance-advances').textContent).toContain('Нурбек: 300');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Выключить' }));
+        await waitFor(() => expect(changes()).toEqual([['/api/dashboard/sections', 'PUT', { section: 'finance', on: false }]]));
+    });
+
+    it('finance with something open: names it with links, and asks the server for nothing', async () => {
+        const owed = { ...settings.finance, prepaid_packages: 1, prepaid_visits: 4,
+            open_shifts: [{ staff_id: 's-1', name: 'Азамат', date: '2026-12-16' }], debts: [{ staff_id: 's-3', name: 'Мира', is_active: false, amount: 1500 }] };
+        fetchMock.mockImplementation(async () => answer({ ...settings, finance: owed }));
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-finance'));
+        const dialog = await screen.findByTestId('finance-off-blocked');
+        expect(within(dialog).getByTestId('finance-off-blocked-shifts').textContent).toContain('Азамат (16');
+        expect(within(dialog).getByTestId('finance-off-blocked-debts').textContent).toContain('Мира (уже не работает): 1');
+        expect(within(dialog).getByRole('link', { name: 'Записать выплату' }).getAttribute('href')).toBe('/dashboard/staff/s-3/finance/stats?payout=1500');
+        expect(within(dialog).getByTestId('finance-off-blocked-prepaid').textContent).toContain('Визитов осталось: 4.');
+        expect(within(dialog).getByRole('link', { name: 'Открыть пакеты' }).getAttribute('href')).toBe('/dashboard/visit-packages?tab=sold');
+        fireEvent.click(screen.getByRole('button', { name: 'Понятно' }));
+        expect(changes()).toEqual([]);
     });
 
     it('packages closing: the switch is off, the line says why the item is still in the menu', async () => {
@@ -138,6 +171,17 @@ describe('the admin card', () => {
         fetchMock.mockImplementation(async () => answer({ ok: true }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Выключить' }));
         await waitFor(() => expect(changes()).toEqual([['/admin/api/businesses/biz-1/sections', 'POST', { section: 'promotions', on: false }]]));
+    });
+});
+
+describe('finance in the admin card', () => {
+    it('shows the reasons without links into the owner’s cabinet', async () => {
+        const owed = { ...settings.finance, debts: [{ staff_id: 's-3', name: 'Мира', is_active: true, amount: 1500 }] };
+        render(<BusinessSectionsEditor businessId="biz-1" obligations={null} finance={owed} rows={[{ section: 'finance', isOn: true, changed: null }]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Выключить' }));
+        expect((await screen.findByTestId('finance-off-blocked-debts')).textContent).toContain('Мира: 1');
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(changes()).toEqual([]);
     });
 });
 

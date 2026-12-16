@@ -10,6 +10,7 @@ import StaffServicesEditor from './StaffServicesEditor';
 import TransferStaffDialog from './TransferStaffDialog';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -94,6 +95,7 @@ export default function StaffDetailPageClient({
 }) {
     const tz = useBusinessTimeZone();
     const { t } = useLanguage();
+    const financeIsOff = useDashboardSections()?.finance === 'off';
 
     const activeBranches = branches.filter((branch) => branch.is_active);
     const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
@@ -157,12 +159,12 @@ export default function StaffDetailPageClient({
                             >
                                 {t('staff.detail.nav.slots', 'Слоты')}
                             </Link>
-                            <Link
+                            {financeIsOff ? null : <Link
                                 href={`/dashboard/staff/${staff.id}/finance`}
                                 className="type-label inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white transition hover:bg-white/20"
                             >
                                 {t('staff.detail.nav.finance', 'Финансы')}
-                            </Link>
+                            </Link>}
                             {activeBranches.length > 1 ? (
                                 <TransferStaffDialog
                                     explicitScheduling={explicitScheduling}

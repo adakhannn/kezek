@@ -7,8 +7,9 @@ import { POST as adminPOST } from '@/app/admin/api/businesses/[id]/sections/rout
 import { POST as contactPOST } from '@/app/api/dashboard/contact-settings/route';
 import { GET, PUT } from '@/app/api/dashboard/sections/route';
 import { GET as memberGET } from '@/app/api/me/business-sections/route';
+import { GET as offPeriodsGET } from '@/app/api/me/finance-off-periods/route';
 import { BizAccessError } from '@/lib/authDiagnostics';
-import { loadSectionStates, readSectionsForAdmin, sectionDenial } from '@/lib/sections/businessSections';
+import { loadSectionStates, readFinanceOffPeriods, readSectionsForAdmin, sectionDenial } from '@/lib/sections/businessSections';
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -43,6 +44,10 @@ const BIZ = '11111111-1111-4111-8111-111111111111';
 const STAFF = '22222222-2222-4222-8222-222222222222';
 const USER = '33333333-3333-4333-8333-333333333333';
 const HELD = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
+const OWED = {
+    open_shifts: [{ staff_id: STAFF, name: 'Азамат', date: '2026-12-16' }], debts: [{ staff_id: STAFF, name: 'Азамат', is_active: false, amount: 1500 }],
+    prepaid_packages: 1, prepaid_clients: 1, prepaid_visits: 4, advances: [], unfinished_visits: 2,
+};
 const ENV = { ...process.env };
 
 type Answer = { data?: unknown; error?: { code?: string; message?: string } | null; count?: number };
@@ -79,7 +84,9 @@ beforeEach(() => {
     getServiceClient.mockReturnValue(admin);
     getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false })) }, userId: USER, bizId: BIZ });
     isBusinessOwner.mockResolvedValue(true);
-    rpc.mockImplementation(async (name: string) => ({ data: name === 'business_section_obligations' ? HELD : {}, error: null }));
+    rpc.mockImplementation(async (name: string) => ({
+        data: name === 'business_section_obligations' ? HELD : name === 'business_finance_obligations' ? OWED : {}, error: null,
+    }));
     readWhatsAppSettings.mockResolvedValue({ ok: true, data: { connected: true, enabled: false, in_plan: false, available: false, url: null } });
     readTelegramSettings.mockResolvedValue({ ok: true, data: { connected: false, enabled: false, in_plan: true, available: false, url: null } });
     readClientAssistantSettings.mockResolvedValue({ ok: true, data: { enabled: true, exhausted_reason: null } });
@@ -94,9 +101,10 @@ describe('GET /api/dashboard/sections', () => {
         const json = await response.json();
         expect(json.sections).toEqual([
             { key: 'supplies', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' },
-            { key: 'assistant', state: 'on' }, { key: 'reports', state: 'off' },
+            { key: 'assistant', state: 'on' }, { key: 'reports', state: 'off' }, { key: 'finance', state: 'on' },
         ]);
         expect(json.obligations).toEqual(HELD);
+        expect(json.finance).toEqual(OWED);
         expect(rpc).toHaveBeenCalledWith('business_section_obligations', { p_biz: BIZ });
         expect(json.supplies_pending).toBe(4);
         expect(json.features).toEqual(expect.arrayContaining([
@@ -122,7 +130,7 @@ describe('GET /api/dashboard/sections', () => {
     test('a section this deployment does not have is not offered', async () => {
         delete process.env.SUPPLIES_ENABLED;
         const json = await (await read()).json();
-        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['visit_packages', 'promotions', 'assistant', 'reports']);
+        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['visit_packages', 'promotions', 'assistant', 'reports', 'finance']);
         expect(json.supplies_pending).toBeNull();
     });
 
@@ -159,11 +167,22 @@ describe('PUT /api/dashboard/sections', () => {
         expect(rpc).toHaveBeenCalledWith('set_business_section', { p_biz: BIZ, p_section: 'supplies', p_on: false, p_actor: USER });
     });
 
-    test.each([[{ section: 'bookings', on: false }], [{ section: 'finance', on: false }], [{ section: 'supplies' }], [{ section: 'supplies', on: false, biz_id: STAFF }]])(
+    test.each([[{ section: 'bookings', on: false }], [{ section: 'cash', on: false }], [{ section: 'supplies' }], [{ section: 'supplies', on: false, biz_id: STAFF }]])(
         'refuses %j', async (body) => {
             expect((await put(body)).status).toBe(400);
             expect(rpc).not.toHaveBeenCalled();
         });
+
+    test('finance stays on while something is open: 409 with what is left to settle', async () => {
+        rpc.mockImplementation(async (name: string) => (name === 'set_business_section'
+            ? { data: null, error: { code: 'PT409', message: 'SECTION_FINANCE_OPEN' } } : { data: OWED, error: null }));
+        const response = await put({ section: 'finance', on: false });
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({
+            ok: false, error: 'section_finance_open', details: { section: 'finance', finance: OWED },
+            message: 'Раздел «Финансы» пока нельзя выключить: есть открытая смена, невыплаченные мастеру деньги или предоплаченный пакет с неиспользованными визитами.',
+        });
+    });
 
     test('another business became current meanwhile: 409 and nothing changes', async () => {
         const response = await put({ section: 'supplies', on: false }, { 'x-kezek-biz-id': STAFF });
@@ -200,6 +219,42 @@ describe('GET /api/me/business-sections', () => {
     });
 });
 
+describe('GET /api/me/finance-off-periods', () => {
+    const ask = (query: string) => offPeriodsGET(new Request(`http://localhost/api/me/finance-off-periods${query}`));
+    const RANGE = 'from=2026-12-01&to=2026-12-31';
+    const OFF = { off_now: true, whole: false, periods: [{ from: '2026-12-10', to: null, visits: 3, package_visits: 1, package_amount: 500 }] };
+    beforeEach(() => {
+        createRequestSupabaseClient.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: USER } } }) } });
+        rpc.mockResolvedValue({ data: OFF, error: null });
+        tables.staff = { data: { biz_id: BIZ } };
+    });
+
+    test('a manager asks about the business, a master about himself; the database decides who may', async () => {
+        const json = await (await ask(`?bizId=${BIZ}&${RANGE}`)).json();
+        expect(json).toEqual({ ok: true, ...OFF });
+        expect(rpc).toHaveBeenCalledWith('read_finance_off_periods', { p_biz: BIZ, p_actor: USER, p_from: '2026-12-01', p_to: '2026-12-31' });
+        await ask(`?staffId=${STAFF}&${RANGE}`);
+        expect(rpc).toHaveBeenLastCalledWith('read_finance_off_periods', { p_biz: BIZ, p_actor: USER, p_from: '2026-12-01', p_to: '2026-12-31', p_staff: STAFF });
+        rpc.mockResolvedValue({ data: null, error: { code: '42501' } });
+        expect((await ask(`?bizId=${BIZ}&${RANGE}`)).status).toBe(403);
+    });
+
+    test('an unknown card is 403, bad input 400, no session 401, an unread answer 503 and never «finance was on»', async () => {
+        tables.staff = { data: null };
+        expect((await ask(`?staffId=${STAFF}&${RANGE}`)).status).toBe(403);
+        for (const query of [`?${RANGE}`, `?bizId=${BIZ}&from=2026-12-31&to=2026-12-01`, `?bizId=1&${RANGE}`, `?bizId=${BIZ}`]) expect((await ask(query)).status).toBe(400);
+        rpc.mockResolvedValue({ data: null, error: { code: '57014' } });
+        expect((await ask(`?bizId=${BIZ}&${RANGE}`)).status).toBe(503);
+        createRequestSupabaseClient.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: null } }) } });
+        expect((await ask(`?bizId=${BIZ}&${RANGE}`)).status).toBe(401);
+    });
+
+    test('before the migration finance was never off', async () => {
+        rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202' } });
+        expect(await readFinanceOffPeriods(admin as never, { bizId: BIZ, actorId: USER, from: '2026-12-01', to: '2026-12-31' })).toEqual({ off_now: false, whole: false, periods: [] });
+    });
+});
+
 describe('POST /admin/api/businesses/[id]/sections', () => {
     const call = (body: unknown) => adminPOST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id: BIZ }) });
 
@@ -225,6 +280,7 @@ describe('POST /admin/api/businesses/[id]/sections', () => {
             { section: 'promotions', isOn: true, changed: null },
             { section: 'assistant', isOn: true, changed: null },
             { section: 'reports', isOn: false, changed: { by: 'Айгуль', at: '2026-12-16T10:00:00Z', atCreation: false } },
+            { section: 'finance', isOn: true, changed: null },
         ]);
     });
 });

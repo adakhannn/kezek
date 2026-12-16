@@ -20,13 +20,15 @@ type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
  * «Пакеты визитов» on the business finance page: package sales of the period (a line apart from service
  * turnover), the advance still owed in visits, and the visits of the period with an undo for a wrong debit.
  */
-export function FinancePackagesSection({ period, date, branchId, locale, t }: {
+export function FinancePackagesSection({ period, date, branchId, locale, t, usesOnly = false }: {
     period: Period;
     /** The business-local day anchor of the page (YYYY-MM-DD); '' until the server answered. */
     date: string;
     branchId: string | 'all';
     locale: string;
     t: Translate;
+    /** On the page of the packages: only the visits used and their undo, without the sums of the sales. */
+    usesOnly?: boolean;
 }) {
     const bizId = useDashboardBizId();
     const sections = useDashboardSections();
@@ -104,7 +106,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
 
     const payment = (method: string) => t(`finance.payment.${method}`, method);
     const when = (iso: string) => formatLocalizedDate(new Date(iso), locale, { day: 'numeric', month: 'short' }, 'en-GB');
-    const empty = report && report.sales.count === 0 && (report.refunds?.count ?? 0) === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
+    const empty = report && (usesOnly ? report.uses.length === 0 : report.sales.count === 0 && (report.refunds?.count ?? 0) === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0);
 
     // «Пакеты визитов» is switched off and there is nothing to report: no empty block. Money that exists is always shown.
     if (sections?.visit_packages === 'off' && !error && (!report || empty)) return null;
@@ -112,8 +114,8 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     return (
         <section data-testid="finance-packages" className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-800">
-                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">{t('finance.packages.title', 'Пакеты визитов: продажи и аванс')}</h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.description', '')}</p>
+                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">{usesOnly ? t('finance.packages.uses', 'Списания визитов за период') : t('finance.packages.title', 'Пакеты визитов: продажи и аванс')}</h2>
+                {usesOnly ? null : <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.description', '')}</p>}
             </div>
             <div className="px-4 sm:px-6 py-4 space-y-4">
                 {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-200">{notice}</p>}
@@ -125,7 +127,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.packages.empty', 'За период нет продаж и списаний пакетов')}</p>
                 ) : (
                     <>
-                        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                        {usesOnly ? null : <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                             <div>
                                 <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.sales', 'Продажи пакетов')}</dt>
                                 <dd className="font-semibold">{money(report.sales.total)}</dd>
@@ -153,8 +155,8 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                     <dd className="font-semibold">{money(report.expiredUnused)}</dd>
                                 </div>
                             )}
-                        </dl>
-                        {report.salesList.length > 0 && (
+                        </dl>}
+                        {!usesOnly && report.salesList.length > 0 && (
                             <div>
                                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.salesList', 'Продажи за период')}</h3>
                                 <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
@@ -167,7 +169,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                 </ul>
                             </div>
                         )}
-                        {(report.refundsList?.length ?? 0) > 0 && (
+                        {!usesOnly && (report.refundsList?.length ?? 0) > 0 && (
                             <div>
                                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.refundsList', 'Отменённые продажи за период')}</h3>
                                 <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
@@ -182,7 +184,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                         )}
                         {report.uses.length > 0 && (
                             <div>
-                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>
+                                {usesOnly ? null : <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>}
                                 <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
                                     {report.uses.map((use) => (
                                         <li key={use.id} className="py-2 flex flex-wrap items-center justify-between gap-2">

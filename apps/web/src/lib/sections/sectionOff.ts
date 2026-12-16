@@ -13,6 +13,7 @@ export const SECTION_OFF_MESSAGES: Record<SwitchableSection, string> = {
     promotions: M['server.sections.offPromotions'],
     assistant: M['server.sections.offAssistant'],
     reports: M['server.sections.offReports'],
+    finance: M['server.sections.offFinance'],
 };
 
 export type SectionOffFailure = { ok: false; error: 'section_off'; status: 409; message: string; details: { section: SwitchableSection } };
@@ -21,4 +22,10 @@ export type SectionOffFailure = { ok: false; error: 'section_off'; status: 409; 
 export function sectionOffFailure(error: { message?: string } | null | undefined, section: SwitchableSection): SectionOffFailure | null {
     if (!error?.message?.includes('SECTION_OFF')) return null;
     return { ok: false, error: 'section_off', status: 409, message: SECTION_OFF_MESSAGES[section], details: { section } };
+}
+
+/** The trigger names the section itself: a sale of a prepaid package is refused by «Пакеты визитов» or by «Финансы». */
+export function packageSaleOffFailure(error: { message?: string; details?: string | null } | null | undefined): SectionOffFailure | null {
+    const failure = sectionOffFailure(error, error?.details === 'finance' ? 'finance' : 'visit_packages');
+    return failure?.details.section === 'finance' ? { ...failure, message: M['server.sections.offFinancePackage'] } : failure;
 }

@@ -13,6 +13,8 @@ import { RootStackParamList } from '../navigation/types';
 import { usePinnedNotes } from './manage/clients/clientNotes';
 import { useBusinessSections } from './manage/sections/useBusinessSections';
 import StaffQueueBlock from './queue/StaffQueueBlock';
+import { useUnsentShift } from './shiftQuick/useUnsentShift';
+import { useOwnVisit } from './staff/ownVisit';
 import { StaffBusinessPicker } from './staff/StaffBusinessPicker';
 import { StaffScreenSections } from './staff/StaffScreenSections';
 import { useStaffScreenData } from './staff/useStaffScreenData';
@@ -41,7 +43,12 @@ export default function StaffScreen() {
     const staffServices = useStaffServices(staffInfo?.id);
     const supplies = useSuppliesEntry(staffInfo?.id ? { kind: 'staff', staffId: staffInfo.id } : null);
     // «Закупки» switched off by the owner (docs/BUSINESS_SECTIONS.md): no entry; unknown yet: not shown either.
-    const suppliesOn = useBusinessSections(staffInfo?.id ? { staffId: staffInfo.id } : null).visible('supplies');
+    const sections = useBusinessSections(staffInfo?.id ? { staffId: staffInfo.id } : null);
+    const suppliesOn = sections.visible('supplies');
+    // «Финансы» off: no shift, the master marks his visits in the list below. Unknown yet: the shift stays, it is his main button.
+    const financeOff = sections.isOff('finance');
+    const unsentShift = useUnsentShift(staffInfo?.id, financeOff);
+    const ownVisit = useOwnVisit(staffInfo?.biz_id);
     // «Важно» on the master's own bookings: one pinned-notes call for the bookings loaded.
     const pinned = usePinnedNotes(staffInfo?.biz_id, bookings.bookings.map((booking) => booking.id));
     const asked = new Set(useOpenCancelRequests(staffInfo?.biz_id).map((request) => request.booking_id));
@@ -133,11 +140,14 @@ export default function StaffScreen() {
                 onOpenBooking: (id) => navigation.navigate('BookingDetails', { id }),
                 pinned,
                 asked,
+                onMarkVisit: financeOff ? ownVisit.mark : undefined,
+                markingId: ownVisit.markingId,
             }}
             refreshing={refreshing}
             onRefresh={onRefresh}
-            onOpenShiftQuick={() => navigation.navigate('ShiftQuick')}
-            onOpenShifts={() => navigation.navigate('Shifts')}
+            onOpenShiftQuick={financeOff ? undefined : () => navigation.navigate('ShiftQuick')}
+            onOpenShifts={financeOff ? undefined : () => navigation.navigate('Shifts')}
+            unsentShift={unsentShift}
             onOpenSchedule={() => navigation.navigate('StaffSchedule')}
             onOpenSupplies={supplies.visible && suppliesOn ? () => navigation.navigate('StaffSupplies', { staffId: staffInfo.id }) : undefined}
             suppliesSubtitle={supplies.data ? suppliesEntrySubtitle(supplies.data, t) : undefined}

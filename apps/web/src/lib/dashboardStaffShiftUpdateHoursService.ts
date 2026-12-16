@@ -1,6 +1,7 @@
 import { isShiftDurationWithinDay } from '@core-domain/finance/guarantee';
 
 import { calculateShiftFinancials } from '@/lib/financeDomain/shift';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 import type { FinanceCommandClient } from '@/lib/staffShift/financeCommand';
 
@@ -10,8 +11,10 @@ type Shift = { id: string; biz_id: string; status: string; ledger_revision: numb
     /** 20261216090000: promotion/package benefits and tips of the lines (absent before it: 0). */
     discount_amount?: number | null; tips_amount?: number | null };
 export type UpdateShiftHoursResult = { ok: true; data: { shift: Record<string, unknown> } } |
-    { ok: false; error: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string; status: number };
+    { ok: false; error: 'validation' | 'forbidden' | 'not_found' | 'internal' | 'section_off'; message: string; status: number; details?: Record<string, unknown> };
 function failure(error: { code?: string; message?: string }): UpdateShiftHoursResult {
+    const off = sectionOffFailure(error, 'finance');
+    if (off) return off;
     if (error.code === '42501') return { ok: false, error: 'forbidden', status: 403, message: 'Нет доступа к изменению смены.' };
     if (error.code === 'P0002') return { ok: false, error: 'not_found', status: 404, message: 'Смена не найдена или доступ запрещен' };
     if (isConflictSqlState(error.code)) return { ok: false, error: 'validation', status: 409, message: 'Смена изменилась или переоткрыта. Ваш ввод не применён. Загрузите и проверьте актуальную смену.' };

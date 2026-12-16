@@ -4,7 +4,10 @@ import { formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { useStaffFinanceOn } from '../staffSelectionContext';
+
 import { CreateBookingForm } from './CreateBookingForm';
+import { OwnVisitButton } from './OwnVisitButton';
 import { useStaffBookingListHistory } from './useStaffBookingListHistory';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -13,8 +16,11 @@ import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
 import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { useOpenCancelRequests } from '@/components/dashboard/useOpenCancelRequests';
+import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ToastContainer } from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
 import { transliterate } from '@/lib/transliterate';
 
 type Booking = {
@@ -75,6 +81,10 @@ export default function StaffBookingsView({
     const tz = useBusinessTimeZone();
     const { tab: listTab, setTab: setListTab } = useStaffBookingListHistory(bizId, staffId);
     const [creating, setCreating] = useState(false);
+    // Without «Финансы» there is no shift to record the visit in: the master marks it here.
+    const marksOwnVisits = !useStaffFinanceOn();
+    const [openedAt] = useState(() => Date.now());
+    const toast = useToast();
     const tab = creating ? 'create' : listTab;
 
     function setTab(nextTab: 'upcoming' | 'past' | 'create') {
@@ -177,6 +187,8 @@ export default function StaffBookingsView({
                     </div>
                 </Card>
 
+                {marksOwnVisits && tab !== 'create' ? <div data-testid="own-visit-hint"><AlertBanner variant="info" message={t('sections.ownVisit.hint')} compact /></div> : null}
+
                 {tab === 'create' ? (
                     <CreateBookingForm
                         bizId={bizId}
@@ -272,6 +284,9 @@ export default function StaffBookingsView({
                                         </div>
 
                                         <div className="flex gap-2 sm:flex-col">
+                                            {marksOwnVisits && (booking.status === 'hold' || booking.status === 'confirmed') && Date.parse(booking.start_at) <= openedAt ? (
+                                                <OwnVisitButton bizId={bizId} bookingId={booking.id} clientName={clientName} onDone={() => toast.showSuccess(t('sections.ownVisit.done'))} />
+                                            ) : null}
                                             <Link href={`/booking/${booking.id}`} className="flex-1 sm:flex-none">
                                                 <Button variant="outline" size="sm" className="w-full sm:w-auto">
                                                     {t('staff.cabinet.bookings.card.details', 'Подробнее')}
@@ -285,6 +300,7 @@ export default function StaffBookingsView({
                     </div>
                 )}
             </div>
+            <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </main>
     );
 }

@@ -1,6 +1,6 @@
 import {
-    SWITCHABLE_SECTIONS, parseSectionObligations, resolveSections,
-    type SectionObligations, type SectionRow, type SectionStates, type SwitchableSection,
+    SWITCHABLE_SECTIONS, parseFinanceObligations, parseFinanceOffPeriods, parseSectionObligations, resolveSections,
+    type BusinessSection, type FinanceObligations, type FinanceOffPeriods, type SectionObligations, type SectionRow, type SectionStates, type SwitchableSection,
 } from '@shared-client/sections';
 import type { NextResponse } from 'next/server';
 import { cache } from 'react';
@@ -35,6 +35,10 @@ export async function readSectionRows(admin: DbTableClient, bizId: string): Prom
     return null;
 }
 
+/** Whether the owner switched the section off; unread rows count as on. */
+export const sectionOff = (rows: readonly SectionRow[] | null, section: BusinessSection): boolean =>
+    rows?.some((row) => row.section === section && row.is_on === false) === true;
+
 /** What this deployment has. A section without its own deployment switch is always there. */
 export function deploymentSections() {
     return { supplies: suppliesEnabled(), assistant: assistantEnabled() };
@@ -60,7 +64,7 @@ export function sectionObligations(obligations: SectionObligations | null) {
 
 /** The states of a business from its saved switches. What clients hold is asked only while packages are off. */
 export async function sectionStates(admin: DbRpcClient, bizId: string, rows: SectionRow[] | null): Promise<SectionStates> {
-    const packagesOff = rows?.some((row) => row.section === 'visit_packages' && row.is_on === false) === true;
+    const packagesOff = sectionOff(rows, 'visit_packages');
     return resolveSections({
         deployment: deploymentSections(), rows,
         obligations: packagesOff ? sectionObligations(await readSectionObligations(admin, bizId)) : undefined,
@@ -75,6 +79,43 @@ export const loadSectionStates = cache(async (bizId: string): Promise<SectionSta
 
 /** PGRST202 / 42883: the database does not have the function yet (the code went out before the migration). */
 const MISSING_FUNCTION = new Set(['PGRST202', '42883']);
+
+/** What stops the owner from switching «Финансы» off, with names and sums. null = not read (logged; never throws). */
+export async function readFinanceObligations(admin: DbRpcClient, bizId: string): Promise<FinanceObligations | null> {
+    try {
+        const { data, error } = await admin.rpc('business_finance_obligations', { p_biz: bizId });
+        const value = error ? null : parseFinanceObligations(data);
+        if (value) return value;
+        logWarn('BusinessSections', 'What finance still owes could not be read', { bizId, code: error?.code });
+    } catch (error) {
+        logWarn('BusinessSections', 'What finance still owes could not be read', { bizId, error });
+    }
+    return null;
+}
+
+const NEVER_OFF: FinanceOffPeriods = { off_now: false, whole: false, periods: [] };
+
+/**
+ * The days of [from, to] on which «Финансы» were off, with the visits that have no amount. The database lets a manager ask
+ * about the business and a master about himself. 'forbidden' for others, null = not read (logged; never throws).
+ */
+export async function readFinanceOffPeriods(admin: DbRpcClient, scope: {
+    bizId: string; actorId: string; from: string; to: string; branchId?: string | null; staffId?: string | null;
+}): Promise<FinanceOffPeriods | 'forbidden' | null> {
+    try {
+        const { data, error } = await admin.rpc('read_finance_off_periods', {
+            p_biz: scope.bizId, p_actor: scope.actorId, p_from: scope.from, p_to: scope.to,
+            ...(scope.branchId ? { p_branch: scope.branchId } : {}), ...(scope.staffId ? { p_staff: scope.staffId } : {}),
+        });
+        if (!error) return parseFinanceOffPeriods(data);
+        if (MISSING_FUNCTION.has(error.code ?? '')) return NEVER_OFF;
+        if (error.code === '42501') return 'forbidden';
+        logWarn('BusinessSections', 'The periods without finance could not be read', { bizId: scope.bizId, code: error.code });
+    } catch (error) {
+        logWarn('BusinessSections', 'The periods without finance could not be read', { bizId: scope.bizId, error });
+    }
+    return null;
+}
 
 /**
  * A business just created starts without «Закупки» and «Пакеты визитов» (docs/BUSINESS_SECTIONS.md). Called by both
@@ -136,6 +177,6 @@ export async function canEditSections(manager: { supabase: DbRpcClient; userId: 
  */
 export async function sectionDenial(admin: DbTableClient, bizId: string, section: SwitchableSection): Promise<NextResponse | null> {
     const rows = await readSectionRows(admin, bizId);
-    if (!rows?.some((row) => row.section === section && row.is_on === false)) return null;
+    if (!sectionOff(rows, section)) return null;
     return createErrorResponse('section_off', SECTION_OFF_MESSAGES[section], { section }, 409);
 }

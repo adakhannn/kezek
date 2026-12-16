@@ -292,6 +292,26 @@ let created = false;
         assert.equal(await dayScore(id(22)), '60.00');
         await assert.rejects(asRole('anon', `select public.calculate_staff_rating('${id(21)}')`), /permission denied/);
 
+        // ---- 20261231230000: a day of finance off has no shift to be late for, so no discipline part ----
+        await sql(`create table public.business_finance_off_periods(id uuid primary key default gen_random_uuid(), biz_id uuid not null, off_from timestamptz not null, off_to timestamptz);
+            grant select on public.business_finance_off_periods to service_role;`);
+        await installLiveFunction(sql, 'public.calculate_staff_day_metrics(uuid,date)');
+        // Back to the default weights; S3 serves one new client and opens no shift.
+        await sql(`delete from public.rating_biz_config where biz_id = '${id(2)}';
+            insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_id, start_at, status) values
+                ('${id(2)}', '${id(103)}', '${id(210)}', '${id(23)}', '${id(6003)}', ${dayAt(12)}, 'paid');`);
+        const financeDay = async (staff) => {
+            await asRole('service_role', `select public.calculate_staff_day_metrics('${staff}', ${day})`);
+            return dayScore(staff);
+        };
+        // (10*25 + 50*20 + 100*20) / 65: with finance on nothing changes.
+        assert.equal(await financeDay(id(23)), '50.00');
+        await sql(`insert into public.business_finance_off_periods(biz_id, off_from, off_to) values ('${id(2)}', ${dayAt(0)}, ${dayAt(0)} + interval '1 day')`);
+        // (10*25 + 50*20) / 45: no free 100 for discipline.
+        assert.equal(await financeDay(id(23)), '27.78');
+        // A shift of that day (before the switch) still counts: S2 was 30 minutes late.
+        assert.equal(await financeDay(id(22)), '26.67');
+
         // ---- 20261210090200: specialties ----
         await sql(specialtyMigration);
         const specialtyOf = (service) => sql(`select coalesce(sp.slug, 'null') from public.services s left join public.specialties sp on sp.id = s.specialty_id where s.id = '${service}'`);

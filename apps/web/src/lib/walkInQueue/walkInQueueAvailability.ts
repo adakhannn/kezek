@@ -1,6 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { logError } from '@/lib/log';
+import { readSectionRows, sectionOff } from '@/lib/sections/businessSections';
 import type { getServiceClient } from '@/lib/supabaseService';
 
 type Admin = ReturnType<typeof getServiceClient>;
@@ -48,9 +49,10 @@ export async function readQueueAvailability(admin: Admin, bizId: string, scope: 
     } catch {
         day = formatInTimeZone(new Date(), 'Asia/Bishkek', 'yyyy-MM-dd');
     }
-    const [branches, shifts] = await Promise.all([
+    const [branches, shifts, sections] = await Promise.all([
         admin.from('branches').select('id,lat,lon').eq('biz_id', bizId).eq('is_active', true),
         admin.from('staff_shifts').select('branch_id,staff_id').eq('biz_id', bizId).eq('shift_date', day).eq('status', 'open'),
+        readSectionRows(admin, bizId),
     ]);
     if (branches.error || shifts.error) {
         logError(scope, 'Failed to read the queue branches', { bizId, error: branches.error ?? shifts.error });
@@ -66,7 +68,8 @@ export async function readQueueAvailability(admin: Admin, bizId: string, scope: 
     const radius = row.walk_in_join_radius_m;
     return {
         enabled: true,
-        requires_shift: row.walk_in_requires_shift !== false,
+        // No shifts exist while the owner keeps «Финансы» off; private.walk_in_evaluate skips the rule then too.
+        requires_shift: row.walk_in_requires_shift !== false && !sectionOff(sections, 'finance'),
         branches: ((branches.data ?? []) as Array<{ id: string; lat: number | null; lon: number | null }>).map((branch) => ({
             branch_id: branch.id,
             open_staff: open.get(branch.id)?.size ?? 0,

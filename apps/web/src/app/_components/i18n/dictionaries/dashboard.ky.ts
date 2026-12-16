@@ -121,6 +121,8 @@ export const dashboardKy = {
     'dashboard.visitPackages.sell.button': 'Пакетти сатуу',
     'dashboard.visitPackages.tabPlans': 'Пакет түрлөрү',
     'dashboard.visitPackages.tabSold': 'Сатылган пакеттер',
+    'dashboard.visitPackages.tabUses': 'Эсептен чыгаруулар',
+    'dashboard.visitPackages.usesMonth': 'Ай',
     'dashboard.visitPackages.sold.title': 'Сатылган пакеттер',
     'dashboard.visitPackages.sold.subtitle': 'Сатылган пакеттердин тизмеси, калган визиттер жана бүтүү күнү',
     'dashboard.visitPackages.sold.filterStatus': 'Статус',

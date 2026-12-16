@@ -126,6 +126,8 @@ export const dashboardEn = {
     'dashboard.visitPackages.sell.button': 'Sell package',
     'dashboard.visitPackages.tabPlans': 'Package types',
     'dashboard.visitPackages.tabSold': 'Sold packages',
+    'dashboard.visitPackages.tabUses': 'Visits used',
+    'dashboard.visitPackages.usesMonth': 'Month',
     'dashboard.visitPackages.sold.title': 'Sold packages',
     'dashboard.visitPackages.sold.subtitle': 'List of sold packages with remaining visits and expiry date',
     'dashboard.visitPackages.sold.filterStatus': 'Status',

@@ -10,6 +10,7 @@ import { WeeklyDigestPanel } from './WeeklyDigestCard';
 import { REPORTS_PRESETS, type ReportsPreset } from './reportsPeriod';
 import { useReportsData } from './useReportsData';
 
+import { FinanceOffNote, useFinanceOff } from '@/app/_components/sections/FinanceOffNote';
 import { ClientCardDialog } from '@/app/dashboard/clients/ClientCardDialog';
 import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -27,6 +28,11 @@ export default function ReportsPageClient() {
     const [openKey, setOpenKey] = useState<string | null>(null);
     const ids = { from: useId(), to: useId(), branch: useId(), staff: useId() };
     const { data } = state;
+    const financeOff = useFinanceOff({
+        bizId, branchId: data?.filters.branchId, staffId: data?.filters.staffId, from: data?.period.from ?? '', to: data?.period.to ?? '',
+    });
+    // Money, services and the masters' turnover come from shifts; without them they are not zero but absent.
+    const noAmounts = financeOff.off?.whole === true && !!data?.money && data.money.visits === 0 && data.money.turnover === 0;
     const locked = new Set(data?.locked ?? []);
     const presetLabel = (preset: ReportsPreset) => f.t(`reports.preset.${preset}`);
 
@@ -97,11 +103,12 @@ export default function ReportsPageClient() {
 
             {data ? (
                 <div className={state.loading ? 'space-y-5 opacity-60 transition-opacity' : 'space-y-5'} aria-busy={state.loading}>
+                    <FinanceOffNote state={financeOff} />
                     <BookingsSection bookings={data.bookings} />
-                    {data.money ? <MoneySection money={data.money} /> : <LockedCard section="money" title={f.t('reports.section.money')} />}
+                    {noAmounts ? null : data.money ? <MoneySection money={data.money} /> : <LockedCard section="money" title={f.t('reports.section.money')} />}
                     {data.clients ? <ClientsSection clients={data.clients} onOpenClient={setOpenKey} /> : <LockedCard section="clients" title={f.t('reports.section.clients')} />}
-                    {data.services ? <ServicesSection services={data.services} /> : <LockedCard section="services" title={f.t('reports.section.services')} />}
-                    {data.staff ? <StaffSection staff={data.staff} /> : <LockedCard section="staff" title={f.t('reports.section.staff')} />}
+                    {noAmounts ? null : data.services ? <ServicesSection services={data.services} /> : <LockedCard section="services" title={f.t('reports.section.services')} />}
+                    {noAmounts ? null : data.staff ? <StaffSection staff={data.staff} /> : <LockedCard section="staff" title={f.t('reports.section.staff')} />}
                     {data.load ? <LoadSection load={data.load} /> : <LockedCard section="load" title={f.t('reports.section.load')} />}
                     {state.loadedAt ? (
                         <p className="type-caption text-[var(--text-muted)]" data-testid="reports-as-of">

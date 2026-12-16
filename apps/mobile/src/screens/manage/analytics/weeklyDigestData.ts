@@ -1,3 +1,4 @@
+import { parseFinanceOffPeriods, type FinanceOffPeriods } from '@shared-client/sections';
 import { formatVisitDate } from '@shared-client/visitFormat';
 
 import type { Translate } from '../../../i18n';
@@ -30,6 +31,8 @@ export type WeeklyDigest = {
     week_end: string;
     created_at: string;
     tz: string;
+    /** Days of the week or of the week before on which «Финансы» were off: money is locked then, and these days are named. */
+    finance_off?: FinanceOffPeriods;
     money: { locked: false; turnover: DigestMetric; visits: DigestMetric } | { locked: true; required_plan: DigestRequiredPlan | null };
     bookings: { total: DigestMetric; no_show: DigestMetric; cancelled: DigestMetric };
     lapsed:
@@ -88,6 +91,7 @@ export function parseWeeklyDigest(value: unknown): WeeklyDigest | null {
     const lapsedOpen = lapsed.locked === false && Array.isArray(lapsed.clients);
     const staff = isRecord(upcoming.staff) ? upcoming.staff : {};
     const staffOpen = staff.locked === false && Array.isArray(staff.rows);
+    const financeOff = value.finance_off === undefined ? null : parseFinanceOffPeriods(value.finance_off);
     const staffRows = staffOpen ? (staff.rows as unknown[]).filter(isRecord) : [];
     return {
         id: str(value.id),
@@ -95,6 +99,7 @@ export function parseWeeklyDigest(value: unknown): WeeklyDigest | null {
         week_end: value.week_end,
         created_at: str(value.created_at),
         tz: str(value.tz),
+        ...(financeOff ? { finance_off: financeOff } : {}),
         money: money.locked === true
             ? { locked: true, required_plan: requiredPlan(money.required_plan) }
             : { locked: false, turnover: metric(money.turnover), visits: metric(money.visits) },

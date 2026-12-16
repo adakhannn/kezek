@@ -19,9 +19,10 @@ type Success = {
 
 type Failure = {
     ok: false;
-    error: 'validation' | 'auth' | 'forbidden' | 'internal' | 'not_found' | 'rate_limit' | 'service_unavailable';
+    error: 'validation' | 'auth' | 'forbidden' | 'internal' | 'not_found' | 'rate_limit' | 'service_unavailable' | 'section_off';
     message: string;
     status: number;
+    details?: Record<string, unknown>;
     rateLimit?: RateLimitResult;
     metric?: {
         staffId?: string;
@@ -139,6 +140,7 @@ export async function runStaffShiftItemsRoute(req: Request): Promise<StaffShiftI
             ok: false,
             error: result.errorType,
             message: result.message,
+            ...('details' in result ? { details: result.details } : {}),
             status: result.statusCode,
             metric: {
                 staffId,

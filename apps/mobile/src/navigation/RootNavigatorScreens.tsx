@@ -83,8 +83,8 @@ type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList
 // Account screens stay registered signed out, so a deep link to them is kept: they show the
 // sign-in entry until a session exists, then their content (C1). The staff guard runs after it.
 const GuardedBookingDetailsScreen = withSessionGate(BookingDetailsScreen, 'booking');
-const GuardedShiftsScreen = withSessionGate(withStaffRouteGuard(ShiftsScreen), 'workspace');
-const GuardedShiftQuickScreen = withSessionGate(withStaffRouteGuard(ShiftQuickScreen), 'workspace');
+const GuardedShiftsScreen = withSessionGate(withStaffRouteGuard(withStaffSection(ShiftsScreen, 'finance', { waits: false })), 'workspace');
+const GuardedShiftQuickScreen = withSessionGate(withStaffRouteGuard(withStaffSection(ShiftQuickScreen, 'finance', { waits: false })), 'workspace');
 const GuardedStaffScheduleScreen = withSessionGate(withStaffRouteGuard(StaffScheduleScreen), 'workspace');
 const GuardedStaffDaysOffScreen = withSessionGate(withStaffRouteGuard(StaffDaysOffScreen), 'workspace');
 const GuardedStaffSuppliesScreen = withSessionGate(withStaffRouteGuard(withStaffSection(StaffSuppliesScreen, 'supplies')), 'workspace');
@@ -103,8 +103,8 @@ const GuardedManageStaffNewScreen = withSessionGate(ManageStaffNewScreen, 'works
 const GuardedManageStaffDetailScreen = withSessionGate(ManageStaffDetailScreen, 'workspace');
 const GuardedManageStaffScheduleScreen = withSessionGate(ManageStaffScheduleScreen, 'workspace');
 const GuardedManageStaffSlotsScreen = withSessionGate(ManageStaffSlotsScreen, 'workspace');
-const GuardedManageStaffFinanceScreen = withSessionGate(ManageStaffFinanceScreen, 'workspace');
-const GuardedManageStaffFinanceStatsScreen = withSessionGate(ManageStaffFinanceStatsScreen, 'workspace');
+const GuardedManageStaffFinanceScreen = withSessionGate(withManageSection(ManageStaffFinanceScreen, 'finance'), 'workspace');
+const GuardedManageStaffFinanceStatsScreen = withSessionGate(withManageSection(ManageStaffFinanceStatsScreen, 'finance', { past: true }), 'workspace');
 
 const GuardedStaffCreateBookingScreen = withSessionGate(withStaffRouteGuard(StaffCreateBookingScreen), 'workspace');
 const GuardedQueueLinkScreen = withSessionGate(QueueLinkScreen, 'workspace');
@@ -209,8 +209,8 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageAnalytics', component: withSessionGate(withManageSection(ManageReportsScreen, 'reports'), 'workspace'), title: 'ops.menu.reports' },
     // «Итоги недели»: the same people as «Отчёты»; the server checks the role.
     { name: 'ManageWeeklyDigest', component: withSessionGate(ManageWeeklyDigestScreen, 'workspace'), title: 'reports.digest.title' },
-    { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
-    { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
+    { name: 'ManageFinance', component: withSessionGate(withManageSection(ManageFinanceScreen, 'finance', { past: true }), 'workspace'), title: 'ops.menu.finance' },
+    { name: 'ManageCashReport', component: withSessionGate(withManageSection(ManageCashReportScreen, 'finance', { past: true }), 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },
     { name: 'ManageVisitPackages', component: withSessionGate(withManageSection(ManageVisitPackagesScreen, 'visit_packages'), 'workspace'), title: 'ops.menu.visitPackages' },
     { name: 'ManageVisitPackagePlan', component: withSessionGate(withManageSection(ManageVisitPackagePlanScreen, 'visit_packages', { createsNew: true }), 'workspace'), title: 'ops.menu.visitPackagePlan' },

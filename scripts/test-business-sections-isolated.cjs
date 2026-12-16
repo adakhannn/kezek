@@ -17,7 +17,7 @@ const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
-const migration = ['20261231180000_business_sections.sql', '20261231210000_sections_packages_promotions.sql']
+const migration = ['20261231180000_business_sections.sql', '20261231210000_sections_packages_promotions.sql', '20261231230000_sections_finance.sql']
     .map((name) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', name), 'utf8').replace(/\r/g, '')).join('\n');
 const container = `kezek-business-sections-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -76,7 +76,10 @@ let created = false;
             create table public.staff(id uuid primary key, biz_id uuid, user_id uuid, is_active boolean default true);
             create table public.branch_promotions(id uuid primary key, biz_id uuid references public.businesses on delete cascade, is_active boolean);
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, is_active boolean);
-            create table public.client_visit_packages(id uuid primary key, plan_id uuid);
+            create table public.client_visit_packages(id uuid primary key, plan_id uuid, sale_price numeric);
+            -- What 20261231230000 hangs its triggers on; its rules are in test-sections-finance-db.mjs.
+            create table public.staff_shifts(id uuid primary key, biz_id uuid, status text, hours_worked numeric, total_amount numeric, master_share numeric, salon_share numeric);
+            create table public.staff_payouts(id uuid primary key, biz_id uuid);
             set check_function_bodies = off;`);
         // The live ones first, so the migration's create or replace keeps the live grants.
         await sql(`set check_function_bodies = off;\n${['public.finance_is_platform_admin(uuid)', 'public.enqueue_supply_reminders(integer)',
@@ -143,7 +146,7 @@ let created = false;
             assert.equal((await set(biz.b, section, true, who.ownerB)).is_on, true, section);
             await fails(`set role service_role; select public.set_business_section('${biz.b}', '${section}', false, '${who.manager}');`, /SECTION_FORBIDDEN/);
         }
-        for (const bad of ["'walk_in_queue'", "'finance'", 'null']) {
+        for (const bad of ["'walk_in_queue'", "'cash'", 'null']) {
             await fails(`set role service_role; select public.set_business_section('${biz.a}', ${bad}, false, '${who.owner}');`, /SECTION_INVALID/, bad);
         }
         await fails(`set role service_role; select public.set_business_section('${biz.a}', 'supplies', null, '${who.owner}');`, /SECTION_INVALID/);

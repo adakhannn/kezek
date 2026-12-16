@@ -13,6 +13,7 @@
 | `POST /api/quick-hold` | Bearer или cookie-сессия пользователя | `public` на сессию, адресный backstop ×20 (`perSession`, пакет 3B) |
 | `POST /api/quick-book-guest` | Без пользовательской сессии | 30 / мин на адрес (пакет 3B; Turnstile и лимиты телефона/бизнеса в SQL) |
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
+| `POST /api/bookings/[id]/mark-own-visit` | Мастер этой записи, пока «Финансы» выключены | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
@@ -170,6 +171,23 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 | 500 internal | Ошибка SQL/применения льготы, отсутствующая функция, неполный receipt или неизвестный исход операции |
 
 Команда блокирует staff → booking в том же порядке, что Save/Close. Статус, применение пакета/акции и receipt входят в одну транзакцию. Ошибка применения льготы откатывает статус, остаток пакета и usage. Прямого UPDATE fallback нет; legacy status/apply RPC недоступны public/anon/authenticated/service_role и вызываются только внутренними owner-context SQL-командами. Сам endpoint не отправляет уведомлений. [Изолированный runner](../../scripts/test-attendance-command-isolated.mjs) проверяет настоящий overlap, ровно одно списание, actor/tenant/ACL и rollback; это не утверждение о deployment.
+
+<!-- api-contract: POST /api/bookings/[id]/mark-own-visit -->
+### POST `/api/bookings/[id]/mark-own-visit`
+
+«Пришёл» у мастера, пока владелец держит раздел «Финансы» выключенным ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены)): смены нет, а визит надо завершить. Источники: [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) → [HTTP](../../apps/web/src/lib/markAttendanceHttpService.ts) → [service](../../apps/web/src/lib/markAttendanceService.ts) → [SQL](../../supabase/migrations/20261231230000_sections_finance.sql).
+
+Доступ: сессия (cookie или Bearer), limiter normal; бизнес берётся из записи. Тела нет: всегда «Пришёл». SQL `mark_booking_attendance_command` пускает только **действующего мастера самой записи** и только при выключенных «Финансах»; руководитель по этому маршруту получает то же, что в mark-attendance с `attended: true`. «Не пришёл», отмена и чужие записи мастеру недоступны: это не обход [правил отмены](../design/CANCELLATION_AND_SECTIONS_DESIGN.md).
+
+Успех — то же тело, что у mark-attendance; повтор безопасен. Суммы визита нет нигде: пакет или акция применяются как у «Пришёл» на ресепшене.
+
+| Ошибка | Условие |
+| --- | --- |
+| 400 validation | Неверный UUID или визит ещё не начался |
+| 401 / 403 forbidden | Нет сессии / запись не этого мастера |
+| 404 not_found | Записи нет |
+| 409 conflict | «Финансы» включены: визит завершается в смене (`ATTENDANCE_NEEDS_SHIFT`) |
+| 409 validation, 500 | Как у mark-attendance |
 
 <!-- api-contract: POST /api/bookings/internal -->
 ### POST `/api/bookings/internal`

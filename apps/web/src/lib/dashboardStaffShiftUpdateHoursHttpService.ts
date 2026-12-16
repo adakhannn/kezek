@@ -19,7 +19,7 @@ export async function runDashboardStaffShiftUpdateHoursHttp(req: Request, contex
         if (denied) return denied;
         const result = await updateDashboardShiftHours({ admin, bizId, shiftId, actorId: userId,
             hoursWorked: Math.round(parsed.data.hours_worked * 100) / 100, expectedRevision: parsed.data.expectedRevision });
-        if (!result.ok) return createErrorResponse(result.error, result.message, undefined, result.status);
+        if (!result.ok) return createErrorResponse(result.error, result.message, result.details, result.status);
         return createSuccessResponse(result.data);
     });
 }

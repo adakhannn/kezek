@@ -23,6 +23,7 @@ import type { ManageStaffRouteParams, RootStackParamList } from '../../navigatio
 import { formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
 import { fetchStaffDetail } from './api';
+import { useBusinessSections } from '../manage/sections/useBusinessSections';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import { staffFormFromCard } from './staffForm';
@@ -60,6 +61,8 @@ export default function ManageStaffDetailScreen() {
         queryFn: () => fetchStaffDetail(params.bizId, params.staffId),
     });
     const formInitial = useMemo(() => (detail.data ? staffFormFromCard(detail.data.staff) : null), [detail.data]);
+
+    const financeIsOff = useBusinessSections({ bizId: params.bizId }).isOff('finance');
 
     if (detail.isLoading) {
         return (
@@ -148,12 +151,14 @@ export default function ManageStaffDetailScreen() {
                     title={t('manageStaff.staff.detail.nav.slots')}
                     onPress={() => navigation.navigate('ManageStaffSlots', routeParams)}
                 />
-                <ListRow
-                    icon="wallet-outline"
-                    iconTone="success"
-                    title={t('manageStaff.staff.detail.nav.finance')}
-                    onPress={() => navigation.navigate('ManageStaffFinance', routeParams)}
-                />
+                {financeIsOff ? null : (
+                    <ListRow
+                        icon="wallet-outline"
+                        iconTone="success"
+                        title={t('manageStaff.staff.detail.nav.finance')}
+                        onPress={() => navigation.navigate('ManageStaffFinance', routeParams)}
+                    />
+                )}
             </ListGroup>
 
             <StatGrid>

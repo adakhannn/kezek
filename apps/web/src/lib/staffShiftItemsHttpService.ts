@@ -43,7 +43,7 @@ export async function runStaffShiftItemsHttp(req: Request): Promise<NextResponse
             }).catch(() => {});
 
             return result.rateLimit ? rateLimitDeniedResponse(result.rateLimit)
-                : createErrorResponse(result.error, result.message, undefined, result.status);
+                : createErrorResponse(result.error, result.message, result.details, result.status);
         }
 
         statusCode = 200;

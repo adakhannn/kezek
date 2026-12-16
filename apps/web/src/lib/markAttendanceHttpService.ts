@@ -28,6 +28,23 @@ async function resolveBearerActor(req: Request, bookingId: string, admin: Return
   return { bizId: String(booking.biz_id), userId: auth.user.id };
 }
 
+/**
+ * POST /api/bookings/[id]/mark-own-visit: «Пришёл» by the visit's own master while the owner keeps «Финансы» off
+ * (docs/BUSINESS_SECTIONS.md). The database decides whose visit it is and whether finance is off; it never says «не пришёл».
+ */
+export async function runMarkOwnVisitHttp(req: Request, context: unknown): Promise<NextResponse> {
+  const bookingId = await getRouteParamUuid(context, 'id');
+  const auth = await resolveRequestAuthContext(req, 'BookingsMarkOwnVisit');
+  if (auth instanceof NextResponse) return auth;
+  const admin = getServiceClient();
+  const { data: booking, error } = await admin.from('bookings').select('biz_id').eq('id', bookingId).maybeSingle();
+  if (error) return createErrorResponse('internal', 'Внутренняя ошибка сервера', undefined, 500);
+  if (!booking?.biz_id) return createErrorResponse('not_found', 'Бронь не найдена', undefined, 404);
+  const result = await runMarkAttendance({ admin, bookingId, bizId: String(booking.biz_id), actorId: auth.user.id, attended: true });
+  if (!result.ok) return createErrorResponse(result.errorType, result.message, undefined, result.statusCode);
+  return createSuccessResponse(undefined, result.payload);
+}
+
 export async function runMarkAttendanceHttp(
   req: Request,
   context: unknown,
