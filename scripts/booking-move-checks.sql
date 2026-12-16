@@ -75,6 +75,11 @@ insert into auth.users (id, email) select id, name || '-' || left(id::text, 8) |
 insert into public.businesses (id, name, slug, tz, owner_id, is_approved, branch_limit)
 values (pg_temp.i('biz'), 'Move check', 'move-check-' || left(pg_temp.i('biz')::text, 8), 'Asia/Bishkek', pg_temp.i('owner'), false, 2),
        (pg_temp.i('biz2'), 'Move check 2', 'move-check-' || left(pg_temp.i('biz2')::text, 8), 'Asia/Bishkek', pg_temp.i('other'), false, 1);
+-- Where the billing is launched (prod) the free plan allows two masters: the synthetic businesses get a trial of a bigger one.
+insert into public.business_subscriptions (biz_id, plan_code, status, trial_ends_at)
+select b.id, p.code, 'trialing', now() + interval '1 day' from public.businesses b, public.billing_plans p
+ where b.id in (pg_temp.i('biz'), pg_temp.i('biz2')) and p.code = 'salon'
+on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
 insert into public.branches (id, biz_id, name, is_active) values (pg_temp.i('branch'), pg_temp.i('biz'), 'Центр', true), (pg_temp.i('branch2'), pg_temp.i('biz'), 'Юг', true);
 insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i(k.key), pg_temp.i('biz'), k.id from public.roles k where k.key in ('manager', 'admin');
 insert into public.branch_admins (branch_id, user_id) values (pg_temp.i('branch'), pg_temp.i('branchadmin')), (pg_temp.i('branch2'), pg_temp.i('otheradmin'));
