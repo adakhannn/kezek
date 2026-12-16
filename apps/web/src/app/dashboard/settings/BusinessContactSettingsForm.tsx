@@ -9,12 +9,14 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { type PublicContactFields } from '@/lib/businessContacts';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Props = {
+    bizId: string;
     initial: Required<PublicContactFields>;
 };
 
-export function BusinessContactSettingsForm({ initial }: Props) {
+export function BusinessContactSettingsForm({ bizId, initial }: Props) {
     const { t } = useLanguage();
     const [form, setForm] = useState(initial);
     const [saving, setSaving] = useState(false);
@@ -27,7 +29,7 @@ export function BusinessContactSettingsForm({ initial }: Props) {
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify(form),
             });
             const payload = await response.json();

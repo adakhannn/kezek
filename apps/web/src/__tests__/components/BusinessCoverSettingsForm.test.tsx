@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('BusinessCoverSettingsForm', () => {
     it('shows the empty frame and uploads a cover, then previews it 16:9', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: true, data: { cover_url: COVER } }));
-        render(<BusinessCoverSettingsForm initial={null} />);
+        render(<BusinessCoverSettingsForm bizId="biz-1" initial={null} />);
         expect(screen.getByText(ru['business.coverSettings.empty'])).toBeTruthy();
 
         await act(async () => { fireEvent.change(screen.getByTestId('business-cover-input'), { target: { files: [photo()] } }); });
@@ -49,19 +49,19 @@ describe('BusinessCoverSettingsForm', () => {
 
     it('replaces and removes an existing cover', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: true, data: { cover_url: null } }));
-        render(<BusinessCoverSettingsForm initial={COVER} />);
+        render(<BusinessCoverSettingsForm bizId="biz-1" initial={COVER} />);
         expect(screen.getByRole('button', { name: ru['business.coverSettings.change'] })).toBeTruthy();
 
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['business.coverSettings.remove'] })); });
 
-        expect(global.fetch).toHaveBeenCalledWith('/api/dashboard/business-cover', { method: 'DELETE' });
+        expect(global.fetch).toHaveBeenCalledWith('/api/dashboard/business-cover', { method: 'DELETE', headers: { 'x-kezek-biz-id': 'biz-1' } });
         expect(screen.queryByTestId('business-cover-preview')).toBeNull();
         expect(screen.getByText(ru['business.coverSettings.removed'])).toBeTruthy();
         expect(screen.getByRole('button', { name: ru['business.coverSettings.upload'] })).toBeTruthy();
     });
 
     it('refuses a wrong type or a file over 5 MB without a request', async () => {
-        render(<BusinessCoverSettingsForm initial={null} />);
+        render(<BusinessCoverSettingsForm bizId="biz-1" initial={null} />);
 
         await act(async () => { fireEvent.change(screen.getByTestId('business-cover-input'), { target: { files: [photo('image/gif')] } }); });
         expect(screen.getByText(ru['business.coverSettings.wrongType'])).toBeTruthy();
@@ -73,7 +73,7 @@ describe('BusinessCoverSettingsForm', () => {
 
     it('shows the server reason and keeps the previous cover', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: false, message: 'Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей' }, 400));
-        render(<BusinessCoverSettingsForm initial={COVER} />);
+        render(<BusinessCoverSettingsForm bizId="biz-1" initial={COVER} />);
 
         await act(async () => { fireEvent.change(screen.getByTestId('business-cover-input'), { target: { files: [photo()] } }); });
 

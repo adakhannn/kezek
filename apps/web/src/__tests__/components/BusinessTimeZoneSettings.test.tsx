@@ -46,7 +46,7 @@ describe('BusinessTimeZoneSettingsForm', () => {
             ok: true,
             json: async () => ({ ok: true, data: { tz: 'Asia/Almaty' } }),
         } as Response);
-        render(<BusinessTimeZoneSettingsForm initial="Asia/Bishkek" />);
+        render(<BusinessTimeZoneSettingsForm bizId="biz-1" initial="Asia/Bishkek" />);
 
         const select = screen.getByLabelText('Business time zone') as HTMLSelectElement;
         expect(select.value).toBe('Asia/Bishkek');
@@ -66,7 +66,7 @@ describe('BusinessTimeZoneSettingsForm', () => {
     });
 
     test('keeps a saved zone outside the short list selectable', () => {
-        render(<BusinessTimeZoneSettingsForm initial="Australia/Sydney" />);
+        render(<BusinessTimeZoneSettingsForm bizId="biz-1" initial="Australia/Sydney" />);
         expect((screen.getByLabelText('Business time zone') as HTMLSelectElement).value).toBe('Australia/Sydney');
     });
 
@@ -75,7 +75,7 @@ describe('BusinessTimeZoneSettingsForm', () => {
             ok: false,
             json: async () => ({ ok: false, message: 'Unknown time zone' }),
         } as Response);
-        render(<BusinessTimeZoneSettingsForm initial="Asia/Bishkek" />);
+        render(<BusinessTimeZoneSettingsForm bizId="biz-1" initial="Asia/Bishkek" />);
         fireEvent.change(screen.getByLabelText('Business time zone'), { target: { value: 'Europe/Moscow' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save time zone' }));
         await waitFor(() => expect(screen.getByText('Unknown time zone')).toBeTruthy());

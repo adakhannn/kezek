@@ -12,10 +12,11 @@ import {
     descriptionLength,
     isBusinessLogoType,
 } from '@/lib/businessProfile';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Message = { variant: 'success' | 'danger'; text: string } | null;
 
-type Props = { initial: { description: string | null; logo_url: string | null } };
+type Props = { bizId: string; initial: { description: string | null; logo_url: string | null } };
 
 function errorText(payload: unknown, fallback: string): string {
     const body = payload as { message?: unknown; error?: { message?: unknown } } | null;
@@ -29,7 +30,7 @@ function errorText(payload: unknown, fallback: string): string {
  * the app. The photo goes through POST/DELETE /api/dashboard/business-logo (the server writes the
  * storage), the description through POST /api/dashboard/contact-settings. The app has the same form.
  */
-export function BusinessProfileSettingsForm({ initial }: Props) {
+export function BusinessProfileSettingsForm({ bizId, initial }: Props) {
     const { t } = useLanguage();
     const inputId = useId();
     const fileRef = useRef<HTMLInputElement>(null);
@@ -57,7 +58,7 @@ export function BusinessProfileSettingsForm({ initial }: Props) {
         try {
             const form = new FormData();
             form.append('file', file);
-            const response = await fetch('/api/dashboard/business-logo', { method: 'POST', body: form });
+            const response = await fetch('/api/dashboard/business-logo', { method: 'POST', headers: bizHeaders(bizId), body: form });
             const payload = await response.json().catch(() => null);
             if (!response.ok || !payload?.ok) {
                 setMessage({ variant: 'danger', text: errorText(payload, saveError) });
@@ -77,7 +78,7 @@ export function BusinessProfileSettingsForm({ initial }: Props) {
         setMessage(null);
         setBusy('photo');
         try {
-            const response = await fetch('/api/dashboard/business-logo', { method: 'DELETE' });
+            const response = await fetch('/api/dashboard/business-logo', { method: 'DELETE', headers: bizHeaders(bizId) });
             const payload = await response.json().catch(() => null);
             if (!response.ok || !payload?.ok) {
                 setMessage({ variant: 'danger', text: errorText(payload, saveError) });
@@ -100,7 +101,7 @@ export function BusinessProfileSettingsForm({ initial }: Props) {
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ description }),
             });
             const payload = await response.json().catch(() => null);

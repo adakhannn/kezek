@@ -18,6 +18,7 @@ import { callSupply, type SupplyDb } from './suppliesService';
 
 import { serverSuppliesRu } from '@/app/_components/i18n/dictionaries/serverSupplies.ru';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, withErrorHandler } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { scheduleSupplyNotifications } from '@/lib/notifications/supplyNotificationOutbox';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
@@ -285,6 +286,8 @@ export async function runSupplySettingsHttp(req: Request): Promise<NextResponse>
     const body = await readBody(req, settingsSchema);
     if (!body) return invalid();
     const manager = await getBizContextForManagers();
+    const mismatch = businessMismatchResponse(req, manager.bizId);
+    if (mismatch) return mismatch;
     const off = await sectionOff(manager.bizId);
     if (off) return off;
     const result = await callSupply(db(), 'update_supply_settings', {

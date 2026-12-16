@@ -85,6 +85,7 @@ export const queueEn: Record<keyof typeof queueRu, string> = {
     'queue.shiftClose.message.few': '{count} people are in the queue. Close the shift and cancel their places?',
     'queue.shiftClose.message.many': '{count} people are in the queue. Close the shift and cancel their places?',
     'queue.settings.title': 'Live queue',
+    'queue.settings.loadError': 'Could not load the queue settings',
     'queue.settings.caption': 'A client without a booking joins a master\'s queue for the nearest free time. Other bookings never move.',
     'queue.settings.mode.off': 'Off',
     'queue.settings.mode.staff': 'Reception and masters only',

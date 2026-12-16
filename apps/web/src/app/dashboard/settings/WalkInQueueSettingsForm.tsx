@@ -3,11 +3,13 @@
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 export type WalkInQueueSettingsValue = {
     mode: 'off' | 'staff' | 'clients';
@@ -35,7 +37,19 @@ function clamp(value: string, [min, max]: readonly [number, number], fallback: n
  * «Живая очередь» in the business settings (docs/WALK_IN_QUEUE.md §6): who can queue clients and the limits,
  * saved through POST /api/dashboard/contact-settings (walkInQueue). Off by default for every business.
  */
-export function WalkInQueueSettingsForm({ initial }: { initial: WalkInQueueSettingsValue }) {
+export function WalkInQueueSettingsForm({ bizId, initial }: { bizId: string; initial: WalkInQueueSettingsValue | null }) {
+    const { t } = useLanguage();
+    if (initial) return <QueueSettingsFields bizId={bizId} initial={initial} />;
+    // The settings could not be read: no fields and no «Сохранить», or a save would write «Выключена» over the real mode.
+    return (
+        <Card variant="elevated" padding="lg" data-testid="walk-in-queue-settings">
+            <h2 className="type-section-title text-[var(--text-primary)]">{t('queue.settings.title', 'Живая очередь')}</h2>
+            <LoadFailedNotice className="mt-3" title={t('queue.settings.loadError')} message={t('queue.settings.loadErrorHint')} />
+        </Card>
+    );
+}
+
+function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkInQueueSettingsValue }) {
     const { t } = useLanguage();
     const [mode, setMode] = useState(initial.mode);
     const [maxWaiting, setMaxWaiting] = useState(String(initial.max_waiting));
@@ -65,7 +79,7 @@ export function WalkInQueueSettingsForm({ initial }: { initial: WalkInQueueSetti
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ walkInQueue }),
             });
             const payload = await response.json().catch(() => ({}));

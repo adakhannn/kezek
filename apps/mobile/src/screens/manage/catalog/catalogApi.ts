@@ -126,8 +126,8 @@ export type BusinessSettings = ContactFields & {
     ranking_opt_out?: boolean;
     /** «Просить клиентов оставить отзыв» (docs/REVIEW_REQUESTS.md); missing on an older server. */
     review_requests_enabled?: boolean;
-    /** «Живая очередь» (docs/WALK_IN_QUEUE.md §6); missing on an older server (the block is hidden then). */
-    walk_in_queue?: WalkInQueueSettingsRead;
+    /** «Живая очередь» (docs/WALK_IN_QUEUE.md §6); missing on an older server (the block is hidden then); null: could not be read. */
+    walk_in_queue?: WalkInQueueSettingsRead | null;
 };
 
 /** The live queue settings as GET /api/dashboard/contact-settings reads them. */

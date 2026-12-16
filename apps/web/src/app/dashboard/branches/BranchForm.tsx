@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import BranchMapPickerYandex from '@/components/admin/branches/BranchMapPickerYandex';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 import type { PublicContactFields } from '@/lib/businessContacts';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Initial = {
     id?: string;
@@ -42,6 +44,7 @@ export default function BranchForm({
 }) {
     const r = useRouter();
     const { t } = useLanguage();
+    const bizId = useDashboardBizId();
     const [form, setForm] = useState<Initial>(initial);
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export default function BranchForm({
                 : `${apiBase}/create`;
             const res = await fetch(url, {
                 method: 'POST',
-                headers: {'content-type': 'application/json'},
+                headers: {'content-type': 'application/json', ...bizHeaders(bizId)},
                 body: JSON.stringify({
                     ...form,
                     lat,
@@ -84,7 +87,7 @@ export default function BranchForm({
             try { payload = JSON.parse(text); } catch { payload = { ok: false, error: text || 'NON_JSON_RESPONSE' }; }
 
             if (!res.ok || !payload.ok) {
-                setErr(payload.error ?? `HTTP_${res.status}`);
+                setErr(payload.message ?? payload.error ?? `HTTP_${res.status}`);
                 return;
             }
             // A new branch: the list shows the next launch step (LaunchNextStepNotice).

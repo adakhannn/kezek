@@ -135,7 +135,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, cover_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет; `cover_url` — обложка салона (8 декабря 2026), `null`, если её нет |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, cover_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } \| null }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `null` — настройки очереди не удалось прочитать: экран пишет об ошибке с «Повторить» и не даёт сохранить (старое приложение скрывает блок); `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет; `cover_url` — обложка салона (8 декабря 2026), `null`, если её нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -389,7 +389,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход DELETE | Без тела |
 | Эффекты | Service client пишет файл в публичный bucket `avatars` по пути `business-logos/{biz_id}/{время}-{8 hex случайных}.{jpg,png,webp}` (запись в storage из клиентов закрыта), сохраняет публичный URL в `businesses.logo_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `logo_url` и удаляет файл. Удаляются только файлы под `business-logos/{biz_id}/` |
 | Успех | `data: { logo_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без фото) |
-| Ошибки | 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px по стороне («Фото слишком большое: не больше 10 000 пикселей по каждой стороне.»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (проверяется до права владельца, ничего не меняется); 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px по стороне («Фото слишком большое: не больше 10 000 пикселей по каждой стороне.»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу (600/мин, общий адрес CGNAT), затем после проверки владельца — на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`, бизнес целиком — 600) |
 
 ### POST, DELETE `/api/dashboard/business-cover`
@@ -406,7 +406,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход DELETE | Без тела |
 | Эффекты | Service client пишет файл в публичный bucket `business-covers` (5 МБ и JPEG/PNG/WebP ограничены и на уровне storage; клиентские сессии не видят список и не пишут, restrictive-политика `business_covers_server_only`) по пути `{biz_id}/{время}-{8 hex}.{jpg,png,webp}` с `Cache-Control: max-age=31536000` (путь каждый раз новый), сохраняет публичный URL в `businesses.cover_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `cover_url` и удаляет файл. Удаляются только файлы под `{biz_id}/` этого bucket |
 | Успех | `data: { cover_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без обложки) |
-| Ошибки | 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (проверяется до права владельца, ничего не меняется); 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу, затем на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`) |
 
 ### POST `/api/bookings/client-identities`
@@ -706,7 +706,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | --- | --- |
 | Body | Строгая visitPackagePlanSchema: name_ru 1–200; optional nullable name_ky/name_en <=200; visit_count целое 1–1000; validity_days целое 1–3650; optional nullable service_id UUID и branch_ids UUID[] (до 100); optional nullable `price` > 0 и ≤ 100 000 000, до тыйына. План с ценой — предоплата: `discount_type`/`discount_value` необязательны и не действуют (без них хранится percent 0). План без цены — клубная карта: скидка обязательна, процент 1–100 или цена за визит больше 0 (с 2026-12-27, [CHECK visit_package_plans_card_discount_check](../../supabase/migrations/20261227090000_visit_package_terms.sql)) |
 | Limiter/успех | normal; `data: { plan }` с id,name_ru,visit_count,validity_days,discount_type,discount_value,price,is_active,created_at |
-| Ошибки/эффекты | 400 validation schema; 400 `details.code`: `PLAN_DISCOUNT_REQUIRED` (карта без скидки), `PLAN_DISCOUNT_INVALID` (процент вне 1–100, цена за визит 0; так же отвечает CHECK базы 23514), `PLAN_SERVICE_INVALID` (услуга не этого бизнеса), `PLAN_BRANCH_INVALID` (филиал не этого бизнеса или выключен); 403 `plan_feature_required` без тарифа; 500 server без текста БД; новая строка всегда is_active=true, biz_id из контекста |
+| Ошибки/эффекты | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (план не создаётся); 400 validation schema; 400 `details.code`: `PLAN_DISCOUNT_REQUIRED` (карта без скидки), `PLAN_DISCOUNT_INVALID` (процент вне 1–100, цена за визит 0; так же отвечает CHECK базы 23514), `PLAN_SERVICE_INVALID` (услуга не этого бизнеса), `PLAN_BRANCH_INVALID` (филиал не этого бизнеса или выключен); 403 `plan_feature_required` без тарифа; 500 server без текста БД; новая строка всегда is_active=true, biz_id из контекста |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts), [HTTP](../../apps/web/src/lib/visitPackagePlansHttpService.ts), [schema](../../apps/web/src/lib/validation/schemas.ts), [service](../../apps/web/src/lib/visitPackagePlansService.ts).
 
@@ -1360,7 +1360,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict `{ staffCanAdd?, notifyOut?, notifyReminders? }` (boolean), хотя бы один ключ; отсутствующий — без изменений |
 | Успех | `data: { settings: SupplySettings }` |
-| Ошибки | 400; 403 `forbidden`; 404; 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 400; 403 `forbidden`; 404; 429 |
 
 ### PATCH `/api/dashboard/supplies/round`
 
@@ -1583,7 +1583,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | Без query |
 | Успех | `S(ReturnReminderDashboardResponse)` — `{ settings: { enabled, defaultDays: number \| null }, stats: { days: 30, sent, booked } }`; `booked` — из получивших напоминание за 30 дней, сколько создали запись в этом бизнесе (не отменённую) в течение 7 дней после него |
-| Ошибки | 503; 401/403; 500 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес; 503; 401/403; 500 |
 
 <!-- api-contract: PUT /api/dashboard/return-reminders -->
 ### PUT `/api/dashboard/return-reminders`

@@ -85,6 +85,7 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.shiftClose.message.few': 'Кезекте {count} киши бар. Сменаны жаап, алардын орундарын жокко чыгарасызбы?',
     'queue.shiftClose.message.many': 'Кезекте {count} киши бар. Сменаны жаап, алардын орундарын жокко чыгарасызбы?',
     'queue.settings.title': 'Тирүү кезек',
+    'queue.settings.loadError': 'Кезектин жөндөөлөрүн жүктөй алган жокпуз',
     'queue.settings.caption': 'Жазылбаган кардар чеберге эң жакын бош убакытка турат. Башка жазылуулар жылбайт.',
     'queue.settings.mode.off': 'Өчүк',
     'queue.settings.mode.staff': 'Администратор жана чеберлер гана',

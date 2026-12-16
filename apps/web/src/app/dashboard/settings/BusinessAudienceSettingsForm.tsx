@@ -9,12 +9,13 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Для кого салон» (businesses.audience, docs/AUDIENCE_SPLIT.md): women, men or everyone. Clients who
  * picked the other side do not see the salon in the catalog; booking itself is never refused.
  */
-export function BusinessAudienceSettingsForm({ initial }: { initial: BusinessAudience }) {
+export function BusinessAudienceSettingsForm({ bizId, initial }: { bizId: string; initial: BusinessAudience }) {
     const { t } = useLanguage();
     const [audience, setAudience] = useState<BusinessAudience>(initial);
     const [saving, setSaving] = useState(false);
@@ -27,7 +28,7 @@ export function BusinessAudienceSettingsForm({ initial }: { initial: BusinessAud
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ audience }),
             });
             const payload = await response.json().catch(() => ({}));

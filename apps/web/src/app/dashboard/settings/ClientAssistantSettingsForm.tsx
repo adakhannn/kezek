@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { BILLING_TIME_ZONE, planDisplayName } from '@/lib/billing/billingFormat';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Чат-запись для клиентов» (businesses.client_assistant_enabled, docs/assistant/ASSISTANT.md §v3): the owner turns the
@@ -38,10 +39,11 @@ type Channel = 'whatsapp' | 'telegram';
 const fill = (text: string, values: Record<string, string | number>) =>
     text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 
-export function ClientAssistantSettingsForm() {
+export function ClientAssistantSettingsForm({ bizId }: { bizId: string }) {
     const { t, locale } = useLanguage();
     const [settings, setSettings] = useState<Settings | null>(null);
-    const [loadFailed, setLoadFailed] = useState(false);
+    // Null: no failure; '': the general text.
+    const [loadFailed, setLoadFailed] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
 
@@ -49,17 +51,18 @@ export function ClientAssistantSettingsForm() {
         let cancelled = false;
         void (async () => {
             try {
-                const response = await fetch('/api/dashboard/client-assistant', { cache: 'no-store' });
-                const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean }) | null;
+                const response = await fetch('/api/dashboard/client-assistant', { cache: 'no-store', headers: bizHeaders(bizId) });
+                const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean; message?: string }) | null;
                 if (cancelled) return;
                 if (response.ok && json?.ok) setSettings(json);
-                else setLoadFailed(true);
+                // 409: another business is open now, and the server's text says so.
+                else setLoadFailed((response.status === 409 && json?.message) || '');
             } catch {
-                if (!cancelled) setLoadFailed(true);
+                if (!cancelled) setLoadFailed('');
             }
         })();
         return () => { cancelled = true; };
-    }, []);
+    }, [bizId]);
 
     async function save(next: boolean, channel: 'site' | Channel = 'site') {
         if (!settings) return;
@@ -71,7 +74,7 @@ export function ClientAssistantSettingsForm() {
         try {
             const response = await fetch('/api/dashboard/client-assistant', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify(channel === 'site' ? { enabled: next } : { [`${channel}_enabled`]: next }),
             });
             const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean; message?: string }) | null;
@@ -90,7 +93,7 @@ export function ClientAssistantSettingsForm() {
         }
     }
 
-    if (!settings && !loadFailed) return null;
+    if (!settings && loadFailed === null) return null;
 
     let resets = '';
     if (settings?.resets_at) {
@@ -111,7 +114,7 @@ export function ClientAssistantSettingsForm() {
         <Card variant="elevated" padding="lg" data-testid="client-assistant-settings">
             <h2 className="type-section-title text-[var(--text-primary)]">{t('clientChat.settings.title')}</h2>
             <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('clientChat.settings.description')}</p>
-            {loadFailed ? <AlertBanner variant="danger" message={t('clientChat.settings.loadError')} compact className="mt-3" /> : null}
+            {loadFailed !== null ? <AlertBanner variant="danger" message={loadFailed || t('clientChat.settings.loadError')} compact className="mt-3" /> : null}
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             {settings ? (
                 <>

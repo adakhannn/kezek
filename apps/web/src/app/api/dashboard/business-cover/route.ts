@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
 import { createErrorResponse, createSuccessResponse, withErrorHandler } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { removeBusinessCover, uploadBusinessCover, type BusinessCoverResult } from '@/lib/businessCoverService';
 import { checkVerifiedPrincipalRateLimit, rateLimitDeniedResponse, RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
@@ -10,14 +11,16 @@ import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /** The owner (or a super admin) of the current business: the same rule as the logo and the description. */
-async function ownerContext() {
+async function ownerContext(req: Request) {
     const { supabase, userId, bizId } = await getBizContextForManagers();
+    // The page may belong to another business than the current one (another tab switched it): nothing is changed then.
+    const mismatch = businessMismatchResponse(req, bizId);
     const admin = getServiceClient();
     const [{ data: isSuper }, owner] = await Promise.all([
         supabase.rpc('is_super_admin'),
         isBusinessOwner({ admin, userId, bizId }),
     ]);
-    return { admin, bizId, userId, allowed: Boolean(isSuper) || owner };
+    return { admin, bizId, userId, mismatch, allowed: Boolean(isSuper) || owner };
 }
 
 function respond(result: BusinessCoverResult) {
@@ -35,7 +38,8 @@ const forbidden = () => createErrorResponse('forbidden', serverBusinessRu['serve
 export async function POST(req: Request) {
     return withRateLimit(req, RateLimitConfigs.authenticatedIngress, () =>
         withErrorHandler('BusinessCover', async () => {
-            const { admin, bizId, userId, allowed } = await ownerContext();
+            const { admin, bizId, userId, mismatch, allowed } = await ownerContext(req);
+            if (mismatch) return mismatch;
             if (!allowed) return forbidden();
             const limit = await checkVerifiedPrincipalRateLimit(req, '/api/dashboard/business-cover', { userId, bizId }, COVER_PRINCIPAL_LIMIT);
             if (!limit.success) return rateLimitDeniedResponse(limit);
@@ -51,7 +55,8 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
     return withRateLimit(req, RateLimitConfigs.authenticatedIngress, () =>
         withErrorHandler('BusinessCover', async () => {
-            const { admin, bizId, userId, allowed } = await ownerContext();
+            const { admin, bizId, userId, mismatch, allowed } = await ownerContext(req);
+            if (mismatch) return mismatch;
             if (!allowed) return forbidden();
             const limit = await checkVerifiedPrincipalRateLimit(req, '/api/dashboard/business-cover', { userId, bizId }, COVER_PRINCIPAL_LIMIT);
             if (!limit.success) return rateLimitDeniedResponse(limit);

@@ -87,6 +87,7 @@ export const queueRu = {
     'queue.shiftClose.message.few': 'В очереди {count} человека. Закрыть смену и отменить их места?',
     'queue.shiftClose.message.many': 'В очереди {count} человек. Закрыть смену и отменить их места?',
     'queue.settings.title': 'Живая очередь',
+    'queue.settings.loadError': 'Не удалось загрузить настройки очереди',
     'queue.settings.caption': 'Клиент без записи встаёт к мастеру на ближайшее свободное время. Чужие записи не двигаются.',
     'queue.settings.mode.off': 'Выключена',
     'queue.settings.mode.staff': 'Только администратор и мастера',

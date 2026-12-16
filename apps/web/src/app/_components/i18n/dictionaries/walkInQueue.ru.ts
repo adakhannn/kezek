@@ -69,6 +69,8 @@ export const walkInQueueRu = {
     'queue.add.failed': 'Не удалось добавить в очередь. Попробуйте ещё раз.',
 
     'queue.settings.title': 'Живая очередь',
+    'queue.settings.loadError': 'Не удалось загрузить настройки очереди',
+    'queue.settings.loadErrorHint': 'Мы ничего не изменили. Повторите попытку.',
     'queue.settings.hint': 'Клиент на месте встаёт в очередь к мастеру без выбора времени: место — это запись в ближайшее свободное окно сегодня, онлайн-записи не сдвигаются.',
     'queue.settings.mode': 'Кто ставит в очередь',
     'queue.settings.mode.off': 'Выключена',

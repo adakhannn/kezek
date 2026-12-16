@@ -2,6 +2,8 @@ import {
     featureSwitchRequest, parseSectionsSettings, type FeatureSwitch, type QueueMode, type SectionsSettings, type SwitchableSection,
 } from '@shared-client/sections';
 
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
+
 /**
  * The site's calls of «Настройки → Разделы» (docs/BUSINESS_SECTIONS.md). The section calls name the business on screen:
  * when another tab has switched to a different one the server refuses (409 business_mismatch) instead of changing that one.
@@ -13,7 +15,7 @@ async function call<T>(bizId: string, path: string, method: string, body: unknow
         const response = await fetch(path, {
             method,
             cache: 'no-store',
-            headers: { 'x-kezek-biz-id': bizId, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+            headers: { ...bizHeaders(bizId), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
         const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: unknown } | null;

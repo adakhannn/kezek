@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Не участвовать в рейтинге лучших мастеров» (businesses.ranking_opt_out, docs/RATINGS_V2.md §3): the
  * owner keeps the whole salon out of the Kezek masters ranking, even for masters who agreed. Saved at once.
  */
-export function RankingOptOutSettingsForm({ initial }: { initial: boolean }) {
+export function RankingOptOutSettingsForm({ bizId, initial }: { bizId: string; initial: boolean }) {
     const { t } = useLanguage();
     const [optOut, setOptOut] = useState(initial);
     const [saving, setSaving] = useState(false);
@@ -24,7 +25,7 @@ export function RankingOptOutSettingsForm({ initial }: { initial: boolean }) {
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ rankingOptOut: next }),
             });
             const payload = await response.json().catch(() => ({}));

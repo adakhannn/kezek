@@ -18,6 +18,7 @@ import type {
     SupplyUrgency,
 } from '@shared-client/supplies';
 
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import { staffSelectionHeaders } from '@/lib/staffSelection';
 import { jsonInit, suppliesFetch, type SuppliesApiResult } from '@/lib/supplies/suppliesView';
 
@@ -97,8 +98,8 @@ export function finishSupplyRound(body: SupplyFinishBody) {
     return write<SupplyFinishResult>(MANAGER_SUPPLIES, 'POST', '/round/finish', body);
 }
 
-export function updateSupplySettings(body: SupplySettingsBody) {
-    return write<{ settings: SupplySettings }>(MANAGER_SUPPLIES, 'PUT', '/settings', body);
+export function updateSupplySettings(body: SupplySettingsBody, bizId: string | null) {
+    return suppliesFetch<{ settings: SupplySettings }>(`${base(MANAGER_SUPPLIES)}/settings`, jsonInit('PUT', body, bizHeaders(bizId)));
 }
 
 /** One page (20) of finished purchases of a branch; `before` = finishedAt of the oldest round shown. */

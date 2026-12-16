@@ -67,6 +67,8 @@ export const walkInQueueKy = {
     'queue.add.failed': 'Кезекке кошо алган жокпуз. Кайра аракет кылыңыз.',
 
     'queue.settings.title': 'Тирүү кезек',
+    'queue.settings.loadError': 'Кезектин жөндөөлөрүн жүктөй алган жокпуз',
+    'queue.settings.loadErrorHint': 'Эч нерсе өзгөргөн жок. Кайра аракет кылыңыз.',
     'queue.settings.hint': 'Келип турган кардар убакыт тандабай чеберге кезекке турат: орун — бүгүнкү эң жакын бош терезедеги жазылуу, онлайн-жазылуулар жылдырылбайт.',
     'queue.settings.mode': 'Кезекке ким коёт',
     'queue.settings.mode.off': 'Өчүк',

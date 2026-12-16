@@ -7,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /** Radii the owner picks from; the database accepts 50..5000 metres. */
 export const SHIFT_OPEN_RADII = [100, 200, 300, 500, 1000] as const;
@@ -15,7 +16,7 @@ export const SHIFT_OPEN_RADII = [100, 200, 300, 500, 1000] as const;
  * Masters open the day's shift only near their branch (businesses.shift_open_radius_m, 20261208090000):
  * the radius in metres, or off. Branches without coordinates on the map are not checked.
  */
-export function ShiftLocationSettingsForm({ initial }: { initial: number | null }) {
+export function ShiftLocationSettingsForm({ bizId, initial }: { bizId: string; initial: number | null }) {
     const { t } = useLanguage();
     const [radius, setRadius] = useState<string>(initial === null ? 'off' : String(initial));
     const [saving, setSaving] = useState(false);
@@ -30,7 +31,7 @@ export function ShiftLocationSettingsForm({ initial }: { initial: number | null 
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ shift_open_radius_m: radius === 'off' ? null : Number(radius) }),
             });
             const payload = await response.json();

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import {
   createBranch,
@@ -13,6 +14,8 @@ import { getServiceClient } from '@/lib/supabaseService';
 
 export async function runBranchCreateHttp(req: Request): Promise<NextResponse> {
   const { supabase, userId, bizId } = await getBizContextForManagers();
+  const mismatch = businessMismatchResponse(req, bizId);
+  if (mismatch) return mismatch;
 
   const superCheck = await checkCurrentUserIsSuperAdmin(supabase, userId);
   const { data: ownedBusiness, error: ownedError } = await supabase

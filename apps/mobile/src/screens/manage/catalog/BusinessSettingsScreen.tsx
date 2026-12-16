@@ -22,6 +22,7 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
+import { LoadError } from '../opsKit/ui';
 import { ClientAssistantSettingsSection } from './ClientAssistantSettingsSection';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
 import { BusinessProfileForm } from './BusinessProfileForm';
@@ -79,6 +80,12 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
                     {/* An older server does not read the queue settings: no block rather than a wrong «Выключена». */}
                     {query.data!.walk_in_queue ? <WalkInQueueSettingsForm bizId={bizId} initial={query.data!.walk_in_queue} /> : null}
+                    {/* Not read: no fields, so nothing can be saved over the real settings. */}
+                    {query.data!.walk_in_queue === null ? (
+                        <Section title={t('queue.settings.title')} testID="settings-walk-in-queue-failed">
+                            <LoadError title={t('queue.settings.loadError')} onRetry={() => void query.refetch()} compact />
+                        </Section>
+                    ) : null}
                     {typeof query.data!.review_requests_enabled === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}

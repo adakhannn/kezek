@@ -2,6 +2,7 @@ import { toBusinessAudience, type BusinessAudience } from '@shared-client/audien
 import type { SpecialtySlug } from '@shared-client/rankings';
 
 import type { ManagerBusinessContext } from '@/lib/bizContextResolver';
+import { logError } from '@/lib/log';
 import { returnRemindersEnabled } from '@/lib/returnReminders/returnRemindersConfig';
 import { serviceReturnReminderField } from '@/lib/returnReminders/returnRemindersMappers';
 import { specialtySlugOf } from '@/lib/specialtyParam';
@@ -366,26 +367,20 @@ export type WalkInQueueSettings = {
     join_radius_m: number | null; requires_shift: boolean;
 };
 
-const WALK_IN_QUEUE_DEFAULTS: WalkInQueueSettings = {
-    mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,
-};
-
 /**
- * Read apart from the rest of the settings: the walk_in_* columns arrive with migration 20261213090000, and a
- * database without them must keep the settings page working (the queue then reads as off).
+ * Read apart from the rest of the settings, so a failure here does not take the whole page down. Null when it could not
+ * be read: every screen then says so instead of showing «off» for a queue that may be on.
  */
-export async function loadWalkInQueueSettings(admin: DbClient, bizId: string): Promise<WalkInQueueSettings> {
-    return await readWalkInQueueSettings(admin, bizId) ?? WALK_IN_QUEUE_DEFAULTS;
-}
-
-/** The same, null when it could not be read: for a screen that must not show «off» for a queue that may be on. */
 export async function readWalkInQueueSettings(admin: DbClient, bizId: string): Promise<WalkInQueueSettings | null> {
     const { data, error } = await admin
         .from('businesses')
         .select('walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift')
         .eq('id', bizId)
         .maybeSingle();
-    if (error || !data) return null;
+    if (error || !data) {
+        if (error) logError('WalkInQueueSettings', 'Failed to read the queue settings', { bizId, error });
+        return null;
+    }
     return {
         mode: data.walk_in_queue_mode === 'staff' || data.walk_in_queue_mode === 'clients' ? data.walk_in_queue_mode : 'off',
         max_waiting: data.walk_in_max_waiting ?? 5,
@@ -400,7 +395,7 @@ export async function readWalkInQueueSettings(admin: DbClient, bizId: string): P
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; cover_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; cover_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings | null }>> {
     const { data, error } = await params.admin
         .from('businesses')
         .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
@@ -426,8 +421,8 @@ export async function loadBusinessSettings(params: {
             ranking_opt_out: data.ranking_opt_out === true,
             // Review requests after a visit (docs/REVIEW_REQUESTS.md); on unless the owner turned them off.
             review_requests_enabled: data.review_requests_enabled !== false,
-            // The live queue (docs/WALK_IN_QUEUE.md §6).
-            walk_in_queue: await loadWalkInQueueSettings(params.admin, params.bizId),
+            // The live queue (docs/WALK_IN_QUEUE.md §6); null: could not be read.
+            walk_in_queue: await readWalkInQueueSettings(params.admin, params.bizId),
         },
     };
 }

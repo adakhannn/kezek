@@ -49,7 +49,7 @@ afterAll(() => { global.fetch = originalFetch; });
 
 test.each(cases)('form labels use %s while contact values remain unchanged and no request is sent', (locale, _title, heading, phone, save) => {
     setLocale(locale);
-    render(<BusinessContactSettingsForm initial={initial} />);
+    render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     expect(screen.getByLabelText(phone)).toHaveProperty('value', '500 574 029');
     expect(screen.getByRole('button', { name: save })).toBeTruthy();
@@ -71,10 +71,10 @@ test.each(cases)('server page uses %s without translating authored business name
 });
 
 test('locale rerender preserves unsaved draft locally without submitting', () => {
-    const view = render(<BusinessContactSettingsForm initial={initial} />);
+    const view = render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.change(screen.getByLabelText('Публичный телефон'), { target: { value: '+996555000001' } });
     setLocale('en');
-    view.rerender(<BusinessContactSettingsForm initial={initial} />);
+    view.rerender(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     expect(screen.getByLabelText('Public phone')).toHaveProperty('value', '555 000 001');
     expect(global.fetch).not.toHaveBeenCalled();
 });
@@ -107,18 +107,18 @@ test.each([
 ])('mock submit preserves existing server error precedence', async (payload, expected) => {
     setLocale('en');
     jest.mocked(global.fetch).mockResolvedValue({ ok: false, json: async () => payload } as Response);
-    const view = render(<BusinessContactSettingsForm initial={initial} />);
+    const view = render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.submit(view.container.querySelector('form')!);
     await waitFor(() => expect(screen.getByText(expected)).toBeTruthy());
     expect(global.fetch).toHaveBeenCalledWith('/api/dashboard/contact-settings', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(initial),
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-kezek-biz-id': 'biz-1' }, body: JSON.stringify(initial),
     });
 });
 
 test('network failure uses localized fallback in mock only', async () => {
     setLocale('en');
     jest.mocked(global.fetch).mockRejectedValue(new Error('offline'));
-    const view = render(<BusinessContactSettingsForm initial={initial} />);
+    const view = render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.submit(view.container.querySelector('form')!);
     await waitFor(() => expect(screen.getByText('Could not reach the server')).toBeTruthy());
 });

@@ -238,6 +238,8 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/branches/create/route.ts) → [HTTP](../../apps/web/src/lib/branchCreateHttpService.ts) → [service и тип BranchCreateBody](../../apps/web/src/lib/branchCreateService.ts), [контактный validator](../../apps/web/src/lib/businessContacts.ts).
 
+Необязательный заголовок `X-Kezek-Biz-Id` с другим бизнесом, чем текущий, — `409 / business_mismatch` до проверки доступа, филиал не создаётся.
+
 Доступ: management context, затем отдельная проверка `businesses.owner_id` или `is_super_admin`; одной роли manager/admin недостаточно. Нет ни одной из ролей — `403 / forbidden`; если доступ не подтверждён и одна из проверок упала (ошибка RPC/БД), — `503 / service_unavailable` (не «нет доступа»). Limiter `critical`. JSON parse failure заменяется `{}`; полноценной Zod-схемы тела нет.
 
 | Поле | Текущая обработка |

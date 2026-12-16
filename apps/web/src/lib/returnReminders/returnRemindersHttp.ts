@@ -112,9 +112,11 @@ function readBusinessRow(bizId: string) {
 }
 
 /** GET /api/dashboard/return-reminders → { settings, stats } */
-export async function runDashboardReturnRemindersHttp(_req: Request, readRow: BusinessRowReader = readBusinessRow): Promise<NextResponse> {
+export async function runDashboardReturnRemindersHttp(req: Request, readRow: BusinessRowReader = readBusinessRow): Promise<NextResponse> {
     if (!returnRemindersEnabled()) return unavailable();
     const { bizId } = await getBizContextForManagers();
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
     const [row, stats] = await Promise.all([
         readRow(bizId),
         callReturnReminder(db(), 'return_reminder_stats', { p_biz: bizId, p_days: RETURN_REMINDER_STATS_DAYS }, 'DashboardReturnReminders', mapReturnReminderStats),

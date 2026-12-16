@@ -134,6 +134,20 @@ describe('BusinessSettingsScreen (/dashboard/settings)', () => {
         expect(await screen.findByText('Нет доступа')).toBeTruthy();
     });
 
+    test('queue settings that could not be read: an error with a retry, nothing to save, then the form', async () => {
+        const settings = { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
+        const queue = { mode: 'staff', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true };
+        let walkIn: unknown = null;
+        api.mockImplementation(async () => ({ ok: true, data: { ...settings, walk_in_queue: walkIn } }));
+        renderWith(<BusinessSettingsScreen {...props(params)} />);
+        expect(await screen.findByText('Не удалось загрузить настройки очереди')).toBeTruthy();
+        expect(screen.queryByTestId('queue-settings-save')).toBeNull();
+        walkIn = queue;
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByTestId('settings-walk-in-queue')).toBeTruthy();
+        expect(screen.queryByText('Не удалось загрузить настройки очереди')).toBeNull();
+    });
+
     test('the owner saves the contacts; the time zone save stays off until it changes', async () => {
         const settings = { contact_phone: '+996555000111', contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
         api.mockImplementation(async (_endpoint: string, init?: RequestInit) => (init?.method === 'POST'

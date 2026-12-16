@@ -15,6 +15,7 @@ import {
     SupplySection,
 } from '@/app/_components/supplies/SupplyParts';
 import { useSuppliesBoard } from '@/app/_components/supplies/useSuppliesBoard';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -45,6 +46,7 @@ const TEXTAREA = 'w-full min-h-[88px] rounded-[var(--radius-md)] border border-[
 export default function ManageSuppliesClient({ initialBranchId = null }: { initialBranchId?: string | null }) {
     const board = useSuppliesBoard(MANAGER_SUPPLIES, initialBranchId);
     const { t, lang, data, loadState, items, inactive, busy } = board;
+    const bizId = useDashboardBizId();
     const [roundOpen, setRoundOpen] = useState(false);
     const [finishOpen, setFinishOpen] = useState(false);
     const [stopOpen, setStopOpen] = useState(false);
@@ -83,7 +85,7 @@ export default function ManageSuppliesClient({ initialBranchId = null }: { initi
         outCount ? fill(t('manageSupplies.outCount'), { count: outCount }) : null,
     ].filter(Boolean).join(' · ');
 
-    const changeSettings = (patch: Partial<SupplySettings>) => void board.run(() => updateSupplySettings(patch), t('manageSupplies.saved'));
+    const changeSettings = (patch: Partial<SupplySettings>) => void board.run(() => updateSupplySettings(patch, bizId), t('manageSupplies.saved'));
 
     return (
         <div className="flex flex-col gap-6">

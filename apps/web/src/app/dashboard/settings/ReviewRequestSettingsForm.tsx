@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Просить клиентов оставить отзыв» (businesses.review_requests_enabled, docs/REVIEW_REQUESTS.md): after a
  * visit marked done the client gets a link to rate it. On by default; saved at once.
  */
-export function ReviewRequestSettingsForm({ initial }: { initial: boolean }) {
+export function ReviewRequestSettingsForm({ bizId, initial }: { bizId: string; initial: boolean }) {
     const { t } = useLanguage();
     const [enabled, setEnabled] = useState(initial);
     const [saving, setSaving] = useState(false);
@@ -24,7 +25,7 @@ export function ReviewRequestSettingsForm({ initial }: { initial: boolean }) {
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ reviewRequests: next }),
             });
             const payload = await response.json().catch(() => ({}));
