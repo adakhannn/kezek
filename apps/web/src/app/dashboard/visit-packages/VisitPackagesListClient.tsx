@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
+import { useDashboardBizId, useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
+import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
@@ -34,6 +35,7 @@ export default function VisitPackagesListClient() {
     const { t, locale } = useLanguage();
     const toast = useToast();
     const bizId = useDashboardBizId();
+    const financeIsOff = useDashboardSections()?.finance === 'off';
     const [plans, setPlans] = useState<VisitPackagePlan[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -163,6 +165,8 @@ export default function VisitPackagesListClient() {
                 </div>
             </div>
 
+            {financeIsOff && plans.some((plan) => plan.is_active && plan.price != null)
+                ? <div data-testid="plans-finance-off"><AlertBanner variant="info" message={t('sections.financeSale')} compact /></div> : null}
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-800 dark:bg-gray-900 sm:rounded-2xl sm:p-4">
                 {loading && (
                     <div className="py-8 text-center text-gray-500 dark:text-gray-400">

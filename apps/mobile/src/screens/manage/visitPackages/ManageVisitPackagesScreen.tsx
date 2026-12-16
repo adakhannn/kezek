@@ -191,6 +191,8 @@ export default function ManageVisitPackagesScreen() {
                 ) : (
                     <>
                         {createButton}
+                        {sections.isOff('finance') && planList.some((plan) => plan.is_active && plan.price != null)
+                            ? <FeedbackBanner variant="info" message={t('sections.financeSale')} compact /> : null}
                         <Section gap={space.md}>
                             {planList.map((plan) => (
                                 <View key={plan.id} style={[styles.item, !plan.is_active ? styles.inactive : null]} testID={`visit-plan-${plan.id}`}>

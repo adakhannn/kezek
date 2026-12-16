@@ -552,6 +552,8 @@ async function main() {
         sql(liveFunctionSql('public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)'));
         // Likewise the event types and the single claim of later migrations (20261231200000): the suites after this one use them.
         sql(liveFunctionSql('public.claim_booking_notification(uuid,integer)'));
+        // And the shift rule that «Финансы» off leaves out (20261231250000).
+        sql(liveFunctionSql('private.walk_in_evaluate(uuid,uuid,uuid,jsonb,text,date)'));
         sql(`alter table public.booking_notification_outbox drop constraint booking_notification_outbox_event_type_check;
             alter table public.booking_notification_outbox add constraint booking_notification_outbox_event_type_check ${outboxTypes};`);
         assert.equal(state(), stateBefore);

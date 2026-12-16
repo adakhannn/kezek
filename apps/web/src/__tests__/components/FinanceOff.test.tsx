@@ -8,6 +8,7 @@ import { FinanceOffNote, useFinanceOff } from '@/app/_components/sections/Financ
 import { SellVisitPackageModal } from '@/app/dashboard/bookings/components/SellVisitPackageModal';
 import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
 import { PackageUsesTab } from '@/app/dashboard/visit-packages/PackageUsesTab';
+import VisitPackagesListClient from '@/app/dashboard/visit-packages/VisitPackagesListClient';
 import StaffBookingsView from '@/app/staff/bookings/StaffBookingsView';
 import { StaffSelectionProvider } from '@/app/staff/staffSelectionContext';
 
@@ -74,6 +75,25 @@ describe('the sale of a package', () => {
         open('on');
         expect(await screen.findByRole('option', { name: /^Предоплата/ })).toBeTruthy();
         expect(screen.queryByText(/Раздел «Финансы» выключен/)).toBeNull();
+    });
+});
+
+describe('the types of packages', () => {
+    const plan = { id: 'p-1', biz_id: 'biz-1', name_ru: 'Пять визитов', name_ky: null, name_en: null, visit_count: 5, validity_days: 90, discount_type: 'percent', discount_value: 100, service_id: null, branch_ids: null, is_active: true, created_at: '', updated_at: '' };
+    const show = async (price: number | null, sections: SectionStates) => {
+        fetchMock.mockResolvedValue(answer({ ok: true, data: { plans: [{ ...plan, price }] } }));
+        const view = render(<DashboardBizProvider bizId="biz-1" sections={sections}><VisitPackagesListClient /></DashboardBizProvider>);
+        await screen.findAllByText('Пять визитов');
+        const note = screen.queryByTestId('plans-finance-off')?.textContent ?? null;
+        view.unmount();
+        return note;
+    };
+    it('a priced one can be made but not sold while finance is off: said here, before a sale', async () => {
+        expect(await show(2000, { finance: 'off' } as SectionStates)).toContain('пакеты с предоплатой сейчас не продаются');
+    });
+    it('nothing to say for a discount card, or with finance on', async () => {
+        expect(await show(null, { finance: 'off' } as SectionStates)).toBeNull();
+        expect(await show(2000, {} as SectionStates)).toBeNull();
     });
 });
 

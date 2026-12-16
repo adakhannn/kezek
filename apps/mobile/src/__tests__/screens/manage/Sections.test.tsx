@@ -243,6 +243,15 @@ describe('visit packages switched off while clients still have visits', () => {
         expect(await screen.findByTestId('manage-visitPackages', {}, { timeout: 5000 })).toBeTruthy();
     });
 
+    it('finance off: the types say that a priced one is not sold now', async () => {
+        mockApi({
+            ...routes, '/api/me/business-sections': member(['finance']),
+            '/api/dashboard/visit-package-plans': { ok: true, data: { plans: [{ id: 'p-1', name_ru: 'Пять визитов', name_ky: null, name_en: null, visit_count: 5, validity_days: 90, discount_type: 'percent', discount_value: 100, price: 2000, service_id: null, branch_ids: null, is_active: true }] } },
+        });
+        show(<Packages />);
+        expect(await screen.findByText(/пакеты с предоплатой сейчас не продаются/, {}, { timeout: 5000 })).toBeTruthy();
+    });
+
     it('the screen serves the sold ones: no plans and no «create», the refund stays', async () => {
         mockApi(routes);
         show(<Packages />);
