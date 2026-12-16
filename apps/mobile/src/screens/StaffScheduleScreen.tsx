@@ -142,7 +142,7 @@ export default function StaffScheduleScreen() {
                     />
                 </ListGroup>
             ) : null}
-            {/* No day has hours: two weeks of identical «Не настроено» rows say nothing the empty state does not. */}
+            {/* No day has hours: two weeks of identical «График не задан» rows say nothing the empty state does not. */}
             {allUnconfigured ? (
                 <EmptyState
                     icon="calendar-outline"

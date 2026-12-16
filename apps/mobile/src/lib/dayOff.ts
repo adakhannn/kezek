@@ -84,7 +84,7 @@ export function dayOffInstant(iso: string, timeZone: string | null | undefined, 
 }
 
 /**
- * Who takes a day, as a colleague sees it (SPEC §4.6): «Выбрал: Бека (филиал 2)», «Отсутствует: Айбек»
+ * Who takes a day, as a colleague sees it (SPEC §4.6): «Выбрал: Бека (филиал 2)», «Не работает: Айбек»
  * (never the reason), «Выходной по графику: Азамат». The branch is named only when the group has several.
  */
 export function occupantText(occupant: DayOffOccupant, t: Translate, showBranch: boolean): string {

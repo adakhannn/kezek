@@ -17,7 +17,10 @@ describe('schedule weekday locale', () => {
         global.fetch = jest.fn().mockImplementation((url: string) => Promise.resolve({
             ok: true, json: async () => ({ ok: true, data: url.includes('/time-off')
                 ? { items: [], today: '2026-10-14' }
-                : { revision: 1, timezone: 'Asia/Bishkek', today: '2026-10-14', days: [] } }),
+                // Like the server: a master without a schedule still gets all seven days, with no hours.
+                : url.includes('draftKind')
+                    ? { revision: 1, source: 'unconfigured', branchId: 'branch', days: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, { intervals: [], breaks: [] }])) }
+                    : { revision: 1, timezone: 'Asia/Bishkek', today: '2026-10-14', days: [] } }),
         }));
     });
     afterEach(() => { global.fetch = originalFetch; jest.restoreAllMocks(); });

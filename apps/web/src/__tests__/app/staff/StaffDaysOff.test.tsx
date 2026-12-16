@@ -85,8 +85,8 @@ test('shows every state of next week with names, branches and no absence reason'
     expect(within(row('2026-12-16')).getByText('Попросите руководителя перенести записи, затем выберите день.')).toBeTruthy();
     expect(within(row('2026-12-17')).getByText('Перегрузка группы — решает руководитель')).toBeTruthy();
     expect(within(row('2026-12-17')).getByText('Выходной по графику: Азамат')).toBeTruthy();
-    expect(within(row('2026-12-19')).getByText('Отсутствует: Айгерим')).toBeTruthy();
-    expect(within(row('2026-12-20')).getByText('Нерабочий день')).toBeTruthy();
+    expect(within(row('2026-12-19')).getByText('Не работает: Айгерим')).toBeTruthy();
+    expect(within(row('2026-12-20')).getByText('Выходной')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Взять выходной' })).toHaveLength(2);
 });
 
@@ -95,7 +95,7 @@ test('this week is read-only and says it is closed', async () => {
     render(<StaffDaysOff />);
     fireEvent.click(await screen.findByRole('radio', { name: 'Эта неделя' }));
     expect(screen.getByText('Неделя закрыта. Изменения — через руководителя')).toBeTruthy();
-    expect(within(row('2026-12-10')).getByText('Отсутствует: Айгерим')).toBeTruthy();
+    expect(within(row('2026-12-10')).getByText('Не работает: Айгерим')).toBeTruthy();
     expect(within(row('2026-12-09')).getByText('Неделя закрыта')).toBeTruthy();
     expect(within(row('2026-12-07')).getByText('Прошло')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Взять выходной' })).toBeNull();

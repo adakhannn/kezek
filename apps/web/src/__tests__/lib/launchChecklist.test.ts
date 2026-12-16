@@ -5,7 +5,7 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 import { createTableMock, type RecordedQuery } from '../api/testHelpers';
 
-import { buildLaunchChecklist, loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
+import { buildLaunchChecklist, loadLaunchChecklist, staffWithWorkingWeek, type LaunchChecklist } from '@/lib/launchChecklist';
 
 type Input = Parameters<typeof buildLaunchChecklist>[0];
 
@@ -120,6 +120,30 @@ describe('buildLaunchChecklist', () => {
     });
 });
 
+const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
+const week = (staff: string, from: string, revision: number, works = true) => ({
+    staff_id: staff, effective_from: from, revision, days: { 1: works ? hours : { intervals: [], breaks: [] }, 7: { intervals: [], breaks: [] } },
+});
+
+describe('staffWithWorkingWeek', () => {
+    const today = '2026-11-29';
+    const ids = (rows: ReturnType<typeof week>[]) => [...staffWithWorkingWeek(rows, today)].sort();
+
+    test('a week without a single hour is not a schedule', () => {
+        expect(ids([week('st1', '2026-11-01', 1, false)])).toEqual([]);
+        // The empty week replaced a working one: the working one is no longer in force.
+        expect(ids([week('st1', '2026-11-01', 1), week('st1', '2026-11-20', 2, false)])).toEqual([]);
+        expect(ids([week('st1', '2026-11-01', 2, false), week('st1', '2026-11-01', 1)])).toEqual([]);
+    });
+
+    test('the week in force or a planned one counts', () => {
+        expect(ids([week('st1', '2026-11-20', 2), week('st1', '2026-11-01', 1, false)])).toEqual(['st1']);
+        expect(ids([week('st1', '2026-11-01', 1, false), week('st1', '2027-02-01', 2)])).toEqual(['st1']);
+        // The planned week was emptied later for the same date.
+        expect(ids([week('st1', '2027-02-01', 2), week('st1', '2027-02-01', 3, false)])).toEqual([]);
+    });
+});
+
 describe('loadLaunchChecklist', () => {
     const OLD_FLAG = process.env.SCHEDULE_V2_ENABLED;
     afterEach(() => {
@@ -136,7 +160,7 @@ describe('loadLaunchChecklist', () => {
             staff: { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] },
             branch_working_hours: { data: [{ branch_id: 'b1' }] },
             service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
-            staff_schedule_versions: { data: [{ staff_id: 'st1' }] },
+            staff_schedule_versions: { data: [week('st1', '2026-11-01', 1)] },
             staff_schedule_rules: {
                 data: [
                     { staff_id: 'st1', kind: 'date', date_on: '2026-11-28', date_to: null },

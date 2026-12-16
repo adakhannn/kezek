@@ -39,7 +39,7 @@ export const dashboardDaysOffRu = {
     'manageDaysOff.free': 'Никто не отдыхает',
     'manageDaysOff.kind.picked': 'Выбрал(а) сам(а)',
     'manageDaysOff.kind.assigned': 'Поставил руководитель',
-    'manageDaysOff.kind.absence': 'Отсутствует',
+    'manageDaysOff.kind.absence': 'Не работает',
     'manageDaysOff.kind.fixed': 'По графику',
     'manageDaysOff.mode': 'Режим',
     'manageDaysOff.mode.fixed': 'Постоянные выходные',

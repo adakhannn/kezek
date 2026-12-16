@@ -74,8 +74,8 @@ describe('StaffScheduleScreen (S3)', () => {
         expect(within(monday).getByText('Филиал: Центр')).toBeTruthy();
         expect(within(screen.getByTestId(`schedule-day-${week[1]}`)).getByText('Временный филиал: Юг')).toBeTruthy();
         expect(within(screen.getByTestId(`schedule-day-${week[2]}`)).getByText('Выходной')).toBeTruthy();
-        expect(within(screen.getByTestId(`schedule-day-${week[3]}`)).getByText('Отсутствие')).toBeTruthy();
-        expect(within(screen.getByTestId(`schedule-day-${week[4]}`)).getByText('Не настроено')).toBeTruthy();
+        expect(within(screen.getByTestId(`schedule-day-${week[3]}`)).getByText('Не работает')).toBeTruthy();
+        expect(within(screen.getByTestId(`schedule-day-${week[4]}`)).getByText('График не задан')).toBeTruthy();
         expect(screen.getByText('Текущая неделя')).toBeTruthy();
         expect(screen.getByText('Следующая неделя')).toBeTruthy();
         expect(api).toHaveBeenCalledWith(`/api/staff/me/schedule?from=${week[0]}&to=${lastDay}`, { headers: { 'x-kezek-staff-id': 'staff-1' } });
@@ -107,8 +107,8 @@ describe('StaffScheduleScreen (S3)', () => {
 
         renderScreen();
 
-        expect(await within(await screen.findByTestId(`schedule-day-${week[2]}`)).findByText('Отсутствие')).toBeTruthy();
-        expect(within(screen.getByTestId(`schedule-day-${week[3]}`)).getByText('Отсутствие')).toBeTruthy();
+        expect(await within(await screen.findByTestId(`schedule-day-${week[2]}`)).findByText('Не работает')).toBeTruthy();
+        expect(within(screen.getByTestId(`schedule-day-${week[3]}`)).getByText('Не работает')).toBeTruthy();
         expect(within(screen.getByTestId(`schedule-day-${week[0]}`)).getByText('08:00–12:00')).toBeTruthy();
     });
 
@@ -128,6 +128,9 @@ describe('dayFromEffective', () => {
         const base = { date: '2026-11-23', breaks: [], branch_id: null };
         expect(dayFromEffective({ ...base, intervals: [{ start: '09:00', end: '10:00' }], source: 'legacy' }).kind).toBe('working');
         expect(dayFromEffective({ ...base, intervals: [], source: 'day' }).kind).toBe('off');
+        // B-011: a day off the master picked is a day off, not an absence; an older server says neither.
+        expect(dayFromEffective({ ...base, intervals: [], source: 'absence', time_off_kind: 'day_off' }).kind).toBe('off');
+        expect(dayFromEffective({ ...base, intervals: [], source: 'absence', time_off_kind: 'absence' }).kind).toBe('absence');
         expect(dayFromEffective({ ...base, intervals: [], source: 'absence' }).kind).toBe('absence');
         expect(dayFromEffective({ ...base, intervals: [], source: 'unconfigured' }).kind).toBe('unconfigured');
     });

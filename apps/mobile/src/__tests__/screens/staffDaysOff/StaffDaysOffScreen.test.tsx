@@ -95,7 +95,7 @@ describe('cell states', () => {
         expect(taken('picked')).toEqual(['Выбрал: Айбек (Юг)']);
         expect(taken('picked', week(W1, ['free']))).toEqual(['Выбрал: Айбек']);
         expect(taken('assigned')).toEqual(['Выходной: Айбек (Юг)']);
-        expect(taken('absence')).toEqual(['Отсутствует: Айбек']);
+        expect(taken('absence')).toEqual(['Не работает: Айбек']);
         expect(taken('fixed')).toEqual(['Выходной по графику: Айбек']);
         // An over-full group (2+ occupants) is the manager's: both names follow the note.
         const over = cellView(cell(dayOf(W1, 0), 'over_rule', { occupants: [occupant({ name: 'А' }), occupant({ staffId: 's3', name: 'Б', kind: 'fixed' })] }), week(W1, ['free']), 'staff-1', t);
@@ -129,7 +129,7 @@ describe('StaffDaysOffScreen', () => {
         expect(screen.getByText('Выбрать и изменить можно до конца воскресенья')).toBeTruthy();
         expect(screen.getByText('Следующая неделя')).toBeTruthy();
         expect(screen.getByText('Эта неделя')).toBeTruthy();
-        expect(within(screen.getByTestId(`days-off-day-${dayOf(W1, 1)}`)).getByText('Отсутствует: Айбек')).toBeTruthy();
+        expect(within(screen.getByTestId(`days-off-day-${dayOf(W1, 1)}`)).getByText('Не работает: Айбек')).toBeTruthy();
         expect(within(screen.getByTestId(`days-off-day-${dayOf(W1, 2)}`)).getByText('Мой выходной')).toBeTruthy();
         expect(screen.getByText(/Чтобы поменять день, отмените этот/)).toBeTruthy();
         expect(within(screen.getByTestId(`days-off-day-${dayOf(W1, 3)}`)).getByText('Есть записи\nНа этот день 2 записи')).toBeTruthy();
@@ -327,7 +327,7 @@ describe('StaffDaysOffScreen', () => {
             expect(within(await row(dayOf(W1, 0))).getByText('Бош')).toBeTruthy();
             expect(screen.getByText('Дш, 21-декабрь')).toBeTruthy();
             expect(screen.getByText('1 күндөн 1 тандалды')).toBeTruthy();
-            expect(screen.getByText('Жок: Айбек')).toBeTruthy();
+            expect(screen.getByText('Иштебейт: Айбек')).toBeTruthy();
             expect(screen.getByText('Менин дем алышым')).toBeTruthy();
             expect(screen.getByText('Кийинки жума')).toBeTruthy();
         });

@@ -32,7 +32,7 @@ export const manageDaysOffKy: Record<keyof typeof manageDaysOffRu, string> = {
     'manageDaysOff.free': 'Эч ким дем албайт',
     'manageDaysOff.kind.picked': 'Өзү тандаган',
     'manageDaysOff.kind.assigned': 'Жетекчи койгон',
-    'manageDaysOff.kind.absence': 'Жок',
+    'manageDaysOff.kind.absence': 'Иштебейт',
     'manageDaysOff.kind.fixed': 'График боюнча',
     'manageDaysOff.whoIsOff': 'Ким дем алат',
     'manageDaysOff.assignTo': 'Кимге дем алыш коюу керек',

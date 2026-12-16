@@ -38,7 +38,7 @@ export const dashboardDaysOffKy = {
     'manageDaysOff.free': 'Эч ким дем албайт',
     'manageDaysOff.kind.picked': 'Өзү тандаган',
     'manageDaysOff.kind.assigned': 'Жетекчи койгон',
-    'manageDaysOff.kind.absence': 'Жок',
+    'manageDaysOff.kind.absence': 'Иштебейт',
     'manageDaysOff.kind.fixed': 'График боюнча',
     'manageDaysOff.mode': 'Режим',
     'manageDaysOff.mode.fixed': 'Туруктуу дем алыштар',

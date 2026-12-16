@@ -1,7 +1,11 @@
 import { createTranslate } from '../../../i18n/translate';
 import { isReadableServerMessage, staffErrorMessage } from '../../../screens/manageStaff/errors';
 import {
+    draftDays,
     emptyWeek,
+    hasWorkingDays,
+    lostWorkDays,
+    sameDays,
     validPublishSchedule,
     validScheduleDay,
     validTimeOff,
@@ -177,6 +181,24 @@ describe('explicit schedule and absences (SCHEDULE_V2_ENABLED)', () => {
         expect(validPublishSchedule({ kind: 'day', from: '2030-01-07', branchId, expectedRevision: 3, days })).toBe(false);
         expect(validScheduleDay({ intervals: [{ start: '09:00', end: '12:00' }], breaks: [{ start: '12:30', end: '13:00' }] })).toBe(false);
         expect(validScheduleDay({ intervals: [{ start: '14:00', end: '18:00' }, { start: '09:00', end: '12:00' }], breaks: [] })).toBe(false);
+    });
+
+    test('a draft is taken only when it holds every day; breaks of a day are cleaned for saving', () => {
+        const work = { intervals: [{ start: '09:00', end: '18:00' }], breaks: [] };
+        expect(draftDays({ days: { '6': work } }, 'week')).toBeNull();
+        expect(draftDays({ days: null }, 'week')).toBeNull();
+        expect(draftDays({ days: { ...emptyWeek(), '6': work } }, 'week')?.['6']).toEqual(work);
+        // The branch's lunch comes next to the master's own one.
+        const day = { intervals: [{ start: '10:00', end: '15:00' }], breaks: [{ start: '13:00', end: '14:00' }, { start: '13:00', end: '14:00' }, { start: '16:00', end: '17:00' }] };
+        expect(draftDays({ days: { day } }, 'day')?.day.breaks).toEqual([{ start: '13:00', end: '14:00' }]);
+    });
+
+    test('the working days a save takes away are named', () => {
+        const work = { intervals: [{ start: '09:00', end: '18:00' }], breaks: [] };
+        const current = { ...emptyWeek(), '1': work, '2': work };
+        expect(lostWorkDays(current, { ...emptyWeek(), '2': work, '6': work })).toEqual(['1']);
+        expect(hasWorkingDays(emptyWeek())).toBe(false);
+        expect(sameDays(current, { ...emptyWeek(), '1': work, '2': work })).toBe(true);
     });
 
     test('branch hours fill the week with Sunday as day 7', () => {

@@ -78,7 +78,7 @@ test('shows the group line, the board, conflicts, modes and the log', async () =
     expect(screen.getByText('14 декабря — 20 декабря')).toBeTruthy();
     expect(screen.getByText('чт, 17 декабря: в группе отдыхают двое — Айбек и Азамат')).toBeTruthy();
     expect(within(dayCell('2026-12-15')).getByText('Выбрал(а) сам(а) · Центр')).toBeTruthy();
-    expect(within(dayCell('2026-12-19')).getByText('Отсутствует · Центр')).toBeTruthy();
+    expect(within(dayCell('2026-12-19')).getByText('Не работает · Центр')).toBeTruthy();
     expect(within(dayCell('2026-12-19')).getByText('По графику · Центр')).toBeTruthy();
     expect(within(dayCell('2026-12-19')).getByText('Сверх правила')).toBeTruthy();
     expect(within(dayCell('2026-12-20')).getByText('Филиал закрыт')).toBeTruthy();

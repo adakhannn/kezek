@@ -515,7 +515,7 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 | Доступ | Manager direct, staffId пути; сервис проверяет шаблон из 36 hex/hyphen символов, затем RPC |
 | Query: календарь | `from`, `to`: календарные YYYY-MM-DD; from по умолчанию сегодня в timezone бизнеса, to — from +13 дней |
 | Query: черновик | Наличие `draftKind` выбирает режим draft: `week`/`day` и обязательный `draftDate`; from/to этой веткой не используются |
-| Успех | `data` — ScheduleSnapshot (`revision`, `timezone`, `today`, `days`) либо draft (`days`, `branchId`, `source`, `revision`) из RPC |
+| Успех | `data` — ScheduleSnapshot (`revision`, `timezone`, `today`, `days`) либо draft (`days`, `branchId`, `source`, `revision`) из RPC. Черновик недели дополняется `planned`: недели, сохранённые на даты после `draftDate`, по одной на дату начала (последняя ревизия), поля `from`, `branchId`, `days`. День с `source: absence` (и черновик такого дня) получает необязательное `time_off_kind`: `day_off` для выходного, `absence` для отпуска и прочего; поля нет, если `DAY_OFF_PICKS_ENABLED` выключен или вид не прочитался |
 | Ошибки | 503 выключено; SCHEDULE_NOT_FOUND →404, SCHEDULE_FORBIDDEN →403, SCHEDULE_STALE →409; прочие известные SCHEDULE-коды →400; неизвестные исключения — handleApiError |
 
 SQL `read_staff_schedule` дополнительно проверяет порядок диапазона и разницу <=62 дня, связывает staff с biz. Draft читает исходный план, а не массив effective days. Источники: [route](../../apps/web/src/app/api/staff/[id]/schedule/route.ts), [HTTP/readSchedule](../../apps/web/src/lib/scheduling/server.ts), [ScheduleSnapshot](../../apps/web/src/lib/scheduling/model.ts), [RPC definitions](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
@@ -527,7 +527,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Часть | Контракт |
 | --- | --- |
 | Доступ/вход | Staff cookie сайта или Bearer приложения (S3, 26 ноября 2026: [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts)); карточка — заголовок `X-Kezek-Staff-Id`, иначе запомненная (cookie) или единственная. Календарные from/to и defaults как выше. Пока модель выключена, 503 возвращается до auth; приложение тогда читает датированные `staff_schedule_rules`, как страница сайта |
-| Успех | `data: ScheduleSnapshot` |
+| Успех | `data: ScheduleSnapshot`; дни с `source: absence` могут нести `time_off_kind`, как выше |
 | Ошибки | Те же ошибки schedule; draftKind явно даёт 403 forbidden. Вызов не предоставляет staff публикацию |
 | Эффекты | Чтение расписания; получение staff-контекста может синхронизировать отсутствующую роль staff |
 

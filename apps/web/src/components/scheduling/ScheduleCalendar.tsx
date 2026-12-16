@@ -90,7 +90,7 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAc
     return <div className="space-y-3">
         {allEmpty && (onEdit
             ? <AlertBanner variant="info" title={t('scheduleForm.emptyOwnerTitle')} message={t('scheduleForm.emptyOwnerHint')} action={emptyAction} />
-            : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График пока не назначен")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
+            : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График не задан")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
         <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
             {snapshot.days.map(day => {
                 const editable = Boolean(onEdit) && day.date >= snapshot.today;
@@ -104,7 +104,9 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAc
                     </div>
                     <div className="min-w-0 flex-1">
                         {day.source === 'absence'
-                            ? <Badge variant="warning">{t('scheduleForm.statusAbsence')}</Badge>
+                            ? day.time_off_kind === 'day_off'
+                                ? <p className="text-[var(--text-secondary)]">{t('scheduling.off', 'Выходной')}</p>
+                                : <Badge variant="warning">{t('scheduleForm.statusAbsence')}</Badge>
                             : day.intervals.length
                                 ? <>
                                     <p className="font-semibold text-[var(--text-primary)]">{day.intervals.map((r, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{r.start}–{r.end}</span>)}</p>

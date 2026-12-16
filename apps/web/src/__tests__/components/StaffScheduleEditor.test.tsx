@@ -46,7 +46,7 @@ describe('owner schedule page', () => {
         const fetchMock = mockApi();
         renderEditor();
         await screen.findByRole('button', { name: /Изменить: сб, 5 декабря/ });
-        expect(screen.getByText('Часы работы ещё не заданы')).not.toBeNull();
+        expect(screen.getByText('График мастера не задан')).not.toBeNull();
         expect(screen.queryByRole('button', { name: /Изменить: пт, 4 декабря/ })).toBeNull();
         expect(screen.queryByText(/Asia\/Bishkek/)).toBeNull();
         await screen.findByLabelText('Понедельник: Рабочий день');
@@ -114,16 +114,16 @@ describe('owner schedule page', () => {
         renderEditor();
         fireEvent.click(await screen.findByRole('button', { name: /Изменить: сб, 5 декабря/ }));
         let dialog = await screen.findByRole('dialog');
-        expect(within(dialog).queryByRole('radio', { name: 'Как в обычной неделе' })).toBeNull();
+        expect(within(dialog).queryByRole('radio', { name: 'Вернуть обычный график' })).toBeNull();
         fireEvent.click(within(dialog).getByRole('radio', { name: 'Выходной' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
         await screen.findByText('сб, 5 декабря — выходной.');
 
         fireEvent.click(screen.getByRole('button', { name: /Изменить: вс, 6 декабря/ }));
         dialog = await screen.findByRole('dialog');
-        fireEvent.click(within(dialog).getByRole('radio', { name: 'Как в обычной неделе' }));
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Вернуть обычный график' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
-        await screen.findByText('вс, 6 декабря — снова по обычной неделе.');
+        await screen.findByText('вс, 6 декабря — снова обычный график.');
         expect(posts(fetchMock)).toEqual([
             { kind: 'day', from: TODAY, branchId: BRANCH, expectedRevision: 3, days: { day: { intervals: [], breaks: [] } } },
             { action: 'reset-day', from: '2026-12-06', expectedRevision: 3 },
@@ -152,15 +152,108 @@ describe('owner schedule page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Скопировать' }));
         expect((screen.getByLabelText('Пятница: Начало') as HTMLInputElement).value).toBe('10:00');
         expect((screen.getByLabelText('Суббота: Рабочий день') as HTMLInputElement).checked).toBe(false);
-        fireEvent.click(screen.getByRole('button', { name: 'Сохранить неделю' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
         const confirm = await screen.findByRole('dialog');
         expect(posts(fetchMock)).toEqual([]);
-        fireEvent.click(within(confirm).getByRole('button', { name: 'Сохранить неделю' }));
-        await screen.findByText('Обычная неделя сохранена.');
+        fireEvent.click(within(confirm).getByRole('button', { name: 'Сохранить график' }));
+        await screen.findByText('Обычный график сохранён.');
         const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
         const off = { intervals: [], breaks: [] };
         expect(posts(fetchMock)).toEqual([{ kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 3,
             days: { 1: hours, 2: hours, 3: hours, 4: hours, 5: hours, 6: off, 7: off } }]);
+    });
+
+    describe('a week that takes working days away (B-013)', () => {
+        const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
+        const off = { intervals: [], breaks: [] };
+        const working = { days: { ...emptyDraftWeek, 1: hours, 2: hours }, branchId: BRANCH, source: 'week', revision: 3 };
+
+        test('names the days that become days off, and cancelling saves nothing', async () => {
+            const fetchMock = mockApi({ draft: working });
+            renderEditor();
+            fireEvent.click(await screen.findByLabelText('Вторник: Рабочий день'));
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            const confirm = await screen.findByRole('dialog', { name: 'Убрать рабочие дни?' });
+            expect(within(confirm).getByText('Станут выходными: Вторник. Клиенты не смогут записаться на эти дни.')).not.toBeNull();
+            fireEvent.click(within(confirm).getByRole('button', { name: 'Отмена' }));
+            expect(posts(fetchMock)).toEqual([]);
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Сохранить график' }));
+            await waitFor(() => expect(posts(fetchMock)).toEqual([expect.objectContaining({ kind: 'week', days: { 1: hours, 2: off, 3: off, 4: off, 5: off, 6: off, 7: off } })]));
+        });
+
+        test('a week with no working days is asked about separately', async () => {
+            mockApi({ draft: working });
+            renderEditor();
+            fireEvent.click(await screen.findByLabelText('Понедельник: Рабочий день'));
+            fireEvent.click(screen.getByLabelText('Вторник: Рабочий день'));
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            const confirm = await screen.findByRole('dialog', { name: 'Сохранить график без рабочих дней?' });
+            expect(within(confirm).getByText(/Станут выходными: Понедельник, Вторник\./)).not.toBeNull();
+        });
+
+        test('a week that was not read whole cannot be saved, only read again', async () => {
+            const draft = { ...working, days: { 6: hours } as never };
+            mockApi({ draft });
+            renderEditor();
+            await screen.findByText(/Не удалось загрузить обычный график\. Сохранить изменения можно будет/);
+            expect(screen.queryByRole('button', { name: 'Сохранить график' })).toBeNull();
+            draft.days = working.days as never;
+            fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+            expect((await screen.findByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(true);
+        });
+    });
+
+    describe('a schedule saved for a later date', () => {
+        const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
+        const off = { intervals: [], breaks: [] };
+        const weekdays = { 1: hours, 2: hours, 3: hours, 4: hours, 5: hours, 6: off, 7: off };
+        const draft = (planned: unknown[]) => ({ days: weekdays, branchId: BRANCH, source: 'week', revision: 3, planned }) as never;
+        const february = { from: '2027-02-01', branchId: BRANCH, days: { ...weekdays, 1: off } };
+
+        test('is shown beside the current one right after saving', async () => {
+            const fetchMock = mockApi({ draft: draft([]) });
+            renderEditor();
+            fireEvent.click(await screen.findByLabelText('Понедельник: Рабочий день'));
+            fireEvent.change(screen.getByLabelText('Начинает действовать с'), { target: { value: '2027-02-01' } });
+            // The week is not reset by the new date: the edit is kept.
+            expect((screen.getByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(false);
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            const confirm = await screen.findByRole('dialog');
+            const before = fetchMock.getMockImplementation()!;
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => url.includes('draftKind=week')
+                ? Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: draft([february]) }) }) : before(url, init));
+            fireEvent.click(within(confirm).getByRole('button', { name: 'Сохранить график' }));
+            await screen.findByText('График сохранён. Он начнёт действовать с 1 февраля 2027 г..');
+            const planned = await screen.findByTestId('planned-week-2027-02-01');
+            expect(within(planned).getByText('С 1 февраля 2027 г.: другой график')).not.toBeNull();
+            expect(within(planned).getByText('Пн выходной · Вт–Пт 10:00–19:00 · Сб–Вс выходной')).not.toBeNull();
+            // The form is back on the week in force today.
+            expect((screen.getByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(true);
+            expect(screen.getByLabelText('Начинает действовать с')).toHaveProperty('value', TODAY);
+        });
+
+        test('can be opened and changed; its start date goes with it', async () => {
+            const fetchMock = mockApi({ draft: draft([february]) });
+            renderEditor();
+            fireEvent.click(within(await screen.findByTestId('planned-week-2027-02-01')).getByRole('button', { name: 'Открыть' }));
+            expect((screen.getByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(false);
+            fireEvent.click(screen.getByLabelText('Суббота: Рабочий день'));
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Сохранить график' }));
+            await waitFor(() => expect(posts(fetchMock)).toEqual([expect.objectContaining({ from: '2027-02-01', days: { ...weekdays, 1: off, 6: hours } })]));
+        });
+
+        test('an edit it will override says until when it works', async () => {
+            mockApi({ draft: draft([february]) });
+            renderEditor();
+            await screen.findByTestId('planned-week-2027-02-01');
+            expect(screen.queryByText(/он уже запланирован/)).toBeNull();
+            fireEvent.click(screen.getByLabelText('Суббота: Рабочий день'));
+            expect(screen.getByText(/С 1 февраля 2027 г. начнёт действовать другой график, он уже запланирован/)).not.toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            expect(within(await screen.findByRole('dialog')).getByText(/он уже запланирован/)).not.toBeNull();
+        });
     });
 
     test('regular week on days the branch is closed is explained before sending', async () => {
@@ -170,7 +263,7 @@ describe('owner schedule page', () => {
         fireEvent.change(screen.getByLabelText('Вторник: Начало'), { target: { value: '10:00' } });
         fireEvent.change(screen.getByLabelText('Вторник: Окончание'), { target: { value: '15:00' } });
         await waitFor(() => expect(screen.getAllByText('Филиал закрыт').length).toBe(6));
-        fireEvent.click(screen.getByRole('button', { name: 'Сохранить неделю' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
         await screen.findByText(/Филиал закрыт в эти дни: Вторник/);
         expect(screen.getByRole('link', { name: 'Настроить часы работы филиала' })).not.toBeNull();
         expect(posts(fetchMock)).toEqual([]);
@@ -181,6 +274,6 @@ describe('owner schedule page', () => {
         renderEditor();
         expect((await screen.findAllByText('Связь прервана')).length).toBeGreaterThan(0);
         expect(screen.getAllByRole('button', { name: 'Повторить' }).length).toBeGreaterThan(0);
-        expect(screen.queryByText('Часы работы ещё не заданы')).toBeNull();
+        expect(screen.queryByText('График мастера не задан')).toBeNull();
     });
 });

@@ -267,7 +267,11 @@ export type EffectiveDay = ScheduleDayPlan & {
     branch_id: string | null;
     tz: string;
     source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
+    /** Only with source 'absence': a day off, or a vacation and the like. An older server does not send it. */
+    time_off_kind?: 'absence' | 'day_off';
 };
+/** A regular week saved for a later date; it replaces the current one from `from` on. */
+export type PlannedWeek = { from: string; branchId: string; days: WeekPlan };
 export type ScheduleSnapshot = { revision: number; timezone: string; today: string; days: EffectiveDay[] };
 export type TimeOff = {
     id: string;

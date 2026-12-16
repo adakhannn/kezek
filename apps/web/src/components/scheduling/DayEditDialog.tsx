@@ -67,7 +67,8 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
     const weekday = isoWeekday(day.date);
     const branchOpen = branchRows ? branchHoursOn(branchRows, weekday) : null;
     const branchClosed = branchOpen !== null && branchOpen.length === 0;
-    const now = day.source === 'absence' ? t('scheduleForm.statusAbsence')
+    const pickedDayOff = day.source === 'absence' && day.time_off_kind === 'day_off';
+    const now = day.source === 'absence' ? t(pickedDayOff ? 'scheduling.off' : 'scheduleForm.statusAbsence')
         : day.intervals.length ? rangesLabel(day.intervals)
             : day.source === 'unconfigured' ? t('scheduleForm.statusUnset') : t('scheduling.off');
 
@@ -120,7 +121,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
         </div>}>
         <div className="space-y-4">
             <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.dayNow')}: <span className="font-medium text-[var(--text-primary)]">{now}</span></p>
-            {day.source === 'absence' && <AlertBanner variant="warning" compact message={t('scheduleForm.absenceWarning')} />}
+            {day.source === 'absence' && <AlertBanner variant="warning" compact message={t(pickedDayOff ? 'scheduleForm.dayOffWarning' : 'scheduleForm.absenceWarning')} />}
             <fieldset disabled={saving}>
                 <legend className="mb-2 text-sm font-medium text-[var(--text-secondary)]">{t('scheduleForm.dayModeLabel')}</legend>
                 <div className="grid gap-2 sm:grid-cols-3">

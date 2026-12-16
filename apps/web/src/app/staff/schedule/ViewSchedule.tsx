@@ -168,7 +168,7 @@ export default function ViewSchedule({
                                     <div className="space-y-1">
                                         {isDayOff && (
                                             <div className="text-sm text-red-600 dark:text-red-400 font-medium">
-                                                {t('staff.schedule.dayOff', 'Выходной день')}
+                                                {t('staff.schedule.dayOff', 'Выходной')}
                                             </div>
                                         )}
                                         {isWorking && intervals && intervals.length > 0 && (
@@ -187,7 +187,7 @@ export default function ViewSchedule({
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
                                                 <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                                    {t('staff.schedule.notConfigured', 'Не настроено')}
+                                                    {t('staff.schedule.notConfigured', 'График не задан')}
                                                 </div>
                                             </div>
                                         )}
@@ -261,7 +261,7 @@ export default function ViewSchedule({
                                     <div className="space-y-1">
                                         {isDayOff && (
                                             <div className="text-sm text-red-600 dark:text-red-400 font-medium">
-                                                {t('staff.schedule.dayOff', 'Выходной день')}
+                                                {t('staff.schedule.dayOff', 'Выходной')}
                                             </div>
                                         )}
                                         {isWorking && intervals && intervals.length > 0 && (
@@ -280,7 +280,7 @@ export default function ViewSchedule({
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
                                                 <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                                    {t('staff.schedule.notConfigured', 'Не настроено')}
+                                                    {t('staff.schedule.notConfigured', 'График не задан')}
                                                 </div>
                                             </div>
                                         )}

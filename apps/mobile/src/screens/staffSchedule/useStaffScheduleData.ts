@@ -27,6 +27,8 @@ type EffectiveDay = {
     breaks: TimeRange[];
     branch_id: string | null;
     source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
+    /** Only with source 'absence'; an older server does not send it. */
+    time_off_kind?: 'absence' | 'day_off';
 };
 
 function statusOf(error: unknown): number | undefined {
@@ -42,7 +44,7 @@ function ranges(value: unknown): TimeRange[] {
 export function dayFromEffective(day: EffectiveDay): ScheduleDayView {
     const intervals = ranges(day.intervals);
     const kind = day.source === 'unconfigured' ? 'unconfigured'
-        : day.source === 'absence' ? 'absence'
+        : day.source === 'absence' ? (day.time_off_kind === 'day_off' ? 'off' : 'absence')
             : intervals.length > 0 ? 'working' : 'off';
     return { date: day.date, kind, intervals, breaks: ranges(day.breaks), branchId: day.branch_id ?? null };
 }
@@ -83,13 +85,13 @@ export async function loadStaffSchedule(staffId: string, bizId: string, from: st
     // Absences the manager set (RLS hides staff_time_off from the master): the shift screen already
     // calls such a day off, so the schedule says so too. An older server without the route: skip.
     try {
-        const absences = await apiRequest<{ ok?: boolean; data?: { items?: { date_from: string; date_to: string }[] } }>(
+        const absences = await apiRequest<{ ok?: boolean; data?: { items?: { date_from: string; date_to: string; kind?: 'absence' | 'day_off' }[] } }>(
             `/api/staff/me/time-off?from=${from}&to=${to}`,
             { headers: { [STAFF_ID_HEADER]: staffId } },
         );
         for (const item of absences?.data?.items ?? []) {
             for (let ymd = item.date_from < from ? from : item.date_from; ymd <= item.date_to && ymd <= to; ymd = addDaysYmd(ymd, 1)) {
-                days.set(ymd, { date: ymd, kind: 'absence', intervals: [], breaks: [], branchId: null });
+                days.set(ymd, { date: ymd, kind: item.kind === 'day_off' ? 'off' : 'absence', intervals: [], breaks: [], branchId: null });
             }
         }
     } catch {

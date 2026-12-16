@@ -1,0 +1,197 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+
+import { apiRequest } from '../../../lib/api';
+import { ExplicitScheduleEditor } from '../../../screens/manageStaff/ExplicitScheduleEditor';
+
+jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
+jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
+jest.mock('../../../lib/supabase', () => ({ supabase: { from: jest.fn(), auth: { getSession: jest.fn() } } }));
+
+const mockConfirm = jest.fn();
+jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
+
+// The first test pays for loading the screen's modules on a busy machine.
+jest.setTimeout(20_000);
+
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
+
+const BRANCH = '11111111-1111-4111-8111-111111111111';
+const TODAY = '2026-12-16'; // a Wednesday
+const hours = { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
+const off = { intervals: [], breaks: [] };
+/** Monday to Friday, as Aigul of B-013 works. */
+const WEEK = { '1': hours, '2': hours, '3': hours, '4': hours, '5': hours, '6': off, '7': off };
+
+type Draft = Record<string, unknown>;
+let weekDraft: Draft;
+let failDraft: boolean;
+let post: jest.Mock;
+
+const SCHEDULE = '/api/staff/staff-1/schedule';
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockConfirm.mockResolvedValue(true);
+    weekDraft = { revision: 4, days: WEEK, branchId: BRANCH, source: 'week' };
+    failDraft = false;
+    post = jest.fn(async () => ({ ok: true, data: { ok: true } }));
+    api.mockImplementation(async (endpoint: string, options?: { method?: string; body?: unknown }) => {
+        if (endpoint.includes('/time-off')) return { ok: true, data: { today: TODAY, items: [] } };
+        if (endpoint === SCHEDULE && options?.method === 'POST') return post(JSON.parse(String(options.body)));
+        if (endpoint.includes('draftKind=week')) {
+            if (failDraft) throw Object.assign(new Error('boom'), { status: 500 });
+            return { ok: true, data: weekDraft };
+        }
+        if (endpoint.includes('draftKind=day')) return { ok: true, data: { revision: 4, days: { day: hours }, branchId: BRANCH, source: 'week' } };
+        return {
+            ok: true,
+            data: {
+                revision: 4, timezone: 'Asia/Bishkek', today: TODAY,
+                days: [{ date: TODAY, branch_id: BRANCH, tz: 'Asia/Bishkek', source: 'week', ...hours }],
+            },
+        };
+    });
+});
+
+const renderEditor = () => render(<ExplicitScheduleEditor bizId="biz-1" staffId="staff-1" branches={[{ id: BRANCH, name: 'Центр' }]} homeBranchId={BRANCH} />);
+const openWeek = () => screen.findByTestId('schedule-edit-1', undefined, { timeout: 5000 });
+const removeFirstRange = (day: string) => fireEvent.press(within(screen.getByTestId(`schedule-edit-${day}`)).getByLabelText('Рабочее время: Удалить 1'));
+const fillFromBranch = (rows: unknown[]) => {
+    const previous = api.getMockImplementation()!;
+    api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => (
+        endpoint.startsWith('/api/branches/') ? { ok: true, data: { schedule: rows } } : previous(endpoint, options)
+    ));
+    fireEvent.press(screen.getByText('Заполнить по часам филиала'));
+};
+
+describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', () => {
+    test('opens with the week in force; unchanged there is nothing to save', async () => {
+        renderEditor();
+        await openWeek();
+        expect(within(screen.getByTestId('schedule-edit-5')).getByText('10:00')).toBeTruthy();
+        expect(within(screen.getByTestId('schedule-edit-6')).getByText('Выходной')).toBeTruthy();
+        fireEvent.press(screen.getByText('Сохранить график'));
+        expect(mockConfirm).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    test('adding Saturday keeps Monday to Friday', async () => {
+        renderEditor();
+        await openWeek();
+        fillFromBranch([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day_of_week: day, intervals: day ? hours.intervals : [], breaks: [] })));
+        await waitFor(() => expect(within(screen.getByTestId('schedule-edit-6')).getByText('10:00')).toBeTruthy());
+        fireEvent.press(screen.getByText('Сохранить график'));
+        await waitFor(() => expect(post).toHaveBeenCalledWith({
+            kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 4, days: { ...WEEK, '6': hours },
+        }));
+        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Сохранить обычный график?', variant: 'default' }));
+        expect(await screen.findByText('Обычный график сохранён.')).toBeTruthy();
+    });
+
+    test('a removed working day is named; a declined question saves nothing', async () => {
+        mockConfirm.mockResolvedValue(false);
+        renderEditor();
+        await openWeek();
+        removeFirstRange('1');
+        removeFirstRange('3');
+        fireEvent.press(screen.getByText('Сохранить график'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Убрать рабочие дни?',
+            message: expect.stringContaining('Станут выходными: Пн, Ср. Клиенты не смогут записаться на эти дни.'),
+            variant: 'danger',
+        })));
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    test('a week with no working days is asked about separately', async () => {
+        renderEditor();
+        await openWeek();
+        ['1', '2', '3', '4', '5'].forEach(removeFirstRange);
+        fireEvent.press(screen.getByText('Сохранить график'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Сохранить график без рабочих дней?',
+            message: expect.stringContaining('Станут выходными: Пн, Вт, Ср, Чт, Пт.'),
+        })));
+    });
+
+    test('a week that could not be read cannot be saved, only read again', async () => {
+        failDraft = true;
+        renderEditor();
+        expect(await screen.findByText('Не удалось загрузить обычный график.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText('Сохранить график')).toBeNull();
+        expect(screen.queryByTestId('schedule-edit-1')).toBeNull();
+        failDraft = false;
+        fireEvent.press(screen.getByText('Повторить'));
+        await openWeek();
+        expect(screen.getByText('Сохранить график')).toBeTruthy();
+    });
+
+    test('a half-read week counts as not read', async () => {
+        weekDraft = { ...weekDraft, days: { '6': hours } };
+        renderEditor();
+        expect(await screen.findByText('Не удалось загрузить обычный график.', undefined, { timeout: 5000 })).toBeTruthy();
+    });
+
+    test('one day opens with its hours, and making it a day off is asked about', async () => {
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Конкретный день'));
+        const day = await screen.findByTestId('schedule-edit-day');
+        expect(within(day).getByText('10:00')).toBeTruthy();
+        removeFirstRange('day');
+        fireEvent.press(screen.getByText('Сохранить'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Сделать 16.12.2026 выходным?' })));
+        await waitFor(() => expect(post).toHaveBeenCalledWith({ kind: 'day', from: TODAY, branchId: BRANCH, expectedRevision: 4, days: { day: off } }));
+    });
+
+    test('a planned week is listed, opens for editing and says when it will override an edit (B-011)', async () => {
+        weekDraft = { ...weekDraft, planned: [{ from: '2027-02-01', branchId: BRANCH, days: { ...WEEK, '1': off } }] };
+        renderEditor();
+        await openWeek();
+        const planned = within(screen.getByTestId('planned-week-2027-02-01'));
+        expect(planned.getByText('С 01.02.2027: другой график')).toBeTruthy();
+        expect(planned.getByText('Пн выходной · Вт–Пт 10:00–19:00 · Сб–Вс выходной')).toBeTruthy();
+        expect(screen.queryByText(/он уже запланирован/)).toBeNull();
+
+        removeFirstRange('2');
+        expect(screen.getByText(/С 01\.02\.2027 начнёт действовать другой график, он уже запланирован/)).toBeTruthy();
+        fireEvent.press(screen.getByText('Сохранить график'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('будут работать только до 01.02.2027') })));
+        await screen.findByText('Обычный график сохранён.');
+
+        fireEvent.press(await screen.findByText('Открыть'));
+        expect(within(screen.getByTestId('schedule-edit-1')).getByText('Выходной')).toBeTruthy();
+        removeFirstRange('5');
+        fireEvent.press(screen.getByText('Сохранить график'));
+        await waitFor(() => expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2027-02-01', days: { ...WEEK, '1': off, '5': off } })));
+        expect(await screen.findByText('График сохранён. Он начнёт действовать с 01.02.2027.')).toBeTruthy();
+    });
+
+    test('a picked day off is a day off, a vacation is «Не работает»', async () => {
+        const closed = (date: string, time_off_kind: string) => ({ date, branch_id: BRANCH, tz: 'Asia/Bishkek', source: 'absence', time_off_kind, ...off });
+        const previous = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => (
+            endpoint === SCHEDULE && !options?.method
+                ? { ok: true, data: { revision: 4, timezone: 'Asia/Bishkek', today: TODAY, days: [closed('2026-12-16', 'day_off'), closed('2026-12-17', 'absence')] } }
+                : previous(endpoint, options)
+        ));
+        weekDraft = { ...weekDraft, days: { '1': hours, '2': hours, '3': hours, '4': hours, '5': hours, '6': hours, '7': hours } };
+        renderEditor();
+        await openWeek();
+        expect(screen.getAllByText('Выходной')).toHaveLength(1);
+        expect(screen.getAllByText('Не работает')).toHaveLength(1);
+    });
+
+    test('a refused save names the visits without internal numbers', async () => {
+        post.mockRejectedValue(Object.assign(new Error('Есть записи клиентов.'), {
+            status: 409, details: { details: [{ id: 'abcdef12-0000', start_at: '2026-12-21T05:00:00Z' }] },
+        }));
+        renderEditor();
+        await openWeek();
+        removeFirstRange('1');
+        fireEvent.press(screen.getByText('Сохранить график'));
+        expect(await screen.findByText(/21\.12\.2026 11:00/)).toBeTruthy();
+        expect(screen.queryByText(/abcdef12/)).toBeNull();
+    });
+});

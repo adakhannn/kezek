@@ -167,7 +167,7 @@ function DayRow({
                         <div className="text-[10px] sm:text-xs font-medium text-amber-700 dark:text-amber-300 mt-1">
                             {hasRegularSchedule
                                 ? t('staff.schedule.unsaved.regular', 'Не сохранено: действует обычный график сотрудника')
-                                : t('staff.schedule.unsaved.none', 'Не настроено: запись к сотруднику на этот день недоступна')}
+                                : t('staff.schedule.unsaved.none', 'График не задан: запись к сотруднику на этот день недоступна')}
                         </div>
                     )}
                 </div>
@@ -205,7 +205,7 @@ function DayRow({
                         className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 flex-shrink-0"
                     />
                     <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 min-w-0">
-                        {t('staff.schedule.dayOff', 'Выходной день')}
+                        {t('staff.schedule.dayOff', 'Выходной')}
                     </span>
                     {isPastDate && (
                         <span className="text-[10px] sm:text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap hidden sm:inline">
@@ -446,7 +446,7 @@ export function ScheduleInstructions({ t }: { t: (key: string, fallback: string)
                     <p className="font-medium">{t('staff.schedule.instructions.title', 'Как работает расписание')}</p>
                     <ul className="list-disc list-inside space-y-0.5 text-xs text-blue-700 dark:text-blue-300">
                         <li>{t('staff.schedule.instructions.default', 'День без сохранённого графика не настроен: запись к сотруднику на него недоступна. «Применить часы филиала» заполняет дни с сегодняшнего по часам основного филиала, закрытые дни филиала становятся выходными')}</li>
-                        <li>{t('staff.schedule.instructions.dayOff', 'Отметьте чекбокс "Выходной день", чтобы сделать день нерабочим')}</li>
+                        <li>{t('staff.schedule.instructions.dayOff', 'Отметьте «Выходной», чтобы сделать день нерабочим')}</li>
                         <li>
                             <strong>{t('staff.schedule.instructions.transfer.prefix', 'Временный перевод:')}</strong>{' '}
                             {t('staff.schedule.instructions.transfer.suffix', 'Выберите филиал в выпадающем списке "Филиал" для любого дня, чтобы временно перевести сотрудника в другой филиал. Основной филиал отмечен как "(основной)".')}

@@ -43,7 +43,7 @@ test('marks a picked day off apart from absences (old answers without kind are a
     render(<TimeOffEditor staffId="s1" onChanged={async () => undefined} />);
     await screen.findByText(/отпуск/);
     const kinds = Array.from(document.querySelectorAll('[data-kind]')).map((node) => [node.getAttribute('data-kind'), node.textContent]);
-    expect(kinds).toEqual([['day_off', 'Выбранный выходной'], ['absence', 'Отсутствие'], ['absence', 'Отсутствие']]);
+    expect(kinds).toEqual([['day_off', 'Выходной'], ['absence', 'Отсутствие'], ['absence', 'Отсутствие']]);
 });
 
 test('409 day_off_occupied asks to confirm over the rule, then sends confirmOverRule', async () => {
@@ -70,5 +70,5 @@ test('409 day_off_overlap names the picked day', async () => {
         { status: 409, body: { ok: false, error: 'day_off_overlap', message: 'x', details: { days: ['2026-12-17'] } } },
     ];
     await fillAndReview();
-    expect(await screen.findByText(/У мастера выбранный выходной: чт, 17 декабря\. Сначала снимите его\./)).toBeTruthy();
+    expect(await screen.findByText(/У мастера выходной: чт, 17 декабря\. Сначала снимите его\./)).toBeTruthy();
 });

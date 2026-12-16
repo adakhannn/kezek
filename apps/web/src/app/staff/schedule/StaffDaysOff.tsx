@@ -46,7 +46,7 @@ const TONE_CLASS: Record<CellTone, string> = {
 
 /**
  * «Выходные» of the staff cabinet (day-off SPEC v3 §4.6, CONTRACT §4): this week (read-only) and next
- * week with one row per day: free, taken by a colleague (name, branch), absence («Отсутствует: имя», no
+ * week with one row per day: free, taken by a colleague (name, branch), absence («Не работает: имя», no
  * reason), regular day off, non-working, own. Pick and cancel go through confirmations; «поменять» is
  * cancel then pick. The block hides itself when the feature is off for the deployment (503) or the
  * business (403 day_off_disabled).

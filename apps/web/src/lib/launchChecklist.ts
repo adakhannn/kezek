@@ -82,7 +82,7 @@ export function buildLaunchChecklist(input: {
     staff: Named[];
     /** service id -> active staff ids performing it. */
     serviceStaff: Map<string, Set<string>>;
-    /** Active staff ids with a schedule (explicit: a published week; legacy: a current or future rule). */
+    /** Active staff ids with a schedule (explicit: a week with working hours; legacy: a current or future rule). */
     scheduledStaff: Set<string>;
     businessPhone: string | null;
     ownerReachable: boolean;
@@ -128,6 +128,29 @@ export function buildLaunchChecklist(input: {
     const ready = steps.filter((s) => s.required).every((s) => s.done);
     const next = steps.find((s) => s.required && !s.done) ?? steps.find((s) => !s.done) ?? null;
     return { steps, ready, next: next?.key ?? null, scheduleModel: input.scheduleModel };
+}
+
+type WeekRow = { staff_id: string; effective_from?: string | null; revision?: number | null; days?: unknown };
+
+const weekHasHours = (days: unknown): boolean =>
+    Boolean(days) && typeof days === 'object' && Object.values(days as Record<string, { intervals?: unknown } | null>)
+        .some((day) => Array.isArray(day?.intervals) && day.intervals.length > 0);
+
+/**
+ * Staff whose week in force or a planned week has working hours. A week without a single hour is not
+ * a schedule: nobody can book (B-013). The week in force is the latest start not after `today`; of
+ * two weeks with one start the last revision wins, as schedule_planned_day decides.
+ */
+export function staffWithWorkingWeek(rows: WeekRow[], today: string): Set<string> {
+    const winners = new Map<string, WeekRow>();
+    for (const row of rows) {
+        const start = row.effective_from ?? '';
+        const key = `${row.staff_id}:${start > today ? start : 'now'}`;
+        const best = winners.get(key);
+        const bestStart = best?.effective_from ?? '';
+        if (!best || start > bestStart || (start === bestStart && (row.revision ?? 0) > (best.revision ?? 0))) winners.set(key, row);
+    }
+    return new Set([...winners.values()].filter((row) => weekHasHours(row.days)).map((row) => row.staff_id));
 }
 
 type ReadResult<T> = { data: T[] | null; error: unknown };
@@ -177,7 +200,9 @@ export async function loadLaunchChecklist(
         !staffIds.length
             ? Promise.resolve({ data: [], error: null })
             : scheduleModel === 'explicit'
-                ? admin.from('staff_schedule_versions').select('staff_id').eq('biz_id', bizId).eq('kind', 'week').in('staff_id', staffIds)
+                ? admin.from('staff_schedule_versions').select('staff_id, effective_from, revision, days')
+                    .eq('biz_id', bizId).eq('kind', 'week').in('staff_id', staffIds)
+                    .order('effective_from', { ascending: false }).order('revision', { ascending: false })
                 : admin.from('staff_schedule_rules').select('staff_id, kind, date_on, date_to')
                     .eq('biz_id', bizId).eq('is_active', true).in('staff_id', staffIds),
         scheduleModel === 'legacy' && staffIds.length
@@ -191,7 +216,7 @@ export async function loadLaunchChecklist(
             : Promise.resolve({ data: [], error: null }),
     ])) as [
         ReadResult<{ service_id: string; staff_id: string }>,
-        ReadResult<{ staff_id: string; kind?: string; date_on?: string | null; date_to?: string | null }>,
+        ReadResult<WeekRow & { kind?: string; date_on?: string | null; date_to?: string | null }>,
         ReadResult<{ staff_id: string }>,
         ReadResult<{ telegram_id: number | null; telegram_verified: boolean | null; notify_telegram: boolean | null }>,
         ReadResult<{ id: string }>,
@@ -211,16 +236,15 @@ export async function loadLaunchChecklist(
         performers.get(row.service_id)?.add(row.staff_id);
     }
 
-    const scheduledStaff = new Set<string>();
-    for (const row of schedules.data ?? []) {
-        // Legacy: a weekly or range rule still in force, or a dated rule from today on, counts.
-        if (scheduleModel === 'legacy') {
+    const scheduledStaff = scheduleModel === 'explicit' ? staffWithWorkingWeek(schedules.data ?? [], today) : new Set<string>();
+    if (scheduleModel === 'legacy') {
+        // A weekly or range rule still in force, or a dated rule from today on, counts.
+        for (const row of schedules.data ?? []) {
             const current = row.kind === 'date'
                 ? Boolean(row.date_on && row.date_on >= today)
                 : !row.date_to || row.date_to >= today;
-            if (!current) continue;
+            if (current) scheduledStaff.add(row.staff_id);
         }
-        scheduledStaff.add(row.staff_id);
     }
     for (const row of workingHours.data ?? []) scheduledStaff.add(row.staff_id);
 

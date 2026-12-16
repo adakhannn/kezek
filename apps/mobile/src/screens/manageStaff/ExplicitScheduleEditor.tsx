@@ -16,20 +16,21 @@ import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
+import { isoWeekdayOfYmd } from '../../utils/businessWeek';
 import {
     cancelTimeOff,
     createTimeOff,
     fetchBranchSchedule,
-    fetchScheduleDraft,
     fetchScheduleSnapshot,
     fetchTimeOff,
     publishSchedule,
     resetScheduleDay,
 } from './api';
 import { staffErrorMessage } from './errors';
-import { emptyDay, emptyWeek, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
-import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange, WeekPlan } from './types';
+import { groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
+import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
+import { useScheduleDraft, type ScheduleBase } from './useScheduleDraft';
 
 const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
     '1': 'manageStaff.staff.schedule.dayOfWeek.monday',
@@ -41,14 +42,6 @@ const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
     '7': 'manageStaff.staff.schedule.dayOfWeek.sunday',
 };
 
-const SOURCE_KEYS: Record<ScheduleSnapshot['days'][number]['source'], MobileI18nKey> = {
-    week: 'manageStaff.scheduleForm.week',
-    day: 'manageStaff.scheduleForm.day',
-    legacy: 'manageStaff.scheduleForm.legacy',
-    absence: 'manageStaff.scheduleForm.absence',
-    unconfigured: 'manageStaff.scheduleForm.unconfigured',
-};
-
 type Conflict = { id: string; start_at: string };
 
 function conflictsOf(error: unknown): Conflict[] {
@@ -56,12 +49,18 @@ function conflictsOf(error: unknown): Conflict[] {
     return Array.isArray(details) ? (details as Conflict[]) : [];
 }
 
+const isStale = (error: unknown) => (error as { details?: { error?: string } } | null)?.details?.error === 'SCHEDULE_STALE';
+
+type Notice = { variant: 'success' | 'info' | 'danger'; message: string; stale?: boolean };
+
 const ranges = (items: TimeRange[]) => items.map((range) => `${range.start}–${range.end}`).join(', ');
 
 /**
  * The website's ScheduleEditor with explicit scheduling (SCHEDULE_V2_ENABLED): the published
- * schedule two weeks at a time, a draft of a regular week or one day, review, then publication;
- * "reset day" returns a date to the regular week. The server validates and checks bookings.
+ * schedule two weeks at a time, then the regular week or one day to change. The form opens with the
+ * schedule in force and cannot be saved until it is read; saving asks once and names the days that
+ * stop being working days. "Reset day" returns a date to the regular week. The server validates and
+ * checks bookings.
  */
 export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId }: {
     bizId: string;
@@ -70,6 +69,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     homeBranchId: string;
 }) {
     const { t } = useLanguage();
+    const { confirm } = useConfirm();
     const [from, setFrom] = useState<string | null>(null);
     const [snapshot, setSnapshot] = useState<ScheduleSnapshot | null>(null);
     const [loading, setLoading] = useState(true);
@@ -78,12 +78,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
 
     const [kind, setKind] = useState<'week' | 'day'>('week');
     const [draftFrom, setDraftFrom] = useState('');
-    const [branchId, setBranchId] = useState(homeBranchId);
-    const [days, setDays] = useState<WeekPlan>(emptyWeek);
     const [saving, setSaving] = useState(false);
-    const [reviewing, setReviewing] = useState(false);
-    const [resetReview, setResetReview] = useState(false);
-    const [notice, setNotice] = useState('');
+    const [notice, setNotice] = useState<Notice | null>(null);
     const [conflicts, setConflicts] = useState<Conflict[]>([]);
 
     const refresh = useCallback(async () => {
@@ -103,68 +99,115 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     useEffect(() => { void refresh(); }, [refresh]);
     useEffect(() => { if (snapshot && !draftFrom) setDraftFrom(snapshot.today); }, [snapshot, draftFrom]);
 
-    const invalidateReview = () => { setReviewing(false); setResetReview(false); };
-    const changeDay = (key: string, value: ScheduleDayPlan) => { setDays((current) => ({ ...current, [key]: value })); invalidateReview(); };
+    const draft = useScheduleDraft({
+        bizId,
+        staffId,
+        kind,
+        date: kind === 'week' ? snapshot?.today ?? null : draftFrom || null,
+        start: draftFrom,
+        branchIds: branches.map((branch) => branch.id),
+        homeBranchId,
+    });
+    const { base, days, setDays, branchId, setBranchId } = draft;
 
-    const loadCurrentPlan = async () => {
-        if (!draftFrom || !snapshot) return;
-        setSaving(true); setNotice(''); invalidateReview();
-        try {
-            const draft = await fetchScheduleDraft(bizId, staffId, kind, draftFrom);
-            if (draft.revision !== snapshot.revision) throw new Error(t('manageStaff.scheduleForm.stale'));
-            setDays(draft.days);
-            if (draft.branchId) setBranchId(draft.branchId);
-            setNotice(t(draft.source === 'unconfigured' ? 'manageStaff.scheduleForm.draftEmpty' : 'manageStaff.scheduleForm.draftLoaded'));
-        } catch (error) {
-            setNotice(staffErrorMessage(error, t('manageStaff.scheduleForm.planLoadError'), t));
-        } finally { setSaving(false); }
+    const clearMessages = () => { setNotice(null); setConflicts([]); };
+    const changeDay = (key: string, value: ScheduleDayPlan) => { setDays((current) => ({ ...current, [key]: value })); clearMessages(); };
+    const moveTo = (date: string) => { setDraftFrom(date); if (kind === 'week') draft.showWeekOn(date); clearMessages(); };
+    const nextPlanned = kind === 'week' ? draft.planned.find((week) => !!week.from && week.from > draftFrom) : undefined;
+    const overridden = nextPlanned?.from ? t('manageStaff.scheduleForm.plannedOverrides', { date: dmy(nextPlanned.from) }) : '';
+    const reloadAll = async () => { clearMessages(); await Promise.all([refresh(), draft.reload()]); };
+    const failed = (error: unknown) => {
+        setConflicts(conflictsOf(error));
+        setNotice({ variant: 'danger', message: staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t), stale: isStale(error) });
     };
 
     const fillFromBranch = async () => {
-        setSaving(true); setNotice(''); setResetReview(false);
+        setSaving(true); clearMessages();
         try {
             const rows = await fetchBranchSchedule(bizId, branchId);
             if (!rows.length) throw new Error(t('manageStaff.scheduleForm.noBranchHours'));
             setDays(weekFromBranchHours(rows));
-            setReviewing(false);
-            setNotice(t('manageStaff.scheduleForm.branchCopied'));
+            setNotice({ variant: 'info', message: t('manageStaff.scheduleForm.branchFilled') });
         } catch (error) {
-            setNotice(staffErrorMessage(error, t('manageStaff.scheduleForm.branchHoursLoadError'), t));
+            setNotice({ variant: 'danger', message: staffErrorMessage(error, t('manageStaff.scheduleForm.branchHoursLoadError'), t) });
         } finally { setSaving(false); }
     };
 
-    const publish = async () => {
-        if (!snapshot) return;
-        setNotice(''); setConflicts([]);
-        const body = { kind, from: draftFrom, branchId, expectedRevision: snapshot.revision, days };
-        if (!validPublishSchedule(body)) { setNotice(t('manageStaff.scheduling.invalid')); return; }
-        if (draftFrom < snapshot.today) { setNotice(t('manageStaff.scheduleForm.pastError')); return; }
-        if (!reviewing) { setReviewing(true); return; }
+    /** One question before saving; a save that takes working days away names them. */
+    const confirmSave = (): Promise<boolean> => {
+        if (!base) return Promise.resolve(false);
+        const confirmLabel = t(kind === 'week' ? 'manageStaff.scheduleForm.saveWeek' : 'manageStaff.scheduleForm.saveDay');
+        const cancelLabel = t('manageStaff.common.cancel');
+        const lost = lostWorkDays(base.days, days);
+        if (kind === 'day') {
+            if (!lost.length) return Promise.resolve(true);
+            return confirm({
+                title: t('manageStaff.scheduleForm.dayOffConfirmTitle', { date: dmy(draftFrom) }),
+                message: t('manageStaff.scheduleForm.dayOffConfirmText'),
+                confirmLabel,
+                cancelLabel,
+                variant: 'danger',
+            });
+        }
+        const empty = !hasWorkingDays(days);
+        return confirm({
+            title: t(empty ? 'manageStaff.scheduleForm.weekEmptyTitle' : lost.length ? 'manageStaff.scheduleForm.weekLosesTitle' : 'manageStaff.scheduleForm.weekConfirmTitle'),
+            message: [
+                empty ? t('manageStaff.scheduleForm.weekEmptyText') : '',
+                lost.length ? t('manageStaff.scheduleForm.weekLosesText', { days: lost.map((key) => t(ISO_DAY_KEYS[key])).join(', ') }) : '',
+                t('manageStaff.scheduleForm.weekConfirmText', { date: dmy(draftFrom) }),
+                overridden,
+            ].filter(Boolean).join('\n\n'),
+            confirmLabel,
+            cancelLabel,
+            variant: empty || lost.length ? 'danger' : 'default',
+        });
+    };
+
+    const save = async () => {
+        if (!snapshot || !base) return;
+        clearMessages();
+        const body = { kind, from: draftFrom, branchId, expectedRevision: base.revision, days };
+        if (Object.values(days).some((day) => [...day.intervals, ...day.breaks].some((range) => !range.start || !range.end))) {
+            setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.timesRequired') });
+            return;
+        }
+        if (!validPublishSchedule(body)) { setNotice({ variant: 'danger', message: t('manageStaff.scheduling.invalid') }); return; }
+        if (draftFrom < snapshot.today) { setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.pastError') }); return; }
+        if (!await confirmSave()) return;
         setSaving(true);
         try {
             await publishSchedule(bizId, staffId, body);
-            setReviewing(false);
-            setNotice(t('manageStaff.scheduleForm.published'));
-            await refresh();
+            // Back to today's week, read again: the saved one is now either it or in the planned list.
+            if (kind === 'week') moveTo(snapshot.today);
+            await Promise.all([refresh(), draft.reload()]);
+            const saved = kind === 'day' ? 'manageStaff.scheduleForm.daySaved'
+                : draftFrom > snapshot.today ? 'manageStaff.scheduleForm.weekSavedFrom' : 'manageStaff.scheduleForm.weekSaved';
+            setNotice({ variant: 'success', message: t(saved, { date: dmy(draftFrom) }) });
         } catch (error) {
-            setConflicts(conflictsOf(error));
-            setNotice(staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t));
+            failed(error);
         } finally { setSaving(false); }
     };
 
     const resetDay = async () => {
-        if (!snapshot || !draftFrom) return;
-        if (!resetReview) { setReviewing(false); setResetReview(true); return; }
-        setSaving(true); setNotice(''); setConflicts([]);
+        if (!snapshot || !base) return;
+        clearMessages();
+        const accepted = await confirm({
+            title: t('manageStaff.scheduleForm.resetDay'),
+            message: t('manageStaff.scheduleForm.resetReview', { date: dmy(draftFrom) }),
+            confirmLabel: t('manageStaff.scheduleForm.resetConfirm'),
+            cancelLabel: t('manageStaff.common.cancel'),
+        });
+        if (!accepted) return;
+        setSaving(true);
         try {
-            await resetScheduleDay(bizId, staffId, draftFrom, snapshot.revision);
-            setResetReview(false); setReviewing(false);
-            setNotice(t('manageStaff.scheduleForm.published'));
-            await refresh();
+            await resetScheduleDay(bizId, staffId, draftFrom, base.revision);
+            await Promise.all([refresh(), draft.reload()]);
+            setNotice({ variant: 'success', message: t('manageStaff.scheduleForm.dayResetSaved', { date: dmy(draftFrom) }) });
         } catch (error) {
-            setConflicts(conflictsOf(error));
             const code = (error as { details?: { error?: string } } | null)?.details?.error;
-            setNotice(code === 'SCHEDULE_WEEK_REQUIRED' ? t('manageStaff.scheduleForm.weekRequired') : staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t));
+            if (code === 'SCHEDULE_WEEK_REQUIRED') setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.weekRequired') });
+            else failed(error);
         } finally { setSaving(false); }
     };
 
@@ -180,6 +223,10 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const busy = saving || loading;
     const branchName = (id: string | null) => branches.find((branch) => branch.id === id)?.name || t('manageStaff.scheduleForm.branchUnavailable');
     const allEmpty = snapshot?.days.every((day) => day.source === 'unconfigured');
+    const weekSummary = (week: ScheduleBase) => [
+        ...groupWeek(week.days).map((group) => `${t(ISO_DAY_KEYS[group.from])}${group.from === group.to ? '' : `–${t(ISO_DAY_KEYS[group.to])}`} ${group.intervals.length ? ranges(group.intervals) : t('manageStaff.scheduling.off').toLowerCase()}`),
+        ...(week.branchId === homeBranchId ? [] : [branchName(week.branchId)]),
+    ].join(' · ');
     const firstDay = snapshot ? snapshot.days[0]?.date || snapshot.today : '';
     const lastDay = snapshot ? snapshot.days[snapshot.days.length - 1]?.date || firstDay : '';
 
@@ -192,9 +239,9 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
             {snapshot ? (
                 <Section
                     title={t('manageStaff.form.currentSchedule')}
-                    caption={`${t('manageStaff.scheduleForm.time')}: ${snapshot.timezone}. ${t('manageStaff.scheduleForm.breakHint')}`}
+                    caption={t('manageStaff.scheduleForm.breakHint')}
                     actionLabel={t('manageStaff.form.refresh')}
-                    onAction={() => { if (busy) return; setReviewing(false); void refresh(); }}
+                    onAction={() => { if (!busy) void reloadAll(); }}
                 >
                     <View style={styles.pager}>
                         <Pressable
@@ -239,7 +286,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                     <View style={styles.snapshotRow}>
                                         <View style={styles.snapshotDate}>
                                             <Text style={ui.strong}>{dmy(day.date).slice(0, 5)}</Text>
-                                            <Text style={ui.muted} numberOfLines={1}>{t(SOURCE_KEYS[day.source])}</Text>
+                                            <Text style={ui.muted} numberOfLines={1}>{t(ISO_DAY_KEYS[String(isoWeekdayOfYmd(day.date))])}</Text>
                                         </View>
                                         <View style={styles.snapshotBody}>
                                             {working ? (
@@ -248,11 +295,14 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                                     {day.breaks.length ? <Text style={ui.muted}>{t('manageStaff.scheduling.breaks')}: {ranges(day.breaks)}</Text> : null}
                                                     <Text style={ui.muted} numberOfLines={1}>{branchName(day.branch_id)}</Text>
                                                 </>
-                                            ) : day.source !== 'unconfigured' && day.source !== 'absence' ? (
+                                            ) : day.source === 'unconfigured' ? (
+                                                <Text style={ui.muted}>{t('manageStaff.scheduleForm.unconfigured')}</Text>
+                                            ) : day.source !== 'absence' || day.time_off_kind === 'day_off' ? (
                                                 <Text style={ui.muted}>{t('manageStaff.scheduling.off')}</Text>
                                             ) : null}
+                                            {day.source === 'day' ? <Text style={ui.muted}>{t('manageStaff.scheduleForm.day')}</Text> : null}
                                         </View>
-                                        {day.source === 'absence' ? <Badge label={t('manageStaff.scheduleForm.absence')} tone="warning" /> : null}
+                                        {day.source === 'absence' && day.time_off_kind !== 'day_off' ? <Badge label={t('manageStaff.scheduleForm.absence')} tone="warning" /> : null}
                                     </View>
                                 </View>
                             );
@@ -261,104 +311,145 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                 </Section>
             ) : null}
 
-            <Section title={t('manageStaff.scheduleForm.editorTitle')} caption={t('manageStaff.scheduleForm.draftHint')}>
-                <SegmentedTabs
-                    tabs={(['week', 'day'] as const).map((value) => ({
-                        key: value,
-                        label: t(value === 'week' ? 'manageStaff.scheduleForm.regularWeek' : 'manageStaff.scheduleForm.specificDay'),
-                    }))}
-                    value={kind}
-                    onChange={(value) => {
-                        if (saving) return;
-                        setKind(value);
-                        setDays(value === 'week' ? emptyWeek() : emptyDay());
-                        invalidateReview();
-                    }}
-                />
-                <View style={ui.card}>
-                    {draftFrom ? (
-                        <DateStepper
-                            label={t(kind === 'week' ? 'manageStaff.scheduleForm.effectiveFrom' : 'manageStaff.scheduleForm.date')}
-                            value={draftFrom}
-                            onChange={(value) => { setDraftFrom(value); invalidateReview(); }}
-                            min={snapshot?.today}
-                            today={snapshot?.today}
-                            disabled={saving}
-                        />
-                    ) : null}
-                    <View style={ui.hairline} />
-                    <Text style={ui.label}>{t('manageStaff.scheduleForm.branch')}</Text>
-                    <OptionList options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} value={branchId} onChange={(value) => { setBranchId(value); invalidateReview(); }} disabled={saving} />
-                </View>
-                <View style={styles.tools}>
-                    {kind === 'week' ? (
-                        <Button
-                            title={t('manageStaff.scheduleForm.copyBranch')}
-                            onPress={() => void fillFromBranch()}
-                            disabled={saving}
-                            variant="ghost"
-                            size="sm"
-                            leadingIcon={<Ionicons name="copy-outline" size={16} color={colors.text.primary} />}
-                        />
-                    ) : null}
-                    <Button
-                        title={t('manageStaff.scheduleForm.loadPlan')}
-                        onPress={() => void loadCurrentPlan()}
-                        disabled={saving || !draftFrom}
-                        variant="ghost"
-                        size="sm"
-                        leadingIcon={<Ionicons name="download-outline" size={16} color={colors.text.primary} />}
+            {snapshot ? (
+                <Section title={t('manageStaff.scheduleForm.editorTitle')} caption={t('manageStaff.scheduleForm.editorHint')}>
+                    <SegmentedTabs
+                        tabs={(['week', 'day'] as const).map((value) => ({
+                            key: value,
+                            label: t(value === 'week' ? 'manageStaff.scheduleForm.regularWeek' : 'manageStaff.scheduleForm.specificDay'),
+                        }))}
+                        value={kind}
+                        onChange={(value) => {
+                            if (saving || value === kind) return;
+                            setKind(value);
+                            setDraftFrom(snapshot.today);
+                            clearMessages();
+                        }}
                     />
-                </View>
-                {kind === 'day' ? (
-                    <View style={ui.inset}>
-                        {resetReview ? <Text style={ui.text}>{t('manageStaff.scheduleForm.resetReview', { date: dmy(draftFrom) })}</Text> : null}
-                        <Button
-                            title={t(resetReview ? 'manageStaff.scheduleForm.resetConfirm' : 'manageStaff.scheduleForm.resetDay')}
-                            onPress={() => void resetDay()}
-                            disabled={!snapshot || !draftFrom || draftFrom < snapshot.today || busy || !!loadError}
-                            variant="outline"
-                            size="sm"
-                        />
-                        {resetReview ? <Button title={t('manageStaff.common.cancel')} onPress={() => setResetReview(false)} variant="ghost" size="sm" /> : null}
-                    </View>
-                ) : null}
-                {Object.entries(days).map(([key, day]) => (
-                    <View key={key} style={ui.card}>
-                        <View style={styles.dayHeader}>
-                            <Text style={styles.dayTitle}>
-                                {key === 'day' ? t('manageStaff.scheduleForm.selectedDay') : t(ISO_DAY_KEYS[key])}
-                            </Text>
-                            {!day.intervals.length ? <StatusPill label={t('manageStaff.scheduling.off')} tone="neutral" /> : null}
+                    {kind === 'week' && draft.planned.length > 0 ? (
+                        <View style={styles.list}>
+                            {draft.planned.map((week, index) => (week.from ? (
+                                <View key={week.from} testID={`planned-week-${week.from}`}>
+                                    {index > 0 ? <View style={ui.hairline} /> : null}
+                                    <View style={styles.planned}>
+                                        <Text style={ui.strong}>{t('manageStaff.scheduleForm.plannedTitle', { date: dmy(week.from) })}</Text>
+                                        <Text style={ui.muted}>{weekSummary(week)}</Text>
+                                        <Button
+                                            title={t(base === week ? 'manageStaff.scheduleForm.plannedBack' : 'manageStaff.scheduleForm.plannedOpen')}
+                                            onPress={() => moveTo(base === week ? snapshot.today : week.from ?? snapshot.today)}
+                                            disabled={busy || draft.dirty}
+                                            variant="outline"
+                                            size="sm"
+                                            style={styles.plannedAction}
+                                        />
+                                    </View>
+                                </View>
+                            ) : null))}
                         </View>
-                        <RangesEditor label={t('manageStaff.scheduling.work')} ranges={day.intervals} disabled={saving} onChange={(intervals) => changeDay(key, { ...day, intervals })} />
-                        <RangesEditor label={t('manageStaff.scheduling.breaks')} ranges={day.breaks} disabled={saving} onChange={(breaks) => changeDay(key, { ...day, breaks })} />
+                    ) : null}
+                    {base?.from ? <FeedbackBanner variant="info" message={t('manageStaff.scheduleForm.plannedEditing', { date: dmy(base.from) })} compact /> : null}
+                    <View style={ui.card}>
+                        {draftFrom ? (
+                            <DateStepper
+                                label={t(kind === 'week' ? 'manageStaff.scheduleForm.effectiveFrom' : 'manageStaff.scheduleForm.date')}
+                                value={draftFrom}
+                                onChange={moveTo}
+                                min={snapshot.today}
+                                today={snapshot.today}
+                                disabled={saving}
+                            />
+                        ) : null}
+                        {base ? (
+                            <>
+                                <View style={ui.hairline} />
+                                <Text style={ui.label}>{t('manageStaff.scheduleForm.branch')}</Text>
+                                <OptionList options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} value={branchId} onChange={(value) => { setBranchId(value); clearMessages(); }} disabled={saving} />
+                            </>
+                        ) : null}
                     </View>
-                ))}
-                {reviewing ? (
-                    <FeedbackBanner
-                        variant="info"
-                        message={`${t(kind === 'week' ? 'manageStaff.scheduleForm.willPublishWeek' : 'manageStaff.scheduleForm.willPublishDay')} ${dmy(draftFrom)}. ${t('manageStaff.scheduleForm.branch')}: ${branchName(branchId)}.${kind === 'week' ? ` ${t('manageStaff.scheduleForm.overrideHint')}` : ''}\n${t('manageStaff.scheduleForm.conflictHint')}`}
-                    />
-                ) : null}
-                {notice ? <Text style={ui.text} accessibilityLiveRegion="polite">{notice}</Text> : null}
-                {conflicts.length > 0 ? (
-                    <View style={ui.inset}>
-                        {conflicts.map((conflict) => (
-                            <Text key={conflict.id} style={ui.muted}>
-                                • {t('manageStaff.scheduleForm.booking')} {formatInTimeZone(new Date(conflict.start_at), snapshot?.timezone || 'UTC', 'dd.MM.yyyy HH:mm')} — {conflict.id.slice(0, 8)}
-                            </Text>
-                        ))}
-                    </View>
-                ) : null}
-                <Button
-                    title={t(saving ? 'manageStaff.scheduleForm.save' : reviewing ? 'manageStaff.scheduleForm.confirm' : 'manageStaff.scheduleForm.review')}
-                    onPress={() => void publish()}
-                    disabled={saving || loading || !!loadError || !snapshot}
-                    loading={saving}
-                    fullWidth
-                />
-            </Section>
+                    {draft.error ? (
+                        <ErrorState
+                            compact
+                            title={t(kind === 'week' ? 'manageStaff.scheduleForm.weekLoadError' : 'manageStaff.scheduleForm.dayLoadError')}
+                            message={t('manageStaff.scheduleForm.notLoadedHint')}
+                            retryLabel={t('manageStaff.scheduleForm.retry')}
+                            onRetry={() => void draft.reload()}
+                        />
+                    ) : null}
+                    {!base && !draft.error ? <SkeletonCard lines={kind === 'week' ? 7 : 3} /> : null}
+                    {base ? (
+                        <>
+                            {base.source === 'unconfigured' && kind === 'week' && !draft.dirty ? (
+                                <FeedbackBanner variant="info" message={t('manageStaff.scheduleForm.weekNotSet')} compact />
+                            ) : null}
+                            {base.source === 'absence' ? (
+                                <FeedbackBanner variant="warning" message={t(base.dayOff ? 'manageStaff.scheduleForm.dayOffWarning' : 'manageStaff.scheduleForm.absenceWarning')} compact />
+                            ) : null}
+                            {kind === 'week' ? (
+                                <View style={styles.tools}>
+                                    <Button
+                                        title={t('manageStaff.scheduleForm.fillFromBranch')}
+                                        onPress={() => void fillFromBranch()}
+                                        disabled={saving}
+                                        variant="ghost"
+                                        size="sm"
+                                        leadingIcon={<Ionicons name="copy-outline" size={16} color={colors.text.primary} />}
+                                    />
+                                </View>
+                            ) : (
+                                <Button
+                                    title={t('manageStaff.scheduleForm.resetDay')}
+                                    onPress={() => void resetDay()}
+                                    disabled={busy || !!loadError}
+                                    variant="outline"
+                                    size="sm"
+                                />
+                            )}
+                            {Object.entries(days).map(([key, day]) => (
+                                <View key={key} style={ui.card} testID={`schedule-edit-${key}`}>
+                                    <View style={styles.dayHeader}>
+                                        <Text style={styles.dayTitle}>
+                                            {key === 'day' ? t('manageStaff.scheduleForm.selectedDay') : t(ISO_DAY_KEYS[key])}
+                                        </Text>
+                                        {!day.intervals.length ? <StatusPill label={t('manageStaff.scheduling.off')} tone="neutral" /> : null}
+                                    </View>
+                                    <RangesEditor label={t('manageStaff.scheduling.work')} ranges={day.intervals} disabled={saving} onChange={(intervals) => changeDay(key, { intervals, breaks: intervals.length ? day.breaks : [] })} />
+                                    {day.intervals.length ? (
+                                        <RangesEditor label={t('manageStaff.scheduling.breaks')} ranges={day.breaks} disabled={saving} onChange={(breaks) => changeDay(key, { ...day, breaks })} />
+                                    ) : null}
+                                </View>
+                            ))}
+                        </>
+                    ) : null}
+                    {draft.dirty && overridden ? <FeedbackBanner variant="warning" message={overridden} compact /> : null}
+                    {notice ? (
+                        <FeedbackBanner
+                            variant={notice.variant}
+                            message={notice.message}
+                            compact
+                            action={notice.stale ? <Button title={t('manageStaff.form.refresh')} size="sm" variant="outline" onPress={() => void reloadAll()} /> : undefined}
+                        />
+                    ) : null}
+                    {conflicts.length > 0 ? (
+                        <View style={ui.inset}>
+                            {conflicts.map((conflict) => (
+                                <Text key={conflict.id} style={ui.muted}>
+                                    • {t('manageStaff.scheduleForm.booking')} {formatInTimeZone(new Date(conflict.start_at), snapshot.timezone || 'UTC', 'dd.MM.yyyy HH:mm')}
+                                </Text>
+                            ))}
+                        </View>
+                    ) : null}
+                    {base ? (
+                        <Button
+                            title={t(saving ? 'manageStaff.scheduleForm.save' : kind === 'week' ? 'manageStaff.scheduleForm.saveWeek' : 'manageStaff.scheduleForm.saveDay')}
+                            onPress={() => void save()}
+                            disabled={busy || !!loadError || (!draft.dirty && !(kind === 'day' && base.source === 'unconfigured'))}
+                            loading={saving}
+                            fullWidth
+                        />
+                    ) : null}
+                </Section>
+            ) : null}
 
             <TimeOffEditor bizId={bizId} staffId={staffId} onChanged={refresh} />
         </View>
@@ -588,6 +679,8 @@ const styles = StyleSheet.create({
     formActions: { flexDirection: 'row', gap: space.md },
     secondary: { flex: 1 },
     primary: { flex: 2 },
+    planned: { gap: space.xs, paddingVertical: space.md },
+    plannedAction: { alignSelf: 'flex-start', marginTop: space.xs },
     absence: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
     absenceBody: { flex: 1, gap: space.xxs },
     absenceCancel: { alignSelf: 'flex-start', paddingHorizontal: 0, marginBottom: space.xs },

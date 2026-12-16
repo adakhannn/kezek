@@ -32,7 +32,7 @@ export const manageDaysOffEn: Record<keyof typeof manageDaysOffRu, string> = {
     'manageDaysOff.free': 'Nobody is off',
     'manageDaysOff.kind.picked': 'Picked',
     'manageDaysOff.kind.assigned': 'Set by a manager',
-    'manageDaysOff.kind.absence': 'Away',
+    'manageDaysOff.kind.absence': 'Not working',
     'manageDaysOff.kind.fixed': 'Regular day off',
     'manageDaysOff.whoIsOff': 'Who is off',
     'manageDaysOff.assignTo': 'Set a day off for',

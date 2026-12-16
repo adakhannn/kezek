@@ -4,6 +4,7 @@ import type {
     AuditLogEntry,
     FoundUser,
     ManagedFinancePayload,
+    PlannedWeek,
     ScheduleContextPayload,
     ScheduleSnapshot,
     StaffDetailPayload,
@@ -200,7 +201,15 @@ export async function fetchScheduleSnapshot(bizId: string, staffId: string, from
     return unwrap(await request<ScheduleSnapshot>(bizId, `/api/staff/${id(staffId)}/schedule${query}`), 'schedule_load_failed');
 }
 
-export type ScheduleDraft = { revision: number; days: WeekPlan; branchId?: string | null; source?: string };
+/** `planned` comes with a week, `time_off_kind` with a closed day; an older server sends neither. */
+export type ScheduleDraft = {
+    revision: number;
+    days: WeekPlan;
+    branchId?: string | null;
+    source?: string;
+    planned?: PlannedWeek[];
+    time_off_kind?: 'absence' | 'day_off';
+};
 
 export async function fetchScheduleDraft(bizId: string, staffId: string, kind: 'week' | 'day', date: string): Promise<ScheduleDraft> {
     const params = new URLSearchParams({ draftKind: kind, draftDate: date });

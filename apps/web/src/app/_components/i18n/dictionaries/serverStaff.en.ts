@@ -146,7 +146,7 @@ export const serverStaffEn = {
     'server.staff.scheduleOutsideBranchHours': 'The working intervals fall outside the branch hours, or the branch hours are not set.',
     'server.staff.scheduleStale': 'The schedule has already changed. Refresh the data before saving.',
     'server.staff.scheduleForbidden': 'You do not have permission to change the schedule.',
-    'server.staff.scheduleWeekRequired': 'Publish a regular week effective on the selected date first.',
+    'server.staff.scheduleWeekRequired': 'First set a regular schedule that applies on this date.',
     'server.staff.scheduleDraftManagerOnly': 'Only a manager can see the draft.',
     'server.staff.staffCannotPublishSchedule': 'Staff members cannot publish their own schedule.',
     'server.staff.regularScheduleBookingConflict': 'The regular schedule conflicts with client bookings.',

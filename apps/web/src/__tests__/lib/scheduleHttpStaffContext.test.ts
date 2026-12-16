@@ -1,8 +1,13 @@
 import { scheduleHttp } from '@/lib/scheduling/server';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { getServiceClient } from '@/lib/supabaseService';
 
+import { createTableMock } from '../api/testHelpers';
+
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+jest.mock('@/lib/dayOff/dayOffConfig', () => ({ dayOffPicksEnabled: jest.fn() }));
 jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(), getStaffContextForRequest: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -39,5 +44,54 @@ describe('GET /api/staff/me/schedule (S3)', () => {
         const response = await scheduleHttp(new Request('http://localhost/api/staff/me/schedule'));
         expect(response.status).toBe(503);
         expect(getStaffContextForRequest).not.toHaveBeenCalled();
+    });
+});
+
+describe('what the schedule says about closed days and planned weeks (B-011)', () => {
+    const closed = (date: string) => ({ date, branch_id: 'b', tz: 'Asia/Bishkek', source: 'absence', intervals: [], breaks: [] });
+    const work = { date: '2026-12-16', branch_id: 'b', tz: 'Asia/Bishkek', source: 'week', intervals: [{ start: '10:00', end: '19:00' }], breaks: [] };
+
+    function client(tables: Record<string, unknown>, rpcData: unknown) {
+        const mock = createTableMock({ businesses: { data: [{ tz: 'Asia/Bishkek' }] }, ...tables } as never);
+        jest.mocked(getServiceClient).mockReturnValue({ from: (mock as unknown as { from: unknown }).from, rpc: jest.fn().mockResolvedValue({ data: rpcData, error: null }) } as never);
+        return mock;
+    }
+    const readDays = async () => {
+        jest.mocked(getStaffContextForRequest).mockResolvedValue({ staffId: STAFF, bizId: 'biz-1' } as never);
+        const response = await scheduleHttp(new Request('http://localhost/api/staff/me/schedule?from=2026-12-16&to=2026-12-18'));
+        return (await response.json()).data.days as Record<string, unknown>[];
+    };
+    const snapshot = { revision: 1, timezone: 'Asia/Bishkek', today: '2026-12-16', days: [work, closed('2026-12-17'), closed('2026-12-18')] };
+
+    test('a day off and an absence differ by time_off_kind; the source stays as old apps know it', async () => {
+        jest.mocked(dayOffPicksEnabled).mockReturnValue(true);
+        client({ staff_time_off: { data: [
+            { date_from: '2026-12-17', date_to: '2026-12-17', kind: 'day_off' },
+            { date_from: '2026-12-18', date_to: '2026-12-25', kind: 'absence' },
+        ] } }, snapshot);
+        const days = await readDays();
+        expect(days.map(day => [day.source, day.time_off_kind])).toEqual([['week', undefined], ['absence', 'day_off'], ['absence', 'absence']]);
+    });
+
+    test('an unread kind leaves the schedule as it is', async () => {
+        jest.mocked(dayOffPicksEnabled).mockReturnValue(true);
+        client({ staff_time_off: { error: { message: 'timeout' } } }, snapshot);
+        expect(await readDays()).toEqual(snapshot.days);
+    });
+
+    test('a week draft carries the planned weeks, the last saved one for each date', async () => {
+        jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'u', bizId: 'biz-1' } as never);
+        const mock = client({ staff_schedule_versions: { data: [
+            { effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'new' }, revision: 5 },
+            { effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'old' }, revision: 4 },
+            { effective_from: '2027-03-01', branch_id: 'c', days: { 1: 'march' }, revision: 3 },
+        ] } }, { revision: 5, days: {}, branchId: 'b', source: 'week' });
+        const response = await scheduleHttp(new Request('http://localhost/x?draftKind=week&draftDate=2026-12-16'), STAFF);
+        expect((await response.json()).data).toEqual({
+            revision: 5, days: {}, branchId: 'b', source: 'week',
+            planned: [{ from: '2027-02-01', branchId: 'b', days: { 1: 'new' } }, { from: '2027-03-01', branchId: 'c', days: { 1: 'march' } }],
+        });
+        const calls = (mock as unknown as { queries: { table: string; calls: unknown[][] }[] }).queries.find(query => query.table === 'staff_schedule_versions')!.calls;
+        expect(calls).toEqual(expect.arrayContaining([['eq', 'staff_id', STAFF], ['eq', 'biz_id', 'biz-1'], ['eq', 'kind', 'week'], ['gt', 'effective_from', '2026-12-16']]));
     });
 });

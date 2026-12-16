@@ -146,7 +146,7 @@ export const serverStaffRu = {
     'server.staff.scheduleOutsideBranchHours': 'Рабочие интервалы выходят за часы филиала либо часы филиала не настроены.',
     'server.staff.scheduleStale': 'График уже изменён. Обновите данные перед сохранением.',
     'server.staff.scheduleForbidden': 'Недостаточно прав для изменения графика.',
-    'server.staff.scheduleWeekRequired': 'Сначала опубликуйте обычную неделю, действующую на выбранную дату.',
+    'server.staff.scheduleWeekRequired': 'Сначала задайте обычный график, который действует на эту дату.',
     'server.staff.scheduleDraftManagerOnly': 'Черновик доступен руководителю.',
     'server.staff.staffCannotPublishSchedule': 'Сотрудник не может самостоятельно публиковать график.',
     'server.staff.regularScheduleBookingConflict': 'Обычный график конфликтует с записями клиентов.',

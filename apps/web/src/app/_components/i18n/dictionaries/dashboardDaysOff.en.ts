@@ -38,7 +38,7 @@ export const dashboardDaysOffEn = {
     'manageDaysOff.free': 'Nobody is off',
     'manageDaysOff.kind.picked': 'Picked',
     'manageDaysOff.kind.assigned': 'Set by a manager',
-    'manageDaysOff.kind.absence': 'Away',
+    'manageDaysOff.kind.absence': 'Not working',
     'manageDaysOff.kind.fixed': 'Regular day off',
     'manageDaysOff.mode': 'Mode',
     'manageDaysOff.mode.fixed': 'Regular days off',

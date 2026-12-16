@@ -52,6 +52,66 @@ export function emptyDay(): WeekPlan {
     return { day: { intervals: [], breaks: [] } };
 }
 
+const dayWorks = (day: ScheduleDayPlan | undefined) => !!day && day.intervals.length > 0;
+
+/** True when the week has at least one working day. */
+export function hasWorkingDays(days: WeekPlan): boolean {
+    return Object.values(days).some(dayWorks);
+}
+
+/** Weekdays the master works now and would no longer work after saving `next`. */
+export function lostWorkDays(current: WeekPlan, next: WeekPlan): string[] {
+    return Object.keys(current).filter((key) => dayWorks(current[key]) && !dayWorks(next[key]));
+}
+
+/** Neighbouring weekdays with the same hours together: «Пн–Пт 10:00–19:00». */
+export function groupWeek(week: WeekPlan): { from: string; to: string; intervals: TimeRange[] }[] {
+    const groups: { from: string; to: string; intervals: TimeRange[] }[] = [];
+    for (const key of Object.keys(emptyWeek())) {
+        const { intervals } = week[key];
+        const last = groups[groups.length - 1];
+        if (last && JSON.stringify(last.intervals) === JSON.stringify(intervals)) last.to = key;
+        else groups.push({ from: key, to: key, intervals });
+    }
+    return groups;
+}
+
+export function sameDays(a: WeekPlan, b: WeekPlan): boolean {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length
+        && keys.every((key) => !!b[key]
+            && JSON.stringify([a[key].intervals, a[key].breaks]) === JSON.stringify([b[key].intervals, b[key].breaks]));
+}
+
+/**
+ * Breaks as the server accepts them: a day in force carries the branch's breaks next to the master's
+ * own, so the same lunch can come twice or lie outside the master's hours.
+ */
+function tidyBreaks(day: ScheduleDayPlan): TimeRange[] {
+    const merged: TimeRange[] = [];
+    for (const pause of [...day.breaks].sort((a, b) => a.start.localeCompare(b.start))) {
+        const last = merged[merged.length - 1];
+        if (last && pause.start <= last.end) last.end = pause.end > last.end ? pause.end : last.end;
+        else merged.push({ ...pause });
+    }
+    return merged.flatMap((pause) => day.intervals
+        .map((work) => ({ start: pause.start > work.start ? pause.start : work.start, end: pause.end < work.end ? pause.end : work.end }))
+        .filter((part) => part.start < part.end));
+}
+
+/** The days of a schedule draft; null when the answer does not hold every day it must. */
+export function draftDays(draft: { days?: WeekPlan | null } | null | undefined, kind: 'week' | 'day'): WeekPlan | null {
+    const result = kind === 'week' ? emptyWeek() : emptyDay();
+    for (const key of Object.keys(result)) {
+        const day = draft?.days?.[key];
+        if (!day || !Array.isArray(day.intervals) || !Array.isArray(day.breaks)) return null;
+        const intervals = day.intervals.map(({ start, end }) => ({ start, end }));
+        const breaks = day.breaks.map(({ start, end }) => ({ start, end }));
+        result[key] = { intervals, breaks: kind === 'day' ? tidyBreaks({ intervals, breaks }) : breaks };
+    }
+    return result;
+}
+
 /** "Fill the draft from branch hours": branch rows (0 = Sunday) to ISO weekdays (Sunday = 7). */
 export function weekFromBranchHours(rows: BranchHoursWire[]): WeekPlan {
     const draft = emptyWeek();

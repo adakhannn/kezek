@@ -62,7 +62,7 @@ describe('masterCellLines', () => {
             expect(CELL_TONE[state]).toBeTruthy();
         }
         expect(masterCellLines(cell('free'), t, 'ru', oneBranch)).toEqual(['Свободно']);
-        expect(masterCellLines(cell('not_working'), t, 'ru', oneBranch)).toEqual(['Нерабочий день']);
+        expect(masterCellLines(cell('not_working'), t, 'ru', oneBranch)).toEqual(['Выходной']);
         expect(masterCellLines(cell('past'), t, 'ru', oneBranch)).toEqual(['Прошло']);
         expect(masterCellLines(cell('frozen'), t, 'ru', oneBranch)).toEqual(['Неделя закрыта']);
         expect(masterCellLines(cell('taken'), t, 'ru', oneBranch)).toEqual(['Этот день уже занят.']);
@@ -78,7 +78,7 @@ describe('masterCellLines', () => {
     it('names who took the day, with the branch only in a group of several branches', () => {
         expect(masterCellLines(cell('taken', { occupants: [occupant()] }), t, 'ru', twoBranches)).toEqual(['Выбрал: Бека (Филиал 2)']);
         expect(masterCellLines(cell('taken', { occupants: [occupant()] }), t, 'ru', oneBranch)).toEqual(['Выбрал: Бека']);
-        expect(masterCellLines(cell('frozen', { occupants: [occupant({ kind: 'absence' })] }), t, 'ru', oneBranch)).toEqual(['Неделя закрыта', 'Отсутствует: Бека']);
+        expect(masterCellLines(cell('frozen', { occupants: [occupant({ kind: 'absence' })] }), t, 'ru', oneBranch)).toEqual(['Неделя закрыта', 'Не работает: Бека']);
         // The master's own card is never listed as an occupant.
         expect(masterCellLines(cell('frozen', { occupants: [occupant()] }), t, 'ru', oneBranch, 's2')).toEqual(['Неделя закрыта']);
     });
@@ -100,7 +100,7 @@ describe('masterCellLines', () => {
 describe('occupantLabel', () => {
     it('never shows the absence reason', () => {
         const label = occupantLabel({ ...occupant({ kind: 'absence' }), reason: 'больничный' } as DayOffOccupant, t, true);
-        expect(label).toBe('Отсутствует: Бека');
+        expect(label).toBe('Не работает: Бека');
     });
     it('labels a regular day off and an assigned one', () => {
         expect(occupantLabel(occupant({ kind: 'fixed' }), t, true)).toBe('Выходной по графику: Бека');

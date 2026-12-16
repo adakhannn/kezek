@@ -47,7 +47,7 @@ type BookingsSheet = { date: string; bookings: DayOffBooking[]; count: number };
 /**
  * «Выходные» of the master (day-off SPEC v3 §2, §4.6; the website's /staff/schedule block): next week's
  * seven days to pick, cancel or change (cancel, then pick), the quota left, «откроется …» before the
- * window and the current week read-only. Colleagues are named on the days they take («Отсутствует: имя»,
+ * window and the current week read-only. Colleagues are named on the days they take («Не работает: имя»,
  * never the reason). A server without the feature (503) or a business with it off (403) gets a calm state.
  */
 export default function StaffDaysOffScreen() {

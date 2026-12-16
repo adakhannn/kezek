@@ -67,7 +67,7 @@ function fill(text: string, values: Record<string, string | number>): string {
 
 /**
  * Who takes a day, as a colleague sees it (SPEC §4.6, same as the app's occupantText): «Выбрал: Бека (филиал
- * 2)», «Выходной: Айбек» (set by a manager), «Отсутствует: Айбек» (never the reason), «Выходной по графику:
+ * 2)», «Выходной: Айбек» (set by a manager), «Не работает: Айбек» (never the reason), «Выходной по графику:
  * Азамат». The branch is named only when the group has several.
  */
 export function occupantLabel(occupant: DayOffOccupant, t: DayOffT, withBranch: boolean): string {

@@ -2,10 +2,12 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { explicitSchedulingEnabled } from './config';
-import { validDate, validatePublishSchedule, type ScheduleSnapshot } from './model';
+import { validDate, validatePublishSchedule, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
+import { logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 
 const messages: Record<string, string> = {
@@ -15,7 +17,7 @@ const messages: Record<string, string> = {
     SCHEDULE_STALE: 'График уже изменён. Обновите данные перед сохранением.',
     SCHEDULE_FORBIDDEN: 'Недостаточно прав для изменения графика.',
     SCHEDULE_NOT_FOUND: 'Сотрудник не найден или неактивен.',
-    SCHEDULE_WEEK_REQUIRED: 'Сначала опубликуйте обычную неделю, действующую на выбранную дату.',
+    SCHEDULE_WEEK_REQUIRED: 'Сначала задайте обычный график, который действует на эту дату.',
 };
 
 export async function readSchedule(staffId: string, bizId: string, from: string, to: string): Promise<ScheduleSnapshot> {
@@ -25,6 +27,50 @@ export async function readSchedule(staffId: string, bizId: string, from: string,
     });
     if (error) throw error;
     return data as ScheduleSnapshot;
+}
+
+type TimeOffKind = 'absence' | 'day_off';
+
+/**
+ * Says which closed days are a day off and which an absence. Returns null when it could not be read:
+ * the schedule itself is still right, the screens then say «Не работает».
+ */
+async function readTimeOffKinds(staffId: string, bizId: string, from: string, to: string): Promise<((date: string) => TimeOffKind) | null> {
+    // The kind column exists once the day-off migration is applied; before it every row is an absence.
+    if (!dayOffPicksEnabled()) return () => 'absence';
+    const { data, error } = await getServiceClient().from('staff_time_off').select('date_from,date_to,kind')
+        .eq('staff_id', staffId).eq('biz_id', bizId).is('cancelled_at', null)
+        .lte('date_from', to).gte('date_to', from);
+    if (error) {
+        logError('ExplicitSchedule', 'Failed to read time-off kinds', { staffId, error });
+        return null;
+    }
+    const rows = (data ?? []) as unknown as { date_from: string; date_to: string; kind: string | null }[];
+    return date => {
+        const covering = rows.filter(row => row.date_from <= date && date <= row.date_to);
+        return covering.length > 0 && covering.every(row => row.kind === 'day_off') ? 'day_off' : 'absence';
+    };
+}
+
+async function withTimeOffKinds(snapshot: ScheduleSnapshot, staffId: string, bizId: string): Promise<ScheduleSnapshot> {
+    const closed = (snapshot.days ?? []).filter(day => day.source === 'absence');
+    if (!closed.length) return snapshot;
+    const kindOf = await readTimeOffKinds(staffId, bizId, closed[0].date, closed[closed.length - 1].date);
+    if (!kindOf) return snapshot;
+    return { ...snapshot, days: snapshot.days.map(day => day.source === 'absence' ? { ...day, time_off_kind: kindOf(day.date) } : day) };
+}
+
+/** Regular weeks that start after `date`, the soonest first; of two with one start the last saved wins. */
+async function readPlannedWeeks(staffId: string, bizId: string, date: string): Promise<PlannedWeek[]> {
+    const { data, error } = await getServiceClient().from('staff_schedule_versions').select('effective_from,branch_id,days,revision')
+        .eq('staff_id', staffId).eq('biz_id', bizId).eq('kind', 'week').gt('effective_from', date)
+        .order('effective_from', { ascending: true }).order('revision', { ascending: false });
+    if (error) throw error;
+    const planned: PlannedWeek[] = [];
+    for (const row of (data ?? []) as unknown as { effective_from: string; branch_id: string; days: WeekPlan }[]) {
+        if (planned[planned.length - 1]?.from !== row.effective_from) planned.push({ from: row.effective_from, branchId: row.branch_id, days: row.days });
+    }
+    return planned;
 }
 
 export async function scheduleHttp(request: Request, staffId?: string) {
@@ -45,7 +91,10 @@ export async function scheduleHttp(request: Request, staffId?: string) {
                     p_staff: selectedStaff, p_biz: context.bizId, p_kind: kind as string, p_day: date,
                 });
                 if (error) throw error;
-                return createSuccessResponse(data);
+                const draft = data as unknown as Record<string, unknown>;
+                if (kind === 'week') return createSuccessResponse({ ...draft, planned: await readPlannedWeeks(selectedStaff, context.bizId, date) });
+                const kindOf = draft?.source === 'absence' ? await readTimeOffKinds(selectedStaff, context.bizId, date, date) : null;
+                return createSuccessResponse(kindOf ? { ...draft, time_off_kind: kindOf(date) } : draft);
             }
             const { data: business, error } = await getServiceClient().from('businesses').select('tz').eq('id', context.bizId).single();
             if (error) throw error;
@@ -53,7 +102,8 @@ export async function scheduleHttp(request: Request, staffId?: string) {
             const from = params.get('from') || today;
             if (!validDate(from)) throw new Error('SCHEDULE_INVALID');
             const end = new Date(`${from}T12:00:00Z`); end.setUTCDate(end.getUTCDate() + 13);
-            return createSuccessResponse(await readSchedule(selectedStaff, context.bizId, from, params.get('to') || end.toISOString().slice(0, 10)));
+            const snapshot = await readSchedule(selectedStaff, context.bizId, from, params.get('to') || end.toISOString().slice(0, 10));
+            return createSuccessResponse(await withTimeOffKinds(snapshot, selectedStaff, context.bizId));
         }
         if (!staffId) return createErrorResponse('forbidden', 'Сотрудник не может самостоятельно публиковать график.', undefined, 403);
         const body: unknown = await request.json();
