@@ -125,7 +125,7 @@ let created = false;
         for (const fn of functions) {
             assert.equal(await sql(`select has_function_privilege('authenticated', 'public.${fn}', 'EXECUTE')`), 'f', `ratings v2: ${fn}`);
         }
-        // 20261231230000 leaves a day of finance off without its discipline part: the live body, the same grants.
+        // 20261231250000 leaves a day of finance off without its discipline part: the live body, the same grants.
         await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.calculate_staff_day_metrics(uuid,date)')}`);
         for (const role of ['anon', 'authenticated']) {
             assert.equal(await sql(`select has_function_privilege('${role}', 'public.calculate_staff_day_metrics(uuid,date)', 'EXECUTE')`), 'f', `finance off: ${role}`);

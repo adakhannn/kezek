@@ -310,6 +310,31 @@ begin
     update public.bookings set client_name = 'Удалённый пользователь', client_phone = null where id = b;
     perform pg_temp.same('with the client', pg_temp.ev(b) || coalesce(public.booking_move_notice(b) ->> 'reason_text', ''), 'moved/owner/cabinet/other/-/t');
 end $$;
+
+-- «Финансы» are off (20261231250000): a move works as before and writes no money; the new master then says «Пришёл» himself.
+create function pg_temp.money() returns text language sql stable as $$
+    select md5(concat((select string_agg(x::text, '|' order by id) from public.staff_shifts x where biz_id = pg_temp.i('biz')),
+        (select string_agg(x::text, '|' order by x.id) from public.staff_shift_items x join public.staff_shifts s on s.id = x.shift_id where s.biz_id = pg_temp.i('biz')),
+        (select string_agg(x::text, '|' order by id) from public.staff_payouts x where biz_id = pg_temp.i('biz')),
+        (select string_agg(x::text, '|' order by id) from public.client_visit_packages x where client_id = pg_temp.i('client')),
+        (select string_agg(x::text, '|' order by x.id) from public.client_visit_package_uses x join public.bookings k on k.id = x.booking_id where k.biz_id = pg_temp.i('biz')),
+        (select string_agg(k.promotion_applied::text, '|' order by k.id) from public.bookings k where k.biz_id = pg_temp.i('biz')))) $$;
+do $$
+declare b uuid; v_before text; v_today date := (now() at time zone 'Asia/Bishkek')::date;
+begin
+    perform public.set_business_section(pg_temp.i('biz'), 'finance', false, pg_temp.i('owner'));
+    v_before := pg_temp.money();
+    b := pg_temp.book(pg_temp.at(12, '15:00'), 'staff', pg_temp.i('client'));
+    perform pg_temp.same('finance off: another master and time', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(12, '16:00')), '');
+    perform pg_temp.same('finance off: the place', pg_temp.place(b), 'staff2 16:00-16:30');
+    perform pg_temp.same('finance off: a discount still guards the client', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(13, '16:00')), 'BOOKING_MOVE_PRICE_RISES');
+    perform pg_temp.same('finance off: no money is written', pg_temp.money(), v_before);
+    update public.bookings set start_at = now() - interval '2 minutes', end_at = now() + interval '28 minutes' where id = b;
+    perform pg_temp.same('not the old master', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('master'))), 'BOOKING_FORBIDDEN');
+    perform pg_temp.same('the new master', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('master2'))), '');
+    perform pg_temp.same('named, without a shift', public.read_finance_off_periods(pg_temp.i('biz'), pg_temp.i('owner'), v_today - 1, v_today) #>> '{periods,0,visits}'
+        || (select count(*) from public.staff_shifts where biz_id = pg_temp.i('biz')), '10');
+end $$;
 rollback;
 select 'booking move checks passed' as result,
     (select count(*) from public.businesses where slug like 'move-check-%') as businesses_left,

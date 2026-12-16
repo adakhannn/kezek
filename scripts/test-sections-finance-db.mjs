@@ -2,7 +2,7 @@
 // connection or credentials.
 // node scripts/test-sections-finance-db.mjs
 //
-// «Финансы» switched off by the owner (20261231230000, docs/BUSINESS_SECTIONS.md):
+// «Финансы» switched off by the owner (20261231250000, docs/BUSINESS_SECTIONS.md):
 //   - refused while a shift is open, a master (a dismissed one too) is owed money or a prepaid package has visits left;
 //     a master who owes the business, promotions and discount cards do not stop it;
 //   - off: no new or reopened shift, no edit of a closed one, no payout, no prepaid sale, for every role; cards are sold;

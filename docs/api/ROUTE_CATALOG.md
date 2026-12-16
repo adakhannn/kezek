@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **348 route-файлов, 420 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **350 route-файлов, 422 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 907 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0aee2f2667d2f41bd72bc318d2816207cb3ed92df6909702845b15f80f9f1580`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 908 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `3556d96614ac49b01ec8ab67f30d54c223500044725cfd46cf9e98f670d39b70`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -134,6 +134,7 @@
 | `/api/bookings/[id]/confirm` | POST | [route](../../apps/web/src/app/api/bookings/[id]/confirm/route.ts) | [runConfirmBookingHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/history` | GET | [route](../../apps/web/src/app/api/bookings/[id]/history/route.ts) | [runBookingHistoryHttp](../../apps/web/src/lib/bookingHistoryHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/mark-attendance` | POST | [route](../../apps/web/src/app/api/bookings/[id]/mark-attendance/route.ts) | [runMarkAttendanceHttp](../../apps/web/src/lib/markAttendanceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/[id]/mark-own-visit` | POST | [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) | [runMarkOwnVisitHttp](../../apps/web/src/lib/markAttendanceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/move` | GET, POST | [route](../../apps/web/src/app/api/bookings/[id]/move/route.ts) | [runBookingMoveHttp, runBookingMoveOptionsHttp](../../apps/web/src/lib/bookingMoveHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/reschedule` | POST | [route](../../apps/web/src/app/api/bookings/[id]/reschedule/route.ts) | [runBookingRescheduleHttp](../../apps/web/src/lib/bookingRescheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/cancel-requests` | GET | [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) | [runCancelRequestListHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
@@ -265,6 +266,7 @@
 | `/api/me/favorites/[branchId]` | PUT, DELETE | [route](../../apps/web/src/app/api/me/favorites/[branchId]/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/favorites/ids` | GET | [route](../../apps/web/src/app/api/me/favorites/ids/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/favorites` | GET | [route](../../apps/web/src/app/api/me/favorites/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/me/finance-off-periods` | GET | [route](../../apps/web/src/app/api/me/finance-off-periods/route.ts) | [runFinanceOffPeriodsHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/return-reminders` | GET, PUT | [route](../../apps/web/src/app/api/me/return-reminders/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/visit-packages` | GET | [route](../../apps/web/src/app/api/me/visit-packages/route.ts) | [runMeVisitPackagesHttp](../../apps/web/src/lib/meVisitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/metrics/frontend` | POST | [route](../../apps/web/src/app/api/metrics/frontend/route.ts) | [runFrontendMetricsHttp](../../apps/web/src/lib/frontendMetricsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |

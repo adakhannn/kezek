@@ -292,7 +292,7 @@ let created = false;
         assert.equal(await dayScore(id(22)), '60.00');
         await assert.rejects(asRole('anon', `select public.calculate_staff_rating('${id(21)}')`), /permission denied/);
 
-        // ---- 20261231230000: a day of finance off has no shift to be late for, so no discipline part ----
+        // ---- 20261231250000: a day of finance off has no shift to be late for, so no discipline part ----
         await sql(`create table public.business_finance_off_periods(id uuid primary key default gen_random_uuid(), biz_id uuid not null, off_from timestamptz not null, off_to timestamptz);
             grant select on public.business_finance_off_periods to service_role;`);
         await installLiveFunction(sql, 'public.calculate_staff_day_metrics(uuid,date)');
@@ -540,6 +540,8 @@ let created = false;
         await sql(guestMigration);
         assert.equal(await state(), before);
 
+        // The second run of 20261210090100 put its own body back; 20261231250000 is the later one.
+        await installLiveFunction(sql, 'public.calculate_staff_day_metrics(uuid,date)');
         await assertLiveFunctions(sql, { suite: 'test-ratings-v2-isolated.cjs' });
         console.log('Ratings v2: public review rating (Bayesian, NULL below 3, triggers and nightly recompute), fixed internal index, specialties per service group, city backfill, frozen monthly rankings with consent and badges; re-run is a no-op.');
     } finally {

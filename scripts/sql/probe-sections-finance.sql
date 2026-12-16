@@ -1,11 +1,11 @@
--- Probe of 20261231230000_sections_finance for the live database, after the migration. Safe to run any time: short
+-- Probe of 20261231250000_sections_finance for the live database, after the migration. Safe to run any time: short
 -- timeouts, only rows it creates itself (a synthetic owner, master, client, business, branch, plan, booking), always rolled
 -- back at the end. It takes no lock on existing rows. Prints «PROBE OK …» as a notice and as the result row, or stops at the
 -- first failed check.
 --   docker exec -i <db> psql -X -U postgres -v ON_ERROR_STOP=1 -f - < scripts/sql/probe-sections-finance.sql
 -- A client that runs one statement batch (the SQL editor) works too: the failure is an exception, the transaction is gone.
 begin;
-set local lock_timeout = '2s';
+set local lock_timeout = '800ms';
 set local statement_timeout = '15s';
 set local idle_in_transaction_session_timeout = '30s';
 
@@ -42,6 +42,10 @@ begin
         (v_client, 'authenticated', 'authenticated', 'probe-' || v_client || '@example.invalid');
     insert into public.businesses(id, owner_id, name, slug, is_approved)
         values (v_biz, v_owner, 'Probe finance', 'probe-' || left(v_biz::text, 13), false);
+    -- Where the billing is launched (prod) the free plan limits masters and branches: a trial of a bigger one, as in booking-move-checks.sql.
+    insert into public.business_subscriptions(biz_id, plan_code, status, trial_ends_at)
+        select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
+        on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe', false);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values (v_staff, v_biz, v_branch, 'Probe', v_master, true);
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz, v_staff, v_branch, v_day - 1) on conflict do nothing;

@@ -149,9 +149,9 @@ export async function setupFinanceFixture(sql) {
  // 20261231180000/20261231210000: the owner's sections; nothing new of a switched-off one, sold packages and booked
  // promotions stay. The live functions first: the migrations replace them and keep their grants.
  for(const name of ['public.finance_is_platform_admin(uuid)','public.enqueue_supply_reminders(integer)']) await sql(`set check_function_bodies=off;\n${liveFunctionSql(name)}`);
- // 20261231230000: no new shifts, payouts and prepaid sales while «Финансы» are off; the master's «Пришёл».
+ // 20261231250000: no new shifts, payouts and prepaid sales while «Финансы» are off; the master's «Пришёл».
  await installLiveFunction(sql,'private.booking_own_master(uuid,uuid,uuid)');
- for(const name of ['20261231180000_business_sections.sql','20261231210000_sections_packages_promotions.sql','20261231230000_sections_finance.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
+ for(const name of ['20261231180000_business_sections.sql','20261231210000_sections_packages_promotions.sql','20261231250000_sections_finance.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

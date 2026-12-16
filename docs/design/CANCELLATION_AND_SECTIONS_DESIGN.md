@@ -261,7 +261,7 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 
 ## B10. Finance: option 1, built on 16 December 2026
 
-**Status: the owner chose option 1 on 16 December 2026; built in `20261231230000_sections_finance.sql`, rules in [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены).** The analysis below is the one the choice was made on.
+**Status: the owner chose option 1 on 16 December 2026; built in `20261231250000_sections_finance.sql`, rules in [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены).** The analysis below is the one the choice was made on.
 The approved rules are: off hides finance from the owner and the staff; nothing new can be created there; data is kept and
 comes back; the price does not change; switching off is refused while a shift is open or the business owes a master.
 Taken literally, they lose money data that cannot be entered later. Checked by reading the SQL and by running it on a clean

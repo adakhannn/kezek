@@ -158,7 +158,7 @@
   Проба после применения: [`probe-business-sections.sql`](../scripts/sql/probe-business-sections.sql) (только синтетические строки, всегда откатывается).
 - Миграция [`20261231210000_sections_packages_promotions.sql`](../supabase/migrations/20261231210000_sections_packages_promotions.sql): пакеты и акции, новые бизнесы.
   Проба: [`probe-sections-packages-promotions.sql`](../scripts/sql/probe-sections-packages-promotions.sql).
-- Миграция [`20261231230000_sections_finance.sql`](../supabase/migrations/20261231230000_sections_finance.sql): финансы.
+- Миграция [`20261231250000_sections_finance.sql`](../supabase/migrations/20261231250000_sections_finance.sql): финансы.
   Проба: [`probe-sections-finance.sql`](../scripts/sql/probe-sections-finance.sql). Откат сайта на версию без этого переключателя: сначала включить
   раздел всем, у кого он выключен, двумя первыми командами отката из заголовка миграции (раздел и его открытый период):
   старому сайту нечем его вернуть.

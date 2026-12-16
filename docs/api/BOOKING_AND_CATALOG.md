@@ -175,7 +175,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 <!-- api-contract: POST /api/bookings/[id]/mark-own-visit -->
 ### POST `/api/bookings/[id]/mark-own-visit`
 
-«Пришёл» у мастера, пока владелец держит раздел «Финансы» выключенным ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены)): смены нет, а визит надо завершить. Источники: [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) → [HTTP](../../apps/web/src/lib/markAttendanceHttpService.ts) → [service](../../apps/web/src/lib/markAttendanceService.ts) → [SQL](../../supabase/migrations/20261231230000_sections_finance.sql).
+«Пришёл» у мастера, пока владелец держит раздел «Финансы» выключенным ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены)): смены нет, а визит надо завершить. Источники: [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) → [HTTP](../../apps/web/src/lib/markAttendanceHttpService.ts) → [service](../../apps/web/src/lib/markAttendanceService.ts) → [SQL](../../supabase/migrations/20261231250000_sections_finance.sql).
 
 Доступ: сессия (cookie или Bearer), limiter normal; бизнес берётся из записи. Тела нет: всегда «Пришёл». SQL `mark_booking_attendance_command` пускает только **действующего мастера самой записи** и только при выключенных «Финансах»; руководитель по этому маршруту получает то же, что в mark-attendance с `attended: true`. «Не пришёл», отмена и чужие записи мастеру недоступны: это не обход [правил отмены](../design/CANCELLATION_AND_SECTIONS_DESIGN.md).
 

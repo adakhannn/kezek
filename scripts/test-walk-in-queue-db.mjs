@@ -383,7 +383,7 @@ async function main() {
         assert.equal(elsewhere.entry.status, 'waiting');
         act(elsewhere.entry.id, 'leave', actors.c2, 'client');
         setBiz(B2, `walk_in_queue_mode = 'off', walk_in_requires_shift = true`);
-        // «Финансы» off: no shifts exist, so the rule waits until the section is on again (20261231230000).
+        // «Финансы» off: no shifts exist, so the rule waits until the section is on again (20261231250000).
         assert.equal(preview(B1, BR2, M.m7, [SB], actors.c6, 'client_app').reason, 'shift_not_open');
         sql(`insert into public.business_sections(biz_id, section, is_on) values (${lit(B1)}, 'finance', false);`);
         assert.equal(preview(B1, BR2, M.m7, [SB], actors.c6, 'client_app').available, true, 'finance off');

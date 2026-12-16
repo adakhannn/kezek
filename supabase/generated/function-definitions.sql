@@ -4689,7 +4689,7 @@ begin
             v_reason := 'not_working_today';
         end if;
     end if;
-    -- 20261231230000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
+    -- 20261231250000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
     if v_reason is null and p_as = 'client' and v_biz.walk_in_requires_shift and private.business_section_on(p_biz, 'finance')
         and not exists (select 1 from public.staff_shifts sh where sh.staff_id = p_staff and sh.shift_date = p_day and sh.status = 'open') then
         v_reason := 'shift_not_open';
@@ -9704,7 +9704,7 @@ begin
     end if;
 
     -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
-    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231230000).
+    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231250000).
     if v_total_shifts > 0 then
         v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
         if v_shifts_with_late > 0 then
@@ -16315,7 +16315,7 @@ declare v_booking public.bookings%rowtype; v_target public.booking_status;
     v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean;
 begin
     v_manager:=p_actor_id is not null and public.finance_can_manage_business(p_actor_id,p_biz_id);
-    -- 20261231230000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
+    -- 20261231250000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
     if v_role not in ('service_role','postgres','supabase_admin') or p_actor_id is null
         or not (v_manager or p_attended is not false) then
         raise exception using errcode='42501',message='BOOKING_FORBIDDEN';
@@ -17497,7 +17497,14 @@ begin
         'off_now', not private.business_section_on(p_biz, 'finance'),
         'whole', p_from <= v_today and not exists (
             select 1 from generate_series(p_from, least(p_to, v_today), interval '1 day') d(day)
-             where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to)),
+             where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to))
+            -- The day of the switch may hold a shift, a payout or a sale made before it: then there are sums to show.
+            and not exists (select 1 from public.staff_shifts sh where sh.biz_id = p_biz and sh.shift_date between p_from and p_to
+                and (p_branch is null or sh.branch_id = p_branch) and (p_staff is null or sh.staff_id = p_staff))
+            and not exists (select 1 from public.staff_payouts sp where sp.biz_id = p_biz and (p_staff is null or sp.staff_id = p_staff)
+                and (sp.paid_at at time zone v_tz)::date between p_from and p_to)
+            and (p_staff is not null or not exists (select 1 from public.client_visit_packages k join public.visit_package_plans l on l.id = k.plan_id
+                where l.biz_id = p_biz and k.sale_price is not null and (k.purchased_at at time zone v_tz)::date between p_from and p_to)),
         'periods', coalesce((select jsonb_agg(jsonb_build_object('from', c.d_from, 'to', case when not c.is_open then c.d_to end,
             'visits', c.visits, 'package_visits', c.package_visits, 'package_amount', c.package_amount) order by c.d_from) from counted c), '[]'::jsonb))
       into v_result;

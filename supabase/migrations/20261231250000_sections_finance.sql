@@ -39,7 +39,7 @@
 --   drop function public.business_finance_obligations(uuid); drop function public.read_finance_off_periods(uuid, uuid, date, date, uuid, uuid);
 --   Keep public.business_finance_off_periods if any business has used the switch: it is the only record of the days without
 --   amounts. Else: drop table public.business_finance_off_periods;
---   then supabase migration repair --status reverted 20261231230000 and regenerate the types.
+--   then supabase migration repair --status reverted 20261231250000 and regenerate the types.
 --
 -- Probe after applying: scripts/sql/probe-sections-finance.sql (synthetic rows only, always rolled back).
 begin;
@@ -57,7 +57,7 @@ create table public.business_finance_off_periods (
 create unique index business_finance_off_periods_open on public.business_finance_off_periods (biz_id) where off_to is null;
 create index business_finance_off_periods_biz on public.business_finance_off_periods (biz_id, off_from);
 comment on table public.business_finance_off_periods is
-    'When the owner kept «Финансы» off: visits of these days have no amounts and reports say so. off_to null = off now. Service role only (20261231230000).';
+    'When the owner kept «Финансы» off: visits of these days have no amounts and reports say so. off_to null = off now. Service role only (20261231250000).';
 alter table public.business_finance_off_periods enable row level security;
 revoke all on table public.business_finance_off_periods from public, anon, authenticated, service_role;
 grant select on table public.business_finance_off_periods to service_role;
@@ -84,7 +84,7 @@ end;
 $$;
 revoke all on function private.enforce_finance_on() from public, anon, authenticated, service_role;
 comment on function private.enforce_finance_on() is
-    'Refuses a new or reopened shift, an edit of a closed one, a payout and a prepaid package sale while «Финансы» are off (PT409 SECTION_OFF), for every role (20261231230000).';
+    'Refuses a new or reopened shift, an edit of a closed one, a payout and a prepaid package sale while «Финансы» are off (PT409 SECTION_OFF), for every role (20261231250000).';
 
 create trigger enforce_finance_on_shift_insert before insert on public.staff_shifts
     for each row execute function private.enforce_finance_on();
@@ -139,7 +139,7 @@ $$;
 revoke all on function public.business_finance_obligations(uuid) from public, anon, authenticated;
 grant execute on function public.business_finance_obligations(uuid) to service_role;
 comment on function public.business_finance_obligations(uuid) is
-    'What has to be settled before «Финансы» are switched off: open shifts, debts to masters, prepaid packages; and what to warn about. Service role only (20261231230000).';
+    'What has to be settled before «Финансы» are switched off: open shifts, debts to masters, prepaid packages; and what to warn about. Service role only (20261231250000).';
 
 -- ---------------------------------------------------------------- 4. the switch
 CREATE OR REPLACE FUNCTION public.set_business_section(p_biz uuid, p_section text, p_on boolean, p_actor uuid)
@@ -195,7 +195,7 @@ end;
 $function$
 ;
 comment on function public.set_business_section(uuid, text, boolean, uuid) is
-    'Switches a section of a business on or off; the owner or a platform admin. Promotions off stops the active ones; finance off is refused while something is open (SECTION_FINANCE_OPEN) and keeps the period. Service role only (20261231230000).';
+    'Switches a section of a business on or off; the owner or a platform admin. Promotions off stops the active ones; finance off is refused while something is open (SECTION_FINANCE_OPEN) and keeps the period. Service role only (20261231250000).';
 
 -- ---------------------------------------------------------------- 5. «Пришёл» by the master
 CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean)
@@ -210,7 +210,7 @@ declare v_booking public.bookings%rowtype; v_target public.booking_status;
     v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean;
 begin
     v_manager:=p_actor_id is not null and public.finance_can_manage_business(p_actor_id,p_biz_id);
-    -- 20261231230000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
+    -- 20261231250000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
     if v_role not in ('service_role','postgres','supabase_admin') or p_actor_id is null
         or not (v_manager or p_attended is not false) then
         raise exception using errcode='42501',message='BOOKING_FORBIDDEN';
@@ -300,7 +300,7 @@ begin
             v_reason := 'not_working_today';
         end if;
     end if;
-    -- 20261231230000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
+    -- 20261231250000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
     if v_reason is null and p_as = 'client' and v_biz.walk_in_requires_shift and private.business_section_on(p_biz, 'finance')
         and not exists (select 1 from public.staff_shifts sh where sh.staff_id = p_staff and sh.shift_date = p_day and sh.status = 'open') then
         v_reason := 'shift_not_open';
@@ -473,7 +473,7 @@ begin
     end if;
 
     -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
-    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231230000).
+    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231250000).
     if v_total_shifts > 0 then
         v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
         if v_shifts_with_late > 0 then
@@ -604,6 +604,6 @@ $$;
 revoke all on function public.read_finance_off_periods(uuid, uuid, date, date, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.read_finance_off_periods(uuid, uuid, date, date, uuid, uuid) to service_role;
 comment on function public.read_finance_off_periods(uuid, uuid, date, date, uuid, uuid) is
-    'The days of a range on which «Финансы» were off and the visits without amounts; a manager, or a master for himself. Service role only (20261231230000).';
+    'The days of a range on which «Финансы» were off and the visits without amounts; a manager, or a master for himself. Service role only (20261231250000).';
 
 commit;

@@ -3691,7 +3691,7 @@
     },
     "private.walk_in_evaluate(uuid,uuid,uuid,jsonb,text,date)": {
       "arguments": "p_biz uuid, p_branch uuid, p_staff uuid, p_services jsonb, p_as text, p_day date",
-      "body": "5dbe2407c738b6ab01e73534eebae2aa",
+      "body": "e0832374b64d877033bb69fc31aeda70",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5565,7 +5565,7 @@
     },
     "public.calculate_staff_day_metrics(uuid,date)": {
       "arguments": "p_staff_id uuid, p_metric_date date",
-      "body": "544ab77b65ba352a81efb85dad679b49",
+      "body": "75328fc6355bb16fd984890a7f305350",
       "config": [],
       "definer": false,
       "execute": {
@@ -8357,7 +8357,7 @@
     },
     "public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean",
-      "body": "4882fcab3eac5a144bf05bf6425504e2",
+      "body": "8ec4ea9bbc6c472f5a5cd98563f1a6f0",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -8919,7 +8919,7 @@
     },
     "public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "8be82ab1c762d4573d3ed1646dc161b3",
+      "body": "edd8b5710c87310ef79dd87a8e009af4",
       "config": [
         "search_path=pg_catalog, public"
       ],

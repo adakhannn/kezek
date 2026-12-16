@@ -27,7 +27,7 @@ try {
  await assert.rejects(call(command(ids.booking,ids.biz,ids.otherOwner)),/BOOKING_FORBIDDEN/);
  await assert.rejects(call(command(ids.booking,ids.otherBiz,ids.otherOwner)),/BOOKING_FORBIDDEN/);
  await assert.rejects(call(command(ids.booking,ids.biz,ids.staffUser,false)),/BOOKING_FORBIDDEN/);
- // The visit's own master is told to finish it in the shift while «Финансы» are on (20261231230000; off: test-sections-finance-db.mjs).
+ // The visit's own master is told to finish it in the shift while «Финансы» are on (20261231250000; off: test-sections-finance-db.mjs).
  await assert.rejects(call(command(ids.booking,ids.biz,ids.staffUser)),/ATTENDANCE_NEEDS_SHIFT/);
  console.log('PASS mandatory verified manager actor, tenant scope and legacy RPC ACL');
  // Force genuine overlap: first command has committed its changes only inside its open transaction.
