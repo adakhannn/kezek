@@ -3,6 +3,8 @@ export type DashboardHomeClientProps = {
     bizName: string | null;
     bizCity: string | null;
     formattedDate: string;
+    /** The business time zone: «today» is its day, the same on the server and in the browser. */
+    timezone: string;
     bookingsToday: number;
     staffActive: number;
     servicesActive: number;

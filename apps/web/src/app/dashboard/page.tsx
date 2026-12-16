@@ -26,6 +26,7 @@ export default async function DashboardHome() {
             bizName={data.bizName}
             bizCity={data.bizCity}
             formattedDate={data.formattedDate}
+            timezone={data.timezone}
             bookingsToday={data.bookingsToday}
             staffActive={data.staffActive}
             servicesActive={data.servicesActive}

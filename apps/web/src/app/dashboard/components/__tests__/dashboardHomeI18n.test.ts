@@ -10,6 +10,7 @@ const props = {
     bizName: 'Kezek Studio',
     bizCity: 'Osh',
     formattedDate: '2026-07-31T00:00:00.000Z',
+    timezone: 'Asia/Bishkek',
     bookingsToday: 0,
     staffActive: 0,
     servicesActive: 0,
@@ -71,5 +72,13 @@ describe('dashboard home localization', () => {
             .toBe('пятница, 20 ноября');
         expect(getDashboardHomeViewModel(friday, 'en', translator(dashboardEn)).formattedDateLocalized)
             .toBe('Friday, November 20');
+    });
+
+    test('after midnight in Bishkek the date is the new day, also on a server in UTC', () => {
+        const night = { ...props, formattedDate: '2026-12-16T23:16:00.000Z' };
+
+        expect(getDashboardHomeViewModel(night, 'ru', translator(dashboardRu)).formattedDateLocalized).toBe('четверг, 17 декабря');
+        expect(getDashboardHomeViewModel(night, 'ky', translator(dashboardKy)).formattedDateLocalized).toBe('17-декабрь, бейшемби');
+        expect(getDashboardHomeViewModel({ ...night, timezone: 'UTC' }, 'ru', translator(dashboardRu)).formattedDateLocalized).toBe('среда, 16 декабря');
     });
 });

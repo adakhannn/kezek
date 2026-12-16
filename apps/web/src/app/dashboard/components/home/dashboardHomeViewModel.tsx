@@ -75,6 +75,7 @@ export function getDashboardHomeViewModel(
         weekday: 'long',
         day: 'numeric',
         month: 'long',
+        timeZone: props.timezone,
     });
 
     const launchItems = getLaunchItems(props.launchChecklist, t);

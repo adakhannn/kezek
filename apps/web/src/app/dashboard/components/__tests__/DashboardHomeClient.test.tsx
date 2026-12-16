@@ -19,7 +19,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }) }));
 
 const emptyProps = {
-    bizName: 'Business', bizCity: null, formattedDate: '2026-09-17T00:00:00Z',
+    bizName: 'Business', bizCity: null, formattedDate: '2026-09-17T00:00:00Z', timezone: 'Asia/Bishkek',
     bookingsToday: 0, staffActive: 0, servicesActive: 0, branchesCount: 0,
     needOnboarding: true, launchChecklist: launchChecklist('empty'),
     ratingScore: null, ratingConfigScope: null, ratingWeights: null,
@@ -41,7 +41,7 @@ describe('DashboardHomeClient', () => {
             <DashboardHomeClient
                 bizName="Kezek Studio"
                 bizCity="Almaty"
-                formattedDate="2026-03-22T00:00:00.000Z"
+                formattedDate="2026-03-22T00:00:00.000Z" timezone="Asia/Bishkek"
                 bookingsToday={8}
                 staffActive={4}
                 servicesActive={12}
