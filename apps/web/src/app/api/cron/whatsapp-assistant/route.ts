@@ -25,8 +25,7 @@ async function runChannel(scope: string, run: () => Promise<AssistantWorkerResul
         // Null: the migration is not applied yet (logged once): nothing to do, not a failing cron every 2 minutes.
         const result = await run();
         // failed = a provider answer for one message (logged by the worker, the message is closed): the run itself is fine.
-        // Only errors (the worker or the database broke) make the run fail.
-        if (result?.errors) logError(scope, 'Assistant worker finished with errors', result);
+        // Only errors (the worker or the database broke) make the run fail: the route logs them and answers 503.
         return { result, failed: false };
     } catch (error) {
         logError(scope, 'Assistant worker failed', { name: error instanceof Error ? error.name : typeof error });
@@ -48,6 +47,7 @@ export async function GET(req: Request) {
         ]);
         if (whatsApp?.failed || telegram?.failed) return createErrorResponse('assistant_worker_failed', undefined, undefined, 503);
         const ok = !whatsApp?.result?.errors && !telegram?.result?.errors;
+        if (!ok) logError('BookingAssistantCron', 'Assistant worker finished with errors', { whatsApp: whatsApp?.result, telegram: telegram?.result });
         return NextResponse.json({
             ok, enabled: !!whatsApp?.result || !!telegram?.result, ...whatsApp?.result, ...(telegram?.result ? { telegram: telegram.result } : {}),
         }, { status: ok ? 200 : 503 });
