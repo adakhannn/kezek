@@ -5141,7 +5141,7 @@
     },
     "public.cancel_booking(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "dca18de4476b29ae8efb85ffba405b01",
+      "body": "d1b4b966498282a276012b86deeeb73e",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"

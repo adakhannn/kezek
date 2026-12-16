@@ -17,7 +17,8 @@ const sql=text=>docker(['exec','-i',container,'psql','-X','-qAt','-U','postgres'
 const lit=value=>`'${JSON.stringify(value).replaceAll("'","''")}'::jsonb`;
 const item={clientId:ids.item,bookingId:ids.booking,clientName:'Synthetic',serviceName:'Service',serviceAmount:1000,consumablesAmount:100};
 const save=revision=>`select save_staff_shift_command('${ids.staff}','${ids.biz}','${day}',${lit([item])},'${ids.owner}',false,${revision},'${ids.shift}')`;
-const cancel=`select cancel_booking('${ids.booking}')`;
+// The business cancels through the server, without a session of its own (20261231170000).
+const cancel=`select set_config('request.jwt.claim.sub','',false); select cancel_booking('${ids.booking}')`;
 const revision=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${ids.shift}'`));
 // The winner keeps its transaction open until the loser is seen waiting on its row locks
 // (lib/finance-race.mjs): a real overlap, not a sequential test or a fixed sleep.
@@ -37,6 +38,8 @@ try {
  await sql(await migrationPart('20261110123000_service_only_booking_commands.sql','create or replace function public.cancel_booking(','-- Deprecated internal wrappers'));
  // R25-10: cancel_booking as 20261125150000 redefines it (client cut-off at the start).
  await sql(await migration('20261125150000_client_cancel_cutoff.sql'));
+ // 20261231170000: a session cancels only its own booking.
+ await installLiveFunction(sql, 'public.cancel_booking(uuid)');
  // 20261226090600: the outbox lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');

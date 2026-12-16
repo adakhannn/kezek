@@ -1,4 +1,4 @@
--- Checks of the booking history (20261231160000) on the full schema: who, how and why for every path that changes a
+-- Checks of the booking history and of who may cancel (20261231160000, 20261231170000) on the full schema: who, how and why for every path that changes a
 -- booking, access, refusals and erasure. Run INSIDE a transaction that is rolled back (scripts/test-booking-events-db.mjs,
 -- or the probe of docs/BOOKING_CANCELLATION.md): it creates synthetic accounts and one business and keeps nothing.
 create temporary table t_ids (name text primary key, id uuid not null default gen_random_uuid()) on commit drop;
@@ -222,6 +222,24 @@ begin
         'booking_cancellation(uuid)', 'booking_history(uuid,uuid)']) f loop
         perform pg_temp.same('closed to browsers: ' || r.f, (has_function_privilege('anon', 'public.' || r.f, 'execute') or has_function_privilege('authenticated', 'public.' || r.f, 'execute'))::text, 'false');
     end loop;
+end $$;
+
+-- 20261231170000: a signed-in session cancels only its own booking; the business goes through cancel_booking_by_business.
+do $$
+declare b uuid; r record;
+begin
+    for r in select * from (values ('owner', 'BOOKING_CHANGED'), ('manager', 'BOOKING_CHANGED'), ('branchadmin', 'BOOKING_CHANGED'),
+                                   ('master', 'BOOKING_CHANGED'), ('stranger', 'BOOKING_FORBIDDEN'), ('other', 'BOOKING_FORBIDDEN')) x(who, want) loop
+        b := pg_temp.book();
+        perform pg_temp.same('direct call by ' || r.who, pg_temp.as_user(pg_temp.i(r.who), format('select public.cancel_booking(%L)', b)), r.want);
+        perform pg_temp.same('untouched by ' || r.who, (select status::text from public.bookings where id = b) || coalesce(pg_temp.ev(b), ''), 'confirmed');
+    end loop;
+    perform pg_temp.same('the command still cancels it', pg_temp.cancel_by(b, pg_temp.i('manager'), 'client_asked'), '');
+    perform pg_temp.same('a repeat from a session is silent', pg_temp.as_user(pg_temp.i('manager'), format('select public.cancel_booking(%L)', b)), '');
+    -- The manager's own visit to the salon, also after its start (20261125150000).
+    b := pg_temp.book(-2, pg_temp.i('manager'));
+    perform pg_temp.same('a manager cancels an own visit', pg_temp.as_user(pg_temp.i('manager'), format('select public.cancel_booking(%L)', b)), '');
+    perform pg_temp.same('the server without a session', pg_temp.as_user(null, format('select public.cancel_booking(%L)', pg_temp.book())), '');
 end $$;
 
 -- Personal data: the typed reason goes with the client (guest deletion, account deletion, retention); the author with their account.

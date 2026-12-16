@@ -9362,6 +9362,10 @@ declare
 begin
   v_booking := public._assert_booking_transition_access(p_booking_id);
   if v_booking.status='cancelled' then return; end if;
+  -- B-009: the business cancels with a reason, through cancel_booking_by_business.
+  if v_actor is not null and v_booking.client_id is distinct from v_actor then
+    raise exception using errcode='PT409',message='BOOKING_CHANGED';
+  end if;
   if v_booking.status='paid' or v_booking.promotion_applied is not null
     or v_booking.subscription_applied is not null
     or exists(select 1 from public.staff_shift_items i where i.booking_id=p_booking_id) then
