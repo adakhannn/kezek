@@ -25,6 +25,7 @@ import { callReturnReminder, returnReminderReadFailed, type ReturnReminderDb, ty
 
 import { serverReturnRemindersRu } from '@/app/_components/i18n/dictionaries/serverReturnReminders.ru';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, withErrorHandler } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
@@ -138,6 +139,8 @@ export async function runDashboardReturnRemindersUpdateHttp(req: Request): Promi
     const setDefault = 'defaultDays' in body;
     if (setDefault && body.defaultDays !== null && !isReturnReminderDays(body.defaultDays)) return invalidDays();
     const { bizId } = await getBizContextForManagers();
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
     const result = await callReturnReminder(db(), 'update_return_reminder_settings', {
         p_biz: bizId,
         p_enabled: typeof body.enabled === 'boolean' ? body.enabled : null,

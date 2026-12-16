@@ -78,6 +78,22 @@ describe('SectionsSettingsClient', () => {
         expect(await screen.findByText('Отказ сервера')).toBeTruthy();
     });
 
+    it('another tab opened another business: says so, not «Сохранено»', async () => {
+        await open();
+        fetchMock.mockImplementation(async () => answer({ ok: false, error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' }, false));
+        fireEvent.click(screen.getByTestId('section-switch-digest_push'));
+        expect(await screen.findByText('Открыт другой бизнес. Обновите экран и повторите.')).toBeTruthy();
+        expect(screen.queryByText('Сохранено')).toBeNull();
+        expect(screen.getByTestId('sections-settings')).toBeTruthy();
+    });
+
+    it('no queue line when the server could not read it', async () => {
+        fetchMock.mockImplementation(async () => answer({ ...settings, features: settings.features.slice(1) }));
+        await open();
+        expect(screen.queryByTestId('section-row-walk_in_queue')).toBeNull();
+        expect(screen.queryByText('Выключена')).toBeNull();
+    });
+
     it('a failed load is an error with a retry, not switches', async () => {
         fetchMock.mockImplementation(async () => answer({ ok: false }, false));
         render(<SectionsSettingsClient bizId="biz-1" />);

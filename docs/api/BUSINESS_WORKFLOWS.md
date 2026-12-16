@@ -175,7 +175,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Поле | Значение |
 | --- | --- |
 | Доступ | `getBizContextForManagers`, затем только владелец или платформенный админ (остальным 403 `forbidden`). Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`. Limiter `normal` |
-| Успех | 200 `{ ok: true, sections, features, supplies_pending }`. `sections` — `[{ key: supplies \| assistant \| reports, state: on \| off }]`; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная функция не приходит. `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано |
+| Успех | 200 `{ ok: true, sections, features, supplies_pending }`. `sections` — `[{ key: supplies \| assistant \| reports, state: on \| off }]`; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано |
 | Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (в том числе миграция не применена) |
 
 ### PUT `/api/dashboard/sections`
@@ -189,7 +189,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Успех | 200 — то же тело, что у GET, после изменения. Повтор безопасен |
 | Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 503 |
 
-Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим.
+Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим; экран называет им бизнес тем же заголовком `X-Kezek-Biz-Id`, и каждый отвечает 409 `business_mismatch`, если текущим стал другой.
 
 ### GET `/api/me/business-sections`
 
@@ -371,7 +371,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11), `description` (описание салона, строка либо null; пакет 3), `shift_open_radius_m`, `audience` (для кого салон: `women`, `men` или `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 validation) `rankingOptOut` (boolean: `true` — бизнес не участвует в рейтинге лучших мастеров, [RATINGS_V2](../RATINGS_V2.md)) и `reviewRequests` (boolean: «Просить клиентов оставить отзыв» после визита, `businesses.review_requests_enabled`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md); колонку пишет только сервер, триггер `businesses_guard_review_request_column`). Непустой строгий PATCH: меняются только переданные поля |
 | Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); `description` обрезается по краям, переводы строк Windows приводятся к `\n`, после этого не больше 500 символов (иначе 400 «Описание — не больше 500 символов»; CHECK `businesses_description_length` в БД), пустая строка или null очищают его; пропущенные поля сохраняются |
 | Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m`, `audience`, `ranking_opt_out`, `review_requests_enabled` и `walk_in_queue_*` |
-| Ошибки | 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется), проверяется до права владельца; 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
 
 **Проверено локально 9–10 ноября:** malformed JSON, пустой объект, неизвестные ключи и неверные типы отклоняются до записи по [schema](../../apps/web/src/lib/validation/businessUpdateSchemas.ts). One-field patch сохраняет остальные контакты; проверки [HTTP boundary](../../apps/web/src/__tests__/api/patchContracts.test.ts) и [service](../../apps/web/src/__tests__/lib/businessContactSettingsService.test.ts). Источники: [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts), [service](../../apps/web/src/lib/businessContactSettingsService.ts), [нормализация](../../apps/web/src/lib/businessContacts.ts), [isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts).
 
@@ -1292,7 +1292,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict, хотя бы один ключ: `{ enabled?: boolean, defaultMode?: "fixed" \| "pick", defaultQuota?: 0..7 }`; отсутствующий ключ не меняется; `opensAt` в v1 не задаётся |
 | Успех | `data: DayOffSettings` после записи; изменение пишется в журнал |
-| Ошибки | 400; 403 `forbidden`; 404; 429 |
+| Ошибки | 400; 403 `forbidden`; 404; 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 429 |
 
 ### PUT `/api/dashboard/days-off/profile`
 
@@ -1592,7 +1592,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict `ReturnReminderSettingsBody` — `{ enabled?: boolean, defaultDays?: number \| null }`; пропущенные поля не меняются |
 | Успех | `S(ReturnReminderSettingsResponse)` — `{ settings }`. Повторное включение начинает отсчёт заново: пропущенные за время выключения сроки не догоняются |
-| Ошибки | 503; 400 `validation`; 401/403; 503 `return_reminder_busy`; 429; 500 |
+| Ошибки | 503; 400 `validation`; 401/403; 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 503 `return_reminder_busy`; 429; 500 |
 
 <!-- api-contract: PUT /api/dashboard/services/[id]/return-reminder -->
 ### PUT `/api/dashboard/services/[id]/return-reminder`

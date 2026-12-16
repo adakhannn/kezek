@@ -16,7 +16,7 @@ import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import type { ChatSettings } from '@/lib/bookingChat/settings';
-import { loadWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
+import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { readDayOffSettingsRow, type DayOffDb } from '@/lib/dayOff/dayOffService';
 import { logError } from '@/lib/log';
@@ -73,13 +73,15 @@ async function readFeatures({ admin, bizId, userId }: Scope): Promise<FeatureSwi
     const [business, queue, dayOff, chat, whatsapp, telegram] = await Promise.all([
         admin.from('businesses').select('review_requests_enabled,return_reminders_enabled,weekly_digest_email,weekly_digest_push,ranking_opt_out')
             .eq('id', bizId).maybeSingle(),
-        loadWalkInQueueSettings(admin, bizId),
+        readWalkInQueueSettings(admin, bizId),
         dayOffPicksEnabled() ? readDayOffSettingsRow(admin as unknown as DayOffDb, bizId) : Promise.resolve('error' as const),
         clientAssistantEnabled() ? readClientAssistantSettings(admin, bizId, userId) : Promise.resolve(null),
         readWhatsAppSettings(admin, bizId, userId, '', 'ru'),
         readTelegramSettings(admin, bizId, userId, '', 'ru'),
     ]);
-    const features: FeatureSwitchState[] = [{ key: 'walk_in_queue', mode: queue.mode }];
+    const features: FeatureSwitchState[] = [];
+    if (queue) features.push({ key: 'walk_in_queue', mode: queue.mode });
+    else logError('BusinessSections', 'The queue mode could not be read', { bizId });
     if (dayOff !== 'error') features.push({ key: 'days_off', on: dayOff?.enabled === true });
     if (chat?.ok) features.push({ key: 'client_chat', on: chat.data.enabled, ...(chat.data.exhausted_reason === 'not_in_plan' ? { block: 'not_in_plan' as const } : {}) });
     // Not connected by Kezek yet and off: nothing to switch, so no line (the settings card explains it).

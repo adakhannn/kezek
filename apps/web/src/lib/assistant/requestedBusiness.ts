@@ -5,7 +5,7 @@ import { createErrorResponse } from '@/lib/apiErrorHandler';
 
 /**
  * `X-Kezek-Biz-Id`: the business the caller has on screen (the mobile app sends it on every «Помощник» and
- * «Чат-запись» settings call). The dashboard routes act on the current business (user_current_business), which another
+ * «Чат-запись» settings call, and «Настройки → Разделы» on every call of the site and the app). The dashboard routes act on the current business (user_current_business), which another
  * tab or device may have switched; when the header is present and names a different business — or is not a uuid — the
  * route answers 409 business_mismatch before any rate limit, quota reserve or model call. No header: unchanged.
  */

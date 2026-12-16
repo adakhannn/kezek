@@ -173,6 +173,27 @@ describe('ManageSectionsScreen', () => {
         expect(await screen.findByText('Сохранено')).toBeTruthy();
     });
 
+    it('the website opened another business: says so, not «Сохранено»', async () => {
+        const message = 'Открыт другой бизнес. Обновите экран и повторите.';
+        mockApi({
+            '/api/dashboard/sections': settings(),
+            '/api/dashboard/contact-settings': () => Promise.reject(new ApiError(message, 409, { error: 'business_mismatch', message })),
+        });
+        open();
+        fireEvent.press(await screen.findByTestId('section-queue-staff'));
+        expect(await screen.findByText(message)).toBeTruthy();
+        expect(screen.queryByText('Сохранено')).toBeNull();
+        const call = api.mock.calls.find(([path]) => path === '/api/dashboard/contact-settings');
+        expect(JSON.stringify(call?.[1]?.headers)).toContain('biz-1');
+    });
+
+    it('no queue block when the server could not read it', async () => {
+        mockApi({ '/api/dashboard/sections': { ...settings(), features: FEATURES.slice(1) } });
+        open();
+        expect(await screen.findByTestId('section-switch-supplies')).toBeTruthy();
+        expect(screen.queryByTestId('section-queue-off')).toBeNull();
+    });
+
     it('changes the queue where its settings do, and says why the chat cannot be switched on', async () => {
         mockApi({ '/api/dashboard/sections': settings() });
         open();

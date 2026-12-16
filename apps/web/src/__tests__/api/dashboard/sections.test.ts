@@ -4,6 +4,7 @@
  * refusal of a hidden section.
  */
 import { POST as adminPOST } from '@/app/admin/api/businesses/[id]/sections/route';
+import { POST as contactPOST } from '@/app/api/dashboard/contact-settings/route';
 import { GET, PUT } from '@/app/api/dashboard/sections/route';
 import { GET as memberGET } from '@/app/api/me/business-sections/route';
 import { BizAccessError } from '@/lib/authDiagnostics';
@@ -22,6 +23,7 @@ jest.mock('@/lib/rateLimit', () => ({
 jest.mock('@/lib/whatsappAssistant/settings', () => ({ readWhatsAppSettings: jest.fn() }));
 jest.mock('@/lib/telegramAssistant/settings', () => ({ readTelegramSettings: jest.fn() }));
 jest.mock('@/lib/assistant/clientAssistantQuotaService', () => ({ readClientAssistantSettings: jest.fn() }));
+jest.mock('@/lib/businessContactSettingsService', () => ({ updateBusinessContactSettings: jest.fn() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
@@ -34,6 +36,7 @@ const { createRequestSupabaseClient } = jest.requireMock('@/lib/requestAuthConte
 const { readWhatsAppSettings } = jest.requireMock('@/lib/whatsappAssistant/settings');
 const { readTelegramSettings } = jest.requireMock('@/lib/telegramAssistant/settings');
 const { readClientAssistantSettings } = jest.requireMock('@/lib/assistant/clientAssistantQuotaService');
+const { updateBusinessContactSettings } = jest.requireMock('@/lib/businessContactSettingsService');
 const { logWarn } = jest.requireMock('@/lib/log');
 
 const BIZ = '11111111-1111-4111-8111-111111111111';
@@ -101,6 +104,13 @@ describe('GET /api/dashboard/sections', () => {
         ]));
         // Telegram is neither connected nor switched on: nothing to show.
         expect(json.features.some((feature: { key: string }) => feature.key === 'telegram_chat')).toBe(false);
+    });
+
+    test('a queue that could not be read is left out, never shown as off', async () => {
+        tables.businesses = { error: { code: '57014' } };
+        const response = await read();
+        expect(response.status).toBe(200);
+        expect((await response.json()).features.map((feature: { key: string }) => feature.key)).not.toContain('walk_in_queue');
     });
 
     test('a section this deployment does not have is not offered', async () => {
@@ -215,5 +225,27 @@ describe('the one check', () => {
         tables.business_sections = { error: { code: '57014' } };
         expect(await sectionDenial(admin as never, BIZ, 'supplies')).toBeNull();
         expect(logWarn).toHaveBeenCalled();
+    });
+});
+
+describe('POST /api/dashboard/contact-settings from this screen (queue, review requests, rankings)', () => {
+    const save = (body: unknown, biz?: string) => contactPOST(new Request('http://localhost/api/dashboard/contact-settings', {
+        method: 'POST', headers: biz ? { 'x-kezek-biz-id': biz } : {}, body: JSON.stringify(body),
+    }));
+    beforeEach(() => updateBusinessContactSettings.mockResolvedValue({ ok: true, data: {} }));
+
+    test.each([[{ walkInQueue: { mode: 'staff' } }], [{ reviewRequests: false }], [{ rankingOptOut: true }]])('%j: another business is current, 409 and nothing is written', async (body) => {
+        // Not the owner there: still «another business», not «forbidden».
+        isBusinessOwner.mockResolvedValue(false);
+        const response = await save(body, STAFF);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });
+        expect(updateBusinessContactSettings).not.toHaveBeenCalled();
+    });
+
+    test('the same business, or no header: saved', async () => {
+        expect((await save({ reviewRequests: false }, BIZ)).status).toBe(200);
+        expect((await save({ reviewRequests: false })).status).toBe(200);
+        expect(updateBusinessContactSettings).toHaveBeenCalledTimes(2);
     });
 });

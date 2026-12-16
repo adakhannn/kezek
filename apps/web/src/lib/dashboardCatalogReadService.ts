@@ -375,12 +375,17 @@ const WALK_IN_QUEUE_DEFAULTS: WalkInQueueSettings = {
  * database without them must keep the settings page working (the queue then reads as off).
  */
 export async function loadWalkInQueueSettings(admin: DbClient, bizId: string): Promise<WalkInQueueSettings> {
+    return await readWalkInQueueSettings(admin, bizId) ?? WALK_IN_QUEUE_DEFAULTS;
+}
+
+/** The same, null when it could not be read: for a screen that must not show «off» for a queue that may be on. */
+export async function readWalkInQueueSettings(admin: DbClient, bizId: string): Promise<WalkInQueueSettings | null> {
     const { data, error } = await admin
         .from('businesses')
         .select('walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift')
         .eq('id', bizId)
         .maybeSingle();
-    if (error || !data) return WALK_IN_QUEUE_DEFAULTS;
+    if (error || !data) return null;
     return {
         mode: data.walk_in_queue_mode === 'staff' || data.walk_in_queue_mode === 'clients' ? data.walk_in_queue_mode : 'off',
         max_waiting: data.walk_in_max_waiting ?? 5,

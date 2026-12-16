@@ -101,6 +101,9 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
         expect((await GET(request())).status).toBe(401);
         const mismatch = await GET(request({ headers: { 'x-kezek-biz-id': '00000000-0000-4000-8000-00000000b999' } }));
         expect(mismatch.status).toBe(409);
+        const write = await PUT(request({ method: 'PUT', body: '{"email_enabled":false}', headers: { 'x-kezek-biz-id': '00000000-0000-4000-8000-00000000b999' } }));
+        expect(write.status).toBe(409);
+        expect(rpc.mock.calls.some(([name]) => name === 'weekly_digest_set_channels')).toBe(false);
         answers({ weekly_digest_latest: { error: { code: 'PGRST202', message: 'not found' } } });
         const unavailable = await GET(request());
         expect(unavailable.status).toBe(503);
