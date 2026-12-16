@@ -23,6 +23,7 @@
     "./returnReminders": "./src/returnReminders.ts",
     "./promotions": "./src/promotions.ts",
     "./visitFormat": "./src/visitFormat.ts",
+    "./bookingHistory": "./src/bookingHistory.ts",
     "./supabaseProxy": "./src/supabaseProxy.ts",
     "./generated-sdk": "./src/generated-sdk/index.ts"
   },

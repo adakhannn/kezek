@@ -38,7 +38,7 @@ export const walkInQueueRu = {
     'queue.action.done': 'Готово',
     'queue.action.skip': 'Не подошёл',
     'queue.action.remove': 'Убрать',
-    'queue.action.removeConfirm': 'Убрать клиента из очереди? Его запись будет отменена.',
+    'queue.action.removeConfirm': 'Почему убираете клиента из очереди? Его запись будет отменена.',
     'queue.action.failed': 'Не удалось выполнить действие. Попробуйте ещё раз.',
     'queue.conflict': 'В это время запись {client} ({time}). Отметьте её «Не пришёл», чтобы освободить время, или примите клиента из очереди без переноса.',
     'queue.conflictUnnamed': 'клиента',

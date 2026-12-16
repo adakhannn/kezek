@@ -66,7 +66,7 @@
 - **Перенести** подтверждённую запись вы можете до её начала на другое свободное время — к тому же мастеру, в тот же филиал, на те же услуги. Для другого мастера или услуги отмените запись и запишитесь заново.
 - После начала визита изменить запись может только салон.
 - Если салон уже применил к записи пакет визитов или акцию, отменить её через Kezek нельзя — обратитесь в салон.
-- Салон может отменить или перенести запись. Вы получите уведомление.
+- Салон может отменить или перенести запись. Вы получите уведомление. Отменяя запись, салон указывает причину, и вы её видите; у записи, отменённой раньше или из старой версии приложения, причины может не быть. За верность причины отвечает салон. [Проверит юрист.]
 - Если у салона есть свои правила отмены (например предоплата или штраф), они действуют между вами и салоном. Kezek такие правила не применяет.
 
 ### 7. Статусы и неявка
@@ -194,7 +194,7 @@
 - Ырасталган жазылууну башталганга чейин башка бош убакытка **жылдыра** аласыз — ошол эле чеберге, ошол эле филиалга, ошол эле кызматтарга. Башка чебер же кызмат үчүн жазылууну жокко чыгарып, кайра жазылыңыз.
 - Баруу башталгандан кийин жазылууну салон гана өзгөртө алат.
 - Салон жазылууга баруу пакетин же акцияны колдонуп койгон болсо, аны Kezek аркылуу жокко чыгарууга болбойт — салонго кайрылыңыз.
-- Салон жазылууну жокко чыгара же жылдыра алат. Сиз билдирүү аласыз.
+- Салон жазылууну жокко чыгара же жылдыра алат. Сиз билдирүү аласыз. Салон жокко чыгарганда себебин көрсөтөт жана сиз аны көрөсүз; тиркеменин эски версиясында же мурун жокко чыгарылган жазылууда себеби жок болушу мүмкүн. Себептин тууралыгы үчүн салон жооп берет. [Юрист текшерет.]
 - Салондун жокко чыгаруу боюнча өз эрежелери болсо (мисалы алдын ала төлөм же айып), алар сиз менен салондун ортосунда колдонулат. Kezek мындай эрежелерди колдонбойт.
 
 ### 7. Абалдар жана келбей калуу
@@ -320,7 +320,7 @@ One person can have several roles.
 - You can **reschedule** a confirmed booking before it starts to another free time with the same staff member, branch and services. For another staff member or service, cancel and book again.
 - Once the visit has started, only the salon can change the booking.
 - If the salon has already applied a visit package or promotion to the booking, you cannot cancel it through Kezek; contact the salon.
-- The salon can cancel or reschedule a booking. You will be notified.
+- The salon can cancel or reschedule a booking. You will be notified. When it cancels, the salon gives a reason and you see it; with an old app version or an earlier cancellation there may be none. The salon is responsible for the reason being true. [To be checked by the lawyer.]
 - If the salon has its own cancellation rules (for example a deposit or a fee), they apply between you and the salon. Kezek does not enforce such rules.
 
 ### 7. Statuses and no-shows

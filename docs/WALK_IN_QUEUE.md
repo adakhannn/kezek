@@ -374,7 +374,7 @@ RLS включена, грантов `anon`/`authenticated` нет; читает
 | --- | --- |
 | `GET /api/dashboard/queue?branch_id=` | мастера филиала сегодня: текущий талон, ожидающие (имя, телефон, услуги, плановое время, сколько ждёт), статус смены |
 | `POST /api/dashboard/queue` | добавить талон (`Idempotency-Key`; клиент: `client_id` / имя+телефон / без данных) |
-| `POST /api/dashboard/queue/[id]/call` · `start` · `done` · `skip` · `remove` | переходы |
+| `POST /api/dashboard/queue/[id]/call` · `start` · `done` · `skip` · `remove` | переходы; `remove` отменяет запись и спрашивает причину ([BOOKING_CANCELLATION](BOOKING_CANCELLATION.md)) |
 | `POST /api/dashboard/queue/staff/[staffId]/call-next` | «Позвать следующего» |
 
 Мастер (приложение, `getStaffContextForRequest` с `X-Kezek-Staff-Id`; только свой `staff_id`):

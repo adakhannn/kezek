@@ -47,6 +47,18 @@ export {
 export type { BookingLimitErrorCode } from './limits';
 export { BOOKING_HORIZON_DAYS, BOOKING_LIMIT_ERROR_KEYS, bookingLimitErrorKey } from './limits';
 
+// The reason of a cancellation by the business
+export type { CancelReason, CancelReasonCode, CancelledBy } from './cancellation';
+export {
+    CANCEL_REASON_CODES,
+    CANCEL_REASON_TEXT_MAX,
+    CANCEL_REASON_TEXT_MIN,
+    buildCancelReason,
+    cancelledBy,
+    isCancelReasonCode,
+    normalizeCancelReasonText,
+} from './cancellation';
+
 // Правила переходов статусов
 export type { CanMarkAttendanceContext, CanChangeStatusOptions, ClientBookingActionsInput } from './statusTransitions';
 export {

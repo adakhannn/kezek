@@ -1,10 +1,13 @@
+import type { CancelReason } from '@core-domain/booking';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { checkBookingBelongsToBusiness } from '@/lib/authCheck';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import { dispatchBookingNotification } from '@/lib/bookingNotificationDispatch';
 import { runServerCancelBooking } from '@/lib/serverCancelBookingService';
+import { getServiceClient } from '@/lib/supabaseService';
 
 type BookingRow = {
     id: string;
@@ -15,8 +18,8 @@ type BookingRow = {
 
 type CancelFailure = {
     ok: false;
-    status: 403 | 404;
-    error: 'forbidden' | 'not_found';
+    status: 400 | 403 | 404;
+    error: 'forbidden' | 'not_found' | 'cancel_reason_required';
     message: string;
 };
 
@@ -31,6 +34,8 @@ export async function runBookingCancelRoute({
     supabase,
     bookingId,
     isBusinessManager,
+    reason = null,
+    reasonRequired = false,
 }: {
     supabase: SupabaseClient;
     bookingId: string;
@@ -39,6 +44,9 @@ export async function runBookingCancelRoute({
      * token): true when the user manages the booking's business. Absent: the cookie context decides.
      */
     isBusinessManager?: (userId: string, bizId: string) => Promise<boolean>;
+    /** Why the business cancels; a client cancelling their own booking needs none, and it is not read. */
+    reason?: CancelReason | null;
+    reasonRequired?: boolean;
 }): Promise<BookingCancelRouteResult> {
     const { data: booking } = await supabase
         .from('bookings')
@@ -79,11 +87,13 @@ export async function runBookingCancelRoute({
         };
     }
 
+    if (!isClientOwner) return cancelByBusiness({ bookingId, bizId: booking.biz_id, actorId: user.id, reason, reasonRequired });
+
     try {
         await runServerCancelBooking(
             {
                 supabase,
-                clientId: isClientOwner ? user.id : undefined,
+                clientId: user.id,
                 notify: async ({ bookingId: id, type }) => {
                     await dispatchBookingNotification(supabase, id, type);
                 },
@@ -97,6 +107,30 @@ export async function runBookingCancelRoute({
     }
 
     return { ok: true };
+}
+
+/**
+ * The business cancels through cancel_booking_by_business (20261231160000): the command checks the actor and the reason
+ * again and writes both to the booking's history. The status change itself queues the messages (DB trigger).
+ */
+async function cancelByBusiness({ bookingId, bizId, actorId, reason, reasonRequired }: {
+    bookingId: string; bizId: string | null; actorId: string; reason: CancelReason | null; reasonRequired: boolean;
+}): Promise<BookingCancelRouteResult> {
+    if (!bizId) return forbidden();
+    if (!reason && reasonRequired) {
+        return { ok: false, status: 400, error: 'cancel_reason_required', message: serverBookingRu['server.booking.cancelReasonRequired'] };
+    }
+    const { data, error } = await getServiceClient().rpc('cancel_booking_by_business', {
+        p_booking_id: bookingId, p_biz_id: bizId, p_actor_id: actorId,
+        ...(reason ? { p_reason_code: reason.reason_code } : {}),
+        ...(reason?.reason_text ? { p_reason_text: reason.reason_text } : {}),
+    });
+    if (error) {
+        const failure = bookingCancellationError(error);
+        if (failure) return failure;
+        throw error;
+    }
+    return (data as { already_cancelled?: unknown } | null)?.already_cancelled === true ? { ok: true, alreadyCancelled: true } : { ok: true };
 }
 
 function forbidden(): CancelFailure {

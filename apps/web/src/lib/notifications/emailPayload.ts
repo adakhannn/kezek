@@ -1,3 +1,4 @@
+import { cancellationParts } from './cancellationText';
 import { buildEmailHtml, buildEmailText } from './messageBuilders';
 import { notificationServiceName, notificationText, notificationTitle } from './notificationText';
 import type { BookingDetails, BookingEventType, EmailRecipient } from './types';
@@ -17,12 +18,13 @@ export function buildBookingEmailPayload(
     config: { from: string; replyTo?: string },
 ): Record<string, unknown> {
     const locale = recipient.locale ?? 'ru';
-    const title = notificationTitle(type, locale);
+    const audience = recipient.role === 'client' ? 'client' : 'team';
+    const title = cancellationParts(type === 'cancel' ? details.cancellation : null, details.origin, locale, audience).title ?? notificationTitle(type, locale);
     const payload: Record<string, unknown> = {
         from: config.from, to: [recipient.email],
         subject: `Kezek: ${title}`,
-        html: buildHtmlPersonal(buildEmailHtml(details, type, locale), recipient.name, recipient.role, locale),
-        text: buildEmailText(details, type, locale),
+        html: buildHtmlPersonal(buildEmailHtml(details, type, locale, audience), recipient.name, recipient.role, locale),
+        text: buildEmailText(details, type, locale, audience),
     };
     if (config.replyTo) payload.reply_to = config.replyTo;
     if (recipient.withIcs) {

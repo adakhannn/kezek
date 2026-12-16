@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CancelReason } from '@core-domain/booking';
 
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../lib/api';
@@ -64,7 +65,8 @@ export function useDashboardScreenData() {
     });
 
     const actionMutation = useMutation({
-        mutationFn: ({ bookingId, action }: { bookingId: string; action: ManagerBookingAction }) => runManagerBookingAction(bookingId, action),
+        mutationFn: ({ bookingId, action, reason }: { bookingId: string; action: ManagerBookingAction; reason?: CancelReason }) =>
+            runManagerBookingAction(bookingId, action, reason),
         // Whatever the outcome, the list is read again: the booking may have changed elsewhere.
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['manager-bookings'] }),
     });
@@ -105,7 +107,7 @@ export function useDashboardScreenData() {
         isLoadingMore: bookingsQuery.isFetchingNextPage,
         loadMore: () => { if (bookingsQuery.hasNextPage && !bookingsQuery.isFetchingNextPage) void bookingsQuery.fetchNextPage(); },
         retryBookings: () => void bookingsQuery.refetch(),
-        runAction: (bookingId: string, action: ManagerBookingAction) => actionMutation.mutateAsync({ bookingId, action }),
+        runAction: (bookingId: string, action: ManagerBookingAction, reason?: CancelReason) => actionMutation.mutateAsync({ bookingId, action, reason }),
         pendingBookingId: actionMutation.isPending ? actionMutation.variables?.bookingId ?? null : null,
         refreshing,
         onRefresh,

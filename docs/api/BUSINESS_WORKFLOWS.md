@@ -1107,7 +1107,8 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | убрать: `removed`, запись отменяется, клиенту `queue_closed` |
+| Что | убрать: `removed`, запись отменяется, клиенту `queue_closed`; кто и почему — в историю записи |
+| Тело | причина, как у [POST /api/bookings/[id]/cancel](BOOKING_AND_CATALOG.md): `{ reason_code, reason_text? }`. С cookie обязательна (`400 cancel_reason_required`), с Bearer без неё — «не указана» (старая версия приложения); неверная — `400 cancel_reason_invalid` |
 | Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 

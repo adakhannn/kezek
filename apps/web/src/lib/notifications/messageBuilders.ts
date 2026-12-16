@@ -1,5 +1,6 @@
 // apps/web/src/lib/notifications/messageBuilders.ts
 
+import { cancellationParts, type CancellationParts, type MessageAudience } from './cancellationText';
 import {
     formatNotificationDateTime,
     formatNotificationTime,
@@ -11,6 +12,7 @@ import {
 } from './notificationText';
 import type { BookingRow, ServiceRow, StaffRow, BizRow, BranchRow, BookingEventType } from './types';
 
+import type { BookingCancellation } from '@/lib/bookingHistoryService';
 import { escapeHtml } from '@/lib/htmlEscape';
 
 export interface BookingDetails {
@@ -24,13 +26,20 @@ export interface BookingDetails {
     clientEmail: string | null;
     origin: string;
     timezone: string;
+    /** Who cancelled and why (type cancel only); absent or null when it was not recorded. */
+    cancellation?: BookingCancellation | null;
 }
 
+const cancelParts = (details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience): CancellationParts =>
+    cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
+
 /** The values every message shows, in the recipient's language (FE-10). */
-function commonParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale) {
+function commonParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, origin, timezone } = details;
+    const cancel = cancelParts(details, notifyType, locale, audience);
     return {
-        title: notificationTitle(notifyType, locale),
+        title: cancel.title ?? notificationTitle(notifyType, locale),
+        cancel,
         when: formatNotificationDateTime(booking.start_at, timezone, locale),
         svcName: notificationServiceName(service, locale),
         master: staff?.full_name ?? notificationText(locale, 'server.notifications.master'),
@@ -42,7 +51,7 @@ function commonParts(details: BookingDetails, notifyType: BookingEventType, loca
 }
 
 /** The values of the e-mail versions. */
-function emailParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale) {
+function emailParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, branch, clientName, clientPhone, clientEmail, timezone } = details;
     const svcDuration = service?.duration_min ?? 0;
     const svcPriceFrom = service?.price_from;
@@ -61,7 +70,7 @@ function emailParts(details: BookingDetails, notifyType: BookingEventType, local
     if (clientEmail && !booking.client_id) clientInfo.push(`Email: ${clientEmail}`); // Только для гостевых броней
 
     return {
-        ...commonParts(details, notifyType, locale),
+        ...commonParts(details, notifyType, locale, audience),
         whenEnd: formatNotificationTime(booking.end_at, timezone),
         created: formatNotificationDateTime(booking.created_at, timezone, locale),
         svcDuration,
@@ -79,15 +88,15 @@ function emailParts(details: BookingDetails, notifyType: BookingEventType, local
 /**
  * Строит HTML версию письма
  */
-export function buildEmailHtml(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string {
+export function buildEmailHtml(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { booking, timezone } = details;
     // Names, contacts, addresses and titles come from clients, guests and businesses: every value
     // is escaped, or a guest name could put links or images into the e-mail (API-07).
     const e = escapeHtml;
     const {
         title, when, whenEnd, created, svcName, svcDuration, durationText, priceText, master, masterPhone,
-        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label,
-    } = emailParts(details, notifyType, locale);
+        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel,
+    } = emailParts(details, notifyType, locale, audience);
     const statusColor = booking.status === 'confirmed' || booking.status === 'paid' ? '#059669' : booking.status === 'cancelled' ? '#dc2626' : '#f59e0b';
 
     return `
@@ -101,6 +110,7 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingEvent
           <p style="margin:0 0 8px 0;"><b>${e(label('server.notifications.master'))}:</b> ${e(master)}${masterPhone ? ` (${e(masterPhone)})` : ''}</p>
           <p style="margin:0 0 8px 0;"><b>${e(label('server.notifications.time'))}:</b> ${e(when)} - ${e(whenEnd)} (${e(timezone)})</p>
           <p style="margin:0 0 8px 0;"><b>${e(label('server.notifications.status'))}:</b> <span style="color:${statusColor};font-weight:600;">${e(statusText)}</span></p>
+          ${cancel.lines.map((line) => `<p style="margin:0 0 8px 0;">${line.label ? `<b>${e(line.label)}:</b> ` : ''}${e(line.text)}</p>`).join('')}
           ${branchName ? `<p style="margin:0 0 8px 0;"><b>${e(label('server.notifications.branch'))}:</b> ${e(branchName)}${branchAddress ? ` — ${e(branchAddress)}` : ''}</p>` : ''}
           ${!branchName && bizAddress ? `<p style="margin:0 0 8px 0;"><b>${e(label('server.notifications.address'))}:</b> ${e(bizAddress)}</p>` : ''}
           <p style="margin:0 0 0 0;"><b>${e(label('server.notifications.created'))}:</b> ${e(created)}</p>
@@ -121,6 +131,11 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingEvent
         <div style="margin:16px 0;text-align:center;">
           <a href="${e(link)}" target="_blank" rel="noopener" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">${e(label('server.notifications.openBookingInSystem'))}</a>
         </div>
+        ${cancel.bookAgainUrl ? `
+        <div style="margin:16px 0;text-align:center;">
+          <a href="${e(cancel.bookAgainUrl)}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">${e(label('server.notifications.bookAgain'))}</a>
+        </div>
+        ` : ''}
 
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0" />
         <small style="color:#6b7280;font-size:12px;">${e(label('server.notifications.emailFooter'))}</small>
@@ -131,12 +146,12 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingEvent
 /**
  * Строит текстовую версию письма
  */
-export function buildEmailText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string {
+export function buildEmailText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { booking, timezone } = details;
     const {
         title, when, whenEnd, created, svcName, svcDuration, durationText, priceText, master, masterPhone,
-        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label,
-    } = emailParts(details, notifyType, locale);
+        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel,
+    } = emailParts(details, notifyType, locale, audience);
 
     return `${title}: ${bizName}\n\n` +
         `${label('server.notifications.detailsHeading')}:\n` +
@@ -145,13 +160,15 @@ export function buildEmailText(details: BookingDetails, notifyType: BookingEvent
         `${label('server.notifications.master')}: ${master}${masterPhone ? ` (${masterPhone})` : ''}\n` +
         `${label('server.notifications.time')}: ${when} - ${whenEnd} (${timezone})\n` +
         `${label('server.notifications.status')}: ${statusText}\n` +
+        cancel.lines.map((line) => `${line.label ? `${line.label}: ` : ''}${line.text}\n`).join('') +
         `${branchName ? `${label('server.notifications.branch')}: ${branchName}${branchAddress ? ` — ${branchAddress}` : ''}\n` : ''}` +
         `${!branchName && bizAddress ? `${label('server.notifications.address')}: ${bizAddress}\n` : ''}` +
         `${label('server.notifications.created')}: ${created}\n\n` +
         `${label('server.notifications.clientHeading')}:\n` +
         `${clientInfoText}\n\n` +
         `${bizPhones.length > 0 ? `${label('server.notifications.contacts')}: ${bizPhones.join(', ')}\n\n` : ''}` +
-        `${label('server.notifications.link')}: ${link}`;
+        `${label('server.notifications.link')}: ${link}` +
+        (cancel.bookAgainUrl ? `\n${label('server.notifications.bookAgain')}: ${cancel.bookAgainUrl}` : '');
 }
 
 // Meta rejects a template parameter with a line break, a tab or more than four consecutive spaces.
@@ -164,7 +181,7 @@ const templateParameter = (value: string) => value.replace(/\s+/g, ' ').trim().s
  * (docs/OWNER_ACTIONS.md §6).
  */
 export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string[] {
-    const { when, svcName, master, bizName, link } = commonParts(details, notifyType, locale);
+    const { when, svcName, master, bizName, link } = commonParts(details, notifyType, locale, 'client');
     return [bizName, svcName, master, when, link].map(templateParameter);
 }
 
@@ -173,7 +190,7 @@ export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyT
  * inside the 24-hour customer service window, R25-07); they are sent as templates.
  */
 export function buildWhatsAppText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string {
-    const { title, when, svcName, master, bizName, link, statusText, label } = commonParts(details, notifyType, locale);
+    const { title, when, svcName, master, bizName, link, statusText, label } = commonParts(details, notifyType, locale, 'client');
 
     return `${title}: ${bizName}\n\n` +
         `${label('server.notifications.service')}: ${svcName}\n` +
@@ -185,32 +202,38 @@ export function buildWhatsAppText(details: BookingDetails, notifyType: BookingEv
 /**
  * Строит текст для Telegram
  */
-export function buildTelegramText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string {
+export function buildTelegramText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { timezone } = details;
     // Sent with parse_mode HTML: unescaped <, > or & in a business or service name would make
     // Telegram reject the message, and tags would format or link it (API-07).
     const e = escapeHtml;
-    const { title, when, svcName, master, bizName, link, statusText, label } = commonParts(details, notifyType, locale);
+    const { title, when, svcName, master, bizName, link, statusText, label, cancel } = commonParts(details, notifyType, locale, audience);
 
     return `${e(title)}: <b>${e(bizName)}</b>\n\n` +
         `<b>${e(label('server.notifications.service'))}:</b> ${e(svcName)}\n` +
         `<b>${e(label('server.notifications.master'))}:</b> ${e(master)}\n` +
         `<b>${e(label('server.notifications.time'))}:</b> ${e(when)} (${e(timezone)})\n` +
-        `<b>${e(label('server.notifications.status'))}:</b> ${e(statusText)}\n\n` +
-        `<a href="${e(link)}">${e(label('server.notifications.openBooking'))}</a>`;
+        `<b>${e(label('server.notifications.status'))}:</b> ${e(statusText)}\n` +
+        `${cancel.lines.map((line) => `${line.label ? `<b>${e(line.label)}:</b> ` : ''}${e(line.text)}\n`).join('')}\n` +
+        `<a href="${e(link)}">${e(label('server.notifications.openBooking'))}</a>` +
+        (cancel.bookAgainUrl ? `\n<a href="${e(cancel.bookAgainUrl)}">${e(label('server.notifications.bookAgain'))}</a>` : '');
 }
 
 /**
  * Title and body of a booking push notification: plain text, short enough for a lock screen. The
  * tap opens the booking from the data payload, so no link is shown. The body has the business,
- * the service and the time in the business timezone; the master's name when known.
+ * the service and the time in the business timezone; the master's name when known. A cancellation then
+ * says who (the team) and why, last: a long typed reason is what gets cut.
  */
-export function buildPushMessage(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): { title: string; body: string } {
-    const { title, when, svcName, bizName } = commonParts(details, notifyType, locale);
+export function buildPushMessage(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): { title: string; body: string } {
+    const { title, when, svcName, bizName, cancel } = commonParts(details, notifyType, locale, audience);
     const master = details.staff?.full_name?.trim();
     const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
     return {
         title: oneLine(title).slice(0, 100),
-        body: oneLine([bizName, svcName, master, when].filter(Boolean).join(' · ')).slice(0, 240),
+        body: oneLine([
+            [bizName, svcName, master, when].filter(Boolean).join(' · '),
+            ...cancel.lines.map((line) => line.label ? `${line.label}: ${line.text}` : line.text),
+        ].join('. ')).slice(0, 240),
     };
 }

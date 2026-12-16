@@ -47,8 +47,6 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.actions.attendedTitle': 'Келиштин белгилөө',
     'ops.bookings.actions.back': 'Артка',
     'ops.bookings.actions.cancel': 'Жокко чыгаруу',
-    'ops.bookings.actions.cancelMessage': 'Бул брондоону жокко чыгаруу?',
-    'ops.bookings.actions.cancelTitle': 'Брондоону жокко чыгаруу',
     'ops.bookings.actions.cancelled': 'Брондоо жокко чыгарылды',
     'ops.bookings.actions.confirm': 'Ырастоо',
     'ops.bookings.actions.confirmMessage': 'Бул брондоону ырастоо?',

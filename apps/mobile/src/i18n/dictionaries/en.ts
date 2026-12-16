@@ -30,6 +30,7 @@ import { reportsEn } from './reports.en';
 import { assistantEn } from './assistant.en';
 import { clientAssistantEn } from './clientAssistant.en';
 import { supportEn } from './support.en';
+import { bookingHistoryEn } from './bookingHistory.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -65,4 +66,5 @@ export const en: Dictionary = {
     ...assistantEn,
     ...clientAssistantEn,
     ...supportEn,
+    ...bookingHistoryEn,
 };

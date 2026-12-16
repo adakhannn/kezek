@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
+import type { CancelReason } from '@core-domain/booking';
 
 import ClientContactActions from '../../../components/ClientContactActions';
 import Badge, { StatusPill } from '../../../components/ui/Badge';
@@ -127,7 +128,8 @@ export default function BookingsListTab({
     }, [data, shownIsCurrent, args.p_offset]);
 
     const action = useMutation({
-        mutationFn: ({ bookingId, kind }: { bookingId: string; kind: ManagerBookingAction }) => runManagerBookingAction(bookingId, kind),
+        mutationFn: ({ bookingId, kind, reason }: { bookingId: string; kind: ManagerBookingAction; reason?: CancelReason }) =>
+            runManagerBookingAction(bookingId, kind, reason),
         onSuccess: (_result, variables) => showToast(t(MANAGER_ACTION_DONE[variables.kind]), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.bookings.actions.error'), t), 'error'),
         onSettled: () => {
@@ -281,7 +283,7 @@ export default function BookingsListTab({
                                         startAt={row.start_at}
                                         now={now}
                                         pending={action.isPending && action.variables?.bookingId === row.id}
-                                        onAction={(bookingId, kind) => action.mutate({ bookingId, kind })}
+                                        onAction={(bookingId, kind, reason) => action.mutate({ bookingId, kind, reason })}
                                     />
                                 </View>
                             );

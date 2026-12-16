@@ -25,6 +25,7 @@ import {
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { cancelReasonResponse, readCancelReason } from '@/lib/bookingCancelReason';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
@@ -242,7 +243,11 @@ export async function runReceptionQueueActionHttp(req: Request, context: unknown
     const admin = getServiceClient();
     const actor = await receptionActor(req, scope, admin, { table: 'walk_in_queue_entries', id: entryId });
     if (actor instanceof NextResponse) return actor;
-    const result = await commandQueueEntry(admin, { entryId, action, actorId: actor.userId, as: 'reception' }, scope);
+    // «Убрать» cancels the client's booking, so it says why; an app of before the change sends no reason.
+    const body = action === 'remove' ? await readCancelReason(req) : { ok: true as const, reason: null };
+    if (!body.ok) return cancelReasonResponse('invalid');
+    if (action === 'remove' && !body.reason && !hasBearerAuthorization(req)) return cancelReasonResponse('required');
+    const result = await commandQueueEntry(admin, { entryId, action, actorId: actor.userId, as: 'reception', reason: body.reason }, scope);
     if (!result.ok) return result.response;
     return commandResponse(result.data);
 }

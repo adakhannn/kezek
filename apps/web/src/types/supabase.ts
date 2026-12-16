@@ -1123,6 +1123,90 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "booking_events": {
+                Row: {
+                    "actor_id": string | null;
+                    "actor_role": string;
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at": string;
+                    "id": string;
+                    "kind": string;
+                    "new_staff_id": string | null;
+                    "new_start_at": string | null;
+                    "new_status": string;
+                    "notification_revision": number;
+                    "old_staff_id": string | null;
+                    "old_start_at": string | null;
+                    "old_status": string;
+                    "reason_code": string | null;
+                    "reason_text": string | null;
+                    "via": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor_id"?: string | null;
+                    "actor_role": string;
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind": string;
+                    "new_staff_id"?: string | null;
+                    "new_start_at"?: string | null;
+                    "new_status": string;
+                    "notification_revision": number;
+                    "old_staff_id"?: string | null;
+                    "old_start_at"?: string | null;
+                    "old_status": string;
+                    "reason_code"?: string | null;
+                    "reason_text"?: string | null;
+                    "via": string;
+                };
+                Update: {
+                    "actor_id"?: string | null;
+                    "actor_role"?: string;
+                    "biz_id"?: string;
+                    "booking_id"?: string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind"?: string;
+                    "new_staff_id"?: string | null;
+                    "new_start_at"?: string | null;
+                    "new_status"?: string;
+                    "notification_revision"?: number;
+                    "old_staff_id"?: string | null;
+                    "old_start_at"?: string | null;
+                    "old_status"?: string;
+                    "reason_code"?: string | null;
+                    "reason_text"?: string | null;
+                    "via"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "booking_events_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "booking_events_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "booking_notification_deliveries": {
                 Row: {
                     "attempts": number;
@@ -8873,6 +8957,19 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "booking_cancellation": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
+            "booking_history": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
             "booking_horizon_days": {
                 Args: Record<PropertyKey, never>;
                 Returns: number;
@@ -9109,6 +9206,16 @@ export type Database = {
                     "p_booking_id": string;
                 };
                 Returns: undefined;
+            };
+            "cancel_booking_by_business": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_booking_id": string;
+                    "p_reason_code"?: string;
+                    "p_reason_text"?: string;
+                };
+                Returns: Json;
             };
             "cancel_business_role_application": {
                 Args: {
@@ -12928,6 +13035,17 @@ export type Database = {
                     "p_actor": string;
                     "p_as": string;
                     "p_entry_id": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_command_recorded": {
+                Args: {
+                    "p_action": string;
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_entry_id": string;
+                    "p_reason_code"?: string;
+                    "p_reason_text"?: string;
                 };
                 Returns: Json;
             };

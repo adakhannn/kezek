@@ -412,6 +412,11 @@ jobs:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: pnpm test:sql:walk-in
 
+      - name: Booking history and cancellation reasons on the full chain (rolled back)
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pnpm test:sql:booking-events
+
       - name: Stop local Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup

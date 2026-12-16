@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -476,6 +476,8 @@ try {
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
+ // 20261231160000 redefined it last (the booking history names who marked the visit).
+ await installLiveFunction(sql,'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
  // And the visit packages fix pack (20261227090000, 20261227090100) after them; both migrations re-run cleanly.
  await sql(`set check_function_bodies=off;

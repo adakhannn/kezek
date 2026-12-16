@@ -119,6 +119,8 @@ const expectFailure = (statement, pattern) => {
     sql(source('20261125110100_booking_requires_approved_business.sql'));
     // R25-10: the client cancellation cut-off; the inbox cancels as the trusted worker, without a JWT.
     sql(source('20261125150000_client_cancel_cutoff.sql'));
+    // 20261231170000: a session cancels only its own booking. The file needs 20261231160000, which this chain has not.
+    installLiveFunction(sql, 'public.cancel_booking(uuid)');
     // pg_cron is not installed here; besides the drops, 20261119020000 only schedules two cleanup jobs.
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");
     sql(source('20261119020000_dead_functions_and_cleanup_jobs.sql'));

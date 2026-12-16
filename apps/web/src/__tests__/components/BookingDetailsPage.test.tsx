@@ -69,6 +69,44 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+describe('a cancelled booking (docs/BOOKING_CANCELLATION.md)', () => {
+    const byBusiness = { by: 'business', reason_code: 'master_unavailable', reason_text: null } as const;
+
+    test('the client and the guest read that the salon cancelled, why, and can book again', () => {
+        const client = renderDetails({ status: 'cancelled', cancellation: byBusiness });
+        expect(screen.getByTestId('booking-track-end').textContent).toBe('Салон отменил записьПричина: Мастер не сможет принять');
+        expect(screen.getByText('Повторить запись')).toBeTruthy();
+        client.unmount();
+        renderDetails({ status: 'cancelled', viewer: 'guest', cancellation: { by: 'business', reason_code: 'other', reason_text: 'Отключили воду <b>' } });
+        expect(screen.getByTestId('booking-cancel-reason').textContent).toBe('Причина: Отключили воду <b>');
+        expect(screen.getByTestId('booking-guest-again').getAttribute('href')).toBe('/b/salon-ak');
+    });
+
+    test('asked by the client, or cancelled by the client: no reason line', () => {
+        const asked = renderDetails({ status: 'cancelled', cancellation: { by: 'business', reason_code: 'client_asked', reason_text: null } });
+        expect(screen.getByTestId('booking-track-end').textContent).toBe('Запись отменена по вашей просьбе. Если вы не просили, напишите салону.');
+        asked.unmount();
+        renderDetails({ status: 'cancelled', cancellation: { by: 'client', reason_code: null, reason_text: null } });
+        expect(screen.getByTestId('booking-track-end').textContent).toBe('Запись отменена');
+    });
+
+    test('the team reads the history: who, how and why; the client never does', () => {
+        const history = { created_at: '2026-11-25T04:00:00Z', events: [
+            { id: 'e-1', at: '2026-11-25T05:00:00Z', kind: 'moved', actor_role: 'client', actor_name: null, via: 'client', reason_code: null, reason_text: null, old_start_at: '2026-11-26T04:00:00Z', new_start_at: '2026-11-27T04:00:00Z' },
+            { id: 'e-2', at: '2026-11-25T06:00:00Z', kind: 'cancelled', actor_role: 'owner', actor_name: 'Айбек', via: 'cabinet', reason_code: null, reason_text: null },
+        ] } as never;
+        const team = renderDetails({ status: 'cancelled', viewer: 'staff', cancellation: byBusiness, history });
+        expect(screen.getByTestId('booking-track-end').textContent).toBe('Запись отменена');
+        const events = screen.getAllByTestId('booking-history-event').map((event) => event.textContent);
+        expect(events[0]).toContain('Запись перенесена');
+        expect(events[0]).toContain('→');
+        expect(events[1]).toContain('Айбек, владелец · причина не указана');
+        team.unmount();
+        renderDetails({ status: 'cancelled', cancellation: byBusiness, history });
+        expect(screen.queryByTestId('booking-history')).toBeNull();
+    });
+});
+
 describe('booking details page (client design §4.5)', () => {
     test('titles the page «Запись», shows the hero and no booking id', () => {
         const { container } = renderDetails();

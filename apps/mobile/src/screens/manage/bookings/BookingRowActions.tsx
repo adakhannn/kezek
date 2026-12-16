@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { canCancel, canConfirm, canMarkAttendance } from '@core-domain/booking';
+import { canCancel, canConfirm, canMarkAttendance, type CancelReason } from '@core-domain/booking';
 
+import { useCancelReason } from '../../../components/CancelReasonSheet';
 import Button from '../../../components/ui/Button';
 import { colors } from '../../../constants/colors';
 import { space } from '../../../constants/theme';
@@ -9,10 +10,9 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import type { BookingStatus } from './bookingsQuery';
 
-/** The question asked before each action (the website's QuickActions confirmations). */
-export const MANAGER_ACTION_CONFIRM: Record<ManagerBookingAction, { title: MobileI18nKey; message: MobileI18nKey }> = {
+/** The question asked before each action (the website's QuickActions confirmations); a cancellation asks why (CancelReasonSheet). */
+export const MANAGER_ACTION_CONFIRM: Record<Exclude<ManagerBookingAction, 'cancel'>, { title: MobileI18nKey; message: MobileI18nKey }> = {
     confirm: { title: 'ops.bookings.actions.confirmTitle', message: 'ops.bookings.actions.confirmMessage' },
-    cancel: { title: 'ops.bookings.actions.cancelTitle', message: 'ops.bookings.actions.cancelMessage' },
     attended: { title: 'ops.bookings.actions.attendedTitle', message: 'ops.bookings.actions.attendedMessage' },
     no_show: { title: 'ops.bookings.actions.noShowTitle', message: 'ops.bookings.actions.noShowMessage' },
 };
@@ -55,22 +55,28 @@ export default function BookingRowActions({
     startAt: string;
     now: Date;
     pending: boolean;
-    onAction: (bookingId: string, action: ManagerBookingAction) => void;
+    onAction: (bookingId: string, action: ManagerBookingAction, reason?: CancelReason) => void;
 }) {
     const { t } = useLanguage();
     const { confirm } = useConfirm();
+    const { askReason, sheet } = useCancelReason();
     const actions = bookingRowActions(status, startAt, now);
     if (actions.length === 0) return null;
 
     const label = MANAGER_ACTION_LABEL;
 
     const run = async (action: ManagerBookingAction) => {
+        if (action === 'cancel') {
+            const reason = await askReason();
+            if (reason) onAction(bookingId, action, reason);
+            return;
+        }
         const accepted = await confirm({
             title: t(MANAGER_ACTION_CONFIRM[action].title),
             message: t(MANAGER_ACTION_CONFIRM[action].message),
             confirmLabel: t(label[action]),
             cancelLabel: t('ops.bookings.actions.back'),
-            variant: action === 'cancel' || action === 'no_show' ? 'danger' : undefined,
+            variant: action === 'no_show' ? 'danger' : undefined,
         });
         if (accepted) onAction(bookingId, action);
     };
@@ -92,7 +98,7 @@ export default function BookingRowActions({
         </View>
     );
     // One row of equal buttons (two rows on a narrow phone); the destructive cancel comes last.
-    return <View style={styles.bar}>{actions.map(button)}</View>;
+    return <View style={styles.bar}>{actions.map(button)}{sheet}</View>;
 }
 
 const styles = StyleSheet.create({

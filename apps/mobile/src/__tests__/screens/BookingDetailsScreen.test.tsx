@@ -266,6 +266,32 @@ describe('BookingDetailsScreen', () => {
         expect(jest.mocked(loadOfflineBookings)).not.toHaveBeenCalled();
     });
 
+    const cancelled = (cancellation: unknown) => mockedApiRequest.mockResolvedValue({
+        ok: true,
+        data: {
+            id: 'test-booking-id', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', status: 'cancelled', cancellation,
+            service: { name_ru: 'Тестовая услуга', duration_min: 60, price_from: null, price_to: null }, staff: { full_name: 'Тестовый мастер' },
+            business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [] }, branch: { name: 'Главный филиал', address: null },
+        },
+    } as never);
+
+    test.each([
+        [{ by: 'business', reason_code: 'business_closed', reason_text: null }, 'Салон отменил запись', 'Причина: Салон не работает в это время'],
+        [{ by: 'business', reason_code: 'other', reason_text: 'Отключили воду' }, 'Салон отменил запись', 'Причина: Отключили воду'],
+        [{ by: 'business', reason_code: null, reason_text: null }, 'Салон отменил запись', null],
+        [{ by: 'business', reason_code: 'client_asked', reason_text: null }, 'Запись отменена по вашей просьбе. Если вы не просили, напишите салону.', null],
+        [{ by: 'client', reason_code: null, reason_text: null }, 'Запись отменена', null],
+        [undefined, 'Запись отменена', null],
+    ])('a cancelled visit says who cancelled and why: %j', async (cancellation, title, reason) => {
+        cancelled(cancellation);
+        renderWithProviders(<BookingDetailsScreen />);
+        expect(await screen.findByText(title)).toBeTruthy();
+        if (reason) expect(screen.getByText(reason)).toBeTruthy();
+        else expect(screen.queryByTestId('booking-cancel-reason')).toBeNull();
+        // Booking again stays one tap away.
+        expect(screen.getByTestId('booking-details-repeat')).toBeTruthy();
+    });
+
     // B1: a master opens the booking from a push.
     test('the staff view shows the client and hides cancel, reschedule, review and repeat', async () => {
         mockedApiRequest.mockResolvedValue({

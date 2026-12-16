@@ -96,7 +96,7 @@ test('a command returns the «Мастер готов» event id to send now', a
     const port = db({ data: { entry, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' } });
     const result = await commandQueueEntry(port, { entryId: 'entry-1', action: 'call', actorId: 'u', as: 'staff' }, 'T');
     expect(result).toEqual({ ok: true, data: { entry, changed: true, moved: true, conflict: null, notifyEventId: 'event-1', released: false } });
-    expect(port.rpc).toHaveBeenCalledWith('walk_in_command', { p_entry_id: 'entry-1', p_action: 'call', p_actor: 'u', p_as: 'staff' });
+    expect(port.rpc).toHaveBeenCalledWith('walk_in_command_recorded', { p_entry_id: 'entry-1', p_action: 'call', p_actor: 'u', p_as: 'staff' });
 });
 
 test('call-next maps an empty queue to 409', async () => {

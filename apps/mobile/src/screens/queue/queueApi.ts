@@ -1,3 +1,5 @@
+import type { CancelReason } from '@core-domain/booking';
+
 import type { Translate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from '../../lib/bookingRequest';
@@ -168,11 +170,14 @@ function commandResult(data: unknown): QueueCommandResult {
     };
 }
 
-/** POST …/queue/[id]/{call,start,done,skip,remove}; the master has no «remove». */
-export async function runQueueAction(actor: QueueActor, entryId: string, action: QueueAction): Promise<QueueCommandResult> {
+/** POST …/queue/[id]/{call,start,done,skip,remove}; «remove» cancels the booking and says why; the master has none. */
+export async function runQueueAction(actor: QueueActor, entryId: string, action: QueueAction, reason?: CancelReason): Promise<QueueCommandResult> {
     const id = encodeURIComponent(entryId);
     const response = actor.kind === 'reception'
-        ? await apiRequest<Envelope>(`/api/dashboard/queue/${id}/${action}`, { method: 'POST' })
+        ? await apiRequest<Envelope>(`/api/dashboard/queue/${id}/${action}`, {
+            method: 'POST',
+            ...(reason ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reason) } : {}),
+        })
         : await apiRequest<Envelope>(`/api/staff/queue/${id}/${action}`, { method: 'POST', headers: staffHeaders(actor.staffId) });
     return commandResult(unwrap(response));
 }

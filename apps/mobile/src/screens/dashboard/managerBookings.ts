@@ -1,3 +1,5 @@
+import type { CancelReason } from '@core-domain/booking';
+
 import { apiRequest } from '../../lib/api';
 import type { ManagerBooking, ManagerBookingAction, ManagerBookingsScope } from './types';
 
@@ -35,13 +37,17 @@ export function availableManagerActions(booking: Pick<ManagerBooking, 'status' |
     ];
 }
 
-/** Runs one action through the website's Bearer-capable endpoints. */
-export async function runManagerBookingAction(bookingId: string, action: ManagerBookingAction): Promise<void> {
+/** Runs one action through the website's Bearer-capable endpoints; a cancellation carries its reason (CancelReasonSheet). */
+export async function runManagerBookingAction(bookingId: string, action: ManagerBookingAction, reason?: CancelReason): Promise<void> {
     const id = encodeURIComponent(bookingId);
     if (action === 'confirm') {
         await apiRequest(`/api/bookings/${id}/confirm`, { method: 'POST' });
     } else if (action === 'cancel') {
-        await apiRequest(`/api/bookings/${id}/cancel`, { method: 'POST' });
+        await apiRequest(`/api/bookings/${id}/cancel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(reason ?? {}),
+        });
     } else {
         await apiRequest(`/api/bookings/${id}/mark-attendance`, {
             method: 'POST',

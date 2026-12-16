@@ -8,6 +8,8 @@ export const serverBookingKy = {
     'server.booking.cancelNotCancellable': 'Бул статустагы жазылууну жокко чыгарууга болбойт',
     'server.booking.cancelBookingChanged': 'Жазылуу өзгөрдү. Кайра жокко чыгаруудан мурун аны жаңылаңыз.',
     'server.booking.cancelAlreadyStarted': 'Жазылуу башталып калды. Эми аны уюм гана жокко чыгара алат.',
+    'server.booking.cancelReasonRequired': 'Жокко чыгаруунун себебин көрсөтүңүз: аны кардар көрөт. Себептердин тизмеси көрүнбөсө, баракты жаңыртыңыз.',
+    'server.booking.cancelReasonInvalid': 'Жокко чыгаруунун себебин тандаңыз. «Башка» себеби үчүн 5тен 200гө чейин белги жазыңыз.',
     'server.booking.rescheduleForbidden': 'Жазылууну анын кардары гана жылдыра алат',
     'server.booking.rescheduleAlreadyStarted': 'Жазылуу башталып калды. Аны уюм гана жылдыра алат.',
     'server.booking.rescheduleNotConfirmed': 'Ырасталган жазылууну гана жылдырууга болот',

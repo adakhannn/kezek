@@ -1,3 +1,4 @@
+import type { CancelReason } from '@core-domain/booking';
 import { NextResponse } from 'next/server';
 
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
@@ -164,14 +165,21 @@ function commandResult(data: unknown): QueueCommandResult | null {
     };
 }
 
-/** walk_in_command: one transition of a ticket (a repeat answers changed = false). */
+/**
+ * walk_in_command through walk_in_command_recorded: one transition of a ticket (a repeat answers changed = false), with
+ * its author and the reason of «Убрать» in the booking's history (20261231160000).
+ */
 export async function commandQueueEntry(
     db: QueueRpcPort,
-    input: { entryId: string; action: QueueAction; actorId: string; as: QueueActorRole },
+    input: { entryId: string; action: QueueAction; actorId: string; as: QueueActorRole; reason?: CancelReason | null },
     scope: string,
 ) {
-    const name = 'walk_in_command';
-    const result = await call(db, name, { p_entry_id: input.entryId, p_action: input.action, p_actor: input.actorId, p_as: input.as }, scope);
+    const name = 'walk_in_command_recorded';
+    const result = await call(db, name, {
+        p_entry_id: input.entryId, p_action: input.action, p_actor: input.actorId, p_as: input.as,
+        ...(input.reason ? { p_reason_code: input.reason.reason_code } : {}),
+        ...(input.reason?.reason_text ? { p_reason_text: input.reason.reason_text } : {}),
+    }, scope);
     if (!result.ok) return result;
     const data = commandResult(result.data);
     return data ? { ok: true as const, data } : unexpected(scope, name);

@@ -1,5 +1,6 @@
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import type {
+    BookingCancellationDto,
     BookingDetailsViewerRole,
     ClientBookingDetailsDto,
     ClientBookingListItemDto,
@@ -488,6 +489,7 @@ export async function getMobileBookingDetails({
     isBusinessManager,
     now = new Date(),
     resolveRebook,
+    readCancellation,
 }: {
     client: MobileBookingsClient;
     userId: string;
@@ -497,6 +499,8 @@ export async function getMobileBookingDetails({
     now?: Date;
     /** Adds `rebook` (client's own view only; null for others); without it the field is absent. */
     resolveRebook?: MobileRebookResolver;
+    /** Adds `cancellation` to a cancelled booking; null when it is not known. */
+    readCancellation?: (bookingId: string) => Promise<BookingCancellationDto | null>;
 }): Promise<{ ok: true; data: ClientBookingDetailsDto } | ServiceFailure> {
     const { data, error } = await client
         .from('bookings')
@@ -570,6 +574,7 @@ export async function getMobileBookingDetails({
         loadPromotionTitles(client, [row.promotion_applied]),
         resolveRebook && isClient ? resolveRebookForRows([row], resolveRebook) : Promise.resolve(null),
     ]);
+    const cancellation = readCancellation && row.status === 'cancelled' ? { cancellation: await readCancellation(String(row.id)) } : {};
     const rebook = resolveRebook ? { rebook: toRebookDto(rebookPresets?.get(String(row.id))) } : {};
 
     return {
@@ -631,6 +636,7 @@ export async function getMobileBookingDetails({
                 ? { review, can_review: canLeaveReview(row, review, now) }
                 : { can_review: false, client_name: row.client_name ?? null }),
             ...rebook,
+            ...cancellation,
         },
     };
 }
