@@ -222,6 +222,7 @@ describe('reminders and overdue (re-checked at send time)', () => {
         ['the date moved', (t: Tables) => { t.supply_rounds[0].planned_date = '2026-12-13'; }, 'round_changed'],
         ['the round is gone', (t: Tables) => { t.supply_rounds = []; }, 'round_changed'],
         ['reminders off', (t: Tables) => { t.supply_settings[0].notify_reminders = false; }, 'reminders_off'],
+        ['the owner switched «Закупки» off', (t: Tables) => { t.business_sections = [{ biz_id: BIZ, section: 'supplies', is_on: false }]; }, 'section_off'],
         ['the branch is inactive', (t: Tables) => { t.branches[0].is_active = false; }, 'branch_inactive'],
     ])('skipped when %s', async (_name, change, reason) => {
         const tables = baseTables();

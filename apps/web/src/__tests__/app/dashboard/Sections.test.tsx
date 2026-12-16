@@ -1,0 +1,103 @@
+/** @jest-environment jsdom */
+
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+import { SectionOff } from '@/app/_components/sections/SectionOff';
+import { SectionsSettingsClient } from '@/app/dashboard/settings/sections/SectionsSettingsClient';
+
+jest.mock('@/app/_components/i18n/LanguageProvider', () => {
+    const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
+    return { useLanguage: () => ({ locale: 'ru', t: (key: string) => ru[key] ?? key }) };
+});
+const mockRefresh = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
+
+/** «Настройки → Разделы» and «Раздел выключен» on the site (docs/BUSINESS_SECTIONS.md). */
+const settings = {
+    ok: true,
+    sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }],
+    features: [{ key: 'walk_in_queue', mode: 'off' }, { key: 'digest_email', on: true }, { key: 'digest_push', on: false }, { key: 'whatsapp_chat', on: false, block: 'not_connected' }],
+    supplies_pending: 4,
+};
+const fetchMock = jest.fn();
+const answer = (body: unknown, ok = true) => ({ ok, json: async () => body });
+const changes = () => fetchMock.mock.calls.filter(([, init]) => init.method !== 'GET').map(([path, init]) => [path, init.method, JSON.parse(init.body)]);
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    fetchMock.mockImplementation(async () => answer(settings));
+    global.fetch = fetchMock as never;
+});
+
+describe('SectionsSettingsClient', () => {
+    const open = async () => {
+        render(<SectionsSettingsClient bizId="biz-1" />);
+        await screen.findByTestId('sections-settings');
+    };
+
+    it('asks before hiding supplies and names the waiting items; «Отмена» changes nothing', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-supplies'));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Выключить раздел «Закупки»?')).toBeTruthy();
+        expect(within(dialog).getByText('Сейчас в списках пунктов: 4. Они вернутся, когда вы включите раздел.')).toBeTruthy();
+        expect(within(dialog).getByText('Цена тарифа не меняется.')).toBeTruthy();
+        fireEvent.click(within(dialog).getByText('Отмена'));
+        expect(changes()).toEqual([]);
+    });
+
+    it('hiding the reports can stop the weekly summary too, through its own route', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-reports'));
+        fireEvent.click(await screen.findByTestId('sections-digest-off'));
+        fireEvent.click(screen.getByRole('button', { name: 'Выключить' }));
+        await waitFor(() => expect(changes()).toEqual([
+            ['/api/dashboard/sections', 'PUT', { section: 'reports', on: false }],
+            ['/api/dashboard/weekly-digest', 'PUT', { email_enabled: false }],
+        ]));
+        expect(await screen.findByText('Сохранено')).toBeTruthy();
+        expect(mockRefresh).toHaveBeenCalled();
+        expect(fetchMock.mock.calls.every(([, init]) => init.headers['x-kezek-biz-id'] === 'biz-1')).toBe(true);
+    });
+
+    it('switches a section on at once, and a feature where its own settings do', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-assistant'));
+        await waitFor(() => expect(changes()).toEqual([['/api/dashboard/sections', 'PUT', { section: 'assistant', on: true }]]));
+        await screen.findByText('Сохранено');
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'staff' } });
+        await waitFor(() => expect(changes()).toContainEqual(['/api/dashboard/contact-settings', 'POST', { walkInQueue: { mode: 'staff' } }]));
+        expect((screen.getByTestId('section-switch-whatsapp_chat') as HTMLInputElement).disabled).toBe(true);
+        expect(screen.getByText('Ещё не подключено.')).toBeTruthy();
+    });
+
+    it('shows the server message of a refusal and a retry after a failed load', async () => {
+        await open();
+        fetchMock.mockImplementationOnce(async () => answer({ ok: false, message: 'Отказ сервера' }, false));
+        fireEvent.click(screen.getByTestId('section-switch-assistant'));
+        expect(await screen.findByText('Отказ сервера')).toBeTruthy();
+    });
+
+    it('a failed load is an error with a retry, not switches', async () => {
+        fetchMock.mockImplementation(async () => answer({ ok: false }, false));
+        render(<SectionsSettingsClient bizId="biz-1" />);
+        expect(await screen.findByText('Не удалось загрузить разделы. Попробуйте ещё раз.')).toBeTruthy();
+        expect(screen.queryByTestId('sections-settings')).toBeNull();
+    });
+});
+
+describe('SectionOff', () => {
+    it('the owner switches it on right there', async () => {
+        render(<SectionOff section="reports" ownerBizId="biz-1" />);
+        expect(screen.getByText('Раздел «Отчёты» выключен')).toBeTruthy();
+        fireEvent.click(screen.getByTestId('section-turn-on'));
+        await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+        expect(changes()).toEqual([['/api/dashboard/sections', 'PUT', { section: 'reports', on: true }]]);
+    });
+
+    it('others read whom to ask', () => {
+        render(<SectionOff section="supplies" />);
+        expect(screen.getByText('Данные сохранены. Попросите владельца включить раздел в «Настройки → Разделы».')).toBeTruthy();
+        expect(screen.queryByTestId('section-turn-on')).toBeNull();
+    });
+});

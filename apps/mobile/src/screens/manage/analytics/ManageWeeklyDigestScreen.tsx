@@ -23,6 +23,7 @@ import { formatYmd } from '../../../utils/format';
 import { isBusinessMismatch } from '../assistant/assistantApi';
 import { formatMoney, formatNumber } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import {
     bookedTimeText,
     changeHint,
@@ -54,6 +55,8 @@ export default function ManageWeeklyDigestScreen() {
         queryFn: () => fetchWeeklyDigest(params.bizId),
         retry: false,
     });
+    // «Отчёты» switched off by the owner (docs/BUSINESS_SECTIONS.md): the summary stays, without the way to them.
+    const reportsOn = useBusinessSections({ bizId: params.bizId }).visible('reports');
     const openReports = () => navigation.navigate('ManageAnalytics', routeParams);
     const openPlans = () => navigation.navigate('ManageBilling', routeParams);
     const status = getApiErrorStatus(query.error);
@@ -75,7 +78,7 @@ export default function ManageWeeklyDigestScreen() {
                     icon="mail-outline"
                     title={t('reports.digest.empty.title')}
                     message={t('reports.digest.empty.message')}
-                    action={<Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-empty-reports" />}
+                    action={reportsOn ? <Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-empty-reports" /> : undefined}
                 />
             </Screen>
         );
@@ -107,7 +110,7 @@ export default function ManageWeeklyDigestScreen() {
                     icon="mail-outline"
                     title={t('reports.digest.empty.title')}
                     message={t('reports.digest.empty.message')}
-                    action={<Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-empty-reports" />}
+                    action={reportsOn ? <Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-empty-reports" /> : undefined}
                 />
             </Screen>
         );
@@ -137,7 +140,7 @@ export default function ManageWeeklyDigestScreen() {
                     </Card>
                 </Section>
             ) : null}
-            <Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-open-reports" />
+            {reportsOn ? <Button title={t('reports.digest.openReports')} variant="outline" onPress={openReports} testID="weekly-digest-open-reports" /> : null}
         </Screen>
     );
 }

@@ -2468,6 +2468,54 @@ export type Database = {
                     }
                 ];
             };
+            "business_sections": {
+                Row: {
+                    "biz_id": string;
+                    "changed_at": string;
+                    "changed_by": string | null;
+                    "is_on": boolean;
+                    "section": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "changed_at"?: string;
+                    "changed_by"?: string | null;
+                    "is_on": boolean;
+                    "section": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "changed_at"?: string;
+                    "changed_by"?: string | null;
+                    "is_on"?: boolean;
+                    "section"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_sections_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_sections_changed_by_fkey";
+                        columns: [
+                            "changed_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "business_subscriptions": {
                 Row: {
                     "billing_cycle": string | null;
@@ -9135,6 +9183,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_sections_for_member": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz"?: string;
+                    "p_staff"?: string;
+                };
+                Returns: Json;
+            };
             "business_whatsapp_allowance": {
                 Args: {
                     "p_biz": string;
@@ -11377,6 +11433,15 @@ export type Database = {
                     "p_actor": string;
                     "p_biz": string;
                     "p_code": string;
+                };
+                Returns: Json;
+            };
+            "set_business_section": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_on": boolean;
+                    "p_section": string;
                 };
                 Returns: Json;
             };

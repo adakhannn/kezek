@@ -19,6 +19,7 @@
     "./rankings": "./src/rankings.ts",
     "./dayOff": "./src/dayOff.ts",
     "./supplies": "./src/supplies.ts",
+    "./sections": "./src/sections.ts",
     "./favorites": "./src/favorites.ts",
     "./returnReminders": "./src/returnReminders.ts",
     "./promotions": "./src/promotions.ts",

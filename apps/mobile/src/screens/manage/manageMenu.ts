@@ -1,4 +1,5 @@
 import type { Ionicons } from '@expo/vector-icons';
+import type { BusinessSection } from '@shared-client/sections';
 
 import type { MobileI18nKey } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
@@ -23,6 +24,8 @@ export type ManageMenuItem = {
     route: ManageRoute;
     /** Who sees the item (the website's rule for that page); all managing roles when absent. */
     roles?: NonNullable<Business['role']>[];
+    /** The section the owner can hide (docs/BUSINESS_SECTIONS.md); an item without one is always in the menu. */
+    section?: BusinessSection;
 };
 
 /**
@@ -39,13 +42,13 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     // /dashboard/staff: every managing role (getBizContextForManagers).
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },
     // /dashboard/supplies «Закупки»: every managing role; hidden while the server does not have it (useSuppliesEntry).
-    { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies' },
+    { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies', section: 'supplies' },
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches' },
-    { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance' },
-    { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.reports', route: 'ManageAnalytics' },
+    { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance', section: 'finance' },
+    { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.reports', route: 'ManageAnalytics', section: 'reports' },
     // /dashboard/assistant «Помощник» (AI): every managing role; hidden unless the quota answers enabled (useAssistantEntry).
-    { key: 'assistant', icon: 'chatbubbles', label: 'assistant.nav', route: 'ManageAssistant' },
-    { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages' },
+    { key: 'assistant', icon: 'chatbubbles', label: 'assistant.nav', route: 'ManageAssistant', section: 'assistant' },
+    { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages', section: 'visit_packages' },
     { key: 'roleApplications', icon: 'person-add', label: 'ops.menu.roleApplications', route: 'ManageRoleApplications' },
     // /dashboard/billing: owner, admin and manager see the plan; only the owner changes it (the server decides).
     { key: 'billing', icon: 'card', label: 'billing.menu', route: 'ManageBilling' },

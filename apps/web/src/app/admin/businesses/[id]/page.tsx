@@ -6,6 +6,7 @@ import { AdminDangerZone } from '../../_components/AdminDangerZone';
 
 import { BranchLimitEditor } from './BranchLimitEditor';
 import { BusinessCardEdit } from './BusinessCardEdit';
+import { BusinessSectionsEditor } from './BusinessSectionsEditor';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { DeleteBizButton } from '@/components/admin/DeleteBizButton';
@@ -15,6 +16,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { readAdminBusinessDetail } from '@/lib/adminPanelReadService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { readSectionsForAdmin } from '@/lib/sections/businessSections';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +66,8 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
     if (roleError) return <div className="p-4">{t('admin.error.load', 'Ошибка')}: {roleError.message}</div>;
     if (!isSuperAdmin) return <div className="p-4">{t('admin.noAccess.title', 'Нет доступа')}</div>;
 
-    const detail = await readAdminBusinessDetail(createSupabaseAdminClient(), id);
+    const admin = createSupabaseAdminClient();
+    const [detail, sections] = await Promise.all([readAdminBusinessDetail(admin, id), readSectionsForAdmin(admin, id)]);
 
     if (!detail.ok && detail.error === 'load') {
         return <div className="p-4">{t('admin.error.load', 'Ошибка')}: {detail.message}</div>;
@@ -367,6 +370,17 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                         businessId={business.id}
                         initialLimit={business.branch_limit}
                         currentCount={branchesCount}
+                    />
+
+                    <BusinessSectionsEditor
+                        businessId={business.id}
+                        rows={sections?.map((row) => ({
+                            section: row.section,
+                            isOn: row.isOn,
+                            changed: row.changed && t('admin.businessDetail.sections.changed')
+                                .replace('{who}', row.changed.by ?? t('admin.businessDetail.sections.deletedUser'))
+                                .replace('{date}', formatLocalizedDate(new Date(row.changed.at), locale, { dateStyle: 'long' })),
+                        })) ?? null}
                     />
                 </aside>
             </div>

@@ -10,6 +10,7 @@ import { useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { RootStackParamList } from '../navigation/types';
 import { usePinnedNotes } from './manage/clients/clientNotes';
+import { useBusinessSections } from './manage/sections/useBusinessSections';
 import StaffQueueBlock from './queue/StaffQueueBlock';
 import { StaffBusinessPicker } from './staff/StaffBusinessPicker';
 import { StaffScreenSections } from './staff/StaffScreenSections';
@@ -38,6 +39,8 @@ export default function StaffScreen() {
     } = useStaffScreenData();
     const staffServices = useStaffServices(staffInfo?.id);
     const supplies = useSuppliesEntry(staffInfo?.id ? { kind: 'staff', staffId: staffInfo.id } : null);
+    // «Закупки» switched off by the owner (docs/BUSINESS_SECTIONS.md): no entry; unknown yet: not shown either.
+    const suppliesOn = useBusinessSections(staffInfo?.id ? { staffId: staffInfo.id } : null).visible('supplies');
     // «Важно» on the master's own bookings: one pinned-notes call for the bookings loaded.
     const pinned = usePinnedNotes(staffInfo?.biz_id, bookings.bookings.map((booking) => booking.id));
     const [choosingBusiness, setChoosingBusiness] = useState(false);
@@ -133,7 +136,7 @@ export default function StaffScreen() {
             onOpenShiftQuick={() => navigation.navigate('ShiftQuick')}
             onOpenShifts={() => navigation.navigate('Shifts')}
             onOpenSchedule={() => navigation.navigate('StaffSchedule')}
-            onOpenSupplies={supplies.visible ? () => navigation.navigate('StaffSupplies', { staffId: staffInfo.id }) : undefined}
+            onOpenSupplies={supplies.visible && suppliesOn ? () => navigation.navigate('StaffSupplies', { staffId: staffInfo.id }) : undefined}
             suppliesSubtitle={supplies.data ? suppliesEntrySubtitle(supplies.data, t) : undefined}
             onCreateBooking={() => navigation.navigate('StaffCreateBooking')}
             services={staffServices.data}

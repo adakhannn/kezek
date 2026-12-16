@@ -44,6 +44,7 @@ import { reportsEn } from './reports.en';
 import { returnRemindersEn } from './returnReminders.en';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
+import { sectionsEn } from './sections.en';
 import { selectBusinessEn } from './selectBusiness.en';
 import { servicesEn } from './services.en';
 import { staffEn } from './staff.en';
@@ -88,6 +89,7 @@ export const en: Translations = Object.assign(
     cabinetEn,
     apiDocsEn,
     devEn,
+    sectionsEn,
     selectBusinessEn,
     networkCheckEn,
     pricingEn,

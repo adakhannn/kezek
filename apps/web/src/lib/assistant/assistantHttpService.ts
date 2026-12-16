@@ -22,6 +22,7 @@ import { readFinanceReportToday } from '@/lib/finance/reportSnapshot';
 import { logError, logWarn } from '@/lib/log';
 import { checkVerifiedPrincipalRateLimit } from '@/lib/rateLimit';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { requestLocale } from '@/lib/serverMessages';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -31,6 +32,8 @@ import { getServiceClient } from '@/lib/supabaseService';
  *   POST /api/dashboard/assistant/chat   one question, answered as server-sent events.
  * Who: owner, admin or manager of the current business (cookie or the app's Bearer token), checked again in SQL
  * (finance_can_manage_business). A failed role lookup is 503, never "no access".
+ * While the owner keeps the section off (docs/BUSINESS_SECTIONS.md) a question is 409 section_off before anything is counted,
+ * and the quota answers enabled:false with section_off:true, so an older app hides its entry too.
  */
 
 export const ASSISTANT_CHAT_ROUTE = '/api/dashboard/assistant/chat';
@@ -72,8 +75,9 @@ const unavailable = () => featureDisabledResponse(M['server.assistant.unavailabl
 export async function runAssistantQuotaHttp(req?: Request): Promise<NextResponse> {
     const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
-    if (!assistantEnabled()) {
-        return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null, exhausted_reason: null });
+    const sectionOff = assistantEnabled() && await sectionDenial(ctx.admin, ctx.manager.bizId, 'assistant') !== null;
+    if (!assistantEnabled() || sectionOff) {
+        return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null, exhausted_reason: null, ...(sectionOff ? { section_off: true } : {}) });
     }
     const quota = await readAssistantQuota(ctx.admin, ctx.manager.bizId, ctx.manager.userId);
     if (!quota.ok) {
@@ -183,6 +187,8 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
     const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
     const { bizId, userId } = ctx.manager;
+    const off = await sectionDenial(ctx.admin, bizId, 'assistant');
+    if (off) return off;
 
     const parsed = bodySchema.safeParse(await readBody(req));
     if (!parsed.success) return createErrorResponse('validation', M['server.assistant.invalidRequest'], undefined, 400);

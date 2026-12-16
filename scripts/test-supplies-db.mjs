@@ -58,6 +58,10 @@ alter table staff_branch_assignments add constraint staff_branch_assignments_sta
     await sql(await migration('20261225090100_supplies_rpcs.sql'));
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    // 20261231180000: no reminder is queued while the owner keeps «Закупки» switched off.
+    await sql('create table if not exists user_global_roles(user_id uuid, role_id uuid); create table if not exists super_admins_legacy(user_id uuid); alter table roles add column if not exists scope text;');
+    await sql(liveFunctionSql('public.finance_is_platform_admin(uuid)'));
+    await sql(await migration('20261231180000_business_sections.sql'));
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values ('2099-03-10 12:00+06');
 create or replace function private.supply_now() returns timestamptz
@@ -641,6 +645,12 @@ commit;`);
     await settings(null, null, false);
     assert.equal(await remind(), 0, 'notify_reminders off');
     await settings(null, null, true);
+    // «Разделы»: «Закупки» switched off by the owner queues nothing; switched on again, the overdue round is reported.
+    await sql(`insert into business_sections(biz_id, section, is_on) values ('${biz}', 'supplies', false)`);
+    assert.equal(await remind(), 0, 'the section is off');
+    await sql(`update business_sections set is_on = true where biz_id = '${biz}'`);
+    assert.equal(await remind(), 1, 'the section is on again: overdue');
+    await sql(`delete from supply_notification_outbox`);
     await raises(`enqueue_supply_reminders(0)`, '22023', 'SUPPLY_INVALID');
     await clock('2099-03-10 12:00');
 

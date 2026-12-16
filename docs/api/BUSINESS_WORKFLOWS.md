@@ -166,6 +166,46 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Источники: [route](../../apps/web/src/app/api/dashboard/reports/route.ts), [HTTP](../../apps/web/src/lib/reports/reportsHttpService.ts), [service](../../apps/web/src/lib/reports/reportsService.ts), [SQL `business_reports`](../../supabase/migrations/20261229100000_business_reports.sql), [изолированный тест](../../scripts/test-business-reports-isolated.cjs).
 
+### GET `/api/dashboard/sections`
+
+<!-- api-contract: GET /api/dashboard/sections -->
+
+Экран «Настройки → Разделы» ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)): разделы, которые можно скрыть, и функции со своим переключателем.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `getBizContextForManagers`, затем только владелец или платформенный админ (остальным 403 `forbidden`). Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`. Limiter `normal` |
+| Успех | 200 `{ ok: true, sections, features, supplies_pending }`. `sections` — `[{ key: supplies \| assistant \| reports, state: on \| off }]`; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная функция не приходит. `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано |
+| Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (в том числе миграция не применена) |
+
+### PUT `/api/dashboard/sections`
+
+<!-- api-contract: PUT /api/dashboard/sections -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у GET; SQL `set_business_section` проверяет право ещё раз. Limiter `normal` |
+| Тело | `{ section: "supplies" \| "assistant" \| "reports", on: boolean }` (strict), иначе 400 `validation` |
+| Успех | 200 — то же тело, что у GET, после изменения. Повтор безопасен |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 503 |
+
+Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим.
+
+### GET `/api/me/business-sections`
+
+<!-- api-contract: GET /api/me/business-sections -->
+
+Состояние разделов для меню приложения. Бизнес называет сам запрос, текущий бизнес не нужен и не меняется.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Сессия (cookie или Bearer) и место в команде: владелец, админ, менеджер, админ филиала, мастер, платформенный админ. SQL `business_sections_for_member` |
+| Вход | `?bizId=uuid` или `?staffId=uuid` (карточка мастера), иначе 400 `validation` |
+| Успех | 200 `{ ok: true, biz_id, can_edit, sections }`: `sections` — `{ [раздел]: on \| off \| not_in_plan \| unavailable }` для всех шести разделов; `can_edit` — владелец или платформенный админ |
+| Ошибки | 400; 401; 403 `forbidden`; 503. Приложение при любом сбое показывает все разделы |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/sections/route.ts), [меню](../../apps/web/src/app/api/me/business-sections/route.ts), [HTTP](../../apps/web/src/lib/sections/sectionsHttpService.ts), [SQL](../../supabase/migrations/20261231180000_business_sections.sql), [изолированный тест](../../scripts/test-business-sections-isolated.cjs).
+
 ### GET `/api/dashboard/assistant/quota`
 
 <!-- api-contract: GET /api/dashboard/assistant/quota -->
@@ -175,7 +215,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | `getBizContextForManagers` (владелец, админ или менеджер текущего бизнеса; cookie или Bearer приложения); SQL `assistant_quota(p_biz, p_actor)` (только service role) проверяет роль ещё раз (`finance_can_manage_business`). Мастер — 403; limiter отсутствует. Необязательный заголовок `X-Kezek-Biz-Id` (с 14 декабря 2026, [helper](../../apps/web/src/lib/assistant/requestedBusiness.ts)) — бизнес, открытый на экране клиента: если он не uuid или не совпадает с текущим бизнесом пользователя (сайт или другое устройство переключили его), ответ 409 `business_mismatch` «Открыт другой бизнес. Обновите экран и повторите.» до лимитов, резерва квоты, RPC и вызова модели. Без заголовка — как раньше. Так же у chat, drafts confirm/cancel и `/api/dashboard/client-assistant`; приложение шлёт его всегда |
-| Успех | `{ ok: true, enabled, used, quota, plan_code, resets_at, exhausted_reason }`: `enabled` — помощник включён в развёртывании (`ASSISTANT_ENABLED=true` и задан `ANTHROPIC_API_KEY`), квота и потолок расходов месяца больше нуля; `exhausted_reason` — `quota` (вопросы кончились), `cost_cap` (достигнут месячный потолок расходов на модель) или `null`; сами суммы расходов наружу не отдаются; `used` — вопросы месяца (`reserved` и `answered`, не `failed`), не больше `quota`; `plan_code` — тариф после запуска тарифов, `null` до запуска; `resets_at` — начало следующего месяца в часовом поясе бизнеса (ISO). Выключено в развёртывании — `enabled: false, used: 0, quota: 0, exhausted_reason: null`, RPC не вызывается |
+| Успех | `{ ok: true, enabled, used, quota, plan_code, resets_at, exhausted_reason }`: `enabled` — помощник включён в развёртывании (`ASSISTANT_ENABLED=true` и задан `ANTHROPIC_API_KEY`), квота и потолок расходов месяца больше нуля; `exhausted_reason` — `quota` (вопросы кончились), `cost_cap` (достигнут месячный потолок расходов на модель) или `null`; сами суммы расходов наружу не отдаются; `used` — вопросы месяца (`reserved` и `answered`, не `failed`), не больше `quota`; `plan_code` — тариф после запуска тарифов, `null` до запуска; `resets_at` — начало следующего месяца в часовом поясе бизнеса (ISO). Выключено в развёртывании — `enabled: false, used: 0, quota: 0, exhausted_reason: null`, RPC не вызывается Владелец выключил раздел: `enabled: false` и `section_off: true`, квота не читается |
 | Ошибки | 401 без входа; 403 нет доступа к бизнесу или SQL `ASSISTANT_FORBIDDEN`; 409 `business_mismatch` (заголовок `X-Kezek-Biz-Id` о другом бизнесе); 503 проверка роли или чтение квоты не удались (никогда «нет доступа») |
 
 ### POST `/api/dashboard/assistant/chat`
@@ -191,7 +231,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Лимиты | 5 вопросов в минуту на пользователя и бизнес (Redis, `checkVerifiedPrincipalRateLimit`) → 429 `assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503. Месячная квота тарифа (старт 10, студия 100, салон 300, сеть 1000; до запуска тарифов 50; пробный период — меньшее из тарифа и 50): `assistant_reserve_question` резервирует вопрос под advisory lock бизнеса; плюс месячный потолок расходов на модель ($2 / $15 / $40 / $120, до запуска и в пробный период $7; считаются `answered` и `failed`). Исчерпана квота или достигнут потолок → 429 `assistant_quota_exhausted`, `details: { reason, used, quota, plan_code, required_plan }` (`reason` — `quota` или `cost_cap`; `required_plan` — следующий тариф с большей квотой или потолком, у пробного — его тариф, до запуска и на «Сети» — `null`) |
 | Успех | 200 `text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. События `event: <name>\ndata: <json>\n\n`: `delta` `{ text }` — кусок ответа (текст шага модели, закончившегося вызовом инструментов, на страницу не уходит: сервер держит текст шага до его конца; при обрыве посреди шага уходит то, что успело прийти, если вызов инструмента ещё не начался); `tool` `{ name }` — помощник читает данные (`get_report`, `list_branches_and_staff`, `get_upcoming_load`, `get_lapsed_clients`, `find_clients`, `list_services`, `find_free_slots`, `propose_booking`; не больше 4 за шаг, 40 000 символов данных на вопрос); `tool_result` `{ name, ok, error? }` — диагностика после каждого показанного `tool`: `ok` и при отказе только код ошибки (`invalid_input`, `client_invalid`, `unknown_client_ref`, …), без значений и подсказок; страница его игнорирует. Каждый отказ инструмента пишет в лог сервера строку `AssistantTools refused <tool> <code> fields=<заполненные ключи>` (только имена ключей, без значений; предупреждение, в Sentry — breadcrumb); `draft` `{ draft_id, expires_at, summary }` — черновик записи для карточки (`summary`: `client { name, new }`, `services [{ name, duration_min }]`, `staff_name`, `branch_name`, `start_at`, `end_at`, `tz`, `price_from`, `price_to`, `currency`; не больше 3 на вопрос), запись ещё не создана; `done` `{ used, quota }` — счётчик после этого вопроса; `error` `{ code, message }` — `assistant_failed` (модель ничего не выдала, вопрос не засчитан) или `assistant_interrupted` (вызов модели уже был, вопрос засчитан). Отказ модели и ответ, упёршийся в границы (6 раундов инструментов, 8192 токена, 150 с без новых инструментов, жёсткий обрыв в 240 с), приходят текстом с пометкой «слишком широкий вопрос» и `done` и засчитываются. Поток, закончившийся без `done`/`error`, клиент показывает как прерванный |
 | Учёт | Вопрос закрывается один раз (`assistant_settle_question`) до завершения функции: `answered` (токены, кэш, стоимость в micro-USD, раунды, модель), как только хоть один вызов модели завершился или что-то выдал — в том числе при обрыве клиентом, ошибке или дедлайне; `failed` — ошибка до любого результата модели, `max_tokens` без видимого текста и раундов, исключение до начала потока (квоту не тратит, расход учитывается в потолке). Брошенный резерв через 10 минут становится `failed` при следующем резервировании. Текст вопросов и ответов не хранится |
-| Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 409 `business_mismatch` (до тела, лимитов и резерва); 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
+| Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 409 `business_mismatch` (до тела, лимитов и резерва); 409 `section_off` с `details.section` (владелец выключил раздел, [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)), вопрос не тратится; 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/assistant), [HTTP](../../apps/web/src/lib/assistant/assistantHttpService.ts), [цикл](../../apps/web/src/lib/assistant/assistantChatService.ts), [инструменты](../../apps/web/src/lib/assistant/assistantTools.ts), [SQL](../../supabase/migrations/20261230090000_assistant_quota.sql), [изолированный тест](../../scripts/test-assistant-quota-isolated.cjs).
 
@@ -208,7 +248,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Лимиты | 20 запросов в минуту на человека в бизнесе (общий с cancel) → 429 `rate_limit`, `details.retryAfter`; limiter недоступен → 503. Квоту вопросов не тратит, но проверяет, что помощник доступен по тарифу (`assistant_quota.enabled`; нет — 503 `assistant_unavailable`, черновик не трогается) |
 | Запись | Черновик захватывается один раз (под блокировкой строки, `proposed` → `confirming`), затем `createInternalBookingRequest` с service client, актором — этим человеком и ключом идемпотентности = id черновика: та же команда, что `POST /api/bookings/internal` (слот, рабочие часы, филиал, тариф, уведомления, `created_via = 'staff'`) |
 | Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повторное подтверждение — тот же `booking_id` и `already_confirmed: true`, вторая запись не создаётся |
-| Ошибки | 400 `assistant_phone_required` / `assistant_name_invalid` (новый клиент без телефона или имени; черновик освобождается), 400 `validation`; 401; 403; 404 `assistant_draft_not_found`; 409 `business_mismatch` (черновик не трогается); 409 `assistant_draft_busy` (подтверждение уже идёт), 409 `assistant_draft_cancelled`, 409 `assistant_slot_taken` (время заняли — черновик снова `proposed`); 410 `assistant_draft_expired` (старше 30 минут; зависшее подтверждение после `expires_at` + 10 минут — по квитанции команды записи: запись есть — 200 с ней, нет — 410); прочие отказы команды записи — её ответ как есть (черновик освобождается); 503 — исход неизвестен (таймаут, нет результата): черновик остаётся захваченным, повтор через 60 с повторяет тот же идемпотентный запрос, иначе его решит ежедневный `data-retention`; 503 после окончательной ошибки БД (ошибка с кодом, запись не создана) — черновик освобождается |
+| Ошибки | 400 `assistant_phone_required` / `assistant_name_invalid` (новый клиент без телефона или имени; черновик освобождается), 400 `validation`; 401; 403; 404 `assistant_draft_not_found`; 409 `business_mismatch` (черновик не трогается); 409 `assistant_draft_busy` (подтверждение уже идёт), 409 `assistant_draft_cancelled`, 409 `assistant_slot_taken` (время заняли — черновик снова `proposed`); 410 `assistant_draft_expired` (старше 30 минут; зависшее подтверждение после `expires_at` + 10 минут — по квитанции команды записи: запись есть — 200 с ней, нет — 410); прочие отказы команды записи — её ответ как есть (черновик освобождается); 503 — исход неизвестен (таймаут, нет результата): черновик остаётся захваченным, повтор через 60 с повторяет тот же идемпотентный запрос, иначе его решит ежедневный `data-retention`; 503 после окончательной ошибки БД (ошибка с кодом, запись не создана) — черновик освобождается; 409 `section_off` с `details.section` (владелец выключил раздел, [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)), черновик остаётся |
 
 ### POST `/api/dashboard/assistant/drafts/[id]/cancel`
 
@@ -1297,6 +1337,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | `SUPPLY_DATE_PAST` | 400 | `supply_date_past` | — |
 | `SUPPLY_EMPTY` | 409 | `supply_empty` | — |
 | `SUPPLY_NOT_SHOPPING` | 409 | `supply_not_shopping` | — |
+| владелец выключил «Закупки» ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)): добавить, изменить, «Тоже нужно», настройки, дата и начало закупки | 409 | `section_off` | `{ section: "supplies" }` |
 | `55P03` / `40001` / `PT409` | 503 | `supply_busy` | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 

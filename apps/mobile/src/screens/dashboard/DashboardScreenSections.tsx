@@ -64,8 +64,11 @@ type Props = {
     onOpenWeb: () => void;
     /** A management section of the chosen business (the website's /dashboard pages). */
     onOpenManage: (item: ManageMenuItem) => void;
-    /** Menu keys the server does not offer yet («Закупки» before the feature is on). */
+    /** Menu keys the server does not offer yet («Закупки» before the feature is on) or the owner switched off. */
     hiddenMenuKeys?: readonly string[];
+    /** Sections the owner switched off: the last row says how many and opens «Разделы». 0 for others. */
+    hiddenSections?: number;
+    onOpenSections?: () => void;
 };
 
 /**
@@ -145,6 +148,11 @@ export function DashboardScreenSections(props: Props) {
                             </View>
                         ))}
                     </View>
+                    {props.hiddenSections ? (
+                        <ListGroup>
+                            <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
+                        </ListGroup>
+                    ) : null}
                 </Section>
             ) : (
                 <Text style={styles.webHint}>{t('manager.feed.webHint')}</Text>

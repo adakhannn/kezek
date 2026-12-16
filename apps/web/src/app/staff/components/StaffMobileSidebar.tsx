@@ -9,7 +9,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WorkspaceNavItem, WorkspaceSidebarShell } from '@/app/_components/workspace/WorkspaceNavigation';
 import type { StaffOptionLabel } from '@/lib/staffSelection';
 
-/** suppliesEnabled: SUPPLIES_ENABLED of the deployment; off, the «Закупки» item is not shown. */
+/** suppliesEnabled: the deployment has «Закупки» and the owner keeps the section on; off, the item is not shown. */
 export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled = false }: { staffId: string; staffOptions?: StaffOptionLabel[]; suppliesEnabled?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();

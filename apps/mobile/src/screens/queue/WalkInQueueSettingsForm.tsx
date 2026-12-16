@@ -54,6 +54,13 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
     const queryClient = useQueryClient();
     const [saved, setSaved] = useState(initial);
     const [mode, setMode] = useState<Mode>(initial.mode);
+    // Changed on the «Разделы» screen meanwhile: the same value, shown here too.
+    const [shownMode, setShownMode] = useState(initial.mode);
+    if (shownMode !== initial.mode) {
+        setShownMode(initial.mode);
+        setSaved((current) => ({ ...current, mode: initial.mode }));
+        setMode(initial.mode);
+    }
     const [fields, setFields] = useState<Record<Limit, string>>({
         maxWaiting: String(initial.max_waiting),
         maxWaitMin: String(initial.max_wait_min),

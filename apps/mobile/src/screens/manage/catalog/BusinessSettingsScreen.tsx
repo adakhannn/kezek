@@ -60,6 +60,17 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                 <Screen keyboard testID="manage-settings-screen">
                     {/* The header says "Настройки": one muted line names the business. */}
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
+                    {/* «Разделы» (docs/BUSINESS_SECTIONS.md): the first block, as on the website. */}
+                    <ListGroup>
+                        <ListRow
+                            icon="apps-outline"
+                            title={t('sections.title')}
+                            subtitle={t('sections.cardDescription')}
+                            subtitleNumberOfLines={3}
+                            onPress={() => navigation.navigate('ManageSections', { bizId, bizName, tz: tz ?? null })}
+                            testID="settings-open-sections"
+                        />
+                    </ListGroup>
                     <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
                     <BusinessCoverForm bizId={bizId} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
@@ -222,6 +233,12 @@ function SwitchSettingForm({ bizId, initial, field, patchKey, sectionTitle, titl
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [optOut, setOptOut] = useState(initial);
+    // Changed on the «Разделы» screen meanwhile: the same value, shown here too.
+    const [shown, setShown] = useState(initial);
+    if (shown !== initial) {
+        setShown(initial);
+        setOptOut(initial);
+    }
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<Message>(null);
 

@@ -16,6 +16,7 @@ export const billingKy = {
     'billing.report.done': 'Рахмат! Төлөм текшерүүгө жөнөтүлдү — ырастоону күтөт (1 иш күнүнө чейин).',
     'billing.plans.title': 'Тарифтер',
     'billing.plans.description': 'Баалар сом менен, салыктар кошулган. Онлайн жазылуу ар бир тарифте бар.',
+    'billing.plans.sectionsNote': 'Керексиз бөлүмдөрдү кабинеттен жашырса болот; тарифтин баасы өзгөрбөйт.',
     'billing.plans.pendingPayment': 'Эсеп боюнча төлөм текшерилип жатканда башка тариф тандоого болбойт.',
     'billing.meta.title': 'Тариф жана төлөм — Kezek',
     'billing.current.trialing': 'Сыноо мезгили: {days} күн калды, {date} чейин.',

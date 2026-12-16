@@ -1,6 +1,7 @@
 import ReportsPageClient from './ReportsPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import { SectionGate } from '@/app/dashboard/components/SectionGate';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -17,7 +18,7 @@ export default async function ReportsPage() {
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('reports.title')}</h1>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('reports.description')}</p>
             </div>
-            <ReportsPageClient />
+            <SectionGate section="reports"><ReportsPageClient /></SectionGate>
         </main>
     );
 }

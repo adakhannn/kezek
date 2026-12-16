@@ -9,6 +9,7 @@ import { ClientAssistantSettingsForm } from './ClientAssistantSettingsForm';
 import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
 import { ReturnReminderSettingsForm } from './ReturnReminderSettingsForm';
 import { ReviewRequestSettingsForm } from './ReviewRequestSettingsForm';
+import { SectionsSettingsCard } from './SectionsSettingsCard';
 import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
 import { WalkInQueueSettingsForm } from './WalkInQueueSettingsForm';
 import { WeeklyDigestSettingsForm } from './WeeklyDigestSettingsForm';
@@ -69,6 +70,7 @@ export default async function BusinessSettingsPage() {
                 title={t('business.contactSettings.title')}
                 description={`${t('business.contactSettings.publicContacts')} ${business?.name || t('business.contactSettings.selectedBusiness')}`}
             />
+            <SectionsSettingsCard />
             <BusinessProfileSettingsForm
                 initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />

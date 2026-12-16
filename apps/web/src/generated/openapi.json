@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 388,
+  "x-explicit-operation-count": 392,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -1805,6 +1805,35 @@
         },
         "x-next-route": "/admin/api/businesses/[id]/owner/save",
         "x-source-file": "apps/web/src/app/admin/api/businesses/[id]/owner/save/route.ts",
+        "x-manual-contract": "docs/api/ADMIN_API.md"
+      }
+    },
+    "/admin/api/businesses/{id}/sections": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/admin/api/businesses/[id]/sections",
+        "x-source-file": "apps/web/src/app/admin/api/businesses/[id]/sections/route.ts",
         "x-manual-contract": "docs/api/ADMIN_API.md"
       }
     },
@@ -5693,6 +5722,42 @@
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
+    "/api/dashboard/sections": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/sections",
+        "x-source-file": "apps/web/src/app/api/dashboard/sections/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "put": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/sections",
+        "x-source-file": "apps/web/src/app/api/dashboard/sections/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
     "/api/dashboard/services": {
       "get": {
         "tags": [
@@ -6578,6 +6643,25 @@
         "x-next-route": "/api/funnel-events",
         "x-source-file": "apps/web/src/app/api/funnel-events/route.ts",
         "x-manual-contract": "docs/api/OPERATIONS_AND_TELEMETRY.md"
+      }
+    },
+    "/api/me/business-sections": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/me/business-sections",
+        "x-source-file": "apps/web/src/app/api/me/business-sections/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
     "/api/me/current-business": {

@@ -22,6 +22,7 @@ import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authB
 import { scheduleSupplyNotifications } from '@/lib/notifications/supplyNotificationOutbox';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getRouteParam } from '@/lib/routeParams';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { localizeApiResponse } from '@/lib/serverMessages';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -31,6 +32,9 @@ import { getServiceClient } from '@/lib/supabaseService';
  * getStaffContextForRequest (cookie or Bearer, card from X-Kezek-Staff-Id; p_staff = the card). SQL checks the
  * actor, the branch and the business again. Every answer is { ok, data | error } with Cache-Control: private,
  * no-store; writes use the normal rate limit.
+ * While the owner keeps «Закупки» switched off (docs/BUSINESS_SECTIONS.md) adding, editing, planning and starting answer
+ * 409 section_off. Reads answer, and marks, stop and finish still work: an app that is offline in the shop must not lose
+ * its marks, and a purchase under way can be closed.
  */
 
 const m = serverSuppliesRu;
@@ -148,6 +152,9 @@ async function actorOf(req: Request, scope: string, master: boolean): Promise<Ac
     return { userId: manager.userId, bizId: manager.bizId, staffId: null };
 }
 
+/** The 409 of a command that adds to the supplies of a business whose owner switched the section off, or null. */
+const sectionOff = (bizId: string) => sectionDenial(getServiceClient(), bizId, 'supplies');
+
 /** An item that may have joined or refreshed the items_out batch: send what is due after the response. */
 function afterItemWrite(item: SupplyItem): void {
     if (item.urgency === 'out') scheduleSupplyNotifications();
@@ -174,6 +181,8 @@ async function addItemHttp(req: Request, scope: string, master: boolean): Promis
     const body = await readBody(req, addSchema);
     if (!body) return invalid();
     const actor = await actorOf(req, scope, master);
+    const off = await sectionOff(actor.bizId);
+    if (off) return off;
     const result = await callSupply(db(), 'supply_add_item', {
         p_actor: actor.userId, p_biz: actor.bizId, p_branch: body.branchId, p_name: body.name,
         p_qty: body.qty ?? null, p_note: body.note ?? null, p_urgency: body.urgency ?? null, p_staff: actor.staffId,
@@ -191,6 +200,8 @@ async function editItemHttp(req: Request, context: RouteContext, scope: string, 
     const body = await readBody(req, editSchema);
     if (!body) return invalid();
     const actor = await actorOf(req, scope, master);
+    const off = await sectionOff(actor.bizId);
+    if (off) return off;
     const result = await callSupply(db(), 'supply_edit_item', {
         p_actor: actor.userId, p_biz: actor.bizId, p_item: itemId, p_name: body.name ?? null,
         p_qty: body.qty ?? null, p_note: body.note ?? null, p_urgency: body.urgency ?? null, p_staff: actor.staffId,
@@ -225,6 +236,8 @@ async function alsoNeedHttp(req: Request, context: RouteContext, scope: string, 
     const body = await readBody(req, alsoSchema);
     if (!body) return invalid();
     const actor = await actorOf(req, scope, master);
+    const off = await sectionOff(actor.bizId);
+    if (off) return off;
     const result = await callSupply(db(), 'supply_also_need', {
         p_actor: actor.userId, p_biz: actor.bizId, p_item: itemId, p_urgency: body.urgency ?? null, p_staff: actor.staffId,
     }, scope, mapItemResult);
@@ -272,6 +285,8 @@ export async function runSupplySettingsHttp(req: Request): Promise<NextResponse>
     const body = await readBody(req, settingsSchema);
     if (!body) return invalid();
     const manager = await getBizContextForManagers();
+    const off = await sectionOff(manager.bizId);
+    if (off) return off;
     const result = await callSupply(db(), 'update_supply_settings', {
         p_actor: manager.userId, p_biz: manager.bizId, p_staff_can_add: body.staffCanAdd ?? null,
         p_notify_out: body.notifyOut ?? null, p_notify_reminders: body.notifyReminders ?? null,
@@ -290,6 +305,8 @@ export async function runSupplyRoundUpdateHttp(req: Request): Promise<NextRespon
     const body = await readBody(req, roundSchema);
     if (!body) return invalid();
     const manager = await getBizContextForManagers();
+    const off = await sectionOff(manager.bizId);
+    if (off) return off;
     const result = await callSupply(db(), 'supply_update_round', {
         p_actor: manager.userId, p_biz: manager.bizId, p_branch: body.branchId,
         p_planned_date: body.plannedDate ?? null, p_set_date: 'plannedDate' in body,
@@ -304,6 +321,8 @@ async function roundCommand(req: Request, scope: string, rpc: 'supply_start' | '
     const body = await readBody(req, roundActionSchema);
     if (!body) return invalid();
     const manager = await getBizContextForManagers();
+    const off = rpc === 'supply_start' ? await sectionOff(manager.bizId) : null;
+    if (off) return off;
     const result = await callSupply(db(), rpc, {
         p_actor: manager.userId, p_biz: manager.bizId, p_branch: body.branchId, p_round: body.roundId,
     }, scope, mapRoundResult);

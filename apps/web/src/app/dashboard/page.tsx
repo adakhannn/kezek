@@ -1,8 +1,11 @@
+import { sectionVisible } from '@shared-client/sections';
+
 import { DashboardHomeClient } from './components/DashboardHomeClient';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardHomeData } from '@/lib/dashboardHomeData';
+import { loadSectionStates } from '@/lib/sections/businessSections';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +15,7 @@ export default async function DashboardHome() {
     const context = await getBizContextForManagers();
     // The mobile app reads the same numbers from GET /api/dashboard/overview.
     // The checklist reads hours, schedules and the owner's channels with the service client (after the manager check).
-    const data = await loadDashboardHomeData(context, getServiceClient());
+    const [data, sections] = await Promise.all([loadDashboardHomeData(context, getServiceClient()), loadSectionStates(context.bizId)]);
     if (!data) {
         return <LoadFailedNotice page />;
     }
@@ -36,6 +39,7 @@ export default async function DashboardHome() {
             ratingWeights={data.ratingWeights}
             reviewRequests={data.reviewRequests}
             favoritesTotal={data.favoritesTotal}
+            reportsVisible={sectionVisible(sections, 'reports')}
         />
     );
 }

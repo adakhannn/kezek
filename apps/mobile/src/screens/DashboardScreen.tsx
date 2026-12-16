@@ -18,7 +18,8 @@ import type { RootStackParamList } from '../navigation/types';
 import { DashboardScreenSections } from './dashboard/DashboardScreenSections';
 import { useAssistantEntry } from './manage/assistant/useAssistantEntry';
 import { ensureCurrentBusiness } from './manage/currentBusiness';
-import type { ManageMenuItem, ManageRouteParams } from './manage/manageMenu';
+import { MANAGE_MENU, type ManageRoute, type ManageRouteParams } from './manage/manageMenu';
+import { useBusinessSections } from './manage/sections/useBusinessSections';
 import type { ManagerBooking, ManagerBookingAction } from './dashboard/types';
 import { useDashboardScreenData } from './dashboard/useDashboardScreenData';
 import { useSuppliesEntry } from './supplies/useSuppliesEntry';
@@ -40,8 +41,14 @@ export default function DashboardScreen() {
     const data = useDashboardScreenData();
     const supplies = useSuppliesEntry(data.business && data.isOwner ? { kind: 'manager', bizId: data.business.id } : null);
     const assistant = useAssistantEntry(data.business && data.isOwner ? data.business.id : null);
-    // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled.
-    const hiddenMenuKeys = [...(supplies.visible ? [] : ['supplies']), ...(assistant.visible ? [] : ['assistant'])];
+    const sections = useBusinessSections(data.business && data.isOwner ? { bizId: data.business.id } : null);
+    // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, and the
+    // sections the owner switched off (docs/BUSINESS_SECTIONS.md).
+    const hiddenMenuKeys = [
+        ...(supplies.visible ? [] : ['supplies']),
+        ...(assistant.visible ? [] : ['assistant']),
+        ...MANAGE_MENU.filter((item) => item.section && !sections.visible(item.section)).map((item) => item.key),
+    ];
 
     // The shape of the hub while the businesses load: the business card, the section tiles, the list.
     if (data.isLoading) {
@@ -92,14 +99,14 @@ export default function DashboardScreen() {
 
     // A management section works on the web cabinet's current business: the one chosen here is
     // made current first, so the screen and the website act on the same business.
-    const openManage = async (item: ManageMenuItem) => {
+    const openManage = async (manageRoute: ManageRoute) => {
         const business = data.business;
         if (!business) return;
         try {
             await ensureCurrentBusiness(business.id);
             const params: ManageRouteParams = { bizId: business.id, bizName: business.name, tz: business.tz ?? null };
             // Every ManageRoute takes exactly ManageRouteParams (see manageMenu.ts).
-            (navigation.navigate as (route: ManageMenuItem["route"], routeParams: ManageRouteParams) => void)(item.route, params);
+            (navigation.navigate as (route: ManageRoute, routeParams: ManageRouteParams) => void)(manageRoute, params);
         } catch (error) {
             showToast(getErrorMessage(error, t('manager.manage.selectError'), t), 'error');
         }
@@ -161,10 +168,12 @@ export default function DashboardScreen() {
                     });
                 }}
                 refreshing={data.refreshing}
-                onRefresh={data.onRefresh}
+                onRefresh={async () => { await Promise.all([data.onRefresh(), sections.refetch()]); }}
                 onOpenWeb={() => void openWebDashboard()}
-                onOpenManage={(item) => void openManage(item)}
+                onOpenManage={(item) => void openManage(item.route)}
                 hiddenMenuKeys={hiddenMenuKeys}
+                hiddenSections={sections.canEdit ? sections.hiddenCount : 0}
+                onOpenSections={() => void openManage('ManageSections')}
             />
             {sheet}
         </>

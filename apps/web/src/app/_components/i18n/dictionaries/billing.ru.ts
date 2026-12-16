@@ -16,6 +16,7 @@ export const billingRu = {
     'billing.report.done': 'Спасибо! Оплата отправлена на проверку — ожидает подтверждения (до 1 рабочего дня).',
     'billing.plans.title': 'Тарифы',
     'billing.plans.description': 'Цены в сомах, налоги включены. Онлайн-запись есть на каждом тарифе.',
+    'billing.plans.sectionsNote': 'Ненужные разделы кабинета можно скрыть; цена тарифа не меняется.',
     'billing.plans.pendingPayment': 'Пока оплата по счёту на проверке, другой тариф выбрать нельзя.',
     'billing.meta.title': 'Тариф и оплата — Kezek',
     'billing.current.trialing': 'Пробный период: осталось {days} дн., до {date}.',

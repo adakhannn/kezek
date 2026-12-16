@@ -16,6 +16,7 @@ export const billingEn = {
     'billing.report.done': 'Thank you! The payment has been sent for review and awaits confirmation (up to 1 business day).',
     'billing.plans.title': 'Plans',
     'billing.plans.description': 'Prices in som, taxes included. Online booking is part of every plan.',
+    'billing.plans.sectionsNote': 'You can hide sections of the dashboard you do not need; the plan price does not change.',
     'billing.plans.pendingPayment': 'While a payment is under review, you cannot choose another plan.',
     'billing.meta.title': 'Plan and billing — Kezek',
     'billing.current.trialing': 'Trial: {days} days left, until {date}.',

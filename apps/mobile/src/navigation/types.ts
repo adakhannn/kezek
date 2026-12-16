@@ -63,6 +63,8 @@ export type RootStackParamList = {
     ManageBranchSchedule: ManageRouteParams & { branchId: string; branchName?: string };
     ManageBranchPromotions: ManageRouteParams & { branchId: string; branchName?: string; bizSlug?: string | null };
     ManageSettings: ManageRouteParams;
+    /** «Настройки → Разделы» (docs/BUSINESS_SECTIONS.md). */
+    ManageSections: ManageRouteParams;
     /** The manager's staff section (/dashboard/staff): list, invitation, card and its pages. */
     ManageStaff: ManageRouteParams;
     /** With staffId: invite an account to that card without one («Связать с аккаунтом»). */

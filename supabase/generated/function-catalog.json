@@ -668,6 +668,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.business_section_can_edit(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "13fedcf6deeaa6c319758417b35eb657",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.business_section_on(uuid,text)": {
+      "arguments": "p_biz uuid, p_section text",
+      "body": "2d19ebf4953e3f9682657f2a054eb291",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.business_whatsapp_used(uuid,timestamp with time zone)": {
       "arguments": "p_biz uuid, p_now timestamp with time zone",
       "body": "e28dcef9cfa29cd27240a6fa4ec4fbcc",
@@ -4951,6 +4991,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.business_sections_for_member(uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
+      "body": "a9a76b53a69a51c1e1640c31ce425351",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_whatsapp_allowance(uuid)": {
       "arguments": "p_biz uuid",
       "body": "224b748b9b1d2c8b51cf1db06e999be5",
@@ -6559,7 +6619,7 @@
     },
     "public.enqueue_supply_reminders(integer)": {
       "arguments": "p_limit integer DEFAULT 500",
-      "body": "6b1c4e247227ff3bc31597b1d4ca445b",
+      "body": "d65257e8f61c90d884647ce9b68d44c5",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -9724,6 +9784,27 @@
       "arguments": "p_biz uuid, p_code text, p_actor uuid",
       "body": "d051395c14385576ff6e7c835905da05",
       "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_business_section(uuid,text,boolean,uuid)": {
+      "arguments": "p_biz uuid, p_section text, p_on boolean, p_actor uuid",
+      "body": "cc8a18f2c542c33d27a36efa795b9ede",
+      "config": [
+        "lock_timeout=5s",
         "search_path=pg_catalog, public"
       ],
       "definer": true,

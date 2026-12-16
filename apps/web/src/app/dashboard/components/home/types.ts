@@ -30,6 +30,8 @@ export type DashboardHomeClientProps = {
      * line reads GET /api/dashboard/favorites itself).
      */
     favoritesTotal?: number | null;
+    /** The owner keeps «Отчёты» on (docs/BUSINESS_SECTIONS.md); off, the home page has no «Итоги недели». */
+    reportsVisible: boolean;
 };
 
 export type DashboardMetricCard = {

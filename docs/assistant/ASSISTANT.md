@@ -22,6 +22,10 @@ API — [BUSINESS_WORKFLOWS](../api/BUSINESS_WORKFLOWS.md#get-apidashboardassist
 Выключено: пункта «Помощник» в меню нет, страница показывает «Помощник пока недоступен», `GET …/quota` отвечает
 `enabled: false`, `POST …/chat` — 503 `assistant_unavailable` (в Sentry не попадает).
 
+Владелец может выключить раздел «Помощник» для своего бизнеса ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)): пункта меню нет, `GET …/quota`
+отвечает `enabled: false, section_off: true`, вопрос и подтверждение черновика — 409 `section_off`, вопрос не тратится. Чат для
+клиентов (сайт, WhatsApp, Telegram) от этого не зависит: у него свой переключатель.
+
 ## Модель
 
 - Messages API через `@anthropic-ai/sdk` (`client.beta.messages.stream`), свой цикл инструментов

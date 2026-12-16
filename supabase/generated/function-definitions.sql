@@ -768,6 +768,32 @@ end;
 $function$
 ;
 
+-- signature: private.business_section_can_edit(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.business_section_can_edit(p_biz uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_biz is not null and p_actor is not null and exists (select 1 from public.businesses b where b.id = p_biz) and (
+           exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = p_actor and ur.biz_id = p_biz and r.key = 'owner')
+        or coalesce(public.finance_is_platform_admin(p_actor), false))
+$function$
+;
+
+-- signature: private.business_section_on(uuid,text)
+CREATE OR REPLACE FUNCTION private.business_section_on(p_biz uuid, p_section text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce((select s.is_on from public.business_sections s where s.biz_id = p_biz and s.section = p_section), true)
+$function$
+;
+
 -- signature: private.business_whatsapp_used(uuid,timestamp with time zone)
 CREATE OR REPLACE FUNCTION private.business_whatsapp_used(p_biz uuid, p_now timestamp with time zone)
  RETURNS integer
@@ -8731,6 +8757,38 @@ end;
 $function$
 ;
 
+-- signature: public.business_sections_for_member(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.business_sections_for_member(p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_biz uuid := p_biz; v_edit boolean;
+begin
+    if p_staff is not null then
+        select st.biz_id into v_biz from public.staff st
+         where st.id = p_staff and st.user_id = p_actor and st.is_active and (p_biz is null or st.biz_id = p_biz);
+    end if;
+    if p_actor is null or v_biz is null then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    v_edit := private.business_section_can_edit(v_biz, p_actor);
+    if not v_edit
+       and not exists (select 1 from public.staff st where st.biz_id = v_biz and st.user_id = p_actor and st.is_active)
+       and not exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                        where ur.user_id = p_actor and ur.biz_id = v_biz and r.key in ('owner', 'admin', 'manager'))
+       and not exists (select 1 from public.branch_admins ba join public.branches b on b.id = ba.branch_id
+                        where ba.user_id = p_actor and b.biz_id = v_biz) then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    return jsonb_build_object('biz_id', v_biz, 'can_edit', v_edit, 'rows', coalesce((
+        select jsonb_agg(jsonb_build_object('section', s.section, 'is_on', s.is_on) order by s.section)
+          from public.business_sections s where s.biz_id = v_biz), '[]'::jsonb));
+end;
+$function$
+;
+
 -- signature: public.business_whatsapp_allowance(uuid)
 CREATE OR REPLACE FUNCTION public.business_whatsapp_allowance(p_biz uuid)
  RETURNS integer
@@ -12820,7 +12878,8 @@ begin
                 join public.branches br on br.id = sr.branch_id and br.is_active
                 join public.businesses bz on bz.id = sr.biz_id
                 left join public.supply_settings s on s.biz_id = sr.biz_id
-               where sr.status <> 'done' and sr.planned_date is not null and coalesce(s.notify_reminders, true)) x
+               where sr.status <> 'done' and sr.planned_date is not null and coalesce(s.notify_reminders, true)
+                 and private.business_section_on(sr.biz_id, 'supplies')) x
         where (x.planned_date = x.local_now::date + 1 and x.local_now::time >= time '18:00'
                and (not exists (select 1 from public.supply_notification_outbox o where o.dedupe_key = 'rm:' || x.id || ':' || x.planned_date)
                     or (x.staff_can_add and not exists (select 1 from public.supply_notification_outbox o
@@ -19533,6 +19592,35 @@ begin
     update public.business_subscriptions s set promo_code = p_code, updated_at = now() where s.biz_id = p_biz;
     perform private.billing_event(p_biz, p_actor, 'subscription.promo_set', jsonb_build_object('from', v_sub.promo_code, 'to', p_code));
     return public.business_entitlements(p_biz);
+end;
+$function$
+;
+
+-- signature: public.set_business_section(uuid,text,boolean,uuid)
+CREATE OR REPLACE FUNCTION public.set_business_section(p_biz uuid, p_section text, p_on boolean, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_row public.business_sections;
+begin
+    if not private.business_section_can_edit(p_biz, p_actor) then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    -- The sections built so far; the next steps of the design extend this list together with their obligations.
+    if p_on is null or p_section is null or p_section not in ('supplies', 'assistant', 'reports') then
+        raise exception using errcode = '22023', message = 'SECTION_INVALID';
+    end if;
+    -- A repeated press keeps who changed the section and when.
+    insert into public.business_sections as s (biz_id, section, is_on, changed_by, changed_at)
+    values (p_biz, p_section, p_on, p_actor, now())
+    on conflict (biz_id, section) do update
+        set is_on = excluded.is_on, changed_by = excluded.changed_by, changed_at = excluded.changed_at
+        where s.is_on is distinct from excluded.is_on;
+    select * into v_row from public.business_sections s where s.biz_id = p_biz and s.section = p_section;
+    return jsonb_build_object('section', v_row.section, 'is_on', v_row.is_on, 'changed_at', v_row.changed_at);
 end;
 $function$
 ;

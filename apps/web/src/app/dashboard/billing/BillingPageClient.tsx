@@ -160,6 +160,7 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
                     <AlertBanner variant="info" compact message={t('billing.plans.pendingPayment', 'Пока оплата по счёту на проверке, другой тариф выбрать нельзя.')} />
                 ) : null}
                 <PlanCards plans={overview.plans} cycle={cycle} currentCode={currentCode} renderAction={actionFor} />
+                <p className="type-caption text-[var(--text-secondary)]">{t('billing.plans.sectionsNote')}</p>
             </section>
 
             <BillingHistory overview={overview} />

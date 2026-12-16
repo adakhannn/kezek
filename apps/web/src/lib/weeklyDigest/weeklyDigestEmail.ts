@@ -78,10 +78,12 @@ export type DigestLetter = { subject: string; html: string; text: string; pushTi
 
 export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     locale: NotificationLocale; business: string; origin: string; unsubscribeUrl: string | null;
+    /** false: the owner hides «Отчёты» (docs/BUSINESS_SECTIONS.md), so the letter has no link to them. */
+    reportsVisible?: boolean;
 }): DigestLetter {
     const { locale, business } = params;
     const range = formatWeekRange(digest.week_start, digest.week_end);
-    const reportsUrl = `${params.origin}/dashboard/analytics`;
+    const reportsUrl = params.reportsVisible === false ? null : `${params.origin}/dashboard/analytics`;
     const rows: Row[] = [];
     let moneyNote: string | null = null;
     if (digest.money.locked) {
@@ -116,7 +118,8 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     if (staffLock) plain.push(staffLock);
     else if (staff.length) plain.push(...staff.map((line) => `- ${line}`)); else plain.push(text(locale, 'noStaff'));
     if (digest.advice) plain.push('', `${text(locale, 'adviceTitle')}: ${digest.advice}`, text(locale, 'adviceNote'));
-    plain.push('', `${text(locale, 'openReports')}: ${reportsUrl}`, '', text(locale, 'footer', { business }));
+    if (reportsUrl) plain.push('', `${text(locale, 'openReports')}: ${reportsUrl}`);
+    plain.push('', text(locale, 'footer', { business }));
     if (params.unsubscribeUrl) plain.push(`${text(locale, 'unsubscribe')}: ${params.unsubscribeUrl}`);
     plain.push(text(locale, 'settingsHint'));
 
@@ -143,7 +146,7 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
             : staff.length ? `<ul style="margin:0;padding-left:20px">${staff.map((line) => `<li>${e(line)}</li>`).join('')}</ul>` : `<p style="margin:0">${e(text(locale, 'noStaff'))}</p>`,
         digest.advice ? `<div style="margin:20px 0;padding:12px 14px;background:#f5f7fb;border-radius:8px"><strong>${e(text(locale, 'adviceTitle'))}</strong><br>${e(digest.advice)}`
             + `<div style="margin-top:6px;color:#777;font-size:12px">${e(text(locale, 'adviceNote'))}</div></div>` : '',
-        `<p style="margin:20px 0"><a href="${e(reportsUrl)}" style="background:#111;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${e(text(locale, 'openReports'))}</a></p>`,
+        reportsUrl && `<p style="margin:20px 0"><a href="${e(reportsUrl)}" style="background:#111;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${e(text(locale, 'openReports'))}</a></p>`,
         `<p style="color:#777;font-size:12px;margin:24px 0 0">${e(text(locale, 'footer', { business }))}`,
         params.unsubscribeUrl ? ` <a href="${e(params.unsubscribeUrl)}" style="color:#777">${e(text(locale, 'unsubscribe'))}</a>.` : '',
         ` ${e(text(locale, 'settingsHint'))}</p>`,

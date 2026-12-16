@@ -510,6 +510,7 @@ jobs:
           - test-weekly-digest-isolated.cjs
           - test-whatsapp-assistant-isolated.cjs
           - test-telegram-assistant-isolated.cjs
+          - test-business-sections-isolated.cjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

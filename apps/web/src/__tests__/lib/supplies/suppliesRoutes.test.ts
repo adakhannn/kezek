@@ -445,3 +445,26 @@ describe('the error table (CONTRACT §3)', () => {
         });
     });
 });
+
+describe('the owner switched «Закупки» off (docs/BUSINESS_SECTIONS.md)', () => {
+    beforeEach(() => {
+        const from = jest.fn(() => ({ select: () => ({ eq: async () => ({ data: [{ section: 'supplies', is_on: false }], error: null }) }) }));
+        jest.mocked(getServiceClient).mockReturnValue({ rpc, from } as never);
+    });
+    // Marks, stop and finish still work: an app that was offline in the shop must not lose its marks.
+    const ALLOWED = /\/status$|\/round\/(stop|finish)$/;
+
+    test.each(ROUTES.filter((route) => route.write && !ALLOWED.test(route.name)))('$name: 409 section_off, nothing is written', async (route) => {
+        const response = await route.call();
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({
+            ok: false, error: 'section_off', details: { section: 'supplies' },
+            message: 'Раздел «Закупки» выключен. Владелец может включить его в «Настройки → Разделы».',
+        });
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test.each(ROUTES.filter((route) => !route.write || ALLOWED.test(route.name)))('$name still answers', async (route) => {
+        expect((await route.call()).status).toBeLessThan(300);
+    });
+});

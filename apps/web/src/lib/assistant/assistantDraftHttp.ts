@@ -16,6 +16,7 @@ import { BizAccessError } from '@/lib/authDiagnostics';
 import type { BookingRequestSupabasePort } from '@/lib/bookingRequestService';
 import { checkVerifiedPrincipalRateLimit } from '@/lib/rateLimit';
 import { getRouteParam } from '@/lib/routeParams';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
@@ -78,6 +79,9 @@ const isResponse = (value: unknown): value is NextResponse => value instanceof R
 export async function runAssistantDraftConfirmHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = await resolveScope(req, context);
     if (isResponse(scope)) return scope;
+    // Switched off by the owner (docs/BUSINESS_SECTIONS.md): the assistant books nothing more; dropping a draft still works.
+    const off = await sectionDenial(scope.admin, scope.bizId, 'assistant');
+    if (off) return off;
     const parsed = confirmSchema.safeParse(await readBody(req));
     if (!parsed.success) return createErrorResponse('validation', M['server.assistant.draft.invalidRequest'], undefined, 400);
     let contact: DraftContact | null = null;

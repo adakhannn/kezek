@@ -1,5 +1,6 @@
 'use client';
 
+import { hiddenSections, sectionVisible, type BusinessSection, type SectionStates } from '@shared-client/sections';
 import { usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -8,11 +9,16 @@ import { BusinessSwitcher } from './BusinessSwitcher';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WorkspaceNavItem, WorkspaceSidebarShell } from '@/app/_components/workspace/WorkspaceNavigation';
 
+/** The section an item belongs to; an item without one is always in the menu. */
+type DashboardNavItem = WorkspaceNavItem & { section?: BusinessSection };
+
+const SECTIONS_SETTINGS_HREF = '/dashboard/settings/sections';
+
 /**
- * suppliesEnabled: SUPPLIES_ENABLED of the deployment; off, the «Закупки» item is not shown.
- * assistantEnabled: ASSISTANT_ENABLED and the Anthropic key of the deployment; off, «Помощник» is not shown.
+ * sections: what this deployment has and the owner keeps on (docs/BUSINESS_SECTIONS.md). canEditSections: the owner; while
+ * something is off the last item says how much is hidden and opens «Разделы».
  */
-export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled = false }: { bizId: string; suppliesEnabled?: boolean; assistantEnabled?: boolean }) {
+export function MobileSidebar({ bizId, sections, canEditSections = false }: { bizId: string; sections: SectionStates; canEditSections?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const [isOpen, setIsOpen] = useState(false);
@@ -25,8 +31,9 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
         setIsOpen(false);
     }
 
-    const navItems = useMemo<WorkspaceNavItem[]>(
-        () => [
+    const navItems = useMemo<WorkspaceNavItem[]>(() => {
+        const hidden = canEditSections ? hiddenSections(sections).length : 0;
+        const items: DashboardNavItem[] = [
             {
                 href: '/dashboard',
                 label: t('dashboard.nav.home', 'Главная'),
@@ -71,6 +78,7 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
             },
             {
                 href: '/dashboard/finance',
+                section: 'finance',
                 label: t('dashboard.nav.finance', 'Финансы'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,17 +86,19 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
                     </svg>
                 ),
             },
-            ...(suppliesEnabled ? [{
+            {
                 href: '/dashboard/supplies',
+                section: 'supplies',
                 label: t('supplies.title'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                 ),
-            } satisfies WorkspaceNavItem] : []),
+            },
             {
                 href: '/dashboard/analytics',
+                section: 'reports',
                 label: t('dashboard.nav.analytics', 'Отчёты'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -96,15 +106,16 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
                     </svg>
                 ),
             },
-            ...(assistantEnabled ? [{
+            {
                 href: '/dashboard/assistant',
+                section: 'assistant',
                 label: t('assistant.nav'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.6-2.6A2 2 0 018 17h10a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
                     </svg>
                 ),
-            } satisfies WorkspaceNavItem] : []),
+            },
             {
                 href: '/dashboard/role-applications',
                 label: t('dashboard.nav.roleApplications', 'Заявки доступа'),
@@ -135,6 +146,7 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
             },
             {
                 href: '/dashboard/visit-packages',
+                section: 'visit_packages',
                 label: t('dashboard.nav.visitPackages', 'Пакеты'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,6 +157,7 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
             {
                 href: '/dashboard/settings',
                 label: t('dashboard.nav.settings', 'Настройки'),
+                match: (currentPath) => currentPath.startsWith('/dashboard/settings') && !(hidden > 0 && currentPath === SECTIONS_SETTINGS_HREF),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19.4 15a1.7 1.7 0 00.34 1.88l.06.06-2.12 2.12-.06-.06a1.7 1.7 0 00-1.88-.34 1.7 1.7 0 00-1.03 1.56V20.3h-3v-.08a1.7 1.7 0 00-1.03-1.56 1.7 1.7 0 00-1.88.34l-.06.06-2.12-2.12.06-.06A1.7 1.7 0 007.02 15a1.7 1.7 0 00-1.56-1.03H5.4v-3h.06A1.7 1.7 0 007.02 9a1.7 1.7 0 00-.34-1.88l-.06-.06 2.12-2.12.06.06a1.7 1.7 0 001.88.34 1.7 1.7 0 001.03-1.56V3.7h3v.08a1.7 1.7 0 001.03 1.56 1.7 1.7 0 001.88-.34l.06-.06 2.12 2.12-.06.06A1.7 1.7 0 0019.4 9a1.7 1.7 0 001.56 1.03h.04v3h-.04A1.7 1.7 0 0019.4 15z" />
@@ -161,9 +174,18 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
                     </svg>
                 ),
             },
-        ],
-        [t, suppliesEnabled, assistantEnabled],
-    );
+            ...(hidden > 0 ? [{
+                href: SECTIONS_SETTINGS_HREF,
+                label: t('sections.more').replace('{count}', String(hidden)),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM17 14v6m-3-3h6" />
+                    </svg>
+                ),
+            }] : []),
+        ];
+        return items.filter((item) => !item.section || sectionVisible(sections, item.section));
+    }, [t, sections, canEditSections]);
 
     return (
         <WorkspaceSidebarShell

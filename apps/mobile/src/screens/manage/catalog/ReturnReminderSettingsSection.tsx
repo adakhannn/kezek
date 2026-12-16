@@ -42,6 +42,12 @@ function ReturnReminderSettingsForm({ bizId, initial }: { bizId: string; initial
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [enabled, setEnabled] = useState(initial.settings.enabled);
+    // Changed on the «Разделы» screen meanwhile: the same value, shown here too.
+    const [shown, setShown] = useState(initial.settings.enabled);
+    if (shown !== initial.settings.enabled) {
+        setShown(initial.settings.enabled);
+        setEnabled(initial.settings.enabled);
+    }
     const [daysText, setDaysText] = useState(initial.settings.defaultDays === null ? '' : String(initial.settings.defaultDays));
     const [savedDays, setSavedDays] = useState(initial.settings.defaultDays);
     const [daysError, setDaysError] = useState<string | null>(null);
