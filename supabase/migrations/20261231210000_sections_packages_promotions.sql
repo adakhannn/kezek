@@ -4,7 +4,7 @@
 -- was offered keeps it. No existing business changes: no row is written here.
 --
 -- 1. public.promotion_section_stops (promotion_id, stopped_at): when a promotion was stopped together with its section.
---    RLS on, no policies, no client grants; service_role reads, only set_business_section writes.
+--    RLS on, no policies, no client grants; service_role reads, set_business_section writes, a restart of the promotion (2) clears.
 -- 2. private.enforce_section_on(): trigger on branch_promotions and visit_package_plans (a new row, or is_active false -> true)
 --    and client_visit_packages (a sale). While the section is off it raises PT409 SECTION_OFF (detail: the section) for
 --    everybody, the service role included. It shares an advisory lock with the switch, so a sale or a new promotion racing
@@ -75,6 +75,11 @@ begin
     perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':' || v_section, 0));
     if not private.business_section_on(v_biz, v_section) then
         raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = v_section;
+    end if;
+    -- Started again by the owner: from here its ordinary switch decides, the stop with the section promises nothing more.
+    -- Only a restart gets here on UPDATE (the switch of the section sets is_active = false and returned above).
+    if tg_table_name = 'branch_promotions' and tg_op = 'UPDATE' then
+        delete from public.promotion_section_stops where promotion_id = new.id;
     end if;
     return new;
 end;

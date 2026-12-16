@@ -63,6 +63,8 @@ export const branchesRu = {
     'branches.promotions.delete': 'Удалить',
     'branches.promotions.delete.confirm': 'Удалить акцию?',
     'branches.promotions.delete.success': 'Акция удалена',
+    'branches.promotions.delete.promised': 'Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку.',
+    'branches.promotions.delete.promisedCount': 'Таких будущих записей в филиале: {count}.',
     'branches.promotions.delete.archived': 'Акцией уже пользовались, поэтому она не удалена, а выключена: история скидок сохранена.',
     'branches.promotions.discountPercent': 'Скидка {percent}%',
     'branches.promotions.discountPercent.help': 'Целое число от 1 до 100',

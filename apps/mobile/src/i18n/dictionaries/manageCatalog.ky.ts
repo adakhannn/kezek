@@ -82,6 +82,8 @@ export const manageCatalogKy: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.branches.promotions.deactivate': 'Деактивдөө',
     'catalog.branches.promotions.delete': 'Жок кылуу',
     'catalog.branches.promotions.delete.action': 'Өчүрүү',
+    'catalog.branches.promotions.delete.promised': '«Акциялар» бөлүмү өчүрүлгөнгө чейин жазылгандар убада кылынган арзандатуудан ажырайт.',
+    'catalog.branches.promotions.delete.promisedCount': 'Филиалда мындай алдыдагы жазылуулар: {count}.',
     'catalog.branches.promotions.delete.archived': 'Бул акцияны кардарлар колдонушкан, ошондуктан ал өчүрүлгөн жок, токтотулду: арзандатуулардын тарыхы сакталды.',
     'catalog.branches.promotions.delete.confirm': 'Акцияны жок кыласызбы?',
     'catalog.branches.promotions.delete.success': 'Акция жок кылынды',

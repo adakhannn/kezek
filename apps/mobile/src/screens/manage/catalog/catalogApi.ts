@@ -240,6 +240,8 @@ export type Promotion = {
     valid_to?: string | null;
     created_at: string;
     usage_count?: number;
+    /** Stopped with the «Акции» section: future visits booked before that, which lose the discount if it is deleted. */
+    promised_bookings?: number | null;
 };
 
 /** react-query keys: everything of one business shares the prefix, so a write refreshes it all. */

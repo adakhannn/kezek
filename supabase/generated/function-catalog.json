@@ -1790,7 +1790,7 @@
     },
     "private.enforce_section_on()": {
       "arguments": "",
-      "body": "e75e05ee092f988e9cba8b22a64f05f4",
+      "body": "cbd739c08c8b757dc13a1959635c49bc",
       "config": [
         "search_path=pg_catalog, public"
       ],

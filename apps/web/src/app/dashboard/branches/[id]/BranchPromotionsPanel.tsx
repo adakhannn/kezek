@@ -40,6 +40,8 @@ type Promotion = {
     valid_to?: string | null;
     created_at: string;
     usage_count?: number;
+    /** Stopped with the «Акции» section: future visits booked before that, which lose the discount if it is deleted. */
+    promised_bookings?: number | null;
 };
 
 type TextField = 'title_ru' | 'title_ky' | 'title_en' | 'description_ru' | 'description_ky' | 'description_en';
@@ -307,7 +309,13 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     const selectedTypeKey = PROMOTION_TYPE_KEYS.find((k) => k.value === formData.promotion_type);
     const changeWarning = t('promotion.changeWarning', 'Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.');
     const formatDay = (day: string) => formatDate(day, locale);
-    const deleteMessage = [t('branches.promotions.delete.confirm', 'Удалить акцию?'), changeWarning].join(' ');
+    const promised = promotions.find((promotion) => promotion.id === confirmDeleteId)?.promised_bookings;
+    const deleteMessage = [
+        t('branches.promotions.delete.confirm', 'Удалить акцию?'),
+        ...(promised === undefined || promised === 0 ? [] : [t('branches.promotions.delete.promised', 'Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку.')]),
+        ...(promised ? [t('branches.promotions.delete.promisedCount', 'Таких будущих записей в филиале: {count}.').replace('{count}', String(promised))] : []),
+        changeWarning,
+    ].join(' ');
     const deactivateMessage = [t('branches.promotions.deactivate.confirm', 'Выключить акцию? Клиенты перестанут её видеть.'), changeWarning].join(' ');
     const isVisitCount = formData.promotion_type === 'free_after_n_visits';
 

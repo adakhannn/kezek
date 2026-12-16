@@ -153,6 +153,19 @@ describe('BranchPromotionsScreen (fix pack R1, R2, R8, R10, P16, P18)', () => {
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(message, 'error'));
     });
 
+    test.each([
+        ['with the count', 3, 'Удалить акцию? Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку. Таких будущих записей в филиале: 3. '],
+        ['count not read', null, 'Удалить акцию? Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку. '],
+        ['nobody booked', 0, 'Удалить акцию? '],
+    ])('deleting a promotion stopped with the section says who loses the discount: %s', async (_name, promised, start) => {
+        rows = [promotion({ is_active: false, promised_bookings: promised })];
+        renderScreen();
+        fireEvent.press(await screen.findByTestId('promotion-delete-p1', undefined, { timeout: 5000 }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            message: `${start}Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.`,
+        })));
+    });
+
     test('a failed delete shows a human text', async () => {
         writeError = new ApiError('internal', 500, { ok: false, error: 'internal', message: 'internal' });
         renderScreen();

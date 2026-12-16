@@ -496,8 +496,31 @@ try {
         await delay(800);
         await Promise.all([switching, assert.rejects(sql(`update branch_promotions set is_active=true where id='${p}'`), off409)]);
         await section(true);
+
+        // The owner starts it again and then ends it with its own switch: the discount of a visit booked before the section
+        // was switched off does not come back. Edits of the stopped promotion and a refused start keep the promise.
+        const keptClient = await client();
+        const kept = await booking({ client: keptClient, start: '2100-03-03 10:00+06' });
+        await sql(`update bookings set created_at=now()-interval '1 day' where id='${kept}'`);
+        const promisedNow = () => sql(`select can_use_promotion('${keptClient}','${ids.branch}','${p}','${kept}')`);
+        const marks = () => sql(`select count(*) from promotion_section_stops where promotion_id='${p}'`);
+        assert.equal(await promisedNow(), 't');
+        await sql(`update branch_promotions set is_active=false, title_ru='Edited' where id='${p}'`);
+        await section(false);
+        await assert.rejects(sql(`update branch_promotions set is_active=true where id='${p}'`), off409);
+        await section(true);
+        assert.deepEqual([await marks(), await promisedNow()], ['1', 't'], 'an edit, a refused start and the switch itself keep it');
+        await sql(`update branch_promotions set is_active=true where id='${p}'`);
+        assert.deepEqual([await marks(), await promisedNow()], ['0', 't'], 'started: offered to everybody');
+        await sql(`update branch_promotions set is_active=false where id='${p}'`);
+        assert.equal(await promisedNow(), 'f', 'ended by the owner');
+        // Stopped with the section once more: a new promise.
+        await sql(`update branch_promotions set is_active=true where id='${p}'`);
+        await section(false);
+        assert.deepEqual([await marks(), await promisedNow()], ['1', 't']);
+        await section(true);
     }
-    console.log('PASS sections: promotions off stops them, booked visits keep the discount, nothing new, on again starts nothing');
+    console.log('PASS sections: promotions off stops them, booked visits keep the discount, nothing new, on again starts nothing, a restart ends the promise');
 
     // ---------------------------------------------------------------- R6 public read
     {

@@ -188,11 +188,7 @@ export async function createManualBusiness(params: {
             : DATABASE_FAILURE_MESSAGES.save);
     }
 
-    const sectionsError = await initBusinessSections(params.admin, createdBusiness.id);
-    if (sectionsError) {
-        await params.admin.from('businesses').delete().eq('id', createdBusiness.id);
-        return fail(500, 'create_failed', reportDatabaseError('ManualBusinessCreation', sectionsError, DATABASE_FAILURE_MESSAGES.save));
-    }
+    await initBusinessSections(params.admin, createdBusiness.id);
 
     const { error: contextAuditError } = await params.admin
         .from('business_creation_audit_log')

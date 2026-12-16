@@ -181,7 +181,12 @@ describe('businessApplicationService', () => {
         expect(insertQuery.insert.mock.calls[0][0]).not.toHaveProperty('city');
     });
 
-    test('does not turn the legacy application city into a business address', async () => {
+    // The sections of a new business never stop its approval (docs/BUSINESS_SECTIONS.md).
+    test.each([
+        ['and the sections are set', async () => ({ data: null, error: null })],
+        ['when the sections call fails', async () => ({ data: null, error: { message: 'connection lost', code: '57P01' } })],
+        ['when the sections call throws', async () => { throw new Error('fetch failed'); }],
+    ])('does not turn the legacy application city into a business address, %s', async (_name, rpc) => {
         const createBusiness = jest.fn().mockReturnValue({
             select: jest.fn().mockReturnValue({
                 single: jest.fn().mockResolvedValue({ data: { id: 'business-id' }, error: null }),
@@ -190,7 +195,7 @@ describe('businessApplicationService', () => {
         let applicationCalls = 0;
         let businessCalls = 0;
         const admin = {
-            rpc: jest.fn(async () => ({ data: null, error: null })),
+            rpc: jest.fn(rpc),
             from: jest.fn((table: string) => {
                 if (table === 'business_registration_applications') {
                     applicationCalls += 1;

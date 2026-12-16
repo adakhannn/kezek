@@ -9,7 +9,7 @@ import { SECTION_OFF_MESSAGES } from './sectionOff';
 
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { assistantEnabled } from '@/lib/assistant/assistantConfig';
-import { logWarn } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient, DbQueryClient, DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
@@ -78,14 +78,20 @@ const MISSING_FUNCTION = new Set(['PGRST202', '42883']);
 
 /**
  * A business just created starts without «Закупки» and «Пакеты визитов» (docs/BUSINESS_SECTIONS.md). Called by both
- * commands that create one; on an error they take the business back, like after any other failed step.
+ * commands that create one. Never stops them: the worst result is two sections the owner can switch off himself.
  */
-export async function initBusinessSections(admin: DbRpcClient, bizId: string): Promise<{ message?: string; code?: string } | null> {
-    const { error } = await admin.rpc('init_business_sections', { p_biz: bizId });
-    if (!error) return null;
-    if (!MISSING_FUNCTION.has(error.code ?? '')) return error;
-    logWarn('BusinessSections', 'A new business starts with every section: init_business_sections is missing', { bizId });
-    return null;
+export async function initBusinessSections(admin: DbRpcClient, bizId: string): Promise<void> {
+    try {
+        const { error } = await admin.rpc('init_business_sections', { p_biz: bizId });
+        if (!error) return;
+        if (MISSING_FUNCTION.has(error.code ?? '')) {
+            logWarn('BusinessSections', 'A new business starts with every section: init_business_sections is missing', { bizId });
+            return;
+        }
+        logError('BusinessSections', 'A new business starts with every section: init_business_sections failed', { bizId, error });
+    } catch (error) {
+        logError('BusinessSections', 'A new business starts with every section: init_business_sections failed', { bizId, error });
+    }
 }
 
 /** For the business card of the admin panel: each switch with who changed it last and when; null = not read. */

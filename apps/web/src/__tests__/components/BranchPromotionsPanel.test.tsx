@@ -50,6 +50,17 @@ test('a legacy type is shown as not applied and can only be switched off or dele
     expect(screen.getByRole('button', { name: 'Удалить', exact: true })).toBeTruthy();
 });
 
+test.each([
+    ['with the count', 3, 'Удалить акцию? Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку. Таких будущих записей в филиале: 3. '],
+    ['count not read', null, 'Удалить акцию? Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку. '],
+    ['nobody booked', 0, 'Удалить акцию? '],
+])('deleting a promotion stopped with the section says who loses the discount: %s', async (_name, promised, start) => {
+    mockFetch(planOk, list([{ ...promotion, promised_bookings: promised }]));
+    render(<BranchPromotionsPanel branchId="branch" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Удалить', exact: true }));
+    expect(await screen.findByText(`${start}Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.`)).toBeTruthy();
+});
+
 test('creates with the typed N and inactive state; no default value is added', async () => {
     mockFetch(planOk, list([]), json({ ok: true, data: { promotion } }), list([promotion]));
     render(<BranchPromotionsPanel branchId="branch" />);

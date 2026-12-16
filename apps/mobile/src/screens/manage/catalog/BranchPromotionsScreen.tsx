@@ -119,9 +119,15 @@ export default function BranchPromotionsScreen({ route, navigation }: Props) {
     };
 
     const remove = async (promotion: Promotion) => {
+        const promised = promotion.promised_bookings;
         const accepted = await confirm({
             title: t('catalog.branches.promotions.delete.title'),
-            message: `${t('catalog.branches.promotions.delete.confirm')} ${t('promotion.changeWarning')}`,
+            message: [
+                t('catalog.branches.promotions.delete.confirm'),
+                ...(promised === undefined || promised === 0 ? [] : [t('catalog.branches.promotions.delete.promised')]),
+                ...(promised ? [t('catalog.branches.promotions.delete.promisedCount', { count: promised })] : []),
+                t('promotion.changeWarning'),
+            ].join(' '),
             confirmLabel: t('catalog.branches.promotions.delete.action'),
             cancelLabel: t('catalog.common.cancel'),
             variant: 'danger',

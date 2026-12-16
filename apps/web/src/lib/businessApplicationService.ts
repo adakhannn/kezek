@@ -281,11 +281,7 @@ export async function approveBusinessApplicationAndCreateBusiness(params: {
         };
     }
 
-    const sectionsError = await initBusinessSections(params.admin, createdBusiness.id);
-    if (sectionsError) {
-        await params.admin.from('businesses').delete().eq('id', createdBusiness.id);
-        return { ok: false as const, status: 400, message: reportDatabaseError('BusinessApplicationApproval', sectionsError, 'Не удалось создать бизнес из заявки') };
-    }
+    await initBusinessSections(params.admin, createdBusiness.id);
 
     if (row.applicant_user_id && ownerRoleId) {
         const { error: ownerRoleError } = await params.admin

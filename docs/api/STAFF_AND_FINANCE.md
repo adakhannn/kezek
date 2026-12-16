@@ -717,7 +717,7 @@ Body — строгая `recordStaffPayoutSchema`:
 | --- | --- |
 | Вход | UUID `branchId`; query не читается |
 | Limiter | `normal` |
-| Успех | `data: { promotions }`: все строки `branch_promotions` филиала (активные, выключенные, скрытых типов) с `usage_count`, по `created_at` от новых |
+| Успех | `data: { promotions }`: все строки `branch_promotions` филиала (активные, выключенные, скрытых типов) с `usage_count`, по `created_at` от новых. `promised_bookings` — только у акции, которую остановило выключение раздела и которой ещё не пользовались: число будущих записей, сделанных до этого (при удалении они потеряют скидку), `null` — посчитать не удалось |
 | Ошибки | 404 филиал не найден; 500 при ошибке списка или подсчёта использований (ноль больше не подставляется молча) |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionsHttpService.ts), [listBranchPromotions](../../apps/web/src/lib/branchPromotionsService.ts).

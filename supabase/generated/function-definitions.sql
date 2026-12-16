@@ -2111,6 +2111,11 @@ begin
     if not private.business_section_on(v_biz, v_section) then
         raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = v_section;
     end if;
+    -- Started again by the owner: from here its ordinary switch decides, the stop with the section promises nothing more.
+    -- Only a restart gets here on UPDATE (the switch of the section sets is_active = false and returned above).
+    if tg_table_name = 'branch_promotions' and tg_op = 'UPDATE' then
+        delete from public.promotion_section_stops where promotion_id = new.id;
+    end if;
     return new;
 end;
 $function$

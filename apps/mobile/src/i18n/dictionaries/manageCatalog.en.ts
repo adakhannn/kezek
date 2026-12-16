@@ -82,6 +82,8 @@ export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.branches.promotions.deactivate': 'Deactivate',
     'catalog.branches.promotions.delete': 'Delete',
     'catalog.branches.promotions.delete.action': 'Delete',
+    'catalog.branches.promotions.delete.promised': 'Clients who booked before the “Promotions” section was switched off will lose the promised discount.',
+    'catalog.branches.promotions.delete.promisedCount': 'Such upcoming bookings in this branch: {count}.',
     'catalog.branches.promotions.delete.archived': 'Clients already used this promotion, so it was switched off instead of deleted: the discount history is kept.',
     'catalog.branches.promotions.delete.confirm': 'Delete the promotion?',
     'catalog.branches.promotions.delete.success': 'Promotion deleted',

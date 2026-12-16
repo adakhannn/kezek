@@ -1,7 +1,7 @@
 -- Probe of 20261231210000_sections_packages_promotions for the live database, after the migration. Safe to run any time:
 -- short timeouts, only rows it creates itself (a synthetic owner, client, business, branch, service, master, package and
--- promotions), always rolled back at the end. It takes no lock on existing rows. Prints one line «PROBE OK …», or stops at
--- the first failed check.
+-- promotions), always rolled back at the end. It takes no lock on existing rows. Prints «PROBE OK …» as a notice and
+-- as the result row, or stops at the first failed check.
 --   docker exec -i <db> psql -X -U postgres -v ON_ERROR_STOP=1 -f - < scripts/sql/probe-sections-packages-promotions.sql
 -- A client that runs one statement batch (the SQL editor) works too: the failure is an exception, the transaction is gone.
 begin;
@@ -81,7 +81,11 @@ begin
     perform public.set_business_section(v_biz, 'promotions', true, v_owner);
     perform public.set_business_section(v_biz, 'visit_packages', true, v_owner);
     if (select is_active from public.branch_promotions where id = v_promo) then raise exception 'PROBE: the promotion started by itself'; end if;
+    -- An edit of the stopped promotion keeps the mark, a restart clears it: stopped by its own switch, it promises nothing.
+    update public.branch_promotions set is_active = false, title_ru = 'Probe 2' where id = v_promo;
+    if not exists (select 1 from public.promotion_section_stops where promotion_id = v_promo) then raise exception 'PROBE: an edit cleared the stop'; end if;
     update public.branch_promotions set is_active = true where id = v_promo;
+    if exists (select 1 from public.promotion_section_stops where promotion_id = v_promo) then raise exception 'PROBE: a restart kept the stop'; end if;
 
     delete from public.business_sections where biz_id = v_biz;
     perform public.init_business_sections(v_biz);
@@ -93,8 +97,13 @@ begin
        or (select count(*) from public.promotion_section_stops where promotion_id <> v_promo) <> v_stops then
         raise exception 'PROBE: other rows changed';
     end if;
-    raise notice 'PROBE OK: grants, triggers, counts, promotions stopped, 4 new rows refused, a sold package still used, defaults; section rows of real businesses: %', v_real;
+    raise notice 'PROBE OK: grants, triggers, counts, promotions stopped, 4 new rows refused, a restart clears the stop, a sold package still used, defaults; section rows of real businesses: %', v_real;
+    -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.
+    perform pg_advisory_lock(20261231, pg_backend_pid());
 end;
 $probe$;
 
 rollback;
+-- A result row, for a client that shows no notices (the management API). Releases the lock.
+select case when pg_advisory_unlock(20261231, pg_backend_pid())
+    then 'PROBE OK: sections, packages, promotions; rolled back' else 'PROBE FAILED: see the error above' end as probe;

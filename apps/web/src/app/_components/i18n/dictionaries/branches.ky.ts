@@ -63,6 +63,8 @@ export const branchesKy = {
     'branches.promotions.delete': 'Жок кылуу',
     'branches.promotions.delete.confirm': 'Акцияны жок кылуу?',
     'branches.promotions.delete.success': 'Аkция жок кылынды',
+    'branches.promotions.delete.promised': '«Акциялар» бөлүмү өчүрүлгөнгө чейин жазылгандар убада кылынган арзандатуудан ажырайт.',
+    'branches.promotions.delete.promisedCount': 'Филиалда мындай алдыдагы жазылуулар: {count}.',
     'branches.promotions.delete.archived': 'Бул акцияны кардарлар колдонушкан, ошондуктан ал өчүрүлгөн жок, токтотулду: арзандатуулардын тарыхы сакталды.',
     'branches.promotions.discountPercent': '{percent}% арзандатуу',
     'branches.promotions.discountPercent.help': '1ден 100гө чейинки бүтүн сан',
