@@ -58,7 +58,7 @@ const rpc = jest.fn();
 const from = jest.fn((table: string) => {
     const answer = { data: null, error: null, ...tables[table] };
     const chain: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => Promise.resolve(answer).then(resolve) };
-    for (const method of ['select', 'eq']) chain[method] = jest.fn(() => chain);
+    for (const method of ['select', 'eq', 'is']) chain[method] = jest.fn(() => chain);
     chain.maybeSingle = jest.fn(async () => answer);
     return chain;
 });
@@ -206,7 +206,17 @@ describe('GET /api/me/business-sections', () => {
         rpc.mockResolvedValue({ data: { biz_id: BIZ, can_edit: false, rows: [{ section: 'supplies', is_on: false }] }, error: null });
         const json = await (await member(`?staffId=${STAFF}`)).json();
         expect(rpc).toHaveBeenCalledWith('business_sections_for_member', { p_actor: USER, p_staff: STAFF });
-        expect(json).toMatchObject({ ok: true, biz_id: BIZ, can_edit: false, sections: { supplies: 'off', reports: 'on' } });
+        expect(json).toMatchObject({ ok: true, biz_id: BIZ, can_edit: false, sections: { supplies: 'off', reports: 'on' }, finance_off_since: null });
+    });
+
+    test('while finance is off: the beginning of that business day, for the visits a master may mark', async () => {
+        rpc.mockResolvedValue({ data: { biz_id: BIZ, can_edit: false, rows: [{ section: 'finance', is_on: false }] }, error: null });
+        // 19:30 UTC is already the next day in Bishkek.
+        tables.business_finance_off_periods = { data: { off_from: '2026-12-15T19:30:00Z' } };
+        tables.businesses = { data: { tz: 'Asia/Bishkek' } };
+        expect(await (await member(`?staffId=${STAFF}`)).json()).toMatchObject({ sections: { finance: 'off' }, finance_off_since: '2026-12-15T18:00:00.000Z' });
+        tables.business_finance_off_periods = { error: { code: '57014' } };
+        expect(await (await member(`?staffId=${STAFF}`)).json()).toMatchObject({ ok: true, finance_off_since: null });
     });
 
     test('others are refused, a missing or malformed id is 400, no session is 401', async () => {

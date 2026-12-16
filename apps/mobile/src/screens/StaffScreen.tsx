@@ -141,6 +141,7 @@ export default function StaffScreen() {
                 pinned,
                 asked,
                 onMarkVisit: financeOff ? ownVisit.mark : undefined,
+                marksFrom: financeOff ? sections.financeOffSince : null,
                 markingId: ownVisit.markingId,
             }}
             refreshing={refreshing}

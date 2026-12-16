@@ -6,7 +6,8 @@
 -- 1. public.business_finance_off_periods (biz_id, off_from, off_to): one open row (off_to null) while finance is off.
 --    RLS on, no policies, no client grants; service_role reads, only set_business_section writes.
 -- 2. private.enforce_finance_on(): refuses with PT409 SECTION_OFF (detail finance), for every role, a new shift, the reopening
---    of a closed one or a change of its hours and money, a payout, and the sale of a prepaid package. Closing an open shift is
+--    of a closed one or a change of its hours and money, a payout (the retry of a saved one answers as before), and the sale of a
+--    prepaid package. Closing an open shift is
 --    not asked: none is open while finance is off. It shares an advisory lock with the switch (as in 20261231210000), so a
 --    command racing with it is committed before (and counted) or refused.
 -- 3. public.business_finance_obligations(biz): open shifts, what the business owes each master (all closed shifts with non-cash tips
@@ -15,11 +16,12 @@
 -- 4. public.set_business_section (20261231210000) also accepts finance. Off is refused with PT409 SECTION_FINANCE_OPEN while a
 --    shift is open, a master is owed money or a prepaid package has visits left; else it opens a period. On closes the period.
 -- 5. public.mark_booking_attendance_command (20261231160000): the booking's own active master may mark «Пришёл» (never «не
---    пришёл»), only while finance is off. Managers: unchanged.
+--    пришёл»), only while finance is off and only on a visit of a day since the switch (business time zone). Managers: unchanged.
 -- 6. private.walk_in_evaluate: «only with an open shift» is not asked while finance is off.
--- 7. public.calculate_staff_day_metrics: a day of finance off without a shift has no discipline part (it counted as 100).
--- 8. public.read_finance_off_periods(biz, actor, from, to, branch, staff): the periods inside a range with the visits that have no
---    amount. Managers: any scope; a master: only himself. Service role only.
+-- 7. public.read_finance_off_periods(biz, actor, from, to, branch, staff): the periods inside a range with the visits that have no
+--    shift line, so no turnover. Managers: any scope; a master: only himself. Service role only.
+-- The rating is not changed: a day without a shift keeps its full discipline part. A promotion's final_amount and a package's
+-- visit_amount are still written with the visit.
 --
 -- Locks: SHARE ROW EXCLUSIVE on businesses (the foreign key of 1), staff_shifts, staff_payouts and client_visit_packages (triggers)
 -- for the moment of the create: no scan, no rewrite; reads go on, writes wait. lock_timeout 800 ms
@@ -34,7 +36,7 @@
 --   drop trigger enforce_finance_on_payouts on public.staff_payouts; drop trigger enforce_finance_on_package_sales on public.client_visit_packages;
 --   drop function private.enforce_finance_on();
 --   re-run as create or replace: set_business_section of 20261231210000_sections_packages_promotions.sql,
---   mark_booking_attendance_command of 20261231160000_booking_events.sql, walk_in_evaluate and calculate_staff_day_metrics from
+--   mark_booking_attendance_command of 20261231160000_booking_events.sql, private.walk_in_evaluate from
 --   supabase/generated/function-definitions.sql of the commit before this one;
 --   drop function public.business_finance_obligations(uuid); drop function public.read_finance_off_periods(uuid, uuid, date, date, uuid, uuid);
 --   Keep public.business_finance_off_periods if any business has used the switch: it is the only record of the days without
@@ -77,6 +79,12 @@ begin
     if v_biz is null then return new; end if;
     perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':finance', 0));
     if not private.business_section_on(v_biz, 'finance') then
+        -- The retry of a saved payout writes nothing (on conflict do nothing): record_staff_payout answers with the saved one.
+        if tg_table_name = 'staff_payouts' then
+            if new.request_id is not null and exists (select 1 from public.staff_payouts p where p.request_id = new.request_id) then
+                return new;
+            end if;
+        end if;
         raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = 'finance';
     end if;
     return new;
@@ -91,7 +99,9 @@ create trigger enforce_finance_on_shift_insert before insert on public.staff_shi
 create trigger enforce_finance_on_closed_shift before update on public.staff_shifts
     for each row when (old.status = 'closed' and (new.status is distinct from old.status
         or new.hours_worked is distinct from old.hours_worked or new.total_amount is distinct from old.total_amount
-        or new.master_share is distinct from old.master_share or new.salon_share is distinct from old.salon_share))
+        or new.master_share is distinct from old.master_share or new.salon_share is distinct from old.salon_share
+        or new.consumables_amount is distinct from old.consumables_amount or new.tips_amount is distinct from old.tips_amount
+        or new.guaranteed_amount is distinct from old.guaranteed_amount or new.topup_amount is distinct from old.topup_amount))
     execute function private.enforce_finance_on();
 create trigger enforce_finance_on_payouts before insert on public.staff_payouts
     for each row execute function private.enforce_finance_on();
@@ -207,7 +217,7 @@ CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(p_booking_id u
 AS $function$
 declare v_booking public.bookings%rowtype; v_target public.booking_status;
     v_role text:=coalesce(nullif(current_setting('role',true),'none'),session_user);
-    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean;
+    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean; v_tz text; v_since date;
 begin
     v_manager:=p_actor_id is not null and public.finance_can_manage_business(p_actor_id,p_biz_id);
     -- 20261231250000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
@@ -227,6 +237,13 @@ begin
         perform pg_advisory_xact_lock_shared(hashtextextended('section:'||p_biz_id::text||':finance',0));
         if private.business_section_on(p_biz_id,'finance') then
             raise exception using errcode='PT409',message='ATTENDANCE_NEEDS_SHIFT';
+        end if;
+        -- A visit of an earlier day belongs to a day with sums: only a manager finishes it.
+        v_tz:=public.finance_business_timezone(p_biz_id);
+        select (o.off_from at time zone v_tz)::date into v_since from public.business_finance_off_periods o
+            where o.biz_id=p_biz_id and o.off_to is null;
+        if v_since is null or (v_booking.start_at at time zone v_tz)::date<v_since then
+            raise exception using errcode='PT409',message='ATTENDANCE_BEFORE_FINANCE_OFF';
         end if;
     end if;
     v_target:=case when p_attended then 'paid'::public.booking_status else 'no_show'::public.booking_status end;
@@ -336,213 +353,11 @@ $function$
 ;
 revoke all on function private.walk_in_evaluate(uuid, uuid, uuid, jsonb, text, date) from public, anon, authenticated, service_role;
 
--- ---------------------------------------------------------------- 7. the rating of a day without finance
-CREATE OR REPLACE FUNCTION public.calculate_staff_day_metrics(p_staff_id uuid, p_metric_date date)
- RETURNS void
- LANGUAGE plpgsql
-AS $function$
-declare
-    v_biz_id uuid;
-    v_branch_id uuid;
-    v_tz text;
-    v_w_reviews numeric;
-    v_w_productivity numeric;
-    v_w_loyalty numeric;
-    v_w_discipline numeric;
-    v_reviews_avg numeric;
-    v_reviews_count integer;
-    v_clients_count integer;
-    v_revenue numeric;
-    v_returning_count integer := 0;
-    v_returning_ratio numeric;
-    v_late_minutes integer;
-    v_shifts_with_late integer;
-    v_total_shifts integer;
-    v_avg_clients_per_day numeric;
-    v_reviews_score numeric;
-    v_productivity_score numeric;
-    v_loyalty_score numeric;
-    v_discipline_score numeric;
-    v_weight_sum numeric;
-    v_day_score numeric;
-begin
-    select biz_id, branch_id into v_biz_id, v_branch_id
-    from public.staff
-    where id = p_staff_id;
-
-    if v_biz_id is null then
-        raise exception 'Staff not found or has no business';
-    end if;
-
-    -- The business's own configuration wins over the global one.
-    select c.reviews_w, c.productivity_w, c.loyalty_w, c.discipline_w
-      into v_w_reviews, v_w_productivity, v_w_loyalty, v_w_discipline
-      from (
-        select staff_reviews_weight as reviews_w, staff_productivity_weight as productivity_w,
-               staff_loyalty_weight as loyalty_w, staff_discipline_weight as discipline_w, 1 as priority, valid_from
-          from public.rating_biz_config
-         where biz_id = v_biz_id and is_active = true
-        union all
-        select staff_reviews_weight, staff_productivity_weight, staff_loyalty_weight, staff_discipline_weight, 2, valid_from
-          from public.rating_global_config
-         where is_active = true
-      ) c
-     order by c.priority, c.valid_from desc
-     limit 1;
-
-    if not found then
-        raise exception 'No active rating configuration found';
-    end if;
-
-    v_tz := coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = v_biz_id), 'Asia/Bishkek');
-
-    -- Reviews of the day's bookings.
-    select avg(r.rating), count(*)::integer
-      into v_reviews_avg, v_reviews_count
-      from public.reviews r
-      join public.bookings b on b.id = r.booking_id
-     where b.staff_id = p_staff_id
-       and b.status in ('confirmed', 'paid')
-       and date(b.start_at at time zone v_tz) = p_metric_date;
-
-    -- Clients and revenue of the day.
-    select count(distinct b.client_id)::integer, coalesce(sum(ssi.service_amount), 0)
-      into v_clients_count, v_revenue
-      from public.bookings b
-      left join public.staff_shift_items ssi on ssi.booking_id = b.id
-     where b.staff_id = p_staff_id
-       and b.status in ('confirmed', 'paid')
-       and date(b.start_at at time zone v_tz) = p_metric_date;
-
-    -- Shifts of the day.
-    select coalesce(sum(late_minutes), 0)::integer,
-           count(*) filter (where late_minutes > 0)::integer,
-           count(*)::integer
-      into v_late_minutes, v_shifts_with_late, v_total_shifts
-      from public.staff_shifts
-     where staff_id = p_staff_id
-       and shift_date = p_metric_date;
-
-    -- No shift, no client, no review: there is no day to score. A row left by an earlier calculation goes.
-    if v_total_shifts = 0 and v_clients_count = 0 and v_reviews_count = 0 then
-        delete from public.staff_day_metrics where staff_id = p_staff_id and metric_date = p_metric_date;
-        return;
-    end if;
-
-    -- 1. Reviews: the mean rating on 0-100; a day without reviews has no reviews part.
-    if v_reviews_count > 0 then
-        v_reviews_score := greatest(0, least(100, (v_reviews_avg / 5.0) * 100.0));
-    end if;
-
-    -- 2. Productivity: clients against the branch's mean day of the previous 30 days.
-    select coalesce(avg(clients_count), 0) into v_avg_clients_per_day
-      from public.staff_day_metrics
-     where branch_id = v_branch_id
-       and metric_date >= p_metric_date - 30
-       and metric_date < p_metric_date;
-
-    if v_avg_clients_per_day > 0 then
-        v_productivity_score := least(100.0, (v_clients_count::numeric / v_avg_clients_per_day) * 100.0);
-    else
-        v_productivity_score := least(100.0, (v_clients_count::numeric / 10.0) * 100.0);
-    end if;
-    v_productivity_score := greatest(0, v_productivity_score);
-
-    -- 3. Loyalty: clients of the day who already came to this master in the previous 180 days. A day of
-    --    new clients scores 50, not 0; a day without clients has no loyalty part.
-    if v_clients_count > 0 then
-        select count(*)::integer into v_returning_count
-          from (
-            select distinct b.client_id
-              from public.bookings b
-             where b.staff_id = p_staff_id
-               and b.status in ('confirmed', 'paid')
-               and b.client_id is not null
-               and date(b.start_at at time zone v_tz) = p_metric_date
-          ) today
-         where exists (
-            select 1 from public.bookings p
-             where p.staff_id = p_staff_id
-               and p.client_id = today.client_id
-               and p.status in ('confirmed', 'paid')
-               and date(p.start_at at time zone v_tz) >= p_metric_date - 180
-               and date(p.start_at at time zone v_tz) < p_metric_date
-         );
-        v_returning_ratio := (v_returning_count::numeric / v_clients_count::numeric) * 100.0;
-        v_loyalty_score := greatest(50.0, least(100.0, v_returning_ratio));
-    end if;
-
-    -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
-    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231250000).
-    if v_total_shifts > 0 then
-        v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
-        if v_shifts_with_late > 0 then
-            v_discipline_score := v_discipline_score - ((v_shifts_with_late::numeric / v_total_shifts::numeric) * 100.0 * 0.3);
-        end if;
-    elsif not exists (select 1 from public.business_finance_off_periods o
-                       where o.biz_id = v_biz_id and (o.off_from at time zone v_tz)::date <= p_metric_date
-                         and (coalesce(o.off_to, now()) at time zone v_tz)::date >= p_metric_date) then
-        v_discipline_score := 100.0;
-    end if;
-    if v_discipline_score is not null then
-        v_discipline_score := greatest(0, least(100, v_discipline_score));
-    end if;
-
-    -- The weighted mean of the parts the day has.
-    v_weight_sum := v_w_productivity
-        + case when v_discipline_score is not null then v_w_discipline else 0 end
-        + case when v_reviews_score is not null then v_w_reviews else 0 end
-        + case when v_loyalty_score is not null then v_w_loyalty else 0 end;
-    if v_weight_sum > 0 then
-        v_day_score := (
-            coalesce(v_reviews_score * v_w_reviews, 0)
-            + v_productivity_score * v_w_productivity
-            + coalesce(v_loyalty_score * v_w_loyalty, 0)
-            + coalesce(v_discipline_score * v_w_discipline, 0)
-        ) / v_weight_sum;
-        v_day_score := round(greatest(0, least(100, v_day_score)), 2);
-    end if;
-
-    insert into public.staff_day_metrics (
-        staff_id, biz_id, branch_id, metric_date,
-        avg_rating, reviews_count,
-        clients_count, revenue,
-        returning_clients_count, returning_clients_ratio,
-        late_minutes, shifts_with_late, total_shifts,
-        day_score
-    ) values (
-        p_staff_id, v_biz_id, v_branch_id, p_metric_date,
-        v_reviews_avg, v_reviews_count,
-        v_clients_count, v_revenue,
-        v_returning_count, v_returning_ratio,
-        v_late_minutes, v_shifts_with_late, v_total_shifts,
-        v_day_score
-    )
-    on conflict (staff_id, metric_date) do update set
-        biz_id = excluded.biz_id,
-        branch_id = excluded.branch_id,
-        avg_rating = excluded.avg_rating,
-        reviews_count = excluded.reviews_count,
-        clients_count = excluded.clients_count,
-        revenue = excluded.revenue,
-        returning_clients_count = excluded.returning_clients_count,
-        returning_clients_ratio = excluded.returning_clients_ratio,
-        late_minutes = excluded.late_minutes,
-        shifts_with_late = excluded.shifts_with_late,
-        total_shifts = excluded.total_shifts,
-        day_score = excluded.day_score,
-        updated_at = timezone('utc'::text, now());
-end;
-$function$
-;
-revoke all on function public.calculate_staff_day_metrics(uuid, date) from public, anon, authenticated;
-grant execute on function public.calculate_staff_day_metrics(uuid, date) to service_role;
-
--- ---------------------------------------------------------------- 8. the days without amounts
--- Whole days of the business calendar; periods that touch or overlap are one. visits: finished visits without a shift line, so
--- without an amount. package_*: those of them paid by a prepaid package (its advance went down, the turnover did not go up).
--- A period shorter than a day with no such visit lost nothing and is left out. whole: every day of the range so far was off
--- and no money was recorded on them before the switch. At most twenty years: «за всё время» of a master asks from 2020.
+-- ---------------------------------------------------------------- 7. the days without amounts
+-- Days of the business calendar; periods that touch or overlap are one. visits: finished visits without a shift line, so without
+-- turnover. package_*: those of them paid by a prepaid package (its advance went down, the turnover did not go up).
+-- A closed period that neither covers a whole day nor has such a visit lost nothing and is left out. whole: every day of the range so far was off
+-- and no money was recorded on them: no shift, payout, package sale or package refund. At most twenty years: «за всё время» of a master asks from 2020.
 -- A business that never switched finance off is answered at once.
 create function public.read_finance_off_periods(p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid default null, p_staff uuid default null)
     returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public
@@ -562,15 +377,26 @@ begin
     v_tz := public.finance_business_timezone(p_biz);
     v_today := (now() at time zone v_tz)::date;
     with raw as (
-        select (o.off_from at time zone v_tz)::date as d_from, (coalesce(o.off_to, now()) at time zone v_tz)::date as d_to, o.off_to is null as is_open
-          from public.business_finance_off_periods o where o.biz_id = p_biz
+        -- A period that ends at midnight does not touch the next day.
+        select t.is_open, t.l_from::date as d_from, greatest(t.l_from, t.l_to - interval '1 microsecond')::date as d_to,
+               date_trunc('day', t.l_from + interval '1 day' - interval '1 microsecond') + interval '1 day' <= t.l_to as full_day
+          from (select o.off_from at time zone v_tz as l_from, coalesce(o.off_to, now()) at time zone v_tz as l_to, o.off_to is null as is_open
+                  from public.business_finance_off_periods o where o.biz_id = p_biz) t
+    ), kept as (
+        -- Before the merge: a short press next to a long period must not stretch it.
+        select r.* from raw r
+         where r.is_open or r.full_day or exists (
+            select 1 from public.bookings b
+             where b.biz_id = p_biz and b.status = 'paid' and b.start_at >= r.d_from::timestamp at time zone v_tz
+               and b.start_at < (r.d_to + 1)::timestamp at time zone v_tz
+               and not exists (select 1 from public.staff_shift_items i where i.booking_id = b.id))
     ), marked as (
         select r.*, case when r.d_from <= max(r.d_to) over (order by r.d_from, r.d_to rows between unbounded preceding and 1 preceding) + 1 then 0 else 1 end as starts
-          from raw r
+          from kept r
     ), grouped as (
         select m.*, sum(m.starts) over (order by m.d_from, m.d_to rows unbounded preceding) as grp from marked m
     ), periods as (
-        select min(d_from) as d_from, max(d_to) as d_to, bool_or(is_open) as is_open from grouped group by grp
+        select min(d_from) as d_from, max(d_to) as d_to, bool_or(is_open) as is_open, bool_or(full_day) as full_day from grouped group by grp
     ), counted as (
         select p.*, c.visits, c.package_visits, c.package_amount
           from periods p
@@ -585,20 +411,22 @@ begin
                and b.start_at < (least(p.d_to, p_to) + 1)::timestamp at time zone v_tz
                and (p_branch is null or b.branch_id = p_branch) and (p_staff is null or b.staff_id = p_staff)
                and not exists (select 1 from public.staff_shift_items i where i.booking_id = b.id)) c
-         where p.d_from <= p_to and p.d_to >= p_from and (p.is_open or p.d_to > p.d_from or c.visits > 0)
+         where p.d_from <= p_to and p.d_to >= p_from and (p.is_open or p.full_day or c.visits > 0)
     )
     select jsonb_build_object(
         'off_now', not private.business_section_on(p_biz, 'finance'),
         'whole', p_from <= v_today and not exists (
             select 1 from generate_series(p_from, least(p_to, v_today), interval '1 day') d(day)
              where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to))
-            -- The day of the switch may hold a shift, a payout or a sale made before it: then there are sums to show.
+            -- The day of the switch may hold a shift, a payout or a sale made before it, and a refund is allowed while off: then there
+            -- are sums to show.
             and not exists (select 1 from public.staff_shifts sh where sh.biz_id = p_biz and sh.shift_date between p_from and p_to
                 and (p_branch is null or sh.branch_id = p_branch) and (p_staff is null or sh.staff_id = p_staff))
             and not exists (select 1 from public.staff_payouts sp where sp.biz_id = p_biz and (p_staff is null or sp.staff_id = p_staff)
                 and (sp.paid_at at time zone v_tz)::date between p_from and p_to)
             and (p_staff is not null or not exists (select 1 from public.client_visit_packages k join public.visit_package_plans l on l.id = k.plan_id
-                where l.biz_id = p_biz and k.sale_price is not null and (k.purchased_at at time zone v_tz)::date between p_from and p_to)),
+                where l.biz_id = p_biz and k.sale_price is not null and ((k.purchased_at at time zone v_tz)::date between p_from and p_to
+                    or (k.refund_amount > 0 and (k.cancelled_at at time zone v_tz)::date between p_from and p_to)))),
         'periods', coalesce((select jsonb_agg(jsonb_build_object('from', c.d_from, 'to', case when not c.is_open then c.d_to end,
             'visits', c.visits, 'package_visits', c.package_visits, 'package_amount', c.package_amount) order by c.d_from) from counted c), '[]'::jsonb))
       into v_result;

@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -124,11 +124,6 @@ let created = false;
         await applyMigrationFunctionsWhereExist(sql, '20261210090100_rating_index_fixes.sql');
         for (const fn of functions) {
             assert.equal(await sql(`select has_function_privilege('authenticated', 'public.${fn}', 'EXECUTE')`), 'f', `ratings v2: ${fn}`);
-        }
-        // 20261231250000 leaves a day of finance off without its discipline part: the live body, the same grants.
-        await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.calculate_staff_day_metrics(uuid,date)')}`);
-        for (const role of ['anon', 'authenticated']) {
-            assert.equal(await sql(`select has_function_privilege('${role}', 'public.calculate_staff_day_metrics(uuid,date)', 'EXECUTE')`), 'f', `finance off: ${role}`);
         }
         await assertLiveFunctions(sql, { suite: 'test-rating-functions-service-only-isolated.cjs' });
         console.log('rating functions are service-only: ok');

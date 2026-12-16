@@ -4,8 +4,6 @@ import { formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { useStaffFinanceOn } from '../staffSelectionContext';
-
 import { CreateBookingForm } from './CreateBookingForm';
 import { OwnVisitButton } from './OwnVisitButton';
 import { useStaffBookingListHistory } from './useStaffBookingListHistory';
@@ -21,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { transliterate } from '@/lib/transliterate';
 
 type Booking = {
@@ -67,6 +66,7 @@ export default function StaffBookingsView({
     past,
     services,
     branches,
+    financeOffSince = null,
 }: {
     bizId: string;
     staffId: string;
@@ -76,14 +76,18 @@ export default function StaffBookingsView({
     services: Service[];
     staff: Staff[];
     branches: Branch[];
+    /** The instant the day of the switch began, while «Финансы» are off. */
+    financeOffSince?: string | null;
 }) {
     const { t, locale } = useLanguage();
     const tz = useBusinessTimeZone();
     const { tab: listTab, setTab: setListTab } = useStaffBookingListHistory(bizId, staffId);
     const [creating, setCreating] = useState(false);
-    // Without «Финансы» there is no shift to record the visit in: the master marks it here.
-    const marksOwnVisits = !useStaffFinanceOn();
     const [openedAt] = useState(() => Date.now());
+    // Without «Финансы» there is no shift to record the visit in: the master marks it here. Earlier days have sums: a manager does.
+    const marksFrom = financeOffSince ? Date.parse(financeOffSince) : null;
+    const canMark = (booking: Booking) => marksFrom !== null && (booking.status === 'hold' || booking.status === 'confirmed')
+        && Date.parse(booking.start_at) >= marksFrom && Date.parse(booking.start_at) <= openedAt;
     const toast = useToast();
     const tab = creating ? 'create' : listTab;
 
@@ -187,7 +191,7 @@ export default function StaffBookingsView({
                     </div>
                 </Card>
 
-                {marksOwnVisits && tab !== 'create' ? <div data-testid="own-visit-hint"><AlertBanner variant="info" message={t('sections.ownVisit.hint')} compact /></div> : null}
+                {financeOffSince && tab !== 'create' ? <div data-testid="own-visit-hint"><AlertBanner variant="info" message={t('sections.ownVisit.hint').replace('{date}', formatLocalizedDate(new Date(financeOffSince), locale, { day: 'numeric', month: 'long', timeZone: tz }))} compact /></div> : null}
 
                 {tab === 'create' ? (
                     <CreateBookingForm
@@ -284,7 +288,7 @@ export default function StaffBookingsView({
                                         </div>
 
                                         <div className="flex gap-2 sm:flex-col">
-                                            {marksOwnVisits && (booking.status === 'hold' || booking.status === 'confirmed') && Date.parse(booking.start_at) <= openedAt ? (
+                                            {canMark(booking) ? (
                                                 <OwnVisitButton bizId={bizId} bookingId={booking.id} clientName={clientName} onDone={() => toast.showSuccess(t('sections.ownVisit.done'))} />
                                             ) : null}
                                             <Link href={`/booking/${booking.id}`} className="flex-1 sm:flex-none">

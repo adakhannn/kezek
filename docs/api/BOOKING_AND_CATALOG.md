@@ -177,16 +177,16 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 
 «Пришёл» у мастера, пока владелец держит раздел «Финансы» выключенным ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md#финансы-выключены)): смены нет, а визит надо завершить. Источники: [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) → [HTTP](../../apps/web/src/lib/markAttendanceHttpService.ts) → [service](../../apps/web/src/lib/markAttendanceService.ts) → [SQL](../../supabase/migrations/20261231250000_sections_finance.sql).
 
-Доступ: сессия (cookie или Bearer), limiter normal; бизнес берётся из записи. Тела нет: всегда «Пришёл». SQL `mark_booking_attendance_command` пускает только **действующего мастера самой записи** и только при выключенных «Финансах»; руководитель по этому маршруту получает то же, что в mark-attendance с `attended: true`. «Не пришёл», отмена и чужие записи мастеру недоступны: это не обход [правил отмены](../design/CANCELLATION_AND_SECTIONS_DESIGN.md).
+Доступ: сессия (cookie или Bearer), limiter normal; бизнес берётся из записи. Тела нет: всегда «Пришёл». SQL `mark_booking_attendance_command` пускает только **действующего мастера самой записи**, только при выключенных «Финансах» и только для визита с того дня, когда раздел выключили (по времени бизнеса); руководитель по этому маршруту получает то же, что в mark-attendance с `attended: true`. «Не пришёл», отмена и чужие записи мастеру недоступны: это не обход [правил отмены](../design/CANCELLATION_AND_SECTIONS_DESIGN.md).
 
-Успех — то же тело, что у mark-attendance; повтор безопасен. Суммы визита нет нигде: пакет или акция применяются как у «Пришёл» на ресепшене.
+Успех — то же тело, что у mark-attendance; повтор безопасен. Строки смены и выручки нет. Пакет или акция применяются как у «Пришёл» на ресепшене, и их сумма (`final_amount`, `visit_amount`) сохраняется с визитом.
 
 | Ошибка | Условие |
 | --- | --- |
 | 400 validation | Неверный UUID или визит ещё не начался |
 | 401 / 403 forbidden | Нет сессии / запись не этого мастера |
 | 404 not_found | Записи нет |
-| 409 conflict | «Финансы» включены: визит завершается в смене (`ATTENDANCE_NEEDS_SHIFT`) |
+| 409 conflict | «Финансы» включены: визит завершается в смене (`ATTENDANCE_NEEDS_SHIFT`); или визит был до дня выключения, его отмечает руководитель (`ATTENDANCE_BEFORE_FINANCE_OFF`) |
 | 409 validation, 500 | Как у mark-attendance |
 
 <!-- api-contract: POST /api/bookings/internal -->

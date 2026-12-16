@@ -1890,7 +1890,7 @@
     },
     "private.enforce_finance_on()": {
       "arguments": "",
-      "body": "a0ab1b0e76bc4290f765487d56c2bce2",
+      "body": "110b6aee632abe9ba52eccfa5e7b44e7",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5565,7 +5565,7 @@
     },
     "public.calculate_staff_day_metrics(uuid,date)": {
       "arguments": "p_staff_id uuid, p_metric_date date",
-      "body": "75328fc6355bb16fd984890a7f305350",
+      "body": "2a1611698a1e5332086ac1d0e3308c99",
       "config": [],
       "definer": false,
       "execute": {
@@ -8357,7 +8357,7 @@
     },
     "public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean",
-      "body": "8ec4ea9bbc6c472f5a5cd98563f1a6f0",
+      "body": "de4578d3d63145799741d0ccea2af98a",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -8919,7 +8919,7 @@
     },
     "public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "2aaab9d9283b9e8c15a08fa2ded52e49",
+      "body": "9fe201d0c95c234fac28165ce8c1ed95",
       "config": [
         "search_path=pg_catalog, public"
       ],

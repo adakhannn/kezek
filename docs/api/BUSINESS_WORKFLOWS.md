@@ -201,7 +201,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | --- | --- |
 | Доступ | Сессия (cookie или Bearer) и место в команде: владелец, админ, менеджер, админ филиала, мастер, платформенный админ. SQL `business_sections_for_member` |
 | Вход | `?bizId=uuid` или `?staffId=uuid` (карточка мастера), иначе 400 `validation` |
-| Успех | 200 `{ ok: true, biz_id, can_edit, sections }`: `sections` — `{ [раздел]: on \| closing \| off \| locked \| unavailable }` для всех шести разделов; `can_edit` — владелец или платформенный админ |
+| Успех | 200 `{ ok: true, biz_id, can_edit, sections, finance_off_since }`: `finance_off_since` — начало (момент UTC) того дня бизнеса, когда выключили «Финансы»; с него мастер отмечает свои визиты; `null` — включены или не прочитано; `sections` — `{ [раздел]: on \| closing \| off \| locked \| unavailable }` для всех шести разделов; `can_edit` — владелец или платформенный админ |
 | Ошибки | 400; 401; 403 `forbidden`; 503. Приложение при любом сбое показывает все разделы |
 
 ### GET `/api/me/finance-off-periods`
@@ -214,7 +214,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | --- | --- |
 | Доступ | Сессия (cookie или Bearer). SQL `read_finance_off_periods`: владелец, админ или менеджер бизнеса; мастер — только о себе (`staffId`) |
 | Вход | `from`, `to` (`YYYY-MM-DD`, не длиннее 20 лет: «за всё время» мастера спрашивает с 2020 года) и `bizId` или `staffId`; по желанию `branchId` — визиты одного филиала. Иначе 400 `validation` |
-| Успех | 200 `{ ok: true, off_now, whole, periods }`: `periods` — `[{ from, to, visits, package_visits, package_amount }]` целыми днями бизнеса, `to: null` — выключено и сейчас; `visits` — завершённые визиты без строки смены, из них `package_visits` на `package_amount` оплачены предоплаченным пакетом; `whole` — весь период без «Финансов» и без смен, выплат и продаж пакетов, сделанных в день выключения до него. Пустой `periods` — деньги считались всё время |
+| Успех | 200 `{ ok: true, off_now, whole, periods }`: `periods` — `[{ from, to, visits, package_visits, package_amount }]` целыми днями бизнеса, `to: null` — выключено и сейчас; `visits` — завершённые визиты без строки смены, из них `package_visits` на `package_amount` оплачены предоплаченным пакетом; `whole` — весь период без «Финансов» и без денег: нет смен, выплат и продаж пакетов, сделанных в день выключения до него, и возвратов за пакеты. Пустой `periods` — деньги считались всё время |
 | Ошибки | 400; 401; 403 `forbidden`; 503. Экран при сбое пишет «Не удалось проверить…», а не «всё считалось» |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/sections/route.ts), [меню](../../apps/web/src/app/api/me/business-sections/route.ts), [HTTP](../../apps/web/src/lib/sections/sectionsHttpService.ts), [SQL](../../supabase/migrations/20261231180000_business_sections.sql), [SQL пакетов и акций](../../supabase/migrations/20261231210000_sections_packages_promotions.sql), [SQL финансов](../../supabase/migrations/20261231250000_sections_finance.sql), [дни без сумм](../../apps/web/src/app/api/me/finance-off-periods/route.ts), [изолированный тест](../../scripts/test-business-sections-isolated.cjs), [тест финансов](../../scripts/test-sections-finance-db.mjs).

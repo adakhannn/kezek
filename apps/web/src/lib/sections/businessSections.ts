@@ -14,6 +14,7 @@ import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient, DbQueryClient, DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
+import { dayBoundsInTz, getBusinessTimezone, toDateString } from '@/lib/time';
 
 /**
  * Sections the owner switched off (docs/BUSINESS_SECTIONS.md): the read behind every menu and page, and the one refusal
@@ -89,6 +90,28 @@ export async function readFinanceObligations(admin: DbRpcClient, bizId: string):
         logWarn('BusinessSections', 'What finance still owes could not be read', { bizId, code: error?.code });
     } catch (error) {
         logWarn('BusinessSections', 'What finance still owes could not be read', { bizId, error });
+    }
+    return null;
+}
+
+/**
+ * The beginning (an instant) of the business day on which «Финансы» were switched off: a master marks his visits from it on,
+ * earlier ones are for a manager (mark_booking_attendance_command asks the same). null = on, or not read (logged; never throws).
+ */
+export async function readFinanceOffSince(admin: DbTableClient, bizId: string): Promise<string | null> {
+    try {
+        const [period, business] = await Promise.all([
+            admin.from('business_finance_off_periods').select('off_from').eq('biz_id', bizId).is('off_to', null).maybeSingle(),
+            admin.from('businesses').select('tz').eq('id', bizId).maybeSingle(),
+        ]);
+        const error = period.error ?? business.error;
+        if (!error) {
+            const tz = getBusinessTimezone(business.data?.tz);
+            return period.data ? dayBoundsInTz(toDateString(new Date(period.data.off_from), tz), tz).start.toISOString() : null;
+        }
+        logWarn('BusinessSections', 'The day finance was switched off could not be read', { bizId, code: error.code });
+    } catch (error) {
+        logWarn('BusinessSections', 'The day finance was switched off could not be read', { bizId, error });
     }
     return null;
 }

@@ -103,22 +103,22 @@ describe('«Пришёл» on the master’s own visits', () => {
     });
     const input: ComponentProps<typeof StaffBookingsView> = {
         bizId: 'biz-1', staffId: 'staff-1', branchId: 'branch', past: [], services: [], staff: [], branches: [],
-        upcoming: [row('past', '2026-01-01T03:00:00Z'), row('future', '2099-01-01T03:00:00Z'), row('done', '2026-01-01T03:00:00Z', 'paid')],
+        upcoming: [row('before', '2025-12-31T15:00:00Z'), row('past', '2026-01-01T03:00:00Z'), row('future', '2099-01-01T03:00:00Z'), row('done', '2026-01-01T03:00:00Z', 'paid')],
     };
-    const open = (financeOn: boolean) => render(<StaffSelectionProvider staffId="staff-1" financeOn={financeOn}><StaffBookingsView {...input} /></StaffSelectionProvider>);
+    const open = (financeOn: boolean) => render(<StaffSelectionProvider staffId="staff-1" financeOn={financeOn}><StaffBookingsView {...input} financeOffSince={financeOn ? null : '2025-12-31T18:00:00.000Z'} /></StaffSelectionProvider>);
 
     const marks = () => fetchMock.mock.calls.filter(([url]) => String(url).includes('mark-own-visit'));
     let replies: unknown[] = [];
     beforeEach(() => fetchMock.mockImplementation(async (url: string) => (url.includes('mark-own-visit') ? replies.shift() : answer({ ok: true, items: [], data: [] }))));
 
-    it('only while finance is off, and only on a visit that has begun and is not finished', () => {
+    it('only while finance is off, and only on a visit since that day that has begun and is not finished', () => {
         const view = open(true);
         expect(screen.queryByTestId('own-visit-mark')).toBeNull();
         expect(screen.queryByTestId('own-visit-hint')).toBeNull();
         view.unmount();
         open(false);
         expect(screen.getAllByTestId('own-visit-mark')).toHaveLength(1);
-        expect(screen.getByTestId('own-visit-hint').textContent).toContain('смена не нужна');
+        expect(screen.getByTestId('own-visit-hint').textContent).toContain('смена не нужна. Отмечайте здесь визиты с 1 января. Более ранние отметит руководитель.');
     });
 
     it('asks first, names the business, and shows the refusal in the dialog', async () => {

@@ -47,6 +47,8 @@ export type StaffBookingsList = {
     asked?: ReadonlySet<string>;
     /** «Пришёл» on the master's own started visit, only while «Финансы» are off (docs/BUSINESS_SECTIONS.md). */
     onMarkVisit?: (booking: UpcomingBooking) => void;
+    /** The day «Финансы» were switched off: earlier visits are for a manager. */
+    marksFrom?: string | null;
     markingId?: string | null;
 };
 
@@ -196,7 +198,7 @@ export function StaffScreenSections({
                     testID="staff-bookings-tabs"
                 />
 
-                {list.onMarkVisit ? <FeedbackBanner variant="info" message={t('sections.ownVisit.hint')} compact /> : null}
+                {list.onMarkVisit && list.marksFrom ? <FeedbackBanner variant="info" message={t('sections.ownVisit.hint', { date: formatDate(list.marksFrom, locale, tz) })} compact /> : null}
 
                 {list.error && list.bookings.length === 0 ? (
                     <ErrorState compact title={t('staff.workspace.bookingsLoadError')} onRetry={list.onRetry} />
@@ -211,7 +213,7 @@ export function StaffScreenSections({
                                     important={!!list.pinned?.[booking.id]}
                                     asked={!!list.asked?.has(booking.id)}
                                     onOpen={() => list.onOpenBooking(booking.id)}
-                                    onMark={list.onMarkVisit && canMarkOwnVisit(booking) ? () => list.onMarkVisit?.(booking) : undefined}
+                                    onMark={list.onMarkVisit && canMarkOwnVisit(booking, list.marksFrom) ? () => list.onMarkVisit?.(booking) : undefined}
                                     marking={list.markingId === booking.id}
                                 />
                             ))}

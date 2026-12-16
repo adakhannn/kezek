@@ -26,6 +26,7 @@ export function useBusinessSections(actor: SectionsActor | null) {
         acceptsNew: (section: BusinessSection) => (pending ? !isSwitchableSection(section) : sectionAcceptsNew(states, section)),
         /** Off, but clients still have visits: shown to serve them. */
         isClosing: (section: BusinessSection) => states?.[section] === 'closing',
+        financeOffSince: query.data?.financeOffSince ?? null,
         canEdit: query.data?.canEdit === true,
         hiddenCount: hiddenSections(states).length,
         refetch: query.refetch,

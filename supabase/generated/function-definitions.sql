@@ -2186,6 +2186,12 @@ begin
     if v_biz is null then return new; end if;
     perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':finance', 0));
     if not private.business_section_on(v_biz, 'finance') then
+        -- The retry of a saved payout writes nothing (on conflict do nothing): record_staff_payout answers with the saved one.
+        if tg_table_name = 'staff_payouts' then
+            if new.request_id is not null and exists (select 1 from public.staff_payouts p where p.request_id = new.request_id) then
+                return new;
+            end if;
+        end if;
         raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = 'finance';
     end if;
     return new;
@@ -9704,24 +9710,18 @@ begin
     end if;
 
     -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
-    --    A day of «Финансы» off has no shifts, so it has no discipline part (20261231250000).
     if v_total_shifts > 0 then
         v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
         if v_shifts_with_late > 0 then
             v_discipline_score := v_discipline_score - ((v_shifts_with_late::numeric / v_total_shifts::numeric) * 100.0 * 0.3);
         end if;
-    elsif not exists (select 1 from public.business_finance_off_periods o
-                       where o.biz_id = v_biz_id and (o.off_from at time zone v_tz)::date <= p_metric_date
-                         and (coalesce(o.off_to, now()) at time zone v_tz)::date >= p_metric_date) then
+    else
         v_discipline_score := 100.0;
     end if;
-    if v_discipline_score is not null then
-        v_discipline_score := greatest(0, least(100, v_discipline_score));
-    end if;
+    v_discipline_score := greatest(0, least(100, v_discipline_score));
 
     -- The weighted mean of the parts the day has.
-    v_weight_sum := v_w_productivity
-        + case when v_discipline_score is not null then v_w_discipline else 0 end
+    v_weight_sum := v_w_productivity + v_w_discipline
         + case when v_reviews_score is not null then v_w_reviews else 0 end
         + case when v_loyalty_score is not null then v_w_loyalty else 0 end;
     if v_weight_sum > 0 then
@@ -9729,7 +9729,7 @@ begin
             coalesce(v_reviews_score * v_w_reviews, 0)
             + v_productivity_score * v_w_productivity
             + coalesce(v_loyalty_score * v_w_loyalty, 0)
-            + coalesce(v_discipline_score * v_w_discipline, 0)
+            + v_discipline_score * v_w_discipline
         ) / v_weight_sum;
         v_day_score := round(greatest(0, least(100, v_day_score)), 2);
     end if;
@@ -16312,7 +16312,7 @@ CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(p_booking_id u
 AS $function$
 declare v_booking public.bookings%rowtype; v_target public.booking_status;
     v_role text:=coalesce(nullif(current_setting('role',true),'none'),session_user);
-    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean;
+    v_benefit jsonb; v_package boolean; v_has_ledger boolean; v_has_benefit boolean; v_manager boolean; v_tz text; v_since date;
 begin
     v_manager:=p_actor_id is not null and public.finance_can_manage_business(p_actor_id,p_biz_id);
     -- 20261231250000: a master may say only «Пришёл»; a visit that did not happen is not his to close (docs/BOOKING_CANCELLATION.md).
@@ -16332,6 +16332,13 @@ begin
         perform pg_advisory_xact_lock_shared(hashtextextended('section:'||p_biz_id::text||':finance',0));
         if private.business_section_on(p_biz_id,'finance') then
             raise exception using errcode='PT409',message='ATTENDANCE_NEEDS_SHIFT';
+        end if;
+        -- A visit of an earlier day belongs to a day with sums: only a manager finishes it.
+        v_tz:=public.finance_business_timezone(p_biz_id);
+        select (o.off_from at time zone v_tz)::date into v_since from public.business_finance_off_periods o
+            where o.biz_id=p_biz_id and o.off_to is null;
+        if v_since is null or (v_booking.start_at at time zone v_tz)::date<v_since then
+            raise exception using errcode='PT409',message='ATTENDANCE_BEFORE_FINANCE_OFF';
         end if;
     end if;
     v_target:=case when p_attended then 'paid'::public.booking_status else 'no_show'::public.booking_status end;
@@ -17471,15 +17478,26 @@ begin
     v_tz := public.finance_business_timezone(p_biz);
     v_today := (now() at time zone v_tz)::date;
     with raw as (
-        select (o.off_from at time zone v_tz)::date as d_from, (coalesce(o.off_to, now()) at time zone v_tz)::date as d_to, o.off_to is null as is_open
-          from public.business_finance_off_periods o where o.biz_id = p_biz
+        -- A period that ends at midnight does not touch the next day.
+        select t.is_open, t.l_from::date as d_from, greatest(t.l_from, t.l_to - interval '1 microsecond')::date as d_to,
+               date_trunc('day', t.l_from + interval '1 day' - interval '1 microsecond') + interval '1 day' <= t.l_to as full_day
+          from (select o.off_from at time zone v_tz as l_from, coalesce(o.off_to, now()) at time zone v_tz as l_to, o.off_to is null as is_open
+                  from public.business_finance_off_periods o where o.biz_id = p_biz) t
+    ), kept as (
+        -- Before the merge: a short press next to a long period must not stretch it.
+        select r.* from raw r
+         where r.is_open or r.full_day or exists (
+            select 1 from public.bookings b
+             where b.biz_id = p_biz and b.status = 'paid' and b.start_at >= r.d_from::timestamp at time zone v_tz
+               and b.start_at < (r.d_to + 1)::timestamp at time zone v_tz
+               and not exists (select 1 from public.staff_shift_items i where i.booking_id = b.id))
     ), marked as (
         select r.*, case when r.d_from <= max(r.d_to) over (order by r.d_from, r.d_to rows between unbounded preceding and 1 preceding) + 1 then 0 else 1 end as starts
-          from raw r
+          from kept r
     ), grouped as (
         select m.*, sum(m.starts) over (order by m.d_from, m.d_to rows unbounded preceding) as grp from marked m
     ), periods as (
-        select min(d_from) as d_from, max(d_to) as d_to, bool_or(is_open) as is_open from grouped group by grp
+        select min(d_from) as d_from, max(d_to) as d_to, bool_or(is_open) as is_open, bool_or(full_day) as full_day from grouped group by grp
     ), counted as (
         select p.*, c.visits, c.package_visits, c.package_amount
           from periods p
@@ -17494,20 +17512,22 @@ begin
                and b.start_at < (least(p.d_to, p_to) + 1)::timestamp at time zone v_tz
                and (p_branch is null or b.branch_id = p_branch) and (p_staff is null or b.staff_id = p_staff)
                and not exists (select 1 from public.staff_shift_items i where i.booking_id = b.id)) c
-         where p.d_from <= p_to and p.d_to >= p_from and (p.is_open or p.d_to > p.d_from or c.visits > 0)
+         where p.d_from <= p_to and p.d_to >= p_from and (p.is_open or p.full_day or c.visits > 0)
     )
     select jsonb_build_object(
         'off_now', not private.business_section_on(p_biz, 'finance'),
         'whole', p_from <= v_today and not exists (
             select 1 from generate_series(p_from, least(p_to, v_today), interval '1 day') d(day)
              where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to))
-            -- The day of the switch may hold a shift, a payout or a sale made before it: then there are sums to show.
+            -- The day of the switch may hold a shift, a payout or a sale made before it, and a refund is allowed while off: then there
+            -- are sums to show.
             and not exists (select 1 from public.staff_shifts sh where sh.biz_id = p_biz and sh.shift_date between p_from and p_to
                 and (p_branch is null or sh.branch_id = p_branch) and (p_staff is null or sh.staff_id = p_staff))
             and not exists (select 1 from public.staff_payouts sp where sp.biz_id = p_biz and (p_staff is null or sp.staff_id = p_staff)
                 and (sp.paid_at at time zone v_tz)::date between p_from and p_to)
             and (p_staff is not null or not exists (select 1 from public.client_visit_packages k join public.visit_package_plans l on l.id = k.plan_id
-                where l.biz_id = p_biz and k.sale_price is not null and (k.purchased_at at time zone v_tz)::date between p_from and p_to)),
+                where l.biz_id = p_biz and k.sale_price is not null and ((k.purchased_at at time zone v_tz)::date between p_from and p_to
+                    or (k.refund_amount > 0 and (k.cancelled_at at time zone v_tz)::date between p_from and p_to)))),
         'periods', coalesce((select jsonb_agg(jsonb_build_object('from', c.d_from, 'to', case when not c.is_open then c.d_to end,
             'visits', c.visits, 'package_visits', c.package_visits, 'package_amount', c.package_amount) order by c.d_from) from counted c), '[]'::jsonb))
       into v_result;

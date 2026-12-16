@@ -18,6 +18,9 @@ export async function runMarkAttendance({ admin, bookingId, bizId, actorId, atte
         if (error.message?.includes('ATTENDANCE_NEEDS_SHIFT')) {
             return { ok: false, statusCode: 409, errorType: 'conflict', message: serverSectionsRu['server.sections.attendanceNeedsShift'] };
         }
+        if (error.message?.includes('ATTENDANCE_BEFORE_FINANCE_OFF')) {
+            return { ok: false, statusCode: 409, errorType: 'conflict', message: serverSectionsRu['server.sections.attendanceBeforeFinanceOff'] };
+        }
         if (error.code === '42501') return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };
         if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Бронь не найдена' };
         if (error.code === '22023') return { ok: false, statusCode: 400, errorType: 'validation', message: 'Можно отмечать посещение только для прошедших броней' };

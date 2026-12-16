@@ -13,4 +13,7 @@ test.each([['42501',403],['P0002',404],['22023',400],['40001',409],['PT409',409]
 test('a master with «Финансы» on is sent to the shift, not told about a conflict of data', async () => {
     expect(await setup(null, { code: 'PT409', message: 'ATTENDANCE_NEEDS_SHIFT' }).run()).toEqual({ ok: false, statusCode: 409, errorType: 'conflict', message: 'Раздел «Финансы» снова включён. Завершите визит в смене.' });
 });
+test('a visit of a day before the switch is left to a manager', async () => {
+    expect(await setup(null, { code: 'PT409', message: 'ATTENDANCE_BEFORE_FINANCE_OFF' }).run()).toEqual({ ok: false, statusCode: 409, errorType: 'conflict', message: 'Этот визит был до выключения раздела «Финансы». Его отметит руководитель.' });
+});
 test.each([null, {}, { ...receipt, status: 'no_show' }, { ...receipt, ok: false }])('an incomplete or contradictory receipt is never accepted: %j', async data => { expect(await setup(data).run()).toMatchObject({ ok: false, statusCode: 500 }); });

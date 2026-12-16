@@ -5,7 +5,7 @@ import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import {
-    canEditSections, deploymentSections, readFinanceObligations, readFinanceOffPeriods, readSectionObligations, readSectionRows, sectionObligations, sectionStates,
+    canEditSections, deploymentSections, readFinanceObligations, readFinanceOffPeriods, readFinanceOffSince, readSectionObligations, readSectionRows, sectionObligations, sectionStates,
 } from './businessSections';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
@@ -202,8 +202,8 @@ export async function runFinanceOffPeriodsHttp(req: Request): Promise<NextRespon
 }
 
 /**
- * GET /api/me/business-sections?bizId= | ?staffId= → {biz_id, can_edit, sections}. Names the business itself and changes
- * nothing, so a menu can ask before the business is made current. Anybody on the team; 403 for others.
+ * GET /api/me/business-sections?bizId= | ?staffId= → {biz_id, can_edit, sections, finance_off_since}. Names the business itself and
+ * changes nothing, so a menu can ask before the business is made current. Anybody on the team; 403 for others.
  */
 export async function runMemberSectionsHttp(req: Request): Promise<NextResponse> {
     const params = new URL(req.url).searchParams;
@@ -225,7 +225,9 @@ export async function runMemberSectionsHttp(req: Request): Promise<NextResponse>
         return unavailable();
     }
     const value = data as unknown as { biz_id: string; can_edit: boolean; rows: SectionRow[] };
+    const sections = await sectionStates(admin, value.biz_id, value.rows ?? []);
     return createSuccessResponse(undefined, {
-        biz_id: value.biz_id, can_edit: value.can_edit === true, sections: await sectionStates(admin, value.biz_id, value.rows ?? []),
+        biz_id: value.biz_id, can_edit: value.can_edit === true, sections,
+        finance_off_since: sections.finance === 'off' ? await readFinanceOffSince(admin, value.biz_id) : null,
     });
 }

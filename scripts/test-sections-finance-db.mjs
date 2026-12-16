@@ -6,9 +6,11 @@
 //   - refused while a shift is open, a master (a dismissed one too) is owed money or a prepaid package has visits left;
 //     a master who owes the business, promotions and discount cards do not stop it;
 //   - off: no new or reopened shift, no edit of a closed one, no payout, no prepaid sale, for every role; cards are sold;
+//   - the retry of a payout saved before the switch answers with that payout;
 //   - off and on again leaves the ledger byte for byte the same;
-//   - «Пришёл»: the visit's own active master, only while off, never «не пришёл»; managers as before;
-//   - every period is kept: touching ones are one, the visits without amounts are counted, an empty press is left out;
+//   - «Пришёл»: the visit's own active master, only while off and only for days since the switch, never «не пришёл»; managers as before;
+//   - every period is kept: touching ones are one, the visits without amounts are counted, an empty press is left out, also one
+//     across midnight; a package refund is money of the period;
 //   - the switch waits for a shift, a payout and a sale in flight, and they wait for it.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -42,7 +44,7 @@ const master = async (active = true, user = null) => {
     return id;
 };
 const openShift = (staff) => `select open_staff_shift_safe('${staff}','${ids.biz}','${ids.branch}',null,now());`;
-const payout = (staff, amount, kind = 'payout') => `select record_staff_payout('${ids.biz}','${ids.owner}','${staff}','${kind}',${amount},'cash','Synthetic reason',null,null,'${next()}');`;
+const payout = (staff, amount, kind = 'payout', request = next()) => `select record_staff_payout('${ids.biz}','${ids.owner}','${staff}','${kind}',${amount},'cash','Synthetic reason',null,null,'${request}');`;
 const closedShift = async (staff, share, day = `${today} - 3`) => {
     const id = next();
     await sql(`insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at,closed_at,status,total_amount,master_share,salon_share)
@@ -103,7 +105,8 @@ try {
     state = await open();
     assert.deepEqual(state.debts.map((row) => [row.staff_id, row.amount, row.is_active]), [[working, 600, true], [dismissed, 250.5, false]], 'a dismissed master is owed too');
     await assert.rejects(finance(false), BUSY, 'debts');
-    await sql(`${asActor()} ${payout(working, 600)} ${payout(dismissed, 300)}`);
+    const savedPayout = next();
+    await sql(`${asActor()} ${payout(working, 600, 'payout', savedPayout)} ${payout(dismissed, 300)}`);
     state = await open();
     assert.deepEqual([state.debts, state.advances.map((row) => [row.staff_id, row.amount])], [[], [[dismissed, 49.5]]], 'a master who owes the business does not stop it');
     const [cardPlan, prepaidPlan] = [next(), next()];
@@ -143,11 +146,25 @@ try {
         'a shift by saving its lines': `select save_staff_shift_command('${other}','${ids.biz}',null,'[]','${ids.owner}',true);`,
         'reopening': openShift(working),
         'hours': `update staff_shifts set hours_worked=5, master_share=900 where id='${closed}';`,
+        'the guarantee': `update staff_shifts set guaranteed_amount=700 where id='${closed}';`,
+        'the top-up': `update staff_shifts set topup_amount=100 where id='${closed}';`,
+        'consumables': `update staff_shifts set consumables_amount=50 where id='${closed}';`,
+        'tips': `update staff_shifts set tips_amount=50 where id='${closed}';`,
         'a payout': payout(working, 10),
         'a correction': payout(working, -10, 'correction'),
         'a prepaid package': sell(prepaidPlan, 2500),
     })) await assert.rejects(sql(`${asActor()} ${command}`), OFF, name);
     await assert.rejects(sql(openShift(other).replace('select', `set request.jwt.claim.sub='${ids.owner}'; set request.jwt.claim.role='service_role'; select`)), OFF, 'not even the database owner');
+    const again = await json(payout(working, 600, 'payout', savedPayout));
+    assert.deepEqual([again.replayed, again.amount], [true, 600], 'the retry of a saved payout gives that payout');
+    await assert.rejects(sql(`${asActor()} ${payout(working, 601, 'payout', savedPayout)}`), /PT409: PAYOUT_REQUEST_CONFLICT/, 'another payout under the same id');
+    // A shift that is open in spite of everything can still be closed, with the note the nightly close leaves on it.
+    const left = next();
+    await sql(`begin; alter table staff_shifts disable trigger enforce_finance_on_shift_insert;
+        insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${left}','${other}','${ids.biz}','${ids.branch}',${today},now());
+        alter table staff_shifts enable trigger enforce_finance_on_shift_insert;
+        update staff_shifts set status='closed', closed_at=now(), total_amount=100, consumables_amount=5, tips_amount=10, guaranteed_amount=60, topup_amount=10, master_share=60, salon_share=45 where id='${left}';
+        update staff_shifts set auto_closed=true where id='${left}'; rollback;`);
     assert.equal(await ledger(), before);
     await sql(`${asActor(ids.otherOwner)} select open_staff_shift_safe('${ids.otherStaff}','${ids.otherBiz}','${ids.otherBranch}',null,now());`);
     const card = next();
@@ -161,12 +178,15 @@ try {
     const mine = await visit({ staff: own, start: at(0, 0) });
     const alien = await visit({ staff: working, start: at(0, 0) });
     const future = await visit({ staff: own, start: at(1) });
-    const cancelled = await visit({ staff: own, start: at(-1), status: 'cancelled' });
+    const cancelled = await visit({ staff: own, start: at(0, 0), status: 'cancelled' });
+    const earlier = await visit({ staff: own, start: at(-1, 23) });
     const FORBIDDEN = /42501: BOOKING_FORBIDDEN/;
     await assert.rejects(attend(alien, masterUser), FORBIDDEN, 'somebody else’s visit');
     await assert.rejects(attend(mine, masterUser, false), FORBIDDEN, '«не пришёл» is not the master’s');
     await assert.rejects(attend(future, masterUser), /22023: BOOKING_NOT_IN_PAST/);
     await assert.rejects(attend(cancelled, masterUser), /PT409: BOOKING_FINANCIAL_REVIEW_REQUIRED/, 'a cancelled visit stays cancelled');
+    await assert.rejects(attend(earlier, masterUser), /PT409: ATTENDANCE_BEFORE_FINANCE_OFF/, 'the evening before the switch: a day with sums');
+    assert.equal((await attend(earlier, ids.owner)).status, 'paid', 'a manager finishes it');
     assert.equal((await attend(mine, masterUser)).status, 'paid');
     assert.equal((await attend(mine, masterUser)).status, 'paid', 'a repeated press answers the same');
     await sql(`update staff set is_active=false where id='${own}'`);
@@ -214,6 +234,27 @@ try {
     assert.equal((await periods(`${today} - 20`, `${today} - 15`)).periods.length, 0);
     read = await periods(ALL_TIME, today);
     assert.deepEqual([read.off_now, read.whole, read.periods.length], [false, false, 1], 'all time, a period in the past');
+    // Off for seconds across midnight: no whole day, nothing to name, and the long period next to it keeps its last day.
+    const across = (days) => `('${ids.biz}',${at(days, 0)} - interval '5 seconds',${at(days, 0)} + interval '5 seconds')`;
+    await sql(`insert into business_finance_off_periods(biz_id,off_from,off_to) values ${across(-12)},${across(-20)}`);
+    read = await periods(`${today} - 40`, today);
+    assert.deepEqual([read.periods.length, await sql(`select ${today} - '${read.periods[0].to}'::date`)], [1, '22'], 'seconds across midnight');
+    const lost = await visit({ staff: own, start: at(-13), status: 'paid' });
+    read = await periods(`${today} - 14`, `${today} - 11`);
+    assert.deepEqual([read.whole, read.periods.map((p) => p.visits)], [false, [1]], 'with a visit without an amount it is named');
+    assert.deepEqual((await periods(`${today} - 14`, `${today} - 11`, { staff: working })).periods, [], 'but not to a master who lost nothing');
+    await sql(`delete from bookings where id='${lost}'; insert into business_finance_off_periods(biz_id,off_from,off_to) values ('${ids.biz}',${at(-35, 0)},${at(-34, 0)})`);
+    read = await periods(`${today} - 36`, `${today} - 32`);
+    assert.equal(await sql(`select ${today} - '${read.periods[0].from}'::date||','||(${today} - '${read.periods[0].to}'::date)`), '35,35', 'one whole day, up to its midnight');
+    // A refund is allowed while off: then the range has sums.
+    const dates = [`${today} - 29`, `${today} - 23`];
+    const refund = (amount) => sql(`update client_visit_packages set purchased_at=${at(-60)}, cancelled_at=${at(-26)}, cancelled_by='${ids.owner}', cancel_reason='Synthetic', refund_amount=${amount} where id='${prepaid}'`);
+    await refund(0);
+    assert.equal((await periods(...dates)).whole, true, 'cancelled without money back');
+    await refund(2500);
+    assert.equal((await periods(...dates)).whole, false, 'a refund of the period');
+    assert.equal((await periods(...dates, { staff: own })).whole, true, 'it is not the master’s money');
+    assert.equal((await periods(`${today} - 29`, `${today} - 27`)).whole, true, 'the days before the refund');
     console.log('PASS periods: named with their visits and package money, merged, for a manager and the master himself');
 
     // ---------------------------------------------------------------- races

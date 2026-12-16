@@ -10,9 +10,10 @@ import { localizedClientName } from '../../utils/clientName';
 import { bizHeaders } from '../manage/assistant/assistantApi';
 import type { UpcomingBooking } from './types';
 
-/** A visit that has begun and that nobody finished yet. */
-export function canMarkOwnVisit(booking: UpcomingBooking, now: number = Date.now()): boolean {
-    return (booking.status === 'hold' || booking.status === 'confirmed') && Date.parse(booking.start_at) <= now;
+/** A visit that has begun, not before the day «Финансы» were switched off (that day has sums), and that nobody finished yet. */
+export function canMarkOwnVisit(booking: UpcomingBooking, since: string | null | undefined, now: number = Date.now()): boolean {
+    const start = Date.parse(booking.start_at);
+    return (booking.status === 'hold' || booking.status === 'confirmed') && !!since && start >= Date.parse(since) && start <= now;
 }
 
 /** «Пришёл» on the master's own visit while «Финансы» are off (docs/BUSINESS_SECTIONS.md); the server checks both again. */

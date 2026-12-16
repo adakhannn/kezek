@@ -333,7 +333,7 @@ that work in place while hiding its result.
 | Old app versions | The shift and finance screens stay; commands answer 409 `section_off` with the text |
 | Undoing a package visit taken by mistake | The command works without a shift, but its button is only in Finance. Move it to «Пакеты» |
 | Refund of a sold package | Works now from «Пакеты», finance not needed. The refund stays in the ledger |
-| Rating | A day without a shift gets a full score for discipline, so everyone rises. Leave discipline out of such days |
+| Rating | A day without a shift gets a full score for discipline, so everyone rises. Leave discipline out of such days. **Decided at the review of 16 December 2026: not in this release, it lowered the score of the same data from 50.00 to 27.78; ratings stay as they are** |
 | Weekly letter, assistant on the site, in the app and in Telegram | No turnover line and no advice from it; the assistant answers that finance is off and gives no zero |
 | Percent and rate in the master's card | Stay editable: they are terms of work, not operations |
 | Reviewing old figures while off | The owner may open past periods from «Раздел выключен», read only |

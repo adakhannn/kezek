@@ -6,6 +6,8 @@ import StaffBookingsView from './StaffBookingsView';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getStaffPageContext } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
+import { loadSectionStates, readFinanceOffSince } from '@/lib/sections/businessSections';
+import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
 
 export default async function StaffBookingsPage() {
@@ -74,6 +76,9 @@ export default async function StaffBookingsPage() {
         return <LoadFailedNotice page />;
     }
 
+    // The master marks «Пришёл» himself only while «Финансы» are off, and only from the day of the switch.
+    const financeOffSince = (await loadSectionStates(bizId)).finance === 'off' ? await readFinanceOffSince(getServiceClient(), bizId) : null;
+
     const upcoming = upcomingResult.data ?? [];
     const past = pastResult.data ?? [];
     // Queries filter active rows; nullable columns are normalised for the client types.
@@ -91,6 +96,7 @@ export default async function StaffBookingsPage() {
             services={services}
             staff={staff}
             branches={branches}
+            financeOffSince={financeOffSince}
         />
     );
 }

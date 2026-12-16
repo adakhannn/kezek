@@ -192,7 +192,7 @@ test('the owner switched «Финансы» off: the rows stay on the phone, wit
     const base = captureShiftLedger(result.current.financeData);
     api.mockRejectedValue(new ApiError('off', 409, { error: 'section_off', details: { section: 'finance' } }));
     await act(async () => {
-        await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Они останутся на этом телефоне.');
+        await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Они останутся на этом телефоне для справки. Отправить их позже обычно нельзя.');
     });
     const sent = payloads().length;
     const [operation] = await getOfflineQueue();

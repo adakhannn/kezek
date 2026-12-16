@@ -78,7 +78,8 @@ let created = false;
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, is_active boolean);
             create table public.client_visit_packages(id uuid primary key, plan_id uuid, sale_price numeric);
             -- What 20261231250000 hangs its triggers on; its rules are in test-sections-finance-db.mjs.
-            create table public.staff_shifts(id uuid primary key, biz_id uuid, status text, hours_worked numeric, total_amount numeric, master_share numeric, salon_share numeric);
+            create table public.staff_shifts(id uuid primary key, biz_id uuid, status text, hours_worked numeric, total_amount numeric, master_share numeric, salon_share numeric,
+                consumables_amount numeric, tips_amount numeric, guaranteed_amount numeric, topup_amount numeric);
             create table public.staff_payouts(id uuid primary key, biz_id uuid);
             set check_function_bodies = off;`);
         // The live ones first, so the migration's create or replace keeps the live grants.

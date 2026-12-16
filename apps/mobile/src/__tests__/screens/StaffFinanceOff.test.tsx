@@ -37,11 +37,11 @@ beforeEach(() => {
         if (table === 'staff') return staffCardsQuery([staffCard({ id: 'staff-1', biz_id: 'biz-1', full_name: 'Азамат' })]);
         const builder: Record<string, jest.Mock> = {};
         for (const method of ['select', 'eq', 'neq', 'gte', 'lt', 'order']) builder[method] = jest.fn(() => builder);
-        builder.range = jest.fn(async () => ({ data: [visit('past', '2026-01-01T03:00:00Z'), visit('future', '2099-01-01T03:00:00Z')], error: null }));
+        builder.range = jest.fn(async () => ({ data: [visit('before', '2025-12-31T15:00:00Z'), visit('past', '2026-01-01T03:00:00Z'), visit('future', '2099-01-01T03:00:00Z')], error: null }));
         return builder;
     });
     api.mockImplementation((async (path: string) => (path.startsWith('/api/me/business-sections')
-        ? { ok: true, biz_id: 'biz-1', can_edit: false, sections: { finance } } : { ok: true, data: [] })) as typeof apiRequest);
+        ? { ok: true, biz_id: 'biz-1', can_edit: false, sections: { finance }, finance_off_since: finance === 'off' ? '2025-12-31T18:00:00.000Z' : null } : { ok: true, data: [] })) as typeof apiRequest);
 });
 
 const open = () => render(<QueryClientProvider client={createTestQueryClient()}><StaffScreen /></QueryClientProvider>);
@@ -56,8 +56,9 @@ it('no shift; «Пришёл» only on a visit that has begun, sent after the qu
     expect(JSON.stringify(marks()[0][1]?.headers)).toContain('biz-1');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Визит отмечен', 'success'));
     expect(screen.queryByTestId('own-visit-mark-future')).toBeNull();
+    expect(screen.queryByTestId('own-visit-mark-before')).toBeNull();
     expect(screen.queryByText('Моя смена')).toBeNull();
-    expect(screen.getByText('Раздел «Финансы» выключен, смена не нужна. Отмечайте визиты здесь.')).toBeTruthy();
+    expect(screen.getByText(/смена не нужна\. Отмечайте здесь визиты с 1 янв.*Более ранние отметит руководитель\.$/)).toBeTruthy();
 });
 
 it('steps back: nothing is sent', async () => {
@@ -72,7 +73,7 @@ it('rows of a shift that were not sent are named, not dropped', async () => {
     await saveOfflineQueue([{ type: 'addItem', owner: { userId: 'user-1', staffId: 'staff-1' }, timestamp: 't', state: 'pending',
         data: { expectedShiftId: 'shift-1', expectedRevision: 1, items: [] } } as never]);
     open();
-    expect(await screen.findByText(/Они останутся на этом телефоне\./, {}, { timeout: 10000 })).toBeTruthy();
+    expect(await screen.findByText(/Они останутся на этом телефоне для справки\. Отправить их позже обычно нельзя\./, {}, { timeout: 10000 })).toBeTruthy();
 });
 
 it('finance on: the shift is there and no «Пришёл»', async () => {
@@ -83,9 +84,14 @@ it('finance on: the shift is there and no «Пришёл»', async () => {
     expect(screen.queryByTestId('own-visit-mark-past')).toBeNull();
 });
 
-it('only an unfinished visit that has begun can be marked', () => {
+it('only an unfinished visit that has begun, since the day of the switch, can be marked', () => {
     const at = Date.parse('2026-12-16T10:00:00Z');
-    const of = (status: string, start_at: string) => canMarkOwnVisit({ status, start_at } as UpcomingBooking, at);
+    const since = '2026-12-16T08:00:00Z';
+    const of = (status: string, start_at: string) => canMarkOwnVisit({ status, start_at } as UpcomingBooking, since, at);
+    expect(of('confirmed', since)).toBe(true);
+    expect(of('confirmed', '2026-12-16T07:59:00Z')).toBe(false);
+    // An older server does not say the day: no button rather than a refusal.
+    expect(canMarkOwnVisit({ status: 'confirmed', start_at: since } as UpcomingBooking, null, at)).toBe(false);
     expect(of('confirmed', '2026-12-16T10:00:00Z')).toBe(true);
     expect(of('hold', '2026-12-16T09:00:00Z')).toBe(true);
     expect(of('confirmed', '2026-12-16T10:01:00Z')).toBe(false);
