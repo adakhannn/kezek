@@ -474,7 +474,8 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                     <div>
                         <PhoneField
                             label={`${t('staff.cabinet.bookings.create.clientPhone')} *`}
-                            labelClassName="!mb-2 !text-sm"
+                            labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
+                            className="!rounded-lg sm:!py-2.5 dark:!bg-gray-900"
                             autoComplete="off"
                             value={newClientPhone}
                             onChange={setNewClientPhone}

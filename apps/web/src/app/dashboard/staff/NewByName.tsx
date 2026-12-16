@@ -110,7 +110,8 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                 </label>
                 <PhoneField
                     label={t('staff.new.byName.phone', 'Телефон (необязательно)')}
-                    labelClassName="!mb-1 !text-sm"
+                    labelClassName="!mb-1 !text-sm !text-gray-700 dark:!text-gray-300"
+                    className="!rounded-lg sm:!py-2 dark:!bg-gray-800"
                     autoComplete="off"
                     value={phone}
                     onChange={setPhone}

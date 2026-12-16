@@ -209,7 +209,8 @@ export default function StaffForm({
                 <div>
                     <PhoneField
                         label={t('staff.form.phone.label', 'Телефон')}
-                        labelClassName="!mb-2 !text-sm"
+                        labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
+                        className="!rounded-lg sm:!py-2.5 dark:!bg-gray-800"
                         autoComplete="off"
                         value={form.phone ?? ''}
                         onChange={phone => set('phone', phone || null)}
