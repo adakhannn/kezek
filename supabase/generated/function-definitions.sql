@@ -17458,12 +17458,15 @@ CREATE OR REPLACE FUNCTION public.read_finance_off_periods(p_biz uuid, p_actor u
 AS $function$
 declare v_tz text; v_today date; v_result jsonb;
 begin
-    if p_biz is null or p_from is null or p_to is null or p_to - p_from not between 0 and 366 then
+    if p_biz is null or p_from is null or p_to is null or p_to - p_from not between 0 and 7305 then
         raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
     end if;
     if not (coalesce(public.finance_can_manage_business(p_actor, p_biz), false)
             or (p_staff is not null and private.booking_own_master(p_actor, p_biz, p_staff))) then
         raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if not exists (select 1 from public.business_finance_off_periods o where o.biz_id = p_biz) then
+        return jsonb_build_object('off_now', not private.business_section_on(p_biz, 'finance'), 'whole', false, 'periods', '[]'::jsonb);
     end if;
     v_tz := public.finance_business_timezone(p_biz);
     v_today := (now() at time zone v_tz)::date;

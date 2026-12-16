@@ -229,6 +229,14 @@ describe('GET /api/me/finance-off-periods', () => {
         tables.staff = { data: { biz_id: BIZ } };
     });
 
+    test('«за всё время» of a master goes to the database as it is: its limit is twenty years', async () => {
+        rpc.mockResolvedValue({ data: { off_now: false, whole: false, periods: [] }, error: null });
+        const response = await ask(`?staffId=${STAFF}&from=2020-01-01&to=2026-12-31`);
+        expect(response.status).toBe(200);
+        expect(rpc).toHaveBeenCalledWith('read_finance_off_periods', { p_biz: BIZ, p_actor: USER, p_from: '2020-01-01', p_to: '2026-12-31', p_staff: STAFF });
+        expect((await ask(`?staffId=${STAFF}&from=2000-01-01&to=2026-12-31`)).status).toBe(400);
+    });
+
     test('a manager asks about the business, a master about himself; the database decides who may', async () => {
         const json = await (await ask(`?bizId=${BIZ}&${RANGE}`)).json();
         expect(json).toEqual({ ok: true, ...OFF });

@@ -93,6 +93,13 @@ test('владелец выключает «Финансы»: отказы, «П
         await confirmShiftClose(master);
         await expect(master.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
         await pressFinance(owner);
+        // «Всё время» asks from 2020: the business never switched finance off, so there is nothing to warn about.
+        const answered = master.waitForResponse((response) => response.url().includes('/api/me/finance-off-periods') && response.url().includes('from=2020-01-01'));
+        await master.getByRole('button', { name: /^Статистика/ }).first().click();
+        await master.getByRole('button', { name: 'Всё время', exact: true }).click();
+        expect((await answered).status()).toBe(200);
+        await expect(master.getByTestId('finance-off-unknown')).toHaveCount(0);
+        await expect(master.getByTestId('finance-off-note')).toHaveCount(0);
         await expect(owner.getByTestId('finance-off-blocked-debts')).toContainText('E2E Мастер финансов');
         await owner.getByRole('link', { name: 'Записать выплату' }).click();
         await owner.waitForURL(/\/finance\/stats\?payout=600/, { waitUntil: 'commit' });

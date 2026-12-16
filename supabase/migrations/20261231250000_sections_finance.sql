@@ -542,18 +542,22 @@ grant execute on function public.calculate_staff_day_metrics(uuid, date) to serv
 -- Whole days of the business calendar; periods that touch or overlap are one. visits: finished visits without a shift line, so
 -- without an amount. package_*: those of them paid by a prepaid package (its advance went down, the turnover did not go up).
 -- A period shorter than a day with no such visit lost nothing and is left out. whole: every day of the range so far was off
--- and no money was recorded on them before the switch.
+-- and no money was recorded on them before the switch. At most twenty years: «за всё время» of a master asks from 2020.
+-- A business that never switched finance off is answered at once.
 create function public.read_finance_off_periods(p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid default null, p_staff uuid default null)
     returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
 declare v_tz text; v_today date; v_result jsonb;
 begin
-    if p_biz is null or p_from is null or p_to is null or p_to - p_from not between 0 and 366 then
+    if p_biz is null or p_from is null or p_to is null or p_to - p_from not between 0 and 7305 then
         raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
     end if;
     if not (coalesce(public.finance_can_manage_business(p_actor, p_biz), false)
             or (p_staff is not null and private.booking_own_master(p_actor, p_biz, p_staff))) then
         raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if not exists (select 1 from public.business_finance_off_periods o where o.biz_id = p_biz) then
+        return jsonb_build_object('off_now', not private.business_section_on(p_biz, 'finance'), 'whole', false, 'periods', '[]'::jsonb);
     end if;
     v_tz := public.finance_business_timezone(p_biz);
     v_today := (now() at time zone v_tz)::date;

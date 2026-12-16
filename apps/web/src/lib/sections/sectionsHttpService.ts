@@ -169,10 +169,13 @@ export async function runSectionsWriteHttp(req: Request): Promise<NextResponse> 
     return refused ?? readSettings(scope);
 }
 
+/** Twenty years, as in read_finance_off_periods: «за всё время» of a master asks from 2020. */
+const MAX_OFF_PERIOD_DAYS = 7305;
 const periodSchema = z.object({
     bizId: z.string().regex(UUID).optional(), staffId: z.string().regex(UUID).optional(), branchId: z.string().regex(UUID).optional(),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-}).refine((value) => (value.bizId || value.staffId) && value.from <= value.to);
+}).refine((value) => (value.bizId || value.staffId) && value.from <= value.to
+    && Date.parse(value.to) - Date.parse(value.from) <= MAX_OFF_PERIOD_DAYS * 86_400_000);
 
 /**
  * GET /api/me/finance-off-periods?bizId=|staffId=&from=&to=&branchId= → {off_now, whole, periods}: what every screen with sums

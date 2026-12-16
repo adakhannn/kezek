@@ -56,6 +56,12 @@ begin
     insert into public.staff_shifts(id, staff_id, biz_id, branch_id, shift_date, opened_at, status)
         values (v_shift, v_staff, v_biz, v_branch, v_day, now(), 'open');
 
+    -- «За всё время» asks from 2020: nothing to name yet, for the owner and for the master himself.
+    if public.read_finance_off_periods(v_biz, v_owner, '2020-01-01', v_day) <> '{"off_now": false, "whole": false, "periods": []}'::jsonb
+       or public.read_finance_off_periods(v_biz, v_master, '2020-01-01', v_day, null, v_staff) <> '{"off_now": false, "whole": false, "periods": []}'::jsonb then
+        raise exception 'PROBE: periods of a business that never switched finance off';
+    end if;
+
     -- Refused while a shift is open, then while the master is owed, then while a prepaid package has visits left.
     foreach v_case in array array['shift', 'debt', 'package'] loop
         begin
@@ -107,6 +113,8 @@ begin
     if public.mark_booking_attendance_command(v_visit, v_biz, v_master, true) ->> 'status' is distinct from 'paid' then raise exception 'PROBE: the visit was not marked'; end if;
     v_json := public.read_finance_off_periods(v_biz, v_owner, v_day - 1, v_day);
     if v_json ->> 'off_now' is distinct from 'true' or v_json #>> '{periods,0,visits}' is distinct from '1' then raise exception 'PROBE: periods %', v_json; end if;
+    v_json := public.read_finance_off_periods(v_biz, v_master, '2020-01-01', v_day, null, v_staff);
+    if v_json ->> 'whole' is distinct from 'false' or v_json #>> '{periods,0,visits}' is distinct from '1' then raise exception 'PROBE: all time %', v_json; end if;
 
     perform public.set_business_section(v_biz, 'finance', true, v_owner);
     if exists (select 1 from public.business_finance_off_periods where biz_id = v_biz and off_to is null) then raise exception 'PROBE: the period stayed open'; end if;

@@ -8919,7 +8919,7 @@
     },
     "public.read_finance_off_periods(uuid,uuid,date,date,uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "edd8b5710c87310ef79dd87a8e009af4",
+      "body": "2aaab9d9283b9e8c15a08fa2ded52e49",
       "config": [
         "search_path=pg_catalog, public"
       ],

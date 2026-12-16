@@ -83,6 +83,14 @@ try {
     assert.equal(await sql(`select relrowsecurity and not exists(select 1 from pg_policy p where p.polrelid=c.oid) from pg_class c where oid='public.business_finance_off_periods'::regclass`), 't');
     console.log('PASS grants, RLS on without policies');
 
+    // «За всё время» of the master's own statistics asks from 2020; a business that never switched finance off has nothing to name.
+    const ALL_TIME = `'2020-01-01'::date`;
+    const never = { off_now: false, whole: false, periods: [] };
+    assert.deepEqual(await periods(ALL_TIME, today), never, 'all time, never off');
+    await assert.rejects(periods(ALL_TIME, today, { actor: ids.otherOwner }), /42501: FINANCE_FORBIDDEN/, 'the access is checked before the empty answer');
+    await assert.rejects(periods(`${today} - 7306`, today), /22023: REPORT_SCOPE_OR_RANGE_INVALID/, 'more than twenty years');
+    await assert.rejects(periods(today, `${today} - 1`), /22023: REPORT_SCOPE_OR_RANGE_INVALID/);
+
     // ---------------------------------------------------------------- refusals
     const working = await master();
     const dismissed = await master(false);
@@ -176,6 +184,8 @@ try {
     assert.deepEqual(read.periods.map((p) => [p.to, p.visits, p.package_visits]), [[null, 1, 0]], 'off now: no last day yet, one visit without an amount');
     assert.equal((await periods(today, today)).whole, false, 'the day of the switch has a shift and payouts made before it: there are sums');
     assert.equal((await periods(today, today, { staff: own })).whole, true, 'nothing was recorded for this master');
+    read = await periods(ALL_TIME, today, { actor: masterUser, staff: own });
+    assert.deepEqual([read.off_now, read.whole, read.periods.map((p) => [p.to, p.visits])], [true, false, [[null, 1]]], 'all time of a master, off now');
     // A prepaid visit returned and used again while off: its money is named, not lost.
     const refunded = await visit({ staff: own, client, start: at(0, 1) });
     await sql(`insert into client_visit_package_uses(client_visit_package_id,booking_id,visit_amount) values('${prepaid}','${refunded}',500); update bookings set status='paid' where id='${refunded}'`);
@@ -202,6 +212,8 @@ try {
     assert.equal(await sql(`select ${today} - '${read.periods[0].from}'::date||','||(${today} - '${read.periods[0].to}'::date)`), '30,22');
     assert.equal((await periods(`${today} - 29`, `${today} - 23`)).whole, true);
     assert.equal((await periods(`${today} - 20`, `${today} - 15`)).periods.length, 0);
+    read = await periods(ALL_TIME, today);
+    assert.deepEqual([read.off_now, read.whole, read.periods.length], [false, false, 1], 'all time, a period in the past');
     console.log('PASS periods: named with their visits and package money, merged, for a manager and the master himself');
 
     // ---------------------------------------------------------------- races
