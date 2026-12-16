@@ -194,15 +194,17 @@ export async function runBookingNotificationWorker(deps: WorkerDeps) {
 }
 
 /**
- * Sends one walk-in queue event, or a master's «Не смогу принять» and its answer, right after the command that queued
- * it committed (neither should wait for the 2-minute cron): the same claim lease, idempotent delivery and outcomes as the
- * cron worker. An event the cron already took, or one of another kind, is left to the cron.
+ * Sends one walk-in queue event, a master's «Не смогу принять» and its answer, or the `confirm` of a booking the business
+ * moved, right after the command that queued it committed (none should wait for the 2-minute cron): the same claim lease,
+ * idempotent delivery and outcomes as the cron worker. claim_booking_notification (20261231220000) decides what may go at
+ * once: it hands out a `confirm` only for a move with a reason. An event the cron already took, or one of another kind, is left to the cron.
  */
 export async function sendQueueEventNow(deps: WorkerDeps, eventId: string): Promise<ProcessResult | 'not_claimed'> {
     const { store, now = Date.now } = deps;
     const event = await store.claimById(eventId);
     if (!event) return 'not_claimed';
-    if (event.id !== eventId || !(isQueueEventType(event.event_type) || isCancelRequestType(event.event_type))) throw new OutboxStoreError('OUTBOX_INVALID_CLAIM');
+    const immediate = isQueueEventType(event.event_type) || isCancelRequestType(event.event_type) || event.event_type === 'confirm';
+    if (event.id !== eventId || !immediate) throw new OutboxStoreError('OUTBOX_INVALID_CLAIM');
     // A failure is logged by the processor and left as a retry for the cron run.
     return createEventProcessor(deps, now() + 25_000, () => undefined)(event);
 }

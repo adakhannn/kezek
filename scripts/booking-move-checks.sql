@@ -1,9 +1,9 @@
 -- Checks of a move by the business (20261231220000) on the full schema: scripts/test-booking-events-db.mjs and the prod
 -- probe of docs/BOOKING_CANCELLATION.md. The file opens its own transaction and rolls it back: run it whole, with
--- ON_ERROR_STOP. Synthetic accounts and one synthetic business only; the locks are on its own rows. It ends with the line
--- «booking move checks passed», then, after the rollback, with the number of rows left behind: 0.
+-- ON_ERROR_STOP. Synthetic accounts and two synthetic businesses only; the locks are on their own rows. Any failed check
+-- stops it with FAILED. Success: the last result, after the rollback, is «booking move checks passed» with 0 and 0 rows left.
 begin;
-set local lock_timeout = '3s';
+set local lock_timeout = '800ms';
 set local statement_timeout = '30s';
 create temporary table t_ids (name text primary key, id uuid not null default gen_random_uuid()) on commit drop;
 insert into t_ids (name) select unnest(array['owner', 'admin', 'manager', 'branchadmin', 'otheradmin', 'master', 'master2', 'master3', 'other', 'client', 'stranger',
@@ -53,6 +53,14 @@ create function pg_temp.ev(p_booking uuid) returns text language sql stable as $
       from public.booking_events where booking_id = p_booking $$;
 create function pg_temp.mail(p_booking uuid) returns text language sql stable as $$
     select string_agg(event_type || ':' || status, ' ' order by booking_revision, event_type) from public.booking_notification_outbox where booking_id = p_booking $$;
+-- A message of the booking's current confirmation to the install of p_who (the key as the site makes it).
+create function pg_temp.told(p_booking uuid, p_who text, p_status text) returns void language sql as $$
+    insert into public.booking_notification_deliveries (event_id, delivery_key, channel, payload, status)
+    select o.id, 'push:' || encode(sha256(convert_to(t.token, 'UTF8')), 'hex'), 'push', '{}', p_status
+      from public.bookings k join public.booking_notification_outbox o on o.booking_id = k.id and o.booking_revision = k.notification_revision and o.event_type = 'confirm'
+      join public.push_tokens t on t.user_id = pg_temp.i(p_who) where k.id = p_booking;
+    update public.booking_notification_outbox o set status = 'sent' from public.bookings k
+     where k.id = p_booking and o.booking_id = k.id and o.booking_revision = k.notification_revision and o.event_type = 'confirm' $$;
 -- The free starts of a master on a day as «HH:MM …»; null: the master is not offered.
 create function pg_temp.starts(p_booking uuid, p_day integer, p_staff text, p_from text default '00:00', p_to text default '24:00') returns text language sql stable as $$
     select coalesce((select string_agg(to_char(x::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), ' ' order by x::timestamptz) from jsonb_array_elements_text(m -> 'starts') x
@@ -157,11 +165,26 @@ begin
     perform pg_temp.same('from what the client knows', concat_ws(' ', to_char((n ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), to_char((n ->> 'start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), n ->> 'old_staff_name', n ->> 'reason_code'), '10:00 16:00 Айгуль client_asked');
     perform pg_temp.same('and back', pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '10:00'), 'mistake'), '');
     perform pg_temp.same('nothing changed for the client', public.booking_move_notice(b)::text, null);
-    -- The client heard this one: the next starts from it.
-    update public.booking_notification_outbox set status = 'sent' where booking_id = b;
+    -- The client heard this one, on their own phone: the next starts from it.
+    insert into public.push_tokens (user_id, token, platform) values (pg_temp.i('client'), 'ExponentPushToken[client' || left(b::text, 8) || ']', 'android'),
+        (pg_temp.i('manager'), 'ExponentPushToken[manager' || left(b::text, 8) || ']', 'android');
+    perform pg_temp.told(b, 'client', 'sent');
     perform pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '11:00'), 'mistake');
     n := public.booking_move_notice(b);
     perform pg_temp.same('from the place told', to_char((n ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI') || (n ->> 'staff_changed'), '10:00false');
+    -- The next message reached only the manager, the client's failed: they still know 10:00.
+    perform pg_temp.told(b, 'manager', 'sent');
+    perform pg_temp.told(b, 'client', 'failed');
+    update public.booking_notification_outbox set status = 'failed' where booking_id = b;
+    perform pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '11:30'), 'mistake');
+    perform pg_temp.same('a failed message and one to the team are not heard', to_char((public.booking_move_notice(b) ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), '10:00');
+    perform pg_temp.told(b, 'client', 'ambiguous');
+    perform pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '11:00'), 'mistake');
+    perform pg_temp.same('one that may have arrived is heard', to_char((public.booking_move_notice(b) ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), '11:30');
+    -- Payloads are pruned after 30 days: only the state of the event is left.
+    delete from public.booking_notification_deliveries d using public.booking_notification_outbox o where o.id = d.event_id and o.booking_id = b;
+    update public.booking_notification_outbox set status = 'sent', payloads_pruned_at = now() where booking_id = b;
+    perform pg_temp.same('a pruned message that was sent is heard', private.booking_client_heard((select id from public.booking_notification_outbox where booking_id = b limit 1), pg_temp.i('client'))::text, 'true');
     perform pg_temp.same('another master at the same time', pg_temp.move(b, 'owner', 'staff2', pg_temp.at(4, '11:00'), 'mistake'), '');
     perform pg_temp.same('is a change of master', (select kind || (old_start_at is null)::text from public.booking_events where booking_id = b order by created_at desc, notification_revision desc limit 1), 'staff_changedtrue');
 
@@ -282,6 +305,7 @@ begin
     update public.bookings set client_name = 'Удалённый пользователь', client_phone = null where id = b;
     perform pg_temp.same('with the client', pg_temp.ev(b) || coalesce(public.booking_move_notice(b) ->> 'reason_text', ''), 'moved/owner/cabinet/other/-/t');
 end $$;
-select 'booking move checks passed';
 rollback;
-select count(*) from public.businesses where slug like 'move-check-%';
+select 'booking move checks passed' as result,
+    (select count(*) from public.businesses where slug like 'move-check-%') as businesses_left,
+    (select count(*) from auth.users where email like '%@booking-move.kezek.test') as users_left;

@@ -5,10 +5,11 @@ import { sendQueueEventNow } from '@/lib/notifications/outboxWorker';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
 
 /**
- * Sends «Мастер готов» (queue_called), or «Не смогу принять» and its answer (docs/BOOKING_CANCELLATION.md), right after the command committed, with the cron worker's own
+ * Sends «Мастер готов» (queue_called), «Не смогу принять» and its answer, or a booking the business moved
+ * (docs/BOOKING_CANCELLATION.md), right after the command committed, with the cron worker's own
  * claim, lease and idempotent delivery (docs/WALK_IN_QUEUE.md §7). Only when the booking worker is
  * switched on for this deployment (BOOKING_NOTIFICATION_WORKER_ENABLED); whatever is not sent here the
- * cron run sends. Never fails the command: the ticket is already called.
+ * cron run sends. Never fails the command: the ticket is already called, the booking moved.
  */
 export async function sendQueueNotificationNow(eventId: string | null): Promise<void> {
     if (!eventId || process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') return;
@@ -20,7 +21,7 @@ export async function sendQueueNotificationNow(eventId: string | null): Promise<
 }
 
 /**
- * Sends the event after the response went out (Next `after`), so «Позвать» answers the master at once.
+ * Sends the event after the response went out (Next `after`), so «Позвать» or «Перенести» answers at once.
  * Outside a request scope (scripts, tests) `after` throws: the send then runs detached.
  */
 export function scheduleQueueNotification(eventId: string | null): void {

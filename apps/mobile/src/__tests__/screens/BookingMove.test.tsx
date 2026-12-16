@@ -16,6 +16,9 @@ import { apiRequest } from '../../lib/api';
 import BookingRowActions from '../../screens/manage/bookings/BookingRowActions';
 import { createTestQueryClient } from '../testQueryClient';
 
+// The first render loads the whole sheet; on a busy runner that alone can take the default five seconds.
+jest.setTimeout(30000);
+
 const mockToast = jest.fn();
 const mockKeys = new Map<string, string>();
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));

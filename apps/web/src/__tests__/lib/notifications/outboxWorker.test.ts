@@ -420,8 +420,19 @@ describe('walk-in queue messages (docs/WALK_IN_QUEUE.md §7)', () => {
 
     test('a claim of another event or type is refused', async () => {
         const deps = setup();
-        deps.store.claimById.mockResolvedValue({ ...event, event_type: 'confirm' });
-        await expect(sendQueueEventNow(deps, 'event')).rejects.toThrow('OUTBOX_INVALID_CLAIM');
+        for (const claimed of [{ ...event, event_type: 'reminder_2h' as const }, { ...event, id: 'another' }]) {
+            deps.store.claimById.mockResolvedValue(claimed);
+            await expect(sendQueueEventNow(deps, 'event')).rejects.toThrow('OUTBOX_INVALID_CLAIM');
+        }
+        expect(deps.store.booking).not.toHaveBeenCalled();
+    });
+
+    test('a booking the business moved: its confirmation goes at once', async () => {
+        const deps = setup([delivery('push')]);
+        deps.store.claimById.mockResolvedValue(event);
+        expect(await sendQueueEventNow(deps, 'event')).toBe('sent');
+        expect(deps.send).toHaveBeenCalledTimes(1);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
     });
 });
 

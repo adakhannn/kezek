@@ -15,6 +15,12 @@ import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 
 const invalid = () => createErrorResponse('validation', serverCommonRu['server.common.validationError'], undefined, 400);
 
+/** A real calendar day: 2026-02-30 and 2026-99-99 are not. */
+const isDay = (value: string) => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+    return !!date && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+
 const placeSchema = bookingRescheduleSchema.extend({
     staff_id: z.string().uuid(),
     cancel_request_id: z.string().uuid().nullish(),
@@ -27,7 +33,7 @@ export async function runBookingMoveOptionsHttp(req: Request, context: unknown):
     const auth = await resolveRequestAuthContext(req, 'BookingMove');
     if (auth instanceof Response) return auth as NextResponse;
     const day = new URL(req.url).searchParams.get('day') ?? '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) return invalid();
+    if (!isDay(day)) return invalid();
     try {
         const result = await readBookingMoveOptions(getServiceClient(), bookingId, auth.user.id, day);
         return result.ok ? createSuccessResponse(result.options) : createErrorResponse(result.error, result.message, undefined, result.status);

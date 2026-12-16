@@ -2,24 +2,23 @@
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
+jest.mock('@/lib/notifications/outboxWorkerDeps', () => ({ createBookingNotificationWorkerDeps: jest.fn() }));
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
 jest.mock('@/lib/notifications/ParticipantDataService', () => ({ ParticipantDataService: jest.fn() }));
-jest.mock('@/lib/billing/planAccess', () => ({ readWhatsAppAllowance: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
     RateLimitConfigs: { normal: {} },
 }));
 jest.mock('@/lib/env', () => ({
     ...jest.requireActual('@/lib/env'), getEmailFrom: () => 'noreply@kezek.test',
-    getWhatsAppBookingTemplateName: () => 'kezek_booking_confirmed',
 }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
 import { GET, POST } from '@/app/api/bookings/[id]/move/route';
-import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
 import { logError } from '@/lib/log';
+import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
 import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
 import { listPushTokens } from '@/lib/pushTokens';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
@@ -55,7 +54,6 @@ beforeEach(() => {
     maybeSingle.mockResolvedValue({ data: row, error: null });
     jest.mocked(getServiceClient).mockReturnValue({ rpc: (...args: unknown[]) => Object.assign(Promise.resolve(rpc(...args)), { abortSignal() { return this; } }), from: () => query } as never);
     jest.mocked(resolveRequestAuthContext).mockResolvedValue({ user: { id: 'user-1' } } as never);
-    jest.mocked(readWhatsAppAllowance).mockResolvedValue(null);
     reach({}, [{ user_id: 'client-1', token: 'x' }]);
 });
 
@@ -69,6 +67,28 @@ describe('POST', () => {
             p_reason_code: 'other', p_reason_text: 'Ремонт зала', p_cancel_request_id: REQUEST, p_client_told: false, p_client_reachable: true,
         }]]);
         expect(scheduleQueueNotification).toHaveBeenCalledWith('event-1');
+    });
+
+    test('the message leaves right after the answer, through the real worker', async () => {
+        const { scheduleQueueNotification: schedule } = jest.requireActual<typeof import('@/lib/walkInQueue/queueNotifyNow')>('@/lib/walkInQueue/queueNotifyNow');
+        jest.mocked(scheduleQueueNotification).mockImplementationOnce(schedule);
+        let done = () => {};
+        const finished = new Promise<void>((resolve) => { done = resolve; });
+        const deliveries = [{ delivery_key: 'push:hash', channel: 'push', payload: {}, status: 'pending' }];
+        const store = {
+            claimById: jest.fn(async (id: string) => ({ id, booking_id: BOOKING, booking_revision: 4, event_type: 'confirm', lease_token: 'lease', lease_until: '2035-01-01T00:00:00Z', prepared_at: null, attempts: 1 })),
+            booking: jest.fn(async () => ({ id: BOOKING, status: 'confirmed', notification_revision: 4, start_at: START, end_at: START })),
+            prepare: jest.fn(async () => undefined), deliveries: jest.fn(async () => deliveries),
+            begin: jest.fn(async () => 'send'), receipt: jest.fn(async () => { deliveries[0].status = 'sent'; }), fail: jest.fn(), finish: jest.fn(async () => done()),
+        };
+        const send = jest.fn(async () => 'ticket');
+        jest.mocked(createBookingNotificationWorkerDeps).mockReturnValue({ store, send, plan: async () => [{ key: 'push:hash', channel: 'push', payload: {} }] } as never);
+        expect((await post(body)).status).toBe(200);
+        await finished;
+        expect(store.claimById).toHaveBeenCalledWith('event-1');
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(store.finish).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: 'confirm' }), 'sent', '', 0);
+        expect(logError).not.toHaveBeenCalled();
     });
 
     test.each([
@@ -118,7 +138,8 @@ describe('POST', () => {
         ['Telegram', { telegramId: 5, telegramVerified: true }, [], {}, true],
         ['Telegram switched off', { telegramId: 5, telegramVerified: true, notifyTelegram: false }, [], {}, false],
         ['a confirmed address', { notificationEmails: ['a@kezek.test'] }, [], {}, true],
-        ['WhatsApp', { whatsappPhone: '+996555000111', whatsappVerified: true }, [], {}, true],
+        // Its template is the plain confirmation: nothing in it says the booking moved.
+        ['WhatsApp only', { whatsappPhone: '+996555000111', whatsappVerified: true }, [], {}, false],
         ['only the sign-in address and a typed number', {}, [], {}, false],
         ['a guest', { telegramId: 5, telegramVerified: true }, [], { client_id: null }, false],
     ])('the client is reachable through %s', async (_name, client, tokens, booking, reachable) => {
@@ -128,14 +149,10 @@ describe('POST', () => {
         expect(rpc.mock.calls[0][1].p_client_reachable).toBe(reachable);
     });
 
-    test('a spent WhatsApp allowance and a switched-off worker reach nobody', async () => {
-        reach({ whatsappPhone: '+996555000111', whatsappVerified: true });
-        jest.mocked(readWhatsAppAllowance).mockResolvedValue(0);
-        await post(body);
-        reach({}, [{ token: 'x' }]);
+    test('a switched-off worker reaches nobody', async () => {
         process.env.BOOKING_NOTIFICATION_WORKER_ENABLED = 'false';
         await post(body);
-        expect(rpc.mock.calls.map(([, args]) => args.p_client_reachable)).toEqual([false, false]);
+        expect(rpc.mock.calls[0][1].p_client_reachable).toBe(false);
     });
 
     test('an unknown booking and a signed-out reader', async () => {
@@ -158,7 +175,7 @@ describe('GET', () => {
         expect(rpc).toHaveBeenCalledWith('booking_move_options', { p_booking_id: BOOKING, p_actor_id: 'user-1', p_day: '2034-01-02' });
     });
 
-    test.each(['', '2034-02-30', '02.01.2034'])('day %j is refused', async (day) => {
+    test.each(['', '2034-02-30', '2026-99-99', '02.01.2034'])('day %j is refused', async (day) => {
         expect((await get(day)).status).toBe(400);
         expect(rpc).not.toHaveBeenCalled();
     });

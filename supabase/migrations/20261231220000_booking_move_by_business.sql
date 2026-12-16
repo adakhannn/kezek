@@ -11,7 +11,8 @@
 --    can reach them, or the old or the new time is less than two hours away.
 -- 2. public.booking_move_options: one day of free starts for every master of the branch who can do the visit.
 -- 3. public.booking_move_notice: what the messages and the client's page say, only while the booking is still where the
---    business put it. Several moves before the client heard of the first are one: from the time they know.
+--    business put it. Several moves before the client heard of the first are one: from the time they know. Heard means a
+--    message to the client's own address, chat, number or install; one to the team, or one that failed, does not count.
 -- 4. No new message type: the booking's new revision queues its ordinary 'confirm', and the new site writes it as a move.
 --    claim_booking_notification (body of 20261231200000) may send that one at once.
 -- 5. booking_events_record, booking_cancellation (bodies of 20261231160000) and booking_history (20261231200000): the
@@ -33,7 +34,7 @@
 --   booking_cancellation from 20261231160000;
 --   drop function private.booking_move_refusal(public.bookings), private.booking_expected_amount(uuid),
 --     private.booking_event_after_move(uuid, text, text, bigint), private.booking_staff_fits(uuid, uuid),
---     private.booking_move_starts(public.bookings, uuid, date, text);
+--     private.booking_move_starts(public.bookings, uuid, date, text), private.booking_client_heard(uuid, uuid);
 --   alter table public.booking_events drop column client_told;
 begin;
 -- Below deadlock_timeout (1 s): see «Locks» above.
@@ -468,6 +469,25 @@ comment on function public.booking_move_options(uuid, uuid, date) is
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- Null: the business did not move it, the booking changed again, or it is back where the client knows it to be.
+-- Whether an outbox event reached the client itself: a delivery to one of their addresses (or one whose outcome is not
+-- known). The key is the sha256 of the recipient (deliveryKey, src/lib/notifications/teamDeliveries.ts). An address the client
+-- dropped since is not found: they are told from the earlier time, which is also true. Payloads are pruned after 30 days.
+create function private.booking_client_heard(p_event_id uuid, p_client_id uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public
+as $$
+    select case when o.payloads_pruned_at is not null then o.status = 'sent' else exists (
+        select 1 from public.booking_notification_deliveries d
+         where d.event_id = o.id and d.status in ('sending', 'sent', 'ambiguous') and d.delivery_key in (
+            select c.channel || ':' || encode(sha256(convert_to(c.recipient, 'UTF8')), 'hex') from (
+                select 'push' as channel, t.token as recipient from public.push_tokens t where t.user_id = p_client_id
+                union all select 'email', lower(btrim(m.email)) from public.user_notification_emails m where m.user_id = p_client_id
+                union all select 'telegram', p.telegram_id::text from public.profiles p where p.id = p_client_id
+                union all select 'whatsapp', regexp_replace(p.whatsapp_phone, '\D', '', 'g') from public.profiles p where p.id = p_client_id) c
+             where c.recipient is not null)) end
+      from public.booking_notification_outbox o where o.id = p_event_id;
+$$;
+revoke all on function private.booking_client_heard(uuid, uuid) from public, anon, authenticated, service_role;
+
 create function public.booking_move_notice(p_booking_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
@@ -489,13 +509,12 @@ begin
     v_old_staff := coalesce(v_last.old_staff_id, v_booking.staff_id);
     v_step := v_last;
     loop
-        -- The move before, when its message never went out: the client still knows the place it started from.
+        -- The move before, when its message never reached the client: they still know the place it started from.
         select e.* into v_step from public.booking_events e
           join public.booking_notification_outbox o on o.booking_id = e.booking_id and o.booking_revision = e.notification_revision and o.event_type = 'confirm'
          where e.booking_id = p_booking_id and e.notification_revision = v_step.notification_revision - 1
            and e.kind in ('moved', 'staff_changed') and e.reason_code is not null and not coalesce(e.client_told, false)
-           and o.status in ('pending', 'processing', 'obsolete')
-           and not exists (select 1 from public.booking_notification_deliveries d where d.event_id = o.id and d.status in ('sending', 'sent', 'ambiguous'));
+           and not private.booking_client_heard(o.id, v_booking.client_id);
         exit when not found;
         v_old_start := coalesce(v_step.old_start_at, v_old_start);
         v_old_staff := coalesce(v_step.old_staff_id, v_old_staff);
