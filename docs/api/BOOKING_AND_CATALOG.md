@@ -15,6 +15,7 @@
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
+| `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
 | `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
 | `GET /api/bookings/cancel-requests` | Вход; что видно, решает SQL | Нет wrapper |
 | `POST /api/bookings/internal` | Verified user + SQL authority конкретного бизнеса/филиала/сотрудника | Ingress normal + verified-user budget |
@@ -205,7 +206,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Доступ: cookie-сессия или `Authorization: Bearer`. Читают владелец, admin и manager бизнеса, администратор филиала и мастер этой брони, супер-админ — решает SQL. Клиенту истории нет: сторону и причину отмены он видит в `cancellation` своей записи. `[id]` — UUID. Локального limiter wrapper нет.
 
-Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`, `cancel_requested`, `cancel_declined`, `cancel_withdrawn`), `actor_role` (`client`, `owner`, `admin`, `manager`, `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`. Изменения до 20261231160000 не записаны. С [20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql) ещё `request` — открытый запрос «Не смогу принять» (`id`, `at`, `staff_name`, `mine`, `reason_code`, `reason_text`) или null — и `actions`: что читающий может сделать сейчас (`can_cancel`, `can_request`, `can_withdraw`, `can_decide`); на базе без миграции оба null.
+Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`, `cancel_requested`, `cancel_declined`, `cancel_withdrawn`), `actor_role` (`client`, `owner`, `admin`, `manager`, `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`; перенос салоном (20261231220000) может нести и то и другое, причину и `client_told`, а отмена клиентом сразу после него — `after_move: true`. Изменения до 20261231160000 не записаны. С [20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql) ещё `request` — открытый запрос «Не смогу принять» (`id`, `at`, `staff_name`, `mine`, `reason_code`, `reason_text`) или null — и `actions`: что читающий может сделать сейчас (`can_cancel`, `can_request`, `can_withdraw`, `can_decide`, с 20261231220000 — `can_move`); на базе без миграции оба null.
 
 Ошибки: `401 / auth`; `400 / validation` (UUID); `404 / not_found` — брони нет или она чужая (ответ один); `500 / internal` — ошибка чтения.
 
@@ -235,6 +236,33 @@ Browser сохраняет только request ID под хешем actor/actio
 Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID. Управляющие получают все открытые запросы бизнеса, администратор филиала — своего филиала, мастер — свои; остальные — пустой список.
 
 Успех: `{ "ok": true, "requests": [...] }`, до 200, ближайший визит первым: `id`, `booking_id`, `at`, `start_at`, `end_at`, `client_name`, `staff_name`, `branch_name`, `service_name_ru|ky|en`, `reason_code`, `reason_text`, `can_decide`, `mine`. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`.
+
+<!-- api-contract: GET /api/bookings/[id]/move -->
+### GET `/api/bookings/[id]/move`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/move/route.ts) → [HTTP](../../apps/web/src/lib/bookingMoveHttpService.ts) → [service](../../apps/web/src/lib/bookingMoveService.ts) → `booking_move_options` ([20261231220000](../../supabase/migrations/20261231220000_booking_move_by_business.sql)). Правила — [BOOKING_CANCELLATION](../BOOKING_CANCELLATION.md#перенос-записи-салоном).
+
+Доступ: cookie-сессия или `Authorization: Bearer`; владелец, администратор, менеджер бизнеса и администратор филиала записи. `?day=YYYY-MM-DD` — день в часовом поясе бизнеса. 90 запросов в минуту на сессию, отдельно от переноса.
+
+Успех: `{ "ok": true, "data": { day, tz, start_at, end_at, staff, client_reachable, client_phone } }`. `staff` — `{ id, name, current, starts }`: мастер записи всегда первый, другие — только те, у кого в этот день есть время; `starts` — начала в ISO 8601. `client_reachable: false` — сообщение до клиента не дойдёт, его предупреждает салон.
+
+Ошибки: `400 / validation`; `401 / auth`; `403 / forbidden`; `404 / not_found`; `409` — запись нельзя перенести, коды как у `POST`; `500 / internal`.
+
+<!-- api-contract: POST /api/bookings/[id]/move -->
+### POST `/api/bookings/[id]/move`
+
+Источники: те же, команда `move_booking_by_business`. Доступ тот же. Limiter `normal`. Обязательный `Idempotency-Key` (UUID v4): повтор с тем же телом возвращает тот же ответ, второго переноса и второго сообщения нет.
+
+| Поле | Значение |
+| --- | --- |
+| `start_at`, `staff_id` | новое начало (ISO 8601 со смещением) и мастер, обязательны; хотя бы одно отличается от записи |
+| `reason_code`, `reason_text` | как у `POST /api/bookings/[id]/cancel`, причина обязательна |
+| `cancel_request_id` | открытый «Не смогу принять», на который отвечает перенос |
+| `client_told` | `true` — салон сам предупредил клиента; нужно при `move_client_unreachable` и `move_client_soon` |
+
+Успех: `{ "ok": true, "data": { booking_id, start_at, end_at, staff_id, moved: true } }`. Сообщения уходят сразу после ответа; что не ушло, отправит cron.
+
+Ошибки: `400 / validation` (тело, ключ, время в прошлом, нерабочее время, то же время и мастер), `cancel_reason_invalid`, `staff_service_mismatch`, дальше горизонта записи — код лимита; `401 / auth`; `403 / forbidden`; `404 / not_found`; `409 / booking_slot_unavailable`, `booking_changed`, `booking_request_conflict`, `cancel_request_closed`, `not_reschedulable`, `booking_already_started`, `financial_reversal_required`, `walk_in_reschedule_not_allowed`, `move_price_rises`, `move_client_unreachable`, `move_client_soon`; `503 / service_unavailable` — исход неизвестен, повторите с тем же ключом.
 
 <!-- api-contract: POST /api/bookings/[id]/confirm -->
 ### POST `/api/bookings/[id]/confirm`

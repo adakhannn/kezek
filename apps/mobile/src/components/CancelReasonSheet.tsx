@@ -1,14 +1,12 @@
 import { useCallback, useState, type ReactElement } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { buildCancelReason, CANCEL_REASON_CODES, CANCEL_REASON_TEXT_MAX, type CancelReason, type CancelReasonCode } from '@core-domain/booking';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { buildCancelReason, type CancelReason, type CancelReasonCode } from '@core-domain/booking';
 
-import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
 import { layout, radii, space, typeScale } from '../constants/theme';
 import { useLanguage } from '../i18n';
+import CancelReasonFields from './CancelReasonFields';
 import Button from './ui/Button';
-import MotionPressable from './ui/MotionPressable';
 
 type Texts = {
     title: string;
@@ -44,41 +42,7 @@ export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel'
                     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                         <Text style={styles.title} accessibilityRole="header">{title}</Text>
                         <Text style={styles.hint}>{message}</Text>
-                        <View accessibilityRole="radiogroup">
-                            {CANCEL_REASON_CODES.map((value) => (
-                                <MotionPressable
-                                    key={value}
-                                    onPress={() => setCode(value)}
-                                    style={styles.option}
-                                    accessibilityRole="radio"
-                                    accessibilityState={{ checked: code === value }}
-                                    testID={`cancel-reason-${value}`}
-                                >
-                                    <Ionicons
-                                        name={code === value ? 'radio-button-on' : 'radio-button-off'}
-                                        size={22}
-                                        color={code === value ? colors.text.primary : colors.text.tertiary}
-                                    />
-                                    <Text style={styles.optionText}>{t(request && value === 'master_unavailable' ? 'cancelRequest.askReason' : `cancelReason.${value}`)}</Text>
-                                </MotionPressable>
-                            ))}
-                        </View>
-                        {code === 'other' ? (
-                            <>
-                                <TextInput
-                                    style={styles.text}
-                                    value={text}
-                                    onChangeText={setText}
-                                    placeholder={t('cancelReason.otherLabel')}
-                                    placeholderTextColor={colors.text.tertiary}
-                                    accessibilityLabel={t('cancelReason.otherLabel')}
-                                    multiline
-                                    maxLength={CANCEL_REASON_TEXT_MAX}
-                                    testID="cancel-reason-text"
-                                />
-                                <Text style={styles.hint}>{t(request ? 'cancelRequest.askOtherHint' : 'cancelReason.otherHint')}</Text>
-                            </>
-                        ) : null}
+                        <CancelReasonFields code={code} text={text} onCode={setCode} onText={setText} request={request} />
                     </ScrollView>
                     {/* One under the other: the two labels do not fit side by side on a narrow phone. */}
                     <View style={styles.actions}>
@@ -151,18 +115,5 @@ const styles = StyleSheet.create({
     content: { paddingHorizontal: layout.gutter, gap: space.sm },
     title: { ...typeScale.headline, color: colors.text.primary },
     hint: { ...typeScale.caption, color: colors.text.secondary },
-    option: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_TARGET },
-    optionText: { ...typeScale.body, color: colors.text.primary, flex: 1 },
-    text: {
-        minHeight: 88,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        borderRadius: radii.card,
-        backgroundColor: colors.fill.input,
-        padding: space.md,
-        ...typeScale.body,
-        color: colors.text.primary,
-        textAlignVertical: 'top',
-    },
     actions: { gap: space.sm, marginTop: space.md, paddingHorizontal: layout.gutter },
 });

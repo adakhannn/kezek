@@ -70,7 +70,7 @@
 | [Синхронизация типов и схем](../apps/web/src/lib/validation/README_TYPES.md) | `apps/web/src/lib/validation/README_TYPES.md` |
 | [Application anti-abuse policy](APPLICATION_ANTI_ABUSE_POLICY.md) | `docs/APPLICATION_ANTI_ABUSE_POLICY.md` |
 | [Для кого: услуги и салоны для женщин и для мужчин](AUDIENCE_SPLIT.md) | `docs/AUDIENCE_SPLIT.md` |
-| [Отмена записи салоном: причина и история](BOOKING_CANCELLATION.md) | `docs/BOOKING_CANCELLATION.md` |
+| [Отмена и перенос записи салоном: причина и история](BOOKING_CANCELLATION.md) | `docs/BOOKING_CANCELLATION.md` |
 | [Реестр багов](BUGS.md) | `docs/BUGS.md` |
 | [Разделы кабинета: владелец скрывает ненужное](BUSINESS_SECTIONS.md) | `docs/BUSINESS_SECTIONS.md` |
 | [Модель работы с датами](DATE_HANDLING_MODEL.md) | `docs/DATE_HANDLING_MODEL.md` |

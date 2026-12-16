@@ -11,4 +11,5 @@ export * from './StatusPanel';
 export * from './FilterPanel';
 export * from './ConfirmDialog';
 export * from './CancelReasonDialog';
+export * from './MoveBookingDialog';
 

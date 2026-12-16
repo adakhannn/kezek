@@ -250,3 +250,32 @@ export async function shiftSummaryAmount(page: Page, label: string): Promise<num
     const text = (await value.textContent()) ?? '';
     return Number(text.replace(/[^\d,.-]/g, '').replace(',', '.'));
 }
+
+/** The owner books a client for tomorrow with «E2E Мастер»: a new guest, or (null) the account of the seed. Returns the start of the booking id. */
+export async function bookForMaster(page: Page, clientName: string | null): Promise<string> {
+    await openBookingsTab(page, 'Сегодня (QuickDesk)');
+    await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
+    await page.getByRole('button', { name: 'Завтра', exact: true }).click();
+    await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));
+    await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
+    const service = page.getByLabel('Услуга', { exact: true });
+    await expect(service.locator('option', { hasText: 'Стрижка' })).toHaveCount(1);
+    await service.selectOption({ label: 'Стрижка · 30 мин' });
+    const time = page.getByLabel('Время', { exact: true });
+    await expect(time).toBeEnabled({ timeout: 15_000 });
+    await time.selectOption({ index: 1 });
+    if (clientName === null) {
+        await page.getByRole('button', { name: /Существующий/ }).click();
+        await page.getByPlaceholder(/Поиск: \+996/).fill(readRequiredEnv('E2E_TEST_CLIENT_SEARCH'));
+        await page.getByRole('button', { name: /E2E Клиент/ }).click();
+        await expect(page.getByText('Клиент найден')).toBeVisible();
+    } else {
+        await page.getByRole('button', { name: /Новый клиент/ }).click();
+        await page.getByPlaceholder('Имя').fill(clientName);
+        await page.getByLabel('Телефон').fill('+996555222333');
+    }
+    await page.getByRole('button', { name: 'Создать запись' }).click();
+    const created = page.getByText(/Создана запись #[0-9a-f]{8}/);
+    await expect(created).toBeVisible();
+    return /#([0-9a-f]{8})/.exec((await created.textContent()) ?? '')?.[1] ?? '';
+}

@@ -315,6 +315,10 @@ export type BookingHistoryEventDto = {
     new_start_at: string | null;
     old_staff_name: string | null;
     new_staff_name: string | null;
+    /** A move by the business: the salon told the client itself. Absent from older servers, null for everything else. */
+    client_told?: boolean | null;
+    /** The client cancelled right after the business moved the booking. */
+    after_move?: boolean;
 };
 
 /** The open «Не смогу принять» of a booking (docs/BOOKING_CANCELLATION.md); the team only. */
@@ -330,7 +334,40 @@ export type BookingHistoryRequestDto = {
 };
 
 /** What the reader may do with the booking now; the server checks again. */
-export type BookingHistoryActionsDto = { can_cancel: boolean; can_request: boolean; can_withdraw: boolean; can_decide: boolean };
+export type BookingHistoryActionsDto = {
+    can_cancel: boolean; can_request: boolean; can_withdraw: boolean; can_decide: boolean;
+    /** The team may move it to another time or master; absent from a server of before the moves. */
+    can_move?: boolean;
+};
+
+/**
+ * A booking the business moved, as its client sees it (docs/BOOKING_CANCELLATION.md): where it was and where it is now.
+ * Null once the booking changed again, was cancelled or took place.
+ */
+export type BookingMoveDto = {
+    old_start_at: string;
+    old_end_at: string;
+    start_at: string;
+    end_at: string;
+    staff_changed: boolean;
+    old_staff_name: string | null;
+    new_staff_name: string | null;
+    reason_code: BookingCancelReasonCode | null;
+    reason_text: string | null;
+};
+
+/** One day for moving a booking (GET /api/bookings/{id}/move): the masters who can take it and their free starts. */
+export type BookingMoveOptionsDto = {
+    day: string;
+    tz: string;
+    start_at: string;
+    end_at: string;
+    /** The booking's own master first, also without free time; another master only with some. */
+    staff: { id: string; name: string; current: boolean; starts: string[] }[];
+    /** Whether a message reaches the client; if not, the salon tells them itself before the move. */
+    client_reachable: boolean;
+    client_phone: string | null;
+};
 
 export type BookingHistoryDto = {
     created_at: string;
@@ -413,5 +450,7 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     client_name?: string | null;
     /** Only for a cancelled booking; null when cancelled before the history existed. Absent from older servers. */
     cancellation?: BookingCancellationDto | null;
+    /** Set while the booking is where the business moved it; the client only. Absent from older servers. */
+    move?: BookingMoveDto | null;
 };
 

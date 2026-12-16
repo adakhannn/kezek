@@ -1,6 +1,7 @@
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import type {
     BookingCancellationDto,
+    BookingMoveDto,
     BookingDetailsViewerRole,
     ClientBookingDetailsDto,
     ClientBookingListItemDto,
@@ -491,6 +492,7 @@ export async function getMobileBookingDetails({
     now = new Date(),
     resolveRebook,
     readCancellation,
+    readMove,
 }: {
     client: MobileBookingsClient;
     userId: string;
@@ -502,6 +504,8 @@ export async function getMobileBookingDetails({
     resolveRebook?: MobileRebookResolver;
     /** Adds `cancellation` to a cancelled booking; null when it is not known. */
     readCancellation?: (bookingId: string) => Promise<BookingCancellationDto | null>;
+    /** Adds `move` to the client's own confirmed booking: the business moved it here. */
+    readMove?: (bookingId: string) => Promise<BookingMoveDto | null>;
 }): Promise<{ ok: true; data: ClientBookingDetailsDto } | ServiceFailure> {
     const { data, error } = await client
         .from('bookings')
@@ -576,6 +580,7 @@ export async function getMobileBookingDetails({
         resolveRebook && isClient ? resolveRebookForRows([row], resolveRebook) : Promise.resolve(null),
     ]);
     const cancellation = readCancellation && row.status === 'cancelled' ? { cancellation: await readCancellation(String(row.id)) } : {};
+    const move = readMove && isClient && row.status === 'confirmed' ? { move: await readMove(String(row.id)) } : {};
     const rebook = resolveRebook ? { rebook: toRebookDto(rebookPresets?.get(String(row.id))) } : {};
 
     return {
@@ -638,6 +643,7 @@ export async function getMobileBookingDetails({
                 : { can_review: false, client_name: row.client_name ?? null }),
             ...rebook,
             ...cancellation,
+            ...move,
         },
     };
 }

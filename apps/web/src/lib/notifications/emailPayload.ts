@@ -1,5 +1,4 @@
-import { cancellationParts } from './cancellationText';
-import { buildEmailHtml, buildEmailText } from './messageBuilders';
+import { buildEmailHtml, buildEmailText, extraParts } from './messageBuilders';
 import { notificationServiceName, notificationText, notificationTitle } from './notificationText';
 import type { BookingDetails, BookingEventType, BookingMessageType, EmailRecipient } from './types';
 import { buildHtmlPersonal } from './utils';
@@ -19,7 +18,7 @@ export function buildBookingEmailPayload(
 ): Record<string, unknown> {
     const locale = recipient.locale ?? 'ru';
     const audience = recipient.role === 'client' ? 'client' : 'team';
-    const title = cancellationParts(type === 'cancel' ? details.cancellation : null, details.origin, locale, audience).title ?? notificationTitle(type, locale);
+    const title = extraParts(details, type, locale, audience).title ?? notificationTitle(type, locale);
     const payload: Record<string, unknown> = {
         from: config.from, to: [recipient.email],
         subject: `Kezek: ${title}`,

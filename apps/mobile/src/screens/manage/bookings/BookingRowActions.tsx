@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { canCancel, canConfirm, canMarkAttendance, type CancelReason } from '@core-domain/booking';
 
 import { useCancelReason } from '../../../components/CancelReasonSheet';
+import MoveBookingSheet from '../../../components/MoveBookingSheet';
 import Button from '../../../components/ui/Button';
 import { colors } from '../../../constants/colors';
 import { space } from '../../../constants/theme';
@@ -46,6 +48,7 @@ export default function BookingRowActions({
     bookingId,
     status,
     startAt,
+    timezone,
     now,
     pending,
     onAction,
@@ -53,6 +56,7 @@ export default function BookingRowActions({
     bookingId: string;
     status: BookingStatus;
     startAt: string;
+    timezone: string;
     now: Date;
     pending: boolean;
     onAction: (bookingId: string, action: ManagerBookingAction, reason?: CancelReason) => void;
@@ -60,6 +64,7 @@ export default function BookingRowActions({
     const { t } = useLanguage();
     const { confirm } = useConfirm();
     const { askReason, sheet } = useCancelReason();
+    const [moving, setMoving] = useState(false);
     const actions = bookingRowActions(status, startAt, now);
     if (actions.length === 0) return null;
 
@@ -98,7 +103,27 @@ export default function BookingRowActions({
         </View>
     );
     // One row of equal buttons (two rows on a narrow phone); the destructive cancel comes last.
-    return <View style={styles.bar}>{actions.map(button)}{sheet}</View>;
+    return (
+        <View style={styles.bar}>
+            {status === 'confirmed' && new Date(startAt) > now ? (
+                <View style={styles.cell}>
+                    <Button
+                        title={t('bookingMove.submit')}
+                        onPress={() => setMoving(true)}
+                        size="sm"
+                        variant="outline"
+                        fullWidth
+                        disabled={pending}
+                        accessibilityLabel={`${t('bookingMove.open')} #${bookingId.slice(0, 8)}`}
+                        testID="booking-row-move"
+                    />
+                </View>
+            ) : null}
+            {actions.map(button)}
+            {sheet}
+            {moving ? <MoveBookingSheet bookingId={bookingId} startAt={startAt} timezone={timezone} onClose={() => setMoving(false)} /> : null}
+        </View>
+    );
 }
 
 const styles = StyleSheet.create({

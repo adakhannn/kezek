@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
 
 import BookingHistorySection from '../../components/BookingHistorySection';
+import BookingMovedCard from '../../components/BookingMovedCard';
 import BookingTeamActions from '../../components/BookingTeamActions';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
@@ -42,6 +43,8 @@ type Props = {
     /** «Записаться снова» of a completed visit instead of «Повторить запись» (docs/REBOOK.md). */
     repeatLabel?: string;
     onCancel: () => void;
+    /** The client refuses a move by the salon: one tap, no question. */
+    onRefuseMove?: () => void;
     onReschedule: () => void;
     onCall: () => void;
     onWhatsApp: () => void;
@@ -82,6 +85,7 @@ export function BookingDetailsSections({
     onRepeat,
     repeatLabel,
     onCancel,
+    onRefuseMove,
     onReschedule,
     onCall,
     onWhatsApp,
@@ -195,6 +199,8 @@ export function BookingDetailsSections({
                     ) : null}
                 </View>
             ) : null}
+
+            {!isStaffView && booking.move ? <BookingMovedCard move={booking.move} timezone={tz} refusing={isCancelling} onRefuse={canCancel ? onRefuseMove : undefined} /> : null}
 
             {trackEnd ? (
                 <View
@@ -353,7 +359,7 @@ export function BookingDetailsSections({
                     />
                 </ListGroup>
             ) : null}
-            {isStaffView && !isOffline ? <BookingTeamActions bookingId={booking.id} /> : null}
+            {isStaffView && !isOffline ? <BookingTeamActions bookingId={booking.id} startAt={booking.start_at} timezone={tz} /> : null}
             {isStaffView && !isOffline ? <BookingHistorySection bookingId={booking.id} timezone={tz} /> : null}
             {isStaffView && onManage ? (
                 <ListGroup inset>

@@ -1203,6 +1203,7 @@ export type Database = {
                     "actor_role": string;
                     "biz_id": string;
                     "booking_id": string;
+                    "client_told": boolean | null;
                     "created_at": string;
                     "id": string;
                     "kind": string;
@@ -1223,6 +1224,7 @@ export type Database = {
                     "actor_role": string;
                     "biz_id": string;
                     "booking_id": string;
+                    "client_told"?: boolean | null;
                     "created_at"?: string;
                     "id"?: string;
                     "kind": string;
@@ -1242,6 +1244,7 @@ export type Database = {
                     "actor_role"?: string;
                     "biz_id"?: string;
                     "booking_id"?: string;
+                    "client_told"?: boolean | null;
                     "created_at"?: string;
                     "id"?: string;
                     "kind"?: string;
@@ -9140,6 +9143,20 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: number;
             };
+            "booking_move_notice": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
+            "booking_move_options": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                    "p_day": string;
+                };
+                Returns: Json;
+            };
             "booking_notification_backlog_health": {
                 Args: Record<PropertyKey, never>;
                 Returns: Json;
@@ -10734,6 +10751,22 @@ export type Database = {
                     "roles": (string)[];
                     "user_id": string;
                 }[];
+            };
+            "move_booking_by_business": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_booking_id": string;
+                    "p_cancel_request_id"?: string;
+                    "p_client_reachable"?: boolean;
+                    "p_client_told"?: boolean;
+                    "p_new_staff": string;
+                    "p_new_start": string;
+                    "p_reason_code": string;
+                    "p_reason_text"?: string;
+                    "p_request_id": string;
+                };
+                Returns: Json;
             };
             "my_role_keys": {
                 Args: Record<PropertyKey, never>;

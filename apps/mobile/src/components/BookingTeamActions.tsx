@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -9,19 +10,23 @@ import { getErrorMessage } from '../lib/errors';
 import { bookingHistoryKey, fetchBookingHistory } from './BookingHistorySection';
 import { cancelRequestReason, cancelTeamBooking, refreshAfterCancelRequest, sendCancelRequestStep } from './bookingCancelRequests';
 import { useCancelReason } from './CancelReasonSheet';
+import MoveBookingSheet from './MoveBookingSheet';
 import Button from './ui/Button';
 import Card from './ui/Card';
 
 /**
  * What the team may do about a visit that will not happen (docs/BOOKING_CANCELLATION.md), as on the website: a master
- * says «Не смогу принять» or takes it back, a manager decides, whoever may cancel cancels with a reason. The server says
+ * says «Не смогу принять» or takes it back, a manager decides or moves it, whoever may cancel cancels with a reason. The server says
  * what the reader may do now, with the booking's history; an older server says nothing and nothing is drawn.
  * `ownCancel` false: the screen has its own cancel button.
  */
-export default function BookingTeamActions({ bookingId, ownCancel = true }: { bookingId: string; ownCancel?: boolean }) {
+export default function BookingTeamActions({ bookingId, startAt, timezone, ownCancel = true }: {
+    bookingId: string; startAt: string; timezone?: string | null; ownCancel?: boolean;
+}) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const { askReason, sheet } = useCancelReason();
+    const [moving, setMoving] = useState(false);
     const queryClient = useQueryClient();
     const { data } = useQuery({ queryKey: bookingHistoryKey(bookingId), queryFn: () => fetchBookingHistory(bookingId), retry: 1 });
     const step = useMutation({
@@ -36,7 +41,8 @@ export default function BookingTeamActions({ bookingId, ownCancel = true }: { bo
     if (!actions) return null;
     const busy = step.isPending;
     const canCancel = ownCancel && actions.can_cancel && !actions.can_decide;
-    if (!actions.can_request && !canCancel && !(request && (actions.can_decide || actions.can_withdraw))) return null;
+    const canMove = actions.can_move === true;
+    if (!moving && !actions.can_request && !canCancel && !canMove && !(request && (actions.can_decide || actions.can_withdraw))) return null;
 
     const ask = async () => {
         const reason = await askReason({
@@ -69,6 +75,9 @@ export default function BookingTeamActions({ bookingId, ownCancel = true }: { bo
                     <Text style={styles.hint}>{t(actions.can_decide ? 'cancelRequest.decideHint' : 'cancelRequest.sentHint')}</Text>
                     {actions.can_decide ? (
                         <>
+                            {canMove ? (
+                                <Button title={t('bookingMove.decide')} size="lg" fullWidth disabled={busy} onPress={() => setMoving(true)} testID="booking-request-move" />
+                            ) : null}
                             <Button
                                 title={t('cancelRequest.decline')}
                                 variant="outline"
@@ -104,10 +113,23 @@ export default function BookingTeamActions({ bookingId, ownCancel = true }: { bo
             {actions.can_request ? (
                 <Button title={t('cancelRequest.ask')} variant="outline" size="lg" fullWidth disabled={busy} onPress={() => void ask()} testID="booking-request-open" />
             ) : null}
+            {canMove && !actions.can_decide ? (
+                <Button title={t('bookingMove.open')} variant="outline" size="lg" fullWidth disabled={busy} onPress={() => setMoving(true)} testID="booking-team-move" />
+            ) : null}
             {canCancel ? (
                 <Button title={t('cancelReason.submit')} variant="danger" size="lg" fullWidth disabled={busy} onPress={() => void cancel()} testID="booking-team-cancel" />
             ) : null}
             {sheet}
+            {moving ? (
+                <MoveBookingSheet
+                    bookingId={bookingId}
+                    startAt={startAt}
+                    timezone={timezone}
+                    // As with a cancellation, the master's own words are never carried into what the client reads.
+                    request={actions.can_decide && request ? { id: request.id, reasonCode: request.reason_code === 'other' ? null : request.reason_code } : null}
+                    onClose={() => setMoving(false)}
+                />
+            ) : null}
         </View>
     );
 }

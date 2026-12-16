@@ -1,7 +1,9 @@
 'use client';
 
 import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus } from '@core-domain/booking';
-import type { BookingCancellationDto, BookingHistoryDto } from '@shared-client/types';
+import { moveReason } from '@shared-client/bookingHistory';
+import type { BookingCancellationDto, BookingHistoryDto, BookingMoveDto } from '@shared-client/types';
+import { formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -76,6 +78,8 @@ type BookingLayoutProps = {
     cancellation?: BookingCancellationDto | null;
     /** The team's view: who changed the booking, when and why. */
     history?: BookingHistoryDto | null;
+    /** The business moved the booking: where it was and why; for its client and the guest with the link. */
+    move?: BookingMoveDto | null;
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
@@ -145,6 +149,7 @@ export default function BookingLayoutClient({
     clientCard = null,
     cancellation = null,
     history = null,
+    move = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -265,6 +270,8 @@ export default function BookingLayoutClient({
     const salonCancelled = status === 'cancelled' && viewer !== 'staff' && cancellation?.by === 'business' ? cancellation : null;
     const cancelReason = salonCancelled?.reason_code === 'other' ? salonCancelled.reason_text
         : salonCancelled?.reason_code && salonCancelled.reason_code !== 'client_asked' ? t(`booking.cancelReason.${salonCancelled.reason_code}`) : null;
+    const movedTime = !!move && move.old_start_at !== move.start_at;
+    const movedWhy = move ? moveReason(move) : null;
     const track = [
         { key: 'pending', label: t('booking.visit.track.pending', 'В ожидании'), done: true },
         { key: 'confirmed', label: t('booking.visit.track.confirmed', 'Подтверждено'), done: status === 'confirmed' || status === 'paid' },
@@ -348,6 +355,33 @@ export default function BookingLayoutClient({
                             </a>
                         ) : null}
                     </nav>
+                ) : null}
+
+                {move && viewer !== 'staff' ? (
+                    <section className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 text-[15px] text-[var(--text-primary)]" data-testid="booking-moved">
+                        <h2 className="kz-type-title">
+                            {move.reason_code === 'client_asked' ? t('booking.moved.asked', 'Запись изменена по вашей просьбе')
+                                : movedTime ? t('booking.moved.time', 'Салон перенёс запись') : t('booking.moved.master', 'Вас примет другой мастер')}
+                        </h2>
+                        {movedTime ? <p data-testid="booking-moved-time">{formatVisitWhen(move.old_start_at, null, locale, tz)} → <span className="font-medium">{formatVisitWhen(move.start_at, null, locale, tz)}</span></p> : null}
+                        {move.staff_changed && move.new_staff_name ? <p>{[move.old_staff_name, move.new_staff_name].filter(Boolean).join(' → ')}</p> : null}
+                        {movedWhy ? (
+                            <p className="break-words text-[var(--text-secondary)]">
+                                {t('booking.cancelled.reason', 'Причина: {reason}').replace('{reason}', () => movedWhy.kind === 'text' ? movedWhy.text : t(`booking.cancelReason.${movedWhy.code}`))}
+                            </p>
+                        ) : null}
+                        <p className="text-sm text-[var(--text-secondary)]">
+                            {viewer === 'guest' ? t('booking.moved.guestHint', 'Не подходит? Позвоните или напишите салону: он отменит запись или подберёт другое время.')
+                                : move.reason_code === 'client_asked' ? t('booking.moved.askedHint', 'Если вы не просили, напишите салону или отмените запись.')
+                                    : t('booking.moved.hint', 'Если всё подходит, ничего делать не нужно.')}
+                        </p>
+                        {canCancel ? (
+                            <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} disabled={cancelling} onClick={() => void cancelBooking()} data-testid="booking-moved-refuse">
+                                {t('booking.moved.refuse', 'Не подходит, отменить запись')}
+                            </button>
+                        ) : null}
+                        {cancelError ? <p role="alert" className="text-sm text-[var(--status-danger)]">{cancelError}</p> : null}
+                    </section>
                 ) : null}
 
                 {trackEnd ? (
@@ -452,7 +486,7 @@ export default function BookingLayoutClient({
                     <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />
                 ) : null}
 
-                {viewer === 'staff' && history ? <BookingTeamActions bookingId={bookingId} history={history} /> : null}
+                {viewer === 'staff' && history ? <BookingTeamActions bookingId={bookingId} history={history} startAt={startAt.toISOString()} timeZone={tz} /> : null}
 
                 {viewer === 'staff' && history ? <BookingHistoryBlock history={history} timeZone={tz} /> : null}
 
@@ -508,7 +542,7 @@ export default function BookingLayoutClient({
                                 {t('booking.visit.cancel', 'Отменить запись')}
                             </button>
                         ) : null}
-                        {cancelError ? <p role="alert" className="text-center text-sm text-[var(--status-danger)]">{cancelError}</p> : null}
+                        {cancelError && !move ? <p role="alert" className="text-center text-sm text-[var(--status-danger)]">{cancelError}</p> : null}
                     </div>
                 ) : null}
 

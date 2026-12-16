@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse, reportDatabaseError } from '@/lib/apiErrorHandler';
-import { publicCancellation, readBookingCancellation } from '@/lib/bookingHistoryService';
+import { publicCancellation, publicMove, readBookingCancellation, readBookingMove } from '@/lib/bookingHistoryService';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { resolveMobileBookingAuth } from '@/lib/mobileBookingAuthService';
@@ -86,6 +86,14 @@ export async function runGetMobileBookingDetailsHttp(
                 return publicCancellation(await readBookingCancellation(createSupabaseAdminClient(), id));
             } catch (error) {
                 reportDatabaseError('MobileBookingCancellation', error);
+                return null;
+            }
+        },
+        readMove: async (id) => {
+            try {
+                return publicMove(await readBookingMove(createSupabaseAdminClient(), id));
+            } catch (error) {
+                reportDatabaseError('MobileBookingMove', error);
                 return null;
             }
         },

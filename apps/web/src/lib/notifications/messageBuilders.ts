@@ -1,6 +1,7 @@
 // apps/web/src/lib/notifications/messageBuilders.ts
 
 import { cancellationParts, cancelRequestParts, type CancelRequestNotice, type CancellationParts, type MessageAudience } from './cancellationText';
+import { moveParts, type MoveAudience } from './moveText';
 import {
     formatNotificationDateTime,
     formatNotificationTime,
@@ -12,7 +13,7 @@ import {
 } from './notificationText';
 import type { BookingRow, ServiceRow, StaffRow, BizRow, BranchRow, BookingMessageType } from './types';
 
-import type { BookingCancellation } from '@/lib/bookingHistoryService';
+import type { BookingCancellation, BookingMove } from '@/lib/bookingHistoryService';
 import { escapeHtml } from '@/lib/htmlEscape';
 
 export interface BookingDetails {
@@ -30,17 +31,23 @@ export interface BookingDetails {
     cancellation?: BookingCancellation | null;
     /** The master's «Не смогу принять» (types cancel_request, cancel_request_declined only). */
     cancelRequest?: CancelRequestNotice | null;
+    /** The business moved the booking (type confirm of the moved booking only); `moveFor`: who of the team reads it. */
+    move?: BookingMove | null;
+    moveFor?: Exclude<MoveAudience, 'client'>;
 }
 
-const cancelParts = (details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience): CancellationParts =>
+/** What this event adds to the plain booking message: a cancellation, a master's request or a move by the business. */
+export const extraParts = (details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience): CancellationParts =>
     notifyType === 'cancel_request' || notifyType === 'cancel_request_declined'
         ? cancelRequestParts(details.cancelRequest, notifyType, locale)
-        : cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
+        : notifyType === 'confirm' && details.move
+            ? moveParts(details.move, details.timezone, locale, audience === 'client' ? 'client' : details.moveFor ?? 'manager')
+            : cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
 
 /** The values every message shows, in the recipient's language (FE-10). */
 function commonParts(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, origin, timezone } = details;
-    const cancel = cancelParts(details, notifyType, locale, audience);
+    const cancel = extraParts(details, notifyType, locale, audience);
     return {
         title: cancel.title ?? notificationTitle(notifyType, locale),
         cancel,

@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('the booking', () => {
     test('a master asks with a reason in their own words', async () => {
         answerHistory(history({ can_request: true }));
-        show(<BookingTeamActions bookingId="b-1" />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" />);
         fireEvent.press(await screen.findByTestId('booking-request-open'));
         expect(screen.getByText(/клиент ничего не узнает/)).toBeTruthy();
         expect(screen.getByText('Не смогу в это время')).toBeTruthy();
@@ -54,7 +54,7 @@ describe('the booking', () => {
 
     test('a sent request can be taken back', async () => {
         answerHistory(history({ can_withdraw: true }, { ...request, mine: true }));
-        show(<BookingTeamActions bookingId="b-1" />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" />);
         fireEvent.press(await screen.findByTestId('booking-request-withdraw'));
         await waitFor(() => expect(posted()).toEqual([['/api/bookings/b-1/cancel-request', { action: 'withdraw' }]]));
     });
@@ -65,7 +65,7 @@ describe('the booking', () => {
             if (String(url).endsWith('/history')) return { ok: true, data: history({ can_decide: true, can_cancel: true }, request) } as never;
             throw refusal;
         });
-        show(<BookingTeamActions bookingId="b-1" ownCancel={false} />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownCancel={false} />);
         expect(await screen.findByText('Айгуль не сможет принять')).toBeTruthy();
         expect(screen.getByText('Причина: Не смогу в это время')).toBeTruthy();
         fireEvent.press(screen.getByTestId('booking-request-decline'));
@@ -75,7 +75,7 @@ describe('the booking', () => {
 
     test('a manager cancels: the ready-made reason is already picked, typed words are not carried over', async () => {
         answerHistory(history({ can_decide: true, can_cancel: true }, request));
-        const first = show(<BookingTeamActions bookingId="b-1" />);
+        const first = show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" />);
         fireEvent.press(await screen.findByTestId('booking-request-accept'));
         expect(screen.queryByTestId('booking-team-cancel')).toBeNull();
         fireEvent.press(screen.getByTestId('cancel-reason-submit'));
@@ -83,7 +83,7 @@ describe('the booking', () => {
         first.unmount();
 
         answerHistory(history({ can_decide: true }, { ...request, reason_code: 'other', reason_text: 'Семейные дела' }));
-        show(<BookingTeamActions bookingId="b-2" />);
+        show(<BookingTeamActions bookingId="b-2" startAt="2034-01-02T05:00:00Z" />);
         expect(await screen.findByText('Причина: Семейные дела')).toBeTruthy();
         fireEvent.press(screen.getByTestId('booking-request-accept'));
         expect(screen.getByTestId('cancel-reason-other').props.accessibilityState.checked).toBe(false);
@@ -91,21 +91,21 @@ describe('the booking', () => {
 
     test('a master cancels when the owner allows it, except where the screen has its own button', async () => {
         answerHistory(history({ can_cancel: true }));
-        const first = show(<BookingTeamActions bookingId="b-1" />);
+        const first = show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" />);
         fireEvent.press(await screen.findByTestId('booking-team-cancel'));
         fireEvent.press(screen.getByTestId('cancel-reason-mistake'));
         fireEvent.press(screen.getByTestId('cancel-reason-submit'));
         await waitFor(() => expect(posted()).toEqual([['/api/bookings/b-1/cancel', { reason_code: 'mistake' }]]));
         first.unmount();
         api.mockClear();
-        show(<BookingTeamActions bookingId="b-1" ownCancel={false} />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownCancel={false} />);
         await waitFor(() => expect(api).toHaveBeenCalled());
         expect(screen.queryByTestId('booking-team-actions')).toBeNull();
     });
 
     test('an older server says nothing about actions: no block', async () => {
         answerHistory({ created_at: '2034-01-01T05:00:00Z', events: [] });
-        show(<BookingTeamActions bookingId="b-1" />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" />);
         await waitFor(() => expect(api).toHaveBeenCalled());
         expect(screen.queryByTestId('booking-team-actions')).toBeNull();
     });

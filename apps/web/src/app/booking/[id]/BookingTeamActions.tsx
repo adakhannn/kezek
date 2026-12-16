@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { CancelReasonDialog } from '@/components/dashboard/CancelReasonDialog';
+import { MoveBookingDialog } from '@/components/dashboard/MoveBookingDialog';
 import { buttonStyles } from '@/components/ui/Button';
 
 type Asking = 'request' | 'accept' | 'cancel';
@@ -17,13 +18,14 @@ const CARD = 'space-y-3 rounded-[var(--radius-card)] border border-[var(--border
 
 /**
  * What the team may do about a visit that will not happen (docs/BOOKING_CANCELLATION.md): a master says «Не смогу
- * принять» or takes it back, a manager decides, whoever may cancel cancels with a reason. The server sends what the
+ * принять» or takes it back, a manager decides or moves it, whoever may cancel cancels with a reason. The server sends what the
  * reader may do now (`actions`), so a server of before the requests shows nothing here.
  */
-export function BookingTeamActions({ bookingId, history }: { bookingId: string; history: BookingHistoryDto }) {
+export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { bookingId: string; history: BookingHistoryDto; startAt: string; timeZone: string }) {
     const { t } = useLanguage();
     const router = useRouter();
     const [asking, setAsking] = useState<Asking | null>(null);
+    const [moving, setMoving] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { request, actions } = history;
@@ -79,6 +81,11 @@ export function BookingTeamActions({ bookingId, history }: { bookingId: string; 
                         {t('booking.cancelRequest.decideHint', 'Клиент пока ничего не знает. Если оставите запись, мастер получит сообщение.')}
                     </p>
                     <div className="flex flex-col gap-2">
+                        {actions.can_move ? (
+                            <button type="button" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} disabled={busy} onClick={() => setMoving(true)} data-testid="booking-request-move">
+                                {t('booking.move.decide', 'Передать другому или перенести')}
+                            </button>
+                        ) : null}
                         <button
                             type="button"
                             className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })}
@@ -122,6 +129,11 @@ export function BookingTeamActions({ bookingId, history }: { bookingId: string; 
                     {t('booking.cancelRequest.ask', 'Не смогу принять')}
                 </button>
             ) : null}
+            {actions?.can_move && !actions.can_decide ? (
+                <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} disabled={busy} onClick={() => setMoving(true)} data-testid="booking-team-move">
+                    {t('booking.move.open', 'Перенести или сменить мастера')}
+                </button>
+            ) : null}
             {actions?.can_cancel && !actions.can_decide ? (
                 <button type="button" className={DANGER} disabled={busy} onClick={() => setAsking('cancel')} data-testid="booking-team-cancel">
                     {t('booking.visit.cancel', 'Отменить запись')}
@@ -136,6 +148,14 @@ export function BookingTeamActions({ bookingId, history }: { bookingId: string; 
                 // The master's own words are for the managers, not for the client: only a ready-made reason is carried over.
                 initialCode={asking === 'accept' && request && request.reason_code !== 'other' ? request.reason_code : null}
             />
+            {moving ? (
+                <MoveBookingDialog
+                    booking={{ id: bookingId, startAt, timeZone }}
+                    request={actions?.can_decide && request ? { id: request.id, reasonCode: request.reason_code !== 'other' ? request.reason_code : null } : null}
+                    onClose={() => setMoving(false)}
+                    onMoved={() => { setMoving(false); setError(null); router.refresh(); }}
+                />
+            ) : null}
         </section>
     );
 }

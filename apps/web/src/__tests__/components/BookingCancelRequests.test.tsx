@@ -35,7 +35,7 @@ beforeEach(() => {
 
 describe('the booking page of the team', () => {
     test('a master asks with a reason in their own words; the client is not promised anything', async () => {
-        render(<BookingTeamActions bookingId="b-1" history={history({ can_request: true })} />);
+        render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_request: true })} />);
         expect(screen.queryByText('Отменить запись')).toBeNull();
         fireEvent.click(screen.getByText('Не смогу принять'));
         expect(screen.getByText(/клиент ничего не узнает/)).toBeTruthy();
@@ -48,7 +48,7 @@ describe('the booking page of the team', () => {
     });
 
     test('a sent request is shown with its way back', async () => {
-        render(<BookingTeamActions bookingId="b-1" history={history({ can_withdraw: true }, { ...request, mine: true })} />);
+        render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_withdraw: true }, { ...request, mine: true })} />);
         expect(screen.getByText('Вы сообщили, что не сможете принять')).toBeTruthy();
         expect(screen.queryByText('Не смогу принять')).toBeNull();
         fireEvent.click(screen.getByText('Я смогу принять'));
@@ -57,7 +57,7 @@ describe('the booking page of the team', () => {
     });
 
     test('a manager keeps the booking, or cancels it with a reason that is already picked', async () => {
-        const { unmount } = render(<BookingTeamActions bookingId="b-1" history={history({ can_decide: true, can_cancel: true }, request)} />);
+        const { unmount } = render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_decide: true, can_cancel: true }, request)} />);
         expect(screen.getByText('Айгуль не сможет принять')).toBeTruthy();
         expect(screen.getByText('Причина: Не смогу в это время')).toBeTruthy();
         // One way to cancel while a request is open.
@@ -68,7 +68,7 @@ describe('the booking page of the team', () => {
         unmount();
 
         fetchMock.mockClear();
-        render(<BookingTeamActions bookingId="b-1" history={history({ can_decide: true, can_cancel: true }, request)} />);
+        render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_decide: true, can_cancel: true }, request)} />);
         fireEvent.click(screen.getByTestId('booking-request-accept'));
         expect((screen.getByLabelText('Мастер не сможет принять') as HTMLInputElement).checked).toBe(true);
         fireEvent.click(screen.getAllByRole('button', { name: 'Отменить запись' }).at(-1)!);
@@ -77,14 +77,14 @@ describe('the booking page of the team', () => {
     });
 
     test("the master's own words are shown to the manager and never carried into what the client reads", () => {
-        render(<BookingTeamActions bookingId="b-1" history={history({ can_decide: true }, { ...request, reason_code: 'other', reason_text: 'Семейные дела' })} />);
+        render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_decide: true }, { ...request, reason_code: 'other', reason_text: 'Семейные дела' })} />);
         expect(screen.getByText('Причина: Семейные дела')).toBeTruthy();
         fireEvent.click(screen.getByTestId('booking-request-accept'));
         expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
     });
 
     test('whoever may cancel cancels through the usual route', async () => {
-        render(<BookingTeamActions bookingId="b-1" history={history({ can_cancel: true })} />);
+        render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_cancel: true })} />);
         fireEvent.click(screen.getByTestId('booking-team-cancel'));
         fireEvent.click(screen.getByLabelText('Записали по ошибке'));
         fireEvent.click(screen.getAllByRole('button', { name: 'Отменить запись' }).at(-1)!);
@@ -95,19 +95,19 @@ describe('the booking page of the team', () => {
 
     test('«уже решили» stays on the page after the buttons are gone', async () => {
         answer({ message: 'По этой записи уже решили, или она изменилась. Обновите страницу.' }, false);
-        const { rerender } = render(<BookingTeamActions bookingId="b-1" history={history({ can_withdraw: true }, request)} />);
+        const { rerender } = render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_withdraw: true }, request)} />);
         fireEvent.click(screen.getByText('Я смогу принять'));
         await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('уже решили'));
         expect(mockRefresh).toHaveBeenCalled();
-        rerender(<BookingTeamActions bookingId="b-1" history={history({})} />);
+        rerender(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({})} />);
         expect(screen.getByRole('alert')).toBeTruthy();
         expect(screen.queryByText('Я смогу принять')).toBeNull();
     });
 
     test('nothing to do, or a server of before the requests: no block', () => {
-        const { container, rerender } = render(<BookingTeamActions bookingId="b-1" history={history({})} />);
+        const { container, rerender } = render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({})} />);
         expect(container.innerHTML).toBe('');
-        rerender(<BookingTeamActions bookingId="b-1" history={{ created_at: '2034-01-01T05:00:00Z', events: [] }} />);
+        rerender(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={{ created_at: '2034-01-01T05:00:00Z', events: [] }} />);
         expect(container.innerHTML).toBe('');
     });
 });

@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 
 import BookingLayoutClient from '@/app/booking/[id]/BookingLayoutClient';
@@ -104,6 +104,46 @@ describe('a cancelled booking (docs/BOOKING_CANCELLATION.md)', () => {
         team.unmount();
         renderDetails({ status: 'cancelled', cancellation: byBusiness, history });
         expect(screen.queryByTestId('booking-history')).toBeNull();
+    });
+});
+
+describe('a booking the business moved (docs/BOOKING_CANCELLATION.md)', () => {
+    const move = {
+        old_start_at: '2026-11-26T09:00:00Z', old_end_at: '2026-11-26T10:00:00Z', start_at: '2026-11-27T04:00:00Z', end_at: '2026-11-27T05:00:00Z',
+        staff_changed: true, old_staff_name: 'Бермет', new_staff_name: 'Айгуль', reason_code: 'other', reason_text: 'Ремонт зала',
+    } as const;
+    afterEach(() => { delete (global as { fetch?: unknown }).fetch; });
+
+    test('the client sees was and is, why, and refuses in one tap', async () => {
+        const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+        global.fetch = fetchMock as never;
+        renderDetails({ move });
+        const card = screen.getByTestId('booking-moved');
+        expect(card.textContent).toContain('Салон перенёс запись');
+        expect(screen.getByTestId('booking-moved-time').textContent).toMatch(/15:00 → .*10:00/);
+        expect(card.textContent).toContain('Бермет → Айгуль');
+        expect(card.textContent).toContain('Причина: Ремонт зала');
+        fireEvent.click(screen.getByText('Не подходит, отменить запись'));
+        await act(async () => undefined);
+        expect(fetchMock.mock.calls).toEqual([['/api/bookings/b-1/cancel', { method: 'POST' }]]);
+        expect(refresh).toHaveBeenCalled();
+    });
+
+    test('another master only; asked by the client; the guest is told whom to call; the team reads its history instead', () => {
+        const master = renderDetails({ move: { ...move, old_start_at: move.start_at, old_end_at: move.end_at } });
+        expect(screen.getByTestId('booking-moved').textContent).toContain('Вас примет другой мастер');
+        expect(screen.queryByTestId('booking-moved-time')).toBeNull();
+        master.unmount();
+        const asked = renderDetails({ move: { ...move, reason_code: 'client_asked', reason_text: null } });
+        expect(screen.getByTestId('booking-moved').textContent).toContain('Запись изменена по вашей просьбе');
+        expect(screen.getByTestId('booking-moved').textContent).not.toContain('Причина');
+        asked.unmount();
+        const guest = renderDetails({ move, viewer: 'guest' });
+        expect(screen.getByTestId('booking-moved').textContent).toContain('Позвоните или напишите салону');
+        expect(screen.queryByTestId('booking-moved-refuse')).toBeNull();
+        guest.unmount();
+        renderDetails({ move, viewer: 'staff' });
+        expect(screen.queryByTestId('booking-moved')).toBeNull();
     });
 });
 

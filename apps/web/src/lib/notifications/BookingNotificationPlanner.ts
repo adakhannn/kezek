@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { ParticipantDataService } from './ParticipantDataService';
@@ -9,6 +7,7 @@ import { listManagerPushRecipients } from './managerPushRecipients';
 import { buildPushMessage, buildTelegramText } from './messageBuilders';
 import { notificationLocale } from './notificationText';
 import type { PreparedDelivery } from './outboxTypes';
+import { deliveryKey as keyFor, planTeamDeliveries, type TeamRecipient } from './teamDeliveries';
 import { uniqueTelegramRecipients } from './telegramRecipients';
 import { isReminderType, type BookingDetails, type BookingEventType, type BookingRow, type ParticipantData } from './types';
 import { first } from './utils';
@@ -16,11 +15,9 @@ import { whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from './whatsappTemplates';
 
 import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
-import { readBookingCancellation } from '@/lib/bookingHistoryService';
+import { readBookingCancellation, readBookingMove, type BookingMove } from '@/lib/bookingHistoryService';
 import { getEmailFrom, getSiteOrigin, getTimezone } from '@/lib/env';
 import { listPushTokens } from '@/lib/pushTokens';
-
-const keyFor = (channel: string, recipient: string) => `${channel}:${createHash('sha256').update(recipient).digest('hex')}`;
 
 /** A participant who receives nothing: staff and owner of a client-only message are not looked up. */
 const NO_RECIPIENT: ParticipantData = {
@@ -61,25 +58,28 @@ export async function prepareBookingNotificationContext(participants: Participan
  * on the same channels and with the same opt-outs. Each channel is one block over the same
  * participants plus its transport branch; push goes to the client and, for confirm/cancel, the master, the owner and the business managers.
  * A cancellation (docs/BOOKING_CANCELLATION.md) tells the client the reason and where to book again, and the team who
- * cancelled and why; the team member who did it gets no message about their own action.
+ * cancelled and why; the team member who did it gets no message about their own action. A confirmation of a booking the
+ * business moved tells the client where it was, and the team hears through one channel a person (planMoveForTeam).
  */
 export async function planBookingNotifications(admin: SupabaseClient, booking: BookingRow, type: BookingEventType): Promise<PreparedDelivery[]> {
     const reminder = isReminderType(type);
     const { details, clientData, ...team } = await prepareBookingNotificationContext(
         new ParticipantDataService(admin, admin, true), booking, reminder ? 'client' : 'all');
     const biz = details.biz;
+    const move = type === 'confirm' ? await readBookingMove(admin, booking.id) : null;
+    details.move = move;
     const cancellation = type === 'cancel' ? await readBookingCancellation(admin, booking.id) : null;
     details.cancellation = cancellation;
     const didIt = (userId: string | null | undefined) => cancellation?.by === 'business' && !!userId && userId === cancellation.actorId;
     const own = { client: false, staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id), admin: false };
-    const staffData = own.staff ? NO_RECIPIENT : team.staffData;
-    const ownerData = own.owner ? NO_RECIPIENT : team.ownerData;
+    const staffData = own.staff || move ? NO_RECIPIENT : team.staffData;
+    const ownerData = own.owner || move ? NO_RECIPIENT : team.ownerData;
     // An empty EMAIL_FROM means e-mail notifications are off (env.ts): plan no e-mail deliveries
     // rather than ones with from: '' that fail at the provider on every event (R25-13).
     const from = getEmailFrom().trim();
     // A reminder needs no calendar file (the confirmation carried it) and no business addresses.
     const emailRecipients = buildEmailRecipients(clientData, team.staffData, team.ownerData, reminder ? null : biz)
-        .filter(recipient => !own[recipient.role])
+        .filter(recipient => !own[recipient.role] && (!move || recipient.role === 'client'))
         .map(recipient => reminder ? { ...recipient, withIcs: false } : recipient);
     const deliveries: PreparedDelivery[] = !from ? [] : emailRecipients.map(recipient => ({
         key: keyFor('email', recipient.email), channel: 'email',
@@ -96,7 +96,9 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     // When it is used up only the WhatsApp deliveries are left out; every other channel is planned.
     let whatsappLeft = templateName && biz?.id ? await readWhatsAppAllowance(admin, biz.id) : null;
     const phones = new Set<string>();
-    for (const [role, data] of [['client', clientData], ['staff', staffData], ['owner', ownerData]] as const) {
+    // A moved booking reaches its master over WhatsApp only when the card has nothing else: no account, no e-mail.
+    const onlyPhone = !!move && !details.staff?.user_id && !details.staff?.email;
+    for (const [role, data] of [['client', clientData], ['staff', onlyPhone ? team.staffData : staffData], ['owner', ownerData]] as const) {
         if (!templateName) break;
         const phone = whatsappRecipientPhone(role, data)?.replace(/\D/g, '');
         if (!phone || phones.has(phone)) continue;
@@ -112,7 +114,7 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     // cancelled booking reaches whoever manages it from the app. No profile flag exists for push; a
     // registered token is the opt-in, and the app's Profile switch removes it. One delivery per install;
     // a shared install gets one message in the language of the first recipient, like a shared Telegram chat.
-    const staffEvent = type === 'confirm' || type === 'cancel';
+    const staffEvent = (type === 'confirm' && !move) || type === 'cancel';
     const managers = staffEvent ? await listManagerPushRecipients(admin, biz?.id, biz?.owner_id) : [];
     const pushRecipients = type === 'hold' ? [] : [
         { userId: booking.client_id, locale: clientData.locale, audience: 'client' as const },
@@ -135,6 +137,25 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
             }
         }
     }
+    if (move) deliveries.push(...await planMoveForTeam(admin, details, move, from, deliveries.map(({ key }) => key)));
     if (deliveries.length > 200) throw new Error('NOTIFICATION_RECIPIENT_LIMIT');
     return deliveries;
+}
+
+/**
+ * A booking the business moved (docs/BOOKING_CANCELLATION.md): the master it was taken from, the master who has it now and
+ * the managers, one message each; never the person who moved it. A master without an account is written to at the card's e-mail.
+ */
+async function planMoveForTeam(admin: SupabaseClient, details: BookingDetails, move: BookingMove, from: string, taken: string[]): Promise<PreparedDelivery[]> {
+    const { biz, staff, booking } = details;
+    const ownerId = biz?.owner_id ?? null;
+    const recipients: TeamRecipient[] = [
+        ...(staff ? [{ userId: staff.user_id ?? null, name: staff.full_name, email: staff.email, role: 'staff' as const,
+            details: { ...details, moveFor: move.staff_changed ? 'new_master' as const : 'master' as const } }] : []),
+        ...(move.oldMaster ? [{ ...move.oldMaster, role: 'staff' as const, details: { ...details, moveFor: 'old_master' as const } }] : []),
+        ...move.managerIds.map((userId) => ({ userId, role: userId === ownerId ? 'owner' as const : 'admin' as const, details: { ...details, moveFor: 'manager' as const } })),
+    ].filter(({ userId }) => !userId || (userId !== move.actorId && userId !== booking.client_id));
+    return planTeamDeliveries(admin, recipients, 'confirm', {
+        from, bookingId: booking.id, ownerId, taken, fallback: { emails: biz?.email_notify_to ?? null, details: { ...details, moveFor: 'manager' } },
+    });
 }

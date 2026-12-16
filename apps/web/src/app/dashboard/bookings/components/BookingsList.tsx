@@ -39,6 +39,7 @@ type BookingsListProps = {
     onConfirm: (id: string) => void;
     onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
     onMarkAttendance: (id: string, attended: boolean) => void;
+    onMoved: () => void;
     isLoading: boolean;
     /** The last load failed: an empty list is an error, not "no bookings" (FE-03). */
     loadFailed?: boolean;
@@ -55,6 +56,7 @@ export function BookingsList({
     onConfirm,
     onCancel,
     onMarkAttendance,
+    onMoved,
     isLoading,
     loadFailed = false,
     onRetry,
@@ -197,6 +199,7 @@ export function BookingsList({
                                             onConfirm={onConfirm}
                                             onCancel={onCancel}
                                             onMarkAttendance={onMarkAttendance}
+                                            onMoved={onMoved}
                                             compact
                                         />
                                     </td>
@@ -256,6 +259,7 @@ export function BookingsList({
                                     onConfirm={onConfirm}
                                     onCancel={onCancel}
                                     onMarkAttendance={onMarkAttendance}
+                                    onMoved={onMoved}
                                 />
                             </div>
                         </div>

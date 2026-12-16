@@ -193,7 +193,7 @@ describe('dashboard bookings page helpers', () => {
 });
 
 describe('BookingsList states', () => {
-    const props = { branches: [], onConfirm: jest.fn(), onCancel: jest.fn(), onMarkAttendance: jest.fn(), currentPage: 1, totalCount: 1, onPageChange: jest.fn() };
+    const props = { branches: [], onConfirm: jest.fn(), onCancel: jest.fn(), onMarkAttendance: jest.fn(), onMoved: jest.fn(), currentPage: 1, totalCount: 1, onPageChange: jest.fn() };
     const item = { id: 'b-1', status: 'confirmed' as const, start_at: '2026-11-18T05:00:00Z', end_at: '2026-11-18T06:00:00Z', client_name: 'Айгерим' };
 
     test('rows stay on screen while the next load runs', () => {

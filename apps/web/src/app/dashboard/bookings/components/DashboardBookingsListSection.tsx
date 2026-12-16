@@ -82,6 +82,10 @@ export function DashboardBookingsListSection({
                     onConfirm={confirm}
                     onCancel={cancel}
                     onMarkAttendance={markAttendance}
+                    onMoved={() => {
+                        toast.showSuccess(t('booking.move.done', 'Запись перенесена.'));
+                        void refresh();
+                    }}
                     isLoading={isLoading}
                     loadFailed={loadFailed}
                     onRetry={() => void refresh()}

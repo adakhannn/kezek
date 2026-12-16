@@ -46,6 +46,7 @@ export function cancellationParts(
         lines: [
             { label: text('server.notifications.cancelWho'), text: named ? notificationText(locale, 'server.notifications.cancelActor.named', { name: actorName, role }) : role },
             ...(by === 'business' ? [{ label: text('server.notifications.cancelReason'), text: reason ?? text('server.notifications.cancelNotStated') }] : []),
+            ...(cancellation.afterMove ? [{ label: null, text: text('server.notifications.cancelAfterMove') }] : []),
         ],
         bookAgainUrl: null,
     };

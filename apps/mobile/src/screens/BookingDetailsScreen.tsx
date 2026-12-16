@@ -200,6 +200,7 @@ export default function BookingDetailsScreen() {
                 onRepeat={handleRepeat}
                 repeatLabel={rebookCandidate ? t('cabinet.bookings.card.actions.bookAgain') : undefined}
                 onCancel={handleCancel}
+                onRefuseMove={() => cancelBooking()}
                 canReschedule={canReschedule}
                 startedNotice={startedNotice}
                 benefitRescheduleNotice={benefitRescheduleNotice}

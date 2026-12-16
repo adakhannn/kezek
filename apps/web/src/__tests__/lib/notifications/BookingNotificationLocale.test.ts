@@ -36,7 +36,7 @@ test('client, staff and owner each get their own language on every channel; null
         participant({ locale: 'en', email: 'staff@example.invalid', telegramId: 2, whatsappPhone: '+996555000222' }),
         participant({ locale: null, email: 'owner@example.invalid', telegramId: 3, whatsappPhone: '+996555000333' }),
     );
-    const plan = await planBookingNotifications({} as never, booking, 'confirm');
+    const plan = await planBookingNotifications({ rpc: async () => ({ data: null, error: null }) } as never, booking, 'confirm');
 
     const emails = plan.filter(value => value.channel === 'email').map(value => value.payload);
     expect(emails.map(payload => [(payload.to as string[])[0], payload.subject])).toEqual([

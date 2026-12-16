@@ -7,32 +7,10 @@
  */
 import { applyStorageStateCookies, createStorageStateForEmailSeed } from './authHelpers';
 import { expect, test, waitForHydration, type Browser, type Page } from './fixtures';
-import { businessDate, openBookingsTab } from './flows';
+import { bookForMaster } from './flows';
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('booking-cancel-request.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL']);
-
-/** The owner books a new client for tomorrow with «E2E Мастер»; returns the start of the booking id. */
-async function bookForMaster(page: Page, clientName: string): Promise<string> {
-    await openBookingsTab(page, 'Сегодня (QuickDesk)');
-    await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
-    await page.getByRole('button', { name: 'Завтра', exact: true }).click();
-    await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));
-    await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
-    const service = page.getByLabel('Услуга', { exact: true });
-    await expect(service.locator('option', { hasText: 'Стрижка' })).toHaveCount(1);
-    await service.selectOption({ label: 'Стрижка · 30 мин' });
-    const time = page.getByLabel('Время', { exact: true });
-    await expect(time).toBeEnabled({ timeout: 15_000 });
-    await time.selectOption({ index: 1 });
-    await page.getByRole('button', { name: /Новый клиент/ }).click();
-    await page.getByPlaceholder('Имя').fill(clientName);
-    await page.getByLabel('Телефон').fill('+996555222333');
-    await page.getByRole('button', { name: 'Создать запись' }).click();
-    const created = page.getByText(/Создана запись #[0-9a-f]{8}/);
-    await expect(created).toBeVisible();
-    return /#([0-9a-f]{8})/.exec((await created.textContent()) ?? '')?.[1] ?? '';
-}
 
 /** A page of the master in their own browser context. */
 async function masterPage(browser: Browser): Promise<Page> {

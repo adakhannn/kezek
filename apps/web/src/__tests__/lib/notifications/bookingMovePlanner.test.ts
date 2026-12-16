@@ -1,0 +1,146 @@
+import { planBookingNotifications } from '@/lib/notifications/BookingNotificationPlanner';
+import type { BookingRow } from '@/lib/notifications/types';
+import { listPushTokens } from '@/lib/pushTokens';
+
+jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
+jest.mock('@/lib/env', () => ({
+    getEmailFrom: () => 'noreply@kezek.test', getSiteOrigin: () => 'https://kezek.test', getTimezone: () => 'Asia/Bishkek',
+    getWhatsAppBookingTemplateName: () => 'kezek_booking_confirmed', getWhatsAppBookingTemplateLanguage: () => 'ru',
+}));
+
+const profiles: Record<string, Record<string, unknown>> = {};
+const emails: Record<string, string[]> = {};
+let notice: Record<string, unknown> | null;
+const rpc = jest.fn(async (name: string) => name === 'booking_move_notice' ? { data: notice, error: null } : { data: null, error: null });
+// Just enough of PostgREST for ParticipantDataService and planTeamDeliveries: filters by id / user_id.
+const from = (table: string) => {
+    let ids: string[] = [];
+    const rows = () => table === 'profiles' ? ids.flatMap((id) => profiles[id] ? [{ id, ...profiles[id] }] : [])
+        : table === 'user_notification_emails' ? ids.flatMap((id) => (emails[id] ?? []).map((email) => ({ user_id: id, email }))) : [];
+    const query = {
+        select: () => query,
+        eq: (column: string, value: string) => { if (column === 'id' || column === 'user_id') ids = [value]; return query; },
+        in: (_column: string, values: string[]) => { ids = values; return query; },
+        maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+        then: (done: (value: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(done),
+    };
+    return query;
+};
+const admin = { rpc, from, auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@sign-in.kezek.test` } }, error: null }) } } } as never;
+
+const booking = {
+    id: 'booking-1', status: 'confirmed', start_at: '2034-01-02T06:00:00Z', end_at: '2034-01-02T07:00:00Z', created_at: '2034-01-01T05:00:00Z',
+    notification_revision: 3, client_id: 'client', client_name: 'Нурия', client_phone: '+996555000111', client_email: null,
+    services: { name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 60, price_from: 500, price_to: 500 },
+    staff: { full_name: 'Бермет', email: 'bermet@card.kezek.test', phone: '+996555000222', user_id: 'new' },
+    biz: { id: 'biz', name: 'Салон', owner_id: 'owner', tz: 'Asia/Bishkek', email_notify_to: ['desk@kezek.test'], address: null, phones: null, slug: 'salon' }, branches: null,
+} as unknown as BookingRow;
+const moved = (over: object = {}) => ({
+    old_start_at: '2034-01-02T05:00:00Z', old_end_at: '2034-01-02T06:00:00Z', start_at: booking.start_at, end_at: booking.end_at,
+    staff_changed: true, old_staff_name: 'Айгуль', new_staff_name: 'Бермет', reason_code: 'master_unavailable', reason_text: null, client_told: false,
+    actor_id: 'manager', actor_role: 'manager', actor_name: 'Бек', old_master: { user_id: 'old', full_name: 'Айгуль', email: null },
+    manager_ids: ['owner', 'manager', 'admin'], ...over,
+});
+const profile = (over: object = {}) => ({ full_name: 'Имя', preferred_locale: 'ru', notify_email: true, telegram_id: null, notify_telegram: true, telegram_verified: true, ...over });
+const push = (user: string) => ({ user_id: user, token: `ExponentPushToken[${user}]` });
+
+type Sent = { to: string; title: string; text: string };
+async function sent(): Promise<Sent[]> {
+    return (await planBookingNotifications(admin, booking, 'confirm')).map(({ channel, payload }) => {
+        const to = `${channel}:${[payload.to ?? payload.chat_id].flat().join()}`;
+        const text = String(payload.text ?? payload.body ?? JSON.stringify(payload.template ?? ''));
+        return { to, title: channel === 'push' ? String(payload.title) : channel === 'email' ? String(payload.subject) : text.split(':')[0], text };
+    });
+}
+
+beforeEach(() => {
+    for (const store of [profiles, emails]) for (const key of Object.keys(store)) delete store[key];
+    for (const id of ['client', 'owner', 'manager', 'admin', 'old', 'new']) profiles[id] = profile();
+    notice = moved();
+    rpc.mockClear();
+    jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => ['client', 'owner', 'manager', 'admin', 'old', 'new'].filter((id) => ids.includes(id)).map(push) as never);
+});
+
+test('one message a person, each with their own text; the manager who moved it gets none', async () => {
+    const messages = await sent();
+    expect(messages.map(({ to, title }) => [to, title])).toEqual([
+        ['push:ExponentPushToken[client]', 'Салон перенёс вашу запись'],
+        ['push:ExponentPushToken[new]', 'Вам передали запись'],
+        ['push:ExponentPushToken[old]', 'Запись передали другому мастеру'],
+        ['push:ExponentPushToken[owner]', 'Запись перенесена'],
+        ['push:ExponentPushToken[admin]', 'Запись перенесена'],
+    ]);
+    const [client, , old, owner] = messages;
+    expect(client.text).toContain('Салон · Стрижка · Бермет · 02.01.2034 12:00');
+    expect(client.text).toContain('Было: 02.01.2034 11:00, Айгуль. Причина: Мастер не сможет принять. Если не подходит');
+    expect(client.text).not.toContain('Бек');
+    expect(old.text).toContain('Было: 02.01.2034 11:00. Кто перенёс: Бек, менеджер');
+    expect(owner.text).toContain('Кто перенёс: Бек, менеджер');
+});
+
+test('the client hears on every channel of theirs, with the new time in the calendar file', async () => {
+    emails.client = ['client@kezek.test'];
+    profiles.client = profile({ telegram_id: 5, whatsapp_phone: '+996555000111', whatsapp_verified: true, notify_whatsapp: true, preferred_locale: 'ky' });
+    const plan = await planBookingNotifications(admin, booking, 'confirm');
+    const own = plan.filter(({ payload }) => ['client@kezek.test', '5', '996555000111', 'ExponentPushToken[client]'].includes(String([payload.to ?? payload.chat_id].flat()[0])));
+    expect(own.map(({ channel }) => channel)).toEqual(['email', 'telegram', 'whatsapp', 'push']);
+    expect(own[0].payload.subject).toBe('Kezek: Салон жазылууңузду жылдырды');
+    const ics = Buffer.from((own[0].payload.attachments as { content: string }[])[0].content, 'base64').toString();
+    expect(ics).toContain('DTSTART:20340102T060000Z');
+    expect(ics).toContain('SEQUENCE:3');
+});
+
+test('a typed reason is escaped for Telegram; «клиент попросил» tells them to object', async () => {
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    profiles.client = profile({ telegram_id: 5 });
+    notice = moved({ reason_code: 'other', reason_text: 'Ремонт <b>зала</b>', staff_changed: false, old_master: null });
+    expect((await sent())[0].text).toContain('Ремонт &lt;b&gt;зала&lt;/b&gt;');
+    notice = moved({ reason_code: 'client_asked' });
+    const [client] = await sent();
+    expect(client.title).toBe('Ваша запись перенесена');
+    expect(client.text).toContain('Если вы не просили, напишите салону.');
+    expect(client.text).not.toContain('Причина');
+});
+
+test('another master at the same time, and a move of the same master, read as such', async () => {
+    notice = moved({ old_start_at: booking.start_at, old_end_at: booking.end_at, client_told: true });
+    let messages = await sent();
+    expect(messages.map(({ title }) => title)).toEqual(['Вас примет другой мастер', 'Вам передали запись', 'Запись передали другому мастеру', 'Запись передали другому мастеру', 'Запись передали другому мастеру']);
+    expect(messages[0].text).toContain('Было: Айгуль.');
+    expect(messages[3].text).toContain('Клиента предупредили сами.');
+    notice = moved({ staff_changed: false, old_master: null });
+    messages = await sent();
+    expect(messages.map(({ to, title }) => [to, title]).slice(1, 3)).toEqual([['push:ExponentPushToken[new]', 'Запись перенесена'], ['push:ExponentPushToken[owner]', 'Запись перенесена']]);
+});
+
+test('a master who is also a manager, or the one who moved it, or the client, is written to once and as that person', async () => {
+    notice = moved({ manager_ids: ['owner', 'new', 'old'], actor_id: 'old' });
+    expect((await sent()).map(({ to }) => to)).toEqual(['push:ExponentPushToken[client]', 'push:ExponentPushToken[new]', 'push:ExponentPushToken[owner]']);
+    notice = moved({ manager_ids: ['owner', 'client'] });
+    expect((await sent()).filter(({ to }) => to.includes('[client]')).map(({ title }) => title)).toEqual(['Салон перенёс вашу запись']);
+});
+
+test('without the app: Telegram, else e-mail, the card of a master without an account, else the addresses of the business', async () => {
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    profiles.new = profile({ telegram_id: 7 });
+    emails.admin = ['admin@kezek.test'];
+    notice = moved({ old_master: { user_id: null, full_name: 'Айгуль', email: 'aigul@card.kezek.test' } });
+    expect((await sent()).map(({ to }) => to)).toEqual(['telegram:7', 'email:aigul@card.kezek.test', 'email:owner@sign-in.kezek.test', 'email:admin@kezek.test']);
+    notice = moved({ old_master: null, manager_ids: ['manager'], staff_changed: false });
+    profiles.new = profile({ notify_email: false });
+    expect((await sent()).map(({ to, title }) => [to, title])).toEqual([['email:desk@kezek.test', 'Kezek: Запись перенесена']]);
+});
+
+test('a new master with nothing but a phone gets the approved WhatsApp template', async () => {
+    const only = { ...booking, staff: { full_name: 'Бермет', email: null, phone: '+996555000222', user_id: null } } as unknown as BookingRow;
+    const plan = await planBookingNotifications(admin, only, 'confirm');
+    expect(plan.filter(({ channel }) => channel === 'whatsapp').map(({ payload }) => payload.to)).toEqual(['996555000222']);
+});
+
+test('not a move: the ordinary confirmation; a failed read is a failed preparation', async () => {
+    notice = null;
+    expect((await sent()).find(({ to }) => to.includes('[client]'))?.title).toBe('Бронь подтверждена');
+    const failure = { message: 'offline' };
+    rpc.mockResolvedValueOnce({ data: null, error: failure } as never);
+    await expect(planBookingNotifications(admin, booking, 'confirm')).rejects.toBe(failure);
+});

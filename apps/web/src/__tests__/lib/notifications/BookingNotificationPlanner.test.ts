@@ -29,7 +29,7 @@ const booking: BookingRow = { id: 'booking', notification_revision: 1, status: '
     biz: { name: 'Business', tz: 'Asia/Bishkek', slug: 'business', address: null, phones: null, email_notify_to: ['OWNER@example.invalid', 'office@example.invalid'] },
 };
 
-/** The service client of a cancellation: booking_cancellation answers `cancelled` (null: not recorded), no WhatsApp limit. */
+/** The service client: no move by the business; booking_cancellation answers `cancelled` (null: not recorded), no WhatsApp limit. */
 const cancelAdmin = (cancelled: Record<string, unknown> | null = null) => ({
     rpc: jest.fn(async (name: string) => ({ data: name === 'booking_cancellation' ? cancelled : null, error: null })),
 }) as never;
@@ -47,7 +47,7 @@ test('one common recipient policy deduplicates roles/channels and persists full 
         participant({ email: 'client@example.invalid', telegramId: 123, whatsappPhone: '+996555000111' }),
         participant({ email: 'owner@example.invalid', telegramId: 456, whatsappPhone: '+996555000222' }),
     );
-    const admin = {} as never;
+    const admin = cancelAdmin();
     const plan = await planBookingNotifications(admin, booking, 'confirm');
     expect(ParticipantDataService).toHaveBeenCalledWith(admin, admin, true);
     expect(plan.filter(value => value.channel === 'email')).toHaveLength(3);
@@ -90,7 +90,7 @@ test.each(['', '   '])('EMAIL_FROM %j turns e-mail off: no e-mail deliveries are
         participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true }),
         participant({ email: 'staff@example.invalid' }), participant({ email: 'owner@example.invalid' }),
     );
-    const plan = await planBookingNotifications({} as never, booking, 'confirm');
+    const plan = await planBookingNotifications(cancelAdmin(), booking, 'confirm');
     expect(plan.map(value => value.channel)).toEqual(['telegram']);
 });
 
@@ -98,7 +98,7 @@ test('lookup errors cannot be mistaken for an empty completed plan', async () =>
     jest.mocked(ParticipantDataService).mockImplementation(() => ({
         getClientData: jest.fn().mockRejectedValue(new Error('lookup failed')), getStaffData: jest.fn().mockResolvedValue(participant()), getOwnerData: jest.fn().mockResolvedValue(participant()),
     }) as unknown as ParticipantDataService);
-    await expect(planBookingNotifications({} as never, booking, 'confirm')).rejects.toThrow('lookup failed');
+    await expect(planBookingNotifications(cancelAdmin(), booking, 'confirm')).rejects.toThrow('lookup failed');
 });
 
 test.each([
@@ -107,7 +107,7 @@ test.each([
     [null, '12:30', '13:30'],
 ])('business timezone %s controls payload local times across the DST boundary', async (tz, start, end) => {
     mockParticipants(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'] }), participant(), participant());
-    const plan = await planBookingNotifications({} as never, { ...booking,
+    const plan = await planBookingNotifications(cancelAdmin(), { ...booking,
         start_at: '2026-03-08T06:30:00Z', end_at: '2026-03-08T07:30:00Z',
         biz: { ...booking.biz as object, tz } as BookingRow['biz'],
     }, 'confirm');
@@ -127,7 +127,7 @@ describe('WhatsApp booking messages are approved templates (R25-07)', () => {
 
     test('confirm becomes a template message with five body parameters in the documented order', async () => {
         mockParticipants(whatsappClient(), participant(), participant());
-        const plan = await planBookingNotifications({} as never, booking, 'confirm');
+        const plan = await planBookingNotifications(cancelAdmin(), booking, 'confirm');
         const whatsapp = plan.filter(value => value.channel === 'whatsapp');
         expect(whatsapp).toHaveLength(1);
         expect(whatsapp[0].payload).toEqual({
@@ -159,17 +159,17 @@ describe('WhatsApp booking messages are approved templates (R25-07)', () => {
 
     test('a hold has no template, so no WhatsApp message', async () => {
         mockParticipants(whatsappClient(), participant(), participant());
-        const plan = await planBookingNotifications({} as never, { ...booking, status: 'hold' }, 'hold');
+        const plan = await planBookingNotifications(cancelAdmin(), { ...booking, status: 'hold' }, 'hold');
         expect(plan.map(value => value.channel)).not.toContain('whatsapp');
     });
 
     test('a ky recipient gets the ky translation when its language code is set, otherwise the default one in Russian', async () => {
         mockParticipants({ ...whatsappClient(), locale: 'ky' }, participant(), participant());
         configureTemplates(TEMPLATES, { ky: 'ky_KG' });
-        let template = (await planBookingNotifications({} as never, booking, 'confirm')).find(value => value.channel === 'whatsapp')!.payload.template as Record<string, unknown>;
+        let template = (await planBookingNotifications(cancelAdmin(), booking, 'confirm')).find(value => value.channel === 'whatsapp')!.payload.template as Record<string, unknown>;
         expect(template.language).toEqual({ code: 'ky_KG' });
         configureTemplates(TEMPLATES, {});
-        template = (await planBookingNotifications({} as never, booking, 'confirm')).find(value => value.channel === 'whatsapp')!.payload.template as Record<string, unknown>;
+        template = (await planBookingNotifications(cancelAdmin(), booking, 'confirm')).find(value => value.channel === 'whatsapp')!.payload.template as Record<string, unknown>;
         expect(template.language).toEqual({ code: 'ru' });
     });
 });
@@ -181,7 +181,7 @@ describe('reminders before the visit', () => {
             getClientData: jest.fn().mockResolvedValue(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true, locale: 'en' })),
             getStaffData: staffData, getOwnerData: ownerData,
         }) as unknown as ParticipantDataService);
-        const plan = await planBookingNotifications({} as never, booking, type);
+        const plan = await planBookingNotifications(cancelAdmin(), booking, type);
         expect(staffData).not.toHaveBeenCalled(); expect(ownerData).not.toHaveBeenCalled();
         expect(plan.map(value => value.channel)).toEqual(['email', 'telegram', 'whatsapp']);
         expect(plan[0].payload).toEqual(expect.objectContaining({ to: ['client@example.invalid'], subject: 'Kezek: Booking reminder' }));
@@ -194,7 +194,7 @@ describe('reminders before the visit', () => {
     test('client opt-outs (notify_email / notify_whatsapp / notify_telegram) leave a reminder with no deliveries', async () => {
         mockParticipants(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], notifyEmail: false, telegramId: 123, telegramVerified: true, notifyTelegram: false,
             whatsappPhone: '+996555000111', whatsappVerified: true, notifyWhatsApp: false }), participant(), participant());
-        expect(await planBookingNotifications({} as never, booking, 'reminder_2h')).toEqual([]);
+        expect(await planBookingNotifications(cancelAdmin(), booking, 'reminder_2h')).toEqual([]);
     });
 });
 
@@ -208,7 +208,7 @@ describe('push notifications to the app', () => {
         jest.mocked(listPushTokens).mockResolvedValue([
             { user_id: 'client', token: CLIENT_TOKEN }, { user_id: 'staff-user', token: STAFF_TOKEN },
         ]);
-        const admin = {} as never;
+        const admin = cancelAdmin();
         const plan = (await planBookingNotifications(admin, bookingWithStaffAccount, 'confirm')).filter(value => value.channel === 'push');
         expect(listPushTokens).toHaveBeenCalledWith(admin, ['client', 'staff-user']);
         expect(plan.map(value => value.payload.to)).toEqual([CLIENT_TOKEN, STAFF_TOKEN]);
@@ -223,7 +223,7 @@ describe('push notifications to the app', () => {
     test.each(['reminder_24h', 'reminder_2h'] as const)('%s goes to the client\'s installs only', async type => {
         mockParticipants(participant(), participant(), participant());
         jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN }]);
-        const plan = (await planBookingNotifications({} as never, bookingWithStaffAccount, type)).filter(value => value.channel === 'push');
+        const plan = (await planBookingNotifications(cancelAdmin(), bookingWithStaffAccount, type)).filter(value => value.channel === 'push');
         expect(listPushTokens).toHaveBeenCalledWith(expect.anything(), ['client']);
         expect(plan).toHaveLength(1);
         expect(plan[0].payload.data).toEqual({ bookingId: 'booking', type });
@@ -235,13 +235,13 @@ describe('push notifications to the app', () => {
         const self = { ...bookingWithStaffAccount, staff: { full_name: 'Staff', email: null, phone: null, user_id: 'client' } };
         expect((await planBookingNotifications(cancelAdmin(), self, 'cancel')).filter(value => value.channel === 'push')).toHaveLength(1);
         jest.mocked(listPushTokens).mockClear();
-        await planBookingNotifications({} as never, { ...booking, client_id: null }, 'confirm');
+        await planBookingNotifications(cancelAdmin(), { ...booking, client_id: null }, 'confirm');
         expect(listPushTokens).not.toHaveBeenCalled();
     });
 
     test('a hold is not pushed and reads no tokens', async () => {
         mockParticipants(participant(), participant(), participant());
-        const plan = await planBookingNotifications({} as never, { ...bookingWithStaffAccount, status: 'hold' }, 'hold');
+        const plan = await planBookingNotifications(cancelAdmin(), { ...bookingWithStaffAccount, status: 'hold' }, 'hold');
         expect(plan.filter(value => value.channel === 'push')).toEqual([]);
         expect(listPushTokens).not.toHaveBeenCalled();
     });
@@ -249,7 +249,7 @@ describe('push notifications to the app', () => {
     test('a token read failure fails preparation instead of planning no push', async () => {
         mockParticipants(participant(), participant(), participant());
         jest.mocked(listPushTokens).mockRejectedValue(new Error('PUSH_TOKEN_LIST_FAILED'));
-        await expect(planBookingNotifications({} as never, booking, 'confirm')).rejects.toThrow('PUSH_TOKEN_LIST_FAILED');
+        await expect(planBookingNotifications(cancelAdmin(), booking, 'confirm')).rejects.toThrow('PUSH_TOKEN_LIST_FAILED');
     });
 
     describe('owner and business managers (O2)', () => {
@@ -280,13 +280,13 @@ describe('push notifications to the app', () => {
             mockParticipants(participant(), participant(), participant());
             jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'staff-user', locale: 'ru' }, { userId: 'client', locale: 'ru' }]);
             jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'client', token: CLIENT_TOKEN }, { user_id: 'staff-user', token: STAFF_TOKEN }]);
-            const plan = (await planBookingNotifications({} as never, managed, 'confirm')).filter(value => value.channel === 'push');
+            const plan = (await planBookingNotifications(cancelAdmin(), managed, 'confirm')).filter(value => value.channel === 'push');
             expect(plan.map(value => value.payload.to)).toEqual([CLIENT_TOKEN, STAFF_TOKEN]);
         });
 
         test.each(['reminder_24h', 'reminder_2h', 'hold'] as const)('%s does not look up managers', async type => {
             mockParticipants(participant(), participant(), participant());
-            await planBookingNotifications({} as never, { ...managed, status: type === 'hold' ? 'hold' : 'confirmed' }, type);
+            await planBookingNotifications(cancelAdmin(), { ...managed, status: type === 'hold' ? 'hold' : 'confirmed' }, type);
             expect(listManagerPushRecipients).not.toHaveBeenCalled();
         });
 
@@ -305,7 +305,7 @@ describe('client e-mail goes only to verified addresses (security package 3A)', 
         const guest: BookingRow = { ...office, client_id: null, client_email: 'stranger@example.invalid' };
         // ParticipantDataService puts the typed address into email for the salon's text only.
         mockParticipants(participant({ email: 'stranger@example.invalid' }), participant({ email: 'staff@example.invalid' }), participant());
-        const plan = await planBookingNotifications({} as never, guest, 'confirm');
+        const plan = await planBookingNotifications(cancelAdmin(), guest, 'confirm');
         const emails = plan.filter(value => value.channel === 'email');
         expect(emails.map(value => value.payload.to)).toEqual([['staff@example.invalid']]);
         expect(String(emails[0].payload.text)).toContain('stranger@example.invalid');
@@ -314,14 +314,14 @@ describe('client e-mail goes only to verified addresses (security package 3A)', 
     test('an account e-mail that is not a verified notification address gets no booking letter or reminder', async () => {
         mockParticipants(participant({ email: 'unconfirmed@example.invalid', notificationEmails: [] }), participant(), participant());
         for (const type of ['confirm', 'reminder_24h'] as const) {
-            const plan = await planBookingNotifications({} as never, office, type);
+            const plan = await planBookingNotifications(cancelAdmin(), office, type);
             expect(plan.filter(value => value.channel === 'email')).toEqual([]);
         }
     });
 
     test('every verified, enabled address of the client is mailed', async () => {
         mockParticipants(participant({ email: 'a@example.invalid', notificationEmails: ['a@example.invalid', 'b@example.invalid'] }), participant(), participant());
-        const plan = await planBookingNotifications({} as never, office, 'confirm');
+        const plan = await planBookingNotifications(cancelAdmin(), office, 'confirm');
         expect(plan.filter(value => value.channel === 'email').map(value => value.payload.to)).toEqual([['a@example.invalid'], ['b@example.invalid']]);
     });
 });

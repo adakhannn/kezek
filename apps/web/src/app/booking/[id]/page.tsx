@@ -5,7 +5,7 @@ import NotFoundMessage from './NotFoundMessage';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
-import { publicCancellation, readBookingCancellation, readBookingHistory } from '@/lib/bookingHistoryService';
+import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
 import { logError } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -133,12 +133,15 @@ export default async function BookingPage({
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
     const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
-    const [cancellation, history] = await Promise.all([
+    const [cancellation, history, move] = await Promise.all([
         viewer === 'client' && data.status === 'cancelled'
             ? optional('Failed to load the cancellation', id, async () => publicCancellation(await readBookingCancellation(getServiceClient(), id)))
             : null,
         viewer === 'staff' && auth?.user?.id
             ? optional('Failed to load the history', id, () => readBookingHistory(getServiceClient(), id, auth.user!.id))
+            : null,
+        viewer === 'client' && data.status === 'confirmed'
+            ? optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
             : null,
     ]);
 
@@ -167,6 +170,7 @@ export default async function BookingPage({
                     : null}
                 cancellation={cancellation}
                 history={history}
+                move={move}
             />
     );
 }
@@ -198,6 +202,9 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     const cancelled = row.status === 'cancelled'
         ? await optional('Failed to load the cancellation', id, () => readBookingCancellation(getServiceClient(), id))
         : null;
+    const move = row.status === 'confirmed'
+        ? await optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
+        : null;
 
     return (
             <BookingLayoutClient
@@ -213,6 +220,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
                 created={created}
                 cancellation={publicCancellation(cancelled)}
                 salonSlug={cancelled?.bizSlug ?? null}
+                move={move}
             />
     );
 }

@@ -10,7 +10,8 @@ import { canMarkAttendance as canMarkAttendanceRule, canCancel, canConfirm, type
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { CancelReasonDialog, ConfirmDialog } from '@/components/dashboard';
+import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
+import { CancelReasonDialog, ConfirmDialog, MoveBookingDialog } from '@/components/dashboard';
 
 interface QuickActionsProps {
     bookingId: string;
@@ -20,6 +21,8 @@ interface QuickActionsProps {
     /** Resolves to true when the booking was cancelled: the reason dialog closes only then. */
     onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
     onMarkAttendance: (id: string, attended: boolean) => void;
+    /** The booking was moved to another time or master: the list is read again. */
+    onMoved: () => void;
     compact?: boolean;
 }
 
@@ -30,14 +33,18 @@ export function QuickActions({
     onConfirm,
     onCancel,
     onMarkAttendance,
+    onMoved,
     compact = false,
 }: QuickActionsProps) {
     const { t } = useLanguage();
+    const timeZone = useBusinessTimeZone();
+    const [moving, setMoving] = useState(false);
     const [confirmDialog, setConfirmDialog] = useState<'confirm' | 'cancel' | 'attended' | 'noShow' | null>(null);
 
     const showMarkAttendance = canMarkAttendanceRule(status, { bookingStartAt: startAt });
     const showConfirm = canConfirm(status);
     const showCancel = canCancel(status);
+    const showMove = status === 'confirmed' && new Date(startAt) > new Date();
 
     const handleConfirm = () => {
         setConfirmDialog('confirm');
@@ -102,6 +109,13 @@ export function QuickActions({
                 onClose={() => setConfirmDialog(null)}
                 onSubmit={(reason) => onCancel(bookingId, reason)}
             />
+            {moving ? (
+                <MoveBookingDialog
+                    booking={{ id: bookingId, startAt, timeZone }}
+                    onClose={() => setMoving(false)}
+                    onMoved={() => { setMoving(false); onMoved(); }}
+                />
+            ) : null}
         </>
     );
 
@@ -117,6 +131,18 @@ export function QuickActions({
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                            </svg>
+                        </button>
+                    )}
+                    {showMove && (
+                        <button
+                            onClick={() => setMoving(true)}
+                            className="p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] rounded transition-colors"
+                            title={t('booking.move.open', 'Перенести или сменить мастера')}
+                            aria-label={t('booking.move.open', 'Перенести или сменить мастера')}
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h13m0 0l-3-3m3 3l-3 3M20 16H7m0 0l3-3m-3 3l3 3" />
                             </svg>
                         </button>
                     )}
@@ -168,6 +194,15 @@ export function QuickActions({
                         className="px-3 py-2 text-xs sm:text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors shadow-sm hover:shadow"
                     >
                         {t('bookings.actions.confirm', 'Подтвердить')}
+                    </button>
+                )}
+                {showMove && (
+                    <button
+                        onClick={() => setMoving(true)}
+                        className="px-3 py-2 text-xs sm:text-sm font-medium border border-[var(--border-default)] text-[var(--text-primary)] rounded-lg hover:bg-[var(--surface-raised)] transition-colors"
+                        data-testid="booking-move"
+                    >
+                        {t('booking.move.short', 'Перенести')}
                     </button>
                 )}
                 {showCancel && (

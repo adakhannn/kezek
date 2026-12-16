@@ -29,11 +29,11 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
     if (!data) return null;
 
     const when = (iso: string) => formatVisitWhen(iso, null, locale, timezone);
-    const change = (event: BookingHistoryEventDto): string | null => {
-        if (event.kind === 'moved' && event.old_start_at && event.new_start_at) return `${when(event.old_start_at)} → ${when(event.new_start_at)}`;
-        if (event.kind === 'staff_changed' && event.new_staff_name) return [event.old_staff_name, event.new_staff_name].filter(Boolean).join(' → ');
-        return null;
-    };
+    // A move by the business may change the time and the master at once.
+    const changes = (event: BookingHistoryEventDto): string[] => [
+        event.kind === 'moved' && event.old_start_at && event.new_start_at ? `${when(event.old_start_at)} → ${when(event.new_start_at)}` : '',
+        (event.kind === 'moved' || event.kind === 'staff_changed') && event.new_staff_name ? [event.old_staff_name, event.new_staff_name].filter(Boolean).join(' → ') : '',
+    ].filter(Boolean);
     const note = (event: BookingHistoryEventDto): string => {
         const role = t(`bookingHistory.actor.${event.actor_role}`);
         const via = bookingEventVia(event);
@@ -41,7 +41,8 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
         const reasonText = reason?.kind === 'text' ? reason.text
             : reason?.kind === 'code' ? t(event.kind === 'cancel_requested' && reason.code === 'master_unavailable' ? 'cancelRequest.askReason' : `cancelReason.${reason.code}`)
             : reason ? t('bookingHistory.reasonNotStated') : null;
-        return [event.actor_name ? `${event.actor_name}, ${role}` : role, via ? t(`bookingHistory.via.${via}`) : null, reasonText]
+        return [event.actor_name ? `${event.actor_name}, ${role}` : role, via ? t(`bookingHistory.via.${via}`) : null, reasonText,
+            event.client_told ? t('bookingHistory.clientTold') : null, event.after_move ? t('bookingHistory.afterMove') : null]
             .filter(Boolean).join(' · ');
     };
 
@@ -53,11 +54,10 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
                     <Text style={styles.who}>{when(data.created_at)}</Text>
                 </View>
                 {data.events.map((event) => {
-                    const changed = change(event);
                     return (
                         <View key={event.id} style={styles.row} accessible testID="booking-history-event">
                             <Text style={styles.what}>{t(`bookingHistory.kind.${event.kind}`)}</Text>
-                            {changed ? <Text style={styles.changed}>{changed}</Text> : null}
+                            {changes(event).map((line) => <Text key={line} style={styles.changed}>{line}</Text>)}
                             <Text style={styles.who}>{note(event)}</Text>
                             <Text style={styles.who}>{when(event.at)}</Text>
                         </View>

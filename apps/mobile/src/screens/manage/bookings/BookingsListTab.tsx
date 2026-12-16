@@ -281,6 +281,7 @@ export default function BookingsListTab({
                                         bookingId={row.id}
                                         status={row.status}
                                         startAt={row.start_at}
+                                        timezone={timezone}
                                         now={now}
                                         pending={action.isPending && action.variables?.bookingId === row.id}
                                         onAction={(bookingId, kind, reason) => action.mutate({ bookingId, kind, reason })}
