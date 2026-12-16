@@ -10,6 +10,7 @@
 import type { NextResponse } from 'next/server';
 
 import { createErrorResponse } from './apiErrorHandler';
+import { businessMismatchResponse } from './assistant/requestedBusiness';
 import { getBizContextForManagers } from './authBiz';
 import { BizAccessError } from './authDiagnostics';
 import { createServiceRoleClientWithFallback } from './bizContextRuntimeHelpers';
@@ -61,6 +62,10 @@ export async function withManagerContext(
         }
         throw e;
     }
+
+    // X-Kezek-Biz-Id: the caller has another business on screen (docs/api/BUSINESS_WORKFLOWS.md). No header: unchanged.
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
 
     const admin = createServiceRoleClientWithFallback({
         scope,

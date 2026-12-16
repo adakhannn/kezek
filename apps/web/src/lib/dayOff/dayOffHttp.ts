@@ -25,6 +25,7 @@ import {
 
 import { serverDayOffRu } from '@/app/_components/i18n/dictionaries/serverDayOff.ru';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, withErrorHandler } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { scheduleDayOffNotifications } from '@/lib/notifications/dayOffNotificationOutbox';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
@@ -301,6 +302,8 @@ export async function runDayOffSettingsUpdateHttp(req: Request): Promise<NextRes
     const body = await readBody(req, settingsSchema);
     if (!body) return invalid(m['server.dayOff.invalidProfile']);
     const manager = await getBizContextForManagers();
+    const mismatch = businessMismatchResponse(req, manager.bizId);
+    if (mismatch) return mismatch;
     const admin = db();
     const result = await callDayOff(admin, 'update_day_off_settings', {
         p_actor: manager.userId, p_biz: manager.bizId, p_enabled: body.enabled ?? null,

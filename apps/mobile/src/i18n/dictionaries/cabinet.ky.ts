@@ -43,7 +43,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.emailRequired': 'Email милдеттүү',
     'cabinet.validation.emailInvalid': 'Email форматы туура эмес',
     'cabinet.validation.phoneRequired': 'Телефон милдеттүү',
-    'cabinet.validation.phoneInvalid': 'Телефондун форматы туура эмес',
     'cabinet.validation.nameRequired': 'Аты милдеттүү',
     'cabinet.validation.nameLength': 'Аты 2ден 100гө чейин белгиден турушу керек',
     'cabinet.validation.codeRequired': 'Код милдеттүү',
@@ -59,8 +58,8 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.format.currency': 'сом',
 
     // lib/signOut.ts
-    'cabinet.signOut.title': 'Чыгуу',
-    'cabinet.signOut.message': 'Чынында эле чыккыңыз келеби?',
+    'cabinet.signOut.title': 'Аккаунттан чыгасызбы?',
+    'cabinet.signOut.message': 'Жазылуулар жана маалыматтар сакталат. Аларды кайра көрүү үчүн кирүү керек болот.',
     'cabinet.signOut.confirm': 'Чыгуу',
     'cabinet.signOut.confirmDelete': 'Чыгуу жана өчүрүү',
     'cabinet.signOut.unknown.title': 'Смена боюнча сакталбаган маалыматтар бар',
@@ -71,7 +70,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.signOut.pending.message.many': '{count} смена өзгөртүүсү серверге али жөнөтүлө элек. Чыккандан кийин жөнөтүлбөгөн өзгөртүүлөр бул түзмөктөн өчүрүлөт. Интернетке туташып, жөнөтүлүшүн күтүңүз же баары бир чыгыңыз.',
 
     // screens/CabinetScreen.tsx, screens/cabinet
-    'cabinet.signOutTitle': 'Аккаунттан чыгуу',
     'cabinet.noUser.title': 'Колдонуучу табылган жок',
     'cabinet.noUser.message': 'Сессиянын мөөнөтү бүткөн болушу мүмкүн. Чыгып, кайра кириңиз.',
     'cabinet.noUser.signOut': 'Чыгып, кайра кирүү',
@@ -155,7 +153,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.notifications.whatsapp': 'WhatsApp билдирмелери',
     'cabinet.profile.notifications.whatsappHint': 'Билдирмелерди WhatsApp аркылуу алуу',
     'cabinet.profile.save': 'Сактоо',
-    'cabinet.profile.signOut': 'Чыгуу',
     'cabinet.profile.account.title': 'Аккаунт жана документтер',
     'cabinet.profile.account.privacy': 'Купуялык саясаты',
     'cabinet.profile.account.terms': 'Колдонуу шарттары',

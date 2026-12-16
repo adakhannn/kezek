@@ -425,6 +425,57 @@ describe('walk-in queue messages (docs/WALK_IN_QUEUE.md §7)', () => {
     });
 });
 
+describe('«Не смогу принять» (docs/BOOKING_CANCELLATION.md)', () => {
+    const asked: OutboxEvent = { ...event, event_type: 'cancel_request', prepared_at: null };
+    const visit = { id: 'booking', status: 'confirmed', notification_revision: 4, start_at: '2034-01-02T08:00:00Z', end_at: '2034-01-02T09:00:00Z' };
+    const now = () => Date.parse('2034-01-01T08:00:00Z');
+
+    test('planned from the request of this very event, and sent at once', async () => {
+        const deps = setup([delivery('push')]);
+        deps.store.claimById.mockResolvedValue(asked);
+        deps.store.booking.mockResolvedValue(visit);
+        deps.plan.mockResolvedValue([{ key: 'push:hash', channel: 'push', payload: {} }]);
+        expect(await sendQueueEventNow({ ...deps, now }, 'event')).toBe('sent');
+        expect(deps.plan).toHaveBeenCalledWith(visit, 'cancel_request', { eventId: 'event' });
+        expect(deps.store.queueSkipReason).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['nobody to tell, or settled meanwhile', visit, 'no_channel'],
+        ['a cancelled booking', { ...visit, status: 'cancelled' }, 'booking_revision_changed'],
+        ['a moved booking: its request is closed, the planner has nobody to tell', { ...visit, notification_revision: 5 }, 'no_channel'],
+        ['a visit that has started', { ...visit, start_at: '2034-01-01T07:00:00Z' }, 'booking_in_past'],
+    ])('%s: closed without a message', async (_what, booking, code) => {
+        const deps = setup([]);
+        deps.store.claimById.mockResolvedValue(asked);
+        deps.store.booking.mockResolvedValue(booking);
+        expect(await sendQueueEventNow({ ...deps, now }, 'event')).toBe('obsolete');
+        expect(deps.send).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(asked, 'obsolete', code, 0);
+    });
+
+    test.each(['cancel_request', 'cancel_request_declined'] as const)('%s: confirmed between the claim and the read, still sent', async (type) => {
+        const deps = setup([delivery('push')]);
+        const claimed = { ...asked, event_type: type };
+        deps.store.claimById.mockResolvedValue(claimed);
+        deps.store.booking.mockResolvedValue({ ...visit, notification_revision: 5 });
+        deps.plan.mockResolvedValue([{ key: 'push:hash', channel: 'push', payload: {} }]);
+        expect(await sendQueueEventNow({ ...deps, now }, 'event')).toBe('sent');
+        expect(deps.send).toHaveBeenCalledTimes(1);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(claimed, 'sent', '', 0);
+    });
+
+    test('moved between the plan and its save: the database refuses, nothing is sent', async () => {
+        const deps = setup([delivery('push')]);
+        deps.store.claimById.mockResolvedValue(asked);
+        deps.store.booking.mockResolvedValue(visit);
+        deps.plan.mockResolvedValue([{ key: 'push:hash', channel: 'push', payload: {} }]);
+        deps.store.prepare.mockRejectedValue(new OutboxStoreError('OUTBOX_EVENT_OBSOLETE'));
+        expect(await sendQueueEventNow({ ...deps, now }, 'event')).toBe('obsolete');
+        expect(deps.send).not.toHaveBeenCalled();
+    });
+});
+
 describe('return reminders (docs/RETURN_REMINDERS.md)', () => {
     const returnEvent: OutboxEvent = { ...event, event_type: 'return_reminder', prepared_at: null };
     const paidBooking = { id: 'booking', status: 'paid', notification_revision: 4, start_at: '2034-01-01T08:00:00Z', end_at: '2034-01-01T09:00:00Z' };

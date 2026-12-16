@@ -1,5 +1,6 @@
 'use client';
 
+import { phoneToSend } from '@shared-client/phoneInput';
 import { useCallback, useEffect, useState } from 'react';
 
 import { lookupClients } from '@/app/dashboard/clients/clientCardApi';
@@ -125,7 +126,7 @@ export function useQuickDeskClient(bizId: string) {
                 return { ok: true, payload: { clientId: null, clientName: picked.full_name?.trim() || picked.phone, clientPhone: picked.phone } };
             }
             const name = newClientName.trim();
-            const phone = newClientPhone.trim();
+            const phone = phoneToSend(newClientPhone);
             const nameValidation = validateName(name, true);
             if (!nameValidation.valid) {
                 return {
@@ -137,9 +138,9 @@ export function useQuickDeskClient(bizId: string) {
             if (!phoneValidation.valid) {
                 return {
                     ok: false,
-                    error:
-                        phoneValidation.error ??
-                        t('bookings.desk.errors.phoneRequired', 'Введите корректный номер телефона'),
+                    error: phone
+                        ? t('phoneField.invalid', 'Введите 9 цифр после +996. Номер другой страны начните с «+».')
+                        : t('bookings.desk.errors.phoneRequired', 'Введите корректный номер телефона'),
                 };
             }
             return {

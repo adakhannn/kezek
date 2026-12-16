@@ -108,7 +108,7 @@ export default async function StaffSlotsPage({
                             <div className="flex items-center gap-3">
                                 <Link
                                     href={`/dashboard/staff/${staff.id}`}
-                                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                    className="inline-flex items-center justify-center w-11 h-11 shrink-0 md:w-8 md:h-8 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                     title={t('staff.detail.back.title', 'Вернуться к списку сотрудников')}
                                 >
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

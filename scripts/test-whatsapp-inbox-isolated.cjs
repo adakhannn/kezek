@@ -119,6 +119,8 @@ const expectFailure = (statement, pattern) => {
     sql(source('20261125110100_booking_requires_approved_business.sql'));
     // R25-10: the client cancellation cut-off; the inbox cancels as the trusted worker, without a JWT.
     sql(source('20261125150000_client_cancel_cutoff.sql'));
+    // 20261231170000: a session cancels only its own booking. The file needs 20261231160000, which this chain has not.
+    installLiveFunction(sql, 'public.cancel_booking(uuid)');
     // pg_cron is not installed here; besides the drops, 20261119020000 only schedules two cleanup jobs.
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");
     sql(source('20261119020000_dead_functions_and_cleanup_jobs.sql'));
@@ -271,6 +273,8 @@ const expectFailure = (statement, pattern) => {
     // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231200000: the worker claims one event of a master's request right away.
+    installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },

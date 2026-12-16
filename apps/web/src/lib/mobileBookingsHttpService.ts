@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { publicCancellation, readBookingCancellation } from '@/lib/bookingHistoryService';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { resolveMobileBookingAuth } from '@/lib/mobileBookingAuthService';
@@ -79,6 +80,15 @@ export async function runGetMobileBookingDetailsHttp(
         isBusinessManager: async (bizId) =>
             (await managerAccessToBusiness(createSupabaseAdminClient(), userId, bizId)) === 'manager',
         resolveRebook,
+        // An extra of the answer: a failed read is reported and the booking is still shown.
+        readCancellation: async (id) => {
+            try {
+                return publicCancellation(await readBookingCancellation(createSupabaseAdminClient(), id));
+            } catch (error) {
+                reportDatabaseError('MobileBookingCancellation', error);
+                return null;
+            }
+        },
     });
 
     if (!result.ok) {

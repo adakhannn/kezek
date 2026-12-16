@@ -1,5 +1,6 @@
 'use client';
 
+import type { CancelReason } from '@core-domain/booking';
 import { formatVisitDate, formatVisitRange, formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 
@@ -36,7 +37,7 @@ type BookingsListProps = {
     bookings: BookingItem[];
     branches: BranchRow[];
     onConfirm: (id: string) => void;
-    onCancel: (id: string) => void;
+    onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
     onMarkAttendance: (id: string, attended: boolean) => void;
     isLoading: boolean;
     /** The last load failed: an empty list is an error, not "no bookings" (FE-03). */

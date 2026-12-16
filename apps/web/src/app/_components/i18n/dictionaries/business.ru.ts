@@ -18,7 +18,6 @@ export const businessRu = {
     'business.apply.existing.link': 'Запросите доступ владельца',
     'business.apply.field.contactName': 'Ваше имя',
     'business.apply.field.phone': 'Телефон',
-    'business.apply.field.phonePlaceholder': 'Введите номер телефона',
     'business.apply.field.phoneHint': 'Используем номер из профиля или подтверждённого аккаунта WhatsApp.',
     'business.apply.field.businessName': 'Название бизнеса',
     'business.apply.field.category': 'Категория бизнеса',

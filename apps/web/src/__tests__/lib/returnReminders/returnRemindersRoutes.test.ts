@@ -382,3 +382,22 @@ describe('the error table (CONTRACT §3B)', () => {
         });
     });
 });
+
+describe('PUT settings names the business on screen (X-Kezek-Biz-Id)', () => {
+    const save = (biz?: string) => dashboardRoute.PUT(new Request('http://localhost/api/dashboard/return-reminders', {
+        method: 'PUT', headers: { 'content-type': 'application/json', ...(biz ? { 'x-kezek-biz-id': biz } : {}) }, body: JSON.stringify({ enabled: false }),
+    }));
+
+    test('another business is current: 409, nothing is written', async () => {
+        const response = await save(BRANCH);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test('the same business, or no header: saved', async () => {
+        expect((await save(BIZ)).status).toBe(200);
+        expect((await save()).status).toBe(200);
+        expect(rpc).toHaveBeenCalledTimes(2);
+    });
+});

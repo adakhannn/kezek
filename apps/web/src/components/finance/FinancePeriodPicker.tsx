@@ -110,12 +110,12 @@ export function FinancePeriodPicker<P extends FinancePickerPeriod>({
                         >
                             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
                         </button>
-                        <div className="min-w-[10rem] flex-1 sm:flex-none text-center">
+                        <div className="order-1 min-w-0 flex-1 basis-[calc(100%-7rem)] text-center sm:order-none sm:min-w-[10rem] sm:flex-none sm:basis-auto">
                             <div className="text-base font-semibold text-gray-900 dark:text-gray-100" aria-live="polite">{financePeriodTitle(period, anchor, locale)}</div>
                         </div>
                         <button
                             type="button"
-                            className={arrow}
+                            className={`${arrow} order-2 sm:order-none`}
                             disabled={nextDisabled}
                             onClick={() => onAnchorChange(next)}
                             aria-label={t('finance.period.next', 'Следующий период')}
@@ -130,11 +130,11 @@ export function FinancePeriodPicker<P extends FinancePickerPeriod>({
                             max={maxDate ? inputValue(period, maxDate) : undefined}
                             disabled={loading && !anchor}
                             onChange={(event) => onAnchorChange(anchorFromInput(period, event.target.value))}
-                            className="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                            className="order-3 h-11 min-w-36 flex-1 sm:min-w-0 rounded-lg border border-gray-300 bg-white px-3 sm:order-none sm:flex-none text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                         />
                     </>
                 )}
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="order-4 ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:order-none">
                     {children}
                     {onRefresh && (
                         <button

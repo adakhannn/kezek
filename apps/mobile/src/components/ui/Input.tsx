@@ -25,6 +25,8 @@ type InputProps = TextInputProps & {
     trailingIcon?: ReactNode;
     /** A unit or sign inside the field, before the value ("+996"). */
     prefix?: string;
+    /** Tapping the prefix ("+996" looks like a part of the field): focus the field. */
+    onPrefixPress?: () => void;
     /** A unit inside the field, after the value ("сом", "мин", "%"). */
     suffix?: string;
     /** Marks the label with an asterisk. */
@@ -41,6 +43,7 @@ const Input = forwardRef<TextInput, InputProps>(function Input({
     leadingIcon,
     trailingIcon,
     prefix,
+    onPrefixPress,
     suffix,
     required,
     style,
@@ -68,7 +71,7 @@ const Input = forwardRef<TextInput, InputProps>(function Input({
                 ]}
             >
                 {leadingIcon ? <View style={styles.iconWrap}>{leadingIcon}</View> : null}
-                {prefix ? <Text style={styles.affix} importantForAccessibility="no">{prefix}</Text> : null}
+                {prefix ? <Text style={[styles.affix, onPrefixPress && styles.affixPressable]} onPress={onPrefixPress} suppressHighlighting importantForAccessibility="no">{prefix}</Text> : null}
                 <TextInput
                     ref={ref}
                     {...props}
@@ -150,6 +153,14 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '500',
         color: colors.text.tertiary,
+    },
+    // The same size as the value next to it, and tall enough to tap.
+    affixPressable: {
+        fontSize: 16,
+        fontWeight: '400',
+        color: colors.text.secondary,
+        paddingVertical: 12,
+        marginVertical: -12,
     },
     iconWrap: {
         alignItems: 'center',

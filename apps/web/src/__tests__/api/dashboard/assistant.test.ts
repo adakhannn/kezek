@@ -486,3 +486,27 @@ describe('X-Kezek-Biz-Id: the business on screen', () => {
         expect(rpc).not.toHaveBeenCalled();
     });
 });
+
+describe('the owner switched «Помощник» off (docs/BUSINESS_SECTIONS.md)', () => {
+    const sectionOff = () => getServiceClient.mockReturnValue({
+        rpc, from: () => ({ select: () => ({ eq: async () => ({ data: [{ section: 'assistant', is_on: false }], error: null }) }) }),
+    });
+
+    test('the quota answers enabled:false, so an older app hides its entry too', async () => {
+        sectionOff();
+        const response = await quotaGET(new Request('http://localhost/api/dashboard/assistant/quota'));
+        expect(await response.json()).toMatchObject({ ok: true, enabled: false, section_off: true });
+        expect(rpc.mock.calls.some(([name]) => name === 'assistant_quota')).toBe(false);
+    });
+
+    test('a question is 409 section_off and is not counted', async () => {
+        sectionOff();
+        const response = await chatPOST(new Request('http://localhost/api/dashboard/assistant/chat', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'Привет' }], locale: 'ru' }),
+        }));
+        expect(response.status).toBe(409);
+        expect((await response.json()).error).toBe('section_off');
+        expect(rpc.mock.calls.some(([name]) => String(name).includes('reserve'))).toBe(false);
+        expect(stream).not.toHaveBeenCalled();
+    });
+});

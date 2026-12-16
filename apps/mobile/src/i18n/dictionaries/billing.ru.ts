@@ -102,6 +102,7 @@ export const billingRu = {
     'billing.plans.clientChat': 'Чат-запись для клиентов (сайт и WhatsApp): {value} в месяц',
     'billing.plans.noClientChat': 'Чат-запись для клиентов (сайт и WhatsApp): не входит',
     'billing.plans.weeklyDigest': 'Итоги недели на почту: входит (состав зависит от тарифа)',
+    'billing.plans.sectionsNote': 'Ненужные разделы кабинета можно скрыть; цена тарифа не меняется.',
     'billing.plans.aiNote': 'Лимиты ИИ-помощника и чат-записи считаются по календарному месяцу. При очень длинных вопросах лимит может закончиться раньше.',
     'billing.count.questions.one': '{count} вопрос',
     'billing.count.questions.few': '{count} вопроса',

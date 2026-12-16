@@ -56,6 +56,7 @@ function as(role: 'owner' | 'manager' | 'super_admin') {
 
 const json = (url: string, body: unknown, headers: Record<string, string> = {}) =>
     new Request(`http://localhost${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const read = () => new Request('http://localhost/api/dashboard/billing');
 const params = { params: Promise.resolve({ id: INVOICE_ID }) };
 
 beforeEach(() => {
@@ -79,7 +80,7 @@ describe('GET /api/dashboard/billing', () => {
         admin.from.mockImplementation((name: string) => table({ data: rows[name], error: null }));
         admin.rpc.mockResolvedValue({ data: { launched: true, plan: { code: 'salon' } }, error: null });
 
-        const response = await overview();
+        const response = await overview(read());
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -107,7 +108,7 @@ describe('GET /api/dashboard/billing', () => {
             ? { data: ['c'], error: null }
             : { data: { launched: true, limits: { active_staff: 2 } }, error: null }));
 
-        const body = await (await overview()).json();
+        const body = await (await overview(read())).json();
         expect(admin.rpc).toHaveBeenCalledWith('online_hidden_staff_ids', { p_biz: 'biz-1' });
         expect(body.data.online_staff).toEqual({
             limit: 2,
@@ -121,7 +122,7 @@ describe('GET /api/dashboard/billing', () => {
         admin.rpc.mockImplementation(async (name: string) => (name === 'online_hidden_staff_ids'
             ? { data: [], error: null }
             : { data: { launched: true, limits: { active_staff: 5 } }, error: null }));
-        expect((await (await overview()).json()).data.online_staff).toBeNull();
+        expect((await (await overview(read())).json()).data.online_staff).toBeNull();
     });
 
     it('passes the effective AI quotas, limits, usage and state through; the internal cost caps are read but never sent', async () => {
@@ -146,7 +147,7 @@ describe('GET /api/dashboard/billing', () => {
         };
         admin.rpc.mockImplementation(async (name: string) => ({ data: name === 'business_entitlements' ? entitlements : [], error: null }));
 
-        const body = await (await overview()).json();
+        const body = await (await overview(read())).json();
         const columns = String((tables.billing_plans.select as jest.Mock).mock.calls[0][0]);
         expect(columns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_quota', 'client_assistant_monthly_quota']));
         expect(columns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_cost_cap_micro_usd', 'client_assistant_monthly_cost_cap_micro_usd']));
@@ -164,9 +165,9 @@ describe('GET /api/dashboard/billing', () => {
 
     it('answers 401 without a session and 403 to a master', async () => {
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
-        expect((await overview()).status).toBe(401);
+        expect((await overview(read())).status).toBe(401);
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NO_BIZ_ACCESS' as never));
-        expect((await overview()).status).toBe(403);
+        expect((await overview(read())).status).toBe(403);
     });
 });
 
@@ -277,6 +278,58 @@ describe('owner commands', () => {
         as('owner');
         checkVerifiedPrincipalRateLimit.mockResolvedValueOnce({ success: false });
         expect((await downgrade(json('/api/dashboard/billing/downgrade', { plan_code: null }))).status).toBe(429);
+    });
+});
+
+describe('X-Kezek-Biz-Id: the page was opened for another business (B-018)', () => {
+    const CURRENT = '22222222-2222-4222-8222-222222222222';
+    const OPENED = '33333333-3333-4333-8333-333333333333';
+    const COMMANDS: [string, (req: Request) => Promise<Response>, unknown, string][] = [
+        ['buyer', setBuyer, { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош, Ленина 1' }, 'set_billing_buyer'],
+        ['accept-offer', acceptOffer, { offer_version: 'v1' }, 'accept_billing_offer'],
+        ['invoices', issueInvoice, { plan_code: 'studio', billing_cycle: 'month' }, 'issue_billing_invoice'],
+        ['downgrade', downgrade, { plan_code: 'studio' }, 'set_billing_pending_downgrade'],
+        ['cancel-renewal', cancelRenewal, {}, 'set_billing_cancel_at_period_end'],
+        ['resume-renewal', resumeRenewal, {}, 'set_billing_cancel_at_period_end'],
+    ];
+    const send = (path: string, run: (req: Request) => Promise<Response>, body: unknown, biz?: string) =>
+        run(json(`/api/dashboard/billing/${path}`, body, biz ? { 'x-kezek-biz-id': biz } : {}));
+    const current = (role: 'owner' | 'manager') => {
+        as(role);
+        getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn().mockResolvedValue({ data: false, error: null }) }, userId: 'user-1', bizId: CURRENT });
+    };
+
+    it.each(COMMANDS)('%s: 409, nothing written and no attempt spent, even for a person who is not the owner there', async (path, run, body) => {
+        for (const role of ['owner', 'manager'] as const) {
+            current(role);
+            const response = await send(path, run, body, OPENED);
+            expect(response.status).toBe(409);
+            expect(await response.json()).toMatchObject({ error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });
+        }
+        expect(admin.rpc).not.toHaveBeenCalled();
+        expect(admin.from).not.toHaveBeenCalled();
+        expect(checkVerifiedPrincipalRateLimit).not.toHaveBeenCalled();
+    });
+
+    it.each(COMMANDS)('%s: the same command with the right header and without one (the app), repeats included', async (path, run, body, rpc) => {
+        current('owner');
+        const seen: unknown[] = [];
+        for (const biz of [CURRENT, undefined, CURRENT]) {
+            admin.rpc.mockClear();
+            expect((await send(path, run, body, biz)).status).toBe(200);
+            const call = admin.rpc.mock.calls.find(([name]) => name === rpc);
+            expect(call?.[1]).toMatchObject({ p_biz: CURRENT });
+            seen.push(admin.rpc.mock.calls);
+        }
+        expect(seen[1]).toEqual(seen[0]);
+        expect(seen[2]).toEqual(seen[0]);
+    });
+
+    it('the overview of another business is not given to the page', async () => {
+        current('owner');
+        const response = await overview(new Request('http://localhost/api/dashboard/billing', { headers: { 'x-kezek-biz-id': OPENED } }));
+        expect(response.status).toBe(409);
+        expect(admin.rpc).not.toHaveBeenCalled();
     });
 });
 

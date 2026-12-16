@@ -103,7 +103,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.existing.link': 'Ээсинин мүмкүнчүлүгүн сураңыз',
     'parity.apply.field.contactName': 'Атыңыз',
     'parity.apply.field.phone': 'Телефон',
-    'parity.apply.field.phonePlaceholder': 'Телефон номерин киргизиңиз',
     'parity.apply.field.phoneHint': 'Профилдеги же ырасталган WhatsApp аккаунтундагы номерди колдонобуз.',
     'parity.apply.field.businessName': 'Бизнестин аталышы',
     'parity.apply.field.city': 'Шаар',
@@ -252,7 +251,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.clientName': 'Аты',
     'parity.staffBooking.clientNamePlaceholder': 'Кардардын атын жазыңыз',
     'parity.staffBooking.clientPhone': 'Телефон',
-    'parity.staffBooking.phoneFormat': 'Формат: +996555123456',
     'parity.staffBooking.create': 'Жазылуу түзүү',
     'parity.staffBooking.creating': 'Түзүлүүдө…',
     'parity.staffBooking.success': '#{id} жазылуу түзүлдү',
@@ -274,7 +272,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.staff': 'Кызматкер кабинети',
     'parity.workspaces.adminOnWeb': 'Kezek админ-панели сайтта ачылат.',
     'parity.workspaces.connectBusiness': 'Бизнести кошуу',
-    'parity.workspaces.joinBusiness': 'Командага кошулуу',
+    'parity.workspaces.joinBusiness': 'Кызматкер болуп кошулуу',
     'parity.selectBusiness.current': 'Учурдагы',
     'parity.selectBusiness.error': 'Бизнести тандоо мүмкүн болгон жок. Кайра аракет кылыңыз.',
 
@@ -285,4 +283,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.nav.roleApplicationOwner': 'Ээсинин арызы',
     'parity.nav.roleApplicationStaff': 'Кызматкердин арызы',
     'parity.nav.eyebrowBusiness': 'Бизнес үчүн',
+    'parity.workspaces.connectHint': 'Кардарларыңыз үчүн онлайн жазылуу',
+    'parity.workspaces.joinHint': 'Kezek\'те бар бизнесте иштесеңиз',
 };

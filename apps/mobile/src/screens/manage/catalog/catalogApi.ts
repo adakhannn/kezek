@@ -2,7 +2,8 @@ import type { BusinessAudience } from '@shared-client/audience';
 
 import { apiRequest } from '../../../lib/api';
 import type { PlanLimits } from '../billing/billingData';
-import { ensureCurrentBusiness } from '../currentBusiness';
+import { bizHeaders } from '../assistant/assistantApi';
+import { ensureCurrentBusiness, refreshCurrentBusiness } from '../currentBusiness';
 
 /**
  * The web cabinet's routes behind the services, branches and settings screens (the website's
@@ -126,8 +127,8 @@ export type BusinessSettings = ContactFields & {
     ranking_opt_out?: boolean;
     /** «Просить клиентов оставить отзыв» (docs/REVIEW_REQUESTS.md); missing on an older server. */
     review_requests_enabled?: boolean;
-    /** «Живая очередь» (docs/WALK_IN_QUEUE.md §6); missing on an older server (the block is hidden then). */
-    walk_in_queue?: WalkInQueueSettingsRead;
+    /** «Живая очередь» (docs/WALK_IN_QUEUE.md §6); missing on an older server (the block is hidden then); null: could not be read. */
+    walk_in_queue?: WalkInQueueSettingsRead | null;
 };
 
 /** The live queue settings as GET /api/dashboard/contact-settings reads them. */
@@ -157,6 +158,12 @@ async function call<T>(bizId: string, endpoint: string, init?: RequestInit): Pro
     const response = await apiRequest<Envelope<T>>(endpoint, init);
     if (response?.ok === false) throw new Error('Request was not applied');
     return response;
+}
+
+/** A write that names the business on screen: the server refuses it when another one was opened meanwhile. */
+async function command<T>(bizId: string, endpoint: string, init: RequestInit): Promise<Envelope<T>> {
+    await refreshCurrentBusiness(bizId);
+    return call<T>(bizId, endpoint, { ...init, headers: bizHeaders(bizId) });
 }
 
 async function read<T>(bizId: string, endpoint: string): Promise<T> {
@@ -194,12 +201,12 @@ export const catalogApi = {
     promotions: async (bizId: string, branchId: string) =>
         (await read<{ promotions?: Promotion[] }>(bizId, `/dashboard/branches/${id(branchId)}/promotions`)).promotions ?? [],
     createPromotion: (bizId: string, branchId: string, payload: unknown) =>
-        call(bizId, `/dashboard/branches/${id(branchId)}/promotions`, post(payload)),
+        command(bizId, `/dashboard/branches/${id(branchId)}/promotions`, post(payload)),
     updatePromotion: (bizId: string, branchId: string, promotionId: string, payload: unknown) =>
-        call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, post(payload, 'PATCH')),
+        command(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, post(payload, 'PATCH')),
     /** `archived`: clients already used it, so it was switched off instead of deleted (DB-14). */
     deletePromotion: async (bizId: string, branchId: string, promotionId: string) =>
-        !!(await call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
+        !!(await command(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
 
     settings: (bizId: string) => read<BusinessSettings>(bizId, '/dashboard/contact-settings'),
     saveSettings: async (
@@ -233,6 +240,8 @@ export type Promotion = {
     valid_to?: string | null;
     created_at: string;
     usage_count?: number;
+    /** Stopped with the «Акции» section: future visits booked before that, which lose the discount if it is deleted. */
+    promised_bookings?: number | null;
 };
 
 /** react-query keys: everything of one business shares the prefix, so a write refreshes it all. */

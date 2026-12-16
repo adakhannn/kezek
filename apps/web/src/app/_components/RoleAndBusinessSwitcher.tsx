@@ -1,10 +1,12 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { CircleUser } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { BusinessEntryLinks } from './BusinessEntryLinks';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
@@ -27,6 +29,11 @@ type Translate = ReturnType<typeof useLanguage>['t'];
 
 export function matchesCabinet(pathname: string, href: CabinetLink['href']) {
     return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Owners, staff and admins: the entries to start one are not offered in their menus (the profile keeps them). */
+export function hasWorkspace(roles: ShellRoles): boolean {
+    return Boolean(roles.hasDashboard || roles.hasStaff || roles.hasAdmin);
 }
 
 /** The cabinets an account can open, in the header's order. */
@@ -131,6 +138,8 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
             >
+                {/* The person says «account»: the label alone reads as a link to the cabinet it names. */}
+                <CircleUser aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" strokeWidth={1.8} />
                 <span className="truncate">{controlLabel}</span>
                 <svg
                     aria-hidden="true"
@@ -182,6 +191,12 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                             );
                         })}
                     </div>
+
+                    {hasWorkspace(roles) ? null : (
+                        <div className="border-t border-[var(--border-subtle)] p-1.5">
+                            <BusinessEntryLinks role="menuitem" onNavigate={handleNavigate} />
+                        </div>
+                    )}
 
                     <div className="border-t border-[var(--border-subtle)] p-1.5">
                         <SignOutButton

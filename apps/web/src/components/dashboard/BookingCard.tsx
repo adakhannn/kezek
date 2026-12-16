@@ -46,7 +46,7 @@ export function BookingCard({
     
     const statusStyles = bookingStatusColors[status];
     const baseStyles = clsx(
-        'inline-block text-xs px-2 py-1 border rounded-lg font-medium',
+        'inline-flex min-h-11 items-center md:inline-block md:min-h-0 text-xs px-2 py-1 border rounded-lg font-medium',
         statusStyles.bg,
         statusStyles.text,
         statusStyles.border,

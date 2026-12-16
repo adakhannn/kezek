@@ -131,7 +131,7 @@ describe('client', () => {
         admin.rpc.mockResolvedValueOnce({ data: { entry: { ...entry, status: 'left' }, changed: true, moved: false, conflict: null, notify_event_id: null }, error: null });
         const left = await runQueueLeaveHttp(json(`http://localhost/api/queue/${ENTRY}/leave`, {}), params({ id: ENTRY }));
         expect((await left.json()).data.entry.status).toBe('left');
-        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'leave', p_actor: 'client-user', p_as: 'client' });
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'leave', p_actor: 'client-user', p_as: 'client' });
     });
 
     test('another client\'s ticket is the same 404 as a missing one', async () => {
@@ -162,8 +162,26 @@ describe('reception', () => {
         admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' }, error: null });
         const called = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/call`, {}), params({ id: ENTRY }), 'call');
         expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, released: false } });
-        expect(admin.rpc).toHaveBeenCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'call', p_actor: 'client-user', p_as: 'reception' });
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'call', p_actor: 'client-user', p_as: 'reception' });
         expect(scheduleQueueNotification).toHaveBeenCalledWith('event-1');
+    });
+
+    test('«Убрать» cancels the booking: the site must say why, an installed app may not', async () => {
+        admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'removed' }, changed: true, moved: false, conflict: null }, error: null });
+        const remove = (body: unknown) => runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/remove`, body), params({ id: ENTRY }), 'remove');
+        const refused = await remove({});
+        expect(refused.status).toBe(400);
+        expect((await refused.json()).error).toBe('cancel_reason_required');
+        expect((await (await remove({ reason_code: 'ill' })).json()).error).toBe('cancel_reason_invalid');
+        expect(admin.rpc).not.toHaveBeenCalled();
+        expect((await remove({ reason_code: 'other', reason_text: 'Отключили воду' })).status).toBe(200);
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', {
+            p_entry_id: ENTRY, p_action: 'remove', p_actor: 'manager-user', p_as: 'reception', p_reason_code: 'other', p_reason_text: 'Отключили воду',
+        });
+        jest.mocked(hasBearerAuthorization).mockReturnValue(true);
+        jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
+        expect((await remove({})).status).toBe(200);
+        expect(admin.rpc.mock.calls.at(-1)![1]).not.toHaveProperty('p_reason_code');
     });
 
     test('adding a ticket passes the desk client and needs an Idempotency-Key', async () => {
@@ -220,7 +238,7 @@ describe('master', () => {
         await runStaffQueueCallNextHttp(json('http://localhost/api/staff/queue/call-next', {}));
         expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'master-user', p_as: 'staff' });
         await runStaffQueueActionHttp(json(`http://localhost/api/staff/queue/${ENTRY}/done`, {}), params({ id: ENTRY }), 'done');
-        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'done', p_actor: 'master-user', p_as: 'staff' });
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'done', p_actor: 'master-user', p_as: 'staff' });
     });
 
     test('the master adds to the own queue in the branch of the context', async () => {

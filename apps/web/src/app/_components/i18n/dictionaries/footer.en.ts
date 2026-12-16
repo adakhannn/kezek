@@ -1,7 +1,7 @@
 export const footerEn = {
-    'footer.connectBusiness': 'Connect a business',
+    'footer.connectBusiness': 'Add your business',
     'footer.pricing': 'Plans for businesses',
-    'footer.joinBusiness': 'Join a team',
+    'footer.joinBusiness': 'Join as staff',
     'footer.map': 'Businesses on the map',
     'footer.dataDeletion': 'Data deletion',
     'footer.privacy': 'Privacy policy',

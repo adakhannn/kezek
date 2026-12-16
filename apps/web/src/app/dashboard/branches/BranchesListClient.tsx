@@ -135,7 +135,7 @@ export default function BranchesListClient({
 
             <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="min-w-full">
+                    <table className="stack-table min-w-full">
                         <thead>
                             <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                                 <th className="text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider p-4">
@@ -152,7 +152,7 @@ export default function BranchesListClient({
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                        <tbody className="divide-y px-4 sm:px-0 divide-gray-200 dark:divide-gray-700">
                             {branches.map((b) => (
                                 <tr
                                     key={b.id}
@@ -166,7 +166,7 @@ export default function BranchesListClient({
                                             </span>
                                         ) : null}
                                     </td>
-                                    <td className="p-4 text-sm text-gray-700 dark:text-gray-300">
+                                    <td data-full className="p-4 text-sm text-gray-700 dark:text-gray-300">
                                         {formatAddress(b.address)}
                                     </td>
                                     <td className="p-4">
@@ -182,11 +182,11 @@ export default function BranchesListClient({
                                                 : t('branches.status.hidden', 'скрыт')}
                                         </span>
                                     </td>
-                                    <td className="p-4">
+                                    <td data-full className="p-4">
                                         <div className="flex gap-2">
                                             <Link
                                                 href={`/dashboard/branches/${b.id}`}
-                                                className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-200"
+                                                className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-200"
                                             >
                                                 {/* используем общий короткий ключ, чтобы не плодить новые */}
                                                 {t('common.editShort', 'Редакт.')}
@@ -194,7 +194,7 @@ export default function BranchesListClient({
                                             {businessSlug && (
                                                 <button
                                                     onClick={() => handleGenerateQR(b)}
-                                                    className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-green-500 hover:text-green-600 dark:hover:text-green-400 transition-all duration-200 flex items-center gap-1"
+                                                    className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-green-500 hover:text-green-600 dark:hover:text-green-400 transition-all duration-200 flex items-center gap-1"
                                                     title={t('branches.generateQR', 'Сгенерировать QR код')}
                                                 >
                                                     <svg

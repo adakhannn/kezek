@@ -27,13 +27,13 @@ beforeEach(() => {
 });
 
 test('the queue is off by default and its limits wait until it is on', () => {
-    render(<WalkInQueueSettingsForm initial={initial} />);
+    render(<WalkInQueueSettingsForm bizId="biz-1" initial={initial} />);
     expect((screen.getByTestId('walk-in-mode') as HTMLSelectElement).value).toBe('off');
     expect((screen.getByLabelText(walkInQueueRu['queue.settings.maxWaiting']) as HTMLInputElement).disabled).toBe(true);
 });
 
 test('saves the mode and the limits (clamped to the database bounds) as walkInQueue', async () => {
-    render(<WalkInQueueSettingsForm initial={initial} />);
+    render(<WalkInQueueSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.change(screen.getByTestId('walk-in-mode'), { target: { value: 'staff' } });
     fireEvent.change(screen.getByLabelText(walkInQueueRu['queue.settings.maxWaiting']), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('checkbox', { name: walkInQueueRu['queue.settings.noRadius'] }));
@@ -47,7 +47,7 @@ test('saves the mode and the limits (clamped to the database bounds) as walkInQu
 
 test('a refused save shows the server message', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ ok: false, message: 'Проверьте значения' }) });
-    render(<WalkInQueueSettingsForm initial={{ ...initial, mode: 'staff' }} />);
+    render(<WalkInQueueSettingsForm bizId="biz-1" initial={{ ...initial, mode: 'staff' }} />);
     fireEvent.click(screen.getByTestId('walk-in-settings-save'));
     expect(await screen.findByText('Проверьте значения')).toBeTruthy();
 });

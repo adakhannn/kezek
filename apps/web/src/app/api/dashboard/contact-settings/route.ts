@@ -2,6 +2,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { createErrorResponse, createSuccessResponse, withErrorHandler } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { updateBusinessContactSettings } from '@/lib/businessContactSettingsService';
 import { runBusinessSettingsReadHttp } from '@/lib/dashboardCatalogReadHttpService';
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
     return withRateLimit(req, RateLimitConfigs.normal, () =>
         withErrorHandler('BusinessContactSettings', async () => {
             const { supabase, userId, bizId } = await getBizContextForManagers();
+            const mismatch = businessMismatchResponse(req, bizId);
+            if (mismatch) return mismatch;
             const admin = getServiceClient();
             const [{ data: isSuper }, owner] = await Promise.all([
                 supabase.rpc('is_super_admin'),

@@ -11,6 +11,7 @@ import Badge, { StatusPill } from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
+import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import ListRow from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import Section from '../../../components/ui/Section';
@@ -26,6 +27,8 @@ import { shortDate, useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { usePlanFeatureGate } from '../billing/planErrors';
+import { useTurnOnSection } from '../sections/SectionGate';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import { clientCardRef } from '../clients/clientsData';
 import {
     deactivatePlan,
@@ -74,7 +77,12 @@ export default function ManageVisitPackagesScreen() {
     const { showToast } = useToast();
     const queryClient = useQueryClient();
     const business = useCurrentBusinessReady(params.bizId);
-    const [tab, setTab] = useState<Tab>('plans');
+    // Switched off while clients still have visits: only the sold packages, with their refunds (docs/BUSINESS_SECTIONS.md).
+    const sections = useBusinessSections({ bizId: params.bizId });
+    const closing = sections.isClosing('visit_packages');
+    const turnOn = useTurnOnSection('visit_packages');
+    const [chosenTab, setTab] = useState<Tab>('plans');
+    const tab: Tab = closing ? 'sold' : chosenTab;
     const [soldStatus, setSoldStatus] = useState<SoldStatusFilter>('active');
     const [soldBranch, setSoldBranch] = useState('');
     const [refreshing, setRefreshing] = useState(false);
@@ -88,7 +96,7 @@ export default function ManageVisitPackagesScreen() {
         enabled: business.ready && tab === 'sold',
     });
     const deactivate = useMutation({
-        mutationFn: deactivatePlan,
+        mutationFn: (planId: string) => deactivatePlan(params.bizId, planId),
         onSuccess: () => showToast(t('ops.packages.deactivateSuccess'), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.packages.deactivateError'), t), 'error'),
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['manage-visit-plans'] }),
@@ -127,12 +135,30 @@ export default function ManageVisitPackagesScreen() {
 
     return (
         <Screen refreshing={refreshing} onRefresh={onRefresh} testID="manage-visit-packages-screen">
-            <SegmentedTabs
-                tabs={[{ key: 'plans', label: t('ops.packages.tabPlans') }, { key: 'sold', label: t('ops.packages.tabSold') }]}
-                value={tab}
-                onChange={setTab}
-                testID="visit-packages-tabs"
-            />
+            {closing ? (
+                <Section gap={space.md}>
+                    {turnOn.error ? <FeedbackBanner variant="danger" message={turnOn.error} compact /> : null}
+                    <FeedbackBanner
+                        variant="info"
+                        title={t('sections.closing.title')}
+                        // The default list is exactly those packages; another filter shows other ones, so no number then.
+                        message={[
+                            soldStatus === 'active' && !soldBranch && sold.data ? t('sections.closing.left', { packages: soldList.length }) : null,
+                            t('sections.closing.text'),
+                        ].filter(Boolean).join(' ')}
+                    />
+                    {sections.canEdit ? (
+                        <Button title={t('sections.turnOn')} onPress={() => void turnOn.turnOn(params.bizId)} loading={turnOn.saving} variant="outline" testID="section-turn-on" />
+                    ) : null}
+                </Section>
+            ) : (
+                <SegmentedTabs
+                    tabs={[{ key: 'plans', label: t('ops.packages.tabPlans') }, { key: 'sold', label: t('ops.packages.tabSold') }]}
+                    value={tab}
+                    onChange={setTab}
+                    testID="visit-packages-tabs"
+                />
+            )}
             {tab === 'plans' ? (
                 plans.isLoading ? <SkeletonList rows={3} avatar={false} testID="visit-plans-loading" /> : plans.error ? (
                     <LoadError title={t('ops.packages.loadError')} onRetry={() => void plans.refetch()} />
@@ -258,7 +284,7 @@ export default function ManageVisitPackagesScreen() {
                             })}
                         </Section>
                     )}
-                    <CancelPackageModal pkg={cancelling} clientName={cancelling ? soldClientName(cancelling, t) : ''} onClose={() => setCancelling(null)} />
+                    <CancelPackageModal bizId={params.bizId} pkg={cancelling} clientName={cancelling ? soldClientName(cancelling, t) : ''} onClose={() => setCancelling(null)} />
                 </Section>
             )}
         </Screen>

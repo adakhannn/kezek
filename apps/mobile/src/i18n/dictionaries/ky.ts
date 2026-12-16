@@ -30,6 +30,8 @@ import { reportsKy } from './reports.ky';
 import { assistantKy } from './assistant.ky';
 import { clientAssistantKy } from './clientAssistant.ky';
 import { supportKy } from './support.ky';
+import { sectionsKy } from './sections.ky';
+import { bookingHistoryKy } from './bookingHistory.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -65,4 +67,6 @@ export const ky: Dictionary = {
     ...assistantKy,
     ...clientAssistantKy,
     ...supportKy,
+    ...bookingHistoryKy,
+    ...sectionsKy,
 };

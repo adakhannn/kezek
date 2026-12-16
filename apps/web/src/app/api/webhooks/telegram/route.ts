@@ -1,5 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// The booking assistant answers after the response (after()): the model's whole deadline.
+export const maxDuration = 300;
 
 import { NextRequest } from 'next/server';
 

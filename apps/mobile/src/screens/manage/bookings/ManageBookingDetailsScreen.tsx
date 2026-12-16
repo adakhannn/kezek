@@ -4,8 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CancelReason } from '@core-domain/booking';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
+import BookingHistorySection, { bookingHistoryKey } from '../../../components/BookingHistorySection';
+import BookingTeamActions from '../../../components/BookingTeamActions';
+import { useCancelReason } from '../../../components/CancelReasonSheet';
 import ClientContactActions from '../../../components/ClientContactActions';
 import Card from '../../../components/ui/Card';
 import EmptyState from '../../../components/ui/EmptyState';
@@ -60,6 +64,7 @@ export default function ManageBookingDetailsScreen() {
     const timezone = resolveBusinessTimeZone(params.tz);
     const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
+    const { askReason, sheet } = useCancelReason();
     const { showToast } = useToast();
     const { now } = useNow();
     const queryClient = useQueryClient();
@@ -79,15 +84,17 @@ export default function ManageBookingDetailsScreen() {
     const staffNotes = useStaffNamesakeNotes(bizId, options.data?.staff ?? [], options.data?.branches ?? []);
 
     const action = useMutation({
-        mutationFn: (kind: ManagerBookingAction) => runManagerBookingAction(bookingId, kind),
-        onSuccess: (_result, kind) => showToast(t(MANAGER_ACTION_DONE[kind]), 'success'),
+        mutationFn: ({ kind, reason }: { kind: ManagerBookingAction; reason?: CancelReason }) => runManagerBookingAction(bookingId, kind, reason),
+        onSuccess: (_result, { kind }) => showToast(t(MANAGER_ACTION_DONE[kind]), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.bookings.actions.error'), t), 'error'),
         onSettled: () => {
             void queryClient.invalidateQueries({ queryKey: ['manage-booking-details'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
             void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
+            void queryClient.invalidateQueries({ queryKey: ['cancel-requests'] });
             void queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
+            void queryClient.invalidateQueries({ queryKey: bookingHistoryKey(bookingId) });
         },
     });
 
@@ -105,19 +112,28 @@ export default function ManageBookingDetailsScreen() {
     }
 
     const run = async (kind: ManagerBookingAction) => {
+        if (kind === 'cancel') {
+            const reason = await askReason();
+            if (reason) action.mutate({ kind, reason });
+            return;
+        }
         const accepted = await confirm({
             title: t(MANAGER_ACTION_CONFIRM[kind].title),
             message: t(MANAGER_ACTION_CONFIRM[kind].message),
             confirmLabel: t(MANAGER_ACTION_LABEL[kind]),
             cancelLabel: t('ops.bookings.actions.back'),
-            variant: kind === 'cancel' || kind === 'no_show' ? 'danger' : undefined,
+            variant: kind === 'no_show' ? 'danger' : undefined,
         });
-        if (accepted) action.mutate(kind);
+        if (accepted) action.mutate({ kind });
     };
 
     const onRefresh = async () => {
         setRefreshing(true);
-        try { await booking.refetch(); } finally { setRefreshing(false); }
+        try {
+            await Promise.all([booking.refetch(), queryClient.invalidateQueries({ queryKey: bookingHistoryKey(bookingId) })]);
+        } finally {
+            setRefreshing(false);
+        }
     };
 
     const actions = bookingRowActions(row.status, row.start_at, now);
@@ -143,6 +159,9 @@ export default function ManageBookingDetailsScreen() {
                     {minutes > 0 ? ` · ${minutes} ${t('ops.bookings.min')}` : ''}
                 </Text>
             </Card>
+
+            {/* A master's «Не смогу принять» waits for a decision: before the details. */}
+            <BookingTeamActions bookingId={bookingId} ownCancel={false} />
 
             <Section gap={space.md}>
                 <PinnedNotesNotice text={pinnedText(pinned, bookingId)} testID="manage-booking-pinned" />
@@ -193,6 +212,8 @@ export default function ManageBookingDetailsScreen() {
                     </ListGroup>
                 )}
             </Section>
+            <BookingHistorySection bookingId={bookingId} timezone={timezone} />
+            {sheet}
         </Screen>
     );
 }

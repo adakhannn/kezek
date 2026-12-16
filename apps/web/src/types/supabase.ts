@@ -976,6 +976,7 @@ export type Database = {
                     "seller": NonNullable<Json>;
                     "tariff_rules_url": string | null;
                     "tax_profile": NonNullable<Json>;
+                    "telegram_assistant_enabled": boolean;
                     "trial_days": number;
                     "updated_at": string;
                     "updated_by": string | null;
@@ -1002,6 +1003,7 @@ export type Database = {
                     "seller"?: NonNullable<Json>;
                     "tariff_rules_url"?: string | null;
                     "tax_profile"?: NonNullable<Json>;
+                    "telegram_assistant_enabled"?: boolean;
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
@@ -1027,6 +1029,7 @@ export type Database = {
                     "seller"?: NonNullable<Json>;
                     "tariff_rules_url"?: string | null;
                     "tax_profile"?: NonNullable<Json>;
+                    "telegram_assistant_enabled"?: boolean;
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
@@ -1091,6 +1094,80 @@ export type Database = {
                     }
                 ];
             };
+            "booking_cancel_requests": {
+                Row: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at": string;
+                    "decided_at": string | null;
+                    "decided_by": string | null;
+                    "id": string;
+                    "reason_code": string;
+                    "reason_text": string | null;
+                    "requested_by": string | null;
+                    "status": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at"?: string;
+                    "decided_at"?: string | null;
+                    "decided_by"?: string | null;
+                    "id"?: string;
+                    "reason_code": string;
+                    "reason_text"?: string | null;
+                    "requested_by"?: string | null;
+                    "status"?: string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "booking_id"?: string;
+                    "created_at"?: string;
+                    "decided_at"?: string | null;
+                    "decided_by"?: string | null;
+                    "id"?: string;
+                    "reason_code"?: string;
+                    "reason_text"?: string | null;
+                    "requested_by"?: string | null;
+                    "status"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "booking_cancel_requests_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "booking_cancel_requests_decided_by_fkey";
+                        columns: [
+                            "decided_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "booking_cancel_requests_requested_by_fkey";
+                        columns: [
+                            "requested_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "booking_creation_requests": {
                 Row: {
                     "booking_id": string | null;
@@ -1118,6 +1195,90 @@ export type Database = {
                     "response"?: Json | null;
                 };
                 Relationships: [
+                ];
+            };
+            "booking_events": {
+                Row: {
+                    "actor_id": string | null;
+                    "actor_role": string;
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at": string;
+                    "id": string;
+                    "kind": string;
+                    "new_staff_id": string | null;
+                    "new_start_at": string | null;
+                    "new_status": string;
+                    "notification_revision": number;
+                    "old_staff_id": string | null;
+                    "old_start_at": string | null;
+                    "old_status": string;
+                    "reason_code": string | null;
+                    "reason_text": string | null;
+                    "via": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor_id"?: string | null;
+                    "actor_role": string;
+                    "biz_id": string;
+                    "booking_id": string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind": string;
+                    "new_staff_id"?: string | null;
+                    "new_start_at"?: string | null;
+                    "new_status": string;
+                    "notification_revision": number;
+                    "old_staff_id"?: string | null;
+                    "old_start_at"?: string | null;
+                    "old_status": string;
+                    "reason_code"?: string | null;
+                    "reason_text"?: string | null;
+                    "via": string;
+                };
+                Update: {
+                    "actor_id"?: string | null;
+                    "actor_role"?: string;
+                    "biz_id"?: string;
+                    "booking_id"?: string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind"?: string;
+                    "new_staff_id"?: string | null;
+                    "new_start_at"?: string | null;
+                    "new_status"?: string;
+                    "notification_revision"?: number;
+                    "old_staff_id"?: string | null;
+                    "old_start_at"?: string | null;
+                    "old_status"?: string;
+                    "reason_code"?: string | null;
+                    "reason_text"?: string | null;
+                    "via"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "booking_events_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "booking_events_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
                 ];
             };
             "booking_notification_deliveries": {
@@ -2381,6 +2542,54 @@ export type Database = {
                     }
                 ];
             };
+            "business_sections": {
+                Row: {
+                    "biz_id": string;
+                    "changed_at": string;
+                    "changed_by": string | null;
+                    "is_on": boolean;
+                    "section": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "changed_at"?: string;
+                    "changed_by"?: string | null;
+                    "is_on": boolean;
+                    "section": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "changed_at"?: string;
+                    "changed_by"?: string | null;
+                    "is_on"?: boolean;
+                    "section"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_sections_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_sections_changed_by_fkey";
+                        columns: [
+                            "changed_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "business_subscriptions": {
                 Row: {
                     "billing_cycle": string | null;
@@ -2474,6 +2683,7 @@ export type Database = {
                 Row: {
                     "address": string | null;
                     "audience": string;
+                    "booking_cancel_by": string;
                     "branch_limit": number;
                     "categories": (string)[] | null;
                     "city_id": string | null;
@@ -2508,6 +2718,7 @@ export type Database = {
                     "shift_open_radius_m": number | null;
                     "slug": string;
                     "source_application_id": string | null;
+                    "telegram_assistant_enabled": boolean;
                     "tz": string | null;
                     "walk_in_call_timeout_min": number;
                     "walk_in_join_radius_m": number | null;
@@ -2525,6 +2736,7 @@ export type Database = {
                 Insert: {
                     "address"?: string | null;
                     "audience"?: string;
+                    "booking_cancel_by"?: string;
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
@@ -2559,6 +2771,7 @@ export type Database = {
                     "shift_open_radius_m"?: number | null;
                     "slug": string;
                     "source_application_id"?: string | null;
+                    "telegram_assistant_enabled"?: boolean;
                     "tz"?: string | null;
                     "walk_in_call_timeout_min"?: number;
                     "walk_in_join_radius_m"?: number | null;
@@ -2575,6 +2788,7 @@ export type Database = {
                 Update: {
                     "address"?: string | null;
                     "audience"?: string;
+                    "booking_cancel_by"?: string;
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
@@ -2609,6 +2823,7 @@ export type Database = {
                     "shift_open_radius_m"?: number | null;
                     "slug"?: string;
                     "source_application_id"?: string | null;
+                    "telegram_assistant_enabled"?: boolean;
                     "tz"?: string | null;
                     "walk_in_call_timeout_min"?: number;
                     "walk_in_join_radius_m"?: number | null;
@@ -3769,6 +3984,34 @@ export type Database = {
                         ];
                         isOneToOne: true;
                         referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "promotion_section_stops": {
+                Row: {
+                    "promotion_id": string;
+                    "stopped_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "promotion_id": string;
+                    "stopped_at": string;
+                };
+                Update: {
+                    "promotion_id"?: string;
+                    "stopped_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "promotion_section_stops_promotion_id_fkey";
+                        columns: [
+                            "promotion_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "branch_promotions";
                         referencedColumns: [
                             "id"
                         ];
@@ -7566,9 +7809,12 @@ export type Database = {
                 Row: {
                     "biz_id": string;
                     "booking_id": string | null;
+                    "channel": string;
                     "claimed_at": string | null;
                     "client_id": string | null;
                     "contact": Json | null;
+                    "contact_message_id": string | null;
+                    "contact_requested_at": string | null;
                     "created_at": string;
                     "expires_at": string;
                     "finished_at": string | null;
@@ -7582,9 +7828,12 @@ export type Database = {
                 Insert: {
                     "biz_id": string;
                     "booking_id"?: string | null;
+                    "channel"?: string;
                     "claimed_at"?: string | null;
                     "client_id"?: string | null;
                     "contact"?: Json | null;
+                    "contact_message_id"?: string | null;
+                    "contact_requested_at"?: string | null;
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
@@ -7597,9 +7846,12 @@ export type Database = {
                 Update: {
                     "biz_id"?: string;
                     "booking_id"?: string | null;
+                    "channel"?: string;
                     "claimed_at"?: string | null;
                     "client_id"?: string | null;
                     "contact"?: Json | null;
+                    "contact_message_id"?: string | null;
+                    "contact_requested_at"?: string | null;
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
@@ -7650,6 +7902,7 @@ export type Database = {
                     "attempts": number;
                     "available_at": string;
                     "button_id": string | null;
+                    "channel": string;
                     "completed_at": string | null;
                     "created_at": string;
                     "id": string;
@@ -7661,6 +7914,7 @@ export type Database = {
                     "outcome": string | null;
                     "phone_hash": string;
                     "profile_name": string | null;
+                    "provider_seq": number | null;
                     "provider_timestamp": string;
                     "replies": Json | null;
                     "reply_started_at": string | null;
@@ -7673,6 +7927,7 @@ export type Database = {
                     "attempts"?: number;
                     "available_at"?: string;
                     "button_id"?: string | null;
+                    "channel"?: string;
                     "completed_at"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
@@ -7684,6 +7939,7 @@ export type Database = {
                     "outcome"?: string | null;
                     "phone_hash": string;
                     "profile_name"?: string | null;
+                    "provider_seq"?: number | null;
                     "provider_timestamp": string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
@@ -7695,6 +7951,7 @@ export type Database = {
                     "attempts"?: number;
                     "available_at"?: string;
                     "button_id"?: string | null;
+                    "channel"?: string;
                     "completed_at"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
@@ -7706,6 +7963,7 @@ export type Database = {
                     "outcome"?: string | null;
                     "phone_hash"?: string;
                     "profile_name"?: string | null;
+                    "provider_seq"?: number | null;
                     "provider_timestamp"?: string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
@@ -8852,6 +9110,32 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "booking_cancel_request_notice": {
+                Args: {
+                    "p_event_id": string;
+                };
+                Returns: Json;
+            };
+            "booking_cancel_requests_open": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                };
+                Returns: Json;
+            };
+            "booking_cancellation": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
+            "booking_history": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
             "booking_horizon_days": {
                 Args: Record<PropertyKey, never>;
                 Returns: number;
@@ -9017,6 +9301,20 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_section_obligations": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "business_sections_for_member": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz"?: string;
+                    "p_staff"?: string;
+                };
+                Returns: Json;
+            };
             "business_whatsapp_allowance": {
                 Args: {
                     "p_biz": string;
@@ -9088,6 +9386,16 @@ export type Database = {
                     "p_booking_id": string;
                 };
                 Returns: undefined;
+            };
+            "cancel_booking_by_business": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_booking_id": string;
+                    "p_reason_code"?: string;
+                    "p_reason_text"?: string;
+                };
+                Returns: Json;
             };
             "cancel_business_role_application": {
                 Args: {
@@ -9596,6 +9904,17 @@ export type Database = {
                     "p_actor": string;
                     "p_biz": string;
                     "p_week_start": string;
+                };
+                Returns: Json;
+            };
+            "decide_booking_cancel_request": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                    "p_decision": string;
+                    "p_reason_code"?: string;
+                    "p_reason_text"?: string;
+                    "p_request_id": string;
                 };
                 Returns: Json;
             };
@@ -10289,6 +10608,12 @@ export type Database = {
                     "p_start": string;
                 };
                 Returns: string;
+            };
+            "init_business_sections": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: undefined;
             };
             "initialize_all_ratings": {
                 Args: {
@@ -10986,6 +11311,15 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "request_booking_cancel": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                    "p_reason_code": string;
+                    "p_reason_text"?: string;
+                };
+                Returns: Json;
+            };
             "reschedule_booking_request": {
                 Args: {
                     "p_actor_id": string;
@@ -11249,6 +11583,23 @@ export type Database = {
                     "p_actor": string;
                     "p_biz": string;
                     "p_code": string;
+                };
+                Returns: Json;
+            };
+            "set_booking_cancel_by": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_value": string;
+                };
+                Returns: string;
+            };
+            "set_business_section": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_on": boolean;
+                    "p_section": string;
                 };
                 Returns: Json;
             };
@@ -12705,6 +13056,20 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "telegram_assistant_receive": {
+                Args: {
+                    "p_message": Json;
+                };
+                Returns: Json;
+            };
+            "telegram_assistant_share_contact": {
+                Args: {
+                    "p_contact": Json;
+                    "p_message": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
             "transfer_staff_home": {
                 Args: {
                     "p_actor": string;
@@ -12893,6 +13258,17 @@ export type Database = {
                     "p_actor": string;
                     "p_as": string;
                     "p_entry_id": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_command_recorded": {
+                Args: {
+                    "p_action": string;
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_entry_id": string;
+                    "p_reason_code"?: string;
+                    "p_reason_text"?: string;
                 };
                 Returns: Json;
             };
@@ -13086,6 +13462,7 @@ export type Database = {
             };
             "whatsapp_assistant_choose_salons": {
                 Args: {
+                    "p_channel"?: string;
                     "p_client": string;
                     "p_exclude": string;
                     "p_phone_hash": string;
@@ -13095,6 +13472,7 @@ export type Database = {
             };
             "whatsapp_assistant_claim": {
                 Args: {
+                    "p_channel"?: string;
                     "p_limit"?: number;
                 };
                 Returns: {
@@ -13121,6 +13499,7 @@ export type Database = {
             "whatsapp_assistant_create_draft": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_client": string;
                     "p_contact": Json;
                     "p_payload": Json;
@@ -13162,6 +13541,7 @@ export type Database = {
             "whatsapp_assistant_reserve_message": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_phone_hash": string;
                 };
                 Returns: Json;
@@ -13169,11 +13549,13 @@ export type Database = {
             "whatsapp_assistant_salon": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };
             "whatsapp_assistant_salon_by_code": {
                 Args: {
+                    "p_channel"?: string;
                     "p_code": string;
                 };
                 Returns: Json;
@@ -13182,6 +13564,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_enabled": boolean;
                 };
                 Returns: Json;
@@ -13190,12 +13573,14 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };
             "whatsapp_assistant_status": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };
@@ -13207,6 +13592,13 @@ export type Database = {
             };
             "whatsapp_inbox_backlog_health": {
                 Args: Record<PropertyKey, never>;
+                Returns: Json;
+            };
+            "withdraw_booking_cancel_request": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                };
                 Returns: Json;
             };
         };

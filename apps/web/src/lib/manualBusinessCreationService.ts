@@ -2,11 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { slugifyBusinessName } from '@/lib/businessSlug';
+import { initBusinessSections } from '@/lib/sections/businessSections';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
 
-type AdminLike = {
-    from: SupabaseClient['from'];
-};
+type AdminLike = Pick<SupabaseClient, 'from' | 'rpc'>;
 
 export type ManualBusinessCreationInput = {
     name?: string;
@@ -188,6 +187,8 @@ export async function createManualBusiness(params: {
             ? reportDatabaseError('ManualBusinessCreation', createError, DATABASE_FAILURE_MESSAGES.save)
             : DATABASE_FAILURE_MESSAGES.save);
     }
+
+    await initBusinessSections(params.admin, createdBusiness.id);
 
     const { error: contextAuditError } = await params.admin
         .from('business_creation_audit_log')

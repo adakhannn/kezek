@@ -36,7 +36,7 @@ export const walkInQueueKy = {
     'queue.action.done': 'Даяр',
     'queue.action.skip': 'Келген жок',
     'queue.action.remove': 'Алып салуу',
-    'queue.action.removeConfirm': 'Кардарды кезектен алып саласызбы? Анын жазылуусу жокко чыгарылат.',
+    'queue.action.removeConfirm': 'Кардарды кезектен эмнеге алып саласыз? Анын жазылуусу жокко чыгарылат.',
     'queue.action.failed': 'Аракет аткарылган жок. Кайра аракет кылыңыз.',
     'queue.conflict': 'Бул убакытта {client} жазылуусу бар ({time}). Убакытты бошотуу үчүн аны «Келген жок» деп белгилеңиз же кезектеги кардарды жылдырбай кабыл алыңыз.',
     'queue.conflictUnnamed': 'кардардын',
@@ -67,6 +67,8 @@ export const walkInQueueKy = {
     'queue.add.failed': 'Кезекке кошо алган жокпуз. Кайра аракет кылыңыз.',
 
     'queue.settings.title': 'Тирүү кезек',
+    'queue.settings.loadError': 'Кезектин жөндөөлөрүн жүктөй алган жокпуз',
+    'queue.settings.loadErrorHint': 'Эч нерсе өзгөргөн жок. Кайра аракет кылыңыз.',
     'queue.settings.hint': 'Келип турган кардар убакыт тандабай чеберге кезекке турат: орун — бүгүнкү эң жакын бош терезедеги жазылуу, онлайн-жазылуулар жылдырылбайт.',
     'queue.settings.mode': 'Кезекке ким коёт',
     'queue.settings.mode.off': 'Өчүк',

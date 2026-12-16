@@ -94,6 +94,7 @@ describe('findAccountIdByConfirmedContact', () => {
     test('phone digits as auth.users stores them', () => {
         expect(contactPhoneDigits('0555 12-34-56')).toBe('996555123456');
         expect(contactPhoneDigits('+996 (555) 123-456')).toBe('996555123456');
+        expect(contactPhoneDigits('555 123 456')).toBe('996555123456');
         expect(contactPhoneDigits('12')).toBeNull();
     });
 });

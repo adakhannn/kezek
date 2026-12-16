@@ -1,3 +1,4 @@
+import { sectionVisible } from '@shared-client/sections';
 import type { Metadata } from 'next';
 
 // apps/web/src/app/staff/layout.tsx
@@ -11,9 +12,9 @@ import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { getStaffContext, BizAccessError, StaffSelectionRequiredError } from '@/lib/authBiz';
 import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
+import { loadSectionStates } from '@/lib/sections/businessSections';
 import type { StaffOptionLabel } from '@/lib/staffSelection';
 import { loadStaffOptionLabels } from '@/lib/staffSelectionLabels';
-import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type LayoutState =
-    | { staffId: string; staffOptions: StaffOptionLabel[]; timeZone: string }
+    | { staffId: string; staffOptions: StaffOptionLabel[]; timeZone: string; supplies: boolean }
     | { chooser: StaffOptionLabel[] }
     | { error: ErrorDisplayProps };
 
@@ -33,11 +34,12 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     try {
         const { staffId, bizId, staffOptions } = await getStaffContext();
         // A master of several businesses gets a switcher; one card needs no names (ARCH-02).
-        const [labels, timeZone] = await Promise.all([
+        const [labels, timeZone, sections] = await Promise.all([
             staffOptions.length > 1 ? loadStaffOptionLabels(staffOptions) : Promise.resolve([]),
             loadBusinessTimeZone(bizId),
+            loadSectionStates(bizId),
         ]);
-        result = { staffId, staffOptions: labels, timeZone };
+        result = { staffId, staffOptions: labels, timeZone, supplies: sectionVisible(sections, 'supplies') };
     } catch (e: unknown) {
         const code = e instanceof BizAccessError ? e.code : e instanceof Error ? e.message : null;
         if (e instanceof StaffSelectionRequiredError) {
@@ -53,7 +55,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     if ('error' in result) return <ErrorDisplay {...result.error} context="staff" />;
     if ('chooser' in result) return <StaffBusinessChooser options={result.chooser} />;
     return (
-        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions} suppliesEnabled={suppliesEnabled()}>
+        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions} suppliesEnabled={result.supplies}>
             <BusinessTimeZoneProvider timeZone={result.timeZone}>
                 <ErrorBoundary>{children}</ErrorBoundary>
             </BusinessTimeZoneProvider>

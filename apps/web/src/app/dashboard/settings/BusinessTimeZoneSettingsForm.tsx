@@ -8,9 +8,10 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /** The business's own time zone (businesses.tz, ARCH-11); `initial` is the resolved current zone. */
-export function BusinessTimeZoneSettingsForm({ initial }: { initial: string }) {
+export function BusinessTimeZoneSettingsForm({ bizId, initial }: { bizId: string; initial: string }) {
     const { t } = useLanguage();
     const [tz, setTz] = useState(initial);
     const [saved, setSaved] = useState(initial);
@@ -30,7 +31,7 @@ export function BusinessTimeZoneSettingsForm({ initial }: { initial: string }) {
         try {
             const response = await fetch('/api/dashboard/contact-settings', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ tz }),
             });
             const payload = await response.json();

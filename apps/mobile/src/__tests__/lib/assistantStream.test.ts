@@ -12,7 +12,7 @@ import {
     readChatHistory,
     writeChatHistory,
 } from '../../lib/assistant/chatHistory';
-import { draftNameOk, draftPhoneOk, formatClientDraft, formatDayMonth, formatDraftSummary } from '../../lib/assistant/draftFormat';
+import { draftNameOk, formatClientDraft, formatDayMonth, formatDraftSummary } from '../../lib/assistant/draftFormat';
 import { parseSseFrames, type AssistantSseEvent, type DraftSummary } from '../../lib/assistant/sse';
 import { postSse } from '../../lib/assistant/streamSse';
 import { supabase } from '../../lib/supabase';
@@ -266,9 +266,5 @@ describe('draft formats', () => {
         expect(draftNameOk("O'Neil-Smith")).toBe(true);
         expect(draftNameOk('0555 123')).toBe(false);
         expect(draftNameOk('')).toBe(false);
-        expect(draftPhoneOk('0555 123 456')).toBe(true);
-        expect(draftPhoneOk('+996 (555) 12-34-56')).toBe(true);
-        expect(draftPhoneOk('996555123456')).toBe(true);
-        expect(draftPhoneOk('12345')).toBe(false);
     });
 });

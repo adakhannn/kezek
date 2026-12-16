@@ -64,16 +64,6 @@ export function draftNameOk(raw: string): boolean {
     return name.length >= 1 && name.length <= 60 && NAME.test(name);
 }
 
-const E164 = /^\+[1-9]\d{7,14}$/;
-/** The same rule as the server (normalizeContactPhone): spaces, dashes and brackets dropped, a local 0XXX… is Kyrgyz. */
-export function draftPhoneOk(raw: string): boolean {
-    let phone = raw.trim().replace(/[\s()-]/g, '');
-    if (/^0\d{9}$/.test(phone)) phone = `+996${phone.slice(1)}`;
-    else if (/^996\d{9}$/.test(phone)) phone = `+${phone}`;
-    return E164.test(phone);
-}
-
-
 /** «1 января» / «1-январь» / «January 1»: the day a monthly limit renews ({date} of the quota texts). */
 export function formatDayMonth(iso: string | null, locale: Locale, timeZone?: string | null): string {
     if (!iso) return '';

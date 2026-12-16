@@ -71,7 +71,9 @@ export const styles = StyleSheet.create({
         backgroundColor: colors.surface.card,
     },
     trackEndDanger: { backgroundColor: colors.tone.danger.bg },
-    trackEndText: { ...typeScale.bodyStrong, color: colors.text.primary, flex: 1 },
+    trackEndBody: { flex: 1, gap: space.xxs },
+    trackEndText: { ...typeScale.bodyStrong, color: colors.text.primary },
+    trackEndReason: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary },
 
     serviceRow: { minHeight: 48, justifyContent: 'center', paddingVertical: space.md },
     serviceLine: { ...typeScale.body, color: colors.text.primary },

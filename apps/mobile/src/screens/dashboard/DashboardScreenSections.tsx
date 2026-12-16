@@ -13,6 +13,7 @@ import ErrorState from '../../components/ui/ErrorState';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import Screen from '../../components/ui/Screen';
+import { SignOutRow } from '../../components/SignOutRow';
 import Section from '../../components/ui/Section';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
@@ -24,6 +25,7 @@ import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { manageMenuFor, type ManageMenuItem } from '../manage/manageMenu';
 import { availableManagerActions } from './managerBookings';
+import OpenCancelRequestsSection from './OpenCancelRequestsSection';
 import type { Business, ManagerBooking, ManagerBookingAction, ManagerBookingsScope } from './types';
 
 const ACTION_LABEL: Record<ManagerBookingAction, MobileI18nKey> = {
@@ -63,8 +65,11 @@ type Props = {
     onOpenWeb: () => void;
     /** A management section of the chosen business (the website's /dashboard pages). */
     onOpenManage: (item: ManageMenuItem) => void;
-    /** Menu keys the server does not offer yet («Закупки» before the feature is on). */
+    /** Menu keys the server does not offer yet («Закупки» before the feature is on) or the owner switched off. */
     hiddenMenuKeys?: readonly string[];
+    /** Sections the owner switched off: the last row says how many and opens «Разделы». 0 for others. */
+    hiddenSections?: number;
+    onOpenSections?: () => void;
 };
 
 /**
@@ -116,6 +121,8 @@ export function DashboardScreenSections(props: Props) {
                 </Card>
             </View>
 
+            <OpenCancelRequestsSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} onOpenBooking={props.onOpenBooking} />
+
             {menu.length > 0 ? (
                 <Section title={t('manager.manage.sectionTitle')}>
                     {/* Rows of two equal cells: MotionPressable styles its inner view, so the cell
@@ -144,6 +151,11 @@ export function DashboardScreenSections(props: Props) {
                             </View>
                         ))}
                     </View>
+                    {props.hiddenSections ? (
+                        <ListGroup>
+                            <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
+                        </ListGroup>
+                    ) : null}
                 </Section>
             ) : (
                 <Text style={styles.webHint}>{t('manager.feed.webHint')}</Text>
@@ -249,6 +261,8 @@ export function DashboardScreenSections(props: Props) {
                     accessibilityHint={t('manager.feed.webHint')}
                 />
             </ListGroup>
+
+            <SignOutRow />
         </Screen>
     );
 }

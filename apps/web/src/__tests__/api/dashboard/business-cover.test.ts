@@ -36,6 +36,19 @@ function upload() {
 describe('/api/dashboard/business-cover', () => {
     beforeEach(() => jest.clearAllMocks());
 
+    it('refuses a page opened for another business before anything is read or written', async () => {
+        context();
+        isBusinessOwner.mockResolvedValue(false);
+        const headers = { 'x-kezek-biz-id': '22222222-2222-4222-8222-222222222222' };
+        for (const [handler, method] of [[POST, 'POST'], [DELETE, 'DELETE']] as const) {
+            const response = await handler(new Request('http://localhost/api/dashboard/business-cover', { method, headers }));
+            expect(response.status).toBe(409);
+            expect((await response.json()).error).toBe('business_mismatch');
+        }
+        expect(uploadBusinessCover).not.toHaveBeenCalled();
+        expect(removeBusinessCover).not.toHaveBeenCalled();
+    });
+
     it('lets the owner upload the cover of the current business', async () => {
         context();
         isBusinessOwner.mockResolvedValue(true);

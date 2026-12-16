@@ -150,6 +150,8 @@ const expectFailure = (statement, pattern) => {
     sql(source('20261118100000_booking_service_staff_checks.sql'));
     sql(source('20261125110100_booking_requires_approved_business.sql'));
     sql(source('20261125150000_client_cancel_cutoff.sql'));
+    // 20261231170000: a session cancels only its own booking. The file needs 20261231160000, which this chain has not.
+    installLiveFunction(sql, 'public.cancel_booking(uuid)');
     sql(source('20261125150100_client_reschedule.sql'));
 
     // Real first transaction overlaps concurrent retries; every caller gets the
@@ -366,8 +368,14 @@ const expectFailure = (statement, pattern) => {
     expectFailure(cancel(cancellable,user,'anon'),/permission denied/);
     expectFailure(cancel(cancellable,other),/BOOKING_FORBIDDEN/);
     expectFailure(cancel(randomUUID()),/BOOKING_NOT_FOUND/);
-    for(const actor of [user,owner,manager,worker,branchAdmin,platformAdmin]) {
-      const target=hold();sql(cancel(target,actor));sql(cancel(target,actor));
+    // B-009: the business cancels through cancel_booking_by_business, which calls this function without a session.
+    for(const actor of [owner,manager,worker,branchAdmin,platformAdmin]) {
+      const target=hold();const before=sql(`select row_to_json(b) from bookings b where id='${target}';`);
+      expectFailure(cancel(target,actor),/BOOKING_CHANGED/);
+      assert.equal(sql(`select row_to_json(b) from bookings b where id='${target}';`),before);
+    }
+    for(const [actor,role] of [[user],[null,'service_role']]) {
+      const target=hold();sql(cancel(target,actor,role));sql(cancel(target,actor,role));
       assert.equal(sql(`select status||':'||(expires_at is null) from bookings where id='${target}';`),'cancelled:true');
       assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${target}' and event_type='cancel';`),'1');
     }
@@ -469,7 +477,7 @@ const expectFailure = (statement, pattern) => {
     assert.equal(JSON.parse(sql(internalCommand(failedInternal,{...complexInput,start_at:'2039-01-03T10:00:00Z'}))).confirmed,true);
     }
     {
-    // 20261125150000 (R25-10): the client cancels only before the start; the business afterwards.
+    // 20261125150000 (R25-10): the client cancels only before the start; afterwards the business, without a session (20261231170000).
     const startedBooking=(client=user,status='confirmed')=>{
       const bookingId=randomUUID();fixtureIndex++;
       sql(`insert into bookings(id,biz_id,branch_id,staff_id,service_id,client_id,start_at,end_at,status)
@@ -484,10 +492,7 @@ const expectFailure = (statement, pattern) => {
       assert.equal(sql(`select row_to_json(b) from bookings b where id='${target}';`),before,'a refused client cancellation changes nothing');
       assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${target}' and event_type='cancel';`),'0');
     }
-    for(const actor of [owner,manager,worker,branchAdmin,platformAdmin]) {
-      const target=startedBooking();sql(cancel(target,actor));
-      assert.equal(sql(`select status from bookings where id='${target}';`),'cancelled',`business actor ${actor} cancels after the start`);
-    }
+    expectFailure(cancel(startedBooking(),owner),/BOOKING_CHANGED/);
     const serviceStarted=startedBooking();sql(cancel(serviceStarted,null,'service_role'));
     assert.equal(sql(`select status from bookings where id='${serviceStarted}';`),'cancelled','trusted calls without a JWT keep cancelling');
     sql(`insert into auth.users(id,email) values('${manager}','manager@example.invalid') on conflict do nothing;`);
@@ -604,6 +609,8 @@ const expectFailure = (statement, pattern) => {
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     // Walk-in bookings: no ordinary confirm/cancel, no client reschedule (the full-chain walk-in test covers them).
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231200000: the worker claims one event of a master's request right away.
+    installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     // Applied last: its reschedule_booking_request calls helpers this chain adds only above.
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');

@@ -139,6 +139,7 @@ describe('packages as a prepayment', () => {
                 plansRead += 1;
                 return { ok: true, data: { plans: [{ ...NEW_PLAN_FORM, id: 'plan-1', name_ru: '5 визитов', is_active: true, price }] } };
             }
+            if (endpoint === '/me/current-business') return { ok: true };
             keys.push(String((options?.headers as Record<string, string>)['Idempotency-Key']));
             if (keys.length === 1) {
                 price = 5000;
@@ -170,6 +171,7 @@ describe('packages as a prepayment', () => {
             if (endpoint === '/api/dashboard/visit-package-plans') {
                 return { ok: true, data: { plans: [{ ...NEW_PLAN_FORM, id: 'plan-2', name_ru: 'Карта', is_active: true, price: null }] } };
             }
+            if (endpoint === '/me/current-business') return { ok: true };
             keys.push(String((options?.headers as Record<string, string>)['Idempotency-Key']));
             if (keys.length === 1) throw Object.assign(new Error('Network request failed'), { name: 'TypeError' });
             return { ok: true, data: { package: {} } };
@@ -189,6 +191,7 @@ describe('packages as a prepayment', () => {
         const undone = { id: 'u-2', usedAt: '2026-12-02T06:00:00Z', clientName: 'Бакыт', planName: 'Карта', visitAmount: 800, prepaid: false, revertedAt: '2026-12-02T07:00:00Z', revertReason: 'Не тот клиент', revertedByName: 'Owner' };
         let reverts = 0;
         api.mockImplementation(async (endpoint: string, options?: RequestInit) => {
+            if (endpoint === '/me/current-business') return { ok: true };
             if (options?.method === 'POST') {
                 reverts += 1;
                 if (reverts === 1) {
@@ -218,9 +221,24 @@ describe('packages as a prepayment', () => {
 
         fireEvent.press(screen.getByTestId('revert-use-confirm'));
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Визит возвращён в пакет', 'success'));
-        const post = api.mock.calls.find(([, options]) => options?.method === 'POST');
+        const post = api.mock.calls.find(([path, options]) => options?.method === 'POST' && path !== '/me/current-business');
         expect(post?.[0]).toBe('/api/dashboard/visit-packages/uses/u-1/revert');
         expect(JSON.parse(String(post?.[1]?.body))).toEqual({ reason: 'Ошибочно списали' });
+        expect(post?.[1]?.headers).toMatchObject({ 'X-Kezek-Biz-Id': 'biz-1' });
+    });
+
+    test('a switched-off section: no empty block in Finance, but money that exists is shown', async () => {
+        const answer = (count: number) => async (endpoint: string) => (endpoint.startsWith('/api/me/business-sections')
+            ? { ok: true, biz_id: 'biz-1', can_edit: true, sections: { visit_packages: 'off' } }
+            : { ok: true, data: { sales: { count, total: count * 3000, cash: count * 3000, card: 0, transfer: 0 }, advanceRemaining: 0, advancePackages: 0, expiredUnused: 0, salesList: [], uses: [] } });
+        api.mockImplementation(answer(0));
+        wrap(<FinancePackagesSection bizId="biz-1" period="day" anchor="2026-12-07" branchId="all" />);
+        await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.queryByTestId('finance-packages')).toBeNull());
+
+        api.mockImplementation(answer(1));
+        wrap(<FinancePackagesSection bizId="biz-1" period="day" anchor="2026-12-07" branchId="all" />);
+        expect(await screen.findByText('3 000 сом')).toBeTruthy();
     });
 
     test('Finance without package activity says where packages are sold', async () => {

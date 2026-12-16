@@ -2,6 +2,7 @@
 import type { DayOffTeamBoard } from '@shared-client/dayOff';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
 import TeamDaysOffClient from '@/app/dashboard/staff/days-off/TeamDaysOffClient';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
@@ -107,6 +108,18 @@ test('switched off: settings first, modes locked, no assign', async () => {
     fireEvent.click(screen.getByTestId('days-off-enabled'));
     expect(await screen.findByText('Сохранено')).toBeTruthy();
     expect(writes()[0]).toEqual({ url: '/api/dashboard/days-off/settings', method: 'PUT', body: { enabled: true } });
+});
+
+test('settings name the business on screen; another one is current: the text and no «Сохранено» (B-016)', async () => {
+    const text = 'Открыт другой бизнес. Обновите экран и повторите.';
+    replies = [ok(teamBoard()), fail(409, 'business_mismatch', text), ok(teamBoard())];
+    render(<DashboardBizProvider bizId="biz-1"><TeamDaysOffClient /></DashboardBizProvider>);
+    fireEvent.click(await screen.findByTestId('days-off-enabled'));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText('Сохранено')).toBeNull();
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+    expect(put?.[0]).toBe('/api/dashboard/days-off/settings');
+    expect((put?.[1]?.headers as Record<string, string>)['x-kezek-biz-id']).toBe('biz-1');
 });
 
 test('assign over the rule needs an explicit confirmation', async () => {

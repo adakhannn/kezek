@@ -16,9 +16,10 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import { fill, jsonInit, suppliesFetch as apiFetch } from '@/lib/supplies/suppliesView';
 
-type State = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'ready'; settings: ReturnReminderSettings; stats: ReturnReminderStats };
+type State = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'otherBusiness'; text: string } | { kind: 'ready'; settings: ReturnReminderSettings; stats: ReturnReminderStats };
 
 /**
  * «Напоминания о повторном визите» (return reminders CONTRACT §5B, owner): the switch (on by default,
@@ -26,7 +27,7 @@ type State = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'ready'; setting
  * days «отправлено N, записались в течение 7 дней M». Reads GET /api/dashboard/return-reminders; hidden
  * while RETURN_REMINDERS_ENABLED is off (503) or on an older server (404).
  */
-export function ReturnReminderSettingsForm() {
+export function ReturnReminderSettingsForm({ bizId }: { bizId: string }) {
     const { t } = useLanguage();
     const [state, setState] = useState<State>({ kind: 'loading' });
     const [days, setDays] = useState('');
@@ -36,11 +37,13 @@ export function ReturnReminderSettingsForm() {
 
     useEffect(() => {
         let alive = true;
-        void apiFetch<ReturnReminderDashboardResponse>('/api/dashboard/return-reminders').then((result) => {
+        void apiFetch<ReturnReminderDashboardResponse>('/api/dashboard/return-reminders', { headers: bizHeaders(bizId) }).then((result) => {
             if (!alive) return;
             if (result.ok && result.data?.settings && result.data?.stats) {
                 setState({ kind: 'ready', settings: result.data.settings, stats: result.data.stats });
                 setDays(result.data.settings.defaultDays === null ? '' : String(result.data.settings.defaultDays));
+            } else if (!result.ok && result.error === 'business_mismatch') {
+                setState({ kind: 'otherBusiness', text: result.message });
             } else {
                 setState({ kind: 'hidden' });
             }
@@ -48,8 +51,16 @@ export function ReturnReminderSettingsForm() {
         return () => {
             alive = false;
         };
-    }, []);
+    }, [bizId]);
 
+    if (state.kind === 'otherBusiness') {
+        return (
+            <Card variant="elevated" padding="lg" data-testid="return-reminder-settings">
+                <h2 className="type-section-title text-[var(--text-primary)]">{t('returnReminders.ownerTitle')}</h2>
+                <AlertBanner variant="danger" message={state.text} compact className="mt-3" />
+            </Card>
+        );
+    }
     if (state.kind !== 'ready') return null;
     const { settings, stats } = state;
 
@@ -59,7 +70,7 @@ export function ReturnReminderSettingsForm() {
         if (body.enabled !== undefined) setState({ ...state, settings: { ...previous, enabled: body.enabled } });
         setSaving(field);
         setMessage(null);
-        const result = await apiFetch<ReturnReminderSettingsResponse>('/api/dashboard/return-reminders', jsonInit('PUT', body));
+        const result = await apiFetch<ReturnReminderSettingsResponse>('/api/dashboard/return-reminders', jsonInit('PUT', body, bizHeaders(bizId)));
         setSaving(null);
         if (result.ok && result.data?.settings) {
             setState({ kind: 'ready', settings: result.data.settings, stats: state.stats });

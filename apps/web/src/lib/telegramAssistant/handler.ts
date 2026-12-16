@@ -1,0 +1,101 @@
+import { TELEGRAM_ASSISTANT_LIMITS, telegramIdOf } from './config';
+import { telegramAssistantText } from './messages';
+import { commandOf } from './parse';
+
+import type { ChatChannel, ChatReply } from '@/lib/bookingChat/channel';
+import { handleChatMessage, type ChatDeps } from '@/lib/bookingChat/handler';
+import type { ChatPayload, InboundLease, SalonChoice } from '@/lib/bookingChat/store';
+import { clip, guestNameOf } from '@/lib/bookingChat/text';
+import type { HandleResult } from '@/lib/bookingChat/worker';
+
+/**
+ * Telegram's side of the booking chat (docs/assistant/TELEGRAM_ASSISTANT.md): the conversation is src/lib/bookingChat, this
+ * file turns its answers into sendMessage bodies. Everything is plain text (no parse_mode), so neither the model nor a name
+ * can add a link or a button: buttons come only from here.
+ */
+
+export const TELEGRAM_CHANNEL_NOTE = [
+    'Channel: Telegram. The client writes to the Kezek Telegram bot, not on the page of the business, and does not need to sign in.',
+    'After propose_booking the client gets a separate message with the booking and two buttons, «Book» and «Cancel» (in the answer',
+    'language); tell them to check it and press «Book». If a phone number is needed, the bot asks for it after that press: never ask',
+    'for a phone number or a name yourself, and never say that a typed number will do.',
+    'Keep answers short (under 600 characters), plain text without any markdown, no tables.',
+    'If the client wants to book somewhere else, tell them to send /book.',
+].join(' ');
+
+const chatId = (sender: string) => telegramIdOf(sender);
+
+function message(sender: string, body: string, replyMarkup: Record<string, unknown>): ChatPayload {
+    return {
+        chat_id: chatId(sender), text: clip(body, TELEGRAM_ASSISTANT_LIMITS.maxTextChars),
+        link_preview_options: { is_disabled: true }, reply_markup: replyMarkup,
+    };
+}
+
+const line = (value: string | null) => (value ?? '').replace(/\s+/g, ' ').trim();
+const button = (title: string, data: string) => ({ text: clip(title, TELEGRAM_ASSISTANT_LIMITS.maxButtonTitleChars), callback_data: data });
+const inline = (rows: Array<{ text: string; callback_data: string }>) => ({ inline_keyboard: rows.map((item) => [item]) });
+
+/** A button is too short to tell two equal names apart: the message lists them with addresses, the buttons carry the numbers. */
+function choicesPayload(sender: string, reply: Extract<ChatReply, { type: 'choices' }>): ChatPayload {
+    const tr = (key: 'choose.past' | 'choose.others') => telegramAssistantText(reply.locale, key);
+    const salons = [...reply.salons.filter((salon) => salon.past), ...reply.salons.filter((salon) => !salon.past)].slice(0, 10);
+    const row = (salon: SalonChoice) => {
+        const address = clip(line(salon.address), 120);
+        return `${salons.indexOf(salon) + 1}. ${clip(line(salon.name), 120)}${address ? ` • ${address}` : ''}`;
+    };
+    const past = salons.filter((salon) => salon.past);
+    const others = salons.filter((salon) => !salon.past);
+    const list = past.length > 0
+        ? [tr('choose.past'), ...past.map(row), ...(others.length > 0 ? ['', tr('choose.others'), ...others.map(row)] : [])]
+        : others.map(row);
+    return message(sender, `${reply.body}\n\n${list.join('\n')}`,
+        inline(salons.map((salon, index) => button(`${index + 1}. ${line(salon.name)}`, `kb1:s:${salon.biz_id}`))));
+}
+
+export function renderTelegramReply(sender: string, reply: ChatReply): ChatPayload {
+    switch (reply.type) {
+        // Any plain answer takes the «Поделиться номером» keyboard away; without one the field does nothing.
+        case 'text': return message(sender, reply.body, { remove_keyboard: true });
+        case 'draft': return message(sender, reply.body, inline([
+            button(telegramAssistantText(reply.locale, 'button.book'), `kb1:c:${reply.draftId}`),
+            button(telegramAssistantText(reply.locale, 'button.cancel'), `kb1:x:${reply.draftId}`),
+        ]));
+        case 'choices': return choicesPayload(sender, reply);
+        case 'resume': return message(sender, reply.body, inline([
+            button(telegramAssistantText(reply.locale, 'button.resume', { salon: line(reply.salon.name) }), `kb1:s:${reply.salon.biz_id}`),
+            button(telegramAssistantText(reply.locale, 'button.other'), 'kb1:l:list'),
+        ]));
+        case 'ask_contact': return message(sender, reply.body, {
+            keyboard: [[{ text: telegramAssistantText(reply.locale, 'button.shareContact'), request_contact: true }]],
+            resize_keyboard: true, one_time_keyboard: true,
+        });
+    }
+}
+
+/** The model writes the chat's markdown subset; without parse_mode its marks would be shown as they are. */
+export function toTelegramText(markdown: string): string {
+    return clip(markdown.replace(/\r\n/g, '\n').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim(),
+        TELEGRAM_ASSISTANT_LIMITS.maxTextChars);
+}
+
+export const telegramChannel: ChatChannel = {
+    id: 'telegram',
+    logScope: 'TelegramAssistant',
+    // Nothing: even a part of a Telegram id would point at a person.
+    logSender: () => ({}),
+    text: telegramAssistantText,
+    note: TELEGRAM_CHANNEL_NOTE,
+    buttonPattern: /^kb1:([cxsl]):([0-9a-z-]{1,40})$/,
+    answerText: toTelegramText,
+    guest: (_sender, profileName) => ({ phone: null, name: guestNameOf(profileName) ?? 'Telegram' }),
+    guestBookings: () => null,
+    direct: { text: telegramAssistantText, command: commandOf },
+};
+
+export async function handleTelegramInbound(deps: ChatDeps, lease: InboundLease): Promise<HandleResult> {
+    const sender = lease.sender ?? '';
+    if (chatId(sender) === null) return { replies: [], status: 'ignored', outcome: 'no_sender' };
+    const result = await handleChatMessage(deps, telegramChannel, lease);
+    return { ...result, replies: result.replies.map((reply) => renderTelegramReply(sender, reply)) };
+}

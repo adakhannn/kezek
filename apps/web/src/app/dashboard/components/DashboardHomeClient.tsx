@@ -55,7 +55,7 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 ariaLabel={t('dashboard.metrics.ariaLabel', 'Ключевые показатели')}
             />
 
-            <WeeklyDigestHomeCard />
+            {props.reportsVisible ? <WeeklyDigestHomeCard /> : null}
 
             <DashboardLaunchChecklist
                 items={viewModel.launchItems}

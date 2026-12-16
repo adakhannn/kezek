@@ -1,4 +1,5 @@
 import { filterServicesForStaff, resolveScheduleContext, type TemporaryTransfer } from '@core-domain/schedule';
+import { phoneToSend } from '@shared-client/phoneInput';
 import { validateName, validatePhone } from '@shared-client/validation';
 
 import type { Translate } from '../../../i18n';
@@ -39,12 +40,12 @@ export function quickDeskClientPayload(state: ClientState, t: Translate):
         return { ok: true, payload: { clientId: state.selectedClientId, clientName: null, clientPhone: null } };
     }
     const name = state.newClientName.trim();
-    const phone = state.newClientPhone.trim();
+    const phone = phoneToSend(state.newClientPhone);
     if (!validateName(name, true).valid) {
         return { ok: false, error: t(name ? 'ops.desk.errors.nameLength' : 'ops.desk.errors.nameRequired'), field: 'name' };
     }
     if (!validatePhone(phone, true).valid) {
-        return { ok: false, error: t('ops.desk.errors.phoneRequired'), field: 'phone' };
+        return { ok: false, error: t(phone ? 'ui.phone.invalid' : 'ops.desk.errors.phoneRequired'), field: 'phone' };
     }
     return { ok: true, payload: { clientId: null, clientName: name, clientPhone: phone } };
 }

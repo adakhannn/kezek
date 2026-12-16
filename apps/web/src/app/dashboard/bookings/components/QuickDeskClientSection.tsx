@@ -1,5 +1,6 @@
 'use client';
 
+import { sectionAcceptsNew } from '@shared-client/sections';
 import { useState } from 'react';
 
 import { SellVisitPackageModal } from './SellVisitPackageModal';
@@ -7,6 +8,8 @@ import type { QuickDeskClientMode } from './useQuickDeskClient';
 import type { FoundUser } from './useQuickDeskClient';
 
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
+import { PhoneField } from '@/components/ui/PhoneField';
 
 type TranslateFn = (key: string, fallback: string) => string;
 
@@ -43,10 +46,11 @@ export function QuickDeskClientSection({
     searchErr,
     t,
 }: QuickDeskClientSectionProps) {
+    const sellsPackages = sectionAcceptsNew(useDashboardSections(), 'visit_packages');
     const [showSellPackageModal, setShowSellPackageModal] = useState(false);
     const selectedClient = foundUsers.find((u) => u.id === selectedClientId);
     // a package is sold to an account only
-    const canSellPackage = clientMode === 'existing' && selectedClientId && selectedClient?.accountId;
+    const canSellPackage = sellsPackages && clientMode === 'existing' && selectedClientId && selectedClient?.accountId;
 
     const modeBtn = (mode: QuickDeskClientMode, labelKey: string, hintKey: string) => (
         <button
@@ -68,7 +72,7 @@ export function QuickDeskClientSection({
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                 {t('bookings.desk.client', 'Клиент')}
             </h3>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                 {modeBtn('none', 'bookings.desk.clientNone', 'bookings.desk.clientNone.hint')}
                 {modeBtn('existing', 'bookings.desk.clientExisting', 'bookings.desk.clientExisting.hint')}
                 {modeBtn('new', 'bookings.desk.clientNew', 'bookings.desk.clientNew.hint')}
@@ -126,7 +130,7 @@ export function QuickDeskClientSection({
                             <p className="text-xs text-green-600 dark:text-green-400">
                                 {t('bookings.desk.clientMode.found', '')}
                             </p>
-                            {selectedClient?.accountId ? <button
+                            {canSellPackage ? <button
                                 type="button"
                                 onClick={() => setShowSellPackageModal(true)}
                                 className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
@@ -163,12 +167,11 @@ export function QuickDeskClientSection({
                             placeholder={t('bookings.desk.clientName', '')}
                             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
                         />
-                        <input
-                            type="tel"
+                        <PhoneField
+                            aria-label={t('bookings.desk.clientPhone', '')}
+                            autoComplete="off"
                             value={newClientPhone}
-                            onChange={(e) => setNewClientPhone(e.target.value)}
-                            placeholder={t('bookings.desk.clientPhone', '')}
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                            onChange={setNewClientPhone}
                         />
                     </div>
                 </div>

@@ -5,10 +5,12 @@ import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooki
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
 import { cancelVisitPackageSchema, sellVisitPackageSchema, visitPackagesListQuerySchema } from '@/lib/validation/schemas';
 import {
   cancelVisitPackage,
+  isPackageSold,
   listVisitPackages,
   sellVisitPackage,
 } from '@/lib/visitPackagesService';
@@ -52,9 +54,15 @@ export async function runSellVisitPackageHttp(
   }
 
   return withManagerContext(req, 'SellVisitPackage', async ({ admin, bizId, userId }) => {
-    // Selling packages is a paid feature after tariffs launch; packages already sold are honoured.
-    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
-    if (denied) return denied;
+    // The owner keeps «Пакеты визитов» off: no sale. A retry of a sale made before that still reads its lost answer.
+    const off = await sectionDenial(admin, bizId, 'visit_packages');
+    if (off) {
+      if (!requestId || !await isPackageSold(admin, requestId)) return off;
+    } else {
+      // Selling packages is a paid feature after tariffs launch; packages already sold are honoured.
+      const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+      if (denied) return denied;
+    }
     const result = await sellVisitPackage({
       admin,
       bizId,

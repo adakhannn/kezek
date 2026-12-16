@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
 
 import Button from '../../../components/ui/Button';
 import FormField from '../../../components/ui/FormField';
+import PhoneField from '../../../components/ui/PhoneField';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage } from '../../../i18n';
-import { draftNameOk, draftPhoneOk, formatDraftSummary } from '../../../lib/assistant/draftFormat';
+import { draftNameOk, formatDraftSummary } from '../../../lib/assistant/draftFormat';
 import type { DraftSummary } from '../../../lib/assistant/sse';
 
 /**
@@ -62,14 +64,14 @@ export function AssistantDraftCard(props: {
     const status: DraftStatus = (draft.status === 'proposed' || draft.status === 'error') && Date.parse(draft.expires_at) <= now ? 'expired' : draft.status;
     const isNew = draft.summary.client.new;
     const open = status === 'proposed' || status === 'error';
-    const phoneValid = !isNew || draftPhoneOk(phone);
+    const phoneValid = !isNew || (!!phone.trim() && !isPhoneIncomplete(phone));
     const nameValid = !isNew || draftNameOk(name);
 
     const confirm = () => {
         setTouched(true);
         if (!phoneValid || !nameValid || sent.current || draft.pending) return;
         sent.current = true;
-        props.onConfirm(draft, isNew ? { phone: phone.trim(), name: name.trim().replace(/\s+/g, ' ') } : null);
+        props.onConfirm(draft, isNew ? { phone: phoneToSend(phone), name: name.trim().replace(/\s+/g, ' ') } : null);
     };
 
     return (
@@ -91,15 +93,13 @@ export function AssistantDraftCard(props: {
                         error={touched && !nameValid ? t('assistant.draft.nameInvalid') : undefined}
                         testID="assistant-draft-name"
                     />
-                    <FormField
+                    <PhoneField
                         label={t('assistant.draft.phoneLabel')}
                         value={phone}
                         onChangeText={setPhone}
-                        placeholder={t('assistant.draft.phonePlaceholder')}
-                        keyboardType="phone-pad"
                         autoComplete="off"
                         hint={t('assistant.draft.phoneHint')}
-                        error={touched && !phoneValid ? t('assistant.draft.phoneInvalid') : undefined}
+                        error={touched && !phoneValid ? t('ui.phone.invalid') : undefined}
                         testID="assistant-draft-phone"
                     />
                 </View>

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 
 import { getT } from '@/app/_components/i18n/server';
+import { SectionGate } from '@/app/dashboard/components/SectionGate';
 import VisitPackagePlanForm from '@/app/dashboard/visit-packages/VisitPackagePlanForm';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -26,7 +27,11 @@ type PlanRow = {
     is_active: boolean;
 };
 
-export default async function VisitPackageEditPage({
+export default function VisitPackageEditPageGate(props: { params: Promise<{ id: string }> }) {
+    return <SectionGate section="visit_packages" createsNew ownPadding><VisitPackageEditPage {...props} /></SectionGate>;
+}
+
+async function VisitPackageEditPage({
     params,
 }: {
     params: Promise<{ id: string }>;

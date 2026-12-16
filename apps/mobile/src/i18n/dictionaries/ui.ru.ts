@@ -33,4 +33,8 @@ export const uiRu = {
     'ui.availability.more': 'и ещё {count}',
     'ui.availability.none': 'Свободного времени нет',
     'ui.serviceRow.notCombinable': 'Нельзя совместить с выбранным',
+    'ui.phone.invalid': 'Введите 9 цифр после +996. Номер другой страны начните с «+».',
+    'ui.phone.invalidLocal': 'Введите 9 цифр после +996.',
+    'ui.phone.invalidForeign': 'Проверьте номер: нужен код страны и весь номер, например +7 701 123 45 67.',
+    'ui.phone.foreignHint': 'Номер другой страны начните с «+».',
 } as const;

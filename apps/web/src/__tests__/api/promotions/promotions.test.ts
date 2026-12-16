@@ -24,6 +24,9 @@ jest.mock('@/lib/routeParams', () => ({
     getRouteParamUuid: jest.fn(),
 }));
 
+// The check itself: sectionsCommands.test.ts (these mocks answer the queries in order).
+jest.mock('@/lib/sections/businessSections', () => ({ sectionDenial: jest.fn(async () => null) }));
+
 describe('/api/dashboard/branches/[branchId]/promotions', () => {
     const mockAdmin = createMockSupabase();
     const db = recordQueries(mockAdmin);

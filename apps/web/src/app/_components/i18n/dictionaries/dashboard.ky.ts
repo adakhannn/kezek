@@ -38,6 +38,7 @@ export const dashboardKy = {
     'dashboard.nav.settings': 'Жөндөөлөр',
     'dashboard.nav.billing': 'Тариф жана төлөм',
     'dashboard.nav.staff': 'Кызматкерлер',
+    'dashboard.nav.staffShort': 'Команда',
     'dashboard.nav.visitPackages': 'Визит пакеттери',
     'dashboard.quickActions.addService': 'Кызматты кошуу',
     'dashboard.quickActions.addServiceHint': 'баасы менен узактыгын көрсөтүү',

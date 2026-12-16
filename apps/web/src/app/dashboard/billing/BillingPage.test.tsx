@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { BillingPageClient } from './BillingPageClient';
 import { PlanChoiceFlow } from './components/PlanChoiceFlow';
@@ -36,7 +36,7 @@ const ISSUED_INVOICE = {
 
 describe('BillingPageClient', () => {
     test('before launch: «Тарифы скоро» with the read-only catalog', () => {
-        render(<BillingPageClient initial={billingOverviewFixture({ launched: false })} />);
+        render(<BillingPageClient bizId="biz-1" initial={billingOverviewFixture({ launched: false })} />);
         expect(screen.getByText(ru['billing.prelaunch.title'])).toBeTruthy();
         expect(screen.getByTestId('plan-card-salon')).toBeTruthy();
         expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
@@ -49,27 +49,27 @@ describe('BillingPageClient', () => {
             limits: { active_staff: null, branches: 1, whatsapp_monthly: null, assistant_monthly: 50, client_assistant_monthly: 100 },
             usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 12, client_assistant_this_month: 0 },
         };
-        render(<BillingPageClient initial={initial} />);
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
         expect(screen.getByText(ru['billing.prelaunch.text'])).toBeTruthy();
         expect(screen.getByTestId('billing-prelaunch-ai').textContent).toContain(ru['billing.usage.aiPrelaunchTitle']);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('12 из 50');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain('0 из 100');
         expect(screen.queryByTestId('usage-staff')).toBeNull();
         expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): не входит');
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов (сайт и мессенджеры): не входит');
         expect(screen.getByTestId('plan-card-salon').textContent).toContain('ИИ-помощник: 300 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): 1\u00a0000 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов (сайт и мессенджеры): 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(document.body.textContent).not.toMatch(/\$|USD|micro/);
     });
 
     test('after launch the usage shows this month\'s AI questions and client chat messages; a quota of 0 reads «не входит»', () => {
-        render(<BillingPageClient initial={billingOverviewFixture()} />);
+        render(<BillingPageClient bizId="biz-1" initial={billingOverviewFixture()} />);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 10');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
         expect(screen.getByTestId('usage-whatsapp').textContent).toContain(ru['billing.usage.notIncluded']);
         expect(screen.queryByTestId('usage-ai-note-assistant')).toBeNull();
-        expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов (сайт и мессенджеры): 200 сообщений в месяц');
     });
 
     const trial = (limits: { assistant_monthly: number; client_assistant_monthly: number }) => {
@@ -83,7 +83,7 @@ describe('BillingPageClient', () => {
     };
 
     test('during a trial the usage shows the trial bound and, per feature, that it is below the plan (Salon 300 / 1 000)', () => {
-        render(<BillingPageClient initial={trial({ assistant_monthly: 50, client_assistant_monthly: 100 })} />);
+        render(<BillingPageClient bizId="biz-1" initial={trial({ assistant_monthly: 50, client_assistant_monthly: 100 })} />);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 50');
         expect(screen.getByTestId('usage-ai-note-assistant').textContent).toBe('В пробный период ИИ-помощник отвечает на 50 вопросов в месяц, в тарифе — 300 вопросов.');
         expect(screen.getByTestId('usage-ai-note-client-assistant').textContent)
@@ -91,7 +91,7 @@ describe('BillingPageClient', () => {
     });
 
     test('no trial note for a feature whose trial limit equals the plan, or that is off', () => {
-        render(<BillingPageClient initial={trial({ assistant_monthly: 300, client_assistant_monthly: 0 })} />);
+        render(<BillingPageClient bizId="biz-1" initial={trial({ assistant_monthly: 300, client_assistant_monthly: 0 })} />);
         expect(screen.queryByTestId('usage-ai-note-assistant')).toBeNull();
         expect(screen.queryByTestId('usage-ai-note-client-assistant')).toBeNull();
     });
@@ -105,7 +105,7 @@ describe('BillingPageClient', () => {
             ai_state: { assistant: 'cost_cap', client_assistant: 'off' },
             ai_resets_at: '2026-12-31T19:00:00Z',
         };
-        render(<BillingPageClient initial={initial} />);
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
         expect(screen.getByTestId('usage-assistant').textContent).not.toContain('4 из 10');
         expect(screen.getByTestId('usage-assistant').querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')).toBe('10');
@@ -114,7 +114,7 @@ describe('BillingPageClient', () => {
         initial.entitlements.ai_state = { assistant: 'quota', client_assistant: 'ok' };
         initial.entitlements.usage = { ...initial.entitlements.usage, assistant_this_month: 10 };
         cleanup();
-        render(<BillingPageClient initial={initial} />);
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain('12 из 200');
         expect(document.body.textContent).not.toMatch(/\$|USD/);
@@ -123,14 +123,14 @@ describe('BillingPageClient', () => {
     test('an API answer without the AI fields shows no AI rows and no note', () => {
         const initial = billingOverviewFixture({ plans: billingOverviewFixture().plans.map(({ assistant_monthly_quota: _a, client_assistant_monthly_quota: _c, ...plan }) => plan as never) });
         initial.entitlements = { ...initial.entitlements!, limits: { active_staff: 2, branches: 1, whatsapp_monthly: 0 } };
-        render(<BillingPageClient initial={initial} />);
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
         expect(screen.queryByTestId('usage-assistant')).toBeNull();
         expect(screen.queryByTestId('plan-cards-ai-note')).toBeNull();
         expect(screen.getByTestId('plan-card-start').textContent).not.toContain('ИИ-помощник');
     });
 
     test('after launch: status, usage over the limit, and the choose buttons for the owner', () => {
-        render(<BillingPageClient initial={billingOverviewFixture()} />);
+        render(<BillingPageClient bizId="biz-1" initial={billingOverviewFixture()} />);
         expect(screen.getByTestId('billing-status-line').textContent).toBe(ru['billing.current.free']);
         expect(screen.getByText(ru['billing.overLimit.title'])).toBeTruthy();
         expect(screen.getByTestId('usage-staff').textContent).toContain('3 из 2');
@@ -139,7 +139,7 @@ describe('BillingPageClient', () => {
     });
 
     test('a manager sees the plan but cannot choose one', () => {
-        render(<BillingPageClient initial={billingOverviewFixture({ role: 'manager', can_manage: false, can_cancel_renewal: false })} />);
+        render(<BillingPageClient bizId="biz-1" initial={billingOverviewFixture({ role: 'manager', can_manage: false, can_cancel_renewal: false })} />);
         expect(screen.getByText(ru['billing.managerNote'])).toBeTruthy();
         expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
     });
@@ -150,7 +150,7 @@ describe('PlanChoiceFlow', () => {
 
     test('without buyer details the flow starts with the buyer form and validates the INN', async () => {
         mockFetch({});
-        render(<PlanChoiceFlow overview={billingOverviewFixture()} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
+        render(<PlanChoiceFlow bizId="biz-1" overview={billingOverviewFixture()} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
         expect(screen.getByTestId('plan-flow-buyer')).toBeTruthy();
         fireEvent.change(screen.getByLabelText(ru['billing.field.legalName']), { target: { value: 'ИП Асанова' } });
         fireEvent.change(screen.getByLabelText(ru['billing.field.inn']), { target: { value: '123' } });
@@ -168,14 +168,14 @@ describe('PlanChoiceFlow', () => {
             '/api/dashboard/billing/invoices': { body: { ok: true, data: { invoice: ISSUED_INVOICE, reused: false } } },
         });
         const onChanged = jest.fn();
-        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={onChanged} onDowngraded={jest.fn()} />);
+        render(<PlanChoiceFlow bizId="biz-1" overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={onChanged} onDowngraded={jest.fn()} />);
         expect(screen.getByTestId('plan-flow-offer')).toBeTruthy();
         expect(screen.getByTestId('plan-flow-price').textContent).toContain('990');
         expect(screen.getByText(ru['billing.tax.none'])).toBeTruthy();
         // The same limits as the app's choose screen: masters, branches, WhatsApp and both AI features.
         expect(screen.getByTestId('plan-flow-includes').textContent).toBe([
             ru['billing.offer.includes'], 'Активные мастера: до 5', 'Филиалы: до 1', 'WhatsApp клиентам: 150 в месяц',
-            'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц',
+            'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов (сайт и мессенджеры): 200 сообщений в месяц',
             'Итоги недели на почту: входит (состав зависит от тарифа)',
         ].join(''));
         const checkbox = screen.getByTestId('accept-offer') as HTMLInputElement;
@@ -201,7 +201,7 @@ describe('PlanChoiceFlow', () => {
             '/api/dashboard/billing/downgrade': { body: { ok: true, data: { entitlements: {} } } },
         });
         const onDowngraded = jest.fn();
-        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={onDowngraded} />);
+        render(<PlanChoiceFlow bizId="biz-1" overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={onDowngraded} />);
         await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
         await waitFor(() => expect(screen.getByTestId('plan-flow-downgrade')).toBeTruthy());
         expect(screen.getByTestId('plan-flow-downgrade-over').textContent).toContain('до 5 активных мастеров, а у вас 6');
@@ -214,9 +214,82 @@ describe('PlanChoiceFlow', () => {
         const overview = billingOverviewFixture({ offer: { ...billingOverviewFixture().offer, accepted: true, accepted_at: '2026-12-01T00:00:00Z' } });
         overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
         mockFetch({ '/api/dashboard/billing/invoices': { status: 409, body: { ok: false, error: 'billing_unavailable', message: 'raw', details: { code: 'BILLING_SELLER_MISSING' } } } });
-        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="year" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
+        render(<PlanChoiceFlow bizId="biz-1" overview={overview} planCode="studio" cycle="year" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
         await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
         expect(await screen.findByText(ru['billing.error.sellerMissing'])).toBeTruthy();
+    });
+});
+
+describe('another tab switched the business (B-018)', () => {
+    const TEXT = 'Открыт другой бизнес. Обновите экран и повторите.';
+    const refused = { status: 409, body: { ok: false, error: 'business_mismatch', message: TEXT } };
+    const bizOf = (call: Call) => (call.init?.headers as Record<string, string> | undefined)?.['x-kezek-biz-id'];
+    const withBuyer = (accepted: boolean) => {
+        const overview = billingOverviewFixture({ offer: { ...billingOverviewFixture().offer, accepted } });
+        overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
+        return overview;
+    };
+    const flow = (overview: ReturnType<typeof withBuyer>, planCode = 'studio') =>
+        render(<PlanChoiceFlow bizId="biz-1" overview={overview} planCode={planCode} cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
+    const refuse = (...paths: string[]) => mockFetch(Object.fromEntries(paths.map((path) => [`/api/dashboard/billing/${path}`, refused])));
+    const expectRefused = async (paths: string[]) => {
+        expect(await screen.findByText(TEXT)).toBeTruthy();
+        expect(calls.map((call) => call.url)).toEqual(paths.map((path) => `/api/dashboard/billing/${path}`));
+        for (const call of calls) expect(bizOf(call)).toBe('biz-1');
+    };
+    afterEach(() => { (global as { fetch?: unknown }).fetch = undefined; });
+
+    test('buyer details: the text, and the flow stays on its step', async () => {
+        refuse('buyer');
+        flow(billingOverviewFixture() as ReturnType<typeof withBuyer>);
+        fireEvent.change(screen.getByLabelText(ru['billing.field.legalName']), { target: { value: 'ИП Асанова' } });
+        fireEvent.change(screen.getByLabelText(ru['billing.field.inn']), { target: { value: '12345678901234' } });
+        fireEvent.change(screen.getByLabelText(ru['billing.field.address']), { target: { value: 'Ош, Ленина 1' } });
+        fireEvent.click(screen.getByText(ru['billing.buyer.save']));
+        await expectRefused(['buyer']);
+        expect(screen.getByTestId('plan-flow-buyer')).toBeTruthy();
+    });
+
+    test('the offer: after the refusal no invoice is asked for', async () => {
+        refuse('accept-offer', 'invoices');
+        flow(withBuyer(false));
+        fireEvent.click(screen.getByTestId('accept-offer'));
+        fireEvent.click(screen.getByTestId('plan-flow-issue'));
+        await expectRefused(['accept-offer']);
+    });
+
+    test('the invoice: not shown as issued', async () => {
+        refuse('invoices');
+        flow(withBuyer(true));
+        fireEvent.click(screen.getByTestId('plan-flow-issue'));
+        await expectRefused(['invoices']);
+        expect(screen.queryByTestId('plan-flow-invoice')).toBeNull();
+    });
+
+    test('the downgrade', async () => {
+        mockFetch({
+            '/api/dashboard/billing/invoices': { status: 409, body: { ok: false, error: 'downgrade_next_period' } },
+            '/api/dashboard/billing/downgrade': refused,
+        });
+        flow(withBuyer(true));
+        fireEvent.click(screen.getByTestId('plan-flow-issue'));
+        fireEvent.click(await screen.findByTestId('plan-flow-downgrade-confirm'));
+        await expectRefused(['invoices', 'downgrade']);
+    });
+
+    test.each([[false, 'cancel-renewal'], [true, 'resume-renewal']])('the renewal (cancelled already: %s): the text, no «отменено» or «возобновлено»', async (cancelled, path) => {
+        const initial = billingOverviewFixture();
+        initial.entitlements = {
+            ...initial.entitlements!, status: 'active', plan: { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio' },
+            subscription: { ...initial.entitlements!.subscription!, plan_code: 'studio', status: 'active', billing_cycle: 'month', current_period_end: '2027-01-15T00:00:00Z', cancel_at_period_end: cancelled },
+        };
+        refuse(path);
+        render(<BillingPageClient bizId="biz-1" initial={initial} />);
+        fireEvent.click(screen.getByTestId(`billing-${path}`));
+        if (!cancelled) fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: ru['billing.current.cancelConfirm'] }));
+        await expectRefused([path]);
+        expect(screen.queryByText(ru['billing.current.cancelled'])).toBeNull();
+        expect(screen.queryByText(ru['billing.current.resumed'])).toBeNull();
     });
 });
 

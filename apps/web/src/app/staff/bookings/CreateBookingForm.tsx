@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { filterSlotsByContext } from '@core-domain/schedule';
+import { phoneToSend } from '@shared-client/phoneInput';
 import { addMinutes } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,6 +10,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { Card } from '@/components/ui/Card';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { getFreeSlotsForServiceDay, getFreeSlotsForComplexDay, createInternalBooking, createInternalComplexBooking } from '@/lib/bookingDashboardService';
@@ -199,7 +201,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
         }
 
         const name = newClientName.trim();
-        const phone = newClientPhone.trim();
+        const phone = phoneToSend(newClientPhone);
 
         const nameValidation = validateName(name, true);
         if (!nameValidation.valid) {
@@ -216,11 +218,12 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
         const phoneValidation = validatePhone(phone, true);
         if (!phoneValidation.valid) {
             toast.showError(
-                phoneValidation.error ||
-                    t(
-                        'staff.cabinet.bookings.create.errors.phoneRequired',
-                        'Введите корректный номер телефона',
-                    ),
+                phone
+                    ? t('phoneField.invalid')
+                    : t(
+                          'staff.cabinet.bookings.create.errors.phoneRequired',
+                          'Введите корректный номер телефона',
+                      ),
             );
             return;
         }
@@ -469,23 +472,14 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            {t('staff.cabinet.bookings.create.clientPhone', 'Телефон')}{' '}
-                            <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                            type="tel"
-                            className="w-full px-4 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            placeholder="+996555123456"
+                        <PhoneField
+                            label={`${t('staff.cabinet.bookings.create.clientPhone')} *`}
+                            labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
+                            className="!rounded-lg sm:!py-2.5 dark:!bg-gray-900"
+                            autoComplete="off"
                             value={newClientPhone}
-                            onChange={(e) => setNewClientPhone(e.target.value)}
+                            onChange={setNewClientPhone}
                         />
-                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                            {t(
-                                'staff.cabinet.bookings.create.phoneFormat',
-                                'Формат: +996555123456',
-                            )}
-                        </p>
                     </div>
                 </div>
             </div>

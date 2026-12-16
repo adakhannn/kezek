@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **340 route-файлов, 409 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **347 route-файлов, 418 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 881 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `02640a7118a180256894bd357919bd2e2f8b855b68df9f27ee1e444d0fba1b14`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 901 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `acd61714c8587d064e45ff52cedbc0870376a6547302ccd2e372ca80859b44a1`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -58,6 +58,7 @@
 | `/admin/api/businesses/[id]/members/revoke` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/members/revoke/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/owner/list` | GET | [route](../../apps/web/src/app/admin/api/businesses/[id]/owner/list/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/owner/save` | POST, PUT | [route](../../apps/web/src/app/admin/api/businesses/[id]/owner/save/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
+| `/admin/api/businesses/[id]/sections` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/sections/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/update` | PATCH | [route](../../apps/web/src/app/admin/api/businesses/[id]/update/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/create` | POST | [route](../../apps/web/src/app/admin/api/businesses/create/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/list` | GET | [route](../../apps/web/src/app/admin/api/businesses/list/route.ts) | [runAdminBusinessListHttp](../../apps/web/src/lib/adminPanelHttpService.ts) | [справочник](ADMIN_API.md) |
@@ -128,10 +129,13 @@
 | `/api/auth/yandex/callback` | GET | [route](../../apps/web/src/app/api/auth/yandex/callback/route.ts) | [runYandexAuthCallbackHttp](../../apps/web/src/lib/yandexAuthCallbackHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/yandex/link/start` | POST | [route](../../apps/web/src/app/api/auth/yandex/link/start/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/yandex/start` | GET | [route](../../apps/web/src/app/api/auth/yandex/start/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/bookings/[id]/cancel-request` | POST | [route](../../apps/web/src/app/api/bookings/[id]/cancel-request/route.ts) | [runCancelRequestHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/cancel` | POST | [route](../../apps/web/src/app/api/bookings/[id]/cancel/route.ts) | [runBookingCancelHttp](../../apps/web/src/lib/bookingCancelHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/confirm` | POST | [route](../../apps/web/src/app/api/bookings/[id]/confirm/route.ts) | [runConfirmBookingHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/[id]/history` | GET | [route](../../apps/web/src/app/api/bookings/[id]/history/route.ts) | [runBookingHistoryHttp](../../apps/web/src/lib/bookingHistoryHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/mark-attendance` | POST | [route](../../apps/web/src/app/api/bookings/[id]/mark-attendance/route.ts) | [runMarkAttendanceHttp](../../apps/web/src/lib/markAttendanceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/reschedule` | POST | [route](../../apps/web/src/app/api/bookings/[id]/reschedule/route.ts) | [runBookingRescheduleHttp](../../apps/web/src/lib/bookingRescheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/cancel-requests` | GET | [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) | [runCancelRequestListHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/client-identities` | POST | [route](../../apps/web/src/app/api/bookings/client-identities/route.ts) | [runDashboardBookingClientIdentityHttp](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/bookings/internal` | POST | [route](../../apps/web/src/app/api/bookings/internal/route.ts) | [runInternalBookingHttp](../../apps/web/src/lib/internalBookingHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/delete` | POST | [route](../../apps/web/src/app/api/branches/[id]/delete/route.ts) | [runBranchDeleteHttp](../../apps/web/src/lib/branchDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
@@ -154,7 +158,7 @@
 | `/api/cron/recalculate-ratings` | GET | [route](../../apps/web/src/app/api/cron/recalculate-ratings/route.ts) | [runRecalculateRatingsCronHttp](../../apps/web/src/lib/recalculateRatingsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/staff-rankings` | GET | [route](../../apps/web/src/app/api/cron/staff-rankings/route.ts) | [runStaffRankingsCronHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/weekly-digest` | GET | [route](../../apps/web/src/app/api/cron/weekly-digest/route.ts) | [runWeeklyDigestCronHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
-| `/api/cron/whatsapp-assistant` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts) | [runWhatsAppAssistantOnce](../../apps/web/src/lib/whatsappAssistant/service.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/whatsapp-assistant` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts) | Внутри route; читать исходник | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -172,6 +176,7 @@
 | `/api/dashboard/billing/online-staff` | POST | [route](../../apps/web/src/app/api/dashboard/billing/online-staff/route.ts) | [runBillingOnlineStaffHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/resume-renewal` | POST | [route](../../apps/web/src/app/api/dashboard/billing/resume-renewal/route.ts) | [runBillingRenewalHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing` | GET | [route](../../apps/web/src/app/api/dashboard/billing/route.ts) | [runBillingOverviewHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/booking-cancel-setting` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts) | [runBookingCancelSettingReadHttp, runBookingCancelSettingWriteHttp](../../apps/web/src/lib/bookingCancelSettingHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/bookings/[id]/promotion/revert` | POST | [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts) | [runRevertPromotionUseHttp](../../apps/web/src/lib/promotionRevertService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions/[promotionId]` | PATCH, DELETE | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts) | [runDeleteBranchPromotionHttp, runUpdateBranchPromotionHttp](../../apps/web/src/lib/branchPromotionHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions` | GET, POST | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts) | [runCreateBranchPromotionHttp, runListBranchPromotionsHttp](../../apps/web/src/lib/branchPromotionsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
@@ -218,6 +223,7 @@
 | `/api/dashboard/rankings` | GET | [route](../../apps/web/src/app/api/dashboard/rankings/route.ts) | [runOwnerRankingsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reports` | GET | [route](../../apps/web/src/app/api/dashboard/reports/route.ts) | [runReportsHttp](../../apps/web/src/lib/reports/reportsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/return-reminders` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/return-reminders/route.ts) | [runDashboardReturnRemindersHttp](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/sections` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/sections/route.ts) | [runSectionsReadHttp, runSectionsWriteHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services/[id]/return-reminder` | PUT | [route](../../apps/web/src/app/api/dashboard/services/[id]/return-reminder/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services/[id]` | GET | [route](../../apps/web/src/app/api/dashboard/services/[id]/route.ts) | [runServiceForEditHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services` | GET | [route](../../apps/web/src/app/api/dashboard/services/route.ts) | [runServicesOverviewHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -252,6 +258,7 @@
 | `/api/dashboard/visit-packages/uses/[id]/revert` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/uses/[id]/revert/route.ts) | [runRevertVisitPackageUseHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/weekly-digest` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/weekly-digest/route.ts) | [runWeeklyDigestReadHttp, runWeeklyDigestWriteHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
+| `/api/me/business-sections` | GET | [route](../../apps/web/src/app/api/me/business-sections/route.ts) | [runMemberSectionsHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/favorites/[branchId]` | PUT, DELETE | [route](../../apps/web/src/app/api/me/favorites/[branchId]/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

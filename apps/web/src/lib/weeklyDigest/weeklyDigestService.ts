@@ -10,6 +10,7 @@ import { logError, logWarn } from '@/lib/log';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
 import { ProviderDeliveryError } from '@/lib/notifications/outboxTypes';
 import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
+import { readSectionRows } from '@/lib/sections/businessSections';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { writeDigestAdvice, type AdviceOutcome } from '@/lib/weeklyDigest/weeklyDigestAdvice';
 import { addDays, buildWeeklyDigestData, DigestBuildError, localDate, type DigestBuildResult } from '@/lib/weeklyDigest/weeklyDigestData';
@@ -230,7 +231,9 @@ export async function deliverWeeklyDigest(admin: Admin, claim: DeliveryClaim, fe
         const token = claim.unsubscribe_token && UNSUBSCRIBE_TOKEN.test(claim.unsubscribe_token) ? claim.unsubscribe_token : null;
         const unsubscribeUrl = token ? `${origin}/weekly-digest/unsubscribe/${token}` : null;
         const oneClickUrl = token ? `${origin}/api/weekly-digest/unsubscribe/${token}` : null;
-        const letter = buildWeeklyDigestLetter(digest, { locale: recipient.locale, business: biz.name, origin, unsubscribeUrl });
+        const sections = await readSectionRows(admin, claim.biz_id);
+        const reportsVisible = !sections?.some((item) => item.section === 'reports' && item.is_on === false);
+        const letter = buildWeeklyDigestLetter(digest, { locale: recipient.locale, business: biz.name, origin, unsubscribeUrl, reportsVisible });
         let retry = false;
         let wanted = 0;
 

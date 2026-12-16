@@ -4,10 +4,12 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { SoldPackageListItem } from '@/lib/visitPackagesService';
 
 export type SoldPackage = SoldPackageListItem;
@@ -38,6 +40,7 @@ function newRequestId(): string {
 
 export default function SoldPackagesListClient() {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const reasonId = useId();
     const [packages, setPackages] = useState<SoldPackage[]>([]);
     const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -148,7 +151,7 @@ export default function SoldPackagesListClient() {
         try {
             const res = await fetch(`/api/dashboard/visit-packages/${cancelling.id}/cancel`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ reason: reason.trim(), request_id: requestId, expected_refund: expectedRefund ?? 0 }),
             });
             const json = await res.json().catch(() => null);
@@ -251,7 +254,7 @@ export default function SoldPackagesListClient() {
                     </p>
                 )}
                 {!loading && !error && packages.length > 0 && (
-                    <table data-testid="sold-packages-table" className="w-full text-left text-sm">
+                    <table data-testid="sold-packages-table" className="stack-table w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-gray-200 dark:border-gray-700">
                                 <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
@@ -292,7 +295,7 @@ export default function SoldPackagesListClient() {
                                             <ClientCardLauncher className="mt-1 block" clientId={pkg.client_id} clientName={pkg.client_name} />
                                         ) : null}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-full className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         <div>{planName(pkg)}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400">{kindLabel(pkg)}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400">
@@ -317,14 +320,14 @@ export default function SoldPackagesListClient() {
                                             </div>
                                         )}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colRemaining', 'Осталось визитов')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         {pkg.remaining_visits}
                                         {(pkg.visits_total ?? pkg.plan_visit_count) != null && ` / ${pkg.visits_total ?? pkg.plan_visit_count}`}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colValidUntil', 'Действует до')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         {formatDate(pkg.valid_until)}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-600 dark:text-gray-400">
+                                    <td data-label={t('dashboard.visitPackages.sold.colPurchased', 'Куплен')} className="py-3 px-2 text-gray-600 dark:text-gray-400">
                                         {formatDate(pkg.purchased_at)}
                                     </td>
                                     <td className="py-3 px-2">
@@ -332,7 +335,7 @@ export default function SoldPackagesListClient() {
                                             {t(STATUS_KEYS[pkg.status], pkg.status)}
                                         </span>
                                     </td>
-                                    <td className="py-3 px-2 text-right">
+                                    <td data-full className="py-3 px-2 text-right">
                                         {pkg.status !== 'cancelled' && (
                                             <Button
                                                 type="button"

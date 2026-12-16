@@ -4,6 +4,8 @@
  * «Тариф и оплата», docs/api/ADMIN_API.md, lib/billing/billingErrors.ts) to a localized message.
  */
 
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
+
 export type Translate = (key: string, fallback?: string) => string;
 
 export type BillingApiFailure = {
@@ -51,11 +53,11 @@ export async function billingRequest<T>(url: string, init?: RequestInit): Promis
     return { ok: true, data: (body.data ?? body) as T };
 }
 
-/** A JSON POST/PUT through billingRequest. */
-export function billingSend<T>(url: string, body: unknown, method: 'POST' | 'PUT' = 'POST'): Promise<BillingApiResult<T>> {
+/** A JSON POST/PUT through billingRequest. `bizId`: the business on screen; the server refuses (409) when another one is current. */
+export function billingSend<T>(url: string, body: unknown, method: 'POST' | 'PUT' = 'POST', bizId?: string): Promise<BillingApiResult<T>> {
     return billingRequest<T>(url, {
         method,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
         body: body === undefined ? undefined : JSON.stringify(body),
     });
 }
@@ -110,6 +112,8 @@ export function billingErrorMessage(failure: Pick<BillingApiFailure, 'error' | '
         default: break;
     }
     switch (error) {
+        // The server's text names the reason and what to do (the same on every cabinet form).
+        case 'business_mismatch': return failure.message ?? t('billing.error.generic', 'Не удалось выполнить действие. Попробуйте ещё раз.');
         case 'network': return t('billing.error.network', 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.');
         case 'auth': return t('billing.error.auth', 'Сессия истекла. Войдите снова.');
         case 'forbidden': return t('billing.error.forbidden', 'Тарифом и оплатой управляет только владелец бизнеса.');

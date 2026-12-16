@@ -4,12 +4,18 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
 
+import { SignOutButton } from '../SignOutButton';
+
+import { buttonStyles } from '@/components/ui/buttonStyles';
+
 export type WorkspaceNavItem = {
     href: string;
     label: string;
     icon: ReactNode;
     match?: (pathname: string) => boolean;
     mobilePrimary?: boolean;
+    /** A shorter name for the bottom bar of a phone, when the label does not fit a fifth of 320 px. */
+    mobileLabel?: string;
 };
 
 type WorkspaceNavListProps = {
@@ -94,6 +100,7 @@ function WorkspaceSidebarPanel({
     headerSlot,
     onNavigate,
     closeButton,
+    footer,
 }: {
     title: string;
     subtitle: string;
@@ -104,6 +111,8 @@ function WorkspaceSidebarPanel({
     headerSlot?: ReactNode;
     onNavigate?: () => void;
     closeButton?: ReactNode;
+    /** Under the sections, always in view. */
+    footer?: ReactNode;
 }) {
     return (
         <div className="flex h-full flex-col overflow-hidden rounded-[32px] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-xl)]">
@@ -129,6 +138,7 @@ function WorkspaceSidebarPanel({
                 </div>
                 <WorkspaceNavList items={items} pathname={pathname} onNavigate={onNavigate} />
             </div>
+            {footer ? <div className="border-t border-[var(--border-subtle)] p-3 sm:px-4">{footer}</div> : null}
         </div>
     );
 }
@@ -179,6 +189,7 @@ function WorkspaceMobileBar({
 
     return (
         <nav
+            data-workspace-bar
             className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[89] grid grid-cols-5 rounded-[24px] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_96%,transparent)] p-1.5 shadow-[var(--shadow-xl)] backdrop-blur-xl md:hidden"
             aria-label={moreLabel}
         >
@@ -191,14 +202,14 @@ function WorkspaceMobileBar({
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
                         className={clsx(
-                            'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
+                            'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
                             active
                                 ? 'bg-[color:color-mix(in_srgb,var(--accent-primary)_16%,var(--surface-card))] text-[var(--accent-primary)]'
                                 : 'text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
                         )}
                     >
                         <span className="[&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>
-                        <span className="w-full truncate text-center">{item.label}</span>
+                        <span className="w-full truncate text-center">{item.mobileLabel ?? item.label}</span>
                     </Link>
                 );
             })}
@@ -208,7 +219,7 @@ function WorkspaceMobileBar({
                 aria-label={moreLabel}
                 aria-expanded={isOpen}
                 className={clsx(
-                    'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
+                    'flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-medium tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
                     secondaryIsActive
                         ? 'bg-[color:color-mix(in_srgb,var(--accent-primary)_16%,var(--surface-card))] text-[var(--accent-primary)]'
                         : 'text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
@@ -350,6 +361,7 @@ export function WorkspaceSidebarShell({
                             navTitle={navTitle}
                             headerSlot={headerSlot}
                             onNavigate={onClose}
+                            footer={<SignOutButton onAction={onClose} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} />}
                             closeButton={
                                 <button
                                     type="button"

@@ -3,11 +3,13 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 
 import Button from '../../../components/ui/Button';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup } from '../../../components/ui/FormField';
+import PhoneField from '../../../components/ui/PhoneField';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
@@ -20,11 +22,13 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
+import { LoadError } from '../opsKit/ui';
 import { ClientAssistantSettingsSection } from './ClientAssistantSettingsSection';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
 import { BusinessProfileForm } from './BusinessProfileForm';
 import { BusinessCoverForm } from './BusinessCoverForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
+import { BookingCancelSettingsSection } from './BookingCancelSettingsSection';
 import { QueryState } from './catalogUi';
 import { ReturnReminderSettingsSection } from './ReturnReminderSettingsSection';
 import { timeZoneLabel, timeZoneOptions } from './settings';
@@ -58,6 +62,17 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                 <Screen keyboard testID="manage-settings-screen">
                     {/* The header says "Настройки": one muted line names the business. */}
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
+                    {/* «Разделы» (docs/BUSINESS_SECTIONS.md): the first block, as on the website. */}
+                    <ListGroup>
+                        <ListRow
+                            icon="apps-outline"
+                            title={t('sections.title')}
+                            subtitle={t('sections.cardDescription')}
+                            subtitleNumberOfLines={3}
+                            onPress={() => navigation.navigate('ManageSections', { bizId, bizName, tz: tz ?? null })}
+                            testID="settings-open-sections"
+                        />
+                    </ListGroup>
                     <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
                     <BusinessCoverForm bizId={bizId} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
@@ -66,6 +81,12 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
                     {/* An older server does not read the queue settings: no block rather than a wrong «Выключена». */}
                     {query.data!.walk_in_queue ? <WalkInQueueSettingsForm bizId={bizId} initial={query.data!.walk_in_queue} /> : null}
+                    {/* Not read: no fields, so nothing can be saved over the real settings. */}
+                    {query.data!.walk_in_queue === null ? (
+                        <Section title={t('queue.settings.title')} testID="settings-walk-in-queue-failed">
+                            <LoadError title={t('queue.settings.loadError')} onRetry={() => void query.refetch()} compact />
+                        </Section>
+                    ) : null}
                     {typeof query.data!.review_requests_enabled === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}
@@ -87,6 +108,8 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                         tz={tz ?? query.data!.tz}
                         onOpenBilling={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
                     />
+                    {/* «Кто может отменять записи клиентов»: its own read; hidden while it loads and on an older server. */}
+                    <BookingCancelSettingsSection bizId={bizId} />
                     {/* «Итоги недели на почту»: its own read; hidden while it loads and on an older server. */}
                     <WeeklyDigestSettingsSection bizId={bizId} />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
@@ -109,9 +132,9 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
     );
 }
 
-const FIELDS: { field: keyof ContactFields; label: 'catalog.business.contactSettings.phone' | 'catalog.business.contactSettings.whatsapp' | 'catalog.business.contactSettings.email' | 'catalog.business.contactSettings.website'; hint?: 'catalog.business.contactSettings.phoneHint' | 'catalog.business.contactSettings.whatsappHint' | 'catalog.business.contactSettings.websiteHint'; placeholder: string; keyboard: 'phone-pad' | 'email-address' | 'url' }[] = [
-    { field: 'contact_phone', label: 'catalog.business.contactSettings.phone', hint: 'catalog.business.contactSettings.phoneHint', placeholder: '+996555123456', keyboard: 'phone-pad' },
-    { field: 'contact_whatsapp', label: 'catalog.business.contactSettings.whatsapp', hint: 'catalog.business.contactSettings.whatsappHint', placeholder: '+996555123456', keyboard: 'phone-pad' },
+const FIELDS: { field: keyof ContactFields; label: 'catalog.business.contactSettings.phone' | 'catalog.business.contactSettings.whatsapp' | 'catalog.business.contactSettings.email' | 'catalog.business.contactSettings.website'; hint?: 'catalog.business.contactSettings.phoneHint' | 'catalog.business.contactSettings.whatsappHint' | 'catalog.business.contactSettings.websiteHint'; placeholder?: string; keyboard: 'phone-pad' | 'email-address' | 'url' }[] = [
+    { field: 'contact_phone', label: 'catalog.business.contactSettings.phone', hint: 'catalog.business.contactSettings.phoneHint', keyboard: 'phone-pad' },
+    { field: 'contact_whatsapp', label: 'catalog.business.contactSettings.whatsapp', hint: 'catalog.business.contactSettings.whatsappHint', keyboard: 'phone-pad' },
     { field: 'contact_email', label: 'catalog.business.contactSettings.email', placeholder: 'hello@example.com', keyboard: 'email-address' },
     { field: 'website_url', label: 'catalog.business.contactSettings.website', hint: 'catalog.business.contactSettings.websiteHint', placeholder: 'https://example.com', keyboard: 'url' },
 ];
@@ -133,6 +156,13 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
     const [message, setMessage] = useState<Message>(null);
 
     const save = async () => {
+        const savedForm = contactsFrom(initial);
+        const unfinished = (['contact_phone', 'contact_whatsapp'] as const)
+            .some((field) => form[field] !== savedForm[field] && isPhoneIncomplete(form[field]));
+        if (unfinished) {
+            setMessage({ variant: 'danger', text: t('ui.phone.invalid') });
+            return;
+        }
         setSaving(true);
         setMessage(null);
         try {
@@ -157,7 +187,18 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             {/* A page section like «Часовой пояс» below, not a small form eyebrow. */}
             <Section title={t('catalog.business.contactSettings.heading')} caption={t('catalog.business.contactSettings.description')}>
                 <FieldGroup>
-                    {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (
+                    {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (keyboard === 'phone-pad' ? (
+                        <PhoneField
+                            key={field}
+                            label={t(label)}
+                            value={form[field]}
+                            onChangeText={(value) => setForm((current) => ({ ...current, [field]: value }))}
+                            hint={hint ? t(hint) : undefined}
+                            foreignHint={field === 'contact_phone'}
+                            autoComplete="off"
+                            testID={`settings-${field}`}
+                        />
+                    ) : (
                         <FormField
                             key={field}
                             label={t(label)}
@@ -170,7 +211,7 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
                             autoCorrect={false}
                             testID={`settings-${field}`}
                         />
-                    ))}
+                    )))}
                 </FieldGroup>
             </Section>
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
@@ -202,6 +243,12 @@ function SwitchSettingForm({ bizId, initial, field, patchKey, sectionTitle, titl
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [optOut, setOptOut] = useState(initial);
+    // Changed on the «Разделы» screen meanwhile: the same value, shown here too.
+    const [shown, setShown] = useState(initial);
+    if (shown !== initial) {
+        setShown(initial);
+        setOptOut(initial);
+    }
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<Message>(null);
 

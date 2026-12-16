@@ -1,12 +1,15 @@
 'use client';
 
 import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus } from '@core-domain/booking';
+import type { BookingCancellationDto, BookingHistoryDto } from '@shared-client/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingClientCardBlock';
+import { BookingHistoryBlock } from './BookingHistoryBlock';
 import { BookingSuccess } from './BookingSuccess';
+import { BookingTeamActions } from './BookingTeamActions';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
@@ -69,6 +72,10 @@ type BookingLayoutProps = {
     review?: { id: string; rating: number; comment: string | null } | null;
     /** The team's view (viewer staff): the client's «Важно» notes and «Карточка клиента» (client card step 2). */
     clientCard?: BookingClientCardInfo | null;
+    /** A cancelled booking: the side that cancelled and the reason (docs/BOOKING_CANCELLATION.md). */
+    cancellation?: BookingCancellationDto | null;
+    /** The team's view: who changed the booking, when and why. */
+    history?: BookingHistoryDto | null;
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
@@ -136,6 +143,8 @@ export default function BookingLayoutClient({
     ids,
     review = null,
     clientCard = null,
+    cancellation = null,
+    history = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -189,6 +198,8 @@ export default function BookingLayoutClient({
     const repeatHref = isClient && (status === 'cancelled' || status === 'no_show') && salonSlug
         ? salonPageHref({ slug: salonSlug, branchId: ids?.branchId ?? null, serviceIds, staffId: null })
         : null;
+    // A guest whose booking the salon cancelled: the salon page, the only preset a receipt may carry.
+    const guestAgainHref = viewer === 'guest' && status === 'cancelled' && cancellation?.by === 'business' && salonSlug ? `/b/${salonSlug}` : null;
     const rescheduleBooking = useMemo(
         () => (ids?.bizId && ids.branchId && ids.staffId
             ? {
@@ -209,7 +220,8 @@ export default function BookingLayoutClient({
 
     let notice: string | null = null;
     if (viewer === 'staff') {
-        notice = t('booking.visit.staffView');
+        // Not next to buttons that do change it.
+        if (!Object.values(history?.actions ?? {}).some(Boolean)) notice = t('booking.visit.staffView');
     } else if (actions.started && (status === 'hold' || status === 'confirmed')) {
         notice = t('booking.details.startedNotice');
     } else if (isClient && actions.rescheduleNeedsBusiness) {
@@ -249,6 +261,10 @@ export default function BookingLayoutClient({
         : packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : t('booking.visit.package', 'По пакету визитов');
 
     const trackEnd = status === 'cancelled' || status === 'no_show' ? status : null;
+    // The client and the guest learn that the salon cancelled and why; the team reads it in the history.
+    const salonCancelled = status === 'cancelled' && viewer !== 'staff' && cancellation?.by === 'business' ? cancellation : null;
+    const cancelReason = salonCancelled?.reason_code === 'other' ? salonCancelled.reason_text
+        : salonCancelled?.reason_code && salonCancelled.reason_code !== 'client_asked' ? t(`booking.cancelReason.${salonCancelled.reason_code}`) : null;
     const track = [
         { key: 'pending', label: t('booking.visit.track.pending', 'В ожидании'), done: true },
         { key: 'confirmed', label: t('booking.visit.track.confirmed', 'Подтверждено'), done: status === 'confirmed' || status === 'paid' },
@@ -335,12 +351,22 @@ export default function BookingLayoutClient({
                 ) : null}
 
                 {trackEnd ? (
-                    <p
+                    <div
                         className={`rounded-[var(--radius-card)] px-4 py-3 text-[15px] font-medium ${trackEnd === 'cancelled' ? 'bg-[var(--status-danger-soft)] text-[var(--status-danger)]' : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'}`}
                         data-testid="booking-track-end"
                     >
-                        {trackEnd === 'cancelled' ? t('booking.visit.track.cancelled', 'Запись отменена') : t('booking.visit.track.noShow', 'Клиент не пришёл')}
-                    </p>
+                        <p>
+                            {trackEnd === 'no_show' ? t('booking.visit.track.noShow', 'Клиент не пришёл')
+                                : salonCancelled?.reason_code === 'client_asked' ? t('booking.cancelled.asked', 'Запись отменена по вашей просьбе. Если вы не просили, напишите салону.')
+                                : salonCancelled ? t('booking.cancelled.byBusiness', 'Салон отменил запись')
+                                : t('booking.visit.track.cancelled', 'Запись отменена')}
+                        </p>
+                        {cancelReason ? (
+                            <p className="mt-1 break-words font-normal text-[var(--text-primary)]" data-testid="booking-cancel-reason">
+                                {t('booking.cancelled.reason', 'Причина: {reason}').replace('{reason}', () => cancelReason)}
+                            </p>
+                        ) : null}
+                    </div>
                 ) : (
                     <ol className="flex items-start" aria-label={t('booking.visit.track.label', 'Статус записи')} data-testid="booking-track">
                         {track.map((step, index) => (
@@ -426,11 +452,15 @@ export default function BookingLayoutClient({
                     <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />
                 ) : null}
 
+                {viewer === 'staff' && history ? <BookingTeamActions bookingId={bookingId} history={history} /> : null}
+
+                {viewer === 'staff' && history ? <BookingHistoryBlock history={history} timeZone={tz} /> : null}
+
                 {notice ? (
                     <p className="text-sm text-[var(--text-secondary)]" data-testid="booking-details-hint">{notice}</p>
                 ) : null}
 
-                {canReview || bookAgainHref || repeatHref ? (
+                {canReview || bookAgainHref || repeatHref || guestAgainHref ? (
                     // One ink button: «Оставить отзыв» while there is no review, else «Записаться снова».
                     <div className="flex flex-col gap-2">
                         {canReview && !review ? (
@@ -446,6 +476,11 @@ export default function BookingLayoutClient({
                         {repeatHref ? (
                             <Link href={repeatHref} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} data-testid="booking-repeat">
                                 {t('cabinet.visit.repeat', 'Повторить запись')}
+                            </Link>
+                        ) : null}
+                        {guestAgainHref ? (
+                            <Link href={guestAgainHref} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} data-testid="booking-guest-again">
+                                {t('booking.visit.bookAgain', 'Записаться снова')}
                             </Link>
                         ) : null}
                         {canReview && review ? (

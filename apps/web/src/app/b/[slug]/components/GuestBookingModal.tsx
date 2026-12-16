@@ -4,6 +4,7 @@ import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 
 type GuestBookingForm = {
     client_name: string;
@@ -90,13 +91,11 @@ export function GuestBookingModal({
                     disabled={loading}
                     autoFocus
                 />
-                <Input
+                <PhoneField
                     label={t('booking.guest.phone', 'Телефон') + ' *'}
-                    type="tel"
                     value={form.client_phone}
-                    onChange={(e) => onFormChange({ ...form, client_phone: e.target.value })}
+                    onChange={(phone) => onFormChange({ ...form, client_phone: phone })}
                     helperText={t('booking.guest.phoneHelper', 'На этот номер придёт подтверждение или с вами свяжутся при необходимости.')}
-                    placeholder={t('booking.guest.phonePlaceholder', '+996555123456')}
                     disabled={loading}
                 />
                 <Input

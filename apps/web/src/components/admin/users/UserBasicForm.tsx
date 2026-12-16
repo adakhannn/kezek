@@ -5,6 +5,7 @@ import React, {useMemo, useState} from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import {Button} from '@/components/ui/Button';
 import {Input} from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { validateEmail, validatePhone } from '@/lib/validation';
 
 type ApiOk = { ok: true };
@@ -49,15 +50,8 @@ export function UserBasicForm({
                 throw new Error(emailValidation.error || t('admin.userBasic.emailInvalid', 'Некорректный email'));
             }
 
-            const phoneValidation = validatePhone(phone, false);
-            if (!phoneValidation.valid) {
-                throw new Error(
-                    phoneValidation.error ||
-                        t(
-                            'admin.userBasic.phoneInvalid',
-                            'Телефон должен быть в формате E.164, например: +996XXXYYYYYY'
-                        )
-                );
+            if (phone !== (initial.phone ?? '') && !validatePhone(phone, false).valid) {
+                throw new Error(t('phoneField.invalid'));
             }
 
             const body = JSON.stringify({
@@ -123,16 +117,12 @@ export function UserBasicForm({
                 autoComplete="email"
             />
 
-            <Input
+            <PhoneField
                 label={t('admin.userBasic.phoneLabel', 'Телефон')}
-                placeholder="+996XXXXXXXXX"
-                type="tel"
+                autoComplete="off"
                 value={phone}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
+                onChange={setPhone}
                 name="phone"
-                inputMode="tel"
-                pattern="^\+[1-9]\d{7,14}$"
-                helperText={t('admin.userBasic.phoneHelper', 'Формат E.164: +996XXXXXXXXX')}
             />
 
             <div className="flex items-center gap-3 pt-2">

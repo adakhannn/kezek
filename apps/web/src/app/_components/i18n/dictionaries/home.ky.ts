@@ -15,8 +15,6 @@ export const homeKy = {
     'home.card.newSalon': 'Жаңы',
     'home.empty.reset': 'Чыпкаларды тазалоо',
     'home.more.map': 'Тейлөө жайлары картада',
-    'home.business.row': 'Өз бизнесиңиз барбы?',
-    'home.business.rowAction': 'Kezek\'ти туташтыруу',
     'home.question': 'Эмне кылабыз?',
     'home.specialty.hair': 'Чач',
     'home.specialty.barber': 'Барбершоп',

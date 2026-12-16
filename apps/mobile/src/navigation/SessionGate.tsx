@@ -5,7 +5,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import { BusinessEntryRows } from '../components/BusinessEntryRows';
 import { colors } from '../constants/colors';
+import { space } from '../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../i18n';
 import { useNavigationSession } from './NavigationSessionContext';
 import type { RootStackParamList } from './types';
@@ -47,6 +49,7 @@ export function SignInPromptScreen({ reason }: { reason: SessionGateReason }) {
                     />
                 }
             />
+            {reason === 'cabinet' ? <BusinessEntryRows testID="sign-in-prompt-for-business" style={styles.forBusiness} /> : null}
         </View>
     );
 }
@@ -73,4 +76,5 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         backgroundColor: colors.surface.page,
     },
+    forBusiness: { marginHorizontal: space.lg, marginTop: space.xl },
 });

@@ -181,6 +181,7 @@ describe('dashboard bookings page helpers', () => {
         expect(dashboardBookingsRpcArgs({ ...base, statusFilter: 'no_show', branchFilter: 'b-1', page: 3 })).toMatchObject({ p_status: 'no_show', p_branch_id: 'b-1', p_offset: 60 });
         expect(dashboardBookingsRpcArgs({ ...base, statusFilter: 'paid', preset: 'holdConfirmed' }).p_status).toBe('holdConfirmed');
         expect(dashboardBookingsRpcArgs({ ...base, search: `  ${'x'.repeat(150)} ` }).p_search).toHaveLength(100);
+        expect(dashboardBookingsRpcArgs({ ...base, search: ' 0555 123 456 ' }).p_search).toBe('555123456');
         expect(dashboardBookingsRpcArgs({ ...base, page: 0 }).p_offset).toBe(0);
     });
 

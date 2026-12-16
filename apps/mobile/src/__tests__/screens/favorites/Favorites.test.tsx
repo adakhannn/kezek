@@ -254,6 +254,20 @@ describe('the list', () => {
         expect(screen.getByTestId(`favorite-item-${B1}`)).toBeTruthy();
     });
 
+    test('«nothing saved» is not shown before the first answer', async () => {
+        let answer: () => void = () => undefined;
+        const routes = listRoutes([]);
+        api.mockImplementation(async (endpoint: string, init?: RequestInit) => {
+            if (endpoint === '/api/me/favorites/ids') await new Promise<void>((resolve) => { answer = resolve; });
+            return routes(endpoint, init) as never;
+        });
+        renderWith(<FavoritesScreen />);
+        expect(screen.getByTestId('favorites-loading')).toBeTruthy();
+        expect(screen.queryByTestId('favorites-empty')).toBeNull();
+        await act(async () => { answer(); });
+        expect(await screen.findByTestId('favorites-empty')).toBeTruthy();
+    });
+
     test('empty: how to add one and the way to the catalogue; a failed read offers a retry', async () => {
         mockRoutes(listRoutes([]));
         const view = renderWith(<FavoritesScreen />);

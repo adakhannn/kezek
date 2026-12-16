@@ -84,8 +84,12 @@ describe('the board', () => {
 describe('commands', () => {
     test('the reception acts by the ticket, the master by the staff card header', async () => {
         api.mockResolvedValue({ ok: true, data: { entry: entry('called'), changed: true, moved: true, conflict: null } });
-        await runQueueAction({ kind: 'reception' }, ENTRY, 'remove');
-        expect(api).toHaveBeenLastCalledWith(`/api/dashboard/queue/${ENTRY}/remove`, { method: 'POST' });
+        await runQueueAction({ kind: 'reception' }, ENTRY, 'call');
+        expect(api).toHaveBeenLastCalledWith(`/api/dashboard/queue/${ENTRY}/call`, { method: 'POST' });
+        await runQueueAction({ kind: 'reception' }, ENTRY, 'remove', { reason_code: 'mistake' });
+        expect(api).toHaveBeenLastCalledWith(`/api/dashboard/queue/${ENTRY}/remove`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason_code: 'mistake' }),
+        });
         await runQueueAction({ kind: 'staff', staffId: 'st' }, ENTRY, 'call');
         expect(api).toHaveBeenLastCalledWith(`/api/staff/queue/${ENTRY}/call`, { method: 'POST', headers: { [STAFF_ID_HEADER]: 'st' } });
         await callNextInQueue({ kind: 'reception' }, 'st');

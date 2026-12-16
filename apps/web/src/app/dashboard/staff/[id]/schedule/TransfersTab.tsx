@@ -142,7 +142,7 @@ export function TransfersTab({
                     <p className="text-gray-500 dark:text-gray-400 mb-1">
                         {t('staff.schedule.transfers.empty.title', 'Нет временных переводов')}
                     </p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
                         {t('staff.schedule.transfers.empty.desc', 'Временные переводы настраиваются в разделе «Расписание» при выборе филиала для дня')}
                     </p>
                 </div>

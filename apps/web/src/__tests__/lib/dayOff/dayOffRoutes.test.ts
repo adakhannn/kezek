@@ -509,3 +509,22 @@ describe('DAY_OFF_STALE retry', () => {
         expect(rpc).toHaveBeenCalledTimes(2);
     });
 });
+
+describe('PUT settings names the business on screen (X-Kezek-Biz-Id)', () => {
+    const save = (biz?: string) => settingsRoute.PUT(new Request('http://localhost/api/dashboard/days-off/settings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', ...(biz ? { 'x-kezek-biz-id': biz } : {}) }, body: JSON.stringify({ enabled: true }),
+    }));
+
+    test('another business is current: 409, nothing is written', async () => {
+        const response = await save(OTHER);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test('the same business, or no header: saved', async () => {
+        expect((await save(BIZ)).status).toBe(200);
+        expect((await save()).status).toBe(200);
+        expect(rpc).toHaveBeenCalledTimes(2);
+    });
+});

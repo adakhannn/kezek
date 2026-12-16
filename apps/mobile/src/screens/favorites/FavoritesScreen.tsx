@@ -39,10 +39,10 @@ export function useFavoriteActions(): FavoriteActions {
 export default function FavoritesScreen() {
     const { t } = useLanguage();
     const navigation = useNavigation<RootNavigation>();
-    const { items, query } = useFavoritesList();
+    const { items, query, loading } = useFavoritesList();
     const actions = useFavoriteActions();
 
-    if (query.isLoading) {
+    if (loading) {
         return (
             <Screen testID="favorites-loading">
                 <SkeletonList rows={4} />

@@ -187,20 +187,19 @@ describe('loaders', () => {
         expect(await loadBusinessSettings({ admin: db, bizId: 'biz-1' }))
             .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, cover_url: null, shift_open_radius_m: null, audience: 'all', ranking_opt_out: false, review_requests_enabled: true, walk_in_queue: { mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true } } });
     });
-    test('a database without the walk_in_* columns still reads the settings, with the queue off', async () => {
-        // Prod before migration 20261213090000: PostgREST refuses a select that names a missing column.
+    test('queue settings that cannot be read do not break the rest and are null, never «off»', async () => {
         let columns = '';
         const query = {
             select: jest.fn((list: string) => { columns = list; return query; }),
             eq: jest.fn(() => query),
             maybeSingle: jest.fn(async () => columns.includes('walk_in_')
-                ? { data: null, error: { code: '42703', message: 'column businesses.walk_in_queue_mode does not exist' } }
+                ? { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }
                 : { data: { tz: 'Asia/Bishkek', contact_email: 'a@b.kg' }, error: null }),
         };
         const db = { from: jest.fn(() => query) } as unknown as DbClient;
         const result = await loadBusinessSettings({ admin: db, bizId: 'biz-1' });
         expect(result.ok).toBe(true);
-        if (result.ok) expect(result.data.walk_in_queue.mode).toBe('off');
+        if (result.ok) expect(result.data).toMatchObject({ contact_email: 'a@b.kg', walk_in_queue: null });
     });
 
 });

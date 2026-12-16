@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Linking } from 'react-native';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -8,7 +9,6 @@ import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { getErrorMessage } from '../../lib/errors';
 import { TimeoutError } from '../../lib/fetchWithTimeout';
-import { countPendingShiftOperations, signOutConfirmationText, signOutSafely } from '../../lib/signOut';
 import { supabase } from '../../lib/supabase';
 import { useSessionUser } from '../../hooks/useSessionUser';
 import { PROFILE_WEB_PATH, TELEGRAM_LINK_WEB_PATH, openWebAsCurrentUser, webPageUrl } from '../../lib/webLinks';
@@ -23,7 +23,6 @@ import {
 } from './profileConnections';
 import type { Profile } from './types';
 
-const PHONE_PATTERN = /^\+?[0-9\s()-]{7,20}$/;
 const PROFILE_QUERY_TIMEOUT_MS = 10000;
 
 function withProfileTimeout<T>(operation: PromiseLike<T>, message: string): Promise<T> {
@@ -51,7 +50,6 @@ export function useProfileScreenData() {
     const [notifyWhatsApp, setNotifyWhatsApp] = useState(true);
     const [notifyTelegram, setNotifyTelegram] = useState(true);
     const [notificationEmails, setNotificationEmails] = useState<NotificationEmail[]>([]);
-    const [isSigningOut, setIsSigningOut] = useState(false);
     const [connecting, setConnecting] = useState<SocialProvider | null>(null);
     const [unlinking, setUnlinking] = useState<SocialProvider | null>(null);
     const [telegramSheetOpen, setTelegramSheetOpen] = useState(false);
@@ -186,7 +184,8 @@ export function useProfileScreenData() {
         }
 
         const trimmedPhone = phone.trim();
-        if (trimmedPhone && !PHONE_PATTERN.test(trimmedPhone)) {
+        // A number saved before this rule does not stop the rest of the profile from being saved.
+        if (trimmedPhone !== (profileQuery.data?.phone ?? '').trim() && isPhoneIncomplete(trimmedPhone)) {
             showToast(t('cabinet.profile.phoneInvalid'), 'error');
             return;
         }
@@ -268,35 +267,6 @@ export function useProfileScreenData() {
         }
     };
 
-    const confirmSignOut = async () => {
-        const text = signOutConfirmationText(await countPendingShiftOperations(), t);
-        const shouldSignOut = await confirm({
-            title: text.title,
-            message: text.message,
-            confirmLabel: text.confirmLabel,
-            cancelLabel: t('cabinet.ui.cancel'),
-            variant: 'danger',
-        });
-
-        if (!shouldSignOut) {
-            return;
-        }
-
-        try {
-            setIsSigningOut(true);
-            await signOutSafely();
-
-            showToast(t('cabinet.profile.signedOut'), 'success');
-        } catch (error: unknown) {
-            showToast(
-                getErrorMessage(error, t('cabinet.profile.signOutError'), t),
-                'error',
-            );
-        } finally {
-            setIsSigningOut(false);
-        }
-    };
-
     return {
         user: userQuery.data,
         profile: profileQuery.data,
@@ -344,11 +314,9 @@ export function useProfileScreenData() {
         telegramUsername,
         isRefreshing: account.isRefetching || profileQuery.isRefetching,
         saveProfile,
-        confirmSignOut,
         openPrivacy: () => void openWebPage('/privacy'),
         openTerms: () => void openWebPage('/terms'),
         isSaving: updateProfileMutation.isPending,
-        isSigningOut,
     };
 }
 

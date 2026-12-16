@@ -62,7 +62,7 @@ export const serverStaffEn = {
     'server.staff.staffNotInBusiness': 'The staff member does not belong to this business',
     'server.staff.staffHasHistory': 'Only a staff member without bookings, shifts or a published schedule can be deleted. This staff member has a work history — dismiss them on their card instead: the data will be kept.',
     'server.staff.staffDeleteFailed': 'Could not delete the staff member',
-    'server.staff.staffHasFutureBookings': 'The staff member has future bookings',
+    'server.staff.staffHasFutureBookings': 'The staff member has upcoming bookings. Cancel them and try again.',
     'server.staff.invalidStaffName': 'Invalid staff member name',
     'server.staff.invalidBranchId': 'Invalid branch ID',
     'server.staff.targetBranchInactive': 'The target branch is inactive',

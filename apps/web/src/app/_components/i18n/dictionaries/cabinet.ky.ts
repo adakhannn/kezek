@@ -47,7 +47,7 @@ export const cabinetKy = {
     'cabinet.forBusiness.staff': 'Кызматкер кабинети',
     'cabinet.forBusiness.admin': 'Админ-панель',
     'cabinet.forBusiness.connect': 'Бизнести кошуу',
-    'cabinet.forBusiness.join': 'Командага кошулуу',
+    'cabinet.forBusiness.join': 'Кызматкер болуп кошулуу',
     'cabinet.profile.error.codeLength': '6-цифралуу кодду киргизиңиз',
     'cabinet.profile.error.save': 'Сактоодо ката',
     'cabinet.profile.error.load': 'Профилди жүктөө мүмкүн болгон жок. Кайра аракет кылыңыз.',
@@ -65,7 +65,6 @@ export const cabinetKy = {
     'cabinet.profile.notifications.telegram.connected': 'Туташкан аккаунт',
     'cabinet.profile.phone.description': 'Мастерлер керек болгондо сиз менен байланыша алыш үчүн телефон номериңизди көрсөтүңүз',
     'cabinet.profile.phone.label': 'Телефон',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'Бул сиз менен байланышуу үчүн керек',
     'cabinet.profile.phone.warning.title': 'Телефон номерин толтуруңуз',
     'cabinet.profile.save': 'Сактоо',
@@ -224,4 +223,6 @@ export const cabinetKy = {
     'cabinet.rebook.action.businessPage': 'Баракты ачуу',
     'cabinet.rebook.servicesUnavailable': 'Бул кызмат мындан ары жок — тейлөө жайынын барагынан башкаларын караңыз',
     'cabinet.rebook.lastVisit': 'Акыркы визит: {date}',
+    'cabinet.forBusiness.connectHint': 'Кардарларыңыз үчүн онлайн жазылуу',
+    'cabinet.forBusiness.joinHint': 'Kezek\'те бар бизнесте иштесеңиз',
 } as const;

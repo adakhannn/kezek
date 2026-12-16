@@ -7,6 +7,7 @@
 ## v1 и что дальше
 
 - v1: один номер платформы (`WHATSAPP_PHONE_NUMBER_ID`, тот же, что у уведомлений и входящих команд). Разговор начинается только с кода в ссылке со страницы салона; внутри разговора салон можно сменить: «другое заведение» или «другой салон» («Смена салона» ниже).
+- Тот же разговор в Telegram — [TELEGRAM_ASSISTANT](TELEGRAM_ASSISTANT.md): общее ядро, таблицы с каналом `channel`, общая квота; выключатели отдельные.
 - v2 (не сделано): свой номер у салона через Meta Embedded Signup; шаблоны вне 24-часового окна; голосовые и фото.
 
 ## Три выключателя (нужны все)
@@ -86,7 +87,7 @@
 
 ## Квота, лимиты и стоимость
 
-- Общая квота чат-записи салона на месяц (`client_assistant_monthly_quota` тарифа): сайт и WhatsApp — один счётчик, один потолок расходов (`client_assistant_settle_message`). В строке тарифа: «Чат-запись для клиентов (сайт и WhatsApp): N сообщений в месяц».
+- Общая квота чат-записи салона на месяц (`client_assistant_monthly_quota` тарифа): сайт, WhatsApp и Telegram — один счётчик, один потолок расходов (`client_assistant_settle_message`). В строке тарифа: «Чат-запись для клиентов (сайт и мессенджеры): N сообщений в месяц».
 - Исчерпано — короткий ответ без слов о тарифе, сообщение не тратит квоту.
 
 | Лимит | Сайт («Записаться в чате») | WhatsApp |
@@ -98,11 +99,11 @@
 | Одновременно | 1 сообщение в работе на клиента | 1 в работе на номер во всех салонах |
 
 Человек с аккаунтом, пишущий и на сайте, и в WhatsApp, получает лимиты каждого канала отдельно (номер и аккаунт — разные ключи); общий потолок салона от этого не растёт.
-- Супер-админка «Тарифы → бизнес»: сообщения месяца по каналам «сайт N · WhatsApp N» (`client_assistant_channel_usage`).
+- Супер-админка «Тарифы → бизнес»: сообщения месяца по каналам «сайт N · WhatsApp N · Telegram N» (`client_assistant_channel_usage`).
 
 ## Данные и приватность
 
-- Номер в таблицах — HMAC-SHA256 от E.164 с отдельным ключом `WHATSAPP_ASSISTANT_HASH_SECRET` (`phone_hash`; секрет приложения Meta можно менять, не теряя контакты). Смена этого ключа «забывает» все контакты и разговоры (новые хэши). Сам номер и текст есть только у строки входящего, пока она в работе, и стираются при завершении. В логах номер маскируется (`+996***11`).
+- Номер в таблицах — HMAC-SHA256 от E.164 с отдельным ключом `WHATSAPP_ASSISTANT_HASH_SECRET` (`phone_hash`; секрет приложения Meta можно менять, не теряя контакты). Смена этого ключа «забывает» все контакты и разговоры (новые хэши), в том числе в Telegram. Сам номер и текст есть только у строки входящего, пока она в работе, и стираются при завершении. В логах номер маскируется (`+996***11`).
 - Имя клиента из профиля WhatsApp хранится в черновике (`summary.client`, `contact`) только пока черновик открыт: при записи, отмене и истечении оба поля стираются.
 - Если выключить развёртывание (`WHATSAPP_ASSISTANT_ENABLED`), а платформенный флаг оставить, уже принятые, но не обработанные строки входящих (номер и текст) остаются как есть: воркер не запускается. Их закрывает выключение платформенного флага (следующий запуск воркера) или ежедневная очистка через 30 дней. Поэтому выключать нужно флагом в супер-админке, а переменную — после.
 - Хранение: разговоры 7 дней без сообщений, контакт (язык, привязка, STOP, срок выбора салона и счётчик списков) 180 дней, завершённые черновики и строки входящих 30 дней (`whatsapp_assistant_sweep`, ежедневный data-retention cron).
@@ -113,6 +114,7 @@
 ## Код и тесты
 
 - SQL: [миграция](../../supabase/migrations/20261231130000_whatsapp_assistant.sql), [смена салона](../../supabase/migrations/20261231140000_whatsapp_assistant_salon_choice.sql), [изолированный тест](../../scripts/test-whatsapp-assistant-isolated.cjs) (гранты, выключатели, маршрутизация, окно, повторы, квота, черновики, забвение, хранение).
-- Web: [handler](../../apps/web/src/lib/whatsappAssistant/handler.ts), [worker](../../apps/web/src/lib/whatsappAssistant/worker.ts), [store](../../apps/web/src/lib/whatsappAssistant/store.ts), [webhook](../../apps/web/src/lib/whatsAppWebhookService.ts), [cron](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts); тексты — `serverWhatsAppAssistant.{ru,ky,en}.ts`.
+- Web, общее ядро разговора для всех мессенджеров: [bookingChat](../../apps/web/src/lib/bookingChat/handler.ts) (разговор, черновики, смена заведения, модель), [очередь](../../apps/web/src/lib/bookingChat/worker.ts), [доступ к данным](../../apps/web/src/lib/bookingChat/store.ts). Ответы WhatsApp закреплены снимками: [golden.test.ts](../../apps/web/src/__tests__/lib/whatsappAssistant/golden.test.ts); правка ядра не должна их менять.
+- Web, канал WhatsApp: [handler](../../apps/web/src/lib/whatsappAssistant/handler.ts), [worker](../../apps/web/src/lib/whatsappAssistant/worker.ts), [store](../../apps/web/src/lib/whatsappAssistant/store.ts), [webhook](../../apps/web/src/lib/whatsAppWebhookService.ts), [cron](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts); тексты — `serverWhatsAppAssistant.{ru,ky,en}.ts`.
 - Jest: `apps/web/src/__tests__/lib/whatsappAssistant/*`, `api/public/clientAssistant.test.ts`, `components/ClientAssistantSettingsForm.test.tsx`, `app/b/ClientBookingChat.test.tsx`; приложение — `ClientAssistantSettings.test.tsx`, `ClientBookingChat.test.tsx`.
 - Не проверено вживую: реальная отправка Meta, вызов модели на проде, проверка на устройстве.

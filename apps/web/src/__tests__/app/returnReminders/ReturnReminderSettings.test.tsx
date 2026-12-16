@@ -20,7 +20,7 @@ describe('owner settings', () => {
     test('hidden while the feature is off or the route is missing', async () => {
         for (const reply of [fail(503, 'service_unavailable'), fail(404, 'not_found_route')]) {
             routedFetch({ [`GET ${DASHBOARD}`]: reply });
-            const { container, unmount } = render(<ReturnReminderSettingsForm />);
+            const { container, unmount } = render(<ReturnReminderSettingsForm bizId="biz-1" />);
             await waitFor(() => expect(global.fetch).toHaveBeenCalled());
             expect(container.innerHTML).toBe('');
             unmount();
@@ -32,7 +32,7 @@ describe('owner settings', () => {
             [`GET ${DASHBOARD}`]: dashboard(),
             [`PUT ${DASHBOARD}`]: ok({ settings: { enabled: false, defaultDays: 30 } }),
         });
-        render(<ReturnReminderSettingsForm />);
+        render(<ReturnReminderSettingsForm bizId="biz-1" />);
         expect((await screen.findByTestId('return-reminders-stats')).textContent).toBe('За 30 дней: отправлено 12, записались в течение 7 дней 5');
         const toggle = screen.getByTestId('return-reminders-enabled') as HTMLInputElement;
         expect(toggle.checked).toBe(true);
@@ -54,7 +54,7 @@ describe('owner settings', () => {
             [`GET ${DASHBOARD}`]: dashboard(30),
             [`PUT ${DASHBOARD}`]: (body) => ok({ settings: { enabled: true, defaultDays: (body as { defaultDays: number | null }).defaultDays } }),
         });
-        render(<ReturnReminderSettingsForm />);
+        render(<ReturnReminderSettingsForm bizId="biz-1" />);
         const input = await screen.findByTestId('return-reminders-default-days') as HTMLInputElement;
         expect(input.value).toBe('30');
         const save = screen.getByTestId('return-reminders-save-days') as HTMLButtonElement;

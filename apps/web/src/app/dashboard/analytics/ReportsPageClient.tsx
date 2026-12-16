@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
-const CONTROL = 'rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]';
+const CONTROL = 'min-h-11 w-full min-w-0 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]';
 
 /** «Отчёты» of the business dashboard (docs/analytics/REPORTS.md): filters, then the sections in the contract's order. */
 export default function ReportsPageClient() {
@@ -39,25 +39,25 @@ export default function ReportsPageClient() {
                     value={state.preset}
                     onChange={state.setPreset}
                     options={[...REPORTS_PRESETS, 'custom' as const].map((preset) => ({ value: preset, label: presetLabel(preset) }))}
-                    className="flex-wrap"
+                    wrap
                 />
                 {state.preset === 'custom' ? (
-                    <div className="flex flex-wrap items-end gap-3">
-                        <div>
+                    <div className="grid grid-cols-1 items-end gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
+                        <div className="min-w-0">
                             <label htmlFor={ids.from} className="type-caption mb-1 block text-[var(--text-secondary)]">{f.t('reports.from')}</label>
                             <input id={ids.from} type="date" value={state.customFrom} onChange={(event) => state.setCustomFrom(event.target.value)} className={CONTROL} />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <label htmlFor={ids.to} className="type-caption mb-1 block text-[var(--text-secondary)]">{f.t('reports.to')}</label>
                             <input id={ids.to} type="date" value={state.customTo} onChange={(event) => state.setCustomTo(event.target.value)} className={CONTROL} />
                         </div>
-                        {state.customError ? <p role="alert" className="type-caption text-[var(--status-danger-text,var(--text-primary))]">{f.t(state.customError)}</p> : null}
+                        {state.customError ? <p role="alert" className="type-caption col-span-full text-[var(--status-danger-text,var(--text-primary))]">{f.t(state.customError)}</p> : null}
                     </div>
                 ) : null}
                 {locked.has('filters') ? <LockedFiltersNote /> : (
-                    <div className="flex flex-wrap gap-3">
+                    <div className="grid gap-3 sm:flex sm:flex-wrap">
                         {state.branches.length > 1 ? (
-                            <div>
+                            <div className="min-w-0 sm:max-w-xs">
                                 <label htmlFor={ids.branch} className="type-caption mb-1 block text-[var(--text-secondary)]">{f.t('reports.branch')}</label>
                                 <select id={ids.branch} value={state.branchId} onChange={(event) => state.setBranchId(event.target.value)} className={CONTROL}>
                                     <option value="">{f.t('reports.allBranches')}</option>
@@ -66,7 +66,7 @@ export default function ReportsPageClient() {
                             </div>
                         ) : null}
                         {state.staff.length > 0 ? (
-                            <div>
+                            <div className="min-w-0 sm:max-w-xs">
                                 <label htmlFor={ids.staff} className="type-caption mb-1 block text-[var(--text-secondary)]">{f.t('reports.staffFilter')}</label>
                                 <select id={ids.staff} value={state.staffId} onChange={(event) => state.setStaffId(event.target.value)} className={CONTROL}>
                                     <option value="">{f.t('reports.allStaff')}</option>

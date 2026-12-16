@@ -16,7 +16,7 @@ test.each([
     [{ok:false,error:'update_failed'}, 'Не удалось сохранить контакты'],
 ])('shows a human error without leaking the machine code', async (payload, message) => {
     global.fetch = jest.fn().mockResolvedValue({ok:false,json:async()=>payload});
-    render(<BusinessContactSettingsForm initial={initial} />);
+    render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.change(screen.getByLabelText('Сайт'),{target:{value:'http://example.invalid'}});
     fireEvent.click(screen.getByRole('button',{name:'Сохранить контакты'}));
     await waitFor(()=>expect(screen.getByRole('alert').textContent).toContain(message));
@@ -27,7 +27,7 @@ test.each([
 it('allows correction after an error and displays the saved server values', async () => {
     global.fetch = jest.fn().mockResolvedValueOnce({ok:false,json:async()=>({ok:false,error:'validation',message:'HTTPS required'})})
         .mockResolvedValueOnce({ok:true,json:async()=>({ok:true,data:initial})});
-    render(<BusinessContactSettingsForm initial={initial} />);
+    render(<BusinessContactSettingsForm bizId="biz-1" initial={initial} />);
     fireEvent.change(screen.getByLabelText('Сайт'),{target:{value:'http://example.invalid'}});
     fireEvent.click(screen.getByRole('button',{name:'Сохранить контакты'}));
     await screen.findByText('HTTPS required');

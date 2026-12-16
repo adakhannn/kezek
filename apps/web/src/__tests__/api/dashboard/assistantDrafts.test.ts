@@ -308,3 +308,12 @@ describe('X-Kezek-Biz-Id: the business on screen', () => {
         expect(await response.json()).toMatchObject({ ok: true, booking_id: BOOKING });
     });
 });
+
+test('the owner switched «Помощник» off: nothing is booked, a draft can still be dropped (docs/BUSINESS_SECTIONS.md)', async () => {
+    getServiceClient.mockReturnValue({ rpc, from: () => ({ select: () => ({ eq: async () => ({ data: [{ section: 'assistant', is_on: false }], error: null }) }) }) });
+    const refused = await confirm();
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error).toBe('section_off');
+    expect(calls('assistant_claim_booking_draft')).toEqual([]);
+    expect((await cancel()).status).toBe(200);
+});

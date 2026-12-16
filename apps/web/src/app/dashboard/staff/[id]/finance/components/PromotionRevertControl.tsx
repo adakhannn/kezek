@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { logError } from '@/lib/log';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Translate = (key: string, fallback: string) => string;
 
@@ -15,6 +17,7 @@ export function PromotionRevertControl({ bookingId, t, onReverted }: {
     t: Translate;
     onReverted?: () => void | Promise<void>;
 }) {
+    const bizId = useDashboardBizId();
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
@@ -31,7 +34,7 @@ export function PromotionRevertControl({ bookingId, t, onReverted }: {
         try {
             const response = await fetch(`/api/dashboard/bookings/${encodeURIComponent(bookingId)}/promotion/revert`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ reason: trimmed }),
             });
             const json = await response.json().catch(() => null);

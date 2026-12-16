@@ -1,5 +1,6 @@
 'use client';
 
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -14,6 +15,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { logError } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
@@ -129,12 +131,13 @@ export default function ProfileForm() {
 
     const normalizedPhone = (profile.phone ?? '').trim();
     const phoneValidationError =
-        normalizedPhone && !/^\+?[0-9\s()-]{8,20}$/.test(normalizedPhone)
+        // A number saved before the rule does not stop the rest of the profile from being saved.
+        normalizedPhone !== (initialProfile.phone ?? '').trim() && isPhoneIncomplete(normalizedPhone)
             ? t('cabinet.profile.phone.invalid', 'Укажите корректный номер телефона')
             : null;
     const normalizedWhatsAppPhone = whatsAppPhone.trim();
     const whatsAppPhoneValidationError =
-        normalizedWhatsAppPhone && !/^\+?[0-9\s()-]{8,20}$/.test(normalizedWhatsAppPhone)
+        isPhoneIncomplete(normalizedWhatsAppPhone)
             ? t('cabinet.profile.whatsapp.phone.invalid', 'Укажите корректный номер WhatsApp')
             : null;
     const whatsAppPhoneChanged = normalizedWhatsAppPhone !== initialWhatsAppPhone;
@@ -521,15 +524,13 @@ export default function ProfileForm() {
                     placeholder={t('cabinet.profile.name.placeholder', 'Ваше имя')}
                 />
 
-                <Input
+                <PhoneField
                     label={t('cabinet.profile.phone.label', 'Телефон')}
-                    type="tel"
                     value={profile.phone || ''}
-                    onChange={(e) => {
-                        setProfile({ ...profile, phone: e.target.value || null });
+                    onChange={(phone) => {
+                        setProfile({ ...profile, phone: phone || null });
                         setError(null);
                     }}
-                    placeholder={t('cabinet.profile.phone.placeholder', '+996555123456')}
                     helperText={
                         !profile.phone
                             ? t('cabinet.profile.phone.warning.desc', 'Это нужно для связи с вами')
@@ -538,7 +539,6 @@ export default function ProfileForm() {
                                   'Укажите номер телефона, чтобы мастера могли связаться с вами при необходимости',
                               )
                     }
-                    error={phoneValidationError ?? undefined}
                     className={!profile.phone ? 'border-[var(--status-warning)] bg-[var(--status-warning-soft)]' : undefined}
                 />
 
@@ -679,23 +679,21 @@ export default function ProfileForm() {
                                 </Button>
                             ) : null}
                         </div>
-                        <Input
+                        <PhoneField
                             label={t('cabinet.profile.whatsapp.phone.label', 'Номер WhatsApp')}
-                            type="tel"
+                            forCode
                             value={whatsAppPhone}
-                            onChange={(event) => {
-                                setWhatsAppPhone(event.target.value);
+                            onChange={(phone) => {
+                                setWhatsAppPhone(phone);
                                 setShowOtpInput(false);
                                 setOtpCode('');
                                 setError(null);
                             }}
-                            placeholder="+996555123456"
                             helperText={
                                 profile.whatsapp_verified && !whatsAppPhoneChanged
                                     ? t('cabinet.profile.whatsapp.phone.connectedHint', 'Этот номер используется для входа через WhatsApp и уведомлений.')
                                     : t('cabinet.profile.whatsapp.phone.connectHint', 'Введите номер, на который придёт код подтверждения WhatsApp.')
                             }
-                            error={whatsAppPhoneValidationError ?? undefined}
                         />
                         {profile.whatsapp_verified && whatsAppPhoneChanged ? (
                             <p className="type-caption text-[var(--text-secondary)]">

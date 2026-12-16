@@ -26,6 +26,8 @@ type SegmentedControlProps<T extends string> = {
     ariaLabel: string;
     disabled?: boolean;
     fullWidth?: boolean;
+    /** Segments that do not fit one row go to the next one: the track grows with them. */
+    wrap?: boolean;
     className?: string;
 };
 
@@ -36,6 +38,7 @@ export function SegmentedControl<T extends string>({
     ariaLabel,
     disabled = false,
     fullWidth = false,
+    wrap = false,
     className,
 }: SegmentedControlProps<T>) {
     const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -57,7 +60,9 @@ export function SegmentedControl<T extends string>({
             role="radiogroup"
             aria-label={ariaLabel}
             className={clsx(
-                'inline-flex h-11 items-center gap-0.5 rounded-[var(--radius-control)] bg-[var(--surface-card)] p-[3px] shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+                'inline-flex items-center gap-x-0.5 rounded-[var(--radius-control)] bg-[var(--surface-card)] p-[3px] shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+                // 6 px between rows keeps the 44 px targets of two rows from overlapping.
+                wrap ? 'min-h-11 flex-wrap gap-y-1.5' : 'h-11',
                 fullWidth ? 'flex w-full' : 'max-w-full',
                 className,
             )}
@@ -85,7 +90,7 @@ export function SegmentedControl<T extends string>({
                             // 38 px segment inside the 44 px track: the track's padding is part of the target.
                             'kz-select kz-type-callout relative inline-flex h-[38px] min-w-0 items-center justify-center whitespace-nowrap rounded-[9px] px-4',
                             "before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-['']",
-                            fullWidth && 'flex-1',
+                            fullWidth && (wrap ? 'flex-auto' : 'flex-1'),
                             selected
                                 ? 'bg-[var(--surface-canvas)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--border-default)]'
                                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',

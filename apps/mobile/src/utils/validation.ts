@@ -2,6 +2,9 @@
  * Утилиты для валидации форм
  */
 
+import { phoneToSend } from '@shared-client/phoneInput';
+import { normalizePhoneE164 } from '@shared-client/validation';
+
 import { createTranslate, type Translate } from '../i18n/translate';
 
 const translateRu: Translate = createTranslate('ru');
@@ -12,10 +15,7 @@ export function validateEmail(email: string): boolean {
 }
 
 export function validatePhone(phone: string): boolean {
-    // Убираем все нецифровые символы кроме +
-    const cleaned = phone.replace(/[^\d+]/g, '');
-    // Проверяем, что номер начинается с + и содержит от 10 до 15 цифр
-    return cleaned.startsWith('+') && cleaned.length >= 10 && cleaned.length <= 15;
+    return normalizePhoneE164(phone) !== null;
 }
 
 export function validateName(name: string): boolean {
@@ -24,25 +24,9 @@ export function validateName(name: string): boolean {
     return trimmed.length >= 2 && trimmed.length <= 100;
 }
 
+/** The E.164 form to send (the shared normalizePhoneE164); a text that is not a number goes as typed. */
 export function normalizePhone(phone: string): string {
-    // Убираем все нецифровые символы кроме +
-    let cleaned = phone.replace(/[^\d+]/g, '');
-    
-    // Если номер не начинается с +, добавляем +996 для кыргызских номеров
-    if (!cleaned.startsWith('+')) {
-        // Если номер начинается с 0, заменяем на +996
-        if (cleaned.startsWith('0')) {
-            cleaned = '+996' + cleaned.slice(1);
-        } else if (cleaned.length === 9) {
-            // Если 9 цифр без префикса, добавляем +996
-            cleaned = '+996' + cleaned;
-        } else {
-            // Иначе просто добавляем +
-            cleaned = '+' + cleaned;
-        }
-    }
-    
-    return cleaned;
+    return phoneToSend(phone);
 }
 
 /** The validation message of a field in the screen's language (`t` from `useLanguage()`); Russian without `t`. */
@@ -54,7 +38,7 @@ export function getValidationError(field: string, value: string, t: Translate = 
             return null;
         case 'phone':
             if (!value.trim()) return t('cabinet.validation.phoneRequired');
-            if (!validatePhone(value)) return t('cabinet.validation.phoneInvalid');
+            if (!validatePhone(value)) return t('ui.phone.invalid');
             return null;
         case 'name':
             if (!value.trim()) return t('cabinet.validation.nameRequired');

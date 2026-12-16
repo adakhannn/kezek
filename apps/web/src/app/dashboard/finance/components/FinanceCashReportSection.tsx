@@ -122,7 +122,7 @@ export function FinanceCashReportSection({
                     type="button"
                     onClick={() => { void handleExport(); }}
                     disabled={exporting || !date}
-                    className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 sm:whitespace-nowrap"
                 >
                     {t('finance.export.button', 'Выгрузить строки смен (CSV)')}
                 </button>

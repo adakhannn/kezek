@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('BusinessProfileSettingsForm', () => {
     it('saves the description through the settings route', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: true, data: { description: 'Уютный салон' } }));
-        render(<BusinessProfileSettingsForm initial={{ description: null, logo_url: null }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: null, logo_url: null }} />);
 
         fireEvent.change(screen.getByLabelText(ru['business.profileSettings.descriptionLabel']), { target: { value: ' Уютный салон ' } });
         expect(screen.getByTestId('business-description-counter').textContent).toBe('12 из 500');
@@ -44,7 +44,7 @@ describe('BusinessProfileSettingsForm', () => {
     });
 
     it('does not send a description over 500 characters', () => {
-        render(<BusinessProfileSettingsForm initial={{ description: null, logo_url: null }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: null, logo_url: null }} />);
 
         fireEvent.change(screen.getByLabelText(ru['business.profileSettings.descriptionLabel']), { target: { value: 'а'.repeat(501) } });
 
@@ -54,7 +54,7 @@ describe('BusinessProfileSettingsForm', () => {
 
     it('uploads a photo and shows it', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: true, data: { logo_url: LOGO } }));
-        render(<BusinessProfileSettingsForm initial={{ description: null, logo_url: null }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: null, logo_url: null }} />);
 
         const photo = new File([Uint8Array.from([0x89, 0x50])], 'logo.png', { type: 'image/png' });
         await act(async () => { fireEvent.change(screen.getByTestId('business-logo-input'), { target: { files: [photo] } }); });
@@ -71,7 +71,7 @@ describe('BusinessProfileSettingsForm', () => {
         ['a GIF', new File(['x'], 'a.gif', { type: 'image/gif' }), 'business.profileSettings.photoWrongType'],
         ['a 6 MB photo', Object.defineProperty(new File(['x'], 'a.jpg', { type: 'image/jpeg' }), 'size', { value: 6 * 1024 * 1024 }), 'business.profileSettings.photoTooLarge'],
     ] as const)('checks %s before the upload', async (_name, photo, key) => {
-        render(<BusinessProfileSettingsForm initial={{ description: null, logo_url: null }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: null, logo_url: null }} />);
 
         await act(async () => { fireEvent.change(screen.getByTestId('business-logo-input'), { target: { files: [photo] } }); });
 
@@ -81,18 +81,18 @@ describe('BusinessProfileSettingsForm', () => {
 
     it('removes the photo', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: true, data: { logo_url: null } }));
-        render(<BusinessProfileSettingsForm initial={{ description: 'Салон', logo_url: LOGO }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: 'Салон', logo_url: LOGO }} />);
 
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['business.profileSettings.photoRemove'] })); });
 
-        expect(global.fetch).toHaveBeenCalledWith('/api/dashboard/business-logo', { method: 'DELETE' });
+        expect(global.fetch).toHaveBeenCalledWith('/api/dashboard/business-logo', { method: 'DELETE', headers: { 'x-kezek-biz-id': 'biz-1' } });
         expect(screen.queryByAltText(ru['business.profileSettings.photoAlt'])).toBeNull();
         expect(screen.getByText(ru['business.profileSettings.photoRemoved'])).toBeTruthy();
     });
 
     it('shows the server message when the upload is refused', async () => {
         (global.fetch as jest.Mock).mockReturnValue(respond({ ok: false, message: 'Подойдёт фото в формате JPEG, PNG или WebP' }, 400));
-        render(<BusinessProfileSettingsForm initial={{ description: null, logo_url: null }} />);
+        render(<BusinessProfileSettingsForm bizId="biz-1" initial={{ description: null, logo_url: null }} />);
 
         await act(async () => {
             fireEvent.change(screen.getByTestId('business-logo-input'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });

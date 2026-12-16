@@ -194,7 +194,12 @@ describe('the reception', () => {
         expect(screen.getByText('Бакыт')).toBeTruthy();
 
         fireEvent.press(screen.getByTestId(`queue-remove-${ENTRY_WAITING}`));
-        await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/dashboard/queue/${ENTRY_WAITING}/remove`, { method: 'POST' }));
+        // «Убрать» cancels the booking: the client is told why.
+        fireEvent.press(await screen.findByText('Клиент попросил'));
+        fireEvent.press(screen.getByTestId('cancel-reason-submit'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/dashboard/queue/${ENTRY_WAITING}/remove`, expect.objectContaining({
+            method: 'POST', body: JSON.stringify({ reason_code: 'client_asked' }),
+        })));
 
         fireEvent.press(screen.getByTestId(`queue-call-next-${STAFF}`));
         await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/dashboard/queue/staff/${STAFF}/call-next`, { method: 'POST' }));

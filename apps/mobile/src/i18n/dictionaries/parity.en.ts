@@ -103,7 +103,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.apply.existing.link': 'Request owner access',
     'parity.apply.field.contactName': 'Your name',
     'parity.apply.field.phone': 'Phone',
-    'parity.apply.field.phonePlaceholder': 'Enter a phone number',
     'parity.apply.field.phoneHint': 'We use the number from your profile or verified WhatsApp account.',
     'parity.apply.field.businessName': 'Business name',
     'parity.apply.field.city': 'City',
@@ -250,7 +249,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.clientName': 'Name',
     'parity.staffBooking.clientNamePlaceholder': 'Enter the client\'s name',
     'parity.staffBooking.clientPhone': 'Phone',
-    'parity.staffBooking.phoneFormat': 'Format: +996555123456',
     'parity.staffBooking.create': 'Create booking',
     'parity.staffBooking.creating': 'Creating…',
     'parity.staffBooking.success': 'Booking #{id} created',
@@ -274,7 +272,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.staff': 'Staff workspace',
     'parity.workspaces.adminOnWeb': 'The Kezek admin panel opens on the website.',
     'parity.workspaces.connectBusiness': 'Add your business',
-    'parity.workspaces.joinBusiness': 'Join a team',
+    'parity.workspaces.joinBusiness': 'Join as staff',
     'parity.selectBusiness.current': 'Current',
     'parity.selectBusiness.error': 'Unable to select the business. Please try again.',
 
@@ -285,4 +283,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.nav.roleApplicationOwner': 'Owner application',
     'parity.nav.roleApplicationStaff': 'Employee application',
     'parity.nav.eyebrowBusiness': 'For business',
+    'parity.workspaces.connectHint': 'Online booking for your clients',
+    'parity.workspaces.joinHint': 'If you work at a business that is already on Kezek',
 };

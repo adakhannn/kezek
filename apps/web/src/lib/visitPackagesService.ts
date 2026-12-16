@@ -4,6 +4,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import { nullableArg, type DbQueryClient, type DbTableClient } from '@/lib/supabaseTypes';
 
 export type VisitPackagesListQuery = {
@@ -143,7 +144,7 @@ export type VisitPackagesResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: 'validation' | 'not_found' | 'server' | 'conflict' | 'forbidden';
+      error: 'validation' | 'not_found' | 'server' | 'conflict' | 'forbidden' | 'section_off';
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -346,10 +347,12 @@ type RpcError = { code?: string; message?: string; details?: string | null } | n
 export function mapVisitPackageRpcError(
   error: RpcError,
   fallback: string,
-): { error: 'validation' | 'not_found' | 'conflict' | 'forbidden' | 'server'; status: number; message: string; details?: Record<string, unknown> } {
+): { error: 'validation' | 'not_found' | 'conflict' | 'forbidden' | 'server' | 'section_off'; status: number; message: string; details?: Record<string, unknown> } {
   const text = error?.message ?? '';
   const has = (code: string) => text.includes(code);
   const ru = serverBookingRu;
+  const off = sectionOffFailure(error, 'visit_packages');
+  if (off) return { error: off.error, status: off.status, message: off.message, details: off.details };
   if (has('PACKAGE_PRICE_CHANGED')) {
     const price = error?.details ? Number(error.details) : null;
     return {
@@ -390,6 +393,12 @@ export function mapVisitPackageRpcError(
   // S4: the 5 s lock_timeout of the sale/cancel (another operation holds the plan or the package): retryable.
   if (error?.code === '55P03') return { error: 'conflict', status: 409, message: ru['server.booking.packageBusy'], details: { code: 'PACKAGE_BUSY' } };
   return { error: 'server', status: 500, message: fallback };
+}
+
+/** Whether this sale attempt (Idempotency-Key) already sold a package; sell_visit_package then only repeats its answer. */
+export async function isPackageSold(admin: DbQueryClient, requestId: string): Promise<boolean> {
+  const { data } = await admin.from('client_visit_packages').select('id').eq('request_id', requestId).maybeSingle();
+  return Boolean(data);
 }
 
 export async function sellVisitPackage(params: {

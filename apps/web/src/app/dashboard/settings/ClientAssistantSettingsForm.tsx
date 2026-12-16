@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { BILLING_TIME_ZONE, planDisplayName } from '@/lib/billing/billingFormat';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Чат-запись для клиентов» (businesses.client_assistant_enabled, docs/assistant/ASSISTANT.md §v3): the owner turns the
@@ -28,16 +29,21 @@ type Settings = {
      * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): connected = WhatsApp is set up in Kezek (otherwise
      * «WhatsApp ещё не подключён»); in_plan = the tariff has the client chat; url = the salon's wa.me link. null = unread.
      */
-    whatsapp?: { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null } | null;
+    whatsapp?: Messenger | null;
+    /** «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the same, with the link to the Kezek bot. */
+    telegram?: Messenger | null;
 };
+type Messenger = { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null };
+type Channel = 'whatsapp' | 'telegram';
 
 const fill = (text: string, values: Record<string, string | number>) =>
     text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 
-export function ClientAssistantSettingsForm() {
+export function ClientAssistantSettingsForm({ bizId }: { bizId: string }) {
     const { t, locale } = useLanguage();
     const [settings, setSettings] = useState<Settings | null>(null);
-    const [loadFailed, setLoadFailed] = useState(false);
+    // Null: no failure; '': the general text.
+    const [loadFailed, setLoadFailed] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
 
@@ -45,30 +51,31 @@ export function ClientAssistantSettingsForm() {
         let cancelled = false;
         void (async () => {
             try {
-                const response = await fetch('/api/dashboard/client-assistant', { cache: 'no-store' });
-                const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean }) | null;
+                const response = await fetch('/api/dashboard/client-assistant', { cache: 'no-store', headers: bizHeaders(bizId) });
+                const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean; message?: string }) | null;
                 if (cancelled) return;
                 if (response.ok && json?.ok) setSettings(json);
-                else setLoadFailed(true);
+                // 409: another business is open now, and the server's text says so.
+                else setLoadFailed((response.status === 409 && json?.message) || '');
             } catch {
-                if (!cancelled) setLoadFailed(true);
+                if (!cancelled) setLoadFailed('');
             }
         })();
         return () => { cancelled = true; };
-    }, []);
+    }, [bizId]);
 
-    async function save(next: boolean, channel: 'site' | 'whatsapp' = 'site') {
+    async function save(next: boolean, channel: 'site' | Channel = 'site') {
         if (!settings) return;
         const previous = settings;
-        setSettings(channel === 'site' ? { ...settings, enabled: next }
-            : { ...settings, whatsapp: settings.whatsapp ? { ...settings.whatsapp, enabled: next } : settings.whatsapp });
+        const messenger = channel === 'site' ? null : settings[channel];
+        setSettings(channel === 'site' ? { ...settings, enabled: next } : { ...settings, [channel]: messenger ? { ...messenger, enabled: next } : messenger });
         setSaving(true);
         setMessage(null);
         try {
             const response = await fetch('/api/dashboard/client-assistant', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(channel === 'site' ? { enabled: next } : { whatsapp_enabled: next }),
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
+                body: JSON.stringify(channel === 'site' ? { enabled: next } : { [`${channel}_enabled`]: next }),
             });
             const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean; message?: string }) | null;
             if (!response.ok || !json?.ok) {
@@ -86,7 +93,7 @@ export function ClientAssistantSettingsForm() {
         }
     }
 
-    if (!settings && !loadFailed) return null;
+    if (!settings && loadFailed === null) return null;
 
     let resets = '';
     if (settings?.resets_at) {
@@ -107,7 +114,7 @@ export function ClientAssistantSettingsForm() {
         <Card variant="elevated" padding="lg" data-testid="client-assistant-settings">
             <h2 className="type-section-title text-[var(--text-primary)]">{t('clientChat.settings.title')}</h2>
             <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('clientChat.settings.description')}</p>
-            {loadFailed ? <AlertBanner variant="danger" message={t('clientChat.settings.loadError')} compact className="mt-3" /> : null}
+            {loadFailed !== null ? <AlertBanner variant="danger" message={loadFailed || t('clientChat.settings.loadError')} compact className="mt-3" /> : null}
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             {settings ? (
                 <>
@@ -145,47 +152,52 @@ export function ClientAssistantSettingsForm() {
                     {!settings.deployment_enabled ? (
                         <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</p>
                     ) : null}
-                    {settings.whatsapp ? <WhatsAppRow whatsapp={settings.whatsapp} saving={saving} onChange={(next) => void save(next, 'whatsapp')} /> : null}
+                    {(['whatsapp', 'telegram'] as const).map((channel) => {
+                        const messenger = settings[channel];
+                        return messenger ? <MessengerRow key={channel} channel={channel} messenger={messenger} saving={saving} onChange={(next) => void save(next, channel)} /> : null;
+                    })}
                 </>
             ) : null}
         </Card>
     );
 }
 
-/** «Запись через WhatsApp»: the toggle (owner), «WhatsApp ещё не подключён» until Kezek connects it, the clients' link. */
-function WhatsAppRow({ whatsapp, saving, onChange }: {
-    whatsapp: NonNullable<Settings['whatsapp']>;
+/** «Запись через WhatsApp / Telegram»: the toggle (owner), «… ещё не подключён» until Kezek connects it, the clients' link. */
+function MessengerRow({ channel, messenger, saving, onChange }: {
+    channel: Channel;
+    messenger: Messenger;
     saving: boolean;
     onChange: (next: boolean) => void;
 }) {
     const { t } = useLanguage();
     // Turning on needs the connection and the tariff; turning off always works.
-    const blocked = !whatsapp.enabled && (!whatsapp.connected || !whatsapp.in_plan);
+    const blocked = !messenger.enabled && (!messenger.connected || !messenger.in_plan);
+    const testId = `client-assistant-${channel}`;
     return (
-        <div className="mt-4 border-t border-[var(--border-subtle)] pt-3" data-testid="client-assistant-whatsapp">
+        <div className="mt-4 border-t border-[var(--border-subtle)] pt-3" data-testid={testId}>
             <label className="flex items-start gap-3">
                 <input
                     type="checkbox"
                     className="mt-1 h-4 w-4"
-                    checked={whatsapp.enabled}
+                    checked={messenger.enabled}
                     disabled={saving || blocked}
                     onChange={(event) => onChange(event.target.checked)}
-                    data-testid="client-assistant-whatsapp-toggle"
+                    data-testid={`${testId}-toggle`}
                 />
                 <span>
-                    <span className="type-label block text-[var(--text-primary)]">{t('clientChat.settings.whatsappToggle')}</span>
-                    <span className="type-caption block text-[var(--text-secondary)]">{t('clientChat.settings.whatsappHint')}</span>
+                    <span className="type-label block text-[var(--text-primary)]">{t(`clientChat.settings.${channel}Toggle`)}</span>
+                    <span className="type-caption block text-[var(--text-secondary)]">{t(`clientChat.settings.${channel}Hint`)}</span>
                 </span>
             </label>
-            {!whatsapp.connected ? (
-                <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="client-assistant-whatsapp-not-connected">{t('clientChat.settings.whatsappNotConnected')}</p>
-            ) : !whatsapp.in_plan ? (
-                <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid="client-assistant-whatsapp-not-in-plan">{t('clientChat.settings.whatsappNotInPlan')}</p>
-            ) : whatsapp.url ? (
+            {!messenger.connected ? (
+                <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid={`${testId}-not-connected`}>{t(`clientChat.settings.${channel}NotConnected`)}</p>
+            ) : !messenger.in_plan ? (
+                <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid={`${testId}-not-in-plan`}>{t(`clientChat.settings.${channel}NotInPlan`)}</p>
+            ) : messenger.url ? (
                 <p className="type-caption mt-2 text-[var(--text-secondary)]">
-                    {t('clientChat.settings.whatsappLink')}:{' '}
-                    <a href={whatsapp.url} target="_blank" rel="noopener noreferrer" className="break-all text-[var(--accent-primary)] underline" data-testid="client-assistant-whatsapp-link">
-                        {whatsapp.url}
+                    {t(`clientChat.settings.${channel}Link`)}:{' '}
+                    <a href={messenger.url} target="_blank" rel="noopener noreferrer" className="break-all text-[var(--accent-primary)] underline" data-testid={`${testId}-link`}>
+                        {messenger.url}
                     </a>
                 </p>
             ) : null}

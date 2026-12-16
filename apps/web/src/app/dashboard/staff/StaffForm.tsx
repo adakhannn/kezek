@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import {logDebug} from '@/lib/log';
 import { validateEmail, validateName, validatePercent, validatePercentSum, validatePhone, validatePositiveNumber } from '@/lib/validation';
@@ -73,10 +74,10 @@ export default function StaffForm({
             }
 
             // Валидация телефона (если заполнен)
-            if (form.phone && form.phone.trim()) {
+            if (form.phone && form.phone.trim() && form.phone !== initial.phone) {
                 const phoneValidation = validatePhone(form.phone, false);
                 if (!phoneValidation.valid) {
-                    setErr(phoneValidation.error || t('staff.form.errors.phoneInvalid', 'Неверный формат телефона'));
+                    setErr(t('phoneField.invalid'));
                     setSaving(false);
                     return;
                 }
@@ -206,14 +207,13 @@ export default function StaffForm({
                     />
                 </div>
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        {t('staff.form.phone.label', 'Телефон')}
-                    </label>
-                    <input
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-indigo-400"
+                    <PhoneField
+                        label={t('staff.form.phone.label', 'Телефон')}
+                        labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
+                        className="!rounded-lg sm:!py-2.5 dark:!bg-gray-800"
+                        autoComplete="off"
                         value={form.phone ?? ''}
-                        onChange={e => set('phone', e.target.value || null)}
-                        placeholder={t('staff.form.phone.placeholder', '+996555123456')}
+                        onChange={phone => set('phone', phone || null)}
                     />
                 </div>
             </div>

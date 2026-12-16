@@ -134,13 +134,30 @@ describe('BusinessSettingsScreen (/dashboard/settings)', () => {
         expect(await screen.findByText('Нет доступа')).toBeTruthy();
     });
 
+    test('queue settings that could not be read: an error with a retry, nothing to save, then the form', async () => {
+        const settings = { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
+        const queue = { mode: 'staff', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true };
+        let walkIn: unknown = null;
+        // The card «Кто может отменять записи клиентов» reads its own route: without its answer it shows a second «Повторить».
+        api.mockImplementation(async (endpoint: string) => (endpoint.endsWith('/booking-cancel-setting')
+            ? { ok: true, cancel_by: 'managers', can_edit: true }
+            : { ok: true, data: { ...settings, walk_in_queue: walkIn } }));
+        renderWith(<BusinessSettingsScreen {...props(params)} />);
+        expect(await screen.findByText('Не удалось загрузить настройки очереди')).toBeTruthy();
+        expect(screen.queryByTestId('queue-settings-save')).toBeNull();
+        walkIn = queue;
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByTestId('settings-walk-in-queue')).toBeTruthy();
+        expect(screen.queryByText('Не удалось загрузить настройки очереди')).toBeNull();
+    });
+
     test('the owner saves the contacts; the time zone save stays off until it changes', async () => {
         const settings = { contact_phone: '+996555000111', contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
         api.mockImplementation(async (_endpoint: string, init?: RequestInit) => (init?.method === 'POST'
             ? { ok: true, data: { ...settings, contact_email: 'hi@example.com' } }
             : { ok: true, data: settings }));
         renderWith(<BusinessSettingsScreen {...props(params)} />);
-        expect(await screen.findByDisplayValue('+996555000111')).toBeTruthy();
+        expect(await screen.findByDisplayValue('555 000 111')).toBeTruthy();
         fireEvent.changeText(screen.getByTestId('settings-contact_email'), 'hi@example.com');
         fireEvent.press(screen.getByText('Сохранить контакты'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/contact-settings', expect.objectContaining({ method: 'POST' })));

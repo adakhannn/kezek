@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 131.
+Документов: 135.
 
 | Документ | Путь |
 | --- | --- |
@@ -70,7 +70,9 @@
 | [Синхронизация типов и схем](../apps/web/src/lib/validation/README_TYPES.md) | `apps/web/src/lib/validation/README_TYPES.md` |
 | [Application anti-abuse policy](APPLICATION_ANTI_ABUSE_POLICY.md) | `docs/APPLICATION_ANTI_ABUSE_POLICY.md` |
 | [Для кого: услуги и салоны для женщин и для мужчин](AUDIENCE_SPLIT.md) | `docs/AUDIENCE_SPLIT.md` |
+| [Отмена записи салоном: причина и история](BOOKING_CANCELLATION.md) | `docs/BOOKING_CANCELLATION.md` |
 | [Реестр багов](BUGS.md) | `docs/BUGS.md` |
+| [Разделы кабинета: владелец скрывает ненужное](BUSINESS_SECTIONS.md) | `docs/BUSINESS_SECTIONS.md` |
 | [Модель работы с датами](DATE_HANDLING_MODEL.md) | `docs/DATE_HANDLING_MODEL.md` |
 | [Известные риски дат и периодов](DATE_HANDLING_RISKS.md) | `docs/DATE_HANDLING_RISKS.md` |
 | [Каталог документов](DOCUMENTATION_MAP.md) | `docs/DOCUMENTATION_MAP.md` |
@@ -121,6 +123,7 @@
 | [API сотрудников, смен и финансов](api/STAFF_AND_FINANCE.md) | `docs/api/STAFF_AND_FINANCE.md` |
 | [История планов и аудитов Kezek](archive/README.md) | `docs/archive/README.md` |
 | [ИИ-помощник «Помощник» (v1, 30 декабря 2026; v2 — запись из чата, 31 декабря 2026; v3 — «Записаться в чате» для клиентов)](assistant/ASSISTANT.md) | `docs/assistant/ASSISTANT.md` |
+| [«Запись через Telegram» (ИИ-ассистент v5)](assistant/TELEGRAM_ASSISTANT.md) | `docs/assistant/TELEGRAM_ASSISTANT.md` |
 | [«Запись через WhatsApp» (ИИ-ассистент v4)](assistant/WHATSAPP_ASSISTANT.md) | `docs/assistant/WHATSAPP_ASSISTANT.md` |
 | [Тарифы Kezek для бизнесов — правила и устройство](billing/TARIFFS.md) | `docs/billing/TARIFFS.md` |
 | [Kezek: рынок и тарифная модель для бизнеса](billing/research/01_market_and_tariffs.md) | `docs/billing/research/01_market_and_tariffs.md` |
@@ -128,6 +131,7 @@
 | [Kezek: подписки (тарифы) — налоги, документы, учёт, спецификация данных](billing/research/03_accounting.md) | `docs/billing/research/03_accounting.md` |
 | [Client design direction (app and website)](design/CLIENT_DESIGN_DIRECTION.md) | `docs/design/CLIENT_DESIGN_DIRECTION.md` |
 | [Client redesign plan — work packages](design/CLIENT_REDESIGN_PLAN.md) | `docs/design/CLIENT_REDESIGN_PLAN.md` |
+| [График работы в Kezek: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
 | [«Итоги недели» — еженедельная сводка владельцу (31 декабря 2026)](digest/WEEKLY_DIGEST.md) | `docs/digest/WEEKLY_DIGEST.md` |
 | [Публичная оферта для бизнесов (тарифы Kezek) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
 | [Правила тарифов и оплаты Kezek — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
@@ -146,7 +150,7 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 15.
+Документов: 16.
 
 | Документ | Путь |
 | --- | --- |
@@ -163,6 +167,7 @@
 | [Абонементы и пакеты визитов — описание фичи и план реализации](SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md) | `docs/SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md` |
 | [TELEGRAM_LINKING_ADR](TELEGRAM_LINKING_ADR.md) | `docs/TELEGRAM_LINKING_ADR.md` |
 | [UI Acceptance Checklist](UI_ACCEPTANCE_CHECKLIST.md) | `docs/UI_ACCEPTANCE_CHECKLIST.md` |
+| [Design: (A) cancelling a client's booking, (B) switching sections off](design/CANCELLATION_AND_SECTIONS_DESIGN.md) | `docs/design/CANCELLATION_AND_SECTIONS_DESIGN.md` |
 | [Политика конфиденциальности Kezek — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
 | [Условия использования Kezek — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
 

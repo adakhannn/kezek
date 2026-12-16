@@ -106,7 +106,6 @@ export const parityRu = {
     'parity.apply.existing.link': 'Запросите доступ владельца',
     'parity.apply.field.contactName': 'Ваше имя',
     'parity.apply.field.phone': 'Телефон',
-    'parity.apply.field.phonePlaceholder': 'Введите номер телефона',
     'parity.apply.field.phoneHint': 'Используем номер из профиля или подтверждённого аккаунта WhatsApp.',
     'parity.apply.field.businessName': 'Название бизнеса',
     'parity.apply.field.city': 'Город',
@@ -255,7 +254,6 @@ export const parityRu = {
     'parity.staffBooking.clientName': 'Имя',
     'parity.staffBooking.clientNamePlaceholder': 'Введите имя клиента',
     'parity.staffBooking.clientPhone': 'Телефон',
-    'parity.staffBooking.phoneFormat': 'Формат: +996555123456',
     'parity.staffBooking.create': 'Создать запись',
     'parity.staffBooking.creating': 'Создание…',
     'parity.staffBooking.success': 'Создана запись #{id}',
@@ -277,7 +275,7 @@ export const parityRu = {
     'parity.workspaces.staff': 'Кабинет сотрудника',
     'parity.workspaces.adminOnWeb': 'Админ-панель Kezek открывается на сайте.',
     'parity.workspaces.connectBusiness': 'Подключить бизнес',
-    'parity.workspaces.joinBusiness': 'Присоединиться к команде',
+    'parity.workspaces.joinBusiness': 'Стать сотрудником',
     'parity.selectBusiness.current': 'Текущий',
     'parity.selectBusiness.error': 'Не удалось выбрать бизнес, попробуйте ещё раз',
 
@@ -288,4 +286,6 @@ export const parityRu = {
     'parity.nav.roleApplicationOwner': 'Заявка владельца',
     'parity.nav.roleApplicationStaff': 'Заявка сотрудника',
     'parity.nav.eyebrowBusiness': 'Для бизнеса',
+    'parity.workspaces.connectHint': 'Онлайн-запись для ваших клиентов',
+    'parity.workspaces.joinHint': 'Если вы работаете в бизнесе, который уже есть в Kezek',
 } as const;

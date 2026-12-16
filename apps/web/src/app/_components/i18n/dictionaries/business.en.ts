@@ -18,7 +18,6 @@ export const businessEn = {
     'business.apply.existing.link': 'Request owner access',
     'business.apply.field.contactName': 'Your name',
     'business.apply.field.phone': 'Phone',
-    'business.apply.field.phonePlaceholder': 'Enter a phone number',
     'business.apply.field.phoneHint': 'We use the number from your profile or verified WhatsApp account.',
     'business.apply.field.businessName': 'Business name',
     'business.apply.field.category': 'Business category',

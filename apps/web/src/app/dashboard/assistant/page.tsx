@@ -1,6 +1,7 @@
 import AssistantPageClient from './AssistantPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import { SectionGate } from '@/app/dashboard/components/SectionGate';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { assistantEnabled } from '@/lib/assistant/assistantConfig';
 
@@ -19,7 +20,7 @@ export default async function AssistantPage() {
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('assistant.title')}</h1>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">{t('assistant.description')}</p>
             </div>
-            {assistantEnabled() ? <AssistantPageClient /> : <EmptyState title={t('assistant.unavailable')} />}
+            {assistantEnabled() ? <SectionGate section="assistant"><AssistantPageClient /></SectionGate> : <EmptyState title={t('assistant.unavailable')} />}
         </main>
     );
 }

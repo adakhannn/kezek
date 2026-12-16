@@ -1,25 +1,16 @@
 'use client';
 
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 type Branch = { id: string; name: string };
-
-/** Spaces, brackets and dashes are fine; the server stores E.164 (normalizeStaffPhone). */
-export function staffPhoneLooksValid(value: string): boolean {
-    const text = value.trim();
-    if (!text) return true;
-    if (!/^\+?[\d\s()-]+$/.test(text)) return false;
-    let digits = text.replace(/\D/g, '');
-    // A local Kyrgyz number (0555 123 456) is +996 555 123 456, as on the server.
-    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-    return /^\+[1-9]\d{7,14}$/.test(`+${digits}`);
-}
 
 /**
  * «Добавить мастера по имени»: a card without a Kezek account (POST /api/staff/create). Name is
@@ -46,8 +37,8 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
             setError(t('staff.new.byName.nameRequired', 'Укажите имя мастера.'));
             return;
         }
-        if (!staffPhoneLooksValid(phone)) {
-            setError(t('staff.new.byName.phoneInvalid', 'Проверьте телефон, например: +996 555 123 456.'));
+        if (isPhoneIncomplete(phone)) {
+            setError(t('phoneField.invalid'));
             return;
         }
         if (!branchId) {
@@ -117,17 +108,15 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                         name="full_name"
                     />
                 </label>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    {t('staff.new.byName.phone', 'Телефон (необязательно)')}
-                    <input
-                        className={`${inputClass} mt-1`}
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        placeholder="+996 555 123 456"
-                        inputMode="tel"
-                        name="phone"
-                    />
-                </label>
+                <PhoneField
+                    label={t('staff.new.byName.phone', 'Телефон (необязательно)')}
+                    labelClassName="!mb-1 !text-sm !text-gray-700 dark:!text-gray-300"
+                    className="!rounded-lg sm:!py-2 dark:!bg-gray-800"
+                    autoComplete="off"
+                    value={phone}
+                    onChange={setPhone}
+                    name="phone"
+                />
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {t('staff.new.branch.label', 'Филиал')}
                     <select className={`${inputClass} mt-1`} value={branchId} onChange={(event) => setBranchId(event.target.value)} name="branch_id">

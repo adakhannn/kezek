@@ -91,8 +91,8 @@ export default function ManageStaffListScreen() {
         if (action === 'dismiss') {
             const accepted = await confirm({
                 title: t('manageStaff.staff.danger.dismiss.title'),
-                message: t('manageStaff.staff.danger.dismiss.confirm'),
-                confirmLabel: t('manageStaff.staff.danger.dismiss.button'),
+                message: t('manageStaff.staff.danger.dismiss.confirm', { name: row.full_name }),
+                confirmLabel: t('manageStaff.staff.actions.dismiss'),
                 cancelLabel: t('manageStaff.common.cancel'),
                 variant: 'danger',
             });
@@ -356,6 +356,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
+        // The two Kyrgyz labels together are wider than a card at 320 dp.
+        flexWrap: 'wrap',
         gap: space.xs,
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,

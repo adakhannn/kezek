@@ -16,7 +16,7 @@ describe.each([['ru', ru], ['en', en], ['ky', ky]] as const)('guest booking in %
             onClose={jest.fn()} onFormChange={jest.fn()} onSubmit={jest.fn()} t={t} slotTimeLabel="09:00" />);
         for (const suffix of ['selectedSlot', 'info', 'nameHelper', 'phoneHelper', 'emailHelper']) {
             expect(dictionary[`booking.guest.${suffix}`]).toBeTruthy();
-            expect(screen.getByText(t(`booking.guest.${suffix}`))).toBeTruthy();
+            expect(screen.getByText(t(`booking.guest.${suffix}`), { exact: false })).toBeTruthy();
         }
     });
     test.each([

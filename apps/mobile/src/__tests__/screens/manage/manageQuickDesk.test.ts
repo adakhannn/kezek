@@ -43,8 +43,11 @@ describe('QuickDesk client', () => {
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: '', newClientPhone: '+996555123456' }, t))
             .toEqual({ ok: false, error: 'Введите имя клиента', field: 'name' });
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'А', newClientPhone: '+996555123456' }, t).ok).toBe(false);
-        expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '0555123456' }, t))
-            .toEqual({ ok: false, error: 'Введите корректный номер телефона', field: 'phone' });
+        expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '+9965551' }, t))
+            .toEqual({ ok: false, error: 'Введите 9 цифр после +996. Номер другой страны начните с «+».', field: 'phone' });
+        // a guest's phone kept as free text goes out in E.164
+        expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '0555 12-34-56' }, t))
+            .toEqual({ ok: true, payload: { clientId: null, clientName: 'Айбек', clientPhone: '+996555123456' } });
         expect(canSubmitClient({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '' })).toBe(false);
         expect(canSubmitClient({ ...none, mode: 'existing', foundUsers: [user], selectedClientId: 'other' })).toBe(false);
     });

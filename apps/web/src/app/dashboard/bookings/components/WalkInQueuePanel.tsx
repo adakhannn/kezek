@@ -22,6 +22,7 @@ import {
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { CancelReasonDialog } from '@/components/dashboard';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -62,6 +63,7 @@ export function WalkInQueuePanel({
     const queue = useWalkInQueue(branchId);
     const [adding, setAdding] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
+    const [removing, setRemoving] = useState<QueueEntry | null>(null);
     const now = useNow();
     const board = queue.board;
 
@@ -88,8 +90,8 @@ export function WalkInQueuePanel({
     }
 
     async function run(entry: QueueEntry, action: QueueAction) {
-        if (action === 'remove' && !window.confirm(t('queue.action.removeConfirm', 'Убрать клиента из очереди? Его запись будет отменена.'))) return;
-        explain(await queue.act(entry.id, action));
+        if (action === 'remove') setRemoving(entry);
+        else explain(await queue.act(entry.id, action));
     }
 
     const actionLabel = (action: QueueAction) => ({
@@ -272,6 +274,16 @@ export function WalkInQueuePanel({
                     {board.staff.map(renderStaff)}
                 </div>
             ) : null}
+            <CancelReasonDialog
+                open={removing !== null}
+                onClose={() => setRemoving(null)}
+                title={t('queue.action.removeConfirm', 'Почему убираете клиента из очереди? Его запись будет отменена.')}
+                submitLabel={t('queue.action.remove', 'Убрать')}
+                onSubmit={async (reason) => {
+                    if (removing) explain(await queue.act(removing.id, 'remove', reason));
+                    return true;
+                }}
+            />
         </section>
     );
 }

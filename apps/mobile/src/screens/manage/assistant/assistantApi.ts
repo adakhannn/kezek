@@ -15,6 +15,15 @@ export const BIZ_HEADER = 'X-Kezek-Biz-Id';
 
 export const bizHeaders = (bizId: string): Record<string, string> => ({ [BIZ_HEADER]: bizId });
 
+/**
+ * A command of the web cabinet on the business on screen: it is made current first (past the cache) and named in the
+ * request, so nothing is written into a business opened meanwhile on the website.
+ */
+export async function businessCommand<T>(bizId: string, path: string, init: RequestInit & { headers?: Record<string, string> }): Promise<T> {
+    await refreshCurrentBusiness(bizId);
+    return apiRequest<T>(path, { ...init, headers: { ...init.headers, ...bizHeaders(bizId) } });
+}
+
 /** The server's «another business is current» answer, from an ApiError or a JSON body. */
 export function isBusinessMismatch(value: unknown): boolean {
     if (value instanceof ApiError) return value.status === 409 && isBusinessMismatch(value.details);

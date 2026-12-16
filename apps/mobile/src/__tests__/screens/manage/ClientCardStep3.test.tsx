@@ -317,7 +317,7 @@ describe('reception «Из базы»: QuickDesk', () => {
         fireEvent.press(guest);
         expect(await screen.findByText('Гость из базы: имя и телефон заполнены, запись будет гостевой.')).toBeTruthy();
         expect(screen.getByTestId('desk-client-name').props.value).toBe('Айпери');
-        expect(screen.getByTestId('desk-client-phone').props.value).toBe(GUEST_PHONE);
+        expect(screen.getByTestId('desk-client-phone').props.value).toBe('555 000 456');
     });
 
     test('picking an account selects it as before', async () => {
@@ -420,7 +420,7 @@ describe('reception «Из базы»: a master\'s free slots (ManageStaffSlotsS
 
         fireEvent.press(guest);
         expect(await screen.findByText('Гость из базы: имя и телефон заполнены, запись будет гостевой.')).toBeTruthy();
-        expect(screen.getByDisplayValue(GUEST_PHONE)).toBeTruthy();
+        expect(screen.getByDisplayValue('555 000 456')).toBeTruthy();
         expect(screen.getByDisplayValue('Айпери')).toBeTruthy();
     });
 });

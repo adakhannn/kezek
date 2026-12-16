@@ -34,4 +34,8 @@ export const uiKy: Record<keyof typeof uiRu, string> = {
     'ui.availability.more': 'жана дагы {count}',
     'ui.availability.none': 'Бош убакыт жок',
     'ui.serviceRow.notCombinable': 'Тандалган менен айкалышпайт',
+    'ui.phone.invalid': '+996дан кийин 9 сан жазыңыз. Башка өлкөнүн номерин «+» белгисинен баштаңыз.',
+    'ui.phone.invalidLocal': '+996дан кийин 9 сан жазыңыз.',
+    'ui.phone.invalidForeign': 'Номерди текшериңиз: өлкө коду жана толук номер керек, мисалы +7 701 123 45 67.',
+    'ui.phone.foreignHint': 'Башка өлкөнүн номерин «+» белгисинен баштаңыз.',
 };

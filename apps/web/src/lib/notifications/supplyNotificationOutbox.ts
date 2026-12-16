@@ -9,7 +9,7 @@
  * (scheduleSupplyNotifications) and the cron retries whatever is still due (runSupplyNotificationWorker).
  *
  * At send time every row is checked again: a reminder whose round is done, moved to another date, of an inactive
- * branch or with reminders off is skipped; items_out lists only items still pending and «Закончилось», and each
+ * branch, with reminders off or with the section switched off by the owner (docs/BUSINESS_SECTIONS.md) is skipped; items_out lists only items still pending and «Закончилось», and each
  * recipient gets only the items other people marked (nothing left = nothing sent). Channels: Expo push and Telegram
  * when linked, verified and enabled; each recipient once (sent_user_ids), in their own profiles.preferred_locale.
  * Everything is behind SUPPLIES_ENABLED, and a database without the migration counts as unavailable.
@@ -28,6 +28,7 @@ import { escapeHtml } from '@/lib/htmlEscape';
 import { KY_MONTHS } from '@/lib/kyDateFormat';
 import { logError } from '@/lib/log';
 import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
+import { readSectionRows } from '@/lib/sections/businessSections';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
@@ -163,6 +164,9 @@ function listedItems(row: SupplyOutboxRow): Map<string, string | null> {
 async function readSendState(admin: Client, row: SupplyOutboxRow, recipients: string[]): Promise<SendState | { skip: string }> {
     const branch = await readOne(admin.from('branches').select('name,is_active').eq('id', row.branch_id).eq('biz_id', row.biz_id).maybeSingle(), 'branch');
     if (!branch || branch.is_active !== true) return { skip: 'branch_inactive' };
+    // «Закупки» switched off after the row was queued: it is dropped, not sent when the section is back.
+    const sections = await readSectionRows(admin as unknown as DbClient, row.biz_id);
+    if (sections?.some((item) => item.section === 'supplies' && item.is_on === false)) return { skip: 'section_off' };
     const settings = await readOne(admin.from('supply_settings').select('staff_can_add,notify_out,notify_reminders').eq('biz_id', row.biz_id).maybeSingle(), 'settings');
     const staffCanAdd = settings?.staff_can_add !== false;
     const state: SendState = {

@@ -107,4 +107,9 @@ export const commonEn = {
     'availability.free': 'Free {ranges}',
     'availability.more': 'and {count} more',
     'availability.none': 'No free time',
+    'phoneField.invalid': 'Enter the 9 digits after +996. Start a number from another country with “+”.',
+    'phoneField.invalidLocal': 'Enter the 9 digits after +996.',
+    'phoneField.invalidForeign': 'Check the number: it needs the country code and the whole number, for example +7 701 123 45 67.',
+    'phoneField.foreignHint': 'Start a number from another country with “+”.',
+    'phoneField.codeShown': 'The country code +996 is already filled in.',
 } as const;

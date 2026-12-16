@@ -63,6 +63,8 @@ export const branchesEn = {
     'branches.promotions.delete': 'Delete',
     'branches.promotions.delete.confirm': 'Delete promotion?',
     'branches.promotions.delete.success': 'Promotion deleted',
+    'branches.promotions.delete.promised': 'Clients who booked before the “Promotions” section was switched off will lose the promised discount.',
+    'branches.promotions.delete.promisedCount': 'Such upcoming bookings in this branch: {count}.',
     'branches.promotions.delete.archived': 'Clients already used this promotion, so it was switched off instead of deleted: the discount history is kept.',
     'branches.promotions.discountPercent': '{percent}% discount',
     'branches.promotions.discountPercent.help': 'A whole number from 1 to 100',

@@ -179,7 +179,8 @@ describe('HomeScreen', () => {
 
         expect(await screen.findByText('Рядом со мной')).toBeTruthy();
         expect(screen.getByTestId('home-top-masters')).toBeTruthy();
-        expect(screen.getByText('У вас свой бизнес?')).toBeTruthy();
+        expect(screen.getByText('Подключить бизнес')).toBeTruthy();
+        expect(screen.getByText('Стать сотрудником')).toBeTruthy();
         expect(screen.getByTestId('home-search-dock')).toBeTruthy();
         expect(screen.getByLabelText('Заведения на карте')).toBeTruthy();
         // The question replaces the old hero line; no B2B card and no «CRM» tagline.

@@ -65,6 +65,18 @@ const handlers = [
     ['user stats', () => userStats()],
 ] as const;
 
+test.each([
+    ['counted', [{ count: 5, error: null }, { count: 3, error: null }], { total: 5, notStated: 2 }],
+    ['not read', [{ count: 5, error: null }, { count: null, error: { message: 'down' } }], null],
+])('the business card: cancellations by the salon %s', async (_name, events, want) => {
+    asSuperAdmin();
+    jest.mocked(createSupabaseAdminClient).mockReturnValue(adminWith({
+        businesses: { data: { id: BIZ, name: 'Салон', owner_id: null }, error: null }, booking_events: events,
+    }) as never);
+    const body = await (await businessDetail(new Request('http://localhost'), ctx({ id: BIZ }))).json();
+    expect((body.data ?? body).cancellations).toEqual(want);
+});
+
 describe.each(handlers)('%s access boundary', (_name, handler) => {
     test.each([401, 403, 503])('answers %i before the service client is created', async (status) => {
         getUser.mockResolvedValue({ data: { user: status === 401 ? null : { id: 'ordinary-user' } }, error: null });

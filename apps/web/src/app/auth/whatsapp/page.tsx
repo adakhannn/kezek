@@ -17,6 +17,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { createAuthProof } from '@/lib/authPkceClient';
 import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
 import { supabase } from '@/lib/supabaseClient';
@@ -134,15 +135,13 @@ function WhatsAppAuthContent() {
 
       {step === 'phone' ? (
         <form onSubmit={handleSendOtp} className="space-y-4">
-          <Input
+          <PhoneField
             id="phone"
-            type="tel"
             required
-            autoComplete="tel"
+            forCode
             label={t('auth.phone.label', 'Номер телефона')}
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+996500574029"
+            onChange={setPhone}
           />
           <Button type="submit" size="lg" disabled={sending} className="w-full">
             {sending ? t('auth.whatsapp.sending', 'Отправка...') : t('auth.whatsapp.sendCode', 'Отправить код')}

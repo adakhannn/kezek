@@ -48,6 +48,8 @@ import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingI
 import ManageBillingInvoicesScreen from '../screens/manage/billing/ManageBillingInvoicesScreen';
 import ManageBillingReportScreen from '../screens/manage/billing/ManageBillingReportScreen';
 import ManageAssistantScreen from '../screens/manage/assistant/ManageAssistantScreen';
+import ManageSectionsScreen from '../screens/manage/sections/ManageSectionsScreen';
+import { withManageSection, withStaffSection } from '../screens/manage/sections/SectionGate';
 import ManageBillingScreen from '../screens/manage/billing/ManageBillingScreen';
 import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
@@ -85,15 +87,16 @@ const GuardedShiftsScreen = withSessionGate(withStaffRouteGuard(ShiftsScreen), '
 const GuardedShiftQuickScreen = withSessionGate(withStaffRouteGuard(ShiftQuickScreen), 'workspace');
 const GuardedStaffScheduleScreen = withSessionGate(withStaffRouteGuard(StaffScheduleScreen), 'workspace');
 const GuardedStaffDaysOffScreen = withSessionGate(withStaffRouteGuard(StaffDaysOffScreen), 'workspace');
-const GuardedStaffSuppliesScreen = withSessionGate(withStaffRouteGuard(StaffSuppliesScreen), 'workspace');
+const GuardedStaffSuppliesScreen = withSessionGate(withStaffRouteGuard(withStaffSection(StaffSuppliesScreen, 'supplies')), 'workspace');
 // Business management (the website's /dashboard/services, /branches, /settings); the server checks the role.
 const GuardedServicesScreen = withSessionGate(ServicesScreen, 'workspace');
 const GuardedServiceEditScreen = withSessionGate(ServiceEditScreen, 'workspace');
 const GuardedBranchesScreen = withSessionGate(BranchesScreen, 'workspace');
 const GuardedBranchEditScreen = withSessionGate(BranchEditScreen, 'workspace');
 const GuardedBranchScheduleScreen = withSessionGate(BranchScheduleScreen, 'workspace');
-const GuardedBranchPromotionsScreen = withSessionGate(BranchPromotionsScreen, 'workspace');
+const GuardedBranchPromotionsScreen = withSessionGate(withManageSection(BranchPromotionsScreen, 'promotions'), 'workspace');
 const GuardedBusinessSettingsScreen = withSessionGate(BusinessSettingsScreen, 'workspace');
+const GuardedManageSectionsScreen = withSessionGate(ManageSectionsScreen, 'workspace');
 // The business management screens (the website's /dashboard/staff/*): a session is required; the web API checks the manager role.
 const GuardedManageStaffListScreen = withSessionGate(ManageStaffListScreen, 'workspace');
 const GuardedManageStaffNewScreen = withSessionGate(ManageStaffNewScreen, 'workspace');
@@ -203,17 +206,17 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageClients', component: withSessionGate(ManageClientsScreen, 'workspace'), title: 'clientCard.menu' },
     { name: 'ManageClientCard', component: withSessionGate(ManageClientCardScreen, 'workspace'), title: 'clientCard.title' },
-    { name: 'ManageAnalytics', component: withSessionGate(ManageReportsScreen, 'workspace'), title: 'ops.menu.reports' },
+    { name: 'ManageAnalytics', component: withSessionGate(withManageSection(ManageReportsScreen, 'reports'), 'workspace'), title: 'ops.menu.reports' },
     // «Итоги недели»: the same people as «Отчёты»; the server checks the role.
     { name: 'ManageWeeklyDigest', component: withSessionGate(ManageWeeklyDigestScreen, 'workspace'), title: 'reports.digest.title' },
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },
-    { name: 'ManageVisitPackages', component: withSessionGate(ManageVisitPackagesScreen, 'workspace'), title: 'ops.menu.visitPackages' },
-    { name: 'ManageVisitPackagePlan', component: withSessionGate(ManageVisitPackagePlanScreen, 'workspace'), title: 'ops.menu.visitPackagePlan' },
+    { name: 'ManageVisitPackages', component: withSessionGate(withManageSection(ManageVisitPackagesScreen, 'visit_packages'), 'workspace'), title: 'ops.menu.visitPackages' },
+    { name: 'ManageVisitPackagePlan', component: withSessionGate(withManageSection(ManageVisitPackagePlanScreen, 'visit_packages', { createsNew: true }), 'workspace'), title: 'ops.menu.visitPackagePlan' },
     { name: 'ManageRoleApplications', component: withSessionGate(ManageRoleApplicationsScreen, 'workspace'), title: 'ops.menu.roleApplications' },
     // «Помощник» (AI): the server checks the role and the quota again on every call.
-    { name: 'ManageAssistant', component: withSessionGate(ManageAssistantScreen, 'workspace'), title: 'assistant.title' },
+    { name: 'ManageAssistant', component: withSessionGate(withManageSection(ManageAssistantScreen, 'assistant'), 'workspace'), title: 'assistant.title' },
     // «Тариф»: the server checks the role (owner commands are refused to managers); never super-admin screens.
     { name: 'ManageBilling', component: withSessionGate(ManageBillingScreen, 'workspace'), title: 'billing.menu' },
     { name: 'ManageBillingChoose', component: withSessionGate(ManageBillingChooseScreen, 'workspace'), title: 'billing.nav.choose' },
@@ -224,9 +227,9 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageDaysOff', component: withSessionGate(ManageDaysOffScreen, 'workspace'), title: 'manageDaysOff.title' },
     { name: 'ManageDaysOffLog', component: withSessionGate(ManageDaysOffLogScreen, 'workspace'), title: 'manageDaysOff.log' },
     // «Закупки» (supplies CONTRACT §3): the server checks the manager role; every route answers 503 while the feature is off.
-    { name: 'ManageSupplies', component: withSessionGate(ManageSuppliesScreen, 'workspace'), title: 'manageSupplies.title' },
-    { name: 'ManageSuppliesHistory', component: withSessionGate(ManageSuppliesHistoryScreen, 'workspace'), title: 'manageSupplies.history' },
-    { name: 'ManageSuppliesRound', component: withSessionGate(ManageSuppliesRoundScreen, 'workspace'), title: 'manageSupplies.roundScreen' },
+    { name: 'ManageSupplies', component: withSessionGate(withManageSection(ManageSuppliesScreen, 'supplies'), 'workspace'), title: 'manageSupplies.title' },
+    { name: 'ManageSuppliesHistory', component: withSessionGate(withManageSection(ManageSuppliesHistoryScreen, 'supplies'), 'workspace'), title: 'manageSupplies.history' },
+    { name: 'ManageSuppliesRound', component: withSessionGate(withManageSection(ManageSuppliesRoundScreen, 'supplies'), 'workspace'), title: 'manageSupplies.roundScreen' },
 ] as const;
 
 export const rootStackScreenOptions: NativeStackNavigationOptions =
@@ -422,6 +425,15 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                     ...detailStackScreenOptions,
                     title: t('catalog.dashboard.nav.settings'),
                     headerTitle: createNavigationHeaderTitle(t('catalog.dashboard.nav.settings'), t('ops.menu.eyebrow')),
+                }}
+            />
+            <Stack.Screen
+                name="ManageSections"
+                component={GuardedManageSectionsScreen}
+                options={{
+                    ...detailStackScreenOptions,
+                    title: t('sections.title'),
+                    headerTitle: createNavigationHeaderTitle(t('sections.title'), t('ops.menu.eyebrow')),
                 }}
             />
             <Stack.Screen

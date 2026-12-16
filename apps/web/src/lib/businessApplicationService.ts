@@ -2,8 +2,9 @@ import { DATABASE_FAILURE_MESSAGES, databaseFailure, reportDatabaseError } from 
 import { mapApplicationPolicyError } from '@/lib/applicationPolicy';
 import { normalizeBusinessNameForMatch } from '@/lib/businessName';
 import { slugifyBusinessName } from '@/lib/businessSlug';
+import { initBusinessSections } from '@/lib/sections/businessSections';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import type { DbQueryClient, DbTableClient } from '@/lib/supabaseTypes';
 
 type AdminLike = DbTableClient;
 
@@ -187,7 +188,7 @@ export async function readMyLatestBusinessApplication(params: {
 }
 
 export async function approveBusinessApplicationAndCreateBusiness(params: {
-    admin: AdminLike;
+    admin: DbQueryClient;
     applicationId: string;
     reviewerUserId: string;
 }) {
@@ -279,6 +280,8 @@ export async function approveBusinessApplicationAndCreateBusiness(params: {
                 : 'Не удалось создать бизнес из заявки',
         };
     }
+
+    await initBusinessSections(params.admin, createdBusiness.id);
 
     if (row.applicant_user_id && ownerRoleId) {
         const { error: ownerRoleError } = await params.admin

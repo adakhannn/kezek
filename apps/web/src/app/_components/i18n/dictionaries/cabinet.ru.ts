@@ -47,7 +47,7 @@ export const cabinetRu = {
     'cabinet.forBusiness.staff': 'Кабинет сотрудника',
     'cabinet.forBusiness.admin': 'Админ-панель',
     'cabinet.forBusiness.connect': 'Подключить бизнес',
-    'cabinet.forBusiness.join': 'Присоединиться к команде',
+    'cabinet.forBusiness.join': 'Стать сотрудником',
     'cabinet.profile.error.codeLength': 'Введите 6-значный код',
     'cabinet.profile.error.save': 'Ошибка при сохранении',
     'cabinet.profile.error.load': 'Не удалось загрузить профиль. Повторите попытку.',
@@ -65,7 +65,6 @@ export const cabinetRu = {
     'cabinet.profile.notifications.telegram.connected': 'Подключённый аккаунт',
     'cabinet.profile.phone.description': 'Укажите номер телефона, чтобы мастера могли связаться с вами при необходимости',
     'cabinet.profile.phone.label': 'Телефон',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'Это нужно для связи с вами',
     'cabinet.profile.phone.warning.title': 'Заполните номер телефона',
     'cabinet.profile.save': 'Сохранить',
@@ -224,4 +223,6 @@ export const cabinetRu = {
     'cabinet.rebook.action.businessPage': 'Открыть страницу',
     'cabinet.rebook.servicesUnavailable': 'Этой услуги больше нет — посмотрите другие на странице заведения',
     'cabinet.rebook.lastVisit': 'Последний визит: {date}',
+    'cabinet.forBusiness.connectHint': 'Онлайн-запись для ваших клиентов',
+    'cabinet.forBusiness.joinHint': 'Если вы работаете в бизнесе, который уже есть в Kezek',
 } as const;

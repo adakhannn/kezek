@@ -9,6 +9,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup, FieldRow } from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import { KeyValueRow } from '../../components/ui/ListRow';
 import { CheckboxRow } from '../../components/ui/SelectionRow';
 import { SkeletonList } from '../../components/ui/Skeleton';
@@ -42,7 +43,7 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
     const set = <K extends keyof StaffFormState>(key: K, value: StaffFormState[K]) => setForm((current) => ({ ...current, [key]: value }));
 
     const save = async () => {
-        const result = validateStaffForm(form);
+        const result = validateStaffForm(form, initial.phone);
         if (!result.ok) { setError(t(result.error)); return; }
         setSaving(true);
         setError(null);
@@ -81,12 +82,11 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
                     autoCapitalize="none"
                     autoCorrect={false}
                 />
-                <FormField
+                <PhoneField
                     label={t('manageStaff.staff.form.phone.label')}
                     value={form.phone}
                     onChangeText={(value) => set('phone', value)}
-                    placeholder={t('manageStaff.staff.form.phone.placeholder')}
-                    keyboardType="phone-pad"
+                    autoComplete="off"
                 />
             </FieldGroup>
 
@@ -303,9 +303,10 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
 }
 
 /** The website's DangerActions: dismiss (data kept) and permanent delete, both confirmed. */
-export function StaffDangerZone({ bizId, staffId, allowPermanentDelete, onDone }: {
+export function StaffDangerZone({ bizId, staffId, staffName, allowPermanentDelete, onDone }: {
     bizId: string;
     staffId: string;
+    staffName: string;
     allowPermanentDelete: boolean;
     onDone: (action: 'dismiss' | 'delete') => void;
 }) {
@@ -322,7 +323,7 @@ export function StaffDangerZone({ bizId, staffId, allowPermanentDelete, onDone }
         };
         const accepted = await confirm({
             title: t(keys[action].title),
-            message: t(keys[action].message),
+            message: t(keys[action].message, { name: staffName }),
             confirmLabel: t(keys[action].button),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',

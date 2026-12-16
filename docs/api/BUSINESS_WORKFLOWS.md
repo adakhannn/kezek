@@ -135,7 +135,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, cover_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет; `cover_url` — обложка салона (8 декабря 2026), `null`, если её нет |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, cover_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } \| null }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `null` — настройки очереди не удалось прочитать: экран пишет об ошибке с «Повторить» и не даёт сохранить (старое приложение скрывает блок); `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет; `cover_url` — обложка салона (8 декабря 2026), `null`, если её нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -166,6 +166,46 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Источники: [route](../../apps/web/src/app/api/dashboard/reports/route.ts), [HTTP](../../apps/web/src/lib/reports/reportsHttpService.ts), [service](../../apps/web/src/lib/reports/reportsService.ts), [SQL `business_reports`](../../supabase/migrations/20261229100000_business_reports.sql), [изолированный тест](../../scripts/test-business-reports-isolated.cjs).
 
+### GET `/api/dashboard/sections`
+
+<!-- api-contract: GET /api/dashboard/sections -->
+
+Экран «Настройки → Разделы» ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)): разделы, которые можно скрыть, и функции со своим переключателем.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `getBizContextForManagers`, затем только владелец или платформенный админ (остальным 403 `forbidden`). Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`. Limiter `normal` |
+| Успех | 200 `{ ok: true, sections, features, supplies_pending, obligations }`. `sections` — `[{ key: supplies \| visit_packages \| promotions \| assistant \| reports, state: on \| closing \| off }]`; `closing` бывает у `visit_packages`: выключен, но у клиентов есть неиспользованные визиты; раздела, которого нет в развёртывании, в списке нет. `features` — `[{ key, on, block? }]`, у `walk_in_queue` вместо `on` — `mode: off \| staff \| clients`; `block` — `not_connected` или `not_in_plan` (включить нельзя). Недоступная или непрочитанная функция не приходит (очередь после сбоя чтения — не «выключена», строки просто нет). `supplies_pending` — сколько пунктов ждёт в списках закупок, `null` — не прочитано. `obligations` — `{ packages, package_clients, package_visits, promotions, promotion_bookings }` (пакеты с визитами, их клиенты и визиты; действующие акции и будущие записи в их филиалах), `null` — не прочитано |
+| Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (в том числе миграция не применена) |
+
+### PUT `/api/dashboard/sections`
+
+<!-- api-contract: PUT /api/dashboard/sections -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у GET; SQL `set_business_section` проверяет право ещё раз. Limiter `normal` |
+| Тело | `{ section: "supplies" \| "visit_packages" \| "promotions" \| "assistant" \| "reports", on: boolean }` (strict), иначе 400 `validation` |
+| Успех | 200 — то же тело, что у GET, после изменения. Повтор безопасен. Выключение `promotions` останавливает действующие акции; включение их не запускает |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 503 |
+
+Функции из `features` меняются своими маршрутами (`contact-settings`, `client-assistant`, `weekly-digest` и другими), не этим; экран называет им бизнес тем же заголовком `X-Kezek-Biz-Id`, и каждый отвечает 409 `business_mismatch`, если текущим стал другой.
+
+### GET `/api/me/business-sections`
+
+<!-- api-contract: GET /api/me/business-sections -->
+
+Состояние разделов для меню приложения. Бизнес называет сам запрос, текущий бизнес не нужен и не меняется.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Сессия (cookie или Bearer) и место в команде: владелец, админ, менеджер, админ филиала, мастер, платформенный админ. SQL `business_sections_for_member` |
+| Вход | `?bizId=uuid` или `?staffId=uuid` (карточка мастера), иначе 400 `validation` |
+| Успех | 200 `{ ok: true, biz_id, can_edit, sections }`: `sections` — `{ [раздел]: on \| closing \| off \| locked \| unavailable }` для всех шести разделов; `can_edit` — владелец или платформенный админ |
+| Ошибки | 400; 401; 403 `forbidden`; 503. Приложение при любом сбое показывает все разделы |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/sections/route.ts), [меню](../../apps/web/src/app/api/me/business-sections/route.ts), [HTTP](../../apps/web/src/lib/sections/sectionsHttpService.ts), [SQL](../../supabase/migrations/20261231180000_business_sections.sql), [SQL пакетов и акций](../../supabase/migrations/20261231210000_sections_packages_promotions.sql), [изолированный тест](../../scripts/test-business-sections-isolated.cjs).
+
 ### GET `/api/dashboard/assistant/quota`
 
 <!-- api-contract: GET /api/dashboard/assistant/quota -->
@@ -175,7 +215,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | `getBizContextForManagers` (владелец, админ или менеджер текущего бизнеса; cookie или Bearer приложения); SQL `assistant_quota(p_biz, p_actor)` (только service role) проверяет роль ещё раз (`finance_can_manage_business`). Мастер — 403; limiter отсутствует. Необязательный заголовок `X-Kezek-Biz-Id` (с 14 декабря 2026, [helper](../../apps/web/src/lib/assistant/requestedBusiness.ts)) — бизнес, открытый на экране клиента: если он не uuid или не совпадает с текущим бизнесом пользователя (сайт или другое устройство переключили его), ответ 409 `business_mismatch` «Открыт другой бизнес. Обновите экран и повторите.» до лимитов, резерва квоты, RPC и вызова модели. Без заголовка — как раньше. Так же у chat, drafts confirm/cancel и `/api/dashboard/client-assistant`; приложение шлёт его всегда |
-| Успех | `{ ok: true, enabled, used, quota, plan_code, resets_at, exhausted_reason }`: `enabled` — помощник включён в развёртывании (`ASSISTANT_ENABLED=true` и задан `ANTHROPIC_API_KEY`), квота и потолок расходов месяца больше нуля; `exhausted_reason` — `quota` (вопросы кончились), `cost_cap` (достигнут месячный потолок расходов на модель) или `null`; сами суммы расходов наружу не отдаются; `used` — вопросы месяца (`reserved` и `answered`, не `failed`), не больше `quota`; `plan_code` — тариф после запуска тарифов, `null` до запуска; `resets_at` — начало следующего месяца в часовом поясе бизнеса (ISO). Выключено в развёртывании — `enabled: false, used: 0, quota: 0, exhausted_reason: null`, RPC не вызывается |
+| Успех | `{ ok: true, enabled, used, quota, plan_code, resets_at, exhausted_reason }`: `enabled` — помощник включён в развёртывании (`ASSISTANT_ENABLED=true` и задан `ANTHROPIC_API_KEY`), квота и потолок расходов месяца больше нуля; `exhausted_reason` — `quota` (вопросы кончились), `cost_cap` (достигнут месячный потолок расходов на модель) или `null`; сами суммы расходов наружу не отдаются; `used` — вопросы месяца (`reserved` и `answered`, не `failed`), не больше `quota`; `plan_code` — тариф после запуска тарифов, `null` до запуска; `resets_at` — начало следующего месяца в часовом поясе бизнеса (ISO). Выключено в развёртывании — `enabled: false, used: 0, quota: 0, exhausted_reason: null`, RPC не вызывается Владелец выключил раздел: `enabled: false` и `section_off: true`, квота не читается |
 | Ошибки | 401 без входа; 403 нет доступа к бизнесу или SQL `ASSISTANT_FORBIDDEN`; 409 `business_mismatch` (заголовок `X-Kezek-Biz-Id` о другом бизнесе); 503 проверка роли или чтение квоты не удались (никогда «нет доступа») |
 
 ### POST `/api/dashboard/assistant/chat`
@@ -191,7 +231,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Лимиты | 5 вопросов в минуту на пользователя и бизнес (Redis, `checkVerifiedPrincipalRateLimit`) → 429 `assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503. Месячная квота тарифа (старт 10, студия 100, салон 300, сеть 1000; до запуска тарифов 50; пробный период — меньшее из тарифа и 50): `assistant_reserve_question` резервирует вопрос под advisory lock бизнеса; плюс месячный потолок расходов на модель ($2 / $15 / $40 / $120, до запуска и в пробный период $7; считаются `answered` и `failed`). Исчерпана квота или достигнут потолок → 429 `assistant_quota_exhausted`, `details: { reason, used, quota, plan_code, required_plan }` (`reason` — `quota` или `cost_cap`; `required_plan` — следующий тариф с большей квотой или потолком, у пробного — его тариф, до запуска и на «Сети» — `null`) |
 | Успех | 200 `text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. События `event: <name>\ndata: <json>\n\n`: `delta` `{ text }` — кусок ответа (текст шага модели, закончившегося вызовом инструментов, на страницу не уходит: сервер держит текст шага до его конца; при обрыве посреди шага уходит то, что успело прийти, если вызов инструмента ещё не начался); `tool` `{ name }` — помощник читает данные (`get_report`, `list_branches_and_staff`, `get_upcoming_load`, `get_lapsed_clients`, `find_clients`, `list_services`, `find_free_slots`, `propose_booking`; не больше 4 за шаг, 40 000 символов данных на вопрос); `tool_result` `{ name, ok, error? }` — диагностика после каждого показанного `tool`: `ok` и при отказе только код ошибки (`invalid_input`, `client_invalid`, `unknown_client_ref`, …), без значений и подсказок; страница его игнорирует. Каждый отказ инструмента пишет в лог сервера строку `AssistantTools refused <tool> <code> fields=<заполненные ключи>` (только имена ключей, без значений; предупреждение, в Sentry — breadcrumb); `draft` `{ draft_id, expires_at, summary }` — черновик записи для карточки (`summary`: `client { name, new }`, `services [{ name, duration_min }]`, `staff_name`, `branch_name`, `start_at`, `end_at`, `tz`, `price_from`, `price_to`, `currency`; не больше 3 на вопрос), запись ещё не создана; `done` `{ used, quota }` — счётчик после этого вопроса; `error` `{ code, message }` — `assistant_failed` (модель ничего не выдала, вопрос не засчитан) или `assistant_interrupted` (вызов модели уже был, вопрос засчитан). Отказ модели и ответ, упёршийся в границы (6 раундов инструментов, 8192 токена, 150 с без новых инструментов, жёсткий обрыв в 240 с), приходят текстом с пометкой «слишком широкий вопрос» и `done` и засчитываются. Поток, закончившийся без `done`/`error`, клиент показывает как прерванный |
 | Учёт | Вопрос закрывается один раз (`assistant_settle_question`) до завершения функции: `answered` (токены, кэш, стоимость в micro-USD, раунды, модель), как только хоть один вызов модели завершился или что-то выдал — в том числе при обрыве клиентом, ошибке или дедлайне; `failed` — ошибка до любого результата модели, `max_tokens` без видимого текста и раундов, исключение до начала потока (квоту не тратит, расход учитывается в потолке). Брошенный резерв через 10 минут становится `failed` при следующем резервировании. Текст вопросов и ответов не хранится |
-| Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 409 `business_mismatch` (до тела, лимитов и резерва); 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
+| Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 409 `business_mismatch` (до тела, лимитов и резерва); 409 `section_off` с `details.section` (владелец выключил раздел, [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)), вопрос не тратится; 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/assistant), [HTTP](../../apps/web/src/lib/assistant/assistantHttpService.ts), [цикл](../../apps/web/src/lib/assistant/assistantChatService.ts), [инструменты](../../apps/web/src/lib/assistant/assistantTools.ts), [SQL](../../supabase/migrations/20261230090000_assistant_quota.sql), [изолированный тест](../../scripts/test-assistant-quota-isolated.cjs).
 
@@ -208,7 +248,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Лимиты | 20 запросов в минуту на человека в бизнесе (общий с cancel) → 429 `rate_limit`, `details.retryAfter`; limiter недоступен → 503. Квоту вопросов не тратит, но проверяет, что помощник доступен по тарифу (`assistant_quota.enabled`; нет — 503 `assistant_unavailable`, черновик не трогается) |
 | Запись | Черновик захватывается один раз (под блокировкой строки, `proposed` → `confirming`), затем `createInternalBookingRequest` с service client, актором — этим человеком и ключом идемпотентности = id черновика: та же команда, что `POST /api/bookings/internal` (слот, рабочие часы, филиал, тариф, уведомления, `created_via = 'staff'`) |
 | Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повторное подтверждение — тот же `booking_id` и `already_confirmed: true`, вторая запись не создаётся |
-| Ошибки | 400 `assistant_phone_required` / `assistant_name_invalid` (новый клиент без телефона или имени; черновик освобождается), 400 `validation`; 401; 403; 404 `assistant_draft_not_found`; 409 `business_mismatch` (черновик не трогается); 409 `assistant_draft_busy` (подтверждение уже идёт), 409 `assistant_draft_cancelled`, 409 `assistant_slot_taken` (время заняли — черновик снова `proposed`); 410 `assistant_draft_expired` (старше 30 минут; зависшее подтверждение после `expires_at` + 10 минут — по квитанции команды записи: запись есть — 200 с ней, нет — 410); прочие отказы команды записи — её ответ как есть (черновик освобождается); 503 — исход неизвестен (таймаут, нет результата): черновик остаётся захваченным, повтор через 60 с повторяет тот же идемпотентный запрос, иначе его решит ежедневный `data-retention`; 503 после окончательной ошибки БД (ошибка с кодом, запись не создана) — черновик освобождается |
+| Ошибки | 400 `assistant_phone_required` / `assistant_name_invalid` (новый клиент без телефона или имени; черновик освобождается), 400 `validation`; 401; 403; 404 `assistant_draft_not_found`; 409 `business_mismatch` (черновик не трогается); 409 `assistant_draft_busy` (подтверждение уже идёт), 409 `assistant_draft_cancelled`, 409 `assistant_slot_taken` (время заняли — черновик снова `proposed`); 410 `assistant_draft_expired` (старше 30 минут; зависшее подтверждение после `expires_at` + 10 минут — по квитанции команды записи: запись есть — 200 с ней, нет — 410); прочие отказы команды записи — её ответ как есть (черновик освобождается); 503 — исход неизвестен (таймаут, нет результата): черновик остаётся захваченным, повтор через 60 с повторяет тот же идемпотентный запрос, иначе его решит ежедневный `data-retention`; 503 после окончательной ошибки БД (ошибка с кодом, запись не создана) — черновик освобождается; 409 `section_off` с `details.section` (владелец выключил раздел, [BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)), черновик остаётся |
 
 ### POST `/api/dashboard/assistant/drafts/[id]/cancel`
 
@@ -233,7 +273,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Поле | Значение |
 | --- | --- |
 | Доступ | `getBizContextForManagers`, затем только владелец бизнеса или платформенный админ (как `/api/dashboard/contact-settings`); SQL `client_assistant_settings` проверяет ещё раз → 403 `forbidden`. Заголовок `X-Kezek-Biz-Id` — как у `/api/dashboard/assistant/quota` (409 `business_mismatch` до проверки владельца) |
-| Успех | 200 `{ ok: true, deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason, required_plan, whatsapp }`; `exhausted_reason`: `not_in_plan` (квота или потолок расходов тарифа равны 0, например «Старт»), `quota`, `cost_cap` или `null`; `required_plan` — самый дешёвый публичный тариф с чат-записью (квота и потолок больше 0) `{code, name_ru, name_ky, name_en}` или `null`, если такого нет или база старше [20261231110000](../../supabase/migrations/20261231110000_billing_ai_quotas_in_plans.sql): страница пишет «Есть в тарифе «…» и выше» со ссылкой на «Тариф и оплата». Денег в ответе нет. `whatsapp` — «Запись через WhatsApp» ([WHATSAPP_ASSISTANT](../assistant/WHATSAPP_ASSISTANT.md)): `{connected, enabled, in_plan, available, url}` (`connected` — развёртывание готово и платформенный выключатель включён; `url` — ссылка `wa.me` с кодом салона или `null`) либо `null`, если прочитать не удалось или база старше [20261231130000](../../supabase/migrations/20261231130000_whatsapp_assistant.sql): тогда строки нет |
+| Успех | 200 `{ ok: true, deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason, required_plan, whatsapp, telegram }`; `exhausted_reason`: `not_in_plan` (квота или потолок расходов тарифа равны 0, например «Старт»), `quota`, `cost_cap` или `null`; `required_plan` — самый дешёвый публичный тариф с чат-записью (квота и потолок больше 0) `{code, name_ru, name_ky, name_en}` или `null`, если такого нет или база старше [20261231110000](../../supabase/migrations/20261231110000_billing_ai_quotas_in_plans.sql): страница пишет «Есть в тарифе «…» и выше» со ссылкой на «Тариф и оплата». Денег в ответе нет. `whatsapp` — «Запись через WhatsApp» ([WHATSAPP_ASSISTANT](../assistant/WHATSAPP_ASSISTANT.md)): `{connected, enabled, in_plan, available, url}` (`connected` — развёртывание готово и платформенный выключатель включён; `url` — ссылка `wa.me` с кодом салона или `null`) либо `null`, если прочитать не удалось или база старше [20261231130000](../../supabase/migrations/20261231130000_whatsapp_assistant.sql): тогда строки нет. `telegram` — «Запись через Telegram» ([TELEGRAM_ASSISTANT](../assistant/TELEGRAM_ASSISTANT.md)), та же форма со ссылкой `t.me`; `null` на базе старше [20261231150000](../../supabase/migrations/20261231150000_telegram_assistant.sql) |
 | Ошибки | 401; 403; 409 `business_mismatch`; 503 |
 
 ### POST `/api/dashboard/client-assistant`
@@ -243,11 +283,36 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Поле | Значение |
 | --- | --- |
 | Доступ | Как у GET; limiter `normal` |
-| Тело | Ровно одно: `{ enabled: boolean }` (чат на странице салона) или `{ whatsapp_enabled: boolean }` (запись через WhatsApp) (strict), иначе 400 `validation` |
+| Тело | Ровно одно: `{ enabled: boolean }` (чат на странице салона) `{ whatsapp_enabled: boolean }` (запись через WhatsApp) или `{ telegram_enabled: boolean }` (запись через Telegram) (strict), иначе 400 `validation` |
 | Успех | 200 — то же тело, что у GET, после изменения |
-| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 409 `whatsapp_not_connected` «WhatsApp ещё не подключён» (включение при неготовом развёртывании или выключенной платформе; выключить можно всегда), 409 `whatsapp_not_in_plan` «Запись через WhatsApp не входит в ваш тариф.»; 429; 503 |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 409 `whatsapp_not_connected` «WhatsApp ещё не подключён» (включение при неготовом развёртывании или выключенной платформе; выключить можно всегда), 409 `whatsapp_not_in_plan` «Запись через WhatsApp не входит в ваш тариф.»; 409 `telegram_not_connected` и `telegram_not_in_plan` — то же для Telegram; 429; 503 |
 
-Источники: [route](../../apps/web/src/app/api/dashboard/client-assistant/route.ts), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [service](../../apps/web/src/lib/assistant/clientAssistantQuotaService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql), [WhatsApp](../../apps/web/src/lib/whatsappAssistant/settings.ts), [SQL WhatsApp](../../supabase/migrations/20261231130000_whatsapp_assistant.sql).
+Источники: [route](../../apps/web/src/app/api/dashboard/client-assistant/route.ts), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [service](../../apps/web/src/lib/assistant/clientAssistantQuotaService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql), [WhatsApp](../../apps/web/src/lib/whatsappAssistant/settings.ts), [SQL WhatsApp](../../supabase/migrations/20261231130000_whatsapp_assistant.sql), [Telegram](../../apps/web/src/lib/telegramAssistant/settings.ts), [SQL Telegram](../../supabase/migrations/20261231150000_telegram_assistant.sql).
+
+### GET `/api/dashboard/booking-cancel-setting`
+
+<!-- api-contract: GET /api/dashboard/booking-cancel-setting -->
+
+«Кто может отменять записи клиентов» ([BOOKING_CANCELLATION](../BOOKING_CANCELLATION.md)) в настройках на сайте и в приложении.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `getBizContextForManagers`. Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch` |
+| Успех | 200 `{ ok: true, cancel_by: "managers" \| "masters", can_edit }`; `can_edit` — только владелец |
+| Ошибки | 401; 403; 409; 500; 503 |
+
+### PUT `/api/dashboard/booking-cancel-setting`
+
+<!-- api-contract: PUT /api/dashboard/booking-cancel-setting -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у GET, затем только владелец (платформенный админ — нет), иначе 403 `forbidden`; SQL `set_booking_cancel_by` проверяет ещё раз. Limiter `normal` |
+| Тело | `{ cancel_by: "managers" \| "masters" }` (strict), иначе 400 `validation` |
+| Успех | 200 — то же тело, что у GET |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 500; 503 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts), [HTTP](../../apps/web/src/lib/bookingCancelSettingHttpService.ts), [SQL](../../supabase/migrations/20261231200000_booking_cancel_requests.sql).
 
 ### GET `/api/dashboard/weekly-digest`
 
@@ -331,7 +396,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11), `description` (описание салона, строка либо null; пакет 3), `shift_open_radius_m`, `audience` (для кого салон: `women`, `men` или `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 validation) `rankingOptOut` (boolean: `true` — бизнес не участвует в рейтинге лучших мастеров, [RATINGS_V2](../RATINGS_V2.md)) и `reviewRequests` (boolean: «Просить клиентов оставить отзыв» после визита, `businesses.review_requests_enabled`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md); колонку пишет только сервер, триггер `businesses_guard_review_request_column`). Непустой строгий PATCH: меняются только переданные поля |
 | Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); `description` обрезается по краям, переводы строк Windows приводятся к `\n`, после этого не больше 500 символов (иначе 400 «Описание — не больше 500 символов»; CHECK `businesses_description_length` в БД), пустая строка или null очищают его; пропущенные поля сохраняются |
 | Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m`, `audience`, `ranking_opt_out`, `review_requests_enabled` и `walk_in_queue_*` |
-| Ошибки | 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется), проверяется до права владельца; 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
 
 **Проверено локально 9–10 ноября:** malformed JSON, пустой объект, неизвестные ключи и неверные типы отклоняются до записи по [schema](../../apps/web/src/lib/validation/businessUpdateSchemas.ts). One-field patch сохраняет остальные контакты; проверки [HTTP boundary](../../apps/web/src/__tests__/api/patchContracts.test.ts) и [service](../../apps/web/src/__tests__/lib/businessContactSettingsService.test.ts). Источники: [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts), [service](../../apps/web/src/lib/businessContactSettingsService.ts), [нормализация](../../apps/web/src/lib/businessContacts.ts), [isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts).
 
@@ -349,7 +414,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход DELETE | Без тела |
 | Эффекты | Service client пишет файл в публичный bucket `avatars` по пути `business-logos/{biz_id}/{время}-{8 hex случайных}.{jpg,png,webp}` (запись в storage из клиентов закрыта), сохраняет публичный URL в `businesses.logo_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `logo_url` и удаляет файл. Удаляются только файлы под `business-logos/{biz_id}/` |
 | Успех | `data: { logo_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без фото) |
-| Ошибки | 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px по стороне («Фото слишком большое: не больше 10 000 пикселей по каждой стороне.»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (проверяется до права владельца, ничего не меняется); 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px по стороне («Фото слишком большое: не больше 10 000 пикселей по каждой стороне.»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу (600/мин, общий адрес CGNAT), затем после проверки владельца — на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`, бизнес целиком — 600) |
 
 ### POST, DELETE `/api/dashboard/business-cover`
@@ -366,7 +431,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Вход DELETE | Без тела |
 | Эффекты | Service client пишет файл в публичный bucket `business-covers` (5 МБ и JPEG/PNG/WebP ограничены и на уровне storage; клиентские сессии не видят список и не пишут, restrictive-политика `business_covers_server_only`) по пути `{biz_id}/{время}-{8 hex}.{jpg,png,webp}` с `Cache-Control: max-age=31536000` (путь каждый раз новый), сохраняет публичный URL в `businesses.cover_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `cover_url` и удаляет файл. Удаляются только файлы под `{biz_id}/` этого bucket |
 | Успех | `data: { cover_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без обложки) |
-| Ошибки | 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (проверяется до права владельца, ничего не меняется); 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу, затем на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`) |
 
 ### POST `/api/bookings/client-identities`
@@ -393,9 +458,10 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Права (TARIFFS §7) | Смотреть и сообщать об оплате — все три роли. Реквизиты покупателя, акцепт оферты, счёт, понижение — только `owner`. Отмена/возобновление продления — `owner` и `super_admin`. Иначе 403 `forbidden` «Тарифом и оплатой управляет только владелец бизнеса.», `details.role` |
 | Limiter | Команды: `authenticatedIngress` по адресу, затем на пользователя и бизнес 20 за 10 минут (`checkVerifiedPrincipalRateLimit`); чтения без limiter |
 | Деньги | Суммы — целые тыйыны (`*_tyiyn`, 1 сом = 100), цены тарифов — целые сомы (`price_*_som`) |
+| Бизнес на экране | Необязательный заголовок `X-Kezek-Biz-Id` у команд и у `GET /api/dashboard/billing`: если он называет не текущий бизнес, ответ 409 `business_mismatch` до проверки роли, limiter и записи. Сайт его отправляет; без заголовка — как раньше |
 | Ошибки команд | `error` + `details.code` из SQL: 409 `billing_not_launched`, `billing_unavailable` (нет реквизитов Kezek или оферты), `offer_outdated`/`offer_not_accepted` (`details.offer_version` — текущая версия), `buyer_missing`, `downgrade_next_period`, `payment_pending`, `invoice_not_open`, `too_many_reports`, `no_paid_period`; 400 `validation` (`details.field`), `promo_invalid`; 404 `not_found`; 500 без текста БД. Сообщения — на языке запроса (FE-10) |
 
-Ограничения тарифа в других командах: активация мастера сверх лимита (создание, приглашение существующего пользователя, «Я сам мастер», восстановление, правка, принятие заявки) — 409 `plan_limit`, `details: { code: "STAFF_LIMIT_REACHED", active, limit, plan, upgrade_to }`; создание акции (`POST /api/dashboard/branches/[branchId]/promotions`), плана пакета (`POST /api/dashboard/visit-package-plans`), продажа пакета (`POST /api/dashboard/clients/[clientId]/visit-packages`) и правка часов смены (`POST /api/dashboard/staff-shifts/[id]/update-hours`) на тарифе без раздела — 403 `plan_feature_required`, `details: { feature, required_plan, plan }`. Чтения не меняются. `GET /api/dashboard/staff` и `GET /api/dashboard/branches` добавляют `planLimits: { launched, plan_code, status, active_staff, branches, whatsapp_monthly } | null` (null = лимит не удалось прочитать); `branchLimit` и `canCreateBranch` филиалов учитывают лимит тарифа. До запуска тарифов ничего не ограничено.
+Ограничения тарифа в других командах: активация мастера сверх лимита (создание, приглашение существующего пользователя, «Я сам мастер», восстановление, правка, принятие заявки) — 409 `plan_limit`, `details: { code: "STAFF_LIMIT_REACHED", active, limit, plan, upgrade_to }`; создание акции (`POST /api/dashboard/branches/[branchId]/promotions`), плана пакета (`POST /api/dashboard/visit-package-plans`), продажа пакета (`POST /api/dashboard/clients/[clientId]/visit-packages`) и правка часов смены (`POST /api/dashboard/staff-shifts/[id]/update-hours`) если владелец выключил раздел ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)) — 409 `section_off`, `details: { section }`, иначе на тарифе без раздела — 403 `plan_feature_required`, `details: { feature, required_plan, plan }`. Чтения не меняются. `GET /api/dashboard/staff` и `GET /api/dashboard/branches` добавляют `planLimits: { launched, plan_code, status, active_staff, branches, whatsapp_monthly } | null` (null = лимит не удалось прочитать); `branchLimit` и `canCreateBranch` филиалов учитывают лимит тарифа. До запуска тарифов ничего не ограничено.
 
 ### GET `/api/dashboard/billing`
 
@@ -666,7 +732,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | --- | --- |
 | Body | Строгая visitPackagePlanSchema: name_ru 1–200; optional nullable name_ky/name_en <=200; visit_count целое 1–1000; validity_days целое 1–3650; optional nullable service_id UUID и branch_ids UUID[] (до 100); optional nullable `price` > 0 и ≤ 100 000 000, до тыйына. План с ценой — предоплата: `discount_type`/`discount_value` необязательны и не действуют (без них хранится percent 0). План без цены — клубная карта: скидка обязательна, процент 1–100 или цена за визит больше 0 (с 2026-12-27, [CHECK visit_package_plans_card_discount_check](../../supabase/migrations/20261227090000_visit_package_terms.sql)) |
 | Limiter/успех | normal; `data: { plan }` с id,name_ru,visit_count,validity_days,discount_type,discount_value,price,is_active,created_at |
-| Ошибки/эффекты | 400 validation schema; 400 `details.code`: `PLAN_DISCOUNT_REQUIRED` (карта без скидки), `PLAN_DISCOUNT_INVALID` (процент вне 1–100, цена за визит 0; так же отвечает CHECK базы 23514), `PLAN_SERVICE_INVALID` (услуга не этого бизнеса), `PLAN_BRANCH_INVALID` (филиал не этого бизнеса или выключен); 403 `plan_feature_required` без тарифа; 500 server без текста БД; новая строка всегда is_active=true, biz_id из контекста |
+| Ошибки/эффекты | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (план не создаётся); 400 validation schema; 400 `details.code`: `PLAN_DISCOUNT_REQUIRED` (карта без скидки), `PLAN_DISCOUNT_INVALID` (процент вне 1–100, цена за визит 0; так же отвечает CHECK базы 23514), `PLAN_SERVICE_INVALID` (услуга не этого бизнеса), `PLAN_BRANCH_INVALID` (филиал не этого бизнеса или выключен); 409 `section_off`, если владелец выключил «Пакеты визитов»; 403 `plan_feature_required` без тарифа; 500 server без текста БД; новая строка всегда is_active=true, biz_id из контекста |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts), [HTTP](../../apps/web/src/lib/visitPackagePlansHttpService.ts), [schema](../../apps/web/src/lib/validation/schemas.ts), [service](../../apps/web/src/lib/visitPackagePlansService.ts).
 
@@ -678,8 +744,8 @@ Manager-операции ниже используют manager wrapper. К ук�
 | --- | --- |
 | Вход | UUID пути; строгая visitPackagePlanPatchSchema: все поля создания необязательны плюс boolean is_active. `price` без поля не меняется, `null` делает план клубной картой для новых продаж |
 | Limiter/успех | normal; `data: { plan }` с id,name_ru,is_active,updated_at; пустой patch — `data: { plan_id, updated: false }` |
-| Проверки | План после изменения проверяется целиком (сохранённые поля + новые): карта без допустимой скидки — 400 `PLAN_DISCOUNT_REQUIRED`/`PLAN_DISCOUNT_INVALID`; новые service_id/branch_ids — того же бизнеса (`PLAN_SERVICE_INVALID`/`PLAN_BRANCH_INVALID`). Изменение условий требует тарифа (403 `plan_feature_required`); выключить план (`is_active: false`) и переименовать можно без тарифа |
-| Ошибки | 400 UUID/schema/условия; 403 тариф; 404 not_found нет плана/другой biz; 500 server |
+| Проверки | План после изменения проверяется целиком (сохранённые поля + новые): карта без допустимой скидки — 400 `PLAN_DISCOUNT_REQUIRED`/`PLAN_DISCOUNT_INVALID`; новые service_id/branch_ids — того же бизнеса (`PLAN_SERVICE_INVALID`/`PLAN_BRANCH_INVALID`). Изменение условий и включение требуют включённого раздела (409 `section_off`) и тарифа (403 `plan_feature_required`); выключить план (`is_active: false`) и переименовать можно всегда |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 409 `section_off`; 400 UUID/schema/условия; 403 тариф; 404 not_found нет плана/другой biz; 500 server |
 | Эффект | Изменения действуют только для новых продаж: проданный пакет хранит свои условия (D1, [snapshot](../../supabase/migrations/20261227090000_visit_package_terms.sql)) |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/visit-package-plans/[id]/route.ts), [HTTP](../../apps/web/src/lib/visitPackagePlanPatchHttpService.ts), [schema](../../apps/web/src/lib/validation/schemas.ts), [updateVisitPackagePlan](../../apps/web/src/lib/visitPackagePlansService.ts).
@@ -706,7 +772,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Вход | UUID clientId пути; строгий JSON `{ plan_id: UUID, payment_method?: cash \| card \| transfer, branch_id?: UUID, expected_price?: number \| null, client_phone?: string, client_email?: string }`; заголовок `Idempotency-Key` (UUID) — один на попытку продажи (API-11); после отказа следующая попытка — с новым ключом |
 | Правила (SQL `sell_visit_package`, одна транзакция) | Клиент этого бизнеса: есть запись в бизнесе, или пакет бизнеса, или подтверждённый телефон/e-mail из `client_phone`/`client_email` ведёт на этот аккаунт; иначе 404 `PACKAGE_CLIENT_NOT_FOUND` без имени. Филиал: переданный `branch_id` должен быть активным филиалом бизнеса из филиалов плана (400 `PACKAGE_BRANCH_INVALID`); без него (так продают установленные сборки приложения) — единственный филиал плана, иначе единственный активный филиал бизнеса, иначе 400 `PACKAGE_BRANCH_REQUIRED` (с 2026-12-27, [SQL](../../supabase/migrations/20261227090200_visit_package_review_fixes.sql)). `expected_price` (цена, которую видел продавец; null у карты) — другая текущая цена даёт 409 `PACKAGE_PRICE_CHANGED` с `details.price`. Срок — N дней включая день продажи: valid_until = сегодня (по TZ бизнеса) + N − 1. Условия плана копируются в пакет (D1) |
 | Limiter/успех | normal; `data: { package }`: id,client_id,plan_id,remaining_visits,valid_until,purchased_at,created_at,sale_price,payment_method,branch_id,visits_total,kind; повтор того же ключа — `data: { replayed: true, package }` |
-| Ошибки | 400 validation/ключ; 400 `PACKAGE_PLAN_INACTIVE`, `PACKAGE_BRANCH_REQUIRED`, `PACKAGE_BRANCH_INVALID`; 403 `plan_feature_required` или не менеджер; 404 `PACKAGE_PLAN_NOT_FOUND`, `PACKAGE_CLIENT_NOT_FOUND`; 409 `PACKAGE_PRICE_CHANGED` (`details.price`), `PACKAGE_SALE_REQUEST_REUSED`, `PACKAGE_BUSY` (ожидание блокировки истекло — повторить с новым ключом); 500 без текста БД. Код — в `details.code` |
+| Ошибки | 400 validation/ключ; 400 `PACKAGE_PLAN_INACTIVE`, `PACKAGE_BRANCH_REQUIRED`, `PACKAGE_BRANCH_INVALID`; 403 `plan_feature_required` или не менеджер; 404 `PACKAGE_PLAN_NOT_FOUND`, `PACKAGE_CLIENT_NOT_FOUND`; 409 `PACKAGE_PRICE_CHANGED` (`details.price`), `PACKAGE_SALE_REQUEST_REUSED`, `PACKAGE_BUSY` (ожидание блокировки истекло — повторить с новым ключом); 409 `business_mismatch` (заголовок `X-Kezek-Biz-Id` о другом бизнесе); 409 `section_off`, если владелец выключил «Пакеты визитов» (повтор уже прошедшей продажи с тем же ключом отвечает как раньше); 500 без текста БД. Код — в `details.code` |
 
 Название sell не означает онлайн-платёж: продавец принимает оплату в салоне. Источники: [route](../../apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts), [HTTP](../../apps/web/src/lib/visitPackagesHttpService.ts), [schema](../../apps/web/src/lib/validation/schemas.ts), [sellVisitPackage](../../apps/web/src/lib/visitPackagesService.ts), [SQL](../../supabase/migrations/20261227090000_visit_package_terms.sql).
 
@@ -714,14 +780,14 @@ Manager-операции ниже используют manager wrapper. К ук�
 
 <!-- api-contract: POST /api/dashboard/visit-packages/[id]/cancel -->
 
-Отменяет продажу пакета и считает возврат (с 2026-12-27, D2, [FINANCE_RULES «Пакеты визитов»](../FINANCE_RULES.md)). Доступ — Manager wrapper, limiter `normal`; тариф не проверяется (N3: бизнес без тарифа всё равно может вернуть деньги за проданные пакеты); SQL `cancel_visit_package_sale` пускает владельца, админа и менеджера бизнеса.
+Отменяет продажу пакета и считает возврат (с 2026-12-27, D2, [FINANCE_RULES «Пакеты визитов»](../FINANCE_RULES.md)). Доступ — Manager wrapper, limiter `normal`; тариф и выключенный раздел не проверяются (N3: бизнес без тарифа всё равно может вернуть деньги за проданные пакеты); SQL `cancel_visit_package_sale` пускает владельца, админа и менеджера бизнеса.
 
 | Часть | Контракт |
 | --- | --- |
 | Вход | UUID пакета в пути; строгий JSON `{ reason: string 3–500, request_id: UUID, expected_refund?: number }`; `request_id` — один на попытку отмены |
 | Возврат | Считает сервер: предоплата — цена продажи минус стоимость неотменённых списанных визитов; платная карта — round(цена × оставшиеся / всего); бесплатная карта — 0; истёкший пакет (valid_until раньше сегодняшнего дня бизнеса) — 0, неиспользованные визиты сгорают (N8). Метод возврата — метод продажи. Пакет перестаёт действовать (remaining 0), списанные визиты остаются. Отмена отказывает, пока в открытой смене есть строка, которую закрытие оплатит этим пакетом (визит ещё не списан, S5) |
 | Успех | `data: { package_id, status: 'cancelled', refund_amount, refund_method, cancelled_at, branch_id, already_cancelled }`; повтор с тем же `request_id` или уже отменённый пакет — `already_cancelled: true` без изменений |
-| Ошибки | 400 schema, `PACKAGE_CANCEL_REASON_REQUIRED`; 403 не менеджер; 404 `PACKAGE_NOT_FOUND`; 409 `PACKAGE_REFUND_CHANGED` (`details.refund` — новая сумма), `PACKAGE_CANCEL_REQUEST_REUSED`, `PACKAGE_VISIT_PENDING` («Сначала закройте смену с визитом по этому пакету…»), `PACKAGE_BUSY` (ожидание блокировки 5 с истекло — повторить); 429 limiter; 500 без текста БД |
+| Ошибки | 409 `business_mismatch` (заголовок `X-Kezek-Biz-Id` о другом бизнесе); 400 schema, `PACKAGE_CANCEL_REASON_REQUIRED`; 403 не менеджер; 404 `PACKAGE_NOT_FOUND`; 409 `PACKAGE_REFUND_CHANGED` (`details.refund` — новая сумма), `PACKAGE_CANCEL_REQUEST_REUSED`, `PACKAGE_VISIT_PENDING` («Сначала закройте смену с визитом по этому пакету…»), `PACKAGE_BUSY` (ожидание блокировки 5 с истекло — повторить); 429 limiter; 500 без текста БД |
 | Отчёты | Возврат — в кассе дня отмены в филиале продажи (`packageRefunds`, `packageRefundsCash`, ожидаемая касса минус наличный возврат) и в отчёте по пакетам (`refunds`, `refundsList`); продажа остаётся в продажах своего дня |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/visit-packages/[id]/cancel/route.ts), [HTTP](../../apps/web/src/lib/visitPackagesHttpService.ts), [cancelVisitPackage](../../apps/web/src/lib/visitPackagesService.ts), [SQL](../../supabase/migrations/20261227090100_visit_package_cancel_and_reports.sql), [SQL S5/N8](../../supabase/migrations/20261227090200_visit_package_review_fixes.sql).
@@ -1107,7 +1173,8 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | убрать: `removed`, запись отменяется, клиенту `queue_closed` |
+| Что | убрать: `removed`, запись отменяется, клиенту `queue_closed`; кто и почему — в историю записи |
+| Тело | причина, как у [POST /api/bookings/[id]/cancel](BOOKING_AND_CATALOG.md): `{ reason_code, reason_text? }`. С cookie обязательна (`400 cancel_reason_required`), с Bearer без неё — «не указана» (старая версия приложения); неверная — `400 cancel_reason_invalid` |
 | Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
@@ -1251,7 +1318,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict, хотя бы один ключ: `{ enabled?: boolean, defaultMode?: "fixed" \| "pick", defaultQuota?: 0..7 }`; отсутствующий ключ не меняется; `opensAt` в v1 не задаётся |
 | Успех | `data: DayOffSettings` после записи; изменение пишется в журнал |
-| Ошибки | 400; 403 `forbidden`; 404; 429 |
+| Ошибки | 400; 403 `forbidden`; 404; 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 429 |
 
 ### PUT `/api/dashboard/days-off/profile`
 
@@ -1296,6 +1363,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | `SUPPLY_DATE_PAST` | 400 | `supply_date_past` | — |
 | `SUPPLY_EMPTY` | 409 | `supply_empty` | — |
 | `SUPPLY_NOT_SHOPPING` | 409 | `supply_not_shopping` | — |
+| владелец выключил «Закупки» ([BUSINESS_SECTIONS](../BUSINESS_SECTIONS.md)): добавить, изменить, «Тоже нужно», настройки, дата и начало закупки | 409 | `section_off` | `{ section: "supplies" }` |
 | `55P03` / `40001` / `PT409` | 503 | `supply_busy` | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 
@@ -1318,7 +1386,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict `{ staffCanAdd?, notifyOut?, notifyReminders? }` (boolean), хотя бы один ключ; отсутствующий — без изменений |
 | Успех | `data: { settings: SupplySettings }` |
-| Ошибки | 400; 403 `forbidden`; 404; 429 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 400; 403 `forbidden`; 404; 429 |
 
 ### PATCH `/api/dashboard/supplies/round`
 
@@ -1541,7 +1609,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | Без query |
 | Успех | `S(ReturnReminderDashboardResponse)` — `{ settings: { enabled, defaultDays: number \| null }, stats: { days: 30, sent, booked } }`; `booked` — из получивших напоминание за 30 дней, сколько создали запись в этом бизнесе (не отменённую) в течение 7 дней после него |
-| Ошибки | 503; 401/403; 500 |
+| Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес; 503; 401/403; 500 |
 
 <!-- api-contract: PUT /api/dashboard/return-reminders -->
 ### PUT `/api/dashboard/return-reminders`
@@ -1550,7 +1618,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Вход | JSON strict `ReturnReminderSettingsBody` — `{ enabled?: boolean, defaultDays?: number \| null }`; пропущенные поля не меняются |
 | Успех | `S(ReturnReminderSettingsResponse)` — `{ settings }`. Повторное включение начинает отсчёт заново: пропущенные за время выключения сроки не догоняются |
-| Ошибки | 503; 400 `validation`; 401/403; 503 `return_reminder_busy`; 429; 500 |
+| Ошибки | 503; 400 `validation`; 401/403; 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (ничего не меняется); 503 `return_reminder_busy`; 429; 500 |
 
 <!-- api-contract: PUT /api/dashboard/services/[id]/return-reminder -->
 ### PUT `/api/dashboard/services/[id]/return-reminder`

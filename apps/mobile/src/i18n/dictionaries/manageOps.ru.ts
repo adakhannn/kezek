@@ -49,8 +49,6 @@ export const manageOpsRu = {
     'ops.bookings.actions.attendedTitle': 'Отметить приход',
     'ops.bookings.actions.back': 'Назад',
     'ops.bookings.actions.cancel': 'Отменить',
-    'ops.bookings.actions.cancelMessage': 'Отменить эту бронь?',
-    'ops.bookings.actions.cancelTitle': 'Отменить бронь',
     'ops.bookings.actions.cancelled': 'Бронь отменена',
     'ops.bookings.actions.confirm': 'Подтвердить',
     'ops.bookings.actions.confirmMessage': 'Подтвердить эту бронь?',

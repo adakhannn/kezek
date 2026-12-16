@@ -56,6 +56,10 @@ const WHATSAPP_ENV = {
     WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
     WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_ASSISTANT_HASH_SECRET: 'test-hash-secret-not-real-0123456789', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
 };
+/** «Запись через Telegram»: the deployment settings on top of the chat and the hash key (docs/assistant/TELEGRAM_ASSISTANT.md). */
+const TELEGRAM_ENV = {
+    TELEGRAM_ASSISTANT_ENABLED: 'true', TELEGRAM_BOT_TOKEN: '42:test-token-not-real', TELEGRAM_WEBHOOK_SECRET: 'test-webhook-not-real', NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: 'unit_test_bot',
+};
 
 const rpc = jest.fn();
 const userRpc = jest.fn();
@@ -168,7 +172,7 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
     test('on: enabled and the viewer key (a hash, never the user id), the business resolved from the slug', async () => {
         const response = await status();
         const body = await response.json();
-        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), whatsapp_url: null });
+        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), whatsapp_url: null, telegram_url: null });
         expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
         expect(JSON.stringify(body)).not.toContain(CLIENT);
         expect(clientChatViewerKey('00000000-0000-4000-8000-0000000000e2')).not.toBe(body.viewer);
@@ -178,12 +182,12 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
 
     test('a guest sees the entry too (viewer null)', async () => {
         resolveOptionalRequestUser.mockResolvedValue(null);
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, whatsapp_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, whatsapp_url: null, telegram_url: null });
     });
 
     test('deployment gate off: answered before the session is read', async () => {
         process.env.ASSISTANT_ENABLED = 'false';
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, whatsapp_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, whatsapp_url: null, telegram_url: null });
         expect(resolveOptionalRequestUser).not.toHaveBeenCalled();
     });
 
@@ -543,6 +547,7 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         expect(await response.json()).toEqual({
             ok: true, deployment_enabled: true, ...settingsRow,
             whatsapp: { connected: false, enabled: false, in_plan: false, available: false, url: null },
+            telegram: { connected: false, enabled: false, in_plan: false, available: false, url: null },
         });
         expect(rpc).toHaveBeenCalledWith('client_assistant_settings', { p_biz: BIZ, p_actor: 'owner-1' });
     });
@@ -612,6 +617,34 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         expect((await post({ whatsapp_enabled: false })).status).toBe(403);
         // Both keys at once or another key: 400.
         expect((await post({ enabled: true, whatsapp_enabled: true })).status).toBe(400);
+    });
+
+    test('«Запись через Telegram»: its own switch; a database without it leaves WhatsApp and the chat working', async () => {
+        const post = (body: unknown) => settingsPOST(new Request('http://localhost/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify(body) }));
+        const row = { global: true, enabled: false, approved: true, code: 'abc234', in_plan: true, available: false };
+        rpcAnswers({ client_assistant_settings: { data: settingsRow }, whatsapp_assistant_settings: { data: row } });
+        const refused = await post({ telegram_enabled: true });
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ error: 'telegram_not_connected' });
+
+        Object.assign(process.env, WHATSAPP_ENV, TELEGRAM_ENV);
+        rpcAnswers({
+            client_assistant_settings: { data: settingsRow }, whatsapp_assistant_settings: { data: row },
+            whatsapp_assistant_set_enabled: { data: { ...row, enabled: true, available: true } },
+        });
+        const on = await (await post({ telegram_enabled: true })).json();
+        expect(on.telegram).toEqual({ connected: true, enabled: true, in_plan: true, available: true, url: 'https://t.me/unit_test_bot?start=kb1_abc234_ru' });
+        expect(on.whatsapp).toMatchObject({ enabled: false });
+        expect(rpc).toHaveBeenCalledWith('whatsapp_assistant_set_enabled', { p_biz: BIZ, p_actor: 'owner-1', p_enabled: true, p_channel: 'telegram' });
+
+        const real = rpc.getMockImplementation() as (...args: unknown[]) => unknown;
+        rpc.mockImplementation((...args: unknown[]) => ((args[1] as { p_channel?: string } | undefined)?.p_channel
+            ? Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }) : real(...args)) as never);
+        const old = await (await settingsGET(settingsRequest())).json();
+        expect(old).toMatchObject({ ok: true, enabled: true, whatsapp: { connected: true }, telegram: null });
+        expect((await post({ whatsapp_enabled: true })).status).toBe(200);
+        expect((await post({ telegram_enabled: true })).status).toBe(503);
+        expect((await post({ whatsapp_enabled: true, telegram_enabled: true })).status).toBe(400);
     });
 
     test('X-Kezek-Biz-Id of another business: 409 business_mismatch, nothing read or written', async () => {

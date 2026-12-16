@@ -20,7 +20,8 @@ export function evaluateCronHealth(rows: CronHealthRow[], now: Date, env: Record
         const success = row?.last_success_at ? Date.parse(row.last_success_at) : null;
         const failure = row?.last_failure_at ? Date.parse(row.last_failure_at) : null;
         const running = row?.oldest_running_at ? Date.parse(row.oldest_running_at) : null;
-        const disabled = job.enabledByEnv && env[job.enabledByEnv] !== 'true';
+        // Several switches: the job serves each of them, so it is off only when all are.
+        const disabled = !!job.enabledByEnv && [job.enabledByEnv].flat().every(name => env[name] !== 'true');
         const status = disabled ? 'disabled' : running !== null && now.getTime() - running > 15 * 60_000 ? 'stuck'
             : failure !== null && (success === null || failure > success) ? 'failed'
                 : success === null ? running !== null ? 'running' : 'unobserved'

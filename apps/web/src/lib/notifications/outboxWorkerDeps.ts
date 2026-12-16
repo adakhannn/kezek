@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { planBookingNotifications } from './BookingNotificationPlanner';
+import { planCancelRequest } from './cancelRequestPlanner';
 import { createOutboxAdminClient, createOutboxStore } from './outboxStore';
 import { sendOutboxDelivery } from './outboxTransport';
 import type { WorkerDeps } from './outboxWorker';
 import { planQueueEvent } from './queueEventPlanner';
 import { planReturnReminder } from './returnReminderPlanner';
 import { planReviewRequest } from './reviewRequestPlanner';
-import { isQueueEventType, isReturnReminderType, isReviewRequestType } from './types';
+import { isCancelRequestType, isQueueEventType, isReturnReminderType, isReviewRequestType } from './types';
 
 import { getWhatsAppReturnReminderTemplateName } from '@/lib/env';
 import { removeInvalidPushToken } from '@/lib/pushTokens';
@@ -28,7 +29,9 @@ export function createBookingNotificationWorkerDeps(admin: SupabaseClient = crea
                 ? planQueueEvent(admin, booking, type)
                 : isReturnReminderType(type)
                     ? planReturnReminder(admin, booking, context?.returnReminder ?? { action: 'send' })
-                    : planBookingNotifications(admin, booking, type),
+                    : isCancelRequestType(type)
+                        ? planCancelRequest(admin, booking, type, context?.eventId ?? '')
+                        : planBookingNotifications(admin, booking, type),
         // Expo DeviceNotRegistered: the install is gone, its token is deleted.
         send: (eventId, delivery) => sendOutboxDelivery(eventId, delivery, fetch, { removePushToken: token => removeInvalidPushToken(admin, token) }),
         // Return reminders (docs/RETURN_REMINDERS.md): off until RETURN_REMINDERS_ENABLED; guests only over WhatsApp.

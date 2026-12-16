@@ -17,7 +17,8 @@ const sql=text=>docker(['exec','-i',container,'psql','-X','-qAt','-U','postgres'
 const lit=value=>`'${JSON.stringify(value).replaceAll("'","''")}'::jsonb`;
 const item={clientId:ids.item,bookingId:ids.booking,clientName:'Synthetic',serviceName:'Service',serviceAmount:1000,consumablesAmount:100};
 const save=revision=>`select save_staff_shift_command('${ids.staff}','${ids.biz}','${day}',${lit([item])},'${ids.owner}',false,${revision},'${ids.shift}')`;
-const cancel=`select cancel_booking('${ids.booking}')`;
+// The business cancels through the server, without a session of its own (20261231170000).
+const cancel=`select set_config('request.jwt.claim.sub','',false); select cancel_booking('${ids.booking}')`;
 const revision=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${ids.shift}'`));
 // The winner keeps its transaction open until the loser is seen waiting on its row locks
 // (lib/finance-race.mjs): a real overlap, not a sequential test or a fixed sleep.
@@ -37,6 +38,8 @@ try {
  await sql(await migrationPart('20261110123000_service_only_booking_commands.sql','create or replace function public.cancel_booking(','-- Deprecated internal wrappers'));
  // R25-10: cancel_booking as 20261125150000 redefines it (client cut-off at the start).
  await sql(await migration('20261125150000_client_cancel_cutoff.sql'));
+ // 20261231170000: a session cancels only its own booking.
+ await installLiveFunction(sql, 'public.cancel_booking(uuid)');
  // 20261226090600: the outbox lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
@@ -57,6 +60,8 @@ try {
  const snapshot=await sql(`select row_to_json(i) from staff_shift_items i where id='${ids.item}'`);
  const calculation={totalAmount:500,totalConsumables:100,normalizedPercentMaster:60,normalizedPercentSalon:40,
   finalMasterShare:300,finalSalonShare:300,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:`${day}T12:00:00+06:00`};
+ // 20261231200000: the booking history names who closed the shift.
+ await installLiveFunction(sql, 'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  const close=`select close_staff_shift_command('${ids.shift}','${ids.owner}',${await revision()},${lit({percent_master:60,percent_salon:40,hourly_rate:null})},${lit(calculation)})`;
  await race(close,cancel,/BOOKING_FINANCIAL_REVERSAL_REQUIRED/);
  assert.equal(await sql(`select status from staff_shifts where id='${ids.shift}'`),'closed');
@@ -67,6 +72,8 @@ try {
  assert.equal(await sql(`select count(*) from booking_notification_outbox where booking_id='${ids.booking}' and event_type='cancel'`),'1','only the first successful cancellation enqueued');
  // The walk-in queue (20261213090100) changed only which sources the trigger skips; this chain has no queue.
  await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
+ // 20261231160000: the booking history names who marked the visit; 20261226090600 above put the earlier body back.
+ await installLiveFunction(sql, 'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
  await assertLiveFunctions(sql, { suite: 'test-booking-finance-boundary-isolated.mjs' });
  console.log('PASS actual cancellation vs Save/Close: real concurrent row-lock waits; cancel-first save rollback; save/close-first cancellation conflict; ledger/package/status/outbox invariants preserved on the live finance chain. Synthetic records only.');
 } finally {

@@ -62,7 +62,7 @@ export const serverStaffRu = {
     'server.staff.staffNotInBusiness': 'Сотрудник не принадлежит этому бизнесу',
     'server.staff.staffHasHistory': 'Удалить можно только сотрудника без записей, смен и опубликованного графика. У этого сотрудника есть история работы — увольте его в карточке: данные сохранятся.',
     'server.staff.staffDeleteFailed': 'Не удалось удалить сотрудника',
-    'server.staff.staffHasFutureBookings': 'У сотрудника есть будущие брони',
+    'server.staff.staffHasFutureBookings': 'У сотрудника есть будущие записи. Отмените их и повторите.',
     'server.staff.invalidStaffName': 'Неверное имя сотрудника',
     'server.staff.invalidBranchId': 'Неверный ID филиала',
     'server.staff.targetBranchInactive': 'Целевой филиал неактивен',

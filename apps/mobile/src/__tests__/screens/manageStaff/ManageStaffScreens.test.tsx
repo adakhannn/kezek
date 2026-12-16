@@ -110,7 +110,10 @@ describe('ManageStaffListScreen (/dashboard/staff)', () => {
         renderWithClient(<ManageStaffListScreen />);
         fireEvent.press(await screen.findByText('Уволить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/dismiss', { method: 'POST' }));
-        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger' }));
+        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            variant: 'danger',
+            message: expect.stringMatching(/^Азамат Касымов потеряет доступ/),
+        }));
         expect(mockShowToast).toHaveBeenCalledWith('Сотрудник уволен.', 'success');
     });
 

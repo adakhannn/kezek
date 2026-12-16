@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
 
+import BookingHistorySection from '../../components/BookingHistorySection';
+import BookingTeamActions from '../../components/BookingTeamActions';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -130,6 +132,10 @@ export function BookingDetailsSections({
     const dateLine = formatBookingWhen(businessTodayYmd(tz, new Date(booking.start_at)), null, tz, locale);
     const timeLine = `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`;
     const trackEnd = trackEndOf(booking.status);
+    // The salon cancelled: the client learns it and why (docs/BOOKING_CANCELLATION.md); the team reads the history.
+    const salonCancelled = trackEnd === 'cancelled' && !isStaffView && booking.cancellation?.by === 'business' ? booking.cancellation : null;
+    const cancelReason = !salonCancelled?.reason_code || salonCancelled.reason_code === 'client_asked' ? null
+        : salonCancelled.reason_code === 'other' ? salonCancelled.reason_text : t(`cancelReason.${salonCancelled.reason_code}`);
 
     const clientActions = !isStaffView && !isOffline;
     const showDirections = clientActions && canShowMap && !!onDirections;
@@ -201,9 +207,14 @@ export function BookingDetailsSections({
                         size={20}
                         color={trackEnd === 'cancelled' ? colors.tone.danger.fg : colors.text.secondary}
                     />
-                    <Text style={styles.trackEndText}>
-                        {trackEnd === 'cancelled' ? t('cabinet.details.cancelled') : t('cabinet.details.track.noShow')}
-                    </Text>
+                    <View style={styles.trackEndBody}>
+                        <Text style={styles.trackEndText}>
+                            {trackEnd === 'no_show' ? t('cabinet.details.track.noShow')
+                                : salonCancelled?.reason_code === 'client_asked' ? t('bookingCancelled.asked')
+                                : salonCancelled ? t('bookingCancelled.byBusiness') : t('cabinet.details.cancelled')}
+                        </Text>
+                        {cancelReason ? <Text style={styles.trackEndReason} testID="booking-cancel-reason">{t('bookingCancelled.reason', { reason: cancelReason })}</Text> : null}
+                    </View>
                 </View>
             ) : (
                 <View style={styles.timelineRow} testID="booking-details-track">
@@ -342,6 +353,8 @@ export function BookingDetailsSections({
                     />
                 </ListGroup>
             ) : null}
+            {isStaffView && !isOffline ? <BookingTeamActions bookingId={booking.id} /> : null}
+            {isStaffView && !isOffline ? <BookingHistorySection bookingId={booking.id} timezone={tz} /> : null}
             {isStaffView && onManage ? (
                 <ListGroup inset>
                     <ListRow icon="briefcase-outline" title={t('cabinet.details.manageInBusiness')} onPress={onManage} testID="booking-manage-in-business" />

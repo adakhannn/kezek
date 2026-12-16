@@ -16,6 +16,7 @@ import { whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from './whatsappTemplates';
 
 import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
+import { readBookingCancellation } from '@/lib/bookingHistoryService';
 import { getEmailFrom, getSiteOrigin, getTimezone } from '@/lib/env';
 import { listPushTokens } from '@/lib/pushTokens';
 
@@ -59,25 +60,34 @@ export async function prepareBookingNotificationContext(participants: Participan
  * owner and the business addresses; reminders (24 h / 2 h before the visit) to the client only,
  * on the same channels and with the same opt-outs. Each channel is one block over the same
  * participants plus its transport branch; push goes to the client and, for confirm/cancel, the master, the owner and the business managers.
+ * A cancellation (docs/BOOKING_CANCELLATION.md) tells the client the reason and where to book again, and the team who
+ * cancelled and why; the team member who did it gets no message about their own action.
  */
 export async function planBookingNotifications(admin: SupabaseClient, booking: BookingRow, type: BookingEventType): Promise<PreparedDelivery[]> {
     const reminder = isReminderType(type);
-    const { details, clientData, staffData, ownerData } = await prepareBookingNotificationContext(
+    const { details, clientData, ...team } = await prepareBookingNotificationContext(
         new ParticipantDataService(admin, admin, true), booking, reminder ? 'client' : 'all');
     const biz = details.biz;
+    const cancellation = type === 'cancel' ? await readBookingCancellation(admin, booking.id) : null;
+    details.cancellation = cancellation;
+    const didIt = (userId: string | null | undefined) => cancellation?.by === 'business' && !!userId && userId === cancellation.actorId;
+    const own = { client: false, staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id), admin: false };
+    const staffData = own.staff ? NO_RECIPIENT : team.staffData;
+    const ownerData = own.owner ? NO_RECIPIENT : team.ownerData;
     // An empty EMAIL_FROM means e-mail notifications are off (env.ts): plan no e-mail deliveries
     // rather than ones with from: '' that fail at the provider on every event (R25-13).
     const from = getEmailFrom().trim();
     // A reminder needs no calendar file (the confirmation carried it) and no business addresses.
-    const emailRecipients = buildEmailRecipients(clientData, staffData, ownerData, reminder ? null : biz)
+    const emailRecipients = buildEmailRecipients(clientData, team.staffData, team.ownerData, reminder ? null : biz)
+        .filter(recipient => !own[recipient.role])
         .map(recipient => reminder ? { ...recipient, withIcs: false } : recipient);
     const deliveries: PreparedDelivery[] = !from ? [] : emailRecipients.map(recipient => ({
         key: keyFor('email', recipient.email), channel: 'email',
-        payload: buildBookingEmailPayload(recipient, details, type, { from, replyTo: ownerData.email ?? undefined }),
+        payload: buildBookingEmailPayload(recipient, details, type, { from, replyTo: team.ownerData.email ?? undefined }),
     }));
-    for (const { data } of uniqueTelegramRecipients(clientData, staffData, ownerData)) {
+    for (const { role, data } of uniqueTelegramRecipients(clientData, staffData, ownerData)) {
         deliveries.push({ key: keyFor('telegram', String(data.telegramId)), channel: 'telegram', payload: {
-            chat_id: data.telegramId, text: buildTelegramText(details, type, notificationLocale(data.locale)), parse_mode: 'HTML', disable_web_page_preview: true,
+            chat_id: data.telegramId, text: buildTelegramText(details, type, notificationLocale(data.locale), role === 'client' ? 'client' : 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
         } });
     }
     // WhatsApp only as an approved template (R25-07); without one for this type, no WhatsApp delivery.
@@ -105,18 +115,19 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     const staffEvent = type === 'confirm' || type === 'cancel';
     const managers = staffEvent ? await listManagerPushRecipients(admin, biz?.id, biz?.owner_id) : [];
     const pushRecipients = type === 'hold' ? [] : [
-        { userId: booking.client_id, locale: clientData.locale },
-        ...(staffEvent ? [{ userId: details.staff?.user_id ?? null, locale: staffData.locale }] : []),
-        ...managers.map(manager => ({ userId: manager.userId, locale: manager.locale })),
-    ].filter((recipient): recipient is { userId: string; locale: ParticipantData['locale'] } => Boolean(recipient.userId));
+        { userId: booking.client_id, locale: clientData.locale, audience: 'client' as const },
+        ...(staffEvent ? [{ userId: details.staff?.user_id ?? null, locale: team.staffData.locale, audience: 'team' as const }] : []),
+        ...managers.map(manager => ({ userId: manager.userId, locale: manager.locale, audience: 'team' as const })),
+    ].filter((recipient): recipient is { userId: string; locale: ParticipantData['locale']; audience: 'client' | 'team' } =>
+        Boolean(recipient.userId) && !(recipient.audience === 'team' && didIt(recipient.userId)));
     if (pushRecipients.length > 0) {
         const tokens = await listPushTokens(admin, pushRecipients.map(recipient => recipient.userId));
         const pushed = new Set<string>();
-        for (const { userId, locale } of pushRecipients) {
+        for (const { userId, locale, audience } of pushRecipients) {
             for (const { token } of tokens.filter(row => row.user_id === userId)) {
                 if (pushed.has(token)) continue;
                 pushed.add(token);
-                const { title, body } = buildPushMessage(details, type, notificationLocale(locale));
+                const { title, body } = buildPushMessage(details, type, notificationLocale(locale), audience);
                 deliveries.push({ key: keyFor('push', token), channel: 'push', payload: {
                     to: token, title, body, data: { bookingId: booking.id, type },
                     sound: 'default', priority: 'high', channelId: 'default',

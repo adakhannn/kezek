@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SuppliesHistoryClient from './SuppliesHistoryClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import { SectionGate } from '@/app/dashboard/components/SectionGate';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
@@ -26,9 +27,13 @@ export default async function SuppliesHistoryPage({ searchParams }: { searchPara
             </div>
             {!suppliesEnabled()
                 ? <EmptyState title={t('supplies.unavailableTitle')} description={t('supplies.unavailableMessage')} />
-                : branch
-                    ? <SuppliesHistoryClient branchId={branch} />
-                    : <EmptyState title={t('manageSupplies.historyEmptyTitle')} description={t('manageSupplies.historyEmptyMessage')} />}
+                : (
+                    <SectionGate section="supplies">
+                        {branch
+                            ? <SuppliesHistoryClient branchId={branch} />
+                            : <EmptyState title={t('manageSupplies.historyEmptyTitle')} description={t('manageSupplies.historyEmptyMessage')} />}
+                    </SectionGate>
+                )}
         </main>
     );
 }

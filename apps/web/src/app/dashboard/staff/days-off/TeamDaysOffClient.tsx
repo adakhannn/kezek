@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConflictsSection, GroupBoard, LogSection, SettingsSection, StaffSection } from './TeamDaysOffSections';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -37,6 +38,7 @@ import {
     type DayOffT,
     weekDays,
 } from '@/lib/dayOff/dayOffView';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 const BOARD = '/api/dashboard/days-off';
 
@@ -59,6 +61,7 @@ export default function TeamDaysOffClient() {
     const { t: translate, locale } = useLanguage();
     const t = translate as DayOffT;
     const lang = locale as DayOffLocale;
+    const bizId = useDashboardBizId();
     const [board, setBoard] = useState<DayOffTeamBoard | null>(null);
     const [weekStart, setWeekStart] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState(false);
@@ -143,7 +146,7 @@ export default function TeamDaysOffClient() {
     const names = new Map(board.staff.map((member) => [member.staffId, member.name]));
 
     function saveSettings(patch: Partial<Pick<DayOffSettings, 'enabled' | 'defaultMode' | 'defaultQuota'>>) {
-        void run(() => dayOffFetch<DayOffSettings>(`${BOARD}/settings`, jsonInit('PUT', patch)), t('manageDaysOff.saved'));
+        void run(() => dayOffFetch<DayOffSettings>(`${BOARD}/settings`, jsonInit('PUT', patch, bizHeaders(bizId))), t('manageDaysOff.saved'));
     }
 
     async function saveProfile(staff: DayOffTeamStaff[], patch: { mode?: DayOffMode | null; quotaPerWeek?: number | null }, success = t('manageDaysOff.saved')) {

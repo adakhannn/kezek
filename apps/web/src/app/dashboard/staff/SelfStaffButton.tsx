@@ -4,8 +4,10 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
  * «Я сам работаю мастером»: POST /api/staff/self creates or reactivates the owner's own staff card;
@@ -14,6 +16,7 @@ import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/plan
 export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) => void }) {
     const { t } = useLanguage();
     const router = useRouter();
+    const bizId = useDashboardBizId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState(false);
@@ -26,7 +29,7 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
         try {
             const response = await fetch('/api/staff/self', {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: '{}',
             });
             const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; data?: { staff_id?: string } } | null;

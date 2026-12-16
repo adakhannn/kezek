@@ -85,6 +85,8 @@ export const manageCatalogRu = {
     'catalog.branches.promotions.deactivate': 'Деактивировать',
     'catalog.branches.promotions.delete': 'Удалить',
     'catalog.branches.promotions.delete.action': 'Удалить',
+    'catalog.branches.promotions.delete.promised': 'Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку.',
+    'catalog.branches.promotions.delete.promisedCount': 'Таких будущих записей в филиале: {count}.',
     'catalog.branches.promotions.delete.archived': 'Акцией уже пользовались, поэтому она не удалена, а выключена: история скидок сохранена.',
     'catalog.branches.promotions.delete.confirm': 'Удалить акцию?',
     'catalog.branches.promotions.delete.success': 'Акция удалена',

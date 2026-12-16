@@ -1,10 +1,12 @@
 'use client';
 
+import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
+import { PhoneField } from '@/components/ui/PhoneField';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
@@ -61,15 +63,6 @@ function nameOk(raw: string): boolean {
     return name.length >= 1 && name.length <= 60 && NAME.test(name);
 }
 
-const E164 = /^\+[1-9]\d{7,14}$/;
-/** The same rule as the server (normalizeContactPhone): spaces, dashes and brackets dropped, a local 0XXX… is Kyrgyz. */
-function phoneOk(raw: string): boolean {
-    let phone = raw.trim().replace(/[\s()-]/g, '');
-    if (/^0\d{9}$/.test(phone)) phone = `+996${phone.slice(1)}`;
-    else if (/^996\d{9}$/.test(phone)) phone = `+${phone}`;
-    return E164.test(phone);
-}
-
 export function AssistantDraftCard(props: {
     draft: DraftCardState;
     onConfirm: (draft: DraftCardState, contact: { phone: string; name: string } | null) => void;
@@ -102,14 +95,14 @@ export function AssistantDraftCard(props: {
     const status: DraftStatus = (draft.status === 'proposed' || draft.status === 'error') && Date.parse(draft.expires_at) <= now ? 'expired' : draft.status;
     const isNew = draft.summary.client.new;
     const open = status === 'proposed' || status === 'error';
-    const phoneValid = !isNew || phoneOk(phone);
+    const phoneValid = !isNew || (!!phone.trim() && !isPhoneIncomplete(phone));
     const nameValid = !isNew || nameOk(name);
 
     const confirm = () => {
         setTouched(true);
         if (!phoneValid || !nameValid || sent.current || draft.pending) return;
         sent.current = true;
-        props.onConfirm(draft, isNew ? { phone: phone.trim(), name: name.trim().replace(/\s+/g, ' ') } : null);
+        props.onConfirm(draft, isNew ? { phone: phoneToSend(phone), name: name.trim().replace(/\s+/g, ' ') } : null);
     };
 
     return (
@@ -127,14 +120,9 @@ export function AssistantDraftCard(props: {
                             className="w-full rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none" />
                     </label>
                     {touched && !nameValid && <p className="type-caption text-[var(--status-danger,#dc2626)]" role="alert">{t('assistant.draft.nameInvalid')}</p>}
-                    <label className="block space-y-1">
-                        <span className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.phoneLabel')}</span>
-                        <input type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(event) => setPhone(event.target.value)}
-                            placeholder={t('assistant.draft.phonePlaceholder')} data-testid="assistant-draft-phone"
-                            className="w-full rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none" />
-                    </label>
-                    <p className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.phoneHint')}</p>
-                    {touched && !phoneValid && <p className="type-caption text-[var(--status-danger,#dc2626)]" role="alert">{t('assistant.draft.phoneInvalid')}</p>}
+                    <PhoneField label={t('assistant.draft.phoneLabel')} autoComplete="off" value={phone} onChange={setPhone}
+                        helperText={t('assistant.draft.phoneHint')} data-testid="assistant-draft-phone"
+                        error={touched && !phoneValid ? t('phoneField.invalid') : undefined} />
                 </div>
             )}
 

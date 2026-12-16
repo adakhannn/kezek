@@ -107,7 +107,7 @@ export function validateEmail(email: string): { valid: boolean; error?: string }
 }
 
 /**
- * Валидация телефона в формате E.164 (`+996555123456`).
+ * Валидация телефона: номер, который normalizePhoneE164 приводит к `+996555123456`.
  * Если `required = false`, пустое значение считается валидным.
  */
 export function validatePhone(phone: string, required: boolean = false): { valid: boolean; error?: string } {
@@ -120,10 +120,8 @@ export function validatePhone(phone: string, required: boolean = false): { valid
         return { valid: true }; // Телефон опционален
     }
 
-    // Формат E.164: начинается с +, затем код страны (1-3 цифры), затем номер (7-14 цифр)
-    const phoneRegex = /^\+[1-9]\d{7,14}$/;
-
-    if (!phoneRegex.test(trimmed)) {
+    // Одно правило с сервером: пробелы и скобки допустимы, после +996 ровно 9 цифр.
+    if (normalizePhoneE164(trimmed) === null) {
         return { valid: false, error: 'Неверный формат телефона. Используйте формат: +996555123456' };
     }
 

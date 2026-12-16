@@ -74,7 +74,7 @@ describe('weekly digest on the site', () => {
 
     test('settings: the owner switches the e-mail off with PUT; a manager sees it read-only', async () => {
         const fetchMock = setup(state);
-        const { unmount } = render(<WeeklyDigestSettingsForm />);
+        const { unmount } = render(<WeeklyDigestSettingsForm bizId="biz-1" />);
         const toggle = await screen.findByTestId('weekly-digest-toggle') as HTMLInputElement;
         expect(toggle.checked).toBe(true);
         fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...state, email_enabled: false }) });
@@ -83,7 +83,7 @@ describe('weekly digest on the site', () => {
         expect(fetchMock).toHaveBeenLastCalledWith('/api/dashboard/weekly-digest', expect.objectContaining({ method: 'PUT', body: '{"email_enabled":false}' }));
         unmount();
         setup({ ...state, can_edit: false }, 'ky');
-        render(<WeeklyDigestSettingsForm />);
+        render(<WeeklyDigestSettingsForm bizId="biz-1" />);
         expect(((await screen.findByTestId('weekly-digest-toggle')) as HTMLInputElement).disabled).toBe(true);
         expect(((await screen.findByTestId('weekly-digest-push-toggle')) as HTMLInputElement).disabled).toBe(true);
         expect(screen.getByTestId('weekly-digest-owner-only').textContent).toBe('Катты жана билдирүүнү бизнестин ээси күйгүзүп же өчүрөт.');
@@ -91,7 +91,7 @@ describe('weekly digest on the site', () => {
 
     test('settings: «Итоги недели в приложении» sends only push_enabled', async () => {
         const fetchMock = setup(state);
-        render(<WeeklyDigestSettingsForm />);
+        render(<WeeklyDigestSettingsForm bizId="biz-1" />);
         const push = await screen.findByTestId('weekly-digest-push-toggle') as HTMLInputElement;
         expect(push.checked).toBe(true);
         expect(screen.getByText('Итоги недели в приложении')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('weekly digest on the site', () => {
 
     test.each([403, 404, 503])('%i (no access, or the migration is not applied): the panel, home card and settings stay hidden', async (status) => {
         const fetchMock = setup({ ok: false, error: 'service_unavailable' }, 'ru', status);
-        const { container } = render(<><WeeklyDigestPanel /><WeeklyDigestHomeCard /><WeeklyDigestSettingsForm /></>);
+        const { container } = render(<><WeeklyDigestPanel /><WeeklyDigestHomeCard /><WeeklyDigestSettingsForm bizId="biz-1" /></>);
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
         await waitFor(() => expect(container.textContent).toBe(''));
         expect(screen.queryByRole('alert')).toBeNull();
@@ -123,7 +123,7 @@ describe('weekly digest on the site', () => {
 
     test('a failed save puts the switch back', async () => {
         const fetchMock = setup(state);
-        render(<WeeklyDigestSettingsForm />);
+        render(<WeeklyDigestSettingsForm bizId="biz-1" />);
         const toggle = await screen.findByTestId('weekly-digest-toggle') as HTMLInputElement;
         fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ ok: false, message: 'Нельзя' }) });
         fireEvent.click(toggle);

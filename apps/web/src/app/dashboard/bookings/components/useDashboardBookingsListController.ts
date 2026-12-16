@@ -1,10 +1,10 @@
+import type { CancelReason } from '@core-domain/booking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { FilterPreset } from './FilterPresets';
 import type { BookingItem } from './bookingsViewTypes';
 
 import { useNow } from '@/hooks/useNow';
-import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import { cancelBooking, confirmBooking } from '@/lib/bookingDashboardService';
 import {
     DASHBOARD_BOOKINGS_PAGE_SIZE,
@@ -60,7 +60,7 @@ type UseDashboardBookingsListControllerOptions = {
     timezone: string;
     locale: string;
     t: Translate;
-    notify: (kind: 'confirm' | 'cancel', id: string) => Promise<void>;
+    notify: (kind: 'confirm', id: string) => Promise<void>;
     showError: (message: string) => void;
     showSuccess: (message: string) => void;
 };
@@ -232,19 +232,16 @@ export function useDashboardBookingsListController({
         showSuccess(t('bookings.actions.confirmed', 'Запись подтверждена'));
     }
 
-    async function cancel(id: string) {
-        try {
-            await cancelBooking(id);
-        } catch (error: unknown) {
-            const message = bookingCancellationError(error, t)?.message
-                ?? (error instanceof Error ? error.message : t('bookings.list.cancelError', 'Не удалось отменить запись'));
-            showError(message);
-            return;
+    /** The server records who cancelled and queues the messages; false keeps the reason dialog open. */
+    async function cancel(id: string, reason: CancelReason): Promise<boolean> {
+        const answer = await cancelBooking(id, reason).catch(() => ({ ok: false as const, message: null }));
+        if (!answer.ok) {
+            showError(answer.message ?? t('bookings.list.cancelError', 'Не удалось отменить запись'));
+            return false;
         }
-
-        await notify('cancel', id);
-        await refresh();
         showSuccess(t('bookings.actions.cancelled', 'Запись отменена'));
+        void refresh();
+        return true;
     }
 
     async function markAttendance(id: string, attended: boolean) {

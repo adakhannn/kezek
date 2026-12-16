@@ -88,6 +88,7 @@ describe('DashboardScreen (O1)', () => {
         expect(screen.getByText('Позвонить')).toBeTruthy();
         expect(screen.getByText('В ожидании')).toBeTruthy();
         expect(screen.getByText('Открыть веб-кабинет')).toBeTruthy();
+        expect(screen.getByText('Выйти из аккаунта')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Предстоящие'));
         expect(await screen.findByText('Борода')).toBeTruthy();
@@ -106,15 +107,25 @@ describe('DashboardScreen (O1)', () => {
         expect(feedReads.length).toBeGreaterThanOrEqual(2);
     });
 
-    test('cancel asks first; declining sends nothing', async () => {
-        mockConfirm.mockResolvedValue(false);
+    test('cancel asks why: nothing is sent without a reason or after «Не отменять», the chosen reason goes with the cancellation', async () => {
         mockApi({ businesses: [BIZ], bookings: { 'biz-1:today': [booking('b-1', { status: 'confirmed' })] } });
         renderScreen();
 
         fireEvent.press(await screen.findByText('Отменить'));
 
-        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Отменить запись?', variant: 'danger' })));
+        expect(await screen.findByText('Почему отменяете запись?')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('cancel-reason-submit'));
+        fireEvent.press(screen.getByTestId('cancel-reason-keep'));
+        await waitFor(() => expect(screen.queryByTestId('cancel-reason-sheet')).toBeNull());
         expect(api).not.toHaveBeenCalledWith('/api/bookings/b-1/cancel', expect.anything());
+
+        fireEvent.press(screen.getByText('Отменить'));
+        fireEvent.press(await screen.findByText('Клиент попросил'));
+        fireEvent.press(screen.getByTestId('cancel-reason-submit'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-1/cancel', expect.objectContaining({
+            method: 'POST', body: JSON.stringify({ reason_code: 'client_asked' }),
+        })));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Запись отменена', 'success'));
     });
 
     test('attendance of a started booking is marked through mark-attendance; a server refusal is shown', async () => {

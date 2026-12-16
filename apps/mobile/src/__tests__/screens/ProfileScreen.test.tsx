@@ -140,7 +140,7 @@ describe('ProfileScreen', () => {
         expect(await screen.findByText('Личная информация')).toBeTruthy();
         expect(screen.queryByText('Профиль')).toBeNull();
         expect(await screen.findByDisplayValue('Test User')).toBeTruthy();
-        expect(await screen.findByDisplayValue('+996555000111')).toBeTruthy();
+        expect(await screen.findByDisplayValue('555 000 111')).toBeTruthy();
         expect(await screen.findByText('Email нельзя изменить')).toBeTruthy();
     });
 
@@ -148,7 +148,7 @@ describe('ProfileScreen', () => {
         renderWithProviders(<ProfileScreen />);
 
         fireEvent.changeText(await screen.findByDisplayValue('Test User'), '  Updated User  ');
-        fireEvent.changeText(await screen.findByDisplayValue('+996555000111'), ' +996555222333 ');
+        fireEvent.changeText(await screen.findByDisplayValue('555 000 111'), ' 0555 222 333 ');
         fireEvent.press(await screen.findByText('Сохранить'));
 
         await waitFor(() => {
@@ -202,7 +202,7 @@ describe('ProfileScreen', () => {
     test('blocks save when phone format is invalid', async () => {
         renderWithProviders(<ProfileScreen />);
 
-        fireEvent.changeText(await screen.findByDisplayValue('+996555000111'), 'bad-phone');
+        fireEvent.changeText(await screen.findByDisplayValue('555 000 111'), '555 12');
         fireEvent.press(await screen.findByText('Сохранить'));
 
         expect(savedBody()).toBeNull();
@@ -374,7 +374,7 @@ describe('ProfileScreen', () => {
         await waitFor(() =>
             expect(mockedApiRequest).toHaveBeenCalledWith('/whatsapp/send-otp', {
                 method: 'POST',
-                body: JSON.stringify({ phone: '+996 555 123 456' }),
+                body: JSON.stringify({ phone: '+996555123456' }),
             }),
         );
         expect(mockShowToast).toHaveBeenCalledWith('Код отправлен на WhatsApp', 'success');

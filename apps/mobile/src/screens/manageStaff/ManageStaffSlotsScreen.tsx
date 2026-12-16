@@ -16,6 +16,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import Input from '../../components/ui/Input';
 import { KeyValueRow, ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
@@ -398,7 +399,7 @@ export default function ManageStaffSlotsScreen() {
                         <View>
                             {guestPicked ? <FeedbackBanner variant="info" message={t('clientCard.lookup.guestPicked')} compact /> : null}
                             <FormField label={t('manageStaff.bookings.desk.clientName')} value={newClientName} onChangeText={setNewClientName} placeholder={t('manageStaff.bookings.desk.clientNamePlaceholder')} />
-                            <FormField label={t('manageStaff.bookings.desk.clientPhone')} value={newClientPhone} onChangeText={setNewClientPhone} placeholder="+996555123456" keyboardType="phone-pad" containerStyle={styles.lastField} />
+                            <PhoneField label={t('manageStaff.bookings.desk.clientPhone')} value={newClientPhone} onChangeText={setNewClientPhone} autoComplete="off" containerStyle={styles.lastField} />
                         </View>
                     ) : null}
                 </Section>

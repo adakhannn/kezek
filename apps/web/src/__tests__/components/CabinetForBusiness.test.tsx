@@ -31,7 +31,7 @@ describe('«Для бизнеса» on the cabinet profile', () => {
         render(<CabinetForBusiness />);
         expect(screen.getByRole('heading', { name: 'Для бизнеса' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Подключить бизнес' }).getAttribute('href')).toBe('/business/apply');
-        expect(screen.getByRole('link', { name: 'Присоединиться к команде' }).getAttribute('href')).toBe('/business/role-apply');
+        expect(screen.getByRole('link', { name: 'Стать сотрудником' }).getAttribute('href')).toBe('/business/staff-apply');
         await waitFor(() => expect(rpc).toHaveBeenCalledWith('my_role_keys'));
         expect(screen.queryByTestId('cabinet-for-business-dashboard')).toBeNull();
         expect(screen.queryByTestId('cabinet-for-business-staff')).toBeNull();
@@ -44,7 +44,7 @@ describe('«Для бизнеса» on the cabinet profile', () => {
         expect(screen.getByTestId('cabinet-for-business-staff').getAttribute('href')).toBe('/staff');
         expect(screen.queryByTestId('cabinet-for-business-admin')).toBeNull();
         const links = screen.getAllByRole('link').map((a) => a.textContent);
-        expect(links).toEqual(['Кабинет бизнеса', 'Кабинет сотрудника', 'Подключить бизнес', 'Присоединиться к команде']);
+        expect(links).toEqual(['Кабинет бизнеса', 'Кабинет сотрудника', 'Подключить бизнес', 'Стать сотрудником']);
         expect(screen.queryByRole('button')).toBeNull();
     });
 

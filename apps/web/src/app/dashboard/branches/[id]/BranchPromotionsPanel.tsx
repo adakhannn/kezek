@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { PlanUpgradeDialog } from '@/components/billing/PlanUpgradeNotice';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/plan
 import { formatDate } from '@/lib/dateFormat';
 import { logError } from '@/lib/log';
 import { promotionSaveErrorMessage } from '@/lib/promotionSaveErrorMessage';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Promotion = {
     id: string;
@@ -38,6 +40,8 @@ type Promotion = {
     valid_to?: string | null;
     created_at: string;
     usage_count?: number;
+    /** Stopped with the «Акции» section: future visits booked before that, which lose the discount if it is deleted. */
+    promised_bookings?: number | null;
 };
 
 type TextField = 'title_ru' | 'title_ky' | 'title_en' | 'description_ru' | 'description_ky' | 'description_en';
@@ -76,6 +80,7 @@ type PlanState = { loading: boolean; denied: PlanUpgradeInfo | null };
 
 export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId: string; bizSlug?: string }) {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const activityInputId = useId();
     const toast = useToast();
     const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -225,7 +230,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 : `/api/dashboard/branches/${branchId}/promotions`;
             const res = await fetch(url, {
                 method: editingId ? 'PATCH' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({
                     promotion_type: formData.promotion_type,
                     params: checked.params,
@@ -260,7 +265,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
 
     async function deletePromotion(id: string) {
         try {
-            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, { method: 'DELETE', headers: bizHeaders(bizId) });
             const data = await res.json();
             if (data.ok) {
                 setConfirmDeleteId(null);
@@ -283,7 +288,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
         try {
             const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ is_active: active }),
             });
             const data = await res.json();
@@ -304,7 +309,13 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     const selectedTypeKey = PROMOTION_TYPE_KEYS.find((k) => k.value === formData.promotion_type);
     const changeWarning = t('promotion.changeWarning', 'Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.');
     const formatDay = (day: string) => formatDate(day, locale);
-    const deleteMessage = [t('branches.promotions.delete.confirm', 'Удалить акцию?'), changeWarning].join(' ');
+    const promised = promotions.find((promotion) => promotion.id === confirmDeleteId)?.promised_bookings;
+    const deleteMessage = [
+        t('branches.promotions.delete.confirm', 'Удалить акцию?'),
+        ...(promised === undefined || promised === 0 ? [] : [t('branches.promotions.delete.promised', 'Записавшиеся до выключения раздела «Акции» потеряют обещанную скидку.')]),
+        ...(promised ? [t('branches.promotions.delete.promisedCount', 'Таких будущих записей в филиале: {count}.').replace('{count}', String(promised))] : []),
+        changeWarning,
+    ].join(' ');
     const deactivateMessage = [t('branches.promotions.deactivate.confirm', 'Выключить акцию? Клиенты перестанут её видеть.'), changeWarning].join(' ');
     const isVisitCount = formData.promotion_type === 'free_after_n_visits';
 
@@ -548,7 +559,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
                                     <div className="flex-1 space-y-2 min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm sm:text-base truncate flex-1 min-w-0">{promotion.title_ru}</h4>
+                                            <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm sm:text-base break-words flex-1 min-w-0 sm:truncate">{promotion.title_ru}</h4>
                                             <span
                                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${
                                                     promotion.is_active
@@ -589,7 +600,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                             <button
                                                 type="button"
                                                 onClick={() => (promotion.is_active ? setConfirmDeactivateId(promotion.id) : void setActive(promotion.id, true))}
-                                                className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
                                             >
                                                 {promotion.is_active ? t('branches.promotions.deactivate', 'Деактив.') : t('branches.promotions.activate', 'Актив.')}
                                             </button>
@@ -598,7 +609,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                             <button
                                                 type="button"
                                                 onClick={() => startEdit(promotion)}
-                                                className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
                                             >
                                                 {t('branches.promotions.edit', 'Редакт.')}
                                             </button>
@@ -606,7 +617,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                         <button
                                             type="button"
                                             onClick={() => setConfirmDeleteId(promotion.id)}
-                                            className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 active:bg-red-200 dark:active:bg-red-900/40 transition-all shadow-sm"
+                                            className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 active:bg-red-200 dark:active:bg-red-900/40 transition-all shadow-sm"
                                         >
                                             {t('branches.promotions.delete', 'Удалить')}
                                         </button>

@@ -61,13 +61,8 @@ export function maskWhatsAppPhone(e164: string | null | undefined): string {
     return digits.length < 6 ? '***' : `+${digits.slice(0, 3)}***${digits.slice(-2)}`;
 }
 
+/** Meta's limits of a message; the conversation's own limits are BOOKING_CHAT_LIMITS (src/lib/bookingChat/channel.ts). */
 export const WHATSAPP_ASSISTANT_LIMITS = {
-    /** Turns kept per (number, salon) and sent to the model: the client chat's 8 earlier messages. */
-    maxHistoryMessages: 8,
-    /** Characters of one stored turn. */
-    maxHistoryChars: 1000,
-    /** Characters of an inbound message the model reads (longer is cut, the client is told). */
-    maxMessageChars: 500,
     /** WhatsApp limits: a text body 4096, an interactive body 1024, a reply button title 20, three buttons. */
     maxTextChars: 4096,
     maxInteractiveBodyChars: 1024,
@@ -78,10 +73,4 @@ export const WHATSAPP_ASSISTANT_LIMITS = {
     maxListDescriptionChars: 72,
     /** Of the description: the address next to a long name (two salons with one long name must still differ). */
     maxListAddressChars: 45,
-    /** «другой салон»: how long a typed text is a salon name (from the last list, not renewed by a search). */
-    choosingMs: 15 * 60_000,
-    /** Inbound messages one worker run handles (each may call the model). */
-    workerBatch: 4,
-    /** Worker time budget inside the function's 300 s; a lease is 280 s. */
-    workerBudgetMs: 240_000,
 } as const;

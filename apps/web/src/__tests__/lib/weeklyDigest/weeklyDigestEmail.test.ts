@@ -95,3 +95,11 @@ describe('weekly digest letter', () => {
         expect(formatDigestMoney(1234567.4, 'ru')).toBe('1 234 567 сом');
     });
 });
+
+test('«Отчёты» switched off by the owner: no link to them, the rest of the letter stays (docs/BUSINESS_SECTIONS.md)', () => {
+    const letter = buildWeeklyDigestLetter(digest, { ...params, locale: 'ru', reportsVisible: false });
+    expect(letter.text).not.toContain('/dashboard/analytics');
+    expect(letter.html).not.toContain('/dashboard/analytics');
+    expect(letter.text).toContain('Визиты: 22');
+    expect(letter.html).toContain(params.unsubscribeUrl);
+});

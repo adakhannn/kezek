@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useReportFormat } from './ReportsSections';
 
 import { planDisplayName } from '@/lib/billing/billingFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { DigestMetric, DigestPlanRef, WeeklyDigest, WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
 
 /**
@@ -20,7 +21,7 @@ export const DIGEST_HIDDEN_STATUSES = new Set([403, 404, 503]);
 
 type Format = ReturnType<typeof useReportFormat>;
 
-export function useWeeklyDigest() {
+export function useWeeklyDigest(bizId?: string) {
     const [state, setState] = useState<WeeklyDigestState | null>(null);
     const [failed, setFailed] = useState(false);
     const [hidden, setHidden] = useState(false);
@@ -28,7 +29,7 @@ export function useWeeklyDigest() {
         let cancelled = false;
         void (async () => {
             try {
-                const response = await fetch('/api/dashboard/weekly-digest', { cache: 'no-store' });
+                const response = await fetch('/api/dashboard/weekly-digest', { cache: 'no-store', headers: bizHeaders(bizId) });
                 const json = (await response.json().catch(() => null)) as (WeeklyDigestState & { ok?: boolean }) | null;
                 if (cancelled) return;
                 if (response.ok && json?.ok) {
@@ -40,7 +41,7 @@ export function useWeeklyDigest() {
             }
         })();
         return () => { cancelled = true; };
-    }, []);
+    }, [bizId]);
     return { state, failed, hidden, setState };
 }
 

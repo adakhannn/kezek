@@ -10,6 +10,7 @@ import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Input from '../../components/ui/Input';
+import PhoneField from '../../components/ui/PhoneField';
 import Screen from '../../components/ui/Screen';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import MotionPressable from '../../components/ui/MotionPressable';
@@ -248,12 +249,9 @@ export default function BusinessApplyScreen() {
                 {!sent ? (
                     <Card variant="plain" padding="md" style={styles.cardGap}>
                         <Input label={t('parity.apply.field.contactName')} autoComplete="name" {...field('contact_name')} />
-                        <Input
+                        <PhoneField
                             label={t('parity.apply.field.phone')}
-                            placeholder={t('parity.apply.field.phonePlaceholder')}
-                            helperText={t('parity.apply.field.phoneHint')}
-                            keyboardType="phone-pad"
-                            autoComplete="tel"
+                            hint={t('parity.apply.field.phoneHint')}
                             {...field('phone')}
                         />
                         <Input

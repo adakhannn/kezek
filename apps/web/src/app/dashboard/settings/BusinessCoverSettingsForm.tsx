@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BUSINESS_COVER_MAX_BYTES, isBusinessLogoType } from '@/lib/businessProfile';
 import { prepareCoverFile } from '@/lib/coverImage';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 type Message = { variant: 'success' | 'danger'; text: string } | null;
@@ -26,7 +27,7 @@ function errorText(payload: unknown, fallback: string): string {
  * browser first; it is never cropped, the preview shows the 16:9 frame clients see.
  * The app has the same block (apps/mobile BusinessCoverForm).
  */
-export function BusinessCoverSettingsForm({ initial }: { initial: string | null }) {
+export function BusinessCoverSettingsForm({ bizId, initial }: { bizId: string; initial: string | null }) {
     const { t } = useLanguage();
     const inputId = useId();
     const fileRef = useRef<HTMLInputElement>(null);
@@ -50,7 +51,7 @@ export function BusinessCoverSettingsForm({ initial }: { initial: string | null 
             }
             const form = new FormData();
             form.append('file', file);
-            const response = await fetch('/api/dashboard/business-cover', { method: 'POST', body: form });
+            const response = await fetch('/api/dashboard/business-cover', { method: 'POST', headers: bizHeaders(bizId), body: form });
             const payload = await response.json().catch(() => null);
             if (!response.ok || !payload?.ok) {
                 setMessage({ variant: 'danger', text: errorText(payload, saveError) });
@@ -70,7 +71,7 @@ export function BusinessCoverSettingsForm({ initial }: { initial: string | null 
         setMessage(null);
         setBusy(true);
         try {
-            const response = await fetch('/api/dashboard/business-cover', { method: 'DELETE' });
+            const response = await fetch('/api/dashboard/business-cover', { method: 'DELETE', headers: bizHeaders(bizId) });
             const payload = await response.json().catch(() => null);
             if (!response.ok || !payload?.ok) {
                 setMessage({ variant: 'danger', text: errorText(payload, saveError) });

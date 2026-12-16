@@ -1,6 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { phoneSearchDigits } from '@shared-client/phoneInput';
 import { NextResponse } from 'next/server';
 
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
             // простой OR по полям
             query = supa.from('auth_users_view')
                 .select('id,email,phone,full_name')
-                .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
+                .or(`email.ilike.%${q}%,phone.ilike.%${phoneSearchDigits(q) ?? q}%,full_name.ilike.%${q}%`)
                 .order('id', { ascending: true })
                 .limit(20);
         }

@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 export type BranchOption = { id: string; name: string };
 export type ServiceOption = { id: string; name_ru: string; branch_id: string };
@@ -39,6 +41,7 @@ type Props = {
 export default function VisitPackagePlanForm({ initial, branches, services }: Props) {
     const router = useRouter();
     const { t } = useLanguage();
+    const bizId = useDashboardBizId();
     const isEdit = !!initial.id;
 
     const [form, setForm] = useState<VisitPackagePlanFormInitial>({
@@ -147,7 +150,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
             const method = isEdit ? 'PATCH' : 'POST';
             const res = await fetch(url, {
                 method,
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify(payload),
             });
             const json = await res.json().catch(() => ({ ok: false }));
@@ -397,7 +400,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 </Button>
                 <Link
                     href="/dashboard/visit-packages"
-                    className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="inline-flex items-center text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
                     {t('dashboard.visitPackages.form.back', 'Назад к списку')}
                 </Link>

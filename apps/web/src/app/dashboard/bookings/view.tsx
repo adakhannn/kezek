@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { BookingsViewTabs, CalendarDaySection } from './components/BookingsViewSections';
+import { CancelRequestsPanel } from './components/CancelRequestsPanel';
 import { DashboardBookingsListSection } from './components/DashboardBookingsListSection';
 import { QuickDesk } from './components/QuickDesk';
 import { WalkInQueuePanel } from './components/WalkInQueuePanel';
@@ -78,6 +79,7 @@ export default function AdminBookingsView({
 
     return (
         <div className="space-y-5 px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8 xl:px-8">
+            <CancelRequestsPanel bizId={bizId} timeZone={timezone} />
             <section className="rounded-[30px] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-md)] sm:p-5 lg:p-6">
                 <PageHeader
                     eyebrow={

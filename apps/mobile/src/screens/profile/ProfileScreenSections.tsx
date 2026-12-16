@@ -3,9 +3,11 @@ import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { LanguageRow } from '../../components/LanguageSwitcher';
 import Avatar from '../../components/ui/Avatar';
+import { SignOutRow } from '../../components/SignOutRow';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormField from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
@@ -76,13 +78,11 @@ export function ProfileScreenSections({ data }: Props) {
                             blurOnSubmit={false}
                             onSubmitEditing={() => phoneInputRef.current?.focus()}
                         />
-                        <FormField
+                        <PhoneField
                             ref={phoneInputRef}
                             label={t('cabinet.profile.phone.label')}
-                            placeholder="+996 XXX XX XX XX"
                             value={data.phone}
                             onChangeText={data.setPhone}
-                            keyboardType="phone-pad"
                             returnKeyType="done"
                             onSubmitEditing={data.saveProfile}
                             hint={data.phone.trim() ? t('parity.profile.phoneHint') : t('parity.profile.phoneMissing')}
@@ -207,7 +207,7 @@ export function ProfileScreenSections({ data }: Props) {
                     title={t('cabinet.profile.save')}
                     onPress={data.saveProfile}
                     loading={data.isSaving}
-                    disabled={data.isSaving || data.isSigningOut}
+                    disabled={data.isSaving}
                     size="lg"
                     fullWidth
                 />
@@ -216,14 +216,6 @@ export function ProfileScreenSections({ data }: Props) {
                     <ListGroup inset>
                         <ListRow icon="shield-checkmark-outline" iconTone="neutral" title={t('cabinet.profile.account.privacy')} onPress={data.openPrivacy} />
                         <ListRow icon="document-text-outline" iconTone="neutral" title={t('cabinet.profile.account.terms')} onPress={data.openTerms} />
-                        <ListRow
-                            icon="log-out-outline"
-                            title={data.isSigningOut ? t('cabinet.ui.signingOut') : t('cabinet.profile.signOut')}
-                            onPress={data.confirmSignOut}
-                            disabled={data.isSigningOut || data.isSaving}
-                            destructive
-                            chevron={false}
-                        />
                     </ListGroup>
                     <AccountDeletionCard userId={data.user?.id} />
                 </Section>
@@ -232,6 +224,8 @@ export function ProfileScreenSections({ data }: Props) {
 
                 {/* Staff/owner access and the B2B applications: one group at the end (client design §4.6). */}
                 {data.user ? <CabinetWorkspacesBlock /> : null}
+
+                <SignOutRow disabled={data.isSaving} />
             </Screen>
             <TelegramLinkSheet
                 visible={data.telegramSheetOpen}

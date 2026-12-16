@@ -7,9 +7,8 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import Screen from '../components/ui/Screen';
 import { SkeletonBlock, SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
-import { useConfirm } from '../contexts/ConfirmContext';
+import { useSignOut } from '../hooks/useSignOut';
 import { useLanguage } from '../i18n';
-import { countPendingShiftOperations, signOutConfirmationText, signOutSafely } from '../lib/signOut';
 import type { CabinetStackParamList, RootStackParamList } from '../navigation/types';
 import { CabinetScreenSections } from './cabinet/CabinetScreenSections';
 import { ReviewSheet } from './cabinet/ReviewSheet';
@@ -22,10 +21,9 @@ type RootNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 export default function CabinetScreen() {
     const navigation = useNavigation<CabinetScreenNavigationProp>();
     const rootNavigation = navigation as unknown as RootNavigationProp;
-    const [isSigningOut, setIsSigningOut] = useState(false);
+    const { isSigningOut, signOut } = useSignOut();
     const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
     const { t } = useLanguage();
-    const { confirm } = useConfirm();
 
     const {
         user,
@@ -49,27 +47,6 @@ export default function CabinetScreen() {
         loadMoreFailed,
         loadMore,
     } = useCabinetScreenData();
-
-    // The same confirmation as in Profile (ConfirmContext), with the pending-shift warning.
-    const handleSignOut = async () => {
-        const pending = await countPendingShiftOperations();
-        const text = signOutConfirmationText(pending, t);
-        const shouldSignOut = await confirm({
-            title: pending === 0 ? t('cabinet.signOutTitle') : text.title,
-            message: text.message,
-            confirmLabel: text.confirmLabel,
-            cancelLabel: t('cabinet.ui.cancel'),
-            variant: 'danger',
-        });
-        if (!shouldSignOut) return;
-
-        setIsSigningOut(true);
-        try {
-            await signOutSafely();
-        } finally {
-            setIsSigningOut(false);
-        }
-    };
 
     // Right after a sign-in the account read may still be catching up: wait, never "no user".
     if (accountLoading || (isLoading && !bookings)) {
@@ -102,7 +79,7 @@ export default function CabinetScreen() {
                     action={
                         <Button
                             title={isSigningOut ? t('cabinet.ui.signingOut') : t('cabinet.noUser.signOut')}
-                            onPress={() => void handleSignOut()}
+                            onPress={() => void signOut()}
                             variant="danger"
                             loading={isSigningOut}
                             fullWidth
@@ -129,8 +106,6 @@ export default function CabinetScreen() {
                 onRefresh={onRefresh}
                 onBookingPress={(bookingId) => rootNavigation.navigate('BookingDetails', { id: bookingId })}
                 onProfilePress={() => navigation.navigate('Profile')}
-                onSignOut={() => void handleSignOut()}
-                isSigningOut={isSigningOut}
                 hasMoreBookings={hasMoreBookings}
                 isFetchingMore={isFetchingMore}
                 loadMoreFailed={loadMoreFailed}

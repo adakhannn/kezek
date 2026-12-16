@@ -36,7 +36,7 @@ export function useFavoriteIds() {
     const answered = !!query.data || (!!query.error && favoritesFailure(query.error).status !== null);
     const available = answered && !(query.error && favoritesUnavailable(query.error));
     const ids = useMemo(() => new Set(userId ? query.data ?? [] : []), [query.data, userId]);
-    return { userId, available, ids };
+    return { userId, available, ids, probing: query.isLoading };
 }
 
 const withId = (ids: readonly string[] | undefined, id: string) => (ids?.includes(id) ? [...ids] : [...(ids ?? []), id]);
@@ -86,9 +86,12 @@ export function useFavoriteToggle() {
     return { available, signedIn: !!userId, isFavorite: (branchId: string) => ids.has(branchId), ids, toggle };
 }
 
-/** The signed-in client's full list (cabinet screen, home block); off until the probe says the feature is on. */
+/**
+ * The signed-in client's full list (cabinet screen, home block); off until the probe says the feature is on.
+ * `loading` covers the probe too: the list query is still idle then, and «nothing saved» would flash.
+ */
 export function useFavoritesList() {
-    const { userId, available } = useFavoriteIds();
+    const { userId, available, probing } = useFavoriteIds();
     const query = useQuery({
         queryKey: favoritesKeys.list(userId),
         queryFn: fetchFavorites,
@@ -97,5 +100,5 @@ export function useFavoritesList() {
         staleTime: 30_000,
     });
     const items: FavoriteItem[] = query.data?.items ?? [];
-    return { userId, available: available && !(query.error && favoritesUnavailable(query.error)), items, query };
+    return { userId, available: available && !(query.error && favoritesUnavailable(query.error)), items, query, loading: probing || query.isLoading };
 }

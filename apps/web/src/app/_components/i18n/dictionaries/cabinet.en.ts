@@ -47,7 +47,7 @@ export const cabinetEn = {
     'cabinet.forBusiness.staff': 'Staff workspace',
     'cabinet.forBusiness.admin': 'Admin panel',
     'cabinet.forBusiness.connect': 'Add your business',
-    'cabinet.forBusiness.join': 'Join a team',
+    'cabinet.forBusiness.join': 'Join as staff',
     'cabinet.profile.error.codeLength': 'Enter 6-digit code',
     'cabinet.profile.error.save': 'Error saving',
     'cabinet.profile.error.load': 'Could not load your profile. Please try again.',
@@ -65,7 +65,6 @@ export const cabinetEn = {
     'cabinet.profile.notifications.telegram.connected': 'Connected account',
     'cabinet.profile.phone.description': 'Specify phone number so masters can contact you if needed',
     'cabinet.profile.phone.label': 'Phone',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'This is needed so we can contact you',
     'cabinet.profile.phone.warning.title': 'Fill in phone number',
     'cabinet.profile.save': 'Save',
@@ -224,4 +223,6 @@ export const cabinetEn = {
     'cabinet.rebook.action.businessPage': 'Open the page',
     'cabinet.rebook.servicesUnavailable': 'This service is no longer offered — see others on the business page',
     'cabinet.rebook.lastVisit': 'Last visit: {date}',
+    'cabinet.forBusiness.connectHint': 'Online booking for your clients',
+    'cabinet.forBusiness.joinHint': 'If you work at a business that is already on Kezek',
 } as const;

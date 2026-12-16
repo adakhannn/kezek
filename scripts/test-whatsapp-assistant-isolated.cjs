@@ -155,6 +155,9 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         await sql(liveFunctionSql('public.update_billing_settings(jsonb,uuid)'));
         await sql(read('20261231130000_whatsapp_assistant.sql'));
         await sql(read('20261231140000_whatsapp_assistant_salon_choice.sql'));
+        // The booking assistant gains a channel (test-telegram-assistant-isolated.cjs): this suite keeps calling without one, as the
+        // live WhatsApp code does.
+        await sql(read('20261231150000_telegram_assistant.sql'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values
@@ -192,9 +195,9 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             await fails(`set role ${role}; select public.whatsapp_assistant_reserve_message('${biz.a}', '${phone(1)}');`, /permission denied/);
         }
         // A definer function called by a role that slipped past the grants still refuses.
-        await fails(`grant execute on function public.whatsapp_assistant_claim(integer) to authenticated; set role authenticated;
+        await fails(`grant execute on function public.whatsapp_assistant_claim(integer, text) to authenticated; set role authenticated;
             select * from public.whatsapp_assistant_claim(1);`, /WHATSAPP_ASSISTANT_FORBIDDEN/);
-        await sql(`revoke execute on function public.whatsapp_assistant_claim(integer) from authenticated;`);
+        await sql(`revoke execute on function public.whatsapp_assistant_claim(integer, text) from authenticated;`);
         console.log('PASS grants: tables closed, service role only, definer functions with a pinned search_path, guard inside');
 
         // ---------------------------------------------------------------- kill switch and the salon toggle
@@ -393,7 +396,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         await sql(`insert into public.client_assistant_usage(biz_id, channel, phone_hash, status) select '${biz.b}', 'whatsapp', '${phone(5)}', 'answered' from generate_series(1, 20);`);
         assert.deepEqual(await reserve('a', phone(5)), { allowed: false, reason: 'client_day' }, '20 messages a day per number, all salons');
         await sql(`insert into public.client_assistant_usage(biz_id, client_id, status) select '${biz.a}', '${owners.b}', 'answered' from generate_series(1, 98);`);
-        assert.deepEqual(await json(`select public.client_assistant_channel_usage('${biz.a}');`), { web: 98, whatsapp: 1 }, 'the super-admin split');
+        assert.deepEqual(await json(`select public.client_assistant_channel_usage('${biz.a}');`), { web: 98, whatsapp: 1, telegram: 0 }, 'the super-admin split');
         const hundredth = await reserve('a', phone(6));
         assert.equal(hundredth.allowed, true, 'the 100th message of the month (site and WhatsApp together)');
         await settle(hundredth.usage_id, 'a');

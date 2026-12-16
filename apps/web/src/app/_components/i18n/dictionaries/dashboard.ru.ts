@@ -43,6 +43,7 @@ export const dashboardRu = {
     'dashboard.nav.settings': 'Настройки',
     'dashboard.nav.billing': 'Тариф и оплата',
     'dashboard.nav.staff': 'Сотрудники',
+    'dashboard.nav.staffShort': 'Команда',
     'dashboard.nav.visitPackages': 'Пакеты визитов',
     'dashboard.quickActions.addService': 'Добавить услугу',
     'dashboard.quickActions.addServiceHint': 'указать цену и длительность',

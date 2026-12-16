@@ -36,7 +36,7 @@ export const walkInQueueEn = {
     'queue.action.done': 'Done',
     'queue.action.skip': 'Did not come',
     'queue.action.remove': 'Remove',
-    'queue.action.removeConfirm': 'Remove the client from the queue? Their booking will be cancelled.',
+    'queue.action.removeConfirm': 'Why are you removing the client from the queue? Their booking will be cancelled.',
     'queue.action.failed': 'The action failed. Please try again.',
     'queue.conflict': 'There is a booking of {client} at this time ({time}). Mark it «No-show» to free the time, or take the queue client without moving the booking.',
     'queue.conflictUnnamed': 'a client',
@@ -67,6 +67,8 @@ export const walkInQueueEn = {
     'queue.add.failed': 'Could not add to the queue. Please try again.',
 
     'queue.settings.title': 'Live queue',
+    'queue.settings.loadError': 'Could not load the queue settings',
+    'queue.settings.loadErrorHint': 'Nothing has changed. Please try again.',
     'queue.settings.hint': 'A walk-in client joins a master\'s queue without choosing a time: the place is a booking in the nearest free window today; online bookings are never moved.',
     'queue.settings.mode': 'Who can queue clients',
     'queue.settings.mode.off': 'Off',

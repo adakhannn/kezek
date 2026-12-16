@@ -63,7 +63,7 @@ export function FinancePayoutsSection({ period, date, branchId, locale, t }: {
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.payouts.empty', 'За период нет начислений и выплат')}</p>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="min-w-full text-sm">
+                        <table className="stack-table min-w-full text-sm">
                             <thead>
                                 <tr className="text-left text-xs text-gray-500 dark:text-gray-400">
                                     <th className="py-2 pr-3 font-medium">{t('finance.payouts.staff', 'Мастер')}</th>
@@ -76,15 +76,15 @@ export function FinancePayoutsSection({ period, date, branchId, locale, t }: {
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                                 {rows.map((row) => (
                                     <tr key={row.staffId}>
-                                        <td className="py-2 pr-3 text-gray-900 dark:text-gray-100">
+                                        <td className="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100 sm:font-normal">
                                             {row.staffName ?? '—'}
                                             {row.openShifts > 0 && <span className="ml-2 text-xs text-amber-700 dark:text-amber-300">({t('finance.preliminary', 'предварительно')})</span>}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">{money(row.accrued)}</td>
-                                        <td className="py-2 pr-3 text-right">{money(row.paid)}</td>
-                                        <td className={`py-2 pr-3 text-right font-semibold ${row.outstanding < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{money(row.outstanding)}</td>
+                                        <td data-label={t('finance.payouts.accrued', 'Начислено')} className="py-2 pr-3 text-right">{money(row.accrued)}</td>
+                                        <td data-label={t('finance.payouts.paid', 'Выплачено')} className="py-2 pr-3 text-right">{money(row.paid)}</td>
+                                        <td data-label={t('finance.payouts.toPay', 'К выплате')} className={`py-2 pr-3 text-right font-semibold ${row.outstanding < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{money(row.outstanding)}</td>
                                         <td className="py-2 text-right">
-                                            <a href={`/dashboard/staff/${row.staffId}/finance/stats`} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                                            <a href={`/dashboard/staff/${row.staffId}/finance/stats`} className="inline-flex items-center text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                                                 {t('finance.payouts.open', 'Выплаты мастера')}
                                             </a>
                                         </td>

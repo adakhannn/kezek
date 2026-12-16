@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { billingErrorMessage, billingRequest, billingSend } from '@/lib/billing/billingClient';
 import type { BillingCatalogPlan, BillingCycle, BillingOverview } from '@/lib/billing/billingTypes';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Flash = { variant: 'success' | 'danger' | 'info'; text: string };
 
@@ -23,7 +24,7 @@ type Flash = { variant: 'success' | 'danger' | 'info'; text: string };
  * скоро»; after it the current plan, usage, open invoices with «Я оплатил», the plan comparison with
  * the choice flow and the history. Owners manage; managers see and report payments.
  */
-export function BillingPageClient({ initial }: { initial: BillingOverview }) {
+export function BillingPageClient({ bizId, initial }: { bizId: string; initial: BillingOverview }) {
     const { t } = useLanguage();
     const [overview, setOverview] = useState(initial);
     const [cycle, setCycle] = useState<BillingCycle>(initial.entitlements?.subscription?.billing_cycle ?? 'month');
@@ -33,15 +34,15 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
     const plansRef = useRef<HTMLElement | null>(null);
 
     const refresh = useCallback(async () => {
-        const result = await billingRequest<BillingOverview>('/api/dashboard/billing');
+        const result = await billingRequest<BillingOverview>('/api/dashboard/billing', { headers: bizHeaders(bizId) });
         if (result.ok) setOverview(result.data);
         else setFlash({ variant: 'danger', text: billingErrorMessage(result, t) });
-    }, [t]);
+    }, [bizId, t]);
 
     async function command(url: string, body: unknown, success: string) {
         setBusy(true);
         setFlash(null);
-        const result = await billingSend(url, body);
+        const result = await billingSend(url, body, 'POST', bizId);
         setBusy(false);
         if (!result.ok) {
             setFlash({ variant: 'danger', text: billingErrorMessage(result, t) });
@@ -160,12 +161,14 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
                     <AlertBanner variant="info" compact message={t('billing.plans.pendingPayment', 'Пока оплата по счёту на проверке, другой тариф выбрать нельзя.')} />
                 ) : null}
                 <PlanCards plans={overview.plans} cycle={cycle} currentCode={currentCode} renderAction={actionFor} />
+                <p className="type-caption text-[var(--text-secondary)]">{t('billing.plans.sectionsNote')}</p>
             </section>
 
             <BillingHistory overview={overview} />
 
             {choice ? (
                 <PlanChoiceFlow
+                    bizId={bizId}
                     overview={overview}
                     planCode={choice}
                     cycle={cycle}

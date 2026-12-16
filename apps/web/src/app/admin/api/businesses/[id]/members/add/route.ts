@@ -89,7 +89,7 @@ export const POST = withLocalizedMessages(async function POST(req: Request, cont
         // Найти аккаунт, который подтвердил этот email или телефон, или создать новый (ARCH-03).
         // Неподтверждённые адреса и user_metadata.phone (его пишет сам пользователь) не в счёт:
         // иначе роль ушла бы тому, кто заранее вписал себе чужой контакт.
-        let userId = await findAccountIdByConfirmedContact(admin, { email, phone: phoneDigits });
+        let userId = await findAccountIdByConfirmedContact(admin, { email, phone: phoneE164 });
         let created_user = false;
         let tempPassword: string | null = null;
 

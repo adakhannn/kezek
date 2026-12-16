@@ -34,6 +34,8 @@ import { reportsRu } from './reports.ru';
 import { assistantRu } from './assistant.ru';
 import { clientAssistantRu } from './clientAssistant.ru';
 import { supportRu } from './support.ru';
+import { sectionsRu } from './sections.ru';
+import { bookingHistoryRu } from './bookingHistory.ru';
 
 export const ru = {
     ...authRu,
@@ -68,6 +70,8 @@ export const ru = {
     ...assistantRu,
     ...clientAssistantRu,
     ...supportRu,
+    ...bookingHistoryRu,
+    ...sectionsRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */

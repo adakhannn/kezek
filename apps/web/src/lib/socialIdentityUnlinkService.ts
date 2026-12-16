@@ -1,5 +1,6 @@
 import type { DbClient } from '@/lib/supabaseTypes';
 import { removeNotificationEmailSource } from '@/lib/userNotificationEmailService';
+import { forgetTelegramAssistantChat } from '@/lib/whatsappAssistant/privacy';
 
 export type SocialProvider = 'google' | 'yandex' | 'telegram' | 'whatsapp';
 
@@ -121,6 +122,7 @@ export async function unlinkSocialIdentity(params: {
         if (error) {
             return { ok: false, error: 'internal', message: unlinkFailedMessages[params.provider], status: 500, details: { code: 'profile_unlink_failed' } };
         }
+        if (params.provider === 'telegram' && profile?.telegram_id) await forgetTelegramAssistantChat(params.admin, profile.telegram_id);
 
         const { error: metadataError } = await params.admin.auth.admin.updateUserById(params.userId, {
             user_metadata: cleanMetadata(authData.user.user_metadata, params.provider, releasedPhones),

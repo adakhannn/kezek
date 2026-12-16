@@ -2,12 +2,12 @@ import { OutboxStoreError, type EventOutcome, type OutboxStore, type ReturnRemin
 import { PROVIDER_DEADLINE_MS } from './outboxTransport';
 import type { OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
 import { ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
-import { isQueueEventType, isReminderType, isReturnReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
+import { isCancelRequestType, isQueueEventType, isReminderType, isReturnReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
 
 import { logError } from '@/lib/log';
 
-/** What a planner needs beyond the booking: the term a return reminder was checked against. */
-export type PlanContext = { returnReminder?: ReturnReminderSend };
+/** What a planner needs beyond the booking: the term a return reminder was checked against, the event of a cancel request. */
+export type PlanContext = { returnReminder?: ReturnReminderSend; eventId?: string };
 
 export type WorkerDeps = {
     store: OutboxStore;
@@ -77,11 +77,15 @@ function createEventProcessor({ store, plan, send, now = Date.now, returnReminde
                     const reason = await store.reviewSkipReason(event);
                     if (reason) return await finish('obsolete', reason);
                 }
+                // «Не смогу принять» (docs/BOOKING_CANCELLATION.md): its planner reads the request of this very event.
+                const request = isCancelRequestType(event.event_type);
                 const planned = returnReminder
                     ? await plan(booking, event.event_type, { returnReminder })
-                    : await plan(booking, event.event_type);
+                    : request
+                        ? await plan(booking, event.event_type, { eventId: event.id })
+                        : await plan(booking, event.event_type);
                 // No channel reaches the client: nothing was asked, so the event must not count as sent.
-                if ((review || queue || returning) && planned.length === 0) return await finish('obsolete', 'no_channel');
+                if ((review || queue || returning || request) && planned.length === 0) return await finish('obsolete', 'no_channel');
                 await store.prepare(event, planned);
             }
             const deliveries = await store.deliveries(event);
@@ -190,15 +194,15 @@ export async function runBookingNotificationWorker(deps: WorkerDeps) {
 }
 
 /**
- * Sends one walk-in queue event right after the command that queued it committed («Мастер готов»
- * should not wait for the 2-minute cron): the same claim lease, idempotent delivery and outcomes as the
- * cron worker. An event the cron already took, or one that is not a queue event, is left to the cron.
+ * Sends one walk-in queue event, or a master's «Не смогу принять» and its answer, right after the command that queued
+ * it committed (neither should wait for the 2-minute cron): the same claim lease, idempotent delivery and outcomes as the
+ * cron worker. An event the cron already took, or one of another kind, is left to the cron.
  */
 export async function sendQueueEventNow(deps: WorkerDeps, eventId: string): Promise<ProcessResult | 'not_claimed'> {
     const { store, now = Date.now } = deps;
     const event = await store.claimById(eventId);
     if (!event) return 'not_claimed';
-    if (event.id !== eventId || !isQueueEventType(event.event_type)) throw new OutboxStoreError('OUTBOX_INVALID_CLAIM');
+    if (event.id !== eventId || !(isQueueEventType(event.event_type) || isCancelRequestType(event.event_type))) throw new OutboxStoreError('OUTBOX_INVALID_CLAIM');
     // A failure is logged by the processor and left as a retry for the cron run.
     return createEventProcessor(deps, now() + 25_000, () => undefined)(event);
 }
@@ -221,6 +225,10 @@ function matchesEvent(booking: BookingRow, event: OutboxEvent) {
     // booking_notification_enqueue_trigger, 20261213090100) and walk_in_queue_skip_reason() judges the
     // ticket, so neither the claimed revision nor the booking state decides here.
     if (isQueueEventType(event.event_type)) return true;
+    // «Не смогу принять» (docs/BOOKING_CANCELLATION.md): an event follows its booking too (booking_cancel_requests_follow,
+    // 20261231200000), so a booking confirmed between the claim and this read must not lose the managers' message. The planner
+    // asks the database whether the request still stands, and prepare / begin compare the revision with the moved row.
+    if (isCancelRequestType(event.event_type)) return ['hold', 'confirmed'].includes(booking.status);
     if (booking.notification_revision !== event.booking_revision) return false;
     if (event.event_type === 'hold') return ['hold', 'pending_hold'].includes(booking.status);
     if (event.event_type === 'cancel') return booking.status === 'cancelled';

@@ -348,6 +348,43 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_actor_name(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_actor_name(p_actor uuid, p_biz uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(
+        (select nullif(btrim(s.full_name), '') from public.staff s where s.biz_id = p_biz and s.user_id = p_actor
+          order by s.is_active desc, s.id limit 1),
+        (select nullif(btrim(p.full_name), '') from public.profiles p where p.id = p_actor));
+$function$
+;
+
+-- signature: private.booking_actor_role(uuid,uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_actor_role(p_actor uuid, p_biz uuid, p_branch uuid, p_client uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case
+        when p_actor is null then 'system'
+        when p_actor = p_client then 'client'
+        when exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor) then 'owner'
+        else coalesce(
+            (select r.key from public.user_roles u join public.roles r on r.id = u.role_id
+              where u.user_id = p_actor and u.biz_id = p_biz and r.key in ('owner', 'admin', 'manager')
+              order by case r.key when 'owner' then 1 when 'admin' then 2 else 3 end limit 1),
+            case when exists (select 1 from public.branch_admins a where a.branch_id = p_branch and a.user_id = p_actor) then 'branch_admin'
+                 when exists (select 1 from public.staff s where s.biz_id = p_biz and s.user_id = p_actor) then 'master'
+                 when public.finance_is_platform_admin(p_actor) then 'platform' end,
+            'system')
+        end;
+$function$
+;
+
 -- signature: private.booking_benefit_discount(uuid)
 CREATE OR REPLACE FUNCTION private.booking_benefit_discount(p_booking_id uuid)
  RETURNS numeric
@@ -366,6 +403,54 @@ AS $function$
                 - coalesce((b.promotion_applied ->> 'final_amount')::numeric, 0), 0)
         else 0 end
     from public.bookings b where b.id = p_booking_id;
+$function$
+;
+
+-- signature: private.booking_cancel_open(public.bookings)
+CREATE OR REPLACE FUNCTION private.booking_cancel_open(p_booking public.bookings)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_booking.status::text in ('hold', 'confirmed') and p_booking.start_at > now() and p_booking.source is distinct from 'walk_in';
+$function$
+;
+
+-- signature: private.booking_cancel_requests_follow()
+CREATE OR REPLACE FUNCTION private.booking_cancel_requests_follow()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if new.status::text not in ('hold', 'confirmed') or new.start_at is distinct from old.start_at or new.staff_id is distinct from old.staff_id then
+        update public.booking_cancel_requests set status = 'closed', decided_at = now() where booking_id = new.id and status = 'open';
+    else
+        update public.booking_notification_outbox o set booking_revision = new.notification_revision
+         where o.booking_id = new.id and o.booking_revision = old.notification_revision
+           and o.event_type in ('cancel_request', 'cancel_request_declined') and o.status in ('pending', 'processing');
+    end if;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.booking_cancel_requests_forget()
+CREATE OR REPLACE FUNCTION private.booking_cancel_requests_forget()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.booking_events set reason_text = null
+     where booking_id = new.booking_id and kind = 'cancel_requested' and reason_text is not null
+       and (actor_id is null or actor_id = old.requested_by);
+    new.reason_text := null;
+    return new;
+end;
 $function$
 ;
 
@@ -395,6 +480,132 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_chat_global(text)
+CREATE OR REPLACE FUNCTION private.booking_chat_global(p_channel text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce((select case p_channel when 'whatsapp' then s.whatsapp_assistant_enabled
+                                           when 'telegram' then s.telegram_assistant_enabled end
+                       from public.billing_settings s where s.id), false);
+$function$
+;
+
+-- signature: private.booking_chat_state(uuid,text)
+CREATE OR REPLACE FUNCTION private.booking_chat_state(p_biz uuid, p_channel text)
+ RETURNS TABLE(global boolean, enabled boolean, approved boolean, code text, in_plan boolean, available boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_quota record;
+begin
+    global := private.booking_chat_global(p_channel);
+    select coalesce(case p_channel when 'whatsapp' then b.whatsapp_assistant_enabled
+                                   when 'telegram' then b.telegram_assistant_enabled end, false),
+           coalesce(b.is_approved, false), b.whatsapp_code
+      into enabled, approved, code
+      from public.businesses b where b.id = p_biz;
+    enabled := coalesce(enabled, false);
+    approved := coalesce(approved, false);
+    select * into v_quota from private.client_assistant_quota_state(p_biz);
+    in_plan := coalesce(v_quota.quota, 0) > 0 and coalesce(v_quota.cost_cap, 0) > 0;
+    available := global and enabled and approved and in_plan
+        and v_quota.used < v_quota.quota and v_quota.spent < v_quota.cost_cap;
+    return next;
+end;
+$function$
+;
+
+-- signature: private.booking_events_forget()
+CREATE OR REPLACE FUNCTION private.booking_events_forget()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.booking_events set reason_text = null where booking_id = new.id and reason_text is not null;
+    update public.booking_cancel_requests set reason_text = null where booking_id = new.id and reason_text is not null;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.booking_events_record()
+CREATE OR REPLACE FUNCTION private.booking_events_record()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_stack text;
+    v_kind text;
+    v_via text;
+    v_actor uuid;
+    v_role text := 'system';
+    v_reason jsonb;
+begin
+    get diagnostics v_stack = pg_context;
+    if new.status is distinct from old.status then
+        v_kind := case new.status::text
+            when 'cancelled' then 'cancelled' when 'no_show' then 'no_show' when 'paid' then 'attended'
+            when 'confirmed' then case when old.status::text in ('cancelled', 'no_show', 'paid') then 'restored' else 'confirmed' end end;
+        -- A client's new booking is a hold confirmed in the same command: it was made, nothing happened to it yet.
+        if v_kind = 'confirmed' and v_stack ~ '\mcreate_confirmed_booking\(' then return new; end if;
+    elsif new.start_at is distinct from old.start_at and new.source is distinct from 'walk_in' then
+        v_kind := 'moved';
+    elsif new.staff_id is distinct from old.staff_id then
+        v_kind := 'staff_changed';
+    end if;
+    if v_kind is null then return new; end if;
+
+    if v_stack ~ '\m(release_expired_overlapping_holds|purge_expired_holds)\(' then
+        v_via := 'job';
+    elsif v_stack ~ '\m(walk_in_expire_due|walk_in_close_staff_day)\(' then
+        v_via := 'queue';
+    elsif v_stack ~ '\mprocess_whatsapp_inbox\(' then
+        -- The person who writes from the booking's own number; a guest has no account.
+        v_via := 'whatsapp';
+        v_actor := new.client_id;
+        v_role := 'client';
+    elsif v_stack ~ '\mreschedule_booking_request\(' then
+        v_via := 'client';
+        v_actor := new.client_id;
+        v_role := 'client';
+    else
+        v_actor := coalesce(nullif(current_setting('kezek.booking_actor', true), '')::uuid, auth.uid());
+        if v_stack ~ '\mwalk_in_command\(' then v_via := 'queue';
+        elsif v_stack ~ '\m(save|close)_staff_shift_command' then v_via := 'shift'; end if;
+        -- A client acts as one only for themselves: a manager working in the cabinet or the queue keeps their role.
+        v_role := private.booking_actor_role(v_actor, new.biz_id, new.branch_id,
+            case when v_stack ~ '\m(cancel_booking_by_business|mark_booking_attendance_command|(save|close)_staff_shift_command)' then null else new.client_id end);
+        v_via := coalesce(v_via, case v_role when 'client' then 'client' when 'system' then 'job' else 'cabinet' end);
+    end if;
+
+    if v_kind = 'cancelled' then
+        v_reason := nullif(current_setting('kezek.booking_reason', true), '')::jsonb;
+        if v_reason ->> 'booking_id' is distinct from new.id::text then v_reason := null; end if;
+    end if;
+
+    insert into public.booking_events (biz_id, booking_id, kind, actor_id, actor_role, via, reason_code, reason_text,
+        old_status, new_status, old_start_at, new_start_at, old_staff_id, new_staff_id, notification_revision)
+    values (new.biz_id, new.id, v_kind, (select u.id from auth.users u where u.id = v_actor), v_role, v_via,
+        v_reason ->> 'code', v_reason ->> 'text', old.status::text, new.status::text,
+        case when new.start_at is distinct from old.start_at then old.start_at end,
+        case when new.start_at is distinct from old.start_at then new.start_at end,
+        case when new.staff_id is distinct from old.staff_id then old.staff_id end,
+        case when new.staff_id is distinct from old.staff_id then new.staff_id end,
+        new.notification_revision);
+    return new;
+end;
+$function$
+;
+
 -- signature: private.booking_line_benefit(uuid)
 CREATE OR REPLACE FUNCTION private.booking_line_benefit(p_booking_id uuid)
  RETURNS jsonb
@@ -417,6 +628,94 @@ AS $function$
                    coalesce((b.subscription_applied ->> 'final_amount')::numeric, 0))
         else 0 end as package_amount) x
     where b.id = p_booking_id;
+$function$
+;
+
+-- signature: private.booking_master_may_cancel(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_master_may_cancel(p_actor uuid, p_biz uuid, p_staff uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.booking_own_master(p_actor, p_biz, p_staff)
+       and exists (select 1 from public.businesses b where b.id = p_biz and b.booking_cancel_by = 'masters');
+$function$
+;
+
+-- signature: private.booking_own_master(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_own_master(p_actor uuid, p_biz uuid, p_staff uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_actor is not null and exists (select 1 from public.staff s
+        where s.id = p_staff and s.biz_id = p_biz and s.user_id = p_actor and s.is_active);
+$function$
+;
+
+-- signature: private.booking_reason_setting(uuid,text,text)
+CREATE OR REPLACE FUNCTION private.booking_reason_setting(p_booking uuid, p_code text, p_text text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+    v_text text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+    if p_code is null then return ''; end if;
+    if p_code not in ('master_unavailable', 'client_asked', 'business_closed', 'mistake', 'other')
+        or (p_code = 'other' and length(v_text) not between 5 and 200) then
+        raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID';
+    end if;
+    return jsonb_build_object('booking_id', p_booking, 'code', p_code, 'text', case when p_code = 'other' then v_text end)::text;
+end;
+$function$
+;
+
+-- signature: private.booking_request_event(public.bookings,text,uuid,text,text)
+CREATE OR REPLACE FUNCTION private.booking_request_event(p_booking public.bookings, p_kind text, p_actor uuid, p_code text, p_text text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.booking_events (biz_id, booking_id, kind, actor_id, actor_role, via, reason_code, reason_text, old_status, new_status, notification_revision)
+    values (p_booking.biz_id, p_booking.id, p_kind, p_actor, private.booking_actor_role(p_actor, p_booking.biz_id, p_booking.branch_id, null), 'cabinet',
+            p_code, p_text, p_booking.status::text, p_booking.status::text, p_booking.notification_revision);
+$function$
+;
+
+-- signature: private.booking_request_notify(public.bookings,text)
+CREATE OR REPLACE FUNCTION private.booking_request_notify(p_booking public.bookings, p_type text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+begin
+    delete from public.booking_notification_outbox o
+     where o.booking_id = p_booking.id and o.event_type = p_type and o.booking_revision = p_booking.notification_revision;
+    insert into public.booking_notification_outbox (booking_id, booking_revision, event_type)
+    values (p_booking.id, p_booking.notification_revision, p_type) returning id into v_id;
+    return v_id;
+end;
+$function$
+;
+
+-- signature: private.booking_team_access(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_team_access(p_actor uuid, p_biz uuid, p_branch uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_actor is not null and (public.finance_can_manage_business(p_actor, p_biz)
+        or exists (select 1 from public.branch_admins a where a.branch_id = p_branch and a.user_id = p_actor));
 $function$
 ;
 
@@ -583,6 +882,32 @@ begin
     return query select true, v_plan.code, v_status, v_plan.max_active_staff, v_plan.max_branches,
         v_plan.whatsapp_monthly_quota, v_plan.features;
 end;
+$function$
+;
+
+-- signature: private.business_section_can_edit(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.business_section_can_edit(p_biz uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_biz is not null and p_actor is not null and exists (select 1 from public.businesses b where b.id = p_biz) and (
+           exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = p_actor and ur.biz_id = p_biz and r.key = 'owner')
+        or coalesce(public.finance_is_platform_admin(p_actor), false))
+$function$
+;
+
+-- signature: private.business_section_on(uuid,text)
+CREATE OR REPLACE FUNCTION private.business_section_on(p_biz uuid, p_section text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce((select s.is_on from public.business_sections s where s.biz_id = p_biz and s.section = p_section), true)
 $function$
 ;
 
@@ -1756,6 +2081,40 @@ begin
     select e.launched, e.features into v_launched, v_features from private.business_effective_plan(new.biz_id) e;
     if v_launched and not (v_feature = any(coalesce(v_features, '{}'::text[]))) then
         raise exception using errcode = '42501', message = format('PLAN_FEATURE_REQUIRED:%s', v_feature);
+    end if;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.enforce_section_on()
+CREATE OR REPLACE FUNCTION private.enforce_section_on()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_section text := tg_argv[0]; v_biz uuid;
+begin
+    if tg_table_name = 'client_visit_packages' then
+        select p.biz_id into v_biz from public.visit_package_plans p where p.id = new.plan_id;
+    else
+        v_biz := new.biz_id;
+        if tg_op = 'UPDATE' then
+            -- Only starting it again is new; an active row stays active, texts and switching off are always allowed.
+            if new.is_active is not true or old.is_active is true then return new; end if;
+        end if;
+    end if;
+    -- A missing plan is refused by the foreign key.
+    if v_biz is null then return new; end if;
+    perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':' || v_section, 0));
+    if not private.business_section_on(v_biz, v_section) then
+        raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = v_section;
+    end if;
+    -- Started again by the owner: from here its ordinary switch decides, the stop with the section promises nothing more.
+    -- Only a restart gets here on UPDATE (the switch of the section sets is_active = false and returned above).
+    if tg_table_name = 'branch_promotions' and tg_op = 'UPDATE' then
+        delete from public.promotion_section_stops where promotion_id = new.id;
     end if;
     return new;
 end;
@@ -3018,7 +3377,8 @@ AS $function$
          where w.word <> ''
     )
     select coalesce(
-        (select array_agg(word order by n) from words where word not in ('салон', 'салону', 'салонго', 'salon')),
+        (select array_agg(word order by n) from words where word not in ('салон', 'салону', 'салонго', 'salon',
+            'заведение', 'заведения', 'тейлоо', 'жайы', 'жер', 'жай', 'business', 'place')),
         (select array_agg(word order by n) from words),
         '{}'::text[]);
 $function$
@@ -4426,7 +4786,7 @@ CREATE OR REPLACE FUNCTION private.whatsapp_assistant_global()
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select coalesce((select s.whatsapp_assistant_enabled from public.billing_settings s where s.id), false);
+    select private.booking_chat_global('whatsapp');
 $function$
 ;
 
@@ -4452,21 +4812,8 @@ CREATE OR REPLACE FUNCTION private.whatsapp_assistant_state(p_biz uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare
-    v_quota record;
 begin
-    select coalesce(s.whatsapp_assistant_enabled, false) into global from public.billing_settings s where s.id;
-    global := coalesce(global, false);
-    select coalesce(b.whatsapp_assistant_enabled, false), coalesce(b.is_approved, false), b.whatsapp_code
-      into enabled, approved, code
-      from public.businesses b where b.id = p_biz;
-    enabled := coalesce(enabled, false);
-    approved := coalesce(approved, false);
-    select * into v_quota from private.client_assistant_quota_state(p_biz);
-    in_plan := coalesce(v_quota.quota, 0) > 0 and coalesce(v_quota.cost_cap, 0) > 0;
-    available := global and enabled and approved and in_plan
-        and v_quota.used < v_quota.quota and v_quota.spent < v_quota.cost_cap;
-    return next;
+    return query select * from private.booking_chat_state(p_biz, 'whatsapp');
 end;
 $function$
 ;
@@ -5557,6 +5904,16 @@ begin
     where start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval
       and (client_name is not null or client_phone is not null or client_email is not null);
     get diagnostics v_updated_count = row_count;
+    -- Typed cancellation reasons of the same age, bookings of accounts without a typed name included (20261231160000).
+    update public.booking_events e set reason_text = null
+      from public.bookings b
+     where b.id = e.booking_id and e.reason_text is not null
+       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
+    -- What a master typed in «Не смогу принять» (20261231200000).
+    update public.booking_cancel_requests r set reason_text = null
+      from public.bookings b
+     where b.id = r.booking_id and r.reason_text is not null
+       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
     -- Client card notes (20261228100000): a guest card whose phone is on no guest booking of its business any more.
     perform private.client_card_forget_lapsed_guests();
     return v_updated_count;
@@ -6629,6 +6986,118 @@ begin
         'renewal_invoices', v_invoices,
         'renewal_failures', v_failures,
         'notifications', private.billing_claim_notifications());
+end;
+$function$
+;
+
+-- signature: public.booking_cancel_request_notice(uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancel_request_notice(p_event_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('staff_name', private.booking_actor_name(r.requested_by, r.biz_id), 'reason_code', r.reason_code, 'reason_text', r.reason_text,
+        'recipients', case when o.event_type = 'cancel_request_declined' then case when r.requested_by is null then '[]'::jsonb else jsonb_build_array(r.requested_by) end
+            else coalesce((select jsonb_agg(distinct p.id) from (
+                select z.owner_id as id from public.businesses z where z.id = r.biz_id
+                union all select u.user_id from public.user_roles u join public.roles k on k.id = u.role_id
+                    where u.biz_id = r.biz_id and k.key in ('owner', 'admin', 'manager')
+                union all select a.user_id from public.branch_admins a where a.branch_id = b.branch_id) p
+                where p.id is not null and p.id is distinct from r.requested_by), '[]'::jsonb) end)
+      from public.booking_notification_outbox o
+      join public.bookings b on b.id = o.booking_id
+      join lateral (select q.* from public.booking_cancel_requests q where q.booking_id = o.booking_id order by q.created_at desc limit 1) r on true
+     where o.id = p_event_id and private.booking_cancel_open(b)
+       and r.status = case o.event_type when 'cancel_request' then 'open' when 'cancel_request_declined' then 'declined' end;
+$function$
+;
+
+-- signature: public.booking_cancel_requests_open(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancel_requests_open(p_biz_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(jsonb_agg(to_jsonb(x) order by x.start_at, x.id), '[]'::jsonb) from (
+        select r.id, r.booking_id, r.created_at as at, b.start_at, b.end_at, b.client_name, s.full_name as staff_name, br.name as branch_name,
+               v.name_ru as service_name_ru, v.name_ky as service_name_ky, v.name_en as service_name_en, r.reason_code, r.reason_text,
+               private.booking_team_access(p_actor_id, b.biz_id, b.branch_id) as can_decide,
+               r.requested_by is not distinct from p_actor_id as mine
+          from public.booking_cancel_requests r
+          join public.bookings b on b.id = r.booking_id
+          left join public.staff s on s.id = b.staff_id
+          left join public.branches br on br.id = b.branch_id
+          left join public.services v on v.id = b.service_id
+         where r.biz_id = p_biz_id and r.status = 'open' and p_actor_id is not null and private.booking_cancel_open(b)
+           and (r.requested_by = p_actor_id or private.booking_team_access(p_actor_id, b.biz_id, b.branch_id))
+         order by b.start_at, r.id limit 200) x;
+$function$
+;
+
+-- signature: public.booking_cancellation(uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancellation(p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('actor_role', e.actor_role, 'actor_id', e.actor_id,
+               'actor_name', private.booking_actor_name(e.actor_id, e.biz_id), 'via', e.via,
+               'reason_code', e.reason_code, 'reason_text', e.reason_text, 'at', e.created_at, 'biz_slug', z.slug)
+      from public.bookings b
+      join public.booking_events e on e.booking_id = b.id and e.kind = 'cancelled'
+      join public.businesses z on z.id = b.biz_id
+     where b.id = p_booking_id and b.status = 'cancelled'
+     order by e.created_at desc limit 1;
+$function$
+;
+
+-- signature: public.booking_history(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.booking_history(p_booking_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+    v_team boolean;
+    v_master boolean;
+    v_open boolean;
+    v_may_cancel boolean;
+    v_mine boolean;
+begin
+    select * into v_booking from public.bookings where id = p_booking_id;
+    if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    v_team := private.booking_team_access(p_actor_id, v_booking.biz_id, v_booking.branch_id);
+    v_master := private.booking_own_master(p_actor_id, v_booking.biz_id, v_booking.staff_id);
+    if not v_team and not v_master then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    v_open := private.booking_cancel_open(v_booking);
+    if v_open then
+        select r.* into v_request from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status = 'open';
+    end if;
+    v_mine := v_request.id is not null and v_request.requested_by is not distinct from p_actor_id;
+    v_may_cancel := v_open and (v_team or private.booking_master_may_cancel(p_actor_id, v_booking.biz_id, v_booking.staff_id));
+    return jsonb_build_object('created_at', v_booking.created_at, 'created_via', v_booking.created_via,
+        'request', case when v_request.id is not null then jsonb_build_object('id', v_request.id, 'at', v_request.created_at,
+            'staff_name', private.booking_actor_name(v_request.requested_by, v_booking.biz_id), 'mine', v_mine,
+            'reason_code', v_request.reason_code, 'reason_text', v_request.reason_text) end,
+        'actions', jsonb_build_object('can_cancel', v_may_cancel, 'can_decide', v_team and v_request.id is not null, 'can_withdraw', v_mine,
+            'can_request', v_open and v_master and not v_may_cancel and v_request.id is null
+                and (select count(*) from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status in ('declined', 'withdrawn')) < 3),
+        'events', coalesce((
+            select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'at', e.created_at,
+                       'actor_role', e.actor_role, 'actor_name', case when e.actor_role <> 'client' then private.booking_actor_name(e.actor_id, e.biz_id) end,
+                       'via', e.via, 'reason_code', e.reason_code, 'reason_text', e.reason_text,
+                       'old_start_at', e.old_start_at, 'new_start_at', e.new_start_at,
+                       'old_staff_name', (select s.full_name from public.staff s where s.id = e.old_staff_id),
+                       'new_staff_name', (select s.full_name from public.staff s where s.id = e.new_staff_id)) order by e.created_at, e.id)
+              from (select * from public.booking_events x where x.booking_id = p_booking_id order by x.created_at desc, x.id limit 100) e), '[]'::jsonb));
 end;
 $function$
 ;
@@ -8507,6 +8976,67 @@ end;
 $function$
 ;
 
+-- signature: public.business_section_obligations(uuid)
+CREATE OR REPLACE FUNCTION public.business_section_obligations(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with today as (
+        select (now() at time zone coalesce((select nullif(btrim(b.tz), '') from public.businesses b where b.id = p_biz), 'Asia/Bishkek'))::date as day
+    ), packages as (
+        select c.id, c.client_id, c.remaining_visits
+          from public.client_visit_packages c join public.visit_package_plans p on p.id = c.plan_id, today
+         where p.biz_id = p_biz and c.cancelled_at is null and c.remaining_visits > 0 and c.valid_until >= today.day
+    ), promotions as (
+        select p.id, p.branch_id, (p.valid_to is null or p.valid_to >= today.day) as current
+          from public.branch_promotions p, today
+         where p.biz_id = p_biz and p.is_active
+    )
+    select jsonb_build_object(
+        'packages', (select count(*) from packages),
+        'package_clients', (select count(distinct coalesce(client_id, id)) from packages),
+        'package_visits', (select coalesce(sum(remaining_visits), 0) from packages),
+        'promotions', (select count(*) from promotions),
+        'promotion_bookings', (select count(*) from public.bookings b
+            where b.biz_id = p_biz and b.status in ('hold', 'confirmed') and b.start_at > now() and b.client_id is not null
+              and b.branch_id in (select branch_id from promotions where current)))
+$function$
+;
+
+-- signature: public.business_sections_for_member(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.business_sections_for_member(p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_biz uuid := p_biz; v_edit boolean;
+begin
+    if p_staff is not null then
+        select st.biz_id into v_biz from public.staff st
+         where st.id = p_staff and st.user_id = p_actor and st.is_active and (p_biz is null or st.biz_id = p_biz);
+    end if;
+    if p_actor is null or v_biz is null then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    v_edit := private.business_section_can_edit(v_biz, p_actor);
+    if not v_edit
+       and not exists (select 1 from public.staff st where st.biz_id = v_biz and st.user_id = p_actor and st.is_active)
+       and not exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                        where ur.user_id = p_actor and ur.biz_id = v_biz and r.key in ('owner', 'admin', 'manager'))
+       and not exists (select 1 from public.branch_admins ba join public.branches b on b.id = ba.branch_id
+                        where ba.user_id = p_actor and b.biz_id = v_biz) then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    return jsonb_build_object('biz_id', v_biz, 'can_edit', v_edit, 'rows', coalesce((
+        select jsonb_agg(jsonb_build_object('section', s.section, 'is_on', s.is_on) order by s.section)
+          from public.business_sections s where s.biz_id = v_biz), '[]'::jsonb));
+end;
+$function$
+;
+
 -- signature: public.business_whatsapp_allowance(uuid)
 CREATE OR REPLACE FUNCTION public.business_whatsapp_allowance(p_biz uuid)
  RETURNS integer
@@ -9033,10 +9563,14 @@ begin
     select * into v_booking from public.bookings where id = p_booking_id;
     v_tz := coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = v_promotion.biz_id), 'Asia/Bishkek');
     v_day := coalesce((v_booking.start_at at time zone v_tz)::date, (now() at time zone v_tz)::date);
-    -- Active, or switched off after the visit started (R6).
+    -- Active, or switched off after the visit started (R6), or stopped together with the «Акции» section after this visit
+    -- was booked (20261231210000): the client booked while the promotion was offered and keeps it.
     if not (v_promotion.is_active
             or (v_booking.id is not null and v_promotion.deactivated_at is not null
-                and v_promotion.deactivated_at > v_booking.start_at)) then
+                and v_promotion.deactivated_at > v_booking.start_at)
+            or (v_booking.id is not null and exists (
+                select 1 from public.promotion_section_stops s
+                 where s.promotion_id = v_promotion.id and coalesce(v_booking.created_at, '-infinity'::timestamptz) <= s.stopped_at))) then
         return false;
     end if;
     if (v_promotion.valid_from is not null and v_promotion.valid_from > v_day)
@@ -9088,6 +9622,48 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_booking_by_business(uuid,uuid,uuid,text,text)
+CREATE OR REPLACE FUNCTION public.cancel_booking_by_business(p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_reason text;
+    v_team boolean;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    select * into v_booking from public.bookings where id = p_booking_id and biz_id = p_biz_id;
+    if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    v_team := private.booking_team_access(p_actor_id, p_biz_id, v_booking.branch_id);
+    -- 20261231200000: the booking's own master, when the owner lets masters cancel.
+    if not v_team and not private.booking_master_may_cancel(p_actor_id, p_biz_id, v_booking.staff_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if not v_team and p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
+    v_reason := private.booking_reason_setting(p_booking_id, p_reason_code, p_reason_text);
+
+    -- Locks staff, then the booking: the answer about a repeat is read under them.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    if not v_team and not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_NOT_POSSIBLE';
+    end if;
+    perform set_config('kezek.booking_actor', p_actor_id::text, true);
+    perform set_config('kezek.booking_reason', v_reason, true);
+    perform public.cancel_booking(p_booking_id);
+    perform set_config('kezek.booking_reason', '', true);
+    perform set_config('kezek.booking_actor', '', true);
+    return jsonb_build_object('ok', true, 'already_cancelled', false);
+end;
+$function$
+;
+
 -- signature: public.cancel_booking(uuid)
 CREATE OR REPLACE FUNCTION public.cancel_booking(p_booking_id uuid)
  RETURNS void
@@ -9102,6 +9678,10 @@ declare
 begin
   v_booking := public._assert_booking_transition_access(p_booking_id);
   if v_booking.status='cancelled' then return; end if;
+  -- B-009: the business cancels with a reason, through cancel_booking_by_business.
+  if v_actor is not null and v_booking.client_id is distinct from v_actor then
+    raise exception using errcode='PT409',message='BOOKING_CHANGED';
+  end if;
   if v_booking.status='paid' or v_booking.promotion_applied is not null
     or v_booking.subscription_applied is not null
     or exists(select 1 from public.staff_shift_items i where i.booking_id=p_booking_id) then
@@ -9514,7 +10094,8 @@ begin
            lease_until = now() + make_interval(secs => p_lease_seconds)
      where o.id = (select c.id from public.booking_notification_outbox c
                     where c.id = p_event_id
-                      and c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed')
+                      and c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed',
+                                           'cancel_request', 'cancel_request_declined')
                       and c.created_at >= now() - interval '30 days' and c.attempts < 8 and c.available_at <= now()
                       and (c.status = 'pending' or (c.status = 'processing' and c.lease_until <= now()))
                     for update skip locked)
@@ -10059,7 +10640,8 @@ begin
     select * into v_state from private.client_assistant_quota_state(p_biz);
     return (select jsonb_build_object(
                 'web', count(*) filter (where u.channel = 'web'),
-                'whatsapp', count(*) filter (where u.channel = 'whatsapp'))
+                'whatsapp', count(*) filter (where u.channel = 'whatsapp'),
+                'telegram', count(*) filter (where u.channel = 'telegram'))
               from public.client_assistant_usage u
              where u.biz_id = p_biz and u.created_at >= v_state.month_start and u.status in ('reserved', 'answered'));
 end;
@@ -10398,6 +10980,8 @@ begin
             or b.staff_id<>v_shift.staff_id or (b.start_at at time zone public.finance_business_timezone(v_shift.biz_id))::date<>v_shift.shift_date)) then
         raise exception using errcode='42501',message='SHIFT_BOOKING_SCOPE';
     end if;
+    -- The booking history names who closed the shift (20261231200000); the forgotten-shift cron has no actor: «system».
+    perform set_config('kezek.booking_actor',coalesce(p_actor_id::text,''),true);
     for v_booking in select b.* from public.bookings b where (b.biz_id=v_shift.biz_id and b.staff_id=v_shift.staff_id
         and (b.start_at at time zone public.finance_business_timezone(v_shift.biz_id))::date=v_shift.shift_date)
         or exists(select 1 from public.staff_shift_items i where i.shift_id=p_shift_id and i.booking_id=b.id)
@@ -10423,6 +11007,7 @@ begin
             perform public.update_booking_status_no_check(v_booking.id,'no_show');
         end if;
     end loop;
+    perform set_config('kezek.booking_actor','',true);
     -- The settlement must give the price the rows show: a benefit the save did not see, or a previewed
     -- benefit that no longer applies (benefit_price, 20261215090000), stops the close.
     if exists(select 1 from public.staff_shift_items i join public.bookings b on b.id=i.booking_id where i.shift_id=p_shift_id
@@ -11849,6 +12434,52 @@ end;
 $function$
 ;
 
+-- signature: public.decide_booking_cancel_request(uuid,uuid,uuid,text,text,text)
+CREATE OR REPLACE FUNCTION public.decide_booking_cancel_request(p_booking_id uuid, p_request_id uuid, p_actor_id uuid, p_decision text, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_decision is null or p_decision not in ('accept', 'decline') then
+        raise exception using errcode = '22023', message = 'CANCEL_REQUEST_DECISION_INVALID';
+    end if;
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if not private.booking_team_access(p_actor_id, v_booking.biz_id, v_booking.branch_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_decision = 'accept' and p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
+    select r.* into v_request from public.booking_cancel_requests r where r.id = p_request_id and r.booking_id = p_booking_id;
+    if not found then raise exception using errcode = 'P0002', message = 'CANCEL_REQUEST_NOT_FOUND'; end if;
+    if v_request.status = (case p_decision when 'accept' then 'accepted' else 'declined' end) then
+        return jsonb_build_object('ok', true, 'already', true, 'event_id', null);
+    end if;
+    if v_request.status <> 'open' or not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_CLOSED';
+    end if;
+    update public.booking_cancel_requests set status = case p_decision when 'accept' then 'accepted' else 'declined' end,
+        decided_by = p_actor_id, decided_at = now() where id = v_request.id;
+    if p_decision = 'accept' then
+        -- Its refusals (a paid visit, a package) take the decision back with them: the request stays open.
+        perform public.cancel_booking_by_business(p_booking_id, v_booking.biz_id, p_actor_id, p_reason_code, p_reason_text);
+        return jsonb_build_object('ok', true, 'already', false, 'event_id', null);
+    end if;
+    update public.booking_notification_outbox set status = 'obsolete', lease_token = null, lease_until = null, completed_at = now(), last_error_code = 'request_closed'
+     where booking_id = p_booking_id and event_type = 'cancel_request' and status in ('pending', 'processing');
+    perform private.booking_request_event(v_booking, 'cancel_declined', p_actor_id, null, null);
+    return jsonb_build_object('ok', true, 'already', false, 'event_id', private.booking_request_notify(v_booking, 'cancel_request_declined'));
+end;
+$function$
+;
+
 -- signature: public.decline_staff_invitation(uuid,uuid)
 CREATE OR REPLACE FUNCTION public.decline_staff_invitation(p_invitation_id uuid, p_user_id uuid)
  RETURNS void
@@ -12555,7 +13186,8 @@ begin
                 join public.branches br on br.id = sr.branch_id and br.is_active
                 join public.businesses bz on bz.id = sr.biz_id
                 left join public.supply_settings s on s.biz_id = sr.biz_id
-               where sr.status <> 'done' and sr.planned_date is not null and coalesce(s.notify_reminders, true)) x
+               where sr.status <> 'done' and sr.planned_date is not null and coalesce(s.notify_reminders, true)
+                 and private.business_section_on(sr.biz_id, 'supplies')) x
         where (x.planned_date = x.local_now::date + 1 and x.local_now::time >= time '18:00'
                and (not exists (select 1 from public.supply_notification_outbox o where o.dedupe_key = 'rm:' || x.id || ':' || x.planned_date)
                     or (x.staff_can_add and not exists (select 1 from public.supply_notification_outbox o
@@ -14535,6 +15167,19 @@ AS $function$
 $function$
 ;
 
+-- signature: public.init_business_sections(uuid)
+CREATE OR REPLACE FUNCTION public.init_business_sections(p_biz uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.business_sections (biz_id, section, is_on)
+    values (p_biz, 'supplies', false), (p_biz, 'visit_packages', false)
+    on conflict (biz_id, section) do nothing
+$function$
+;
+
 -- signature: public.initialize_all_ratings(integer)
 CREATE OR REPLACE FUNCTION public.initialize_all_ratings(p_days_back integer DEFAULT 30)
  RETURNS void
@@ -15383,6 +16028,8 @@ begin
         if v_booking.start_at is null or v_booking.start_at>=statement_timestamp() then
             raise exception using errcode='22023',message='BOOKING_NOT_IN_PAST';
         end if;
+        -- The booking history names who marked the visit (20261231160000).
+        perform set_config('kezek.booking_actor',p_actor_id::text,true);
         if v_target='paid' then
             perform public.update_booking_status_with_promotion(p_booking_id,v_target);
         else
@@ -17790,6 +18437,46 @@ end;
 $function$
 ;
 
+-- signature: public.request_booking_cancel(uuid,uuid,text,text)
+CREATE OR REPLACE FUNCTION public.request_booking_cancel(p_booking_id uuid, p_actor_id uuid, p_reason_code text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_reason jsonb;
+    v_id uuid;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    -- Locks the master's card, then the booking.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if not private.booking_own_master(p_actor_id, v_booking.biz_id, v_booking.staff_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
+    v_reason := private.booking_reason_setting(p_booking_id, p_reason_code, p_reason_text)::jsonb;
+    if not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_NOT_POSSIBLE';
+    end if;
+    select r.id into v_id from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status = 'open';
+    if found then return jsonb_build_object('ok', true, 'already', true, 'request_id', v_id, 'event_id', null); end if;
+    -- Three answers are enough: the next one is a conversation.
+    if (select count(*) from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status in ('declined', 'withdrawn')) >= 3 then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_LIMIT';
+    end if;
+    insert into public.booking_cancel_requests (biz_id, booking_id, requested_by, reason_code, reason_text)
+    values (v_booking.biz_id, p_booking_id, p_actor_id, v_reason ->> 'code', v_reason ->> 'text') returning id into v_id;
+    perform private.booking_request_event(v_booking, 'cancel_requested', p_actor_id, v_reason ->> 'code', v_reason ->> 'text');
+    return jsonb_build_object('ok', true, 'already', false, 'request_id', v_id, 'event_id', private.booking_request_notify(v_booking, 'cancel_request'));
+end;
+$function$
+;
+
 -- signature: public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)
 CREATE OR REPLACE FUNCTION public.reschedule_booking_request(p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_actor_id uuid)
  RETURNS jsonb
@@ -19270,6 +19957,72 @@ end;
 $function$
 ;
 
+-- signature: public.set_booking_cancel_by(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.set_booking_cancel_by(p_biz_id uuid, p_actor_id uuid, p_value text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+begin
+    if p_actor_id is null or private.booking_actor_role(p_actor_id, p_biz_id, null, null) <> 'owner' then
+        raise exception using errcode = '42501', message = 'BOOKING_SETTING_OWNER_ONLY';
+    end if;
+    if p_value is null or p_value not in ('managers', 'masters') then
+        raise exception using errcode = '22023', message = 'BOOKING_SETTING_INVALID';
+    end if;
+    update public.businesses set booking_cancel_by = p_value where id = p_biz_id and booking_cancel_by <> p_value;
+    return p_value;
+end;
+$function$
+;
+
+-- signature: public.set_business_section(uuid,text,boolean,uuid)
+CREATE OR REPLACE FUNCTION public.set_business_section(p_biz uuid, p_section text, p_on boolean, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_row public.business_sections;
+begin
+    if not private.business_section_can_edit(p_biz, p_actor) then
+        raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
+    end if;
+    -- The sections built so far; finance is the last step of the design.
+    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'promotions', 'assistant', 'reports') then
+        raise exception using errcode = '22023', message = 'SECTION_INVALID';
+    end if;
+    if p_section = 'promotions' and not p_on then
+        -- The rows first, then the section: the order of an update that starts a promotion (its row, then the trigger).
+        perform 1 from public.branch_promotions p where p.biz_id = p_biz and p.is_active order by p.id for update;
+    end if;
+    -- Waits for a sale or a new promotion in flight; a later one sees the new state (private.enforce_section_on).
+    perform pg_advisory_xact_lock(hashtextextended('section:' || p_biz::text || ':' || p_section, 0));
+    -- A repeated press keeps who changed the section and when.
+    insert into public.business_sections as s (biz_id, section, is_on, changed_by, changed_at)
+    values (p_biz, p_section, p_on, p_actor, now())
+    on conflict (biz_id, section) do update
+        set is_on = excluded.is_on, changed_by = excluded.changed_by, changed_at = excluded.changed_at
+        where s.is_on is distinct from excluded.is_on;
+    if p_section = 'promotions' and not p_on then
+        -- Stopped, so the salon page, the booking and the apps stop offering them; visits booked by now keep them
+        -- (can_use_promotion). clock_timestamp: a booking made while this command waited for a lock counts as made before.
+        with stopped as (
+            update public.branch_promotions p set is_active = false where p.biz_id = p_biz and p.is_active returning p.id
+        )
+        insert into public.promotion_section_stops as t (promotion_id, stopped_at)
+        select s.id, clock_timestamp() from stopped s
+        on conflict (promotion_id) do update set stopped_at = excluded.stopped_at;
+    end if;
+    select * into v_row from public.business_sections s where s.biz_id = p_biz and s.section = p_section;
+    return jsonb_build_object('section', v_row.section, 'is_on', v_row.is_on, 'changed_at', v_row.changed_at);
+end;
+$function$
+;
+
 -- signature: public.set_day_off_profile(uuid,uuid,uuid[],boolean,text,boolean,smallint)
 CREATE OR REPLACE FUNCTION public.set_day_off_profile(p_actor uuid, p_biz uuid, p_staff_ids uuid[], p_set_mode boolean, p_mode text, p_set_quota boolean, p_quota smallint)
  RETURNS jsonb
@@ -20403,6 +21156,132 @@ end;
 $function$
 ;
 
+-- signature: public.telegram_assistant_receive(jsonb)
+CREATE OR REPLACE FUNCTION public.telegram_assistant_receive(p_message jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+declare
+    v_route text;
+    v_kind text;
+    v_stamp timestamptz;
+    v_recent integer;
+    v_contact record;
+    v_known boolean;
+    v_live boolean;
+    v_status text;
+    v_rows integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_message is null or jsonb_typeof(p_message) <> 'object' or octet_length(p_message::text) > 65536
+       or coalesce(p_message ->> 'message_id', '') !~ '^tg:[0-9]{1,20}:[0-9]{1,20}$' then
+        return jsonb_build_object('outcome', 'invalid');
+    end if;
+    if exists (select 1 from public.whatsapp_assistant_inbox i where i.message_id = p_message ->> 'message_id') then
+        return jsonb_build_object('outcome', 'duplicate');
+    end if;
+    if not private.booking_chat_global('telegram') then
+        return jsonb_build_object('outcome', 'off');
+    end if;
+    v_route := coalesce(p_message ->> 'route', '');
+    v_kind := case v_route when 'button' then 'button' when 'contact' then 'contact' when 'media' then 'other' else 'text' end;
+    if v_route not in ('code', 'command', 'conversation', 'button', 'contact', 'media')
+       or coalesce(p_message ->> 'kind', '') <> v_kind
+       or coalesce(p_message ->> 'phone_hash', '') !~ '^[0-9a-f]{64}$'
+       or coalesce(p_message ->> 'sender', '') !~ '^tg:[0-9]{1,20}$'
+       or coalesce(p_message ->> 'provider_seq', '') !~ '^[0-9]{1,18}$'
+       or (v_kind = 'button') <> (coalesce(p_message ->> 'button_id', '') ~ '^kb1:[a-z]:[0-9a-z-]{1,40}$')
+       or (v_kind <> 'button' and p_message ->> 'button_id' is not null)
+       or (v_kind = 'text' and char_length(coalesce(p_message ->> 'text', '')) not between 1 and 4096)
+       or (v_kind = 'contact' and p_message ->> 'text' is not null and p_message ->> 'text' !~ '^\+[0-9]{7,15}$')
+       or (v_kind in ('button', 'other') and p_message ->> 'text' is not null)
+       or char_length(coalesce(p_message ->> 'profile_name', '')) > 120
+       or coalesce(p_message ->> 'provider_timestamp', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)$' then
+        return jsonb_build_object('outcome', 'invalid');
+    end if;
+    begin
+        v_stamp := (p_message ->> 'provider_timestamp')::timestamptz;
+    exception when others then
+        return jsonb_build_object('outcome', 'invalid');
+    end;
+    if v_stamp > now() + interval '5 minutes' then
+        return jsonb_build_object('outcome', 'invalid');
+    end if;
+    select c.biz_id, c.opted_out_at, c.last_inbound_at into v_contact
+      from public.whatsapp_assistant_contacts c where c.phone_hash = p_message ->> 'phone_hash';
+    v_known := found;
+    v_live := v_known and v_contact.biz_id is not null and v_contact.last_inbound_at > now() - interval '24 hours';
+    if (v_known and v_contact.opted_out_at is not null and v_route not in ('code', 'command'))
+       or (v_route = 'media' and not v_live)
+       or (v_route = 'contact' and not v_known) then
+        return jsonb_build_object('outcome', 'ignored');
+    end if;
+    select count(*)::integer into v_recent from public.whatsapp_assistant_inbox i
+     where i.phone_hash = p_message ->> 'phone_hash' and i.created_at > now() - interval '1 minute';
+    v_status := case when v_recent >= 10 then 'ignored' when v_stamp < now() - interval '24 hours' then 'expired' else 'pending' end;
+    insert into public.whatsapp_assistant_inbox (message_id, channel, provider_seq, phone_hash, sender, kind, message_text, button_id,
+                                                 profile_name, route, provider_timestamp, status, completed_at, outcome)
+    values (p_message ->> 'message_id', 'telegram', (p_message ->> 'provider_seq')::bigint, p_message ->> 'phone_hash',
+            case when v_status = 'pending' then p_message ->> 'sender' end,
+            v_kind,
+            case when v_status = 'pending' then p_message ->> 'text' end,
+            p_message ->> 'button_id',
+            case when v_status = 'pending' then nullif(p_message ->> 'profile_name', '') end,
+            v_route, v_stamp, v_status,
+            case when v_status <> 'pending' then now() end,
+            case v_status when 'ignored' then 'flood' when 'expired' then 'window_closed' end)
+    on conflict (message_id) do nothing;
+    get diagnostics v_rows = row_count;
+    return jsonb_build_object('outcome', case when v_rows = 0 then 'duplicate' when v_status = 'pending' then 'taken'
+                                              when v_status = 'ignored' then 'flood' else 'ignored' end);
+end;
+$function$
+;
+
+-- signature: public.telegram_assistant_share_contact(text,jsonb,uuid)
+CREATE OR REPLACE FUNCTION public.telegram_assistant_share_contact(p_phone_hash text, p_contact jsonb, p_message uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+    v_open boolean;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' or p_message is null
+       or p_contact is null or jsonb_typeof(p_contact) <> 'object' or octet_length(p_contact::text) > 512
+       or coalesce(p_contact ->> 'phone', '') !~ '^\+[0-9]{7,15}$'
+       or coalesce(p_contact ->> 'secret', '') !~ '^[0-9a-f]{64}$'
+       or char_length(coalesce(p_contact ->> 'name', '')) not between 1 and 60 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select d.id into v_id from public.whatsapp_assistant_drafts d
+     where d.phone_hash = p_phone_hash and d.channel = 'telegram' and d.contact_message_id = p_message;
+    if found then
+        return jsonb_build_object('outcome', 'attached', 'id', v_id);
+    end if;
+    select d.id, d.status = 'proposed' and d.expires_at > now() into v_id, v_open from public.whatsapp_assistant_drafts d
+     where d.phone_hash = p_phone_hash and d.channel = 'telegram' and d.client_id is null and d.contact is null
+       and d.contact_message_id is null and d.contact_requested_at > now() - interval '24 hours' and d.status in ('proposed', 'expired')
+     order by d.contact_requested_at desc limit 1
+     for update;
+    if not found then
+        return jsonb_build_object('outcome', 'none');
+    end if;
+    if not v_open then
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    update public.whatsapp_assistant_drafts set contact = p_contact, contact_message_id = p_message where id = v_id;
+    return jsonb_build_object('outcome', 'attached', 'id', v_id);
+end;
+$function$
+;
+
 -- signature: public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.transfer_staff_home(p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid)
  RETURNS jsonb
@@ -20709,12 +21588,15 @@ begin
             'assistant_prelaunch_cost_cap_micro_usd', 'assistant_trial_cost_cap_micro_usd',
             'client_assistant_prelaunch_quota', 'client_assistant_trial_quota',
             'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd',
-            'weekly_digest_monthly_cost_cap_micro_usd', 'whatsapp_assistant_enabled') then
+            'weekly_digest_monthly_cost_cap_micro_usd', 'whatsapp_assistant_enabled', 'telegram_assistant_enabled') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
     if p_patch ? 'whatsapp_assistant_enabled' and jsonb_typeof(p_patch -> 'whatsapp_assistant_enabled') <> 'boolean' then
         raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:whatsapp_assistant_enabled';
+    end if;
+    if p_patch ? 'telegram_assistant_enabled' and jsonb_typeof(p_patch -> 'telegram_assistant_enabled') <> 'boolean' then
+        raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:telegram_assistant_enabled';
     end if;
     select * into v_before from public.billing_settings s where s.id for update;
     if p_patch ? 'seller' and jsonb_typeof(p_patch -> 'seller') <> 'object' then
@@ -20760,6 +21642,7 @@ begin
         weekly_digest_monthly_cost_cap_micro_usd = coalesce((p_patch ->> 'weekly_digest_monthly_cost_cap_micro_usd')::bigint,
             s.weekly_digest_monthly_cost_cap_micro_usd),
         whatsapp_assistant_enabled = coalesce((p_patch ->> 'whatsapp_assistant_enabled')::boolean, s.whatsapp_assistant_enabled),
+        telegram_assistant_enabled = coalesce((p_patch ->> 'telegram_assistant_enabled')::boolean, s.telegram_assistant_enabled),
         updated_at = now(),
         updated_by = p_actor
      where s.id
@@ -21248,6 +22131,28 @@ begin
         v_count := v_count + 1;
     end loop;
     return v_count;
+end;
+$function$
+;
+
+-- signature: public.walk_in_command_recorded(uuid,text,uuid,text,text,text)
+CREATE OR REPLACE FUNCTION public.walk_in_command_recorded(p_entry_id uuid, p_action text, p_actor uuid, p_as text, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_result jsonb;
+begin
+    perform set_config('kezek.booking_actor', coalesce(p_actor::text, ''), true);
+    perform set_config('kezek.booking_reason', case when p_action = 'remove' and p_as = 'reception' then private.booking_reason_setting(
+        (select e.booking_id from public.walk_in_queue_entries e where e.id = p_entry_id), p_reason_code, p_reason_text) else '' end, true);
+    v_result := public.walk_in_command(p_entry_id, p_action, p_actor, p_as);
+    perform set_config('kezek.booking_reason', '', true);
+    perform set_config('kezek.booking_actor', '', true);
+    return v_result;
 end;
 $function$
 ;
@@ -22316,8 +23221,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_choose_salons(text,uuid,uuid,text)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_choose_salons(p_phone_hash text, p_client uuid, p_exclude uuid, p_query text)
+-- signature: public.whatsapp_assistant_choose_salons(text,uuid,uuid,text,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_choose_salons(p_phone_hash text, p_client uuid, p_exclude uuid, p_query text, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -22333,6 +23238,9 @@ declare
     v_biz record;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' or char_length(coalesce(p_query, '')) > 4096 then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
@@ -22345,7 +23253,7 @@ begin
     if v_count > c_per_hour then
         return jsonb_build_object('limited', true, 'salons', v_salons);
     end if;
-    if not private.whatsapp_assistant_global() then
+    if not private.booking_chat_global(p_channel) then
         return jsonb_build_object('limited', false, 'salons', v_salons);
     end if;
     if p_query is not null then
@@ -22369,7 +23277,7 @@ begin
           from public.businesses b
           left join past p on p.biz_id = b.id
          cross join lateral (select private.salon_name_words(b.name) as words) n
-         where b.whatsapp_assistant_enabled and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
+         where case p_channel when 'telegram' then b.telegram_assistant_enabled else b.whatsapp_assistant_enabled end and coalesce(b.is_approved, false) and b.id is distinct from p_exclude
            and b.name ~ '[^[:space:]]'
            and (v_query is null
                 or starts_with(array_to_string(n.words, ''), array_to_string(v_query, ''))
@@ -22377,8 +23285,8 @@ begin
                                 where not exists (select 1 from unnest(n.words) w where starts_with(w, q))))
          order by p.last_at desc nulls last, lower(b.name), b.id
     loop
-        -- The one availability rule of the WhatsApp booking (the salon page button uses it too).
-        if (select s.available from private.whatsapp_assistant_state(v_biz.id) s) then
+        -- The one availability rule of the channel (the business page button uses it too).
+        if (select s.available from private.booking_chat_state(v_biz.id, p_channel) s) then
             v_salons := v_salons || jsonb_build_object('biz_id', v_biz.id, 'name', v_biz.name, 'address', v_biz.address, 'past', v_biz.past);
             exit when jsonb_array_length(v_salons) >= c_rows;
         end if;
@@ -22414,7 +23322,7 @@ begin
     if v_row.status = 'cancelled' then
         return jsonb_build_object('outcome', 'cancelled');
     end if;
-    if not private.whatsapp_assistant_global() then
+    if not private.booking_chat_global(v_row.channel) then
         return jsonb_build_object('outcome', 'disabled');
     end if;
     if v_row.status = 'confirming' then
@@ -22438,6 +23346,11 @@ begin
          where id = v_row.id;
         return jsonb_build_object('outcome', 'expired');
     end if;
+    -- A Telegram guest without a number: the press asks for it, the draft stays proposed.
+    if v_row.channel = 'telegram' and v_row.client_id is null and v_row.contact is null then
+        update public.whatsapp_assistant_drafts set contact_requested_at = now() where id = v_row.id;
+        return jsonb_build_object('outcome', 'contact_required', 'biz_id', v_row.biz_id);
+    end if;
     update public.whatsapp_assistant_drafts set status = 'confirming', claimed_at = now() where id = v_row.id;
     return jsonb_build_object('outcome', 'claimed', 'retry', false, 'biz_id', v_row.biz_id, 'client_id', v_row.client_id,
                               'payload', v_row.payload, 'summary', v_row.summary, 'contact', v_row.contact);
@@ -22445,8 +23358,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_claim(integer)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_claim(p_limit integer DEFAULT 4)
+-- signature: public.whatsapp_assistant_claim(integer,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_claim(p_limit integer DEFAULT 4, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS TABLE(id uuid, lease_token uuid, attempts integer, phone_hash text, sender text, kind text, message_text text, button_id text, profile_name text, provider_timestamp timestamp with time zone, replies jsonb)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -22455,6 +23368,9 @@ CREATE OR REPLACE FUNCTION public.whatsapp_assistant_claim(p_limit integer DEFAU
 AS $function$
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_limit is null or p_limit not between 1 and 10 then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
@@ -22465,27 +23381,28 @@ begin
                           when i.attempts >= 5 then 'attempts_exhausted' else 'window_closed' end,
            completed_at = now(), lease_token = null, lease_until = null,
            sender = null, message_text = null, profile_name = null, replies = null
-     where i.status in ('pending', 'processing')
+     where i.channel = p_channel and i.status in ('pending', 'processing')
        and (i.status = 'pending' or i.lease_until <= now())
        and (i.reply_started_at is not null or i.attempts >= 5 or i.provider_timestamp < now() - interval '23 hours 50 minutes');
-    -- The platform switch is off: queued messages are closed unanswered (their number and text scrubbed), none leased.
-    if not private.whatsapp_assistant_global() then
+    -- The channel's platform switch is off: queued messages are closed unanswered (their number and text scrubbed), none leased.
+    if not private.booking_chat_global(p_channel) then
         update public.whatsapp_assistant_inbox i
            set status = 'ignored', outcome = 'disabled', completed_at = now(), lease_token = null, lease_until = null,
                sender = null, message_text = null, profile_name = null, replies = null
-         where i.status = 'pending' or (i.status = 'processing' and i.lease_until <= now() and i.reply_started_at is null);
+         where i.channel = p_channel
+           and (i.status = 'pending' or (i.status = 'processing' and i.lease_until <= now() and i.reply_started_at is null));
         return;
     end if;
     return query
     with busy as (
         select distinct b.phone_hash from public.whatsapp_assistant_inbox b
-         where b.status = 'processing' and b.lease_until > now()
+         where b.channel = p_channel and b.status = 'processing' and b.lease_until > now()
     ), firsts as (
         select distinct on (c.phone_hash) c.id
           from public.whatsapp_assistant_inbox c
-         where c.status in ('pending', 'processing') and (c.status = 'pending' or c.lease_until <= now())
+         where c.channel = p_channel and c.status in ('pending', 'processing') and (c.status = 'pending' or c.lease_until <= now())
            and c.phone_hash not in (select busy.phone_hash from busy)
-         order by c.phone_hash, c.provider_timestamp, c.created_at
+         order by c.phone_hash, c.provider_seq nulls first, c.provider_timestamp, c.created_at
     ), candidates as (
         select c.id from public.whatsapp_assistant_inbox c
          where c.id in (select firsts.id from firsts) and c.available_at <= now()
@@ -22504,8 +23421,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_create_draft(p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb)
+-- signature: public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_create_draft(p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -22516,10 +23433,15 @@ declare
     v_state record;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_biz is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$'
        or p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8192
        or p_summary is null or jsonb_typeof(p_summary) <> 'object' or octet_length(p_summary::text) > 8192
-       or (p_client is null) = (p_contact is null)
+       -- Telegram gives no number: a guest draft may wait for it (claim_draft answers contact_required).
+       or (p_client is not null and p_contact is not null)
+       or (p_client is null and p_contact is null and p_channel <> 'telegram')
        or (p_contact is not null and (jsonb_typeof(p_contact) <> 'object' or octet_length(p_contact::text) > 512
             or coalesce(p_contact ->> 'phone', '') !~ '^\+[0-9]{7,15}$'
             or coalesce(p_contact ->> 'secret', '') !~ '^[0-9a-f]{64}$'
@@ -22527,7 +23449,7 @@ begin
        or (p_client is not null and not exists (select 1 from auth.users u where u.id = p_client)) then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
-    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    select * into v_state from private.booking_chat_state(p_biz, p_channel);
     if not (v_state.global and v_state.enabled and v_state.approved) then
         raise exception using errcode = '55000', message = 'WHATSAPP_ASSISTANT_DISABLED';
     end if;
@@ -22535,8 +23457,8 @@ begin
     update public.whatsapp_assistant_drafts
        set status = 'expired', finished_at = now(), contact = null, summary = summary - 'client'
      where biz_id = p_biz and phone_hash = p_phone_hash and status = 'proposed' and expires_at <= now();
-    insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, client_id, payload, summary, contact)
-    values (p_biz, p_phone_hash, p_client, p_payload, p_summary, p_contact)
+    insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, client_id, payload, summary, contact, channel)
+    values (p_biz, p_phone_hash, p_client, p_payload, p_summary, p_contact, p_channel)
     returning * into v_row;
     return jsonb_build_object('id', v_row.id, 'expires_at', v_row.expires_at);
 end;
@@ -22749,8 +23671,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_reserve_message(uuid,text)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_reserve_message(p_biz uuid, p_phone_hash text)
+-- signature: public.whatsapp_assistant_reserve_message(uuid,text,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_reserve_message(p_biz uuid, p_phone_hash text, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -22761,6 +23683,8 @@ declare
     c_salon_in_flight constant integer := 3;
     c_client_month constant integer := 30;
     c_client_day constant integer := 20;
+    c_new_chats_floor constant integer := 20;
+    c_new_chats_share constant numeric := 0.2;
     v_wa record;
     v_state record;
     v_id uuid;
@@ -22771,6 +23695,9 @@ declare
     v_client_day integer;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_biz is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
@@ -22783,7 +23710,7 @@ begin
      where u.status = 'reserved' and u.created_at < now() - interval '10 minutes'
        and (u.biz_id = p_biz or u.phone_hash = p_phone_hash);
 
-    select * into v_wa from private.whatsapp_assistant_state(p_biz);
+    select * into v_wa from private.booking_chat_state(p_biz, p_channel);
     select * into v_state from private.client_assistant_quota_state(p_biz);
     select count(*)::integer into v_salon_in_flight
       from public.client_assistant_usage u where u.biz_id = p_biz and u.status = 'reserved';
@@ -22803,18 +23730,31 @@ begin
                      when v_salon_in_flight >= c_salon_in_flight then 'salon_busy'
                      when v_client_month >= c_client_month then 'client_month'
                      when v_client_day >= c_client_day then 'client_day' end;
+    -- A Telegram account costs nothing to make, unlike a WhatsApp number: people who have not booked this business from the chat
+    -- may spend a fifth of its monthly quota in 24 hours together (20 messages at least). Those who have booked are not limited.
+    if v_reason is null and p_channel = 'telegram'
+       and not exists (select 1 from public.whatsapp_assistant_drafts d
+                        where d.phone_hash = p_phone_hash and d.biz_id = p_biz and d.status = 'confirmed')
+       and (select count(*) from public.client_assistant_usage u
+             where u.biz_id = p_biz and u.channel = 'telegram' and u.created_at > now() - interval '24 hours'
+               and u.status in ('reserved', 'answered')
+               and not exists (select 1 from public.whatsapp_assistant_drafts d
+                                where d.phone_hash = u.phone_hash and d.biz_id = p_biz and d.status = 'confirmed'))
+           >= greatest(c_new_chats_floor, ceil(v_state.quota * c_new_chats_share)) then
+        v_reason := 'new_chats';
+    end if;
     if v_reason is not null then
         return jsonb_build_object('allowed', false, 'reason', v_reason);
     end if;
     insert into public.client_assistant_usage (biz_id, client_id, channel, phone_hash)
-    values (p_biz, null, 'whatsapp', p_phone_hash) returning id into v_id;
+    values (p_biz, null, p_channel, p_phone_hash) returning id into v_id;
     return jsonb_build_object('allowed', true, 'usage_id', v_id);
 end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_salon_by_code(text)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon_by_code(p_code text)
+-- signature: public.whatsapp_assistant_salon_by_code(text,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon_by_code(p_code text, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -22824,12 +23764,15 @@ declare
     v_biz record;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_code is null or p_code !~ '^[a-z2-9]{6}$' then
         return null;
     end if;
     select b.id, b.slug, b.name into v_biz from public.businesses b
-     where b.whatsapp_code = p_code and b.whatsapp_assistant_enabled and coalesce(b.is_approved, false)
-       and private.whatsapp_assistant_global();
+     where b.whatsapp_code = p_code and case p_channel when 'telegram' then b.telegram_assistant_enabled else b.whatsapp_assistant_enabled end and coalesce(b.is_approved, false)
+       and private.booking_chat_global(p_channel);
     if not found then
         return null;
     end if;
@@ -22838,8 +23781,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_salon(uuid)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon(p_biz uuid)
+-- signature: public.whatsapp_assistant_salon(uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon(p_biz uuid, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -22849,9 +23792,12 @@ declare
     v_biz record;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     select b.id, b.slug, b.name, b.whatsapp_code into v_biz from public.businesses b
-     where b.id = p_biz and b.whatsapp_assistant_enabled and coalesce(b.is_approved, false)
-       and private.whatsapp_assistant_global();
+     where b.id = p_biz and case p_channel when 'telegram' then b.telegram_assistant_enabled else b.whatsapp_assistant_enabled end and coalesce(b.is_approved, false)
+       and private.booking_chat_global(p_channel);
     if not found then
         return null;
     end if;
@@ -22860,8 +23806,8 @@ end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_set_enabled(uuid,uuid,boolean)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_set_enabled(p_biz uuid, p_actor uuid, p_enabled boolean)
+-- signature: public.whatsapp_assistant_set_enabled(uuid,uuid,boolean,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_set_enabled(p_biz uuid, p_actor uuid, p_enabled boolean, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -22873,11 +23819,11 @@ declare
     v_alphabet constant text := 'abcdefghijkmnpqrstuvwxyz23456789';
 begin
     perform private.client_assistant_manager_guard(p_biz, p_actor);
-    if p_enabled is null then
+    if p_enabled is null or p_channel is null or p_channel not in ('whatsapp', 'telegram') then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
     if p_enabled then
-        select * into v_state from private.whatsapp_assistant_state(p_biz);
+        select * into v_state from private.booking_chat_state(p_biz, p_channel);
         if not v_state.in_plan then
             raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_NOT_IN_PLAN';
         end if;
@@ -22895,14 +23841,18 @@ begin
             update public.businesses set whatsapp_code = v_code where id = p_biz and whatsapp_code is null;
         end if;
     end if;
-    update public.businesses set whatsapp_assistant_enabled = p_enabled where id = p_biz;
-    return public.whatsapp_assistant_settings(p_biz, p_actor);
+    if p_channel = 'telegram' then
+        update public.businesses set telegram_assistant_enabled = p_enabled where id = p_biz;
+    else
+        update public.businesses set whatsapp_assistant_enabled = p_enabled where id = p_biz;
+    end if;
+    return public.whatsapp_assistant_settings(p_biz, p_actor, p_channel);
 end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_settings(uuid,uuid)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_settings(p_biz uuid, p_actor uuid)
+-- signature: public.whatsapp_assistant_settings(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_settings(p_biz uuid, p_actor uuid, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -22912,15 +23862,18 @@ declare
     v_state record;
 begin
     perform private.client_assistant_manager_guard(p_biz, p_actor);
-    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_state from private.booking_chat_state(p_biz, p_channel);
     return jsonb_build_object('global', v_state.global, 'enabled', v_state.enabled, 'in_plan', v_state.in_plan,
                               'available', v_state.available, 'code', v_state.code);
 end;
 $function$
 ;
 
--- signature: public.whatsapp_assistant_status(uuid)
-CREATE OR REPLACE FUNCTION public.whatsapp_assistant_status(p_biz uuid)
+-- signature: public.whatsapp_assistant_status(uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_status(p_biz uuid, p_channel text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -22930,10 +23883,13 @@ declare
     v_state record;
 begin
     perform private.whatsapp_assistant_service_guard();
+    if p_channel is null or p_channel not in ('whatsapp', 'telegram') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
     if p_biz is null then
         raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
     end if;
-    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    select * into v_state from private.booking_chat_state(p_biz, p_channel);
     return jsonb_build_object('global', v_state.global, 'enabled', v_state.global and v_state.enabled and v_state.approved,
                               'available', v_state.available, 'code', v_state.code);
 end;
@@ -23025,6 +23981,38 @@ begin
       'oldest_due_age_seconds',coalesce(greatest(0,extract(epoch from observed_at-min(case when status='processing' then greatest(available_at,lease_until) else available_at end) filter(where due))),0)
     ) into result from flags;
   return result;
+end;
+$function$
+;
+
+-- signature: public.withdraw_booking_cancel_request(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.withdraw_booking_cancel_request(p_booking_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    select r.* into v_request from public.booking_cancel_requests r
+     where r.booking_id = p_booking_id and r.requested_by = p_actor_id order by r.created_at desc limit 1;
+    if not found then raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN'; end if;
+    if v_request.status = 'withdrawn' then return jsonb_build_object('ok', true, 'already', true); end if;
+    if v_request.status <> 'open' or not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_CLOSED';
+    end if;
+    update public.booking_cancel_requests set status = 'withdrawn', decided_by = p_actor_id, decided_at = now() where id = v_request.id;
+    update public.booking_notification_outbox set status = 'obsolete', lease_token = null, lease_until = null, completed_at = now(), last_error_code = 'request_closed'
+     where booking_id = p_booking_id and event_type = 'cancel_request' and status in ('pending', 'processing');
+    perform private.booking_request_event(v_booking, 'cancel_withdrawn', p_actor_id, null, null);
+    return jsonb_build_object('ok', true, 'already', false);
 end;
 $function$
 ;

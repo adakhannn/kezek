@@ -1,15 +1,12 @@
+import { normalizePhoneE164 } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
  * Phone digits as auth.users.phone stores them (996555123456). A local Kyrgyz number written
- * as 0555 123 456 becomes 996555123456. null for anything that cannot be a phone number.
+ * as 0555 123 456 or 555 123 456 becomes 996555123456. null for anything that cannot be a phone number.
  */
 export function contactPhoneDigits(phone: string | null | undefined): string | null {
-    if (!phone) return null;
-    let digits = phone.replace(/\D/g, '');
-    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-    if (digits.length < 8 || digits.length > 15) return null;
-    return digits;
+    return normalizePhoneE164(phone)?.slice(1) ?? null;
 }
 
 /**

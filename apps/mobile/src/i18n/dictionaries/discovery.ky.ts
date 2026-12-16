@@ -42,8 +42,6 @@ export const discoveryKy: Record<keyof typeof discoveryRu, string> = {
     'discovery.home.nearMe': 'Жанымда',
     'discovery.home.nearMeHint': 'Жайгашкан жериңизге уруксат сурап, жакынкы филиалдарды көрсөтөт',
     'discovery.home.map': 'Тейлөө жайлары картада',
-    'discovery.home.ownerTitle': 'Өз бизнесиңиз барбы?',
-    'discovery.home.ownerAction': 'Kezek\'ти туташтыруу',
     'discovery.home.signIn': 'Кирүү',
     'discovery.business.newSalon': 'Жаңы',
     'discovery.business.ratingLine': '★ {value} · {reviews}',

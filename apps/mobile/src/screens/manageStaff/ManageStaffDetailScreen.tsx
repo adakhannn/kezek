@@ -263,6 +263,7 @@ export default function ManageStaffDetailScreen() {
                 <StaffDangerZone
                     bizId={params.bizId}
                     staffId={staff.id}
+                    staffName={staff.full_name}
                     allowPermanentDelete={!explicitScheduling}
                     onDone={(action) => {
                         showToast(t(action === 'dismiss' ? 'manageStaff.staff.dismissed' : 'manageStaff.deleted'), 'success');

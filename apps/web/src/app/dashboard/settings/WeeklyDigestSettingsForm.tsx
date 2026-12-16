@@ -6,6 +6,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useWeeklyDigest } from '@/app/dashboard/analytics/WeeklyDigestCard';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
 
 type Channel = 'email_enabled' | 'push_enabled';
@@ -16,9 +17,9 @@ type Channel = 'email_enabled' | 'push_enabled';
  * platform admin) switches them, each saved at once; a manager sees the state read-only. Hidden where the digest does
  * not exist (403, 404, 503).
  */
-export function WeeklyDigestSettingsForm() {
+export function WeeklyDigestSettingsForm({ bizId }: { bizId: string }) {
     const { t } = useLanguage();
-    const { state, failed, hidden, setState } = useWeeklyDigest();
+    const { state, failed, hidden, setState } = useWeeklyDigest(bizId);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
 
@@ -31,7 +32,7 @@ export function WeeklyDigestSettingsForm() {
         try {
             const response = await fetch('/api/dashboard/weekly-digest', {
                 method: 'PUT',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ [channel]: next }),
             });
             const json = (await response.json().catch(() => null)) as (WeeklyDigestState & { ok?: boolean; message?: string }) | null;

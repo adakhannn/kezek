@@ -34,8 +34,21 @@ export type QueueEventType = 'queue_joined' | 'queue_next' | 'queue_called' | 'q
  */
 export type ReturnReminderType = 'return_reminder';
 
+/**
+ * «Не смогу принять» (docs/BOOKING_CANCELLATION.md): a master's request to the managers and the refusal back to the
+ * master, queued by the request commands (migration 20261231200000), planned by cancelRequestPlanner (one channel a person).
+ */
+export type CancelRequestEventType = 'cancel_request' | 'cancel_request_declined';
+
+/** What the booking message builders can render. */
+export type BookingMessageType = BookingEventType | CancelRequestEventType;
+
 /** Every event type of booking_notification_outbox. */
-export type OutboxEventType = BookingEventType | ReviewRequestType | QueueEventType | ReturnReminderType;
+export type OutboxEventType = BookingMessageType | ReviewRequestType | QueueEventType | ReturnReminderType;
+
+export function isCancelRequestType(type: OutboxEventType): type is CancelRequestEventType {
+    return type === 'cancel_request' || type === 'cancel_request_declined';
+}
 
 export function isReturnReminderType(type: OutboxEventType): type is ReturnReminderType {
     return type === 'return_reminder';

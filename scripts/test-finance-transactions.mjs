@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -476,6 +476,10 @@ try {
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
+ // 20261231160000 redefined it last (the booking history names who marked the visit).
+ await installLiveFunction(sql,'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
+ // 20261231210000 (applied by the fixture) is later than these re-runs: its body again.
+ await installLiveFunction(sql,'public.can_use_promotion(uuid,uuid,uuid,uuid)');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
  // And the visit packages fix pack (20261227090000, 20261227090100) after them; both migrations re-run cleanly.
  await sql(`set check_function_bodies=off;
@@ -484,6 +488,8 @@ ${await migration('20261227090000_visit_package_terms.sql')}`);
 ${await migration('20261227090100_visit_package_cancel_and_reports.sql')}`);
  await sql(`set check_function_bodies=off;
 ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
+ // 20261231200000 redefined it last (the booking history names who closed the shift).
+ await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).

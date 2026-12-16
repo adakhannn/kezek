@@ -3,6 +3,8 @@
  * the JSON GET routes under /admin/api/* give the mobile app (one source of truth). Every function
  * takes the service-role client and runs only after the caller is verified as a global super admin.
  */
+import { CANCEL_REASON_CODES } from '@core-domain/booking';
+
 import { parseAdminUserStats, type AdminUserStats } from '@/lib/adminUserStats';
 import { isSupabaseServiceRoleConfigured } from '@/lib/env';
 import { readPlatformAdminStates } from '@/lib/platformAdminState';
@@ -283,26 +285,36 @@ export type AdminBusinessRow = {
     branch_limit: number;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: string | null;
+    /** Who cancels clients' bookings: managers | masters (docs/BOOKING_CANCELLATION.md). */
+    booking_cancel_by?: string | null;
 };
 
 export type AdminUserMini = { id: string; email: string | null; phone: string | null; full_name: string | null };
 
-/** The business card: the row, its counts, the owner and the active categories to choose from. */
+const SALON_ROLES = ['owner', 'admin', 'manager', 'branch_admin', 'master', 'platform'];
+
+/** The business card: the row, its counts, the salon's cancellations, the owner and the active categories to choose from. */
 export async function readAdminBusinessDetail(admin: AdminClient, id: string) {
     const { data: business, error: businessError } = await admin
         .from('businesses')
-        .select('id,name,slug,categories,owner_id,is_approved,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience')
+        .select('id,name,slug,categories,owner_id,is_approved,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience,booking_cancel_by')
         .eq('id', id)
         .maybeSingle<AdminBusinessRow>();
     if (businessError) return { ok: false as const, error: 'load' as const, message: businessError.message };
     if (!business) return { ok: false as const, error: 'not_found' as const, message: null };
 
-    const [branchesResult, staffResult, servicesResult, bookingsResult, categoriesResult] = await Promise.all([
+    // Cancellations by the salon in 30 days and how many of them have no reason: an old app version, or the old path.
+    const salonCancellations = () => admin.from('booking_events').select('id', { count: 'exact', head: true })
+        .eq('biz_id', id).eq('kind', 'cancelled').in('actor_role', SALON_ROLES)
+        .gte('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString());
+    const [branchesResult, staffResult, servicesResult, bookingsResult, categoriesResult, cancelledResult, reasonedResult] = await Promise.all([
         admin.from('branches').select('id', { count: 'exact', head: true }).eq('biz_id', id),
         admin.from('staff').select('id', { count: 'exact', head: true }).eq('biz_id', id),
         admin.from('services').select('id', { count: 'exact', head: true }).eq('biz_id', id),
         admin.from('bookings').select('id', { count: 'exact', head: true }).eq('biz_id', id),
         admin.from('categories').select('slug,name_ru,is_active').order('name_ru', { ascending: true }),
+        salonCancellations(),
+        salonCancellations().in('reason_code', [...CANCEL_REASON_CODES]),
     ]);
 
     let owner: AdminUserMini | null = null;
@@ -327,6 +339,11 @@ export async function readAdminBusinessDetail(admin: AdminClient, id: string) {
             staff: staffResult.count ?? 0,
             services: servicesResult.count ?? 0,
             bookings: bookingsResult.count ?? 0,
+        },
+        // Null: not read, which is not «none».
+        cancellations: cancelledResult.error || reasonedResult.error ? null : {
+            total: cancelledResult.count ?? 0,
+            notStated: Math.max(0, (cancelledResult.count ?? 0) - (reasonedResult.count ?? 0)),
         },
         owner,
         categoryOptions: (categoriesResult.data ?? [])

@@ -117,7 +117,7 @@ describe('signOutSafely', () => {
 
 describe('sign-out confirmation (MOB-02)', () => {
     test('names unsent shift changes with the right Russian plural', () => {
-        expect(signOutConfirmationText(0)).toEqual({ title: 'Выход', message: 'Вы уверены, что хотите выйти?', confirmLabel: 'Выйти' });
+        expect(signOutConfirmationText(0)).toEqual({ title: 'Выйти из аккаунта?', message: 'Записи и данные сохранятся. Чтобы увидеть их снова, нужно будет войти.', confirmLabel: 'Выйти' });
         const one = signOutConfirmationText(1);
         expect(one.confirmLabel).toBe('Выйти и удалить');
         expect(one.message).toContain('1 изменение смены ещё не отправлено на сервер. После выхода неотправленные изменения будут удалены');

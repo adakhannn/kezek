@@ -10,6 +10,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 
 
 type Props = {
@@ -214,8 +215,8 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
                     </span>
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Input label={t('admin.branchForm.phone', 'Телефон')} type="tel" placeholder="+996..." value={contacts.contact_phone} onChange={(e) => setContacts((value) => ({ ...value, contact_phone: e.target.value }))} />
-                    <Input label="WhatsApp" type="tel" placeholder="+996..." value={contacts.contact_whatsapp} onChange={(e) => setContacts((value) => ({ ...value, contact_whatsapp: e.target.value }))} />
+                    <PhoneField label={t('admin.branchForm.phone', 'Телефон')} autoComplete="off" value={contacts.contact_phone} onChange={(phone) => setContacts((value) => ({ ...value, contact_phone: phone }))} />
+                    <PhoneField label="WhatsApp" foreignHint={false} autoComplete="off" value={contacts.contact_whatsapp} onChange={(phone) => setContacts((value) => ({ ...value, contact_whatsapp: phone }))} />
                     <Input label={t('admin.branchForm.email', 'Публичный email')} type="email" placeholder="hello@business.kg" value={contacts.contact_email} onChange={(e) => setContacts((value) => ({ ...value, contact_email: e.target.value }))} />
                     <Input label={t('admin.branchForm.website', 'Сайт')} type="url" placeholder="https://..." value={contacts.website_url} onChange={(e) => setContacts((value) => ({ ...value, website_url: e.target.value }))} />
                 </div>

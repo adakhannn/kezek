@@ -107,7 +107,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
             {/* Mobile view - stacked */}
             <div className="sm:hidden flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1">
                         {hasBooking ? (
                             <span 
                                 className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800"
@@ -123,7 +123,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                                 {t('staff.finance.clients.manual', 'Вручную')}
                             </span>
                         )}
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        <div className="w-full break-words text-sm font-semibold text-gray-900 dark:text-gray-100">
                             {item.clientName || t('staff.finance.clients.notSpecified', 'Клиент не указан')}
                         </div>
                     </div>
@@ -131,7 +131,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                         {item.createdAt ? formatTime(item.createdAt, locale, tz) : <span className="text-gray-400">—</span>}
                     </div>
                 </div>
-                <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 truncate">
+                <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 break-words">
                     {deduplicateServiceNameString(item.serviceName) || <span className="text-gray-400 italic">—</span>}
                 </div>
                 <div className="flex items-center justify-between gap-3">
@@ -155,7 +155,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
             </div>
             
             {(canEdit || canDelete) && (
-                <div className="flex items-center gap-2 sm:ml-3 flex-shrink-0">
+                <div className="flex flex-col items-center gap-2 sm:ml-3 sm:flex-row flex-shrink-0">
                     {canEdit ? (
                         <button
                             type="button"

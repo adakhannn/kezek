@@ -43,7 +43,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.emailRequired': 'Email is required',
     'cabinet.validation.emailInvalid': 'Invalid email format',
     'cabinet.validation.phoneRequired': 'Phone is required',
-    'cabinet.validation.phoneInvalid': 'Invalid phone format',
     'cabinet.validation.nameRequired': 'Name is required',
     'cabinet.validation.nameLength': 'The name must be 2 to 100 characters long',
     'cabinet.validation.codeRequired': 'Code is required',
@@ -59,8 +58,8 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.format.currency': 'som',
 
     // lib/signOut.ts
-    'cabinet.signOut.title': 'Sign out',
-    'cabinet.signOut.message': 'Are you sure you want to sign out?',
+    'cabinet.signOut.title': 'Sign out of your account?',
+    'cabinet.signOut.message': 'Your bookings and data are kept. Sign in again to see them.',
     'cabinet.signOut.confirm': 'Sign out',
     'cabinet.signOut.confirmDelete': 'Sign out and delete',
     'cabinet.signOut.unknown.title': 'There is unsaved shift data',
@@ -71,7 +70,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.signOut.pending.message.many': '{count} shift changes have not been sent to the server yet. After signing out they will be deleted from this device. Connect to the internet and wait for them to be sent, or sign out anyway.',
 
     // screens/CabinetScreen.tsx, screens/cabinet
-    'cabinet.signOutTitle': 'Sign out of account',
     'cabinet.noUser.title': 'User not found',
     'cabinet.noUser.message': 'Your session may have expired. Sign out and sign in again.',
     'cabinet.noUser.signOut': 'Sign out and sign in again',
@@ -155,7 +153,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.notifications.whatsapp': 'WhatsApp notifications',
     'cabinet.profile.notifications.whatsappHint': 'Receive notifications on WhatsApp',
     'cabinet.profile.save': 'Save',
-    'cabinet.profile.signOut': 'Sign out',
     'cabinet.profile.account.title': 'Account and documents',
     'cabinet.profile.account.privacy': 'Privacy policy',
     'cabinet.profile.account.terms': 'Terms of use',

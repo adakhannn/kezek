@@ -107,4 +107,9 @@ export const commonKy = {
     'availability.free': 'Бош: {ranges}',
     'availability.more': 'жана дагы {count}',
     'availability.none': 'Бош убакыт жок',
+    'phoneField.invalid': '+996дан кийин 9 сан жазыңыз. Башка өлкөнүн номерин «+» белгисинен баштаңыз.',
+    'phoneField.invalidLocal': '+996дан кийин 9 сан жазыңыз.',
+    'phoneField.invalidForeign': 'Номерди текшериңиз: өлкө коду жана толук номер керек, мисалы +7 701 123 45 67.',
+    'phoneField.foreignHint': 'Башка өлкөнүн номерин «+» белгисинен баштаңыз.',
+    'phoneField.codeShown': 'Өлкө коду +996 мурунтан эле жазылган.',
 } as const;

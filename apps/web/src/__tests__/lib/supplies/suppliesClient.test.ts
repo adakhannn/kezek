@@ -68,8 +68,8 @@ test('the manager routes of the current business', async () => {
     expect(call(4)).toMatchObject({ url: '/api/dashboard/supplies/round/stop', method: 'POST' });
     await finishSupplyRound({ branchId: 'b1', roundId: 'r1', totalAmount: 100, nextDate: '2026-12-16' });
     expect(call(5)).toMatchObject({ url: '/api/dashboard/supplies/round/finish', body: { branchId: 'b1', roundId: 'r1', totalAmount: 100, nextDate: '2026-12-16' } });
-    await updateSupplySettings({ staffCanAdd: false });
-    expect(call(6)).toMatchObject({ url: '/api/dashboard/supplies/settings', method: 'PUT', body: { staffCanAdd: false } });
+    await updateSupplySettings({ staffCanAdd: false }, 'biz-1');
+    expect(call(6)).toMatchObject({ url: '/api/dashboard/supplies/settings', method: 'PUT', headers: { 'x-kezek-biz-id': 'biz-1' }, body: { staffCanAdd: false } });
     await fetchSupplyHistory('b1', '2026-12-08T10:00:00.000Z');
     expect(call(7).url).toBe('/api/dashboard/supplies/history?branchId=b1&before=2026-12-08T10%3A00%3A00.000Z');
     await fetchSupplyRound('r1');

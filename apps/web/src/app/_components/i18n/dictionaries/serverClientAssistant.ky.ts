@@ -29,4 +29,6 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.settings.invalid': 'Чат аркылуу жазылуунун жөндөөсүн сактай алган жокпуз. Баракты жаңылаңыз.',
     'server.clientAssistant.settings.whatsappNotConnected': 'WhatsApp Kezek\'ке азырынча туташкан эмес. WhatsApp аркылуу жазылууну туташкандан кийин күйгүзсө болот.',
     'server.clientAssistant.settings.whatsappNotInPlan': 'WhatsApp аркылуу жазылуу кардарлар үчүн чат аркылуу жазылуусу бар тарифтерге кирет.',
+    'server.clientAssistant.settings.telegramNotConnected': 'Telegram Kezek\'ке азырынча туташкан эмес. Telegram аркылуу жазылууну туташкандан кийин күйгүзсө болот.',
+    'server.clientAssistant.settings.telegramNotInPlan': 'Telegram аркылуу жазылуу кардарлар үчүн чатта жазылуусу бар тарифтерге кирет.',
 };

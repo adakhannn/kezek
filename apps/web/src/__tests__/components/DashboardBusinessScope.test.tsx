@@ -10,6 +10,7 @@ jest.mock('@/lib/authBiz', () => ({
     getBizContextForManagers: jest.fn(),
     BizAccessError: class extends Error {},
 }));
+jest.mock('@/lib/sections/businessSections', () => ({ canEditSections: jest.fn(), loadSectionStates: jest.fn(async () => ({})) }));
 jest.mock('next/navigation', () => ({ redirect: jest.fn() }));
 jest.mock('@/app/dashboard/components/MobileSidebar', () => ({
     MobileSidebar: ({ bizId }: { bizId: string }) => <aside>{bizId}</aside>,

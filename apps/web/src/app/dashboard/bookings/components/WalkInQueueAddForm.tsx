@@ -1,5 +1,6 @@
 'use client';
 
+import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
 import { useMemo, useRef, useState } from 'react';
 
 import type { ServiceRow } from './bookingsViewTypes';
@@ -14,6 +15,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 
 type ClientMode = 'none' | 'new' | 'account';
@@ -99,8 +101,12 @@ export function WalkInQueueAddForm({
             setMessage({ variant: 'danger', text: t('queue.add.needAccount', 'Выберите клиента из найденных.') });
             return;
         }
+        if (mode === 'new' && isPhoneIncomplete(phone)) {
+            setMessage({ variant: 'danger', text: t('phoneField.invalid') });
+            return;
+        }
         const client: Partial<QueueAddInput> = mode === 'new'
-            ? { client_name: name.trim() || null, client_phone: phone.trim() || null }
+            ? { client_name: name.trim() || null, client_phone: phoneToSend(phone) || null }
             : mode === 'account' && selected
                 ? selected.accountId
                     ? { client_id: selected.accountId, ...(selected.phone ? { client_phone: selected.phone } : selected.email ? { client_email: selected.email } : {}) }
@@ -186,7 +192,7 @@ export function WalkInQueueAddForm({
                 {mode === 'new' ? (
                     <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <Input label={t('queue.add.name', 'Имя')} value={name} maxLength={100} onChange={(event) => { touched(); setName(event.target.value); }} />
-                        <Input label={t('queue.add.phone', 'Телефон')} value={phone} maxLength={32} inputMode="tel" onChange={(event) => { touched(); setPhone(event.target.value); }} />
+                        <PhoneField label={t('queue.add.phone', 'Телефон')} autoComplete="off" value={phone} onChange={(value) => { touched(); setPhone(value); }} />
                     </div>
                 ) : null}
                 {mode === 'account' ? (

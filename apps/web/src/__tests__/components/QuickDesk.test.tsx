@@ -102,6 +102,6 @@ it('requires client data in new-client mode instead of using the no-client paylo
     expect(createButton().disabled).toBe(true);
     fireEvent.change(screen.getByPlaceholderText('Имя'), {target: {value: 'LIVE TEST'}});
     expect(createButton().disabled).toBe(true);
-    fireEvent.change(screen.getByPlaceholderText('Телефон'), {target: {value: '+996500123456'}});
+    fireEvent.change(screen.getByLabelText('Телефон'), {target: {value: '+996500123456'}});
     expect(createButton().disabled).toBe(false);
 });

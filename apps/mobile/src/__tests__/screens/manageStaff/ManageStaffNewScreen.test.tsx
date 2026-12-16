@@ -7,7 +7,7 @@ import { launchChecklistFixture } from '../../launchChecklistFixture';
 import { createTestQueryClient } from '../../testQueryClient';
 import { apiRequest } from '../../../lib/api';
 import ManageStaffListScreen from '../../../screens/manageStaff/ManageStaffListScreen';
-import ManageStaffNewScreen, { staffPhoneLooksValid } from '../../../screens/manageStaff/ManageStaffNewScreen';
+import ManageStaffNewScreen from '../../../screens/manageStaff/ManageStaffNewScreen';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn() }));
@@ -99,16 +99,16 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
         expect(screen.getByText('Укажите имя мастера.')).toBeTruthy();
 
         fireEvent.changeText(screen.getByTestId('manage-staff-new-name'), ' Айгуль ');
-        fireEvent.changeText(screen.getByTestId('manage-staff-new-phone'), 'позвонить');
+        fireEvent.changeText(screen.getByTestId('manage-staff-new-phone'), '0555 12');
         fireEvent.press(screen.getByTestId('manage-staff-new-by-name-submit'));
-        expect(screen.getByText('Проверьте телефон, например: +996 555 123 456.')).toBeTruthy();
+        expect(screen.getByText('Введите 9 цифр после +996. Номер другой страны начните с «+».')).toBeTruthy();
         expect(posted).toEqual([]);
 
         fireEvent.changeText(screen.getByTestId('manage-staff-new-phone'), '0555 123 456');
         fireEvent.press(screen.getByTestId('manage-staff-new-by-name-submit'));
 
         expect(await screen.findByText('Мастер «Айгуль» добавлен.')).toBeTruthy();
-        expect(posted).toEqual([{ endpoint: '/api/staff/create', body: { full_name: 'Айгуль', phone: '0555 123 456', branch_id: 'b1', is_active: true } }]);
+        expect(posted).toEqual([{ endpoint: '/api/staff/create', body: { full_name: 'Айгуль', phone: '+996555123456', branch_id: 'b1', is_active: true } }]);
         await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Готово', 'Следующий шаг: Кто какие услуги делает', expect.any(Array)));
         // «Перейти» opens the next step's screen.
         const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as { text: string; onPress?: () => void }[];
@@ -155,14 +155,6 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
         fireEvent.press(screen.getByTestId('manage-staff-new-create'));
 
         await waitFor(() => expect(posted.at(-1)).toEqual({ endpoint: '/api/staff/create-from-user', body: { user_id: 'acc', staff_id: 'st-name' } }));
-    });
-
-    test('staffPhoneLooksValid matches the server rule', () => {
-        expect(staffPhoneLooksValid('')).toBe(true);
-        expect(staffPhoneLooksValid('+996 (555) 12-34-56')).toBe(true);
-        expect(staffPhoneLooksValid('0555 123 456')).toBe(true);
-        expect(staffPhoneLooksValid('12')).toBe(false);
-        expect(staffPhoneLooksValid('abc')).toBe(false);
     });
 });
 

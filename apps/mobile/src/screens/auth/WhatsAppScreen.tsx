@@ -13,9 +13,11 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
 import { Ionicons } from '@expo/vector-icons';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import PhoneField from '../../components/ui/PhoneField';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
@@ -199,7 +201,9 @@ export default function WhatsAppScreen() {
         setErrorText(null);
         setOtpError(null);
 
-        const phoneValidationError = getValidationError('phone', phone, t);
+        const phoneValidationError = phone && isPhoneIncomplete(phone)
+            ? t('ui.phone.invalidLocal')
+            : getValidationError('phone', phone, t);
         if (phoneValidationError) {
             showToast(phoneValidationError, 'error');
             setPhoneError(phoneValidationError);
@@ -373,9 +377,9 @@ export default function WhatsAppScreen() {
 
             {step === 'phone' ? (
                 <>
-                    <Input
+                    <PhoneField
                         label={t('auth.whatsapp.phoneLabel')}
-                        placeholder="+996 XXX XX XX XX"
+                        forCode
                         value={phone}
                         onChangeText={(value) => {
                             setPhone(value);
@@ -383,10 +387,7 @@ export default function WhatsAppScreen() {
                             if (phoneError) setPhoneError(null);
                             if (errorText) setErrorText(null);
                         }}
-                        keyboardType="phone-pad"
                         error={phoneError ?? undefined}
-                        helperText={t('auth.whatsapp.phoneHelper')}
-                        accessibilityHint={t('auth.whatsapp.phoneHint')}
                         containerStyle={styles.field}
                         returnKeyType="done"
                         onSubmitEditing={() => {

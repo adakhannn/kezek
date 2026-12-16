@@ -27,6 +27,7 @@ export { default as RibbonProgress } from './RibbonProgress';
 export { default as SalonCover } from './SalonCover';
 export { default as SalonLogo } from './SalonLogo';
 export { default as SalonThumb } from './SalonThumb';
+export { default as PhoneField } from './PhoneField';
 export { default as Screen } from './Screen';
 export { default as ScreenIntro } from './ScreenIntro';
 export { default as Section } from './Section';

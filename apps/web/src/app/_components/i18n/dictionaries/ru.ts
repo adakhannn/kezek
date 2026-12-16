@@ -44,6 +44,7 @@ import { reportsRu } from './reports.ru';
 import { returnRemindersRu } from './returnReminders.ru';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
+import { sectionsRu } from './sections.ru';
 import { selectBusinessRu } from './selectBusiness.ru';
 import { servicesRu } from './services.ru';
 import { staffRu } from './staff.ru';
@@ -88,6 +89,7 @@ export const ru: Translations = Object.assign(
     cabinetRu,
     apiDocsRu,
     devRu,
+    sectionsRu,
     selectBusinessRu,
     networkCheckRu,
     pricingRu,

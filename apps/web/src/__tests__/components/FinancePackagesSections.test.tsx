@@ -1,7 +1,10 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { parseSectionStates } from '@shared-client/sections';
+
 import { SellVisitPackageModal } from '@/app/dashboard/bookings/components/SellVisitPackageModal';
+import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
 import { FinanceCashReportSection } from '@/app/dashboard/finance/components/FinanceCashReportSection';
 import { FinancePackagesSection } from '@/app/dashboard/finance/components/FinancePackagesSection';
 
@@ -52,6 +55,24 @@ test('the packages section shows sales, the advance, and undoes a wrong visit wi
     expect(JSON.parse(init.body)).toEqual({ reason: 'Ошибка' });
     expect(await screen.findByText('Визит возвращён в пакет')).toBeTruthy();
     expect(screen.getByText(/Отменено: Ошибка/)).toBeTruthy();
+});
+
+test('packages switched off: an empty block is hidden, money that exists is not', async () => {
+    const empty = { ...report, sales: { count: 0, total: 0, cash: 0, card: 0, transfer: 0 }, advanceRemaining: 0, advancePackages: 0, salesList: [], uses: [] };
+    const fetchMock = jest.fn().mockResolvedValue(answer(empty));
+    global.fetch = fetchMock as never;
+    const show = () => render(
+        <DashboardBizProvider bizId="biz-1" sections={parseSectionStates({ visit_packages: 'off' })}>
+            <FinancePackagesSection period="month" date="2026-12-05" branchId="all" locale="ru" t={t} />
+        </DashboardBizProvider>,
+    );
+    const { container, unmount } = show();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(container.innerHTML).toBe(''));
+    unmount();
+    fetchMock.mockResolvedValue(answer(report));
+    show();
+    expect(await screen.findByText('Продажи пакетов')).toBeTruthy();
 });
 
 test('a blank or too short reason cannot be sent, and «Не возвращать» closes the dialog', async () => {
