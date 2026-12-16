@@ -178,7 +178,7 @@ Common rule: hidden from menus, home cards, shortcuts and settings entries; noth
 
 Stopping plans and promotions by their own `is_active` means the public page, price calculation and sales code need no extra check. This is the main simplification.
 
-Finance needs a separate look before building: the queue may require an open shift (`walk_in_requires_shift`), while a visit can be marked attended without a shift (`mark_booking_attendance_command` sets `paid`). So a salon can work without finance in principle. Master shifts, review requests and reports in that mode are **not verified**.
+Finance needs a separate look before building: the queue may require an open shift (`walk_in_requires_shift`), while a visit can be marked attended without a shift (`mark_booking_attendance_command` sets `paid`). So a salon can work without finance in principle. Master shifts, review requests and reports in that mode are **not verified**. *Verified on 16 December 2026, see [B10](#b10-finance-checked-on-16-december-2026-not-built).*
 
 ## B3. Tariffs, existing switches, roles
 - Visible = the deployment has it **and** the tariff allows it **and** the owner has not switched it off.
@@ -244,7 +244,7 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 1. **Frame plus supplies, assistant, reports**; settings screen shows the existing switches too; site and app. **L**
 2. **Promotions and visit packages** with stopping and the "closing" state. **M**
 3. **Defaults for new businesses, home card, «Ещё разделы».** **S**
-4. **Finance**, after the separate check. **M to L**
+4. **Finance**, after the separate check. **M to L**. *Checked, waits for a decision: [B10](#b10-finance-checked-on-16-december-2026-not-built)*
 
 ## B8. Tests
 - Resolver: every combination of deployment, tariff, row and obligations.
@@ -258,6 +258,86 @@ Do not hide unused sections automatically. A one-time suggestion on the home scr
 - Owners forget the switch and report a missing section. Covered by «Ещё разделы» and the hidden page.
 - Hiding sold packages would harm clients. Covered by the closing state.
 - Paid features are seen less. Covered by the home card; measure with the section states in admin.
+
+## B10. Finance: checked on 16 December 2026, not built
+
+**Status: stopped at the design, waits for the owner's choice between options 1 and 2.**
+The approved rules are: off hides finance from the owner and the staff; nothing new can be created there; data is kept and
+comes back; the price does not change; switching off is refused while a shift is open or the business owes a master.
+Taken literally, they lose money data that cannot be entered later. Checked by reading the SQL and by running it on a clean
+local database.
+
+### The cases
+
+The visit amount, the payment method, the tip and the master's share exist **only in a shift line**. «Пришёл» without a
+shift sets the status `paid` and writes no money (`mark_booking_attendance_command`).
+
+**Case 1. An ordinary visit.** Shifts cannot be opened, so a day's visits are only marked «Пришёл». After switching on
+again the report shows the visits with no money, the master has earned nothing, and the cash report lacks the cash. The day cannot be
+entered later: a new shift is allowed only for today (`SHIFT_DATE_REQUIRES_EXISTING_SHIFT`), and the mark cannot be undone
+once a package paid the visit (`BOOKING_FINANCIAL_REVIEW_REQUIRED`).
+
+**Case 2. A visit from a prepaid package.** «Пришёл» takes the visit from the package, so the client's advance goes down. The
+same amount never becomes turnover or the master's share. Money already taken from the client disappears from both sides.
+
+Result for two visits of 500 som (one in cash, one from a package of 5 visits for 2500 som, master's share 50%):
+
+| | Through a shift | Marked «Пришёл» without a shift |
+| --- | --- | --- |
+| Visits done in «Отчёты» | 2 | 2 |
+| Turnover | 1000 | **0** |
+| Master's share | 500 | **0** |
+| Advance on the package | 2500, then 2000 after closing | 2000 |
+
+**Case 3. Masters cannot mark visits.** A master finishes visits only through the shift; «Пришёл» needs the owner, an admin or
+a manager. With shifts closed and nobody marking, visits stay «Подтверждено»: no package visit is taken and no review request is sent.
+
+**Case 4. The opposite reading.** If shifts go on working behind a hidden section, the owner pays masters by hand and does not
+record it. On switching on, Kezek shows a debt for all those weeks that has in fact been paid.
+
+### Two options
+
+**Option 1 (recommended). Off means Kezek does not count money, and says so.** Follows the owner's words.
+- No new shifts, no reopening, no payouts, no hour corrections. Visits are finished by «Пришёл», and the master gets that action
+  for his own visits.
+- Each off period is stored. Reports, payouts, the cash report, the master's earnings and the export show «С 3 по 17 января
+  финансы были выключены: 12 визитов без сумм». Never a zero that looks like a real figure. Averages and comparisons skip those days.
+- Switching off is also refused while a **prepaid** package has visits left (case 2). The client finishes it or gets a refund.
+  Discount cards and promotions do not block: no money was taken in advance.
+- The dialog says before switching off: «Суммы, чаевые и заработок мастеров за это время не сохранятся, внести их позже нельзя».
+- Size L. Cost: the money of the off period does not exist, by the owner's own choice.
+
+**Option 2. Off hides the money screens only; shifts go on.** No figure is lost.
+- Masters open and close shifts and enter amounts as now; the cron closes forgotten ones. Hidden: the finance section, cash report, payouts,
+  statistics and the master's earnings. Prepaid packages work without limits.
+- Against the approved words: new records are created, and staff still see amounts in the shift.
+- Needs an answer for case 4: on switching on, a step «Рассчитались, пока финансы были выключены» that records one correction per master.
+- Size M.
+
+Option 1 is recommended: an owner who switches finance off wants no shifts and no sums in his day, and option 2 leaves exactly
+that work in place while hiding its result.
+
+### Where the design and the approval differ or are silent
+
+| Point | Proposal |
+| --- | --- |
+| The design refuses while packages or promotions are on or any package is sold; the approval names only an open shift and a debt | Option 1: prepaid packages with visits left only. Option 2: none |
+| `walk_in_requires_shift` is on by default, so with no shifts the live queue finds no master (`shift_not_open`) | Ignore the rule while finance is off; the setting itself stays |
+| «Debt» counts all time, dismissed masters too. A salon that never recorded payouts owes everything by the figures | Refuse as approved; each master in the dialog leads to his payout form with the sum filled in |
+| The master owes the business (an advance) | Not a refusal. The dialog names the sum; it returns unchanged |
+| Hourly rate, guaranteed minimum | Paid per hours of a shift, so days without a shift give nothing. Covered by the marked period |
+| A day with a closed shift and visits after the switch | The day belongs to the off period from the moment of the switch; the closed shift keeps its figures |
+| Closed shifts: reopening, changing hours | Refused with `section_off`: they can create a debt again. Possible after switching on, for past days too |
+| Races | One advisory lock `section:<biz>:finance` taken by the switch, a new or reopened shift, an hour correction and a payout, as for packages |
+| A shift in the app without a network | Opening is never queued. Saves and the close are. If the owner closes that shift and switches off, the phone gets a conflict and keeps the lines «на проверке»; after switching on the owner can reopen the shift. The dialog warns about phones without a network |
+| Old app versions | The shift and finance screens stay; commands answer 409 `section_off` with the text |
+| Undoing a package visit taken by mistake | The command works without a shift, but its button is only in Finance. Move it to «Пакеты» |
+| Refund of a sold package | Works now from «Пакеты», finance not needed. The refund stays in the ledger |
+| Rating | A day without a shift gets a full score for discipline, so everyone rises. Leave discipline out of such days |
+| Weekly letter, assistant on the site, in the app and in Telegram | No turnover line and no advice from it; the assistant answers that finance is off and gives no zero |
+| Percent and rate in the master's card | Stay editable: they are terms of work, not operations |
+| Reviewing old figures while off | The owner may open past periods from «Раздел выключен», read only |
+| Closing cron and shift mail | Go on: no open shift is left, queued mail about closed ones is sent |
 
 ---
 
