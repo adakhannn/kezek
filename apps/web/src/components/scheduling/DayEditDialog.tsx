@@ -1,12 +1,13 @@
 'use client';
 
+import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { DayHoursEditor } from './DayHoursEditor';
 import { ConflictList } from './ScheduleConflicts';
-import { postSchedule, ScheduleWriteError, type ScheduleConflict } from './scheduleApi';
+import { postSchedule, ScheduleWriteError } from './scheduleApi';
 import { branchFit, branchHoursOn, cloneDay, dayTimesFilled, formatScheduleDay, isoWeekday, rangesLabel, type BranchHoursRow } from './scheduleDays';
 import { useBranchHours } from './useBranchHours';
 
@@ -40,7 +41,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
     const [branchId, setBranchId] = useState(homeBranchId);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
-    const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [branchRows, setBranchRows] = useState<BranchHoursRow[] | null>(null);
     const [branchProblem, setBranchProblem] = useState(false);
 
@@ -50,7 +51,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
         setMode(works || day.source === 'unconfigured' || day.source === 'absence' ? 'work' : 'off');
         setHours(works ? cloneDay(day) : { intervals: [{ start: '', end: '' }], breaks: [] });
         setBranchId(day.branch_id && branches.some(b => b.id === day.branch_id) ? day.branch_id : homeBranchId);
-        setError(''); setConflicts([]); setSaving(false); setBranchProblem(false);
+        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setSaving(false); setBranchProblem(false);
     }, [day, branches, homeBranchId]);
 
     useEffect(() => {
@@ -74,7 +75,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
 
     async function save() {
         if (!day) return;
-        setError(''); setConflicts([]); setBranchProblem(false);
+        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
         let body: unknown;
         if (mode === 'regular') {
             body = { action: 'reset-day', from: day.date, expectedRevision: revision };
@@ -132,7 +133,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
                             : 'border-[var(--border-default)] text-[var(--text-secondary)]',
                     )}>
                         <input type="radio" name="schedule-day-mode" value={option.key} checked={mode === option.key}
-                            onChange={() => { setMode(option.key); setError(''); setConflicts([]); }} className="accent-[var(--accent-primary)]" />
+                            onChange={() => { setMode(option.key); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); }} className="accent-[var(--accent-primary)]" />
                         {option.label}
                     </label>)}
                 </div>
@@ -147,7 +148,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
                     : branchOpen && branchOpen.length > 0 && <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.branchOpen').replace('{hours}', rangesLabel(branchOpen))}</p>}
                 <DayHoursEditor day={hours} onChange={value => { setHours(value); setError(''); }} name={title} disabled={saving} />
             </div>}
-            {error && !conflicts.length && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
+            {error && !conflicts.total && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
             <ConflictList conflicts={conflicts} timezone={timezone} />
         </div>
     </Dialog>;

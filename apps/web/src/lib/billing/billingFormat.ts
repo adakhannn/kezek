@@ -1,5 +1,5 @@
 import type { BillingPlanName, BillingTaxLine } from '@/lib/billing/billingTypes';
-import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { formatDateInText } from '@/lib/kyDateFormat';
 
 /**
  * Formatting of the tariff pages (client-safe): money in som from tyiyn, plan names in the UI
@@ -58,7 +58,7 @@ export function formatBillingDate(value: string | null | undefined, locale: Bill
     if (!value) return '';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return formatLocalizedDate(date, locale, {
+    return formatDateInText(date, locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -71,7 +71,7 @@ export function formatBillingDate(value: string | null | undefined, locale: Bill
 export function formatBillingDay(value: string | null | undefined, locale: BillingLocale | string): string {
     if (!value) return '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatBillingDate(value, locale);
-    return formatLocalizedDate(new Date(`${value}T12:00:00Z`), locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    return formatDateInText(new Date(`${value}T12:00:00Z`), locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** Whole days left until `value` (0 when it has passed); a part of a day counts as a day. */

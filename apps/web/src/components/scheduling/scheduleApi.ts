@@ -1,8 +1,8 @@
-export type ScheduleConflict = { id: string; start_at: string };
+import { readScheduleConflicts, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
 
 /** A refused schedule write: the server's (localized) message and the bookings in the way. */
 export class ScheduleWriteError extends Error {
-    constructor(message: string, readonly code: string | null, readonly conflicts: ScheduleConflict[]) {
+    constructor(message: string, readonly code: string | null, readonly conflicts: ScheduleConflicts) {
         super(message);
     }
 }
@@ -17,6 +17,6 @@ export async function postSchedule(endpoint: string, body: unknown, fallbackMess
     throw new ScheduleWriteError(
         payload.message || fallbackMessage,
         typeof payload.error === 'string' ? payload.error : null,
-        Array.isArray(payload.details) ? payload.details : [],
+        readScheduleConflicts(payload),
     );
 }

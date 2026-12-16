@@ -224,9 +224,9 @@ describe('owner schedule page', () => {
             fetchMock.mockImplementation((url: string, init?: RequestInit) => url.includes('draftKind=week')
                 ? Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: draft([february]) }) }) : before(url, init));
             fireEvent.click(within(confirm).getByRole('button', { name: 'Сохранить график' }));
-            await screen.findByText('График сохранён. Он начнёт действовать с 1 февраля 2027 г..');
+            await screen.findByText('График сохранён. Он начнёт действовать с 1 февраля 2027.');
             const planned = await screen.findByTestId('planned-week-2027-02-01');
-            expect(within(planned).getByText('С 1 февраля 2027 г.: другой график')).not.toBeNull();
+            expect(within(planned).getByText('С 1 февраля 2027: другой график')).not.toBeNull();
             expect(within(planned).getByText('Пн выходной · Вт–Пт 10:00–19:00 · Сб–Вс выходной')).not.toBeNull();
             // The form is back on the week in force today.
             expect((screen.getByLabelText('Понедельник: Рабочий день') as HTMLInputElement).checked).toBe(true);
@@ -250,7 +250,7 @@ describe('owner schedule page', () => {
             await screen.findByTestId('planned-week-2027-02-01');
             expect(screen.queryByText(/он уже запланирован/)).toBeNull();
             fireEvent.click(screen.getByLabelText('Суббота: Рабочий день'));
-            expect(screen.getByText(/С 1 февраля 2027 г. начнёт действовать другой график, он уже запланирован/)).not.toBeNull();
+            expect(screen.getByText(/С 1 февраля 2027 начнёт действовать другой график, он уже запланирован/)).not.toBeNull();
             fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
             expect(within(await screen.findByRole('dialog')).getByText(/он уже запланирован/)).not.toBeNull();
         });

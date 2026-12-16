@@ -1,25 +1,57 @@
 'use client';
 
-import type { ScheduleConflict } from './scheduleApi';
+import { conflictServiceNames, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
+import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
-/** Client bookings that stopped a schedule change: «5 дек. • 12:00». */
-export function ConflictList({ conflicts, timezone }: { conflicts: ScheduleConflict[]; timezone: string }) {
+/**
+ * Client bookings that stopped a schedule change: «5 дек. • 12:00», the client, the service and a link to
+ * the booking, where a manager gets the move («#move», BookingTeamActions) at once. The link opens a new tab, so the change on
+ * this page is not lost. A long list shows its
+ * first bookings and the full count. `message` is the server's refusal; without it, the common title.
+ */
+export function ConflictList({ conflicts: { bookings, total }, timezone = 'Asia/Bishkek', message, withStaff = false }: {
+    conflicts: ScheduleConflicts;
+    /** Used only when the answer does not name the zone of the business. */
+    timezone?: string;
+    message?: string;
+    /** Name the master too: the change concerns more than one. */
+    withStaff?: boolean;
+}) {
     const { t, locale } = useLanguage();
-    if (!conflicts.length) return null;
-    const when = (iso: string) => {
-        const date = new Date(iso);
-        const day = formatLocalizedDate(date, locale, { day: 'numeric', month: 'short', timeZone: timezone });
-        const time = formatLocalizedDate(date, locale, { hour: '2-digit', minute: '2-digit', timeZone: timezone });
-        return `${day} • ${time}`;
-    };
-    return <div className="space-y-2">
-        <AlertBanner variant="danger" compact message={t('scheduleForm.conflictTitle')} />
-        <ul className="list-disc space-y-1 pl-6 text-sm text-[var(--text-primary)]">
-            {conflicts.map(conflict => <li key={conflict.id}>{t('scheduleForm.booking')} {when(conflict.start_at)}</li>)}
-        </ul>
+    if (!total) return null;
+    return <div className="space-y-2" data-testid="schedule-conflicts">
+        <AlertBanner variant="danger" compact message={message || t('scheduleForm.conflictTitle')} />
+        {bookings.length > 0 && <p className="text-sm text-[var(--text-secondary)]">{t('scheduleForm.conflictMove')}</p>}
+        {bookings.length > 0 && <ul className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
+            {bookings.map(booking => {
+                const date = new Date(booking.start_at);
+                const timeZone = booking.timezone ?? timezone;
+                const day = formatLocalizedDate(date, locale, { day: 'numeric', month: 'short', timeZone });
+                const time = formatLocalizedDate(date, locale, { hour: '2-digit', minute: '2-digit', timeZone });
+                const named = Boolean(booking.client_name || booking.services.length);
+                const details = [conflictServiceNames(booking, locale), withStaff ? booking.staff_name : null].filter(Boolean).join(' · ');
+                return <li key={booking.id}>
+                    <Link href={`/booking/${booking.id}#move`} target="_blank" rel="noopener"
+                        className="flex min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-[var(--surface-raised)]">
+                        <span className="min-w-0">
+                            <span className="block font-medium text-[var(--text-primary)]">
+                                {`${day} • ${time}`}{` · ${booking.client_name ?? t(named ? 'scheduleForm.conflictClient' : 'scheduleForm.booking')}`}
+                            </span>
+                            {details && <span className="block break-words text-[var(--text-secondary)]">{details}</span>}
+                        </span>
+                        <span aria-hidden="true" className="shrink-0 text-[var(--accent-primary)]">↗</span>
+                        <span className="sr-only">, {t('scheduleForm.conflictOpen')}</span>
+                    </Link>
+                </li>;
+            })}
+        </ul>}
+        {total > bookings.length && <p className="text-sm text-[var(--text-secondary)]">
+            {t(bookings.length ? 'scheduleForm.conflictMore' : 'scheduleForm.conflictTotal')
+                .replace('{shown}', String(bookings.length)).replace('{total}', String(total))}
+        </p>}
     </div>;
 }

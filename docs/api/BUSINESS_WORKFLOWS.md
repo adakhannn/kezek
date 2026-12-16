@@ -639,6 +639,15 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 
 Источники: [route](../../apps/web/src/app/api/dashboard/rankings/route.ts), [service](../../apps/web/src/lib/rankings/rankingPlacesService.ts).
 
+#### Отказ графика из-за записей
+
+Один вид 409 у пяти изменений: неделя и день (`POST /api/staff/[id]/schedule`, в том числе `reset-day`), отсутствие (`POST /api/staff/[id]/time-off`), часы филиала (`POST /api/branches/[id]/schedule`, `POST /admin/api/businesses/[id]/branches/[branchId]/schedule`), перевод (`POST /api/staff/[id]/transfer`). Код `error` и `message` у каждого свои, как раньше; к ним добавлены:
+
+- `details`: до 20 ближайших записей по времени `[{ id, start_at, end_at, timezone, client_name, staff_name, services: [{ name_ru, name_ky, name_en }] }]`. Только те, которые этот человек вправе открыть: решает база (`schedule_conflict_bookings` → `_internal_booking_actor_allowed`), телефона нет. Поля имён могут быть `null`, если имена не прочитались: неделя и день тогда сохраняют время записей, остальные отказы остаются без `details`.
+- `total`: сколько записей мешает всего, вместе с непоказанными. Нет, если база ещё без миграции 20261231240000.
+
+Старые сборки приложения читают из `details` только `id` и `start_at`. Разбор ответа общий для сайта и приложения: [scheduleConflicts.ts](../../packages/shared-client/src/scheduleConflicts.ts), сервер — [conflictBookings.ts](../../apps/web/src/lib/scheduling/conflictBookings.ts).
+
 ### POST `/api/staff/[id]/schedule`
 
 <!-- api-contract: POST /api/staff/[id]/schedule -->
@@ -649,7 +658,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Публикация | `PublishSchedule`: kind week/day, from YYYY-MM-DD, branchId UUID, expectedRevision целое safe >=0, days. Для week ровно ключи 1–7; для day — day. Каждый день содержит только intervals/breaks, не более 8 диапазонов каждого вида, HH:mm, упорядочены без пересечений, breaks внутри рабочих intervals |
 | Сброс дня | Тело с `action: reset-day`, from и expectedRevision; вызывает отдельный reset RPC |
 | Успех | `data` — успешный результат RPC, в определении publish: ok, revision, id |
-| Ошибки | 503 выключено; 400 SCHEDULE_INVALID/INVALID_BRANCH/OUTSIDE_BRANCH_HOURS/WEEK_REQUIRED; 403 SCHEDULE_FORBIDDEN; 404 SCHEDULE_NOT_FOUND; 409 SCHEDULE_STALE либо conflict с details конфликтующих bookings; другие исключения — handleApiError |
+| Ошибки | 503 выключено; 400 SCHEDULE_INVALID/INVALID_BRANCH/OUTSIDE_BRANCH_HOURS/WEEK_REQUIRED; 403 SCHEDULE_FORBIDDEN; 404 SCHEDULE_NOT_FOUND; 409 SCHEDULE_STALE либо conflict со списком записей (ниже); другие исключения — handleApiError |
 
 RPC проверяет actor, активность staff/филиала, будущую дату и revision, создаёт версию расписания с проверкой бронирований. Reset создаёт версию дня, возвращающую обычную неделю, не удаляет историю. Эти свойства описывают репозиторный SQL, не доказанную установленную версию. Неверный JSON идёт в общий catch, без отдельной стабильной ветки JSON-validation.
 
@@ -677,7 +686,7 @@ RPC проверяет actor, активность staff/филиала, буд�
 | Доступ | Как GET time-off |
 | Body | from/to — существующие YYYY-MM-DD; from >= сегодня бизнеса, to >= from, разница <=365 дней; optional reason string/null, длина <=240; причина trim, пустая становится null. С `DAY_OFF_PICKS_ENABLED`: optional `confirmOverRule` boolean; ключ `kind` — 400 invalid (выходные ставятся только через `/api/dashboard/days-off`) |
 | Успех | `data` — созданная строка с полями GET (включая `kind: "absence"`) и `overRuleDays: string[]` — дни, назначенные сверх правила «один отдыхающий в группе филиалов» (без флага — всегда `[]`); записывается created_by=userId. С флагом запись идёт через RPC `create_staff_absence` (при выключенной настройке бизнеса это прежняя вставка) |
-| Ошибки | 400 invalid для входа/SCHEDULE_INVALID; 409 conflict для SCHEDULE_BOOKING_CONFLICT/SCHEDULE_ABSENCE_OVERLAP; с флагом и включённой настройкой — 409 `day_off_overlap` (`details.days: ["YYYY-MM-DD"]` — выбранные выходные мастера в диапазоне) и 409 `day_off_occupied` (`details.days: [{ date, occupants }]`; повторить с `confirmOverRule: true`); общие 503/401/403/404 и неожиданные ошибки как GET |
+| Ошибки | 400 invalid для входа/SCHEDULE_INVALID; 409 conflict для SCHEDULE_BOOKING_CONFLICT (со [списком записей](#отказ-графика-из-за-записей)) и SCHEDULE_ABSENCE_OVERLAP; с флагом и включённой настройкой — 409 `day_off_overlap` (`details.days: ["YYYY-MM-DD"]` — выбранные выходные мастера в диапазоне) и 409 `day_off_occupied` (`details.days: [{ date, occupants }]`; повторить с `confirmOverRule: true`); общие 503/401/403/404 и неожиданные ошибки как GET |
 
 В HTTP нет строгого запрета неизвестных полей. Проверка пересечений bookings/отсутствий делегирована БД; catch только отображает её маркеры. Источники: [route](../../apps/web/src/app/api/staff/[id]/time-off/route.ts), [handler](../../apps/web/src/lib/scheduling/timeOffServer.ts), [validDate](../../apps/web/src/lib/scheduling/model.ts).
 

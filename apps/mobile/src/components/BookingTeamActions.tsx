@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -18,10 +18,10 @@ import Card from './ui/Card';
  * What the team may do about a visit that will not happen (docs/BOOKING_CANCELLATION.md), as on the website: a master
  * says «Не смогу принять» or takes it back, a manager decides or moves it, whoever may cancel cancels with a reason. The server says
  * what the reader may do now, with the booking's history; an older server says nothing and nothing is drawn.
- * `ownCancel` false: the screen has its own cancel button.
+ * `ownCancel` false: the screen has its own cancel button. `openMove`: the move opens at once, and only once.
  */
-export default function BookingTeamActions({ bookingId, startAt, timezone, ownCancel = true }: {
-    bookingId: string; startAt: string; timezone?: string | null; ownCancel?: boolean;
+export default function BookingTeamActions({ bookingId, startAt, timezone, ownCancel = true, openMove = false }: {
+    bookingId: string; startAt: string; timezone?: string | null; ownCancel?: boolean; openMove?: boolean;
 }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
@@ -38,10 +38,16 @@ export default function BookingTeamActions({ bookingId, startAt, timezone, ownCa
 
     const request = data?.request;
     const actions = data?.actions;
+    const canMove = actions?.can_move === true;
+    const moveOffered = useRef(false);
+    useEffect(() => {
+        if (!openMove || !canMove || moveOffered.current) return;
+        moveOffered.current = true;
+        setMoving(true);
+    }, [openMove, canMove]);
     if (!actions) return null;
     const busy = step.isPending;
     const canCancel = ownCancel && actions.can_cancel && !actions.can_decide;
-    const canMove = actions.can_move === true;
     if (!moving && !actions.can_request && !canCancel && !canMove && !(request && (actions.can_decide || actions.can_withdraw))) return null;
 
     const ask = async () => {

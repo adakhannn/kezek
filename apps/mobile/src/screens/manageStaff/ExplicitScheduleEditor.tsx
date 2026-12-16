@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatInTimeZone } from 'date-fns-tz';
+import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { StatusPill } from '../../components/ui/Badge';
@@ -28,6 +28,7 @@ import {
 } from './api';
 import { staffErrorMessage } from './errors';
 import { groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
+import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
 import { useScheduleDraft, type ScheduleBase } from './useScheduleDraft';
@@ -41,13 +42,6 @@ const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
     '6': 'manageStaff.staff.schedule.dayOfWeek.saturday',
     '7': 'manageStaff.staff.schedule.dayOfWeek.sunday',
 };
-
-type Conflict = { id: string; start_at: string };
-
-function conflictsOf(error: unknown): Conflict[] {
-    const details = (error as { details?: { details?: unknown } } | null)?.details?.details;
-    return Array.isArray(details) ? (details as Conflict[]) : [];
-}
 
 const isStale = (error: unknown) => (error as { details?: { error?: string } } | null)?.details?.error === 'SCHEDULE_STALE';
 
@@ -80,7 +74,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const [draftFrom, setDraftFrom] = useState('');
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
-    const [conflicts, setConflicts] = useState<Conflict[]>([]);
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
 
     const refresh = useCallback(async () => {
         const requestId = ++sequence.current;
@@ -110,14 +104,14 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     });
     const { base, days, setDays, branchId, setBranchId } = draft;
 
-    const clearMessages = () => { setNotice(null); setConflicts([]); };
+    const clearMessages = () => { setNotice(null); setConflicts(NO_SCHEDULE_CONFLICTS); };
     const changeDay = (key: string, value: ScheduleDayPlan) => { setDays((current) => ({ ...current, [key]: value })); clearMessages(); };
     const moveTo = (date: string) => { setDraftFrom(date); if (kind === 'week') draft.showWeekOn(date); clearMessages(); };
     const nextPlanned = kind === 'week' ? draft.planned.find((week) => !!week.from && week.from > draftFrom) : undefined;
     const overridden = nextPlanned?.from ? t('manageStaff.scheduleForm.plannedOverrides', { date: dmy(nextPlanned.from) }) : '';
     const reloadAll = async () => { clearMessages(); await Promise.all([refresh(), draft.reload()]); };
     const failed = (error: unknown) => {
-        setConflicts(conflictsOf(error));
+        setConflicts(scheduleConflictsOf(error));
         setNotice({ variant: 'danger', message: staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t), stale: isStale(error) });
     };
 
@@ -430,15 +424,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                             action={notice.stale ? <Button title={t('manageStaff.form.refresh')} size="sm" variant="outline" onPress={() => void reloadAll()} /> : undefined}
                         />
                     ) : null}
-                    {conflicts.length > 0 ? (
-                        <View style={ui.inset}>
-                            {conflicts.map((conflict) => (
-                                <Text key={conflict.id} style={ui.muted}>
-                                    • {t('manageStaff.scheduleForm.booking')} {formatInTimeZone(new Date(conflict.start_at), snapshot.timezone || 'UTC', 'dd.MM.yyyy HH:mm')}
-                                </Text>
-                            ))}
-                        </View>
-                    ) : null}
+                    <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={snapshot.timezone} />
                     {base ? (
                         <Button
                             title={t(saving ? 'manageStaff.scheduleForm.save' : kind === 'week' ? 'manageStaff.scheduleForm.saveWeek' : 'manageStaff.scheduleForm.saveDay')}
@@ -451,7 +437,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                 </Section>
             ) : null}
 
-            <TimeOffEditor bizId={bizId} staffId={staffId} onChanged={refresh} />
+            <TimeOffEditor bizId={bizId} staffId={staffId} timezone={snapshot?.timezone} onChanged={refresh} />
         </View>
     );
 }
@@ -509,7 +495,7 @@ function RangesEditor({ label, ranges: items, onChange, disabled }: {
 }
 
 /** The website's TimeOffEditor: the staff member's absences, created and cancelled after review. */
-function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: string; onChanged: () => Promise<unknown> }) {
+function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string; staffId: string; timezone?: string; onChanged: () => Promise<unknown> }) {
     const { t } = useLanguage();
     const { confirm } = useConfirm();
     const [items, setItems] = useState<TimeOff[]>([]);
@@ -520,6 +506,7 @@ function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: 
     const [review, setReview] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [notice, setNotice] = useState('');
     const inFlight = useRef(false);
 
@@ -537,6 +524,7 @@ function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: 
 
     const create = async () => {
         if (inFlight.current) return;
+        setConflicts(NO_SCHEDULE_CONFLICTS);
         if (!validTimeOff(from, to, today)) { setError(t('manageStaff.scheduleForm.absenceInvalid')); return; }
         if (!review) { setError(''); setNotice(''); setReview(true); return; }
         inFlight.current = true; setBusy(true); setError('');
@@ -545,6 +533,7 @@ function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: 
             setReview(false); setReason(''); setNotice(t('manageStaff.scheduleForm.absenceCreated'));
             await Promise.all([load(), onChanged()]);
         } catch (cause) {
+            setConflicts(scheduleConflictsOf(cause));
             setError(staffErrorMessage(cause, t('manageStaff.scheduleForm.absenceSaveError'), t));
         } finally { inFlight.current = false; setBusy(false); }
     };
@@ -559,7 +548,7 @@ function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: 
             variant: 'danger',
         });
         if (!accepted) return;
-        inFlight.current = true; setBusy(true); setError('');
+        inFlight.current = true; setBusy(true); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS);
         try {
             await cancelTimeOff(bizId, staffId, item.id);
             setNotice(t('manageStaff.scheduleForm.absenceCancelled'));
@@ -597,8 +586,9 @@ function TimeOffEditor({ bizId, staffId, onChanged }: { bizId: string; staffId: 
             </View>
             {error ? (
                 <FeedbackBanner variant="danger" message={error} compact
-                    action={<Button title={t('manageStaff.scheduleForm.retry')} size="sm" variant="outline" onPress={() => void load().then(() => setError('')).catch(() => {})} />} />
+                    action={conflicts.total ? undefined : <Button title={t('manageStaff.scheduleForm.retry')} size="sm" variant="outline" onPress={() => void load().then(() => setError('')).catch(() => {})} />} />
             ) : null}
+            <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={timezone} />
             {notice ? <FeedbackBanner variant="success" message={notice} compact /> : null}
             <Text style={ui.label}>{t('manageStaff.scheduleForm.absenceHistory')}</Text>
             {items.length === 0 ? (

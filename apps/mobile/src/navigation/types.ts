@@ -107,7 +107,8 @@ export type RootStackParamList = {
     /** tab/deskView: a queue push opens «Ресепшен» on its live queue. */
     ManageBookings: ManageRouteParams & { tab?: 'calendar' | 'list' | 'desk'; deskView?: 'booking' | 'queue' };
     /** One booking in the business cabinet: details and the owner's / manager's actions. */
-    ManageBookingDetails: ManageRouteParams & { bookingId: string };
+    /** `move`: open «Перенести или сменить мастера» at once, when the reader may. */
+    ManageBookingDetails: ManageRouteParams & { bookingId: string; move?: boolean };
     /** «Клиенты» (the website's /dashboard/clients): owner, admin and manager. */
     ManageClients: ManageRouteParams;
     /**

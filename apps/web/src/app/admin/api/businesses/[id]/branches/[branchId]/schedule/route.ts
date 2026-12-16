@@ -7,6 +7,7 @@ import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import {logError} from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
+import { blockingFromError, readBlockingBookings } from '@/lib/scheduling/conflictBookings';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
@@ -61,12 +62,11 @@ export const POST = withLocalizedMessages(async function POST(req: Request) {
             const { error } = await admin.rpc('replace_branch_schedule', {
                 p_biz: id, p_branch: branchId, p_actor: user.id, p_days: body.schedule,
             });
-            if (error) {
-                const conflict = error.message.includes('SCHEDULE_BOOKING_CONFLICT');
-                return NextResponse.json({ ok: false, error: conflict
-                    ? 'Новые часы конфликтуют с записями клиентов. Изменение не применено.'
-                    : 'Проверьте все семь дней, интервалы и перерывы.' }, { status: conflict ? 409 : 400 });
+            if (error?.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
+                const blocking = await readBlockingBookings({ actorId: user.id, bizId: id, blocking: blockingFromError(error) });
+                return NextResponse.json({ ok: false, error: 'Новые часы конфликтуют с записями клиентов. Изменение не применено.', ...blocking }, { status: 409 });
             }
+            if (error) return NextResponse.json({ ok: false, error: 'Проверьте все семь дней, интервалы и перерывы.' }, { status: 400 });
             return NextResponse.json({ ok: true });
         }
 

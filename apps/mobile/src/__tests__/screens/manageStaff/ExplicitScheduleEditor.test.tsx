@@ -8,6 +8,9 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
 jest.mock('../../../lib/supabase', () => ({ supabase: { from: jest.fn(), auth: { getSession: jest.fn() } } }));
 
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+
 const mockConfirm = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 
@@ -183,7 +186,50 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         expect(screen.getAllByText('Не работает')).toHaveLength(1);
     });
 
-    test('a refused save names the visits without internal numbers', async () => {
+    test('a refused week lists the client, the service and the full count; a row opens the booking (B-011)', async () => {
+        post.mockRejectedValue(Object.assign(new Error('Есть записи клиентов.'), {
+            status: 409,
+            details: {
+                ok: false, error: 'conflict', message: 'Есть записи клиентов.', total: 23,
+                details: [{
+                    id: 'b-1', start_at: '2026-12-21T05:00:00Z', end_at: '2026-12-21T06:00:00Z', timezone: 'Asia/Bishkek', client_name: 'Айгуль', staff_name: 'Азиз',
+                    services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }, { name_ru: 'Укладка', name_ky: null, name_en: null }],
+                }],
+            },
+        }));
+        renderEditor();
+        await openWeek();
+        removeFirstRange('1');
+        fireEvent.press(screen.getByText('Сохранить график'));
+        const row = await screen.findByText('21.12.2026 11:00 · Айгуль');
+        expect(screen.getByText('Стрижка, Укладка')).toBeTruthy();
+        expect(screen.getByText(/Показаны первые 1 из 23/)).toBeTruthy();
+        fireEvent.press(row);
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', { bizId: 'biz-1', tz: 'Asia/Bishkek', bookingId: 'b-1', move: true });
+        // The change is still in the form after a look at the booking.
+        expect(within(screen.getByTestId('schedule-edit-1')).getByText('Выходной')).toBeTruthy();
+    });
+
+    test('a refused absence lists the visits too', async () => {
+        const previous = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => {
+            if (!endpoint.includes('/time-off') || options?.method !== 'POST') return previous(endpoint, options);
+            throw Object.assign(new Error('На эти даты уже есть записи клиентов.'), {
+                status: 409,
+                details: { error: 'conflict', total: 1, details: [{ id: 'b-2', start_at: '2026-12-16T05:00:00Z', timezone: 'Asia/Bishkek', client_name: null, staff_name: null, services: [{ name_ru: 'Маникюр' }] }] },
+            });
+        });
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Проверить отсутствие'));
+        fireEvent.press(await screen.findByText('Подтвердить отсутствие'));
+        expect(await screen.findByText('16.12.2026 11:00 · Клиент')).toBeTruthy();
+        expect(screen.getByText('Маникюр')).toBeTruthy();
+        expect(screen.getByText('На эти даты уже есть записи клиентов.')).toBeTruthy();
+        expect(screen.queryByText(/из 1/)).toBeNull();
+    });
+
+    test('a refused save names the visits without internal numbers (an answer without names)', async () => {
         post.mockRejectedValue(Object.assign(new Error('Есть записи клиентов.'), {
             status: 409, details: { details: [{ id: 'abcdef12-0000', start_at: '2026-12-21T05:00:00Z' }] },
         }));

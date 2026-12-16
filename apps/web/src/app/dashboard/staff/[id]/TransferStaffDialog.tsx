@@ -1,9 +1,11 @@
 'use client';
 
+import { NO_SCHEDULE_CONFLICTS, readScheduleConflicts } from '@shared-client/scheduleConflicts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ConflictList } from '@/components/scheduling/ScheduleConflicts';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -27,6 +29,7 @@ export default function TransferStaffDialog({
     const [target, setTarget] = useState<string>('');
     const [loading, setLoading] = useState(false);
     const [err, setErr] = useState<string | null>(null);
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
 
     const otherBranches = branches.filter((branch) => branch.id !== currentBranchId);
     const currentBranch = branches.find((branch) => branch.id === currentBranchId);
@@ -34,6 +37,7 @@ export default function TransferStaffDialog({
     async function submit() {
         setLoading(true);
         setErr(null);
+        setConflicts(NO_SCHEDULE_CONFLICTS);
 
         try {
             if (!target) {
@@ -50,6 +54,7 @@ export default function TransferStaffDialog({
             const json = await res.json().catch(() => ({ ok: false, error: 'NON_JSON_RESPONSE' }));
             if (!res.ok || !json.ok) {
                 setErr(json.message ?? json.error ?? `HTTP_${res.status}`);
+                if (res.status === 409) setConflicts(readScheduleConflicts(json));
                 setLoading(false);
                 return;
             }
@@ -77,6 +82,7 @@ export default function TransferStaffDialog({
                     setOpen(true);
                     setTarget('');
                     setErr(null);
+                    setConflicts(NO_SCHEDULE_CONFLICTS);
                 }}
             >
                 {t('staff.transfer.button', 'Перевести сотрудника')}
@@ -134,7 +140,7 @@ export default function TransferStaffDialog({
                         <select
                             className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-elevated)] px-4 py-2.5 text-sm text-[var(--text-primary)] transition-colors focus:border-[var(--focus-ring)] focus:outline-none focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--focus-ring)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-50"
                             value={target}
-                            onChange={(event) => setTarget(event.target.value)}
+                            onChange={(event) => { setTarget(event.target.value); setErr(null); setConflicts(NO_SCHEDULE_CONFLICTS); }}
                             disabled={loading}
                         >
                             <option value="">{t('staff.transfer.target.select', '— выберите филиал —')}</option>
@@ -158,7 +164,8 @@ export default function TransferStaffDialog({
                         ].join(' ')}
                     />
 
-                    {err ? <AlertBanner variant="danger" message={err} /> : null}
+                    {err && !conflicts.total ? <AlertBanner variant="danger" message={err} /> : null}
+                    <ConflictList conflicts={conflicts} message={err ?? undefined} />
                 </div>
             </Dialog>
         </div>

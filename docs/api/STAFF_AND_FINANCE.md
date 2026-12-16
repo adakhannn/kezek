@@ -344,6 +344,8 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | 409 | `SCHEDULE_STALE`, `SCHEDULE_BOOKING_CONFLICT`, `SCHEDULE_FUTURE_ASSIGNMENT` |
 | 500 | `internal` для нераспознанной ошибки RPC |
 
+`SCHEDULE_BOOKING_CONFLICT`: Список записей (`details`) и `total` — [общий отказ по записям](BUSINESS_WORKFLOWS.md#отказ-графика-из-за-записей).
+
 Команда блокирует целевой филиал и staff, проверяет ожидаемый основной филиал, будущие назначения и совместимость бронирований; изменение членства, назначения и аудит выполняются внутри неё. Опубликованные планы сохраняют свой филиал. Прежняя ветка без explicit scheduling меняла назначения и `staff.branch_id` отдельными запросами; БД разрешает менять `staff.branch_id` только внутри команды (`guard_staff_home_change`), поэтому та ветка падала уже после смены назначений. Она удалена вместе с `copy_schedule`. Все режимы также допускают 429 и ошибки общей внешней обёртки.
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/transfer/route.ts), [HTTP и таблица RPC-ошибок](../../apps/web/src/lib/staffTransferHttpService.ts), [SQL-определение](../../supabase/migrations_archive/20260918133000_atomic_staff_home_transfer.sql).

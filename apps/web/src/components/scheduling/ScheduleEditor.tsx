@@ -63,7 +63,7 @@ export default function ScheduleEditor({ staffId, branches, homeBranchId }: {
             </summary>
             <div className="space-y-4 border-t border-[var(--border-subtle)] px-4 py-4">
                 <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.otherBranchHint')}</p>
-                <TimeOffEditor staffId={staffId} onChanged={refresh} />
+                <TimeOffEditor staffId={staffId} timezone={snapshot?.timezone} onChanged={refresh} />
             </div>
         </details>
 

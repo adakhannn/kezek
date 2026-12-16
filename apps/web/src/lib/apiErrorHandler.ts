@@ -96,6 +96,8 @@ export type ApiErrorResponse = {
     error: string;
     message?: string;
     details?: unknown;
+    /** Schedule refusals over bookings: how many bookings there are in all (`details` lists the first of them). */
+    total?: number;
 };
 
 /**
@@ -128,15 +130,17 @@ export type ApiErrorType =
  * @param message - Человекочитаемое сообщение (опционально)
  * @param details - Дополнительные данные для отладки (опционально)
  * @param status - HTTP статус (по умолчанию 500)
+ * @param extra - Дополнительные поля рядом с details (total: сколько всего записей мешает изменению графика)
  * @returns NextResponse с телом { ok: false, error, message?, details? }
  */
 export function createErrorResponse(
     error: ApiErrorType,
     message?: string,
     details?: unknown,
-    status: number = 500
+    status: number = 500,
+    extra?: Pick<ApiErrorResponse, 'total'>
 ): NextResponse<ApiErrorResponse> {
-    const response = buildErrorResponse(error, message, details, status);
+    const response = buildErrorResponse(error, message, details, status, extra);
     // A 5xx answer always leaves a trace (ARCH-04); 4xx answers are the client's business.
     if (status >= 500) {
         report(() => logError('ApiErrorResponse', `HTTP ${status} ${error}`, { status, error, message, details }, serverErrorMeta(status)));
@@ -169,10 +173,12 @@ function buildErrorResponse(
     message: string | undefined,
     details: unknown,
     status: number,
+    extra?: Pick<ApiErrorResponse, 'total'>,
 ): NextResponse<ApiErrorResponse> {
     const response: ApiErrorResponse = {
         ok: false,
         error,
+        ...extra,
     };
 
     if (message) {

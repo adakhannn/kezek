@@ -3511,6 +3511,17 @@ AS $function$
 $function$
 ;
 
+-- signature: private.schedule_conflict_detail(uuid[])
+CREATE OR REPLACE FUNCTION private.schedule_conflict_detail(p_ids uuid[])
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    select jsonb_build_object('total', cardinality(p_ids), 'ids', to_jsonb(p_ids[1:20]))::text
+$function$
+;
+
 -- signature: private.schedule_planned_days(uuid[],date,date,boolean)
 CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false)
  RETURNS TABLE(staff_id uuid, day date, planned jsonb)
@@ -15036,22 +15047,23 @@ CREATE OR REPLACE FUNCTION public.guard_staff_absence_booking()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-                                                                    declare business_tz text;
-                                                                    begin
-                                                                     if tg_op='UPDATE' then
-                                                                        if old.cancelled_at is not null or new.cancelled_at is null or new.cancelled_by is null or (to_jsonb(new)-'cancelled_at'-'cancelled_by') is distinct from (to_jsonb(old)-'cancelled_at'-'cancelled_by') then raise exception 'SCHEDULE_INVALID'; end if;
-                                                                         else
-                                                                            if new.cancelled_at is not null or new.cancelled_by is not null then raise exception 'SCHEDULE_INVALID'; end if;
-                                                                             end if;
-                                                                              perform 1 from public.staff where id=new.staff_id and biz_id=new.biz_id for update;
-                                                                               if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
-                                                                                if tg_op='UPDATE' then return new; end if;
-                                                                                 if new.date_from is null or new.date_to is null or new.date_to<new.date_from then raise exception 'SCHEDULE_INVALID'; end if;
-                                                                                  if exists(select 1 from public.staff_time_off t where t.staff_id=new.staff_id and t.biz_id=new.biz_id and t.cancelled_at is null and t.date_from<=new.date_to and t.date_to>=new.date_from) then raise exception 'SCHEDULE_ABSENCE_OVERLAP'; end if;
-                                                                                   select coalesce(tz,'Asia/Bishkek') into business_tz from public.businesses where id=new.biz_id;
-                                                                                    if exists(select 1 from public.bookings b where b.staff_id=new.staff_id and b.biz_id=new.biz_id and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now())) and b.end_at>now() and b.start_at<((new.date_to+1)::timestamp at time zone business_tz) and b.end_at>(new.date_from::timestamp at time zone business_tz)) then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;
-                                                                                     return new;
-                                                                                     end $function$
+ declare business_tz text; blocking uuid[];
+ begin
+ if tg_op='UPDATE' then
+ if old.cancelled_at is not null or new.cancelled_at is null or new.cancelled_by is null or (to_jsonb(new)-'cancelled_at'-'cancelled_by') is distinct from (to_jsonb(old)-'cancelled_at'-'cancelled_by') then raise exception 'SCHEDULE_INVALID'; end if;
+ else
+ if new.cancelled_at is not null or new.cancelled_by is not null then raise exception 'SCHEDULE_INVALID'; end if;
+ end if;
+ perform 1 from public.staff where id=new.staff_id and biz_id=new.biz_id for update;
+ if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
+ if tg_op='UPDATE' then return new; end if;
+ if new.date_from is null or new.date_to is null or new.date_to<new.date_from then raise exception 'SCHEDULE_INVALID'; end if;
+ if exists(select 1 from public.staff_time_off t where t.staff_id=new.staff_id and t.biz_id=new.biz_id and t.cancelled_at is null and t.date_from<=new.date_to and t.date_to>=new.date_from) then raise exception 'SCHEDULE_ABSENCE_OVERLAP'; end if;
+ select coalesce(tz,'Asia/Bishkek') into business_tz from public.businesses where id=new.biz_id;
+ select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.staff_id=new.staff_id and b.biz_id=new.biz_id and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now())) and b.end_at>now() and b.start_at<((new.date_to+1)::timestamp at time zone business_tz) and b.end_at>(new.date_from::timestamp at time zone business_tz);
+ if blocking is not null then raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
+ return new;
+ end $function$
 ;
 
 -- signature: public.guard_staff_home_change()
@@ -17009,7 +17021,7 @@ CREATE OR REPLACE FUNCTION public.publish_staff_schedule(p_staff uuid, p_biz uui
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; tz text; rev bigint; k text; conflicts jsonb; created_id uuid; weekday int;
+declare st record; tz text; rev bigint; k text; conflicts jsonb; conflicts_total int; created_id uuid; weekday int;
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
     -- Serializes competing publications and booking writes for this employee.
@@ -17037,16 +17049,18 @@ begin
     begin
         insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by)
         values(p_staff,p_biz,p_branch,p_kind,p_from,p_days,rev+1,p_actor) returning id into created_id;
-        select jsonb_agg(jsonb_build_object('id',b.id,'start_at',b.start_at,'end_at',b.end_at)) into conflicts
-        from public.bookings b where b.staff_id=p_staff and b.biz_id=p_biz
+        select jsonb_agg(jsonb_build_object('id',c.id,'start_at',c.start_at,'end_at',c.end_at) order by c.start_at,c.id)
+            filter (where c.n<=20), count(*) into conflicts, conflicts_total
+        from (select b.id,b.start_at,b.end_at,row_number() over (order by b.start_at,b.id) n
+            from public.bookings b where b.staff_id=p_staff and b.biz_id=p_biz
             and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
             and (b.start_at at time zone tz)::date>=p_from
             and (p_kind='week' or (b.start_at at time zone tz)::date=p_from)
-            and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at);
+            and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at)) c;
         if conflicts is not null then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;
     exception when raise_exception then
         if sqlerrm='SCHEDULE_BOOKING_CONFLICT' then
-            return jsonb_build_object('ok',false,'error','SCHEDULE_BOOKING_CONFLICT','conflicts',conflicts);
+            return jsonb_build_object('ok',false,'error','SCHEDULE_BOOKING_CONFLICT','conflicts',conflicts,'total',conflicts_total);
         end if;
         raise;
     end;
@@ -18702,7 +18716,7 @@ CREATE OR REPLACE FUNCTION public.replace_branch_schedule(p_biz uuid, p_branch u
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare item jsonb;
+declare item jsonb; blocking uuid[];
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
     -- NO KEY UPDATE: a booking holding a staff row still takes KEY SHARE on the branch (20261223100000).
@@ -18720,11 +18734,12 @@ begin
     delete from public.branch_working_hours where biz_id=p_biz and branch_id=p_branch;
     insert into public.branch_working_hours(biz_id,branch_id,day_of_week,intervals,breaks)
         select p_biz,p_branch,(x->>'day_of_week')::int,x->'intervals',x->'breaks' from jsonb_array_elements(p_days) x;
-    if exists(select 1 from public.bookings b where b.biz_id=p_biz and b.branch_id=p_branch and b.end_at>now()
+    select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.biz_id=p_biz and b.branch_id=p_branch and b.end_at>now()
         and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
         and exists(select 1 from public.staff_schedule_versions v where v.staff_id=b.staff_id)
-        and not public.schedule_contains_booking(b.staff_id,b.branch_id,b.start_at,b.end_at))
-        then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;
+        and not public.schedule_contains_booking(b.staff_id,b.branch_id,b.start_at,b.end_at);
+    if blocking is not null then
+        raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
 end;
 $function$
 ;
@@ -19930,6 +19945,33 @@ begin
     pauses:=coalesce(p_day->'breaks','[]'::jsonb)||coalesce(hours.breaks,'[]'::jsonb);
     return p_day || jsonb_build_object('intervals',effective,'breaks',pauses);
 end;
+$function$
+;
+
+-- signature: public.schedule_conflict_bookings(uuid,uuid,uuid[])
+CREATE OR REPLACE FUNCTION public.schedule_conflict_bookings(p_actor uuid, p_biz uuid, p_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(jsonb_agg(jsonb_build_object(
+               'id', x.id, 'start_at', x.start_at, 'end_at', x.end_at,
+               'timezone', x.timezone, 'client_name', x.client_name, 'staff_name', x.staff_name, 'services', x.services) order by x.start_at, x.id), '[]'::jsonb)
+      from (select b.id, b.start_at, b.end_at, coalesce(z.tz, 'Asia/Bishkek') as timezone, st.full_name as staff_name,
+                   coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), '')) as client_name,
+                   coalesce((select jsonb_agg(jsonb_build_object('name_ru', s.name_ru, 'name_ky', s.name_ky, 'name_en', s.name_en)
+                                       order by bs.order_index nulls last, bs.id)
+                               from public.booking_services bs join public.services s on s.id = bs.service_id where bs.booking_id = b.id),
+                            (select jsonb_build_array(jsonb_build_object('name_ru', s.name_ru, 'name_ky', s.name_ky, 'name_en', s.name_en))
+                               from public.services s where s.id = b.service_id), '[]'::jsonb) as services
+              from public.bookings b
+              join public.businesses z on z.id = b.biz_id
+              left join public.staff st on st.id = b.staff_id
+              left join public.profiles p on p.id = b.client_id
+             where b.id = any(p_ids) and b.biz_id = p_biz
+               and public._internal_booking_actor_allowed(p_actor, b.biz_id, b.branch_id, b.staff_id)
+             order by b.start_at, b.id limit 20) x
 $function$
 ;
 
@@ -21628,7 +21670,7 @@ CREATE OR REPLACE FUNCTION public.transfer_staff_home(p_staff uuid, p_biz uuid, 
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; today date; tz text;
+declare st record; today date; tz text; blocking uuid[];
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
     -- Same branch -> staff lock order as replacement of branch opening hours. NO KEY UPDATE: a booking
@@ -21654,10 +21696,11 @@ begin
     update public.staff set branch_id=p_target where id=p_staff;
     -- Published plans keep their branch; legacy inherited hours may change location.
     -- A conflicting future reservation aborts membership, assignments and audit together.
-    if exists(select 1 from public.bookings b where b.staff_id=p_staff and b.end_at>now()
+    select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.staff_id=p_staff and b.end_at>now()
         and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
-        and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at))
-        then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;
+        and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at);
+    if blocking is not null then
+        raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
     return jsonb_build_object('note','HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED');
 end;
 $function$

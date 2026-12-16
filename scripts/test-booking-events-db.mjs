@@ -1,5 +1,6 @@
 // Booking history, cancellation and move rules on the full migration chain (docs/BOOKING_CANCELLATION.md): runs
-// scripts/booking-events-checks.sql, scripts/booking-cancel-requests-checks.sql and scripts/booking-move-checks.sql, each in a
+// scripts/booking-events-checks.sql, scripts/booking-cancel-requests-checks.sql, scripts/booking-move-checks.sql and
+// scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -20,9 +21,12 @@ if (!container) {
 const [command, prefix] = container
     ? ['docker', ['exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', container, 'psql', '-U', 'postgres', '-d', 'postgres']]
     : ['psql', [`--dbname=${target}`]];
-// Each file creates its own synthetic business: they run apart, and both roll back. The last two open and roll back
+// Each file creates its own synthetic business: they run apart, and all roll back. The last three open and roll back
 // their own transactions (they are the prod probes as they stand).
-for (const [file, ownTransaction] of [['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true]]) {
+for (const [file, ownTransaction] of [
+    ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
+    ['sql/probe-schedule-conflict-lists.sql', true],
+]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
         input: ownTransaction ? checks : `begin;\n${checks}\nrollback;\n`, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024,

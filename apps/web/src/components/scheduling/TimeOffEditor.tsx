@@ -1,8 +1,10 @@
 'use client';
 
 import type { DayOffOccupant } from '@shared-client/dayOff';
+import { NO_SCHEDULE_CONFLICTS, readScheduleConflicts } from '@shared-client/scheduleConflicts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ConflictList } from './ScheduleConflicts';
 import { formatScheduleDay } from './scheduleDays';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -13,7 +15,7 @@ import { occupantLabel, type DayOffT } from '@/lib/dayOff/dayOffView';
 type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null; kind?: 'absence' | 'day_off' };
 type OccupiedDay = { date: string; occupants: DayOffOccupant[] };
 
-export default function TimeOffEditor({ staffId, onChanged }: { staffId: string; onChanged: () => Promise<unknown> }) {
+export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffId: string; timezone?: string; onChanged: () => Promise<unknown> }) {
     const { t, locale } = useLanguage();
     const day = (ymd: string) => formatScheduleDay(ymd, locale);
     const endpoint = `/api/staff/${staffId}/time-off`;
@@ -26,6 +28,7 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
     const [cancelId, setCancelId] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [notice, setNotice] = useState('');
     // 409 day_off_occupied: the group already rests on these days; one more confirmation sets the absence over the rule.
     const [occupied, setOccupied] = useState<OccupiedDay[] | null>(null);
@@ -43,6 +46,7 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
 
     async function create() {
         if (inFlight.current) return;
+        setConflicts(NO_SCHEDULE_CONFLICTS);
         if (!from || !to || from < today || to < from ||
             (Date.parse(to) - Date.parse(from)) / 86400000 > 365) {
             setError(t('scheduleForm.absenceInvalid')); return;
@@ -61,6 +65,7 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
                 const days: string[] = Array.isArray(payload.details?.days) ? payload.details.days : [];
                 throw new Error(t('scheduleForm.overlapBody').replace('{dates}', days.map(day).join(', ')));
             }
+            if (response.status === 409) setConflicts(readScheduleConflicts(payload));
             if (!response.ok || !payload.ok) throw new Error(payload.message || t('scheduleForm.absenceSaveError'));
             setOccupied(null); setReview(false); setFrom(''); setTo(''); setReason(''); setNotice(t('scheduleForm.absenceCreated'));
             await Promise.all([load(), onChanged()]);
@@ -70,7 +75,7 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
 
     async function cancel() {
         if (!cancelId || inFlight.current) return;
-        inFlight.current = true; setBusy(true); setError('');
+        inFlight.current = true; setBusy(true); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS);
         try {
             const response = await fetch(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: cancelId }) });
@@ -100,7 +105,8 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
             <Button type="button" variant="secondary" disabled={busy || !today} onClick={() => void create()}>{occupied ? t('scheduleForm.overRuleConfirm') : review ? t('scheduleForm.absenceConfirm') : t('scheduleForm.absenceReviewButton')}</Button>
             {review && <button type="button" disabled={busy} className="underline" onClick={() => { setReview(false); setOccupied(null); }}>{t('scheduleForm.absenceBack')}</button>}
         </div>
-        {error && <p role="alert" className="text-rose-400">{error} <button type="button" className="underline" onClick={() => void load().then(() => setError('')).catch(() => {})}>{t('scheduleForm.retry')}</button></p>}
+        <ConflictList conflicts={conflicts} timezone={timezone} message={error} />
+        {error && !conflicts.total && <p role="alert" className="text-rose-400">{error} <button type="button" className="underline" onClick={() => void load().then(() => setError('')).catch(() => {})}>{t('scheduleForm.retry')}</button></p>}
         {notice && <p role="status" className="text-emerald-400">{notice}</p>}
         <h4 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceHistory')}</h4>
         {items.length === 0 ? <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceEmpty')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="rounded-xl border border-slate-500/30 p-3">

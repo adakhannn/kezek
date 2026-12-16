@@ -13,6 +13,9 @@ const from='2099-01-05';
 const snapshot = async () => (await db.query('select read_staff_schedule($1,$2,$3::date,$3::date+13) as r',[staff,biz,from])).rows[0].r;
 const publish = async (days=week,kind='week',date=from,rev=0,actor=owner,toBranch=branch) =>
     (await db.query('select publish_staff_schedule($1,$2,$3,$4,$5,$6,$7,$8) as r',[staff,biz,actor,rev,kind,date,toBranch,days])).rows[0].r;
+// SCHEDULE_BOOKING_CONFLICT names the blocking bookings in DETAIL by id, first by time, and nothing about the client.
+const blockedBy = rows => error => /SCHEDULE_BOOKING_CONFLICT/.test(error.message) && rows.length>0
+    && error.message.includes(`DETAIL:  {"ids": [${rows.map(r=>`"${r.id}"`).join(', ')}], "total": ${rows.length}}`);
 assert.equal((await snapshot()).days[0].source,'unconfigured');
 assert.equal((await db.query('select count(*)::int as n from staff_schedule_versions')).rows[0].n,0);
 await db.query(`insert into staff_schedule_rules(staff_id,biz_id,branch_id,kind,date_on,is_active,tz,intervals,breaks)
@@ -40,6 +43,7 @@ const off={day:{intervals:[],breaks:[]}};
 const conflict=await publish(off,'day',from,1);
 assert.equal(conflict.ok,false);
 assert.equal(conflict.conflicts.length,1);
+assert.equal(conflict.total,1); // 20261231240000: the full count next to the first 20
 assert.equal((await snapshot()).revision,1); // failed publication is fully rolled back
 assert.equal((await snapshot()).days[0].source,'week');
 await assert.rejects(db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
@@ -67,7 +71,7 @@ assert.equal((await snapshot()).days[0].intervals.length,1);
 assert.deepEqual((await snapshot()).days[7].intervals,[]);
 // Branch replacement must be atomic and cannot strand confirmed bookings.
 const closedBranch=Array.from({length:7},(_,i)=>({day_of_week:i,intervals:[],breaks:[]}));
-await assert.rejects(db.query('select replace_branch_schedule($1,$2,$3,$4)',[biz,branch,owner,closedBranch]),/SCHEDULE_BOOKING_CONFLICT/);
+await assert.rejects(db.query('select replace_branch_schedule($1,$2,$3,$4)',[biz,branch,owner,closedBranch]),blockedBy((await db.query('select id from bookings order by start_at,id')).rows));
 assert.equal((await db.query('select intervals from branch_working_hours where branch_id=$1 limit 1',[branch])).rows[0].intervals[0].end,'20:00');
 // Duplicate attempts serialize and cannot create another booking in occupied time.
 await assert.rejects(db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
@@ -105,7 +109,7 @@ const legacyStaff=id(88);
 await db.query('insert into staff values($1,$2,$3,$4,true)',[legacyStaff,biz,branch,other]);
 await db.query(`insert into working_hours(staff_id,biz_id,day_of_week,intervals,breaks) select $1,$2,d,'[{"start":"09:00","end":"18:00"}]','[]' from generate_series(0,6) d`,[legacyStaff,biz]);
 await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',[legacyStaff,biz,branch,`${from}T09:00:00+06:00`,`${from}T10:00:00+06:00`,'confirmed']);
-await assert.rejects(transfer(legacyStaff,branch,branch2),/SCHEDULE_BOOKING_CONFLICT/);
+await assert.rejects(transfer(legacyStaff,branch,branch2),blockedBy((await db.query('select id from bookings where staff_id=$1',[legacyStaff])).rows));
 assert.equal((await db.query('select branch_id from staff where id=$1',[legacyStaff])).rows[0].branch_id,branch);
 assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[legacyStaff])).rows[0].n,0);
 assert.equal((await db.query('select count(*)::int n from staff_branch_assignments where staff_id=$1',[legacyStaff])).rows[0].n,0);

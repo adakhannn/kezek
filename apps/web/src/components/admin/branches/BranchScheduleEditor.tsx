@@ -1,8 +1,10 @@
 'use client';
 
+import { NO_SCHEDULE_CONFLICTS, readScheduleConflicts } from '@shared-client/scheduleConflicts';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ConflictList } from '@/components/scheduling/ScheduleConflicts';
 import { TimeRangesEditor } from '@/components/scheduling/TimeRangesEditor';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -25,15 +27,16 @@ export function BranchScheduleEditor({ bizId, branchId, initialSchedule = [], ap
     }));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [success, setSuccess] = useState(false);
 
     function change(index: number, value: ScheduleDay) {
         setDays(previous => previous.map((day, i) => i === index ? { ...day, ...value } : day));
-        setSuccess(false); setError('');
+        setSuccess(false); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS);
     }
 
     async function save() {
-        setError(''); setSuccess(false);
+        setError(''); setSuccess(false); setConflicts(NO_SCHEDULE_CONFLICTS);
         try { days.forEach(validateScheduleDay); }
         catch { setError(t('scheduling.invalid')); return; }
         setSaving(true);
@@ -43,6 +46,7 @@ export function BranchScheduleEditor({ bizId, branchId, initialSchedule = [], ap
             const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' },
                 credentials: 'include', body: JSON.stringify({ schedule: days }) });
             const payload = await response.json();
+            if (response.status === 409) setConflicts(readScheduleConflicts(payload));
             if (!response.ok || !payload.ok) throw new Error(payload.message || payload.error || t('branches.schedule.error.server'));
             setSuccess(true);
         } catch (cause) { setError(cause instanceof Error ? cause.message : t('branches.schedule.error.server')); }
@@ -66,7 +70,8 @@ export function BranchScheduleEditor({ bizId, branchId, initialSchedule = [], ap
                 </section>;
             })}
         </fieldset>
-        {error && <AlertBanner variant="danger" message={error} />}
+        {error && !conflicts.total && <AlertBanner variant="danger" message={error} />}
+        <ConflictList conflicts={conflicts} message={error} withStaff />
         {success && <AlertBanner variant="success" message={t('branches.schedule.success')} />}
         <Button type="submit" disabled={saving} isLoading={saving}>{t('branches.schedule.saveButton')}</Button>
     </form>;

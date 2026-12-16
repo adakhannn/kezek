@@ -1,4 +1,4 @@
-import { formatLocalizedDate, KY_WEEKDAYS_SHORT } from '@/lib/kyDateFormat';
+import { formatDateInText, formatLocalizedDate, KY_WEEKDAYS_SHORT } from '@/lib/kyDateFormat';
 import { addDaysYmd } from '@/lib/scheduling/businessWeek';
 import { emptyWeek, type ScheduleDay, type TimeRange, type WeekPlan } from '@/lib/scheduling/model';
 
@@ -20,7 +20,7 @@ export function formatScheduleDay(ymd: string, locale: string, style: 'short' | 
 
 /** The date alone, for «С 1 февраля: другой график»; the year only when it is not `today`'s. */
 export function formatScheduleDate(ymd: string, locale: string, today: string): string {
-    return formatLocalizedDate(new Date(`${ymd}T12:00:00Z`), locale, {
+    return formatDateInText(new Date(`${ymd}T12:00:00Z`), locale, {
         day: 'numeric', month: 'long', ...(ymd.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC',
     });
 }

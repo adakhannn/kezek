@@ -11532,6 +11532,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "schedule_conflict_bookings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_ids": (string)[];
+                };
+                Returns: Json;
+            };
             "schedule_contains_booking": {
                 Args: {
                     "p_branch": string;

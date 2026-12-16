@@ -8,6 +8,7 @@ import { serverDayOffRu } from '@/app/_components/i18n/dictionaries/serverDayOff
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { blockingFromError, bookingConflictResponse } from '@/lib/scheduling/conflictBookings';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /**
@@ -21,7 +22,7 @@ import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /** The rpc and table ports of the service client (tests pass a fake). */
 export type DayOffDb = {
-    rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
+    rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string; code?: string; details?: unknown } | null }>;
     from(table: string): unknown;
 };
 
@@ -66,8 +67,8 @@ export type DayOffCallContext = {
     timeZone: () => Promise<string>;
     /** Calls the RPC once more when it answers DAY_OFF_STALE (claims, CONTRACT §4 «Server retry»). */
     retryStale?: boolean;
-    /** create_staff_absence: SCHEDULE_BOOKING_CONFLICT / SCHEDULE_ABSENCE_OVERLAP keep their old answers. */
-    absence?: boolean;
+    /** create_staff_absence: SCHEDULE_BOOKING_CONFLICT (with the bookings this manager may open) / SCHEDULE_ABSENCE_OVERLAP keep their old answers. */
+    absence?: { actorId: string; bizId: string };
 };
 
 function respond([code, message, status]: Failure, details?: unknown): NextResponse {
@@ -122,13 +123,13 @@ async function refusalMessage(code: string, failure: Failure, payload: Record<st
 }
 
 /** The public answer of a raised SQL error; unknown failures are logged (Sentry) without data. */
-export function dayOffRaisedResponse(error: { message: string; code?: string }, context: Pick<DayOffCallContext, 'scope' | 'absence'>): NextResponse {
+export async function dayOffRaisedResponse(error: { message: string; code?: string; details?: unknown }, context: Pick<DayOffCallContext, 'scope' | 'absence'>): Promise<NextResponse> {
     const raised = RAISED[error.message];
     if (raised) return respond(raised);
     // Lock timeout or serialization: nothing committed; the same request may be retried.
     if (error.code === '55P03' || isConflictSqlState(error.code)) return respond(BUSY);
     if (context.absence && error.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
-        return createErrorResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, undefined, 409);
+        return bookingConflictResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, { ...context.absence, blocking: blockingFromError(error) });
     }
     if (context.absence && error.message.includes('SCHEDULE_ABSENCE_OVERLAP')) {
         return createErrorResponse('conflict', serverStaffRu['server.staff.timeOffOverlap'], undefined, 409);
@@ -182,7 +183,7 @@ export async function callDayOff<T>(
         attempt += 1;
         const result = await rpcOnce(db, name, args, context.scope);
         if (!result) return { ok: false, response: respond(BUSY) };
-        if (result.error) return { ok: false, response: dayOffRaisedResponse(result.error, context) };
+        if (result.error) return { ok: false, response: await dayOffRaisedResponse(result.error, context) };
         const data = result.data;
         if (isRecord(data) && data.ok === false) {
             if (data.error === 'DAY_OFF_STALE' && context.retryStale && attempt === 1) continue;

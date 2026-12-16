@@ -91,3 +91,12 @@ export function formatLocalizedDate(
     if (Number.isNaN(date.getTime())) return 'Invalid Date';
     return new Intl.DateTimeFormat(locale === 'en' ? englishLocale : 'ru-RU', options).format(date);
 }
+
+/**
+ * formatLocalizedDate for a date inside a sentence: Russian Intl writes the year as «2027 г.», and a text
+ * that ends with the date would end in «г..» (B-011). The date then reads «1 февраля 2027», as in the app.
+ * Kyrgyz («2027-ж., 1-февраль») and English dates never end with a full stop after a day and a month.
+ */
+export function formatDateInText(...args: Parameters<typeof formatLocalizedDate>): string {
+    return formatLocalizedDate(...args).replace(/\s*г\.$/, '');
+}

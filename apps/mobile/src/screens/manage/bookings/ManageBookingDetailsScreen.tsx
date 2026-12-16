@@ -161,7 +161,7 @@ export default function ManageBookingDetailsScreen() {
             </Card>
 
             {/* A master's «Не смогу принять» waits for a decision: before the details. */}
-            <BookingTeamActions bookingId={bookingId} startAt={row.start_at} timezone={timezone} ownCancel={false} />
+            <BookingTeamActions bookingId={bookingId} startAt={row.start_at} timezone={timezone} ownCancel={false} openMove={params.move} />
 
             <Section gap={space.md}>
                 <PinnedNotesNotice text={pinnedText(pinned, bookingId)} testID="manage-booking-pinned" />

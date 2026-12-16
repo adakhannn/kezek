@@ -9,6 +9,7 @@ import {
 } from '@/lib/branchScheduleService';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
+import { blockingFromError, bookingConflictResponse } from '@/lib/scheduling/conflictBookings';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export async function runGetBranchScheduleHttp(
@@ -43,11 +44,11 @@ export async function runSaveBranchScheduleHttp(
     const { error } = await getServiceClient().rpc('replace_branch_schedule', {
       p_biz: bizId, p_branch: branchId, p_actor: userId, p_days: body.schedule,
     });
-    if (error) return createErrorResponse('validation',
-      error.message.includes('SCHEDULE_BOOKING_CONFLICT')
-        ? 'Новые часы конфликтуют с записями клиентов. Изменение не применено.'
-        : 'Не удалось сохранить график. Проверьте все семь дней, интервалы и перерывы.', undefined,
-      error.message.includes('SCHEDULE_BOOKING_CONFLICT') ? 409 : 400);
+    if (error?.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
+      return bookingConflictResponse('validation', 'Новые часы конфликтуют с записями клиентов. Изменение не применено.',
+        { actorId: userId, bizId, blocking: blockingFromError(error) });
+    }
+    if (error) return createErrorResponse('validation', 'Не удалось сохранить график. Проверьте все семь дней, интервалы и перерывы.', undefined, 400);
     return createSuccessResponse();
   }
 

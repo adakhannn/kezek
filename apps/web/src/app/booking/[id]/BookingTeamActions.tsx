@@ -4,7 +4,7 @@ import type { CancelReason } from '@core-domain/booking';
 import { requestReasonLabel } from '@shared-client/bookingHistory';
 import type { BookingHistoryDto } from '@shared-client/types';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { CancelReasonDialog } from '@/components/dashboard/CancelReasonDialog';
@@ -29,6 +29,13 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { request, actions } = history;
+    const canMove = actions?.can_move === true;
+    // «/booking/<id>#move» (the list of a refused schedule change): the move opens at once, and only once.
+    useEffect(() => {
+        if (!canMove || window.location.hash !== '#move') return;
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        setMoving(true);
+    }, [canMove]);
     // The error outlives the buttons: «уже решили» comes together with a page that has none.
     if (!error && (!actions || !Object.values(actions).some(Boolean))) return null;
 

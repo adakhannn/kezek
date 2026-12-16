@@ -109,6 +109,9 @@ function isSensitiveKey(key: string): boolean {
     );
 }
 
+/** A client's name in an API answer (the bookings of a refused schedule change, of a deletion) never reaches a log or monitoring. */
+const PERSON_NAME_KEYS = new Set(['client_name', 'clientname']);
+
 const SENSITIVE_ASSIGNMENT_RE =
     /((?:access_token|refresh_token|bearer_token|api[_-]?key|apikey|secret(?:_key)?|password|authorization|anon[_-]?key|exchange_code|exchangecode|nonce|otp|code)=)([^&#\s]+)/gi;
 const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
@@ -191,7 +194,9 @@ export function sanitizeObject(obj: unknown, depth = 0): unknown {
         const sanitized: Record<string, unknown> = {};
         
         for (const [key, value] of Object.entries(obj)) {
-            if (isSensitiveKey(key)) {
+            if (PERSON_NAME_KEYS.has(key.toLowerCase())) {
+                sanitized[key] = value === null || value === undefined ? value : '[REDACTED_NAME]';
+            } else if (isSensitiveKey(key)) {
                 // Маскируем чувствительные поля
                 if (typeof value === 'string') {
                     sanitized[key] = maskSensitiveValue(value);

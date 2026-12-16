@@ -2,6 +2,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { explicitSchedulingEnabled } from './config';
+import { blockingFromResult, bookingConflictResponse } from './conflictBookings';
 import { validDate, validatePublishSchedule, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
@@ -116,8 +117,7 @@ export async function scheduleHttp(request: Request, staffId?: string) {
                 p_expected_revision: reset.expectedRevision, p_day: reset.from,
             });
             if (error) throw error;
-            const resetResult = data as { ok?: boolean; conflicts?: unknown } | null;
-            if (!resetResult?.ok) return createErrorResponse('conflict', 'Обычный график конфликтует с записями клиентов.', resetResult?.conflicts, 409);
+            if (!(data as { ok?: boolean } | null)?.ok) return await bookingConflictResponse('conflict', 'Обычный график конфликтует с записями клиентов.', { actorId: context.userId, bizId: context.bizId, blocking: blockingFromResult(data) });
             return createSuccessResponse(data);
         }
         validatePublishSchedule(body);
@@ -127,8 +127,7 @@ export async function scheduleHttp(request: Request, staffId?: string) {
             p_branch: body.branchId, p_days: body.days,
         });
         if (error) throw error;
-        const publishResult = data as { ok?: boolean; conflicts?: unknown } | null;
-        if (!publishResult?.ok) return createErrorResponse('conflict', 'Изменение затрагивает записи клиентов. Сначала перенесите или отмените конфликтующие записи.', publishResult?.conflicts, 409);
+        if (!(data as { ok?: boolean } | null)?.ok) return await bookingConflictResponse('conflict', 'Изменение затрагивает записи клиентов. Сначала перенесите или отмените конфликтующие записи.', { actorId: context.userId, bizId: context.bizId, blocking: blockingFromResult(data) });
         return createSuccessResponse(data);
     } catch (error) {
         const message = error instanceof Error ? error.message : (error as { message?: string })?.message || '';

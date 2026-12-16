@@ -79,6 +79,17 @@ test('another master, a free time and a reason; then the toast and the sheet is 
     expect(mockToast).toHaveBeenCalledWith('Запись перенесена.', 'success');
 });
 
+test('from a refused schedule change the move opens at once, only for who may move', async () => {
+    const card = () => show(<BookingTeamActions bookingId="b-1" startAt={at('06:00')} timezone="UTC" openMove />);
+    const { unmount } = card();
+    expect(await screen.findByText('Перенести запись')).toBeTruthy();
+    unmount();
+    history = { ...history, actions: { ...history.actions!, can_move: false, can_request: true } };
+    card();
+    expect(await screen.findByTestId('booking-request-open')).toBeTruthy();
+    expect(screen.queryByText('Перенести запись')).toBeNull();
+});
+
 test('a client no message reaches is called first', async () => {
     offered = options({ client_reachable: false });
     sheet();

@@ -4,6 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
+import { blockingFromError, bookingConflictResponse } from '@/lib/scheduling/conflictBookings';
 import { getServiceClient } from '@/lib/supabaseService';
 
 type Body = {
@@ -63,6 +64,9 @@ export async function runStaffTransferHttp(
     if (!code) {
       logError('StaffTransfer', 'Atomic transfer failed', error);
       return createErrorResponse('internal', 'Не удалось выполнить перевод. Изменения не применены.', undefined, 500);
+    }
+    if (code === 'SCHEDULE_BOOKING_CONFLICT') {
+      return bookingConflictResponse(code, RPC_ERRORS[code].message, { actorId: userId, bizId, blocking: blockingFromError(error) });
     }
     return createErrorResponse(code, RPC_ERRORS[code].message, undefined, RPC_ERRORS[code].status);
   }

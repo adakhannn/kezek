@@ -2,13 +2,14 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { explicitSchedulingEnabled } from './config';
+import { blockingFromError, bookingConflictResponse } from './conflictBookings';
 import { validDate } from './model';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { BizAccessError, getBizContextForManagers } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { mapAbsenceResult, mapReleaseResult } from '@/lib/dayOff/dayOffMappers';
-import { callDayOff, type DayOffDb } from '@/lib/dayOff/dayOffService';
+import { ABSENCE_BOOKING_CONFLICT_MESSAGE, callDayOff, type DayOffDb } from '@/lib/dayOff/dayOffService';
 import { scheduleDayOffNotifications } from '@/lib/notifications/dayOffNotificationOutbox';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -85,7 +86,7 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
                 const result = await callDayOff(db, 'create_staff_absence', {
                     p_actor: context.userId, p_biz: context.bizId, p_staff: staffId, p_from: input.from, p_to: input.to,
                     p_reason: reason, p_confirm_over_rule: input.confirmOverRule === true,
-                }, { scope: 'StaffTimeOff', timeZone: async () => zone, absence: true }, mapAbsenceResult);
+                }, { scope: 'StaffTimeOff', timeZone: async () => zone, absence: { actorId: context.userId, bizId: context.bizId } }, mapAbsenceResult);
                 if (!result.ok) return result.response;
                 return createSuccessResponse(result.data);
             }
@@ -93,6 +94,9 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
                 staff_id: staffId, biz_id: context.bizId, date_from: input.from, date_to: input.to,
                 reason, created_by: context.userId,
             }).select(ITEM_COLUMNS).single();
+            if (error?.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
+                return await bookingConflictResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, { actorId: context.userId, bizId: context.bizId, blocking: blockingFromError(error) });
+            }
             if (error) throw error;
             return createSuccessResponse({ ...withTimeOffKind(data as Record<string, unknown>), overRuleDays: [] });
         }
@@ -128,7 +132,6 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
             error.code === 'NOT_AUTHENTICATED' ? 'Войдите в аккаунт.' : 'Нет доступа к управлению сотрудником.',
             undefined, error.code === 'NOT_AUTHENTICATED' ? 401 : 403);
         const message = error instanceof Error ? error.message : (error as { message?: string })?.message || '';
-        if (message.includes('SCHEDULE_BOOKING_CONFLICT')) return createErrorResponse('conflict', 'На эти даты уже есть записи клиентов. Сначала перенесите или отмените их.', undefined, 409);
         if (message.includes('SCHEDULE_ABSENCE_OVERLAP')) return createErrorResponse('conflict', 'На эти даты уже назначено отсутствие.', undefined, 409);
         if (message.includes('SCHEDULE_INVALID')) return createErrorResponse('invalid', 'Не удалось изменить отсутствие. Обновите страницу.', undefined, 400);
         return handleApiError(error, 'StaffTimeOff', 'Не удалось изменить отсутствие. Изменения не применены.');

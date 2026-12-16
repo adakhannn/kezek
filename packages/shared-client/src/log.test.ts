@@ -23,6 +23,13 @@ describe('toLoggable', () => {
         expect(String(safe.error.details)).not.toContain('555123456');
     });
 
+    test('a client\'s name in the details of an answer is never logged', () => {
+        const safe = JSON.stringify(safeExtra({ details: { total: 1, details: [{ id: 'b1', client_name: 'Айгуль', clientName: null }] } }));
+        expect(safe).not.toContain('Айгуль');
+        expect(safe).toContain('"client_name":"[REDACTED_NAME]"');
+        expect(safe).toContain('b1');
+    });
+
     test('cycles, depth, dates, bigints and long arrays become plain data', () => {
         const cycle: Record<string, unknown> = { at: new Date('2026-11-18T10:00:00Z'), big: BigInt(7), list: Array.from({ length: 60 }, (_, i) => i) };
         cycle.self = cycle;

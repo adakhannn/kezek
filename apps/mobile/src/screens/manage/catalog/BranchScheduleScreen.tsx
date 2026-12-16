@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -17,6 +18,7 @@ import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
+import ScheduleConflictList, { scheduleConflictsOf } from '../../manageStaff/ScheduleConflictList';
 import {
     isTime,
     isValidWeek,
@@ -52,16 +54,19 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
     const [days, setDays] = useState(initial);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [success, setSuccess] = useState(false);
 
     const change = (index: number, day: BranchScheduleRow) => {
         setDays((current) => current.map((item, i) => (i === index ? day : item)));
         setError('');
+        setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
     };
 
     const save = async () => {
         setError('');
+        setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
         const week = padWeek(days);
         setDays(week);
@@ -75,6 +80,7 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
             await queryClient.invalidateQueries({ queryKey: catalogKeys.branch(bizId, branchId) });
             setSuccess(true);
         } catch (cause) {
+            setConflicts(scheduleConflictsOf(cause));
             setError(catalogErrorText(cause, t('catalog.branches.schedule.error.server'), t));
         } finally {
             setSaving(false);
@@ -100,6 +106,7 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
             {/* The header says "Расписание работы филиала": one line on what saving does. */}
             <ScreenIntro>{t('catalog.scheduling.branchHint')}</ScreenIntro>
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
+            <ScheduleConflictList bizId={bizId} conflicts={conflicts} withStaff />
             {success ? <FeedbackBanner variant="success" message={t('catalog.branches.schedule.success')} compact /> : null}
             {days.map((day, index) => {
                 const label = t(`catalog.app.weekday.${day.day_of_week}` as MobileI18nKey);

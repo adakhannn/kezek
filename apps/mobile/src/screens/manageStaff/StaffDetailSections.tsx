@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
+import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -24,6 +25,7 @@ import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import { runStaffAction, transferStaff, updateStaff } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
+import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import { staffQueryKeys } from './queryKeys';
 import { validateStaffForm, withMasterPercent, withSalonPercent, type StaffFormState } from './staffForm';
 import type { StaffService } from './types';
@@ -245,6 +247,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
     const [target, setTarget] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const others = branches.filter((branch) => branch.id !== currentBranchId);
     const current = branches.find((branch) => branch.id === currentBranchId);
 
@@ -252,12 +255,14 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
         if (!target) { setError(t('manageStaff.staff.transfer.errors.selectBranch')); return; }
         setLoading(true);
         setError(null);
+        setConflicts(NO_SCHEDULE_CONFLICTS);
         try {
             await transferStaff(bizId, staffId, target, currentBranchId);
             setOpen(false);
             showToast(t('manageStaff.transferDone'), 'success');
             await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(bizId) });
         } catch (cause) {
+            setConflicts(scheduleConflictsOf(cause));
             setError(staffErrorMessage(cause, t('manageStaff.saveFailed'), t));
         } finally {
             setLoading(false);
@@ -268,7 +273,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
         return (
             <Button
                 title={t('manageStaff.staff.transfer.button')}
-                onPress={() => { setOpen(true); setTarget(''); setError(null); }}
+                onPress={() => { setOpen(true); setTarget(''); setError(null); setConflicts(NO_SCHEDULE_CONFLICTS); }}
                 variant="outline"
                 leadingIcon={<Ionicons name="swap-horizontal" size={18} color={colors.text.primary} />}
                 fullWidth
@@ -281,7 +286,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
             <SectionTitle title={t('manageStaff.staff.transfer.title')} description={t('manageStaff.staff.transfer.subtitle')} />
             <KeyValueRow label={t('manageStaff.staff.transfer.current').replace(/:\s*$/, '')} value={current?.name ?? '—'} />
             <Text style={ui.label}>{t('manageStaff.staff.transfer.target.label')}</Text>
-            <OptionList options={others.map((branch) => ({ value: branch.id, label: branch.name }))} value={target} onChange={setTarget} disabled={loading} />
+            <OptionList options={others.map((branch) => ({ value: branch.id, label: branch.name }))} value={target} onChange={(value) => { setTarget(value); setError(null); setConflicts(NO_SCHEDULE_CONFLICTS); }} disabled={loading} />
             {explicitScheduling ? <FeedbackBanner variant="info" message={t('manageStaff.scheduling.transferHint')} compact /> : null}
             <FeedbackBanner
                 variant="warning"
@@ -294,6 +299,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
                 compact
             />
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
+            <ScheduleConflictList bizId={bizId} conflicts={conflicts} />
             <View style={styles.actions}>
                 <Button title={t('manageStaff.staff.transfer.cancel')} onPress={() => setOpen(false)} variant="ghost" disabled={loading} style={styles.secondary} />
                 <Button title={t('manageStaff.staff.transfer.submit')} onPress={() => void submit()} loading={loading} disabled={!target} style={styles.primary} />

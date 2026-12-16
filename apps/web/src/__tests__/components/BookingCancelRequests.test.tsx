@@ -47,6 +47,18 @@ describe('the booking page of the team', () => {
         expect(sent()).toEqual({ action: 'request', reason_code: 'master_unavailable' });
     });
 
+    test('«#move» opens the move at once, once, and only for who may move', () => {
+        const page = (actions: Partial<BookingHistoryActionsDto>) => <BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history(actions)} />;
+        window.history.replaceState(null, '', '/booking/b-1?x=1#move');
+        const { unmount } = render(page({ can_request: true }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        unmount();
+        render(page({ can_move: true }));
+        expect(screen.getByRole('dialog', { name: 'Перенести запись' })).toBeTruthy();
+        expect(window.location.hash).toBe('');
+        expect(window.location.search).toBe('?x=1');
+    });
+
     test('a sent request is shown with its way back', async () => {
         render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_withdraw: true }, { ...request, mine: true })} />);
         expect(screen.getByText('Вы сообщили, что не сможете принять')).toBeTruthy();

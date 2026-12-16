@@ -1,12 +1,13 @@
 'use client';
 
+import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BranchHoursLink } from './DayEditDialog';
 import { DayHoursEditor } from './DayHoursEditor';
 import { ConflictList } from './ScheduleConflicts';
-import { postSchedule, ScheduleWriteError, type ScheduleConflict } from './scheduleApi';
+import { postSchedule, ScheduleWriteError } from './scheduleApi';
 import { branchFit, branchHoursOn, branchRowsToWeek, cloneDay, dayTimesFilled, formatScheduleDate, formatScheduleDay, formatIsoWeekdayShort, groupWeek, hasWorkingDays, lostWorkDays, rangesLabel, wholeWeek, type BranchHoursRow } from './scheduleDays';
 import { useBranchHours } from './useBranchHours';
 
@@ -61,7 +62,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     const [confirming, setConfirming] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-    const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
+    const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [copyFrom, setCopyFrom] = useState<string | null>(null);
     const [copyTo, setCopyTo] = useState<Set<string>>(new Set());
     const [branchRows, setBranchRows] = useState<BranchHoursRow[] | null>(null);
@@ -118,11 +119,11 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     /** Another start date shows the week in force on it, unless something is being edited. */
     function moveTo(date: string) {
         fromRef.current = date;
-        setFrom(date); setError(''); setNotice(''); setConflicts([]); setBranchProblem(false);
+        setFrom(date); setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
         if (loaded && !dirty) { const week = weekOn(loaded, date); setDays(week.days); setBranchId(week.branchId); }
     }
 
-    function change(next: WeekPlan) { setDays(next); setError(''); setNotice(''); setConflicts([]); setBranchProblem(false); }
+    function change(next: WeekPlan) { setDays(next); setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false); }
 
     function toggleDay(key: string, works: boolean) {
         if (!works) { change({ ...days, [key]: { intervals: [], breaks: [] } }); return; }
@@ -148,7 +149,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     }
 
     function requestSave() {
-        setError(''); setNotice(''); setConflicts([]); setBranchProblem(false);
+        setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
         if (WEEKDAYS.some(key => !dayTimesFilled(days[key]))) { setError(t('scheduleForm.timesRequired')); return; }
         if (!from || from < today) { setError(t('scheduleForm.pastError')); return; }
         try { validatePublishSchedule({ kind: 'week', from, branchId, expectedRevision: snapshot.revision, days }); }
@@ -286,7 +287,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         </div>
 
         {notice && <AlertBanner variant="success" compact message={notice} />}
-        {error && !conflicts.length && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
+        {error && !conflicts.total && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
         <ConflictList conflicts={conflicts} timezone={snapshot.timezone} />
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
