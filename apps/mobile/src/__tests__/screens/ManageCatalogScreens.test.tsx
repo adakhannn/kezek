@@ -138,7 +138,10 @@ describe('BusinessSettingsScreen (/dashboard/settings)', () => {
         const settings = { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
         const queue = { mode: 'staff', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true };
         let walkIn: unknown = null;
-        api.mockImplementation(async () => ({ ok: true, data: { ...settings, walk_in_queue: walkIn } }));
+        // The card «Кто может отменять записи клиентов» reads its own route: without its answer it shows a second «Повторить».
+        api.mockImplementation(async (endpoint: string) => (endpoint.endsWith('/booking-cancel-setting')
+            ? { ok: true, cancel_by: 'managers', can_edit: true }
+            : { ok: true, data: { ...settings, walk_in_queue: walkIn } }));
         renderWith(<BusinessSettingsScreen {...props(params)} />);
         expect(await screen.findByText('Не удалось загрузить настройки очереди')).toBeTruthy();
         expect(screen.queryByTestId('queue-settings-save')).toBeNull();
