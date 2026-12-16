@@ -1,6 +1,7 @@
 'use client';
 
 import { CLIENT_AUDIENCES, otherAudience, type ClientAudience } from '@shared-client/audience';
+import { audienceTintSide } from '@shared-client/audienceTint';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -101,7 +102,8 @@ export function AudienceSwitch({
             role="group"
             aria-label={t('audience.switch.label')}
             data-testid="audience-switch"
-            className={clsx('inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-raised)] p-1', className)}
+            data-audience-tint={audienceTintSide(value) ?? undefined}
+            className={clsx('kz-audience-switch inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-raised)] p-1', className)}
         >
             {CLIENT_AUDIENCES.map((option) => {
                 const active = option === value;

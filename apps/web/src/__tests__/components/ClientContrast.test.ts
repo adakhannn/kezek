@@ -5,6 +5,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+import { AUDIENCE_TINTS } from '@shared-client/audienceTint';
+
 import { MONOGRAM_TONE_VALUES } from '@/components/ui/SalonLogo';
 
 const css = readFileSync(join(__dirname, '../../app/globals.css'), 'utf8').replace(/\r\n/g, '\n');
@@ -79,6 +81,17 @@ const PAIRS: Pair[] = [
     { name: 'text action on surface', fg: '--accent-text', bg: '--surface-card', min: 4.5 },
 ];
 
+// W-001: the audience switch and the home header.
+for (const side of ['women', 'men']) {
+    const tint = `--audience-${side}`;
+    PAIRS.push(
+        { name: `ink on the ${side} tint`, fg: '--text-primary', bg: tint, min: 4.5 },
+        { name: `ink2 on the ${side} tint`, fg: '--text-secondary', bg: tint, min: 4.5 },
+        { name: `the chosen segment on the ${side} tint`, fg: '--accent-fill', bg: tint, min: 3 },
+        ...[tint, '--surface-card', '--surface-canvas'].map((bg) => ({ name: `the ${side} boundary vs ${bg}`, fg: `${tint}-edge`, bg, min: 3 })),
+    );
+}
+
 describe('direction C colour pairs (§2.2)', () => {
     for (const [scheme, values] of [['light', lightVars], ['dark', darkVars]] as const) {
         describe(scheme, () => {
@@ -101,6 +114,15 @@ describe('direction C colour pairs (§2.2)', () => {
         expect(resolve(lightVars, '--free')).toBe('#6d35d0');
         expect(resolve(darkVars, '--free')).toBe('#a888f2');
         expect(resolve(lightVars, '--promo-fg')).toBe('#b8135f');
+    });
+
+    test('the audience tints are the shared ones, the same as in the app', () => {
+        for (const [scheme, values] of [['light', lightVars], ['dark', darkVars]] as const) {
+            for (const side of ['women', 'men'] as const) {
+                expect(resolve(values, `--audience-${side}`)).toBe(AUDIENCE_TINTS[scheme][side].tint);
+                expect(resolve(values, `--audience-${side}-edge`)).toBe(AUDIENCE_TINTS[scheme][side].edge);
+            }
+        }
     });
 
     test('ink3 on raised is avoided in light: the spec measures 4.55, keep it at or above 4.5', () => {

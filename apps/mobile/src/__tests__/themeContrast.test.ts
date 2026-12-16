@@ -45,6 +45,17 @@ function onCard(fill: string): string {
     return composite(hex, colors.surface.card, alpha);
 }
 
+describe('W-001: the tint of the chosen side', () => {
+    test.each(['women', 'men'] as const)('%s: text >= 4.5:1, the boundary >= 3:1', (side) => {
+        const { tint, edge } = colors.audience[side];
+        expect(contrastRatio(colors.text.primary, tint)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.text.secondary, tint)).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [tint, colors.surface.canvas, colors.surface.card]) {
+            expect(contrastRatio(edge, surface)).toBeGreaterThanOrEqual(3);
+        }
+    });
+});
+
 describe('semantic theme contrast', () => {
     test.each([
         ['primary on page', colors.text.primary, colors.surface.canvas],

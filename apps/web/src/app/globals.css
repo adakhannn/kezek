@@ -55,6 +55,12 @@
   --now-text: #a45a06;
   --promo-fg: #b8135f;
   --promo-bg: #fbe7f0;
+  /* W-001: the tint of the chosen side, only for the audience switch and the home header. The same
+     values as AUDIENCE_TINTS in packages/shared-client/src/audienceTint.ts, where it is switched off. */
+  --audience-women: #f0e6cf;
+  --audience-women-edge: #85743f;
+  --audience-men: #d5e5dc;
+  --audience-men-edge: #4f7a66;
   /* logo gradient: only the logo, the booking progress line, the success ring, the sign-in mark */
   --brand-ribbon: linear-gradient(90deg, #fc9619 0%, #e32790 55%, #6d35d0 100%);
 
@@ -228,6 +234,11 @@
     --now-text: #ffb457;
     --promo-fg: #ff7db8;
     --promo-bg: #3a1627;
+
+    --audience-women: #2b2a18;
+    --audience-women-edge: #948c5a;
+    --audience-men: #15291f;
+    --audience-men-edge: #638f79;
 
     --status-success: #34d399;
     --status-success-soft: rgba(16, 185, 129, 0.16);
@@ -619,6 +630,46 @@ select:disabled {
   transition-property: color, background-color, border-color, box-shadow, opacity;
   transition-duration: var(--motion-select);
   transition-timing-function: var(--ease-out-strong);
+}
+
+/*
+ * W-001: the tint of the chosen side (docs/AUDIENCE_SPLIT.md). Without data-audience-tint (no side,
+ * «Всем», switched off) none of these rules apply. Painted only, so the header does not move.
+ */
+[data-audience-tint='women'] {
+  --audience-tint: var(--audience-women);
+  --audience-edge: var(--audience-women-edge);
+}
+
+[data-audience-tint='men'] {
+  --audience-tint: var(--audience-men);
+  --audience-edge: var(--audience-men-edge);
+}
+
+.kz-audience-header[data-audience-tint] {
+  position: relative;
+  isolation: isolate;
+}
+
+.kz-audience-header[data-audience-tint]::before {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+  z-index: -1;
+  border-radius: var(--radius-card);
+  background: var(--audience-tint);
+}
+
+.kz-audience-switch[data-audience-tint] {
+  background: var(--audience-tint);
+  box-shadow: inset 0 0 0 1px var(--audience-edge);
+}
+
+/* «Женщинам ▾» on the tinted header: a small outlined control, its edge on the text column. */
+.kz-audience-menu[data-audience-tint] {
+  margin-right: 0;
+  background: var(--surface-card);
+  box-shadow: inset 0 0 0 1px var(--audience-edge);
 }
 
 .kz-press {

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CLIENT_AUDIENCES, type ClientAudience } from '@shared-client/audience';
+import { audienceTintSide } from '@shared-client/audienceTint';
 
 import { AudienceCatalogBar } from '../../components/AudienceControls';
 import OfflineBanner from '../../components/ui/OfflineBanner';
@@ -36,11 +37,20 @@ type HeaderProps = {
 export function HomeScreenHeader({ showOfflineBanner }: HeaderProps) {
     const { t } = useLanguage();
     const { audience, answered, ready, saveFailed } = useAudience();
+    const tintSide = audienceTintSide(audience);
 
     return (
         <View style={styles.block}>
             {showOfflineBanner ? <OfflineBanner compact style={{ marginBottom: 0 }} /> : null}
             <View style={styles.questionRow}>
+                {/* Behind the row and out of its layout: choosing a side moves nothing. */}
+                {tintSide ? (
+                    <View
+                        pointerEvents="none"
+                        style={[styles.tint, { backgroundColor: colors.audience[tintSide].tint }]}
+                        testID="home-header-tint"
+                    />
+                ) : null}
                 <Text testID="home-hero-title" style={styles.question} accessibilityRole="header">
                     {t('discovery.home.question')}
                 </Text>
@@ -61,6 +71,7 @@ function AudienceDropdown({ choice }: { choice: AudienceChoice }) {
     const { choose } = useAudience();
     const [open, setOpen] = useState(false);
     const value = t(AUDIENCE_KEYS[choice]);
+    const tintSide = audienceTintSide(choice);
 
     return (
         <>
@@ -69,7 +80,11 @@ function AudienceDropdown({ choice }: { choice: AudienceChoice }) {
                 accessibilityRole="button"
                 accessibilityLabel={t('discovery.home.audienceButton', { value })}
                 hitSlop={{ top: 4, bottom: 4 }}
-                style={({ pressed }) => [styles.dropdown, pressed ? styles.pressed : null]}
+                style={({ pressed }) => [
+                    styles.dropdown,
+                    tintSide ? { backgroundColor: colors.surface.card, borderColor: colors.audience[tintSide].edge } : null,
+                    pressed ? styles.pressed : null,
+                ]}
                 testID="home-audience"
             >
                 <Text style={styles.dropdownText} numberOfLines={1}>{value}</Text>
@@ -98,6 +113,15 @@ function AudienceDropdown({ choice }: { choice: AudienceChoice }) {
 const styles = StyleSheet.create({
     block: { gap: space.md },
     questionRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.md },
+    // 6 above and below the row's content, 8 to each side (the website's .kz-audience-header).
+    tint: {
+        position: 'absolute',
+        top: space.md - 6,
+        bottom: -6,
+        left: -space.sm,
+        right: -space.sm,
+        borderRadius: radii.card,
+    },
     question: { ...typeScale.display, color: colors.text.primary, flex: 1 },
     dropdown: {
         minHeight: 36,
@@ -105,8 +129,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.xs,
-        paddingHorizontal: space.sm,
+        // With the 1 dp border (transparent until a side is chosen) the text keeps its 8 dp.
+        paddingHorizontal: space.sm - 1,
         borderRadius: radii.chip,
+        borderWidth: 1,
+        borderColor: 'transparent',
     },
     dropdownText: { ...typeScale.callout, color: colors.text.primary },
     pressed: { backgroundColor: colors.fill.pressed },

@@ -19,6 +19,8 @@ type Props<T extends string> = {
     scrollable?: boolean;
     /** A small inline control (36 high, content width, 44 touch target via hitSlop): Home's audience toggle. */
     compact?: boolean;
+    /** The audience switch only (W-001): the track's fill and the 3:1 boundary of the track and the chosen segment. */
+    tint?: { tint: string; edge: string } | null;
 };
 
 /** Segment padding inside the track; with it a 38 dp segment is a 44 dp control and touch target. */
@@ -30,7 +32,7 @@ const SEGMENT_HEIGHT = MIN_TOUCH_TARGET - TRACK_PADDING * 2;
  * Direction C segmented look (§3.2): a surface track with a hairline, the chosen segment lifts to
  * the canvas with a hairline-strong ring and ink text. Selection changes colour only — no sliding.
  */
-export default function SegmentedTabs<T extends string>({ tabs, value, onChange, testID, scrollable, compact = false }: Props<T>) {
+export default function SegmentedTabs<T extends string>({ tabs, value, onChange, testID, scrollable, compact = false, tint = null }: Props<T>) {
     const scroll = !compact && (scrollable ?? tabs.length > 3);
     const items = tabs.map((tab) => {
         const selected = tab.key === value;
@@ -42,7 +44,7 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
                 accessibilityState={{ selected }}
                 accessibilityLabel={tab.label}
                 hitSlop={compact ? { top: 4, bottom: 4 } : { top: TRACK_PADDING, bottom: TRACK_PADDING }}
-                style={[styles.tab, compact ? styles.tabCompact : scroll ? styles.tabScroll : styles.tabFill, selected ? styles.tabSelected : null]}
+                style={[styles.tab, compact ? styles.tabCompact : scroll ? styles.tabScroll : styles.tabFill, selected ? styles.tabSelected : null, selected && tint ? { borderColor: tint.edge } : null]}
                 testID={testID ? `${testID}-${tab.key}` : undefined}
             >
                 <Text
@@ -72,7 +74,15 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
         );
     }
     return (
-        <View style={[styles.wrap, compact ? styles.wrapCompact : styles.wrapSpaced]} accessibilityRole="tablist" testID={testID}>
+        <View
+            style={[
+                styles.wrap,
+                compact ? styles.wrapCompact : styles.wrapSpaced,
+                tint ? { backgroundColor: tint.tint, borderColor: tint.edge } : null,
+            ]}
+            accessibilityRole="tablist"
+            testID={testID}
+        >
             {items}
         </View>
     );

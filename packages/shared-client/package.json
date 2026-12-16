@@ -14,6 +14,7 @@
     "./formatters": "./src/formatters.ts",
     "./timezone": "./src/timezone.ts",
     "./audience": "./src/audience.ts",
+    "./audienceTint": "./src/audienceTint.ts",
     "./availability": "./src/availability.ts",
     "./reviewRating": "./src/reviewRating.ts",
     "./rankings": "./src/rankings.ts",

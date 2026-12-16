@@ -1,3 +1,5 @@
+import { AUDIENCE_TINTS } from '@shared-client/audienceTint';
+
 export const colors = {
     brand: {
         telegram: '#229ED9',
@@ -57,6 +59,9 @@ export const colors = {
         /** «сегодня» under the nearest time. */
         nowText: '#ffb457',
     },
+
+    /** W-001: the tint of the chosen side, only for the audience switch and the home header. */
+    audience: AUDIENCE_TINTS.dark,
 
     /**
      * Muted fills for a salon monogram and a person's initials, with the text colour on each

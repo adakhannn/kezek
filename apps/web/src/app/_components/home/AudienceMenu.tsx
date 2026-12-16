@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClientAudience } from '@shared-client/audience';
+import { audienceTintSide } from '@shared-client/audienceTint';
 import { clsx } from 'clsx';
 import { Check, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
@@ -50,7 +51,8 @@ export function AudienceDropdown({
                 disabled={saving}
                 aria-haspopup="dialog"
                 aria-label={`${translate('audience.switch.label')}: ${choiceLabel(current, translate)}`}
-                className="kz-press kz-press-sm relative -mr-2 inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-chip)] px-2 text-[var(--text-secondary)] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:text-[var(--text-primary)] disabled:opacity-60"
+                data-audience-tint={audienceTintSide(audience) ?? undefined}
+                className="kz-audience-menu kz-press kz-press-sm relative -mr-2 inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-chip)] px-2 text-[var(--text-secondary)] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:text-[var(--text-primary)] disabled:opacity-60"
                 data-testid="audience-dropdown"
             >
                 <span className="kz-type-callout">{choiceLabel(current, translate)}</span>

@@ -18,7 +18,7 @@ Scope: every screen a **client** sees in the app (`apps/mobile`) and on the webs
 Principles:
 
 1. **Show the nearest free time wherever it is known.** On a salon row, on the salon page, on the map card. Free time is the most valuable content in the product.
-2. **The three logo colours carry meaning, and only that meaning.** The logo's dots (amber, magenta, violet) become the three things that matter on a time axis: **now** (amber/orange tick), **offer** (magenta, promotions), **free** (violet, free time). Nothing else is coloured. Buttons and selection are **ink** (near-black on light, near-white on dark). The gradient itself stays on the logo, the booking progress line and the success ring only.
+2. **The three logo colours carry meaning, and only that meaning.** The logo's dots (amber, magenta, violet) become the three things that matter on a time axis: **now** (amber/orange tick), **offer** (magenta, promotions), **free** (violet, free time). Nothing else is coloured, with one exception the owner chose on 17 December 2026: a quiet tint of the audience switch and the home question row ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md#оттенок-стороны-w-001)). Buttons and selection are **ink** (near-black on light, near-white on dark). The gradient itself stays on the logo, the booking progress line and the success ring only.
 3. **One selection language: ink.** A chosen tile, segment, day, slot or chip fills with ink; a chosen service row gets an ink outline and an ink ✓. Violet never means "selected", it means "free".
 4. **Dense and exact.** 12-radius cards on a quiet canvas, 8 between rows, tabular digits, real prices and durations. No decoration, no counters that restate the obvious, no stat tiles.
 5. **App and website are one product.** Same order, same copy, same shapes; the website adds a two-column desktop layout, nothing else.
@@ -87,6 +87,8 @@ Web variable names keep the existing names where the role is the same (so existi
 | promo soft | `#fbe7f0` | `#3a1627` | `--promo-bg` | `tone.promo.bg` (border `rgba(255,125,184,0.4)`) | Promo card icon square |
 | focus ring | ink, 2 px, offset 2 px | ink, 2 px, offset 2 px | `--focus-ring` | — | Web `:focus-visible` |
 | status tones | existing `--status-*` | existing `colors.tone.*` | unchanged | unchanged | Status pills only |
+| audience: women (W-001) | `#f0e6cf`, edge `#85743f` | `#2b2a18`, edge `#948c5a` | `--audience-women`, `--audience-women-edge` | `audience.women.tint`, `.edge` | The home question row and the audience switch only, when that side is chosen |
+| audience: men (W-001) | `#d5e5dc`, edge `#4f7a66` | `#15291f`, edge `#638f79` | `--audience-men`, `--audience-men-edge` | `audience.men.tint`, `.edge` | The same |
 | brand ribbon | `#fc9619 → #e32790 → #6d35d0` | same | `--brand-ribbon` | `brand.ribbon` | Logo, booking progress line, success ring — nothing else |
 
 Retired on client screens: indigo `#4f46e5` / `#4338ca`, `#a5b4fc`, `colors.gradient.*`, `tone.accent`, the orange promo tone. Staff and owner screens follow whatever gate DC1 decides (plan).
@@ -121,6 +123,11 @@ App: add every dark pair to `apps/mobile/src/__tests__/themeContrast.test.ts`. W
 | now tick vs surface | 3.5 | 8.1 | 3.0 (non-text) |
 | now text on surface | 5.2 | 10.2 | 4.5 |
 | promo on surface / promo-soft | 6.4 / 5.4 | 7.6 / 6.7 | 4.5 |
+| ink on audience tint, women / men (W-001) | 15.4 / 14.6 | 13.1 / 13.8 | 4.5 |
+| ink2 on audience tint, women / men | 5.7 / 5.4 | 6.4 / 6.7 | 4.5 |
+| audience edge vs its tint, women / men | 3.7 / 3.7 | 4.3 / 4.2 | 3.0 (non-text) |
+| audience edge vs surface, women / men | 4.6 / 4.9 | 5.3 / 4.9 | 3.0 (non-text) |
+| audience edge vs canvas, women / men | 4.2 / 4.5 | 5.7 / 5.3 | 3.0 (non-text) |
 | hairline strong vs surface (outline controls) | 1.5 | 1.55 | decorative; the control's label carries the meaning |
 | monogram fg on bg | ≥ 6.4 | ≥ 4.5 (existing tests) | 4.5 |
 
@@ -382,7 +389,7 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 
 1. Top bar 56: wordmark (left); right: the language (a globe and the current language by its own name, e.g. «Кыргызча»; it opens the list «Кыргызча / Русский / English»; site and app, signed in and out, since 2026-12-15) and «Войти» ghost button when signed out (signed in: no account entry — it is in the tab bar / header menu). On the site the language is in the header on every page and at every width, never inside the burger; in the app it is also on the sign-in screen and is the first row of Profile. No flags, no KG / RU / EN codes.
 2. Signed-in extras, only when present, as one compact row each above the question: the live queue ticket and the next visit «Ваша запись: ср, 9 дек. • 14:00 · Айгерим Бьюти ›» (existing data and components, restyled as a surface row).
-3. `display` «Что сделаем?» / «Эмне кылабыз?» / «What would you like?», 12 top. On its right, the audience control as a small ghost dropdown «Женщинам ▾» / «Аялдарга ▾» / «For women ▾» (36 visual, 44 hit) opening a sheet with «Женщинам / Мужчинам / Всем» (existing audience values and the first-visit question stay).
+3. `display` «Что сделаем?» / «Эмне кылабыз?» / «What would you like?», 12 top. On its right, the audience control as a small ghost dropdown «Женщинам ▾» / «Аялдарга ▾» / «For women ▾» (36 visual, 44 hit) opening a sheet with «Женщинам / Мужчинам / Всем» (existing audience values and the first-visit question stay). With a side chosen the row sits on the audience tint (radius 12; 8 wider on each side, 6 above and below, painted behind and out of the layout) and the dropdown becomes a surface pill with the audience edge; not chosen or «Всем» stays a ghost on the canvas.
 4. `ServiceTiles` (§3.1), 14 top.
 5. `DaySwitch` (§3.2), 12 top.
 6. Section «Свободно сегодня» / «Бүгүн бош убакыт бар» / «Free today» (tomorrow: «Свободно завтра» / «Эртең бош убакыт бар» / «Free tomorrow»; another day: «Свободно {date}» / «{date} бош убакыт бар» / «Free on {date}») — salons with a free start on that day, sorted by the nearest start, rows with strips. No count next to the title.

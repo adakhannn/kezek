@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { CLIENT_AUDIENCES, otherAudience, type ClientAudience } from '@shared-client/audience';
+import { audienceTintSide } from '@shared-client/audienceTint';
 
 import { colors } from '../constants/colors';
 import { space, typeScale } from '../constants/theme';
@@ -25,6 +26,7 @@ const OPTION_KEYS: Record<ClientAudience, MobileI18nKey> = {
 export function AudienceSwitch({ testID = 'audience-switch', compact = false }: { testID?: string; compact?: boolean }) {
     const { t } = useLanguage();
     const { audience, choose, saveFailed } = useAudience();
+    const tintSide = audienceTintSide(audience);
     return (
         <View accessibilityLabel={t('audience.switch.label')}>
             <SegmentedTabs
@@ -33,6 +35,7 @@ export function AudienceSwitch({ testID = 'audience-switch', compact = false }: 
                 onChange={choose}
                 scrollable={false}
                 compact={compact}
+                tint={tintSide ? colors.audience[tintSide] : null}
                 testID={testID}
             />
             <SaveFailedNote failed={saveFailed} />

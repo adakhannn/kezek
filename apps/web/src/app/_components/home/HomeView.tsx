@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClientAudience } from '@shared-client/audience';
+import { audienceTintSide } from '@shared-client/audienceTint';
 import type { SpecialtySlug } from '@shared-client/rankings';
 import { formatCalendarDayShort, type VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
@@ -265,7 +266,11 @@ export function HomeView(props: HomeViewProps) {
         <div className="mx-auto w-full max-w-[1180px] px-4 pt-3 sm:px-6 min-[900px]:pb-12 min-[900px]:pt-8 lg:px-8">
             <div className="min-[900px]:grid min-[900px]:grid-cols-[360px_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-10">
                 <section className="min-[900px]:sticky min-[900px]:top-4" aria-labelledby={questionId}>
-                    <div className="flex items-center justify-between gap-3">
+                    <div
+                        className="kz-audience-header flex items-center justify-between gap-3"
+                        data-audience-tint={audienceTintSide(audience) ?? undefined}
+                        data-testid="home-header"
+                    >
                         <h1 id={questionId} className="kz-type-display text-balance text-[var(--text-primary)]">{translate('home.question')}</h1>
                         {answered ? <AudienceDropdown audience={audience} saving={saving} onChoose={chooseAudience} /> : null}
                     </div>
