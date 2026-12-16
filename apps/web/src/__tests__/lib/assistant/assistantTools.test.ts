@@ -3,7 +3,7 @@
  * is an input error), inputs are validated, results are capped and carry no contacts, tariff-locked sections come back
  * as {locked, required_plan}.
  */
-import { boundedJson, compactReport, executeAssistantTool, firstName, fitReport, type ToolContext } from '@/lib/assistant/assistantTools';
+import { boundedJson, compactReport, executeAssistantTool, firstName, fitReport, withoutFinance, type ToolContext } from '@/lib/assistant/assistantTools';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import type { ReportsResponse } from '@/lib/reports/reportsTypes';
 
@@ -131,6 +131,20 @@ describe('results', () => {
         const body = parse(result.content) as Record<string, unknown>;
         expect(body.money).toEqual({ locked: true, required_plan: 'studio' });
         expect(body.bookings).toBeTruthy();
+    });
+
+    test('days without finance: named for the model; a period wholly without it has no sections of zeros', () => {
+        const period = { from: '2026-12-03', to: null, visits: 12, package_visits: 1, package_amount: 500 };
+        const zero = { turnover: 0, visits: 0 } as never;
+        expect(withoutFinance({ off_now: false, whole: false, periods: [] }, zero, ['money'])).toEqual({});
+        const part = withoutFinance({ off_now: true, whole: false, periods: [period] }, zero, ['money']);
+        expect(part).toMatchObject({ finance_off: { periods: [{ from: '2026-12-03', to: 'now', visitsWithoutAmounts: 12, prepaidPackageVisits: 1, prepaidPackageSom: 500 }] } });
+        expect(part).not.toHaveProperty('money');
+        const whole = { off_now: true, whole: true, periods: [period] };
+        expect(withoutFinance(whole, zero, ['money', 'staff'])).toMatchObject({ money: { not_counted: true }, staff: { not_counted: true } });
+        // A shift closed on the day of the switch keeps its figures.
+        expect(withoutFinance(whole, { turnover: 700, visits: 1 } as never, ['money'])).not.toHaveProperty('money');
+        expect(withoutFinance(null, zero, ['money'])).toMatchObject({ finance_off: { unknown: true } });
     });
 
     test('compactReport never sends client keys', () => {

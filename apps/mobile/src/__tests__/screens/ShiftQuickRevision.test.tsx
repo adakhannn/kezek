@@ -2,6 +2,8 @@ import React from 'react';
 import { act, renderHook, waitFor, render, screen, fireEvent } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
+import { ApiError } from '@shared-client/api';
+
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useShiftQuickScreenData } from '../../screens/shiftQuick/useShiftQuickScreenData';
@@ -183,6 +185,21 @@ test.each([
     expect(api.mock.calls.every(([path]) => path === '/api/staff/finance')).toBe(true);
     expect((await getOfflineQueue())[0].data).toEqual(operation.data);
     expect(result.current.canRestoreDraft).toBe(false);
+});
+
+test('the owner switched «Финансы» off: the rows stay on the phone, with the reason, and are not sent again by themselves', async () => {
+    const { result } = await mountHook();
+    const base = captureShiftLedger(result.current.financeData);
+    api.mockRejectedValue(new ApiError('off', 409, { error: 'section_off', details: { section: 'finance' } }));
+    await act(async () => {
+        await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Они останутся на этом телефоне.');
+    });
+    const sent = payloads().length;
+    const [operation] = await getOfflineQueue();
+    expect(operation).toMatchObject({ type: 'addItem', state: 'review', edit: { item } });
+    expect(operation.reason).toContain('Раздел «Финансы» выключен, поэтому эти данные смены не отправлены.');
+    await act(async () => { await result.current.onRefresh(); });
+    expect(payloads()).toHaveLength(sent);
 });
 
 test('malformed success is an uncertain outcome, not a successful save or an automatic retry', async () => {

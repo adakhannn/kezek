@@ -541,7 +541,8 @@ grant execute on function public.calculate_staff_day_metrics(uuid, date) to serv
 -- ---------------------------------------------------------------- 8. the days without amounts
 -- Whole days of the business calendar; periods that touch or overlap are one. visits: finished visits without a shift line, so
 -- without an amount. package_*: those of them paid by a prepaid package (its advance went down, the turnover did not go up).
--- A period shorter than a day with no such visit lost nothing and is left out. whole: every day of the range so far was off.
+-- A period shorter than a day with no such visit lost nothing and is left out. whole: every day of the range so far was off
+-- and no money was recorded on them before the switch.
 create function public.read_finance_off_periods(p_biz uuid, p_actor uuid, p_from date, p_to date, p_branch uuid default null, p_staff uuid default null)
     returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
@@ -586,7 +587,14 @@ begin
         'off_now', not private.business_section_on(p_biz, 'finance'),
         'whole', p_from <= v_today and not exists (
             select 1 from generate_series(p_from, least(p_to, v_today), interval '1 day') d(day)
-             where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to)),
+             where not exists (select 1 from counted c where d.day::date between c.d_from and c.d_to))
+            -- The day of the switch may hold a shift, a payout or a sale made before it: then there are sums to show.
+            and not exists (select 1 from public.staff_shifts sh where sh.biz_id = p_biz and sh.shift_date between p_from and p_to
+                and (p_branch is null or sh.branch_id = p_branch) and (p_staff is null or sh.staff_id = p_staff))
+            and not exists (select 1 from public.staff_payouts sp where sp.biz_id = p_biz and (p_staff is null or sp.staff_id = p_staff)
+                and (sp.paid_at at time zone v_tz)::date between p_from and p_to)
+            and (p_staff is not null or not exists (select 1 from public.client_visit_packages k join public.visit_package_plans l on l.id = k.plan_id
+                where l.biz_id = p_biz and k.sale_price is not null and (k.purchased_at at time zone v_tz)::date between p_from and p_to)),
         'periods', coalesce((select jsonb_agg(jsonb_build_object('from', c.d_from, 'to', case when not c.is_open then c.d_to end,
             'visits', c.visits, 'package_visits', c.package_visits, 'package_amount', c.package_amount) order by c.d_from) from counted c), '[]'::jsonb))
       into v_result;

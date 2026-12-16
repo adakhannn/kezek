@@ -105,11 +105,11 @@ describe('features with their own switch', () => {
 describe('parseSectionsSettings', () => {
     it('drops sections and switches this version does not know', () => {
         expect(parseSectionsSettings({
-            sections: [{ key: 'supplies', state: 'off' }, { key: 'finance', state: 'on' }],
+            sections: [{ key: 'supplies', state: 'off' }, { key: 'bookings', state: 'on' }],
             features: [{ key: 'rankings', on: true }, { key: 'future', on: true }],
         })).toEqual({
             sections: [{ key: 'supplies', state: 'off' }],
-            features: [{ key: 'rankings', on: true }], supplies_pending: null, obligations: null,
+            features: [{ key: 'rankings', on: true }], supplies_pending: null, obligations: null, finance: null,
         });
         const held = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
         expect(parseSectionsSettings({ sections: [], features: [], obligations: held })?.obligations).toEqual(held);

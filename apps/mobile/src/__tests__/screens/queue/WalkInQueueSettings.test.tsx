@@ -57,6 +57,6 @@ describe('the business setting', () => {
         fireEvent.changeText(screen.getByTestId('queue-settings-callTimeoutMin'), '45');
         fireEvent.press(screen.getByTestId('queue-settings-save'));
         expect(await screen.findByText('От 1 до 30', undefined, WAIT)).toBeTruthy();
-        expect(api).not.toHaveBeenCalled();
+        expect(api.mock.calls.filter(([path]) => path === '/dashboard/contact-settings')).toEqual([]);
     });
 });

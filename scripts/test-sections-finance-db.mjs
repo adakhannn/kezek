@@ -174,7 +174,8 @@ try {
     assert.equal(read.off_now, true);
     assert.equal(read.whole, false);
     assert.deepEqual(read.periods.map((p) => [p.to, p.visits, p.package_visits]), [[null, 1, 0]], 'off now: no last day yet, one visit without an amount');
-    assert.equal((await periods(today, today)).whole, true);
+    assert.equal((await periods(today, today)).whole, false, 'the day of the switch has a shift and payouts made before it: there are sums');
+    assert.equal((await periods(today, today, { staff: own })).whole, true, 'nothing was recorded for this master');
     // A prepaid visit returned and used again while off: its money is named, not lost.
     const refunded = await visit({ staff: own, client, start: at(0, 1) });
     await sql(`insert into client_visit_package_uses(client_visit_package_id,booking_id,visit_amount) values('${prepaid}','${refunded}',500); update bookings set status='paid' where id='${refunded}'`);

@@ -2,9 +2,12 @@ import { Text } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@shared-client/api';
+import type { FinanceObligations } from '@shared-client/sections';
 
 import { apiRequest } from '../../../lib/api';
 import DashboardScreen from '../../../screens/DashboardScreen';
+import FinanceOffBlocked from '../../../screens/manage/sections/FinanceOffBlocked';
+import { FinanceOffNote, useFinanceOff } from '../../../screens/manage/sections/FinanceOffNote';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import { MANAGE_MENU } from '../../../screens/manage/manageMenu';
 import ManageSectionsScreen from '../../../screens/manage/sections/ManageSectionsScreen';
@@ -15,8 +18,9 @@ import { createTestQueryClient } from '../../testQueryClient';
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'owner-1' } }) }));
 const mockNavigate = jest.fn();
+const mockSetParams = jest.fn();
 const mockRoute: { params: Record<string, unknown> } = { params: {} };
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useRoute: () => mockRoute }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, setParams: mockSetParams }), useRoute: () => mockRoute }));
 const mockConfirm = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: jest.fn() }) }));
@@ -32,12 +36,21 @@ const FEATURES = [
     { key: 'digest_push', on: false },
     { key: 'client_chat', on: false, block: 'not_in_plan' },
 ];
+const FINANCE: FinanceObligations = {
+    open_shifts: [], debts: [], prepaid_packages: 0, prepaid_clients: 0, prepaid_visits: 0, unfinished_visits: 2,
+    advances: [{ staff_id: 's-2', name: 'Нурбек', amount: 300 }],
+};
+const OWED: FinanceObligations = {
+    ...FINANCE, prepaid_packages: 1, prepaid_visits: 4, open_shifts: [{ staff_id: 's-1', name: 'Азамат', date: '2026-12-16' }],
+    debts: [{ staff_id: 's-3', name: 'Мира', is_active: false, amount: 1500 }],
+};
 const settings = (off: string[] = []) => ({
     ok: true,
-    sections: ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
+    sections: ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
     features: FEATURES,
     supplies_pending: 3,
     obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
+    finance: FINANCE,
 });
 
 type Answer = unknown | (() => unknown);
@@ -92,11 +105,13 @@ describe('the menu of the Business tab', () => {
         let fail: (error: Error) => void = () => undefined;
         mockApi({ '/api/me/business-sections': () => new Promise((_, reject) => { fail = reject; }) });
         show(<DashboardScreen />);
-        expect(await screen.findByTestId('manage-finance', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByTestId('manage-bookings', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByTestId('manage-analytics')).toBeNull();
+        expect(screen.queryByTestId('manage-finance')).toBeNull();
         // An older server has no such route.
         fail(new ApiError('Not found', 404, {}));
         expect(await screen.findByTestId('manage-analytics')).toBeTruthy();
+        expect(screen.getByTestId('manage-finance')).toBeTruthy();
         expect(screen.queryByTestId('manage-more-sections')).toBeNull();
     });
 
@@ -145,6 +160,69 @@ describe('a screen of a hidden section', () => {
     });
 });
 
+describe('finance switched off', () => {
+    const Content = () => <Text>Содержимое</Text>;
+
+    it('the owner may open past periods, and reads that they cannot be changed', async () => {
+        mockApi({ '/api/me/business-sections': member(['finance']) });
+        const Gated = withManageSection(Content, 'finance', { past: true });
+        const view = show(<Gated />);
+        fireEvent.press(await screen.findByTestId('section-past'));
+        expect(mockSetParams).toHaveBeenCalledWith({ past: true });
+        view.unmount();
+        mockRoute.params = { bizId: 'biz-1', past: true };
+        show(<Gated />);
+        expect(await screen.findByText('Содержимое')).toBeTruthy();
+        expect(screen.getByText('Раздел «Финансы» выключен: прошлые периоды можно только смотреть.')).toBeTruthy();
+    });
+
+    it('a manager gets neither, even with the parameter', async () => {
+        mockRoute.params = { bizId: 'biz-1', past: true };
+        mockApi({ '/api/me/business-sections': member(['finance'], false) });
+        const Gated = withManageSection(Content, 'finance', { past: true });
+        show(<Gated />);
+        expect(await screen.findByText('Раздел «Финансы» выключен')).toBeTruthy();
+        expect(screen.queryByTestId('section-past')).toBeNull();
+        expect(screen.queryByText('Содержимое')).toBeNull();
+    });
+
+    it('the shift of a master opens before the answer (no connection), and closes once it says off', async () => {
+        mockRoute.params = {};
+        let reply: (value: unknown) => void = () => undefined;
+        mockApi({ '/api/me/business-sections': () => new Promise((resolve) => { reply = resolve; }) });
+        const Gated = withStaffSection(Content, 'finance', { waits: false });
+        show(<Gated />);
+        expect(screen.getByText('Содержимое')).toBeTruthy();
+        await waitFor(() => expect(api).toHaveBeenCalled());
+        reply(member(['finance'], false));
+        expect(await screen.findByText('Раздел «Финансы» выключен')).toBeTruthy();
+    });
+
+    it('a screen with sums names the days without them, and says when that is not known', async () => {
+        const Note = () => <FinanceOffNote state={useFinanceOff({ bizId: 'biz-1', from: '2026-12-01', to: '2026-12-31' })} />;
+        mockApi({ '/api/me/finance-off-periods': { ok: true, off_now: false, whole: true, periods: [{ from: '2026-12-03', to: '2026-12-17', visits: 12, package_visits: 0, package_amount: 0 }] } });
+        const view = show(<Note />);
+        expect(await screen.findByText(/раздел «Финансы» был выключен\. Визитов без сумм: 12\.[\s\S]*За выбранный период сумм нет\./)).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/me/finance-off-periods?bizId=biz-1&from=2026-12-01&to=2026-12-31');
+        view.unmount();
+        mockApi({ '/api/me/finance-off-periods': () => Promise.reject(new Error('offline')) });
+        show(<Note />);
+        expect(await screen.findByText('Не удалось проверить, был ли раздел «Финансы» выключен. Итоги могут быть неполными.')).toBeTruthy();
+    });
+
+    it('the reasons lead to the payout with the sum and to the packages', () => {
+        const onPay = jest.fn();
+        const onPackages = jest.fn();
+        show(<FinanceOffBlocked finance={OWED} visible onClose={jest.fn()} onPay={onPay} onPackages={onPackages} />);
+        expect(screen.getByText(/Открытые смены: Азамат \(/)).toBeTruthy();
+        expect(screen.getByText(/^Мира \(уже не работает\): 1.?500/)).toBeTruthy();
+        fireEvent.press(screen.getByTestId('finance-off-pay-s-3'));
+        expect(onPay).toHaveBeenCalledWith(OWED.debts[0]);
+        fireEvent.press(screen.getByTestId('finance-off-packages'));
+        expect(onPackages).toHaveBeenCalled();
+    });
+});
+
 describe('visit packages switched off while clients still have visits', () => {
     const PLANS = { ok: true, data: { plans: [] } };
     const SOLD = {
@@ -171,7 +249,9 @@ describe('visit packages switched off while clients still have visits', () => {
         expect(await screen.findByText('Айпери', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Продажа пакетов выключена')).toBeTruthy();
         expect(screen.getByText(/Пакетов с неиспользованными визитами: 1\./)).toBeTruthy();
-        expect(screen.queryByTestId('visit-packages-tabs')).toBeNull();
+        // The undo of a used visit stays; the plans and their «create» do not.
+        expect(screen.getByText('Списания')).toBeTruthy();
+        expect(screen.queryByText('Типы пакетов')).toBeNull();
         expect(screen.getByText('Отменить пакет')).toBeTruthy();
         fireEvent.press(screen.getByTestId('section-turn-on'));
         await waitFor(() => expect(puts()).toEqual([['/api/dashboard/sections', { section: 'visit_packages', on: true }]]));
@@ -224,6 +304,32 @@ describe('ManageSectionsScreen', () => {
         const { message } = mockConfirm.mock.calls[0][0];
         expect(message).toContain('Клиенты перестанут видеть акции на странице салона, при записи и в приложении. Для тех, кто уже записался, скидки сохранятся.');
         expect(message).toContain('Действующих акций: 2. Они остановятся, и сами потом не включатся: когда вернёте раздел, запустите нужные заново. Будущих записей клиентов в филиалах с акциями: 5.');
+    });
+
+    it('finance: says what is never saved and who owes the business, then switches off', async () => {
+        mockApi({ '/api/dashboard/sections': settings() });
+        open();
+        fireEvent(await screen.findByTestId('section-switch-finance'), 'press');
+        await waitFor(() => expect(puts()).toEqual([['/api/dashboard/sections', { section: 'finance', on: false }]]));
+        const { message } = mockConfirm.mock.calls[0][0];
+        expect(message).toContain('Суммы визитов, чаевые и заработок мастеров за это время не сохранятся, внести их позже нельзя.');
+        expect(message).toContain('Прошедших визитов без отметки: 2.');
+        expect(message).toContain('Нурбек: 300');
+    });
+
+    it('finance with something open: the reasons, read again, and no question', async () => {
+        let finance = FINANCE;
+        mockApi({ '/api/dashboard/sections': () => ({ ...settings(), finance }) });
+        open();
+        const row = await screen.findByTestId('section-switch-finance');
+        // A shift was opened after the screen was drawn.
+        finance = OWED;
+        fireEvent(row, 'press');
+        expect(await screen.findByTestId('finance-off-blocked')).toBeTruthy();
+        expect(mockConfirm).not.toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId('finance-off-pay-s-3'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 's-3', payout: 1500 }));
+        expect(puts()).toEqual([]);
     });
 
     it('packages closing: the switch is off and the row says why the item is still in the menu', async () => {
