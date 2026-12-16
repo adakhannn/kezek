@@ -1,6 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { CircleUser } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -137,6 +138,8 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
             >
+                {/* The person says «account»: the label alone reads as a link to the cabinet it names. */}
+                <CircleUser aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" strokeWidth={1.8} />
                 <span className="truncate">{controlLabel}</span>
                 <svg
                     aria-hidden="true"

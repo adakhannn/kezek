@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ClientContactActions from '../../components/ClientContactActions';
 import SegmentedTabs from '../../components/SegmentedTabs';
+import { SignOutRow } from '../../components/SignOutRow';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
@@ -221,6 +222,8 @@ export function StaffScreenSections({
             </Section>
 
             <StaffRankingBlock staffId={staffInfo.id} />
+
+            <SignOutRow />
         </Screen>
     );
 }

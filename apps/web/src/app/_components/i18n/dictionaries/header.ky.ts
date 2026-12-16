@@ -14,4 +14,6 @@ export const headerKy = {
     'header.menu': 'Меню',
     'header.auth.serviceUnavailable': 'Кызмат убактылуу жеткиликсиз',
     'header.logo.home': 'Kezek — башкы бетке',
+    'header.signOutConfirm.title': 'Аккаунттан чыгасызбы?',
+    'header.signOutConfirm.message': 'Жазылуулар жана маалыматтар сакталат. Аларды кайра көрүү үчүн кирүү керек болот.',
 } as const;

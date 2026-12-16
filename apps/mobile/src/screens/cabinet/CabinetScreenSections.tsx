@@ -22,6 +22,7 @@ import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
+import { SignOutRow } from '../../components/SignOutRow';
 import { colors } from '../../constants/colors';
 import type { Tone } from '../../constants/theme';
 import { useUserRole } from '../../hooks/useUserRole';
@@ -107,8 +108,6 @@ type Props = {
     onRefresh: () => Promise<void>;
     onBookingPress: (bookingId: string) => void;
     onProfilePress: () => void;
-    onSignOut: () => void;
-    isSigningOut: boolean;
 };
 
 /**
@@ -136,8 +135,6 @@ export function CabinetScreenSections({
     onRefresh,
     onBookingPress,
     onProfilePress,
-    onSignOut,
-    isSigningOut,
 }: Props) {
     const { t, locale } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -318,15 +315,9 @@ export function CabinetScreenSections({
                     title={t('cabinet.footer.openProfile')}
                     onPress={onProfilePress}
                 />
-                <ListRow
-                    icon="log-out-outline"
-                    title={isSigningOut ? t('cabinet.ui.signingOut') : t('cabinet.footer.signOut')}
-                    onPress={onSignOut}
-                    disabled={isSigningOut}
-                    destructive
-                    chevron={false}
-                />
             </ListGroup>
+
+            <SignOutRow />
         </Screen>
     );
 }
