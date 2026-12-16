@@ -19,9 +19,10 @@ function createBuilder(outcome: Outcome) {
     return builder;
 }
 
-function createAdmin(outcomes: Record<string, Outcome[]>) {
+function createAdmin(outcomes: Record<string, Outcome[]>, sections: Outcome = { data: null, error: null }) {
     const calls = new Map<string, number>();
     return {
+        rpc: jest.fn(async () => ({ data: null, error: null, ...sections })),
         from: jest.fn((table: string) => {
             const index = calls.get(table) ?? 0;
             calls.set(table, index + 1);
@@ -101,6 +102,25 @@ describe('createManualBusiness', () => {
 
         expect(result).toEqual({ ok: true, businessId: 'business-new' });
         expect(admin.from).toHaveBeenCalledWith('business_creation_audit_log');
+        expect(admin.rpc).toHaveBeenCalledWith('init_business_sections', { p_biz: 'business-new' });
+    });
+
+    // docs/BUSINESS_SECTIONS.md: «Закупки» and «Пакеты визитов» are hidden from the start, or there is no business.
+    test.each([
+        ['another failure takes the business back', { error: { message: 'connection lost', code: '57P01' } }, false],
+        ['a database without the function yet still creates it', { error: { message: 'no function', code: 'PGRST202' } }, true],
+    ])('the first sections: %s', async (_name, sections, created) => {
+        const admin = createAdmin({
+            businesses: [{ data: null, error: null }, { data: [], error: null }, { data: { id: 'business-new' }, error: null }, { data: null, error: null }],
+            categories: [{ data: [{ slug: 'barbershop', is_active: true }], error: null }],
+            business_creation_audit_log: [{ data: null, error: null }],
+        }, sections);
+        const result = await createManualBusiness({ admin, actorUserId: 'admin-1', input: validInput });
+        expect(result.ok).toBe(created);
+        if (!created) {
+            expect(admin.from).toHaveBeenLastCalledWith('businesses');
+            expect(JSON.stringify(result)).not.toContain('connection lost');
+        }
     });
 
     test('rolls back the business when the context audit cannot be written', async () => {

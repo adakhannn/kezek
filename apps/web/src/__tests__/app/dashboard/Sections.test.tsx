@@ -2,7 +2,8 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import { SectionOff } from '@/app/_components/sections/SectionOff';
+import { BusinessSectionsEditor } from '@/app/admin/businesses/[id]/BusinessSectionsEditor';
+import { PackagesClosing, SectionOff } from '@/app/_components/sections/SectionOff';
 import { SectionsSettingsClient } from '@/app/dashboard/settings/sections/SectionsSettingsClient';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
@@ -15,9 +16,10 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }
 /** «Настройки → Разделы» and «Раздел выключен» on the site (docs/BUSINESS_SECTIONS.md). */
 const settings = {
     ok: true,
-    sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }],
+    sections: [{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'off' }, { key: 'reports', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' }],
     features: [{ key: 'walk_in_queue', mode: 'off' }, { key: 'digest_email', on: true }, { key: 'digest_push', on: false }, { key: 'whatsapp_chat', on: false, block: 'not_connected' }],
     supplies_pending: 4,
+    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
 };
 const fetchMock = jest.fn();
 const answer = (body: unknown, ok = true) => ({ ok, json: async () => body });
@@ -60,6 +62,30 @@ describe('SectionsSettingsClient', () => {
         expect(fetchMock.mock.calls.every(([, init]) => init.headers['x-kezek-biz-id'] === 'biz-1')).toBe(true);
     });
 
+    it('packages: says what clients keep and how many still have visits', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-visit_packages'));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Купленные пакеты остаются у клиентов: визиты списываются как обычно, деньги можно вернуть.')).toBeTruthy();
+        expect(within(dialog).getByTestId('sections-packages-left').textContent).toContain('Клиентов с неиспользованными визитами: 3, визитов осталось: 11.');
+    });
+
+    it('promotions: says what clients see, and that they do not start again by themselves', async () => {
+        await open();
+        fireEvent.click(screen.getByTestId('section-switch-promotions'));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Клиенты перестанут видеть акции на странице салона, при записи и в приложении. Для тех, кто уже записался, скидки сохранятся.')).toBeTruthy();
+        expect(within(dialog).getByTestId('sections-promotions-active').textContent)
+            .toBe('Действующих акций: 2. Они остановятся, и сами потом не включатся: когда вернёте раздел, запустите нужные заново. Будущих записей клиентов в филиалах с акциями: 5.');
+    });
+
+    it('packages closing: the switch is off, the line says why the item is still in the menu', async () => {
+        fetchMock.mockImplementation(async () => answer({ ...settings, sections: [{ key: 'visit_packages', state: 'closing' }] }));
+        await open();
+        expect((screen.getByTestId('section-switch-visit_packages') as HTMLInputElement).checked).toBe(false);
+        expect(screen.getByText('Выключен. Пункт останется в меню, пока у клиентов есть неиспользованные визиты.')).toBeTruthy();
+    });
+
     it('switches a section on at once, and a feature where its own settings do', async () => {
         await open();
         fireEvent.click(screen.getByTestId('section-switch-assistant'));
@@ -99,6 +125,34 @@ describe('SectionsSettingsClient', () => {
         render(<SectionsSettingsClient bizId="biz-1" />);
         expect(await screen.findByText('Не удалось загрузить разделы. Попробуйте ещё раз.')).toBeTruthy();
         expect(screen.queryByTestId('sections-settings')).toBeNull();
+    });
+});
+
+describe('the admin card', () => {
+    it('asks before switching off, with the numbers the owner sees', async () => {
+        render(<BusinessSectionsEditor businessId="biz-1" obligations={settings.obligations} rows={[{ section: 'promotions', isOn: true, changed: null }]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Выключить' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByTestId('sections-promotions-active').textContent).toContain('Действующих акций: 2.');
+        expect(changes()).toEqual([]);
+        fetchMock.mockImplementation(async () => answer({ ok: true }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Выключить' }));
+        await waitFor(() => expect(changes()).toEqual([['/admin/api/businesses/biz-1/sections', 'POST', { section: 'promotions', on: false }]]));
+    });
+});
+
+describe('PackagesClosing', () => {
+    it('counts the packages left and lets the owner switch the sale on', async () => {
+        render(<PackagesClosing packages={4} ownerBizId="biz-1" />);
+        expect(screen.getByText(/Пакетов с неиспользованными визитами: 4\. Визиты списываются как обычно/)).toBeTruthy();
+        fireEvent.click(screen.getByTestId('section-turn-on'));
+        await waitFor(() => expect(changes()).toEqual([['/api/dashboard/sections', 'PUT', { section: 'visit_packages', on: true }]]));
+    });
+
+    it('an unread number is left out; a manager gets no button', () => {
+        render(<PackagesClosing packages={null} />);
+        expect(screen.queryByText(/Пакетов с неиспользованными/)).toBeNull();
+        expect(screen.queryByTestId('section-turn-on')).toBeNull();
     });
 });
 

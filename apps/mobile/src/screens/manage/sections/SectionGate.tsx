@@ -16,18 +16,20 @@ import { useBusinessSections } from './useBusinessSections';
 
 /**
  * A screen of a section, or «Раздел выключен» while the owner keeps it off: an old push, a link or a screen opened before
- * the switch (docs/BUSINESS_SECTIONS.md). ownerBizId: the business whose owner can switch it on right here.
+ * the switch (docs/BUSINESS_SECTIONS.md). ownerBizId: the business whose owner can switch it on right here. createsNew: a
+ * screen that only creates something, closed while sold packages are still served (closing) too.
  */
-function SectionGate({ actor, section, ownerBizId, children }: {
-    actor: SectionsActor | null; section: SwitchableSection; ownerBizId?: string; children: ReactNode;
+function SectionGate({ actor, section, ownerBizId, createsNew = false, children }: {
+    actor: SectionsActor | null; section: SwitchableSection; ownerBizId?: string; createsNew?: boolean; children: ReactNode;
 }) {
     const sections = useBusinessSections(actor);
     if (sections.pending) return <ScreenSkeleton testID="section-gate-loading" />;
-    if (!sections.isOff(section)) return children;
+    if (createsNew ? sections.acceptsNew(section) : !sections.isOff(section)) return children;
     return <SectionOff section={section} ownerBizId={sections.canEdit ? ownerBizId : undefined} />;
 }
 
-function SectionOff({ section, ownerBizId }: { section: SwitchableSection; ownerBizId?: string }) {
+/** «Включить» right where the owner meets a section that is off. */
+export function useTurnOnSection(section: SwitchableSection) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [saving, setSaving] = useState(false);
@@ -48,6 +50,12 @@ function SectionOff({ section, ownerBizId }: { section: SwitchableSection; owner
             setSaving(false);
         }
     };
+    return { saving, error, turnOn };
+}
+
+function SectionOff({ section, ownerBizId }: { section: SwitchableSection; ownerBizId?: string }) {
+    const { t } = useLanguage();
+    const { saving, error, turnOn } = useTurnOnSection(section);
 
     return (
         <Screen testID="section-off">
@@ -65,11 +73,11 @@ function SectionOff({ section, ownerBizId }: { section: SwitchableSection; owner
 }
 
 /** A management screen of the section: the business is the one its route names. */
-export function withManageSection<P extends object>(ScreenComponent: ComponentType<P>, section: SwitchableSection) {
+export function withManageSection<P extends object>(ScreenComponent: ComponentType<P>, section: SwitchableSection, { createsNew = false } = {}) {
     function ManageSection(props: P) {
         const bizId = (useRoute().params as { bizId?: string } | undefined)?.bizId;
         return (
-            <SectionGate actor={bizId ? { bizId } : null} section={section} ownerBizId={bizId}>
+            <SectionGate actor={bizId ? { bizId } : null} section={section} ownerBizId={bizId} createsNew={createsNew}>
                 <ScreenComponent {...props} />
             </SectionGate>
         );

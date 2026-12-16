@@ -3,6 +3,8 @@
 // src/lib/serverMessages.ts and src/lib/sections/* import these.
 export const serverSectionsRu = {
     'server.sections.offSupplies': 'Раздел «Закупки» выключен. Владелец может включить его в «Настройки → Разделы».',
+    'server.sections.offVisitPackages': 'Раздел «Пакеты визитов» выключен. Владелец может включить его в «Настройки → Разделы».',
+    'server.sections.offPromotions': 'Раздел «Акции» выключен. Владелец может включить его в «Настройки → Разделы».',
     'server.sections.offAssistant': 'Раздел «Помощник» выключен. Владелец может включить его в «Настройки → Разделы».',
     'server.sections.offReports': 'Раздел «Отчёты» выключен. Владелец может включить его в «Настройки → Разделы».',
     'server.sections.ownerOnly': 'Включать и выключать разделы может только владелец бизнеса.',

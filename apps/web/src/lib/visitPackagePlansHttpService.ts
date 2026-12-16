@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
-import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { planFeatureDenial } from '@/lib/billing/planAccess';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { visitPackagePlanSchema } from '@/lib/validation/schemas';
 import {
@@ -33,9 +33,7 @@ export async function runCreateVisitPackagePlanHttp(req: Request): Promise<NextR
   }
 
   return withManagerContext(req, 'VisitPackagePlansCreate', async ({ admin, bizId }) => {
-    const mismatch = businessMismatchResponse(req, bizId);
-    if (mismatch) return mismatch;
-    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+    const denied = await sectionDenial(admin, bizId, 'visit_packages') ?? await planFeatureDenial(admin, bizId, 'visit_packages');
     if (denied) return denied;
     const result = await createVisitPackagePlan({
       admin,

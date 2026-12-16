@@ -611,6 +611,87 @@ try {
         console.log('PASS S7 clients read their packages without cancel_reason, cancelled_by, sold_by and request ids');
     }
 
+    // ---------------------------------------------------------------- «Разделы»: the owner switches «Пакеты визитов» off (20261231210000)
+    {
+        const section = (on) => sql(`set role service_role; select set_business_section('${ids.biz}','visit_packages',${on},'${ids.owner}');`);
+        const obligations = async () => JSON.parse(await sql(`set role service_role; select business_section_obligations('${ids.biz}');`));
+        const sale = (c, p, key) => `select sell_visit_package('${ids.biz}','${ids.owner}','${c}','${p}','cash','${ids.branch}','${key}');`;
+        const sell = (c, p, key) => sql(`${asActor()} ${sale(c, p, key)}`).then((v) => JSON.parse(last(v)));
+        // Somebody the business knows: the sale asks for a booking.
+        const guest = async () => { const id = await client(); await booking({ client: id, start: '2026-01-05 10:00+06', status: 'cancelled' }); return id; };
+        // The contact lookup the sale may call (the fixture has no Supabase auth schema): a stub finding nobody.
+        await sql(`create function public.find_accounts_by_contact(p_email text default null, p_phone_digits text default null)
+            returns table(id uuid, email text, phone text, full_name text) language sql stable as $$ select null::uuid, null::text, null::text, null::text where false $$;`);
+        const before = await obligations();
+        const c = await guest();
+        const p = await plan({ price: 4000, visits: 5, service: ids.service });
+        const idle = await plan({ price: 4000, visits: 5, service: ids.service, active: false, name: 'Idle' });
+        const key = next();
+        const k = (await sell(c, p, key)).package.id;
+        const two = await pack({ client: c, plan: p, remaining: 2, price: 2000 });
+        await pack({ client: c, plan: p, remaining: 0, total: 5 });
+        await pack({ client: await client(), plan: p, remaining: 3, until: '2020-01-01' });
+        const counted = await obligations();
+        assert.deepEqual([counted.packages - before.packages, counted.package_clients - before.package_clients, counted.package_visits - before.package_visits],
+            [2, 1, 7], 'one client, two packages, no used up and no expired ones');
+        const stored = () => sql(`select md5((select string_agg(x::text,'|' order by id) from visit_package_plans x)||(select string_agg(x::text,'|' order by id) from client_visit_packages x))`);
+        const snapshot = await stored();
+        await section(false);
+        assert.equal(await stored(), snapshot, 'switching off changes no type and no sold package');
+        // Nothing new: no sale, no type, no restart of a type, whoever asks. Texts and switching a type off stay.
+        const off409 = /PT409: SECTION_OFF/;
+        await assert.rejects(sell(await guest(), p, next()), off409);
+        await assert.rejects(plan({ name: 'New' }), off409);
+        await assert.rejects(plan({ name: 'New', active: false }), off409);
+        await assert.rejects(sql(`update visit_package_plans set is_active=true where id='${idle}'`), off409);
+        await sql(`update visit_package_plans set name_ru='Renamed idle' where id='${idle}'`);
+        // The lost answer of a sale made before the switch is still read by its key.
+        assert.deepEqual(await sell(c, p, key).then((v) => [v.replayed, v.package.id]), [true, k]);
+        // What was sold works as before: the visit is debited at the shift close, the rest is refunded.
+        const s = await newShift('2026-11-21');
+        const b = await booking({ client: c, staff: s.staff, start: '2026-11-21 10:00+06' });
+        await save(s, [{ clientId: next(), bookingId: b, clientName: 'C', serviceName: 'Haircut', serviceAmount: 1000, consumablesAmount: 0, paymentMethod: 'cash' }]);
+        await close(s);
+        assert.equal((await sub(b)).kind, 'prepaid');
+        assert.equal((await remaining(k)) + (await remaining(two)), 6, 'one visit used');
+        await assert.rejects(pack({ client: c, plan: p }), off409, 'not even a direct insert');
+        await sql(`${asActor()} select cancel_visit_package_sale('${ids.biz}','${ids.owner}','${k}','Synthetic refund','${next()}');`);
+        assert.equal((await obligations()).packages - before.packages, 1);
+        // On again: the types are sold as before.
+        await section(true);
+        assert.equal(await sql(`select is_active from visit_package_plans where id='${p}'`), 't');
+        await sell(await guest(), p, next());
+
+        // Race: a sale in flight is waited for; one that starts during the switch is refused.
+        const racing = next();
+        const racer = await guest(), late = await guest();
+        const holder = sql(`${asActor()} begin; ${sale(racer, p, racing)} select pg_sleep(2); commit;`);
+        await delay(800);
+        const started = Date.now();
+        await section(false);
+        assert.ok(Date.now() - started > 500, 'the switch waited for the sale');
+        await holder;
+        assert.equal(await sql(`select count(*) from client_visit_packages where request_id='${racing}'`), '1');
+        await section(true);
+        const switching = sql(`begin; select set_business_section('${ids.biz}','visit_packages',false,'${ids.owner}'); select pg_sleep(2); commit;`);
+        await delay(800);
+        await Promise.all([switching, assert.rejects(sell(late, p, next()), off409)]);
+
+        // A new business starts without supplies and packages; what is set already is kept; existing businesses are not touched.
+        const fresh = next();
+        await sql(`insert into businesses(id,owner_id,name) values('${fresh}','${ids.owner}','Fresh');
+            set role service_role; select init_business_sections('${fresh}'); select init_business_sections('${fresh}');`);
+        assert.equal(await sql(`select string_agg(section||':'||is_on, ',' order by section) from business_sections where biz_id='${fresh}'`), 'supplies:false,visit_packages:false');
+        await sql(`set role service_role; select set_business_section('${fresh}','supplies',true,'${ids.owner}'); select init_business_sections('${fresh}');`);
+        assert.equal(await sql(`select is_on from business_sections where biz_id='${fresh}' and section='supplies'`), 't');
+        assert.equal(await sql(`select count(*) from business_sections where biz_id='${ids.otherBiz}'`), '0');
+        for (const fn of ['business_section_obligations(uuid)', 'init_business_sections(uuid)']) {
+            assert.equal(await sql(`select has_function_privilege('anon','public.${fn}','execute')||','||has_function_privilege('authenticated','public.${fn}','execute')||','||has_function_privilege('service_role','public.${fn}','execute')`), 'false,false,true', fn);
+        }
+        await sql('drop function public.find_accounts_by_contact(text,text);');
+    }
+    console.log('PASS sections: packages off refuses sales and new types, sold ones are used and refunded, races, new businesses');
+
     await assertLiveFunctions(sql, { suite: 'test-visit-packages-db.mjs' });
     console.log('PASS live function parity');
 } finally {

@@ -1,13 +1,14 @@
 'use client';
 
 import {
-    QUEUE_MODES, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
+    QUEUE_MODES, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
 } from '@shared-client/sections';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { SectionOffDetails } from '@/app/_components/sections/SectionOffDetails';
 import { loadSections, saveFeature, saveSection } from '@/app/_components/sections/sectionsClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -81,8 +82,9 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
                 {settings.sections.map(({ key, state }) => (
                     <SwitchRow
                         key={key} id={key} label={t(`sections.${key}`)} hint={t(`sections.${key}Hint`)}
-                        on={state !== 'off'} disabled={saving}
-                        note={state === 'locked' ? <PlanNote text={t('sections.block.not_in_plan')} link={t('sections.billing')} /> : null}
+                        on={sectionSwitchedOn(state)} disabled={saving}
+                        note={state === 'locked' ? <PlanNote text={t('sections.block.not_in_plan')} link={t('sections.billing')} />
+                            : state === 'closing' ? <p className="type-caption mt-1 text-[var(--text-muted)]" data-testid="section-closing-note">{t('sections.closing.note')}</p> : null}
                         onChange={(on) => {
                             if (on) void switchSection(key, true);
                             else { setDigestOff(false); setClosing(key); }
@@ -113,10 +115,7 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
                 title={closing ? t('sections.off.title').replace('{name}', t(`sections.${closing}`)) : ''}
                 message={closing ? (
                     <div className="type-body space-y-3 text-[var(--text-secondary)]">
-                        <p>{t(`sections.off.${closing}`)}</p>
-                        {closing === 'supplies' && settings.supplies_pending ? (
-                            <p data-testid="sections-supplies-pending">{t('sections.off.suppliesPending').replace('{count}', String(settings.supplies_pending))}</p>
-                        ) : null}
+                        <SectionOffDetails section={closing} obligations={settings.obligations} suppliesPending={settings.supplies_pending} />
                         {closing === 'reports' && digests.length > 0 ? (
                             <label className="flex min-h-11 items-center gap-3 text-[var(--text-primary)]">
                                 <input type="checkbox" className="h-5 w-5" checked={digestOff} onChange={(event) => setDigestOff(event.target.checked)} data-testid="sections-digest-off" />

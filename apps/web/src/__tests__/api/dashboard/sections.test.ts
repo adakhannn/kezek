@@ -42,6 +42,7 @@ const { logWarn } = jest.requireMock('@/lib/log');
 const BIZ = '11111111-1111-4111-8111-111111111111';
 const STAFF = '22222222-2222-4222-8222-222222222222';
 const USER = '33333333-3333-4333-8333-333333333333';
+const HELD = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
 const ENV = { ...process.env };
 
 type Answer = { data?: unknown; error?: { code?: string; message?: string } | null; count?: number };
@@ -78,7 +79,7 @@ beforeEach(() => {
     getServiceClient.mockReturnValue(admin);
     getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false })) }, userId: USER, bizId: BIZ });
     isBusinessOwner.mockResolvedValue(true);
-    rpc.mockResolvedValue({ data: {}, error: null });
+    rpc.mockImplementation(async (name: string) => ({ data: name === 'business_section_obligations' ? HELD : {}, error: null }));
     readWhatsAppSettings.mockResolvedValue({ ok: true, data: { connected: true, enabled: false, in_plan: false, available: false, url: null } });
     readTelegramSettings.mockResolvedValue({ ok: true, data: { connected: false, enabled: false, in_plan: true, available: false, url: null } });
     readClientAssistantSettings.mockResolvedValue({ ok: true, data: { enabled: true, exhausted_reason: null } });
@@ -91,7 +92,12 @@ describe('GET /api/dashboard/sections', () => {
         const response = await read();
         expect(response.status).toBe(200);
         const json = await response.json();
-        expect(json.sections).toEqual([{ key: 'supplies', state: 'on' }, { key: 'assistant', state: 'on' }, { key: 'reports', state: 'off' }]);
+        expect(json.sections).toEqual([
+            { key: 'supplies', state: 'on' }, { key: 'visit_packages', state: 'on' }, { key: 'promotions', state: 'on' },
+            { key: 'assistant', state: 'on' }, { key: 'reports', state: 'off' },
+        ]);
+        expect(json.obligations).toEqual(HELD);
+        expect(rpc).toHaveBeenCalledWith('business_section_obligations', { p_biz: BIZ });
         expect(json.supplies_pending).toBe(4);
         expect(json.features).toEqual(expect.arrayContaining([
             { key: 'walk_in_queue', mode: 'staff' },
@@ -116,8 +122,20 @@ describe('GET /api/dashboard/sections', () => {
     test('a section this deployment does not have is not offered', async () => {
         delete process.env.SUPPLIES_ENABLED;
         const json = await (await read()).json();
-        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['assistant', 'reports']);
+        expect(json.sections.map((row: { key: string }) => row.key)).toEqual(['visit_packages', 'promotions', 'assistant', 'reports']);
         expect(json.supplies_pending).toBeNull();
+    });
+
+    test.each([
+        ['clients still have visits', { data: HELD, error: null }, 'closing'],
+        ['nobody has', { data: { ...HELD, packages: 0 }, error: null }, 'off'],
+        ['it could not be read: shown, so a client is not turned away', { data: null, error: { code: '57014' } }, 'closing'],
+    ])('packages switched off, %s', async (_name, held, state) => {
+        tables.business_sections = off('visit_packages');
+        rpc.mockResolvedValue(held);
+        const json = await (await read()).json();
+        expect(json.sections).toContainEqual({ key: 'visit_packages', state });
+        expect((await loadSectionStates(BIZ)).visit_packages).toBe(state);
     });
 
     test('switches that could not be read are 503, not «on»', async () => {
@@ -196,11 +214,17 @@ describe('POST /admin/api/businesses/[id]/sections', () => {
     });
 
     test('the business card shows who changed a section', async () => {
-        tables.business_sections = { data: [{ section: 'reports', is_on: false, changed_by: USER, changed_at: '2026-12-16T10:00:00Z' }] };
+        tables.business_sections = { data: [
+            { section: 'reports', is_on: false, changed_by: USER, changed_at: '2026-12-16T10:00:00Z' },
+            { section: 'visit_packages', is_on: false, changed_by: null, changed_at: '2026-12-16T09:00:01Z' },
+        ] };
+        tables.businesses = { data: { created_at: '2026-12-16T09:00:00Z' } };
         expect(await readSectionsForAdmin(admin as never, BIZ)).toEqual([
             { section: 'supplies', isOn: true, changed: null },
+            { section: 'visit_packages', isOn: false, changed: { by: null, at: '2026-12-16T09:00:01Z', atCreation: true } },
+            { section: 'promotions', isOn: true, changed: null },
             { section: 'assistant', isOn: true, changed: null },
-            { section: 'reports', isOn: false, changed: { by: 'Айгуль', at: '2026-12-16T10:00:00Z' } },
+            { section: 'reports', isOn: false, changed: { by: 'Айгуль', at: '2026-12-16T10:00:00Z', atCreation: false } },
         ]);
     });
 });

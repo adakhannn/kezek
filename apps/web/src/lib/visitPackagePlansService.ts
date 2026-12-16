@@ -1,5 +1,6 @@
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
+import { sectionOffFailure } from '@/lib/sections/sectionOff';
 import type { DbTableClient, DbUpdate } from '@/lib/supabaseTypes';
 import { visitPackageCardTermsProblem } from '@/lib/validation/schemas';
 
@@ -46,7 +47,7 @@ export type VisitPackagePlansResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: 'server' | 'not_found' | 'validation';
+      error: 'server' | 'not_found' | 'validation' | 'section_off';
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -67,6 +68,8 @@ function planValidation(code: keyof typeof PLAN_MESSAGES): Failure {
 
 /** A CHECK of visit_package_plans (23514) is the user's input, not a server fault. */
 function planWriteFailure(error: unknown, fallback: string): Failure {
+  const off = sectionOffFailure(error as { message?: string } | null, 'visit_packages');
+  if (off) return off;
   const code = (error as { code?: string } | null)?.code;
   if (code === '23514') {
     // visit_package_plans_card_discount_check / _percent_check / _price_range: the terms the user typed.

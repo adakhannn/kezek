@@ -3990,6 +3990,34 @@ export type Database = {
                     }
                 ];
             };
+            "promotion_section_stops": {
+                Row: {
+                    "promotion_id": string;
+                    "stopped_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "promotion_id": string;
+                    "stopped_at": string;
+                };
+                Update: {
+                    "promotion_id"?: string;
+                    "stopped_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "promotion_section_stops_promotion_id_fkey";
+                        columns: [
+                            "promotion_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "branch_promotions";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "promotion_use_reverts": {
                 Row: {
                     "biz_id": string;
@@ -9273,6 +9301,12 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_section_obligations": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "business_sections_for_member": {
                 Args: {
                     "p_actor": string;
@@ -10574,6 +10608,12 @@ export type Database = {
                     "p_start": string;
                 };
                 Returns: string;
+            };
+            "init_business_sections": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: undefined;
             };
             "initialize_all_ratings": {
                 Args: {

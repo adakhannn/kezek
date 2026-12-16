@@ -94,7 +94,7 @@ const GuardedServiceEditScreen = withSessionGate(ServiceEditScreen, 'workspace')
 const GuardedBranchesScreen = withSessionGate(BranchesScreen, 'workspace');
 const GuardedBranchEditScreen = withSessionGate(BranchEditScreen, 'workspace');
 const GuardedBranchScheduleScreen = withSessionGate(BranchScheduleScreen, 'workspace');
-const GuardedBranchPromotionsScreen = withSessionGate(BranchPromotionsScreen, 'workspace');
+const GuardedBranchPromotionsScreen = withSessionGate(withManageSection(BranchPromotionsScreen, 'promotions'), 'workspace');
 const GuardedBusinessSettingsScreen = withSessionGate(BusinessSettingsScreen, 'workspace');
 const GuardedManageSectionsScreen = withSessionGate(ManageSectionsScreen, 'workspace');
 // The business management screens (the website's /dashboard/staff/*): a session is required; the web API checks the manager role.
@@ -212,8 +212,8 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },
-    { name: 'ManageVisitPackages', component: withSessionGate(ManageVisitPackagesScreen, 'workspace'), title: 'ops.menu.visitPackages' },
-    { name: 'ManageVisitPackagePlan', component: withSessionGate(ManageVisitPackagePlanScreen, 'workspace'), title: 'ops.menu.visitPackagePlan' },
+    { name: 'ManageVisitPackages', component: withSessionGate(withManageSection(ManageVisitPackagesScreen, 'visit_packages'), 'workspace'), title: 'ops.menu.visitPackages' },
+    { name: 'ManageVisitPackagePlan', component: withSessionGate(withManageSection(ManageVisitPackagePlanScreen, 'visit_packages', { createsNew: true }), 'workspace'), title: 'ops.menu.visitPackagePlan' },
     { name: 'ManageRoleApplications', component: withSessionGate(ManageRoleApplicationsScreen, 'workspace'), title: 'ops.menu.roleApplications' },
     // «Помощник» (AI): the server checks the role and the quota again on every call.
     { name: 'ManageAssistant', component: withSessionGate(withManageSection(ManageAssistantScreen, 'assistant'), 'workspace'), title: 'assistant.title' },

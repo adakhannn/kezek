@@ -9,6 +9,7 @@ import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import { MANAGE_MENU } from '../../../screens/manage/manageMenu';
 import ManageSectionsScreen from '../../../screens/manage/sections/ManageSectionsScreen';
 import { withManageSection, withStaffSection } from '../../../screens/manage/sections/SectionGate';
+import ManageVisitPackagesScreen from '../../../screens/manage/visitPackages/ManageVisitPackagesScreen';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -33,9 +34,10 @@ const FEATURES = [
 ];
 const settings = (off: string[] = []) => ({
     ok: true,
-    sections: ['supplies', 'assistant', 'reports'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
+    sections: ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports'].map((key) => ({ key, state: off.includes(key) ? 'off' : 'on' })),
     features: FEATURES,
     supplies_pending: 3,
+    obligations: { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 },
 });
 
 type Answer = unknown | (() => unknown);
@@ -143,6 +145,47 @@ describe('a screen of a hidden section', () => {
     });
 });
 
+describe('visit packages switched off while clients still have visits', () => {
+    const PLANS = { ok: true, data: { plans: [] } };
+    const SOLD = {
+        id: 'pkg-1', client_id: 'c-1', client_name: 'Айпери', plan_id: 'p-1', remaining_visits: 2, valid_until: '2027-01-01',
+        purchased_at: '2026-12-01T06:00:00Z', plan_name_ru: '5 визитов', visits_total: 5, kind: 'prepaid', sale_price: 4000, payment_method: 'cash', status: 'active', refund_preview: 1600,
+    };
+    const closing = { ok: true, biz_id: 'biz-1', can_edit: true, sections: { visit_packages: 'closing' } };
+    const routes = {
+        '/api/me/business-sections': closing,
+        '/api/dashboard/visit-package-plans': PLANS,
+        '/api/dashboard/visit-packages': { ok: true, data: { packages: [SOLD] } },
+    };
+    const Packages = withManageSection(ManageVisitPackagesScreen, 'visit_packages');
+
+    it('the menu item stays', async () => {
+        mockApi(routes);
+        show(<DashboardScreen />);
+        expect(await screen.findByTestId('manage-visitPackages', {}, { timeout: 5000 })).toBeTruthy();
+    });
+
+    it('the screen serves the sold ones: no plans and no «create», the refund stays', async () => {
+        mockApi(routes);
+        show(<Packages />);
+        expect(await screen.findByText('Айпери', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Продажа пакетов выключена')).toBeTruthy();
+        expect(screen.getByText(/Пакетов с неиспользованными визитами: 1\./)).toBeTruthy();
+        expect(screen.queryByTestId('visit-packages-tabs')).toBeNull();
+        expect(screen.getByText('Отменить пакет')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('section-turn-on'));
+        await waitFor(() => expect(puts()).toEqual([['/api/dashboard/sections', { section: 'visit_packages', on: true }]]));
+    });
+
+    it('a form that creates a plan is closed', async () => {
+        mockApi(routes);
+        const Form = withManageSection(() => <Text>Форма</Text>, 'visit_packages', { createsNew: true });
+        show(<Form />);
+        expect(await screen.findByText('Раздел «Пакеты визитов» выключен')).toBeTruthy();
+        expect(screen.queryByText('Форма')).toBeNull();
+    });
+});
+
 describe('ManageSectionsScreen', () => {
     const open = () => show(<ManageSectionsScreen
         navigation={{ navigate: mockNavigate } as never}
@@ -159,6 +202,38 @@ describe('ManageSectionsScreen', () => {
         expect(mockConfirm.mock.calls[0][0].message).toContain('Сейчас в списках пунктов: 3.');
         expect(mockConfirm.mock.calls[0][0].message).toContain('Цена тарифа не меняется.');
         expect(puts()).toEqual([]);
+    });
+
+    it('packages: what clients keep is said before switching off', async () => {
+        mockConfirm.mockResolvedValue(false);
+        mockApi({ '/api/dashboard/sections': settings() });
+        open();
+        fireEvent(await screen.findByTestId('section-switch-visit_packages'), 'press');
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        const { message } = mockConfirm.mock.calls[0][0];
+        expect(message).toContain('Купленные пакеты остаются у клиентов: визиты списываются как обычно, деньги можно вернуть.');
+        expect(message).toContain('Клиентов с неиспользованными визитами: 3, визитов осталось: 11.');
+    });
+
+    it('promotions: what clients see, and that they do not start again by themselves', async () => {
+        mockConfirm.mockResolvedValue(false);
+        mockApi({ '/api/dashboard/sections': settings() });
+        open();
+        fireEvent(await screen.findByTestId('section-switch-promotions'), 'press');
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        const { message } = mockConfirm.mock.calls[0][0];
+        expect(message).toContain('Клиенты перестанут видеть акции на странице салона, при записи и в приложении. Для тех, кто уже записался, скидки сохранятся.');
+        expect(message).toContain('Действующих акций: 2. Они остановятся, и сами потом не включатся: когда вернёте раздел, запустите нужные заново. Будущих записей клиентов в филиалах с акциями: 5.');
+    });
+
+    it('packages closing: the switch is off and the row says why the item is still in the menu', async () => {
+        const answer = settings();
+        answer.sections[1].state = 'closing';
+        mockApi({ '/api/dashboard/sections': answer });
+        open();
+        expect(await screen.findByText('Выключен. Пункт останется в меню, пока у клиентов есть неиспользованные визиты.')).toBeTruthy();
+        fireEvent(screen.getByTestId('section-switch-visit_packages'), 'press');
+        await waitFor(() => expect(puts()).toEqual([['/api/dashboard/sections', { section: 'visit_packages', on: true }]]));
     });
 
     it('hiding the reports can stop the weekly summary, through its own route', async () => {

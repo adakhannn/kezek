@@ -1,5 +1,6 @@
 'use client';
 
+import { sectionAcceptsNew } from '@shared-client/sections';
 import { useState } from 'react';
 
 import { SellVisitPackageModal } from './SellVisitPackageModal';
@@ -7,6 +8,7 @@ import type { QuickDeskClientMode } from './useQuickDeskClient';
 import type { FoundUser } from './useQuickDeskClient';
 
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { PhoneField } from '@/components/ui/PhoneField';
 
 type TranslateFn = (key: string, fallback: string) => string;
@@ -44,10 +46,11 @@ export function QuickDeskClientSection({
     searchErr,
     t,
 }: QuickDeskClientSectionProps) {
+    const sellsPackages = sectionAcceptsNew(useDashboardSections(), 'visit_packages');
     const [showSellPackageModal, setShowSellPackageModal] = useState(false);
     const selectedClient = foundUsers.find((u) => u.id === selectedClientId);
     // a package is sold to an account only
-    const canSellPackage = clientMode === 'existing' && selectedClientId && selectedClient?.accountId;
+    const canSellPackage = sellsPackages && clientMode === 'existing' && selectedClientId && selectedClient?.accountId;
 
     const modeBtn = (mode: QuickDeskClientMode, labelKey: string, hintKey: string) => (
         <button
@@ -127,7 +130,7 @@ export function QuickDeskClientSection({
                             <p className="text-xs text-green-600 dark:text-green-400">
                                 {t('bookings.desk.clientMode.found', '')}
                             </p>
-                            {selectedClient?.accountId ? <button
+                            {canSellPackage ? <button
                                 type="button"
                                 onClick={() => setShowSellPackageModal(true)}
                                 className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"

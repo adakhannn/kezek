@@ -160,6 +160,8 @@ let created = false;
         // The suite never runs it; install its live body (it calls private.booking_catalog_amount).
         await installLiveFunction(sql, 'public.apply_promotion_to_booking(uuid)');
         // 20261220090000: validity is checked on the business-local day of the booking being priced.
+        // 20261231210000: it also reads when a promotion was stopped with its section.
+        await sql('alter table bookings add column created_at timestamptz default now(); create table promotion_section_stops(promotion_id uuid primary key, stopped_at timestamptz not null);');
         await installLiveFunction(sql, 'public.can_use_promotion(uuid,uuid,uuid,uuid)');
         // 20261226090400 (promotions fix pack): visits counted by start time, params read without a cast.
         await sql('create schema if not exists private');

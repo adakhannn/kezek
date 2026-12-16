@@ -2,8 +2,9 @@ import { DATABASE_FAILURE_MESSAGES, databaseFailure, reportDatabaseError } from 
 import { mapApplicationPolicyError } from '@/lib/applicationPolicy';
 import { normalizeBusinessNameForMatch } from '@/lib/businessName';
 import { slugifyBusinessName } from '@/lib/businessSlug';
+import { initBusinessSections } from '@/lib/sections/businessSections';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import type { DbQueryClient, DbTableClient } from '@/lib/supabaseTypes';
 
 type AdminLike = DbTableClient;
 
@@ -187,7 +188,7 @@ export async function readMyLatestBusinessApplication(params: {
 }
 
 export async function approveBusinessApplicationAndCreateBusiness(params: {
-    admin: AdminLike;
+    admin: DbQueryClient;
     applicationId: string;
     reviewerUserId: string;
 }) {
@@ -278,6 +279,12 @@ export async function approveBusinessApplicationAndCreateBusiness(params: {
                 ? reportDatabaseError('BusinessApplicationApproval', createError, 'Не удалось создать бизнес из заявки')
                 : 'Не удалось создать бизнес из заявки',
         };
+    }
+
+    const sectionsError = await initBusinessSections(params.admin, createdBusiness.id);
+    if (sectionsError) {
+        await params.admin.from('businesses').delete().eq('id', createdBusiness.id);
+        return { ok: false as const, status: 400, message: reportDatabaseError('BusinessApplicationApproval', sectionsError, 'Не удалось создать бизнес из заявки') };
     }
 
     if (row.applicant_user_id && ownerRoleId) {

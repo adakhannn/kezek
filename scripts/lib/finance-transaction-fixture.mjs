@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, installLiveFunction }=require('./live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, installLiveFunction, liveFunctionSql }=require('./live-schema.cjs');
 export const ids = {
  biz:'a0000000-0000-4000-8000-000000000001', otherBiz:'a0000000-0000-4000-8000-000000000002',
  staff:'b0000000-0000-4000-8000-000000000001', otherStaff:'b0000000-0000-4000-8000-000000000002',
@@ -70,7 +70,7 @@ export async function setupFinanceFixture(sql) {
  create table public.services(id uuid primary key,biz_id uuid,price_from integer,price_to integer);
  create table public.bookings(id uuid primary key,biz_id uuid references businesses,branch_id uuid references branches,
   staff_id uuid references staff,service_id uuid references services,client_id uuid references auth.users,
-  status public.booking_status default 'confirmed',start_at timestamptz,end_at timestamptz,expires_at timestamptz,promotion_applied jsonb,subscription_applied jsonb);
+  status public.booking_status default 'confirmed',start_at timestamptz,end_at timestamptz,expires_at timestamptz,created_at timestamptz default now(),promotion_applied jsonb,subscription_applied jsonb);
  -- The services of a complex booking, the primary one included (the prod columns pricing reads).
  create table public.booking_services(id uuid primary key default gen_random_uuid(),booking_id uuid not null references bookings,
   service_id uuid not null references services,duration_min integer not null default 30,order_index integer not null default 0);
@@ -146,6 +146,10 @@ export async function setupFinanceFixture(sql) {
  await installLiveFunction(sql,'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
  // 20261231200000: and who closed the shift.
  await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
+ // 20261231180000/20261231210000: the owner's sections; nothing new of a switched-off one, sold packages and booked
+ // promotions stay. The live functions first: the migrations replace them and keep their grants.
+ for(const name of ['public.finance_is_platform_admin(uuid)','public.enqueue_supply_reminders(integer)']) await sql(`set check_function_bodies=off;\n${liveFunctionSql(name)}`);
+ for(const name of ['20261231180000_business_sections.sql','20261231210000_sections_packages_promotions.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

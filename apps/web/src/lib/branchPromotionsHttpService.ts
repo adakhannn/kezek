@@ -5,6 +5,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { createBranchPromotion, listBranchPromotions } from '@/lib/branchPromotionsService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { withManagerContext } from '@/lib/withManagerContext';
 
 /** The JSON body, read after the caller is authorized; malformed JSON is a localized 400, not a 500. */
@@ -51,7 +52,8 @@ export async function runCreateBranchPromotionHttp(
         const parsed = await readPromotionBody(req);
         if (!parsed.ok) return parsed.response;
         // New promotions are a paid feature after tariffs launch; existing ones keep working.
-        const denied = await planFeatureDenial(admin, bizId, 'promotions');
+        // The owner's own «off» answers first: a hidden section sells no tariff.
+        const denied = await sectionDenial(admin, bizId, 'promotions') ?? await planFeatureDenial(admin, bizId, 'promotions');
         if (denied) return denied;
         const result = await createBranchPromotion({
             admin,

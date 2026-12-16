@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { PlanUpgradeDialog } from '@/components/billing/PlanUpgradeNotice';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/plan
 import { formatDate } from '@/lib/dateFormat';
 import { logError } from '@/lib/log';
 import { promotionSaveErrorMessage } from '@/lib/promotionSaveErrorMessage';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Promotion = {
     id: string;
@@ -76,6 +78,7 @@ type PlanState = { loading: boolean; denied: PlanUpgradeInfo | null };
 
 export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId: string; bizSlug?: string }) {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const activityInputId = useId();
     const toast = useToast();
     const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -225,7 +228,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 : `/api/dashboard/branches/${branchId}/promotions`;
             const res = await fetch(url, {
                 method: editingId ? 'PATCH' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({
                     promotion_type: formData.promotion_type,
                     params: checked.params,
@@ -260,7 +263,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
 
     async function deletePromotion(id: string) {
         try {
-            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, { method: 'DELETE', headers: bizHeaders(bizId) });
             const data = await res.json();
             if (data.ok) {
                 setConfirmDeleteId(null);
@@ -283,7 +286,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
         try {
             const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ is_active: active }),
             });
             const data = await res.json();

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/hooks/useToast';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { formatMoney } from '@/lib/finance/financeFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Plan = {
     id: string;
@@ -51,6 +53,7 @@ export function SellVisitPackageModal({
     onSuccess,
 }: SellVisitPackageModalProps) {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const toast = useToast();
     const [plans, setPlans] = useState<Plan[]>([]);
     const [loading, setLoading] = useState(false);
@@ -133,7 +136,7 @@ export function SellVisitPackageModal({
         try {
             const res = await fetch(`/api/dashboard/clients/${clientId}/visit-packages`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...keyHeader },
+                headers: { 'Content-Type': 'application/json', ...keyHeader, ...bizHeaders(bizId) },
                 body: JSON.stringify({
                     plan_id: selectedPlanId,
                     ...(plan?.price != null ? { payment_method: paymentMethod } : {}),

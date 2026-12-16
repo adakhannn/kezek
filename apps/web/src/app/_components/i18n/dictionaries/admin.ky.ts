@@ -55,6 +55,7 @@ export const adminKy = {
     'admin.businessDetail.sections.description': 'Ээси кабинетте эмнени көрсөтөт. Анын өтүнүчү менен гана өзгөртүңүз: маалыматтар өчүрүлбөйт.',
     'admin.businessDetail.sections.on': 'Күйгүзүлгөн',
     'admin.businessDetail.sections.off': 'Өчүрүлгөн',
+    'admin.businessDetail.sections.atCreation': 'Бизнес түзүлгөндө жашырылган',
     'admin.businessDetail.sections.never': 'Ээси өзгөрткөн эмес',
     'admin.businessDetail.sections.changed': '{who} өзгөрттү, {date}',
     'admin.businessDetail.sections.deletedUser': 'өчүрүлгөн колдонуучу',

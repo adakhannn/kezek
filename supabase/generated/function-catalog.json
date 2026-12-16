@@ -1788,6 +1788,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.enforce_section_on()": {
+      "arguments": "",
+      "body": "e75e05ee092f988e9cba8b22a64f05f4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.enforce_staff_plan_limit()": {
       "arguments": "",
       "body": "b16e044e4d70a9178890921fef5220e6",
@@ -5191,6 +5211,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.business_section_obligations(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "af2592767aaa97f12db0b40491d35f27",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_sections_for_member(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
       "body": "a9a76b53a69a51c1e1640c31ce425351",
@@ -5381,7 +5421,7 @@
     },
     "public.can_use_promotion(uuid,uuid,uuid,uuid)": {
       "arguments": "p_client_id uuid, p_branch_id uuid, p_promotion_id uuid, p_booking_id uuid",
-      "body": "74a23692a2ceb50f8f955624e8252bbf",
+      "body": "045444dcdb55e0729fc3faa38c9f6da5",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7782,6 +7822,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.init_business_sections(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "040f79ab1a9d6731e87562dc7c880f53",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.initialize_all_ratings(integer)": {
       "arguments": "p_days_back integer DEFAULT 30",
       "body": "1541c0cfc1223b6747b46209ef74eed8",
@@ -10065,7 +10125,7 @@
     },
     "public.set_business_section(uuid,text,boolean,uuid)": {
       "arguments": "p_biz uuid, p_section text, p_on boolean, p_actor uuid",
-      "body": "cc8a18f2c542c33d27a36efa795b9ede",
+      "body": "43c74339e3c365ab537b5fed5077b1e7",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

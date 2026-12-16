@@ -4,7 +4,7 @@ import {
 import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { canEditSections, deploymentSections, readSectionRows } from './businessSections';
+import { canEditSections, deploymentSections, readSectionObligations, readSectionRows, sectionObligations, sectionStates } from './businessSections';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { serverSectionsRu as M } from '@/app/_components/i18n/dictionaries/serverSections.ru';
@@ -113,20 +113,22 @@ async function pendingSupplies(admin: Admin, bizId: string): Promise<number | nu
 
 async function readSettings(scope: Scope): Promise<NextResponse> {
     const deployment = deploymentSections();
-    const [rows, features, pending] = await Promise.all([
+    const [rows, features, pending, obligations] = await Promise.all([
         readSectionRows(scope.admin, scope.bizId),
         readFeatures(scope),
         deployment.supplies ? pendingSupplies(scope.admin, scope.bizId) : Promise.resolve(null),
+        readSectionObligations(scope.admin, scope.bizId),
     ]);
     // Menus show everything after a failed read; a settings screen must not show a switch it does not know.
     if (!rows) return unavailable();
-    const states = resolveSections({ deployment, rows });
+    const states = resolveSections({ deployment, rows, obligations: sectionObligations(obligations) });
     const body: SectionsSettings = {
         // A section this deployment does not have is not offered.
         sections: SWITCHABLE_SECTIONS.filter((key) => states[key] !== 'unavailable')
             .map((key) => ({ key, state: states[key] })),
         features,
         supplies_pending: pending,
+        obligations,
     };
     return createSuccessResponse(undefined, body);
 }
@@ -172,7 +174,8 @@ export async function runMemberSectionsHttp(req: Request): Promise<NextResponse>
     const supabase = await createRequestSupabaseClient(req);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return createErrorResponse('auth', serverCommonRu['server.common.authRequired'], undefined, 401);
-    const { data, error } = await getServiceClient().rpc('business_sections_for_member', {
+    const admin = getServiceClient();
+    const { data, error } = await admin.rpc('business_sections_for_member', {
         p_actor: auth.user.id, ...(bizId ? { p_biz: bizId } : {}), ...(staffId ? { p_staff: staffId } : {}),
     });
     if (error) {
@@ -182,6 +185,6 @@ export async function runMemberSectionsHttp(req: Request): Promise<NextResponse>
     }
     const value = data as unknown as { biz_id: string; can_edit: boolean; rows: SectionRow[] };
     return createSuccessResponse(undefined, {
-        biz_id: value.biz_id, can_edit: value.can_edit === true, sections: resolveSections({ deployment: deploymentSections(), rows: value.rows ?? [] }),
+        biz_id: value.biz_id, can_edit: value.can_edit === true, sections: await sectionStates(admin, value.biz_id, value.rows ?? []),
     });
 }

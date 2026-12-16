@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { formatMoney } from '@/lib/finance/financeFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 export type VisitPackagePlan = {
     id: string;
@@ -31,6 +33,7 @@ export type VisitPackagePlan = {
 export default function VisitPackagesListClient() {
     const { t, locale } = useLanguage();
     const toast = useToast();
+    const bizId = useDashboardBizId();
     const [plans, setPlans] = useState<VisitPackagePlan[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -76,7 +79,7 @@ export default function VisitPackagesListClient() {
         try {
             const res = await fetch(`/api/dashboard/visit-package-plans/${planId}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ is_active: false }),
             });
             const json = await res.json();
@@ -92,7 +95,7 @@ export default function VisitPackagesListClient() {
                     ),
                 );
             } else {
-                toast.showError(
+                toast.showError(typeof json?.message === 'string' && json.message ? json.message :
                     t(
                         'dashboard.visitPackages.deactivateError',
                         'Не удалось деактивировать пакет',

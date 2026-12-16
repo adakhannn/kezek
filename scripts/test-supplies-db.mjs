@@ -62,6 +62,8 @@ alter table staff_branch_assignments add constraint staff_branch_assignments_sta
     await sql('create table if not exists user_global_roles(user_id uuid, role_id uuid); create table if not exists super_admins_legacy(user_id uuid); alter table roles add column if not exists scope text;');
     await sql(liveFunctionSql('public.finance_is_platform_admin(uuid)'));
     await sql(await migration('20261231180000_business_sections.sql'));
+    // 20261231210000 redefined it last (packages and promotions, tested in their own suites).
+    await sql(liveFunctionSql('public.set_business_section(uuid,text,boolean,uuid)'));
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values ('2099-03-10 12:00+06');
 create or replace function private.supply_now() returns timestamptz

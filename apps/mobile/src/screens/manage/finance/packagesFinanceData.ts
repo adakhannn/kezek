@@ -1,4 +1,5 @@
 import { apiRequest } from '../../../lib/api';
+import { businessCommand } from '../assistant/assistantApi';
 
 /*
  * Visit packages as a prepayment (docs/FINANCE_RULES.md «Пакеты визитов», wave 2b):
@@ -173,8 +174,8 @@ export function isValidRevertReason(reason: string): boolean {
  * Returns a wrongly debited visit to its package. A visit already counted in a closed shift is
  * refused with 400 and the server's message (in the app language), which the caller shows as is.
  */
-export async function revertPackageUse(useId: string, reason: string): Promise<void> {
-    const response = await apiRequest<Envelope<unknown>>(`/api/dashboard/visit-packages/uses/${encodeURIComponent(useId)}/revert`, {
+export async function revertPackageUse(bizId: string, useId: string, reason: string): Promise<void> {
+    const response = await businessCommand<Envelope<unknown>>(bizId, `/api/dashboard/visit-packages/uses/${encodeURIComponent(useId)}/revert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: reason.trim() }),

@@ -29,6 +29,7 @@ import { getErrorMessage } from '../../../lib/errors';
 import { getServiceName } from '../../../utils/i18n';
 import { todayInTz } from '../opsKit/dates';
 import { Field, LoadError, ui } from '../opsKit/ui';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import SellPackageModal from '../visitPackages/SellPackageModal';
 import { lookupClients, type LookupClient } from '../clients/clientMerge';
 import { clientCardRef } from '../clients/clientsData';
@@ -93,6 +94,7 @@ export default function QuickDeskTab({
     const [newClientName, setNewClientName] = useState('');
     const [newClientPhone, setNewClientPhone] = useState('');
     const [sellOpen, setSellOpen] = useState(false);
+    const sellsPackages = useBusinessSections({ bizId }).acceptsNew('visit_packages');
     // A new client's name / phone problem sits under its own field, which gets the focus.
     const [fieldError, setFieldError] = useState<{ field: 'name' | 'phone'; message: string } | null>(null);
     const nameRef = useRef<TextInput>(null);
@@ -373,7 +375,7 @@ export default function QuickDeskTab({
                                 ))}
                             </ListGroup>
                         ) : null}
-                        {selectedClient ? (
+                        {selectedClient && sellsPackages ? (
                             <ListGroup>
                                 <ListRow
                                     icon="pricetags-outline"
@@ -415,7 +417,7 @@ export default function QuickDeskTab({
                 ) : null}
             </Section>
 
-            {selectedClient ? (
+            {selectedClient && sellsPackages ? (
                 <SellPackageModal
                     bizId={bizId}
                     visible={sellOpen}

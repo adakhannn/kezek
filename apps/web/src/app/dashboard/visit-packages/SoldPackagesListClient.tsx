@@ -4,10 +4,12 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { SoldPackageListItem } from '@/lib/visitPackagesService';
 
 export type SoldPackage = SoldPackageListItem;
@@ -38,6 +40,7 @@ function newRequestId(): string {
 
 export default function SoldPackagesListClient() {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const reasonId = useId();
     const [packages, setPackages] = useState<SoldPackage[]>([]);
     const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -148,7 +151,7 @@ export default function SoldPackagesListClient() {
         try {
             const res = await fetch(`/api/dashboard/visit-packages/${cancelling.id}/cancel`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ reason: reason.trim(), request_id: requestId, expected_refund: expectedRefund ?? 0 }),
             });
             const json = await res.json().catch(() => null);

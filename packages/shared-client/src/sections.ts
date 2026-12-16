@@ -9,7 +9,7 @@
 export const BUSINESS_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports', 'finance'] as const;
 export type BusinessSection = (typeof BUSINESS_SECTIONS)[number];
 
-export const SWITCHABLE_SECTIONS = ['supplies', 'assistant', 'reports'] as const satisfies readonly BusinessSection[];
+export const SWITCHABLE_SECTIONS = ['supplies', 'visit_packages', 'promotions', 'assistant', 'reports'] as const satisfies readonly BusinessSection[];
 export type SwitchableSection = (typeof SWITCHABLE_SECTIONS)[number];
 
 /**
@@ -53,6 +53,16 @@ export function resolveSections(input: {
 export function sectionVisible(states: Partial<SectionStates> | null | undefined, section: BusinessSection): boolean {
     const state = states?.[section];
     return state !== 'off' && state !== 'unavailable';
+}
+
+/** Whether something new may be offered: not in a section that is off, also while sold packages are still served (closing). */
+export function sectionAcceptsNew(states: Partial<SectionStates> | null | undefined, section: BusinessSection): boolean {
+    return sectionVisible(states, section) && states?.[section] !== 'closing';
+}
+
+/** The position of the switch in «Разделы»: closing is switched off too. */
+export function sectionSwitchedOn(state: SectionState): boolean {
+    return state !== 'off' && state !== 'closing';
 }
 
 /** Sections the owner switched off: the number in «Ещё разделы». */
@@ -119,6 +129,25 @@ export function featureSwitchRequest(key: FeatureSwitch, value: boolean | QueueM
 
 // ---------------------------------------------------------------- the settings screen
 
+/** What clients hold now (business_section_obligations): the owner reads it before switching off. */
+export type SectionObligations = {
+    /** Sold packages with visits left and a valid term, their clients, and the visits. */
+    packages: number;
+    package_clients: number;
+    package_visits: number;
+    /** Active promotions, and clients' future bookings in the branches where they apply. */
+    promotions: number;
+    promotion_bookings: number;
+};
+
+export function parseSectionObligations(value: unknown): SectionObligations | null {
+    if (!value || typeof value !== 'object') return null;
+    const record = value as Record<string, unknown>;
+    const keys = ['packages', 'package_clients', 'package_visits', 'promotions', 'promotion_bookings'] as const;
+    if (keys.some((key) => typeof record[key] !== 'number')) return null;
+    return Object.fromEntries(keys.map((key) => [key, record[key]])) as SectionObligations;
+}
+
 export type SectionSetting = { key: SwitchableSection; state: SectionState };
 
 /** GET /api/dashboard/sections and the answer of its PUT. */
@@ -127,6 +156,8 @@ export type SectionsSettings = {
     features: FeatureSwitchState[];
     /** Items on the supplies lists now: the dialog says they stay. null = unread. */
     supplies_pending: number | null;
+    /** null = unread: the dialog then says the same without numbers. */
+    obligations: SectionObligations | null;
 };
 
 export function parseSectionsSettings(value: unknown): SectionsSettings | null {
@@ -138,5 +169,6 @@ export function parseSectionsSettings(value: unknown): SectionsSettings | null {
         // A switch this version does not know is left out, never drawn without a name.
         features: record.features.filter((row) => (FEATURE_SWITCHES as readonly string[]).includes(row?.key)),
         supplies_pending: typeof record.supplies_pending === 'number' ? record.supplies_pending : null,
+        obligations: parseSectionObligations(record.obligations),
     };
 }

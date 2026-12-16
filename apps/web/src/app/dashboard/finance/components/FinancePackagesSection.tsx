@@ -5,11 +5,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Period } from './allStaffFinanceStatsTypes';
 import { financePeriodRange } from './financePeriodDate';
 
+import { useDashboardBizId, useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import type { VisitPackageFinance, VisitPackageUse } from '@/lib/finance/visitPackageFinanceService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Translate = (key: string, fallback?: string) => string;
 type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
@@ -26,6 +28,8 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     locale: string;
     t: Translate;
 }) {
+    const bizId = useDashboardBizId();
+    const sections = useDashboardSections();
     const [report, setReport] = useState<VisitPackageFinance | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -82,7 +86,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
         try {
             const response = await fetch(`/api/dashboard/visit-packages/uses/${use.id}/revert`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ reason: trimmedReason }),
             });
             const json = (await response.json()) as ApiAnswer<unknown>;
@@ -101,6 +105,9 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     const payment = (method: string) => t(`finance.payment.${method}`, method);
     const when = (iso: string) => formatLocalizedDate(new Date(iso), locale, { day: 'numeric', month: 'short' }, 'en-GB');
     const empty = report && report.sales.count === 0 && (report.refunds?.count ?? 0) === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
+
+    // «Пакеты визитов» is switched off and there is nothing to report: no empty block. Money that exists is always shown.
+    if (sections?.visit_packages === 'off' && !error && (!report || empty)) return null;
 
     return (
         <section data-testid="finance-packages" className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">

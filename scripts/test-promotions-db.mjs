@@ -442,6 +442,63 @@ try {
     }
     console.log('PASS S3/N10 plan gate: type, params or reviving dates of an active promotion need the plan on direct writes');
 
+    // ---------------------------------------------------------------- «Разделы»: the owner switches «Акции» off (20261231210000)
+    {
+        await offAll();
+        const section = (on) => sql(`set role service_role; select set_business_section('${ids.biz}','promotions',${on},'${ids.owner}');`);
+        const p = await promo('first_visit_discount', { discount_percent: 50 });
+        const inB2 = await promo('first_visit_discount', { discount_percent: 50 }, { branch_id: BRANCH2 });
+        const foreign = await promo('first_visit_discount', { discount_percent: 50 }, { biz_id: ids.otherBiz, branch_id: ids.otherBranch });
+        const paused = await promo('first_visit_discount', { discount_percent: 40 }, { is_active: false });
+        const start = '2100-03-01 10:00+06';
+        const settled = async (b) => { await settle(b); return (await applied(b))?.promotion_id ?? null; };
+        const obligations = async () => JSON.parse(await sql(`set role service_role; select business_section_obligations('${ids.biz}');`));
+        const booked = (await obligations()).promotion_bookings;
+        const promised = await booking({ client: await client(), start });
+        const counts = await obligations();
+        assert.equal(counts.promotions, 2);
+        assert.equal(counts.promotion_bookings, booked + 1);
+        const before = await sql(`select md5(string_agg(b::text,'|' order by id)) from bookings b where status<>'confirmed'`);
+        await section(false);
+        assert.equal(await sql(`select string_agg(id::text,',' order by id) from branch_promotions where is_active`), foreign, 'only this business');
+        assert.equal(await sql(`select count(*) from promotion_section_stops`), '2', 'a paused one was not stopped by the section');
+        assert.equal(await sql(`select md5(string_agg(b::text,'|' order by id)) from bookings b where status<>'confirmed'`), before, 'settled visits are untouched');
+        // Nothing new for anyone, the service role included; texts and deleting stay possible.
+        const off409 = /SECTION_OFF/;
+        await assert.rejects(promo('first_visit_discount', { discount_percent: 5 }), off409);
+        await assert.rejects(promo('first_visit_discount', { discount_percent: 5 }, { is_active: false }), off409);
+        await assert.rejects(sql(`update branch_promotions set is_active=true where id='${p}'`), off409);
+        await sql(`update branch_promotions set title_ru='Renamed' where id='${p}'`);
+        assert.ok(await promo('first_visit_discount', { discount_percent: 5 }, { biz_id: ids.otherBiz, branch_id: ids.otherBranch }), 'another business goes on');
+        // A visit booked before keeps the promised discount; one booked after does not get it.
+        const late = await booking({ client: await client(), start });
+        assert.equal(await settled(late), null);
+        assert.equal(await settled(promised), p);
+        const usedOn = await booking({ client: await client(), branch: BRANCH2, start });
+        await sql(`update bookings set created_at=now()-interval '1 day' where id='${usedOn}'`);
+        // On again: nothing starts by itself, the old visit still has its promise, and the owner may start one.
+        await section(true);
+        assert.equal(await sql(`select count(*) from branch_promotions where is_active and biz_id='${ids.biz}'`), '0');
+        assert.equal(await settled(usedOn), inB2);
+        await sql(`update branch_promotions set is_active=true where id='${paused}'`);
+        const fresh = await booking({ client: await client(), start: '2100-03-02 10:00+06' });
+        assert.equal(await settled(fresh), paused);
+        await off(paused);
+
+        // Race: a promotion started in an open transaction is waited for and then stopped by the switch; the other way
+        // round the start waits for the switch and is refused.
+        const holder = sql(`begin; insert into branch_promotions(id,biz_id,branch_id,promotion_type,title_ru,params) values('${uid(++n)}','${ids.biz}','${ids.branch}','first_visit_discount','Race','{"discount_percent":5}'); select pg_sleep(2); commit;`);
+        await delay(800);
+        await Promise.all([holder, section(false)]);
+        assert.equal(await sql(`select count(*) from branch_promotions where is_active and biz_id='${ids.biz}'`), '0', 'stopped too');
+        await section(true);
+        const switching = sql(`begin; select set_business_section('${ids.biz}','promotions',false,'${ids.owner}'); select pg_sleep(2); commit;`);
+        await delay(800);
+        await Promise.all([switching, assert.rejects(sql(`update branch_promotions set is_active=true where id='${p}'`), off409)]);
+        await section(true);
+    }
+    console.log('PASS sections: promotions off stops them, booked visits keep the discount, nothing new, on again starts nothing');
+
     // ---------------------------------------------------------------- R6 public read
     {
         // The fixture has no booking catalog; a stub stands in for business_is_bookable and is dropped before

@@ -190,6 +190,7 @@ describe('businessApplicationService', () => {
         let applicationCalls = 0;
         let businessCalls = 0;
         const admin = {
+            rpc: jest.fn(async () => ({ data: null, error: null })),
             from: jest.fn((table: string) => {
                 if (table === 'business_registration_applications') {
                     applicationCalls += 1;
@@ -260,6 +261,8 @@ describe('businessApplicationService', () => {
         });
 
         expect(result).toMatchObject({ ok: true, businessId: 'business-id' });
+        // «Закупки» and «Пакеты визитов» are hidden from the start (docs/BUSINESS_SECTIONS.md).
+        expect(admin.rpc).toHaveBeenCalledWith('init_business_sections', { p_biz: 'business-id' });
         expect(createBusiness.mock.calls[0][0]).not.toHaveProperty('address');
         expect(createBusiness.mock.calls[0][0]).not.toHaveProperty('city_id');
     });

@@ -30,7 +30,7 @@ import {
  * call; the reason is required (3–500 characters). The server computes the refund and answers 409 with the
  * new amount when a visit was used meanwhile; the dialog then shows it and asks again.
  */
-export default function CancelPackageModal({ pkg, clientName, onClose }: { pkg: SoldPackage | null; clientName: string; onClose: () => void }) {
+export default function CancelPackageModal({ bizId, pkg, clientName, onClose }: { bizId: string; pkg: SoldPackage | null; clientName: string; onClose: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
@@ -61,7 +61,7 @@ export default function CancelPackageModal({ pkg, clientName, onClose }: { pkg: 
         setSaving(true);
         setError(null);
         try {
-            const result = await cancelSoldPackage(pkg.id, { reason, requestId: requestId.current, expectedRefund: refund });
+            const result = await cancelSoldPackage(bizId, pkg.id, { reason, requestId: requestId.current, expectedRefund: refund });
             invalidatePackageQueries(queryClient);
             showToast(
                 result.refundAmount > 0

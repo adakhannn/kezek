@@ -5,6 +5,7 @@ import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { deleteBranchPromotion, updateBranchPromotion } from '@/lib/branchPromotionService';
 import { readPromotionBody } from '@/lib/branchPromotionsHttpService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { sectionDenial } from '@/lib/sections/businessSections';
 import { withManagerContext } from '@/lib/withManagerContext';
 
 export async function runUpdateBranchPromotionHttp(
@@ -24,7 +25,8 @@ export async function runUpdateBranchPromotionHttp(
             bizId,
             body: parsed.body,
             // R8: switching a promotion on or changing its type or params needs the plan, like creating one.
-            planDenial: () => planFeatureDenial(admin, bizId, 'promotions'),
+            // While the owner keeps «Акции» off neither is possible; texts, switching off and deleting are.
+            planDenial: async () => await sectionDenial(admin, bizId, 'promotions') ?? planFeatureDenial(admin, bizId, 'promotions'),
         });
 
         if (!result.ok) {

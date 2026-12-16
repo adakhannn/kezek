@@ -55,6 +55,7 @@ export const adminEn = {
     'admin.businessDetail.sections.description': 'What the owner shows in the dashboard. Change it only at their request: no data is deleted.',
     'admin.businessDetail.sections.on': 'On',
     'admin.businessDetail.sections.off': 'Off',
+    'admin.businessDetail.sections.atCreation': 'Hidden when the business was created',
     'admin.businessDetail.sections.never': 'Not changed by the owner',
     'admin.businessDetail.sections.changed': 'Changed by {who}, {date}',
     'admin.businessDetail.sections.deletedUser': 'a deleted user',

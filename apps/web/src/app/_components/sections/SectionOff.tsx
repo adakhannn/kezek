@@ -11,11 +11,8 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 
-/**
- * A page of a section the owner switched off, opened by an old link, a bookmark or a message (docs/BUSINESS_SECTIONS.md).
- * ownerBizId: the business of the owner who can switch it on right here; the rest of the team reads whom to ask.
- */
-export function SectionOff({ section, ownerBizId }: { section: SwitchableSection; ownerBizId?: string }) {
+/** «Включить» right where the owner meets a section that is off. */
+function useTurnOn(section: SwitchableSection) {
     const { t } = useLanguage();
     const router = useRouter();
     const [saving, setSaving] = useState(false);
@@ -30,6 +27,16 @@ export function SectionOff({ section, ownerBizId }: { section: SwitchableSection
         if (result.ok) startTransition(() => router.refresh());
         else setError(result.message ?? t('sections.saveError'));
     }
+    return { busy: saving || refreshing, error, turnOn };
+}
+
+/**
+ * A page of a section the owner switched off, opened by an old link, a bookmark or a message (docs/BUSINESS_SECTIONS.md).
+ * ownerBizId: the business of the owner who can switch it on right here; the rest of the team reads whom to ask.
+ */
+export function SectionOff({ section, ownerBizId }: { section: SwitchableSection; ownerBizId?: string }) {
+    const { t } = useLanguage();
+    const { busy, error, turnOn } = useTurnOn(section);
 
     return (
         <div className="space-y-3" data-testid="section-off">
@@ -38,9 +45,28 @@ export function SectionOff({ section, ownerBizId }: { section: SwitchableSection
                 title={t('sections.hidden.title').replace('{name}', t(`sections.${section}`))}
                 description={ownerBizId ? t('sections.hidden.owner') : t('sections.hidden.member')}
                 action={ownerBizId
-                    ? <Button type="button" isLoading={saving || refreshing} onClick={() => void turnOn(ownerBizId)} data-testid="section-turn-on">{t('sections.turnOn')}</Button>
+                    ? <Button type="button" isLoading={busy} onClick={() => void turnOn(ownerBizId)} data-testid="section-turn-on">{t('sections.turnOn')}</Button>
                     : undefined}
             />
+        </div>
+    );
+}
+
+/** «Пакеты визитов» off while clients still have visits (closing): nothing is sold, the sold ones are served below. packages: null = unread. */
+export function PackagesClosing({ packages, ownerBizId }: { packages: number | null; ownerBizId?: string }) {
+    const { t } = useLanguage();
+    const { busy, error, turnOn } = useTurnOn('visit_packages');
+    return (
+        <div className="space-y-3" data-testid="packages-closing">
+            {error ? <AlertBanner variant="danger" message={error} compact /> : null}
+            <AlertBanner
+                variant="info"
+                title={t('sections.closing.title')}
+                message={[packages === null ? null : t('sections.closing.left').replace('{packages}', String(packages)), t('sections.closing.text')].filter(Boolean).join(' ')}
+            />
+            {ownerBizId ? (
+                <Button type="button" variant="outline" isLoading={busy} onClick={() => void turnOn(ownerBizId)} data-testid="section-turn-on">{t('sections.turnOn')}</Button>
+            ) : null}
         </div>
     );
 }

@@ -55,6 +55,7 @@ export const adminRu = {
     'admin.businessDetail.sections.description': 'Что владелец показывает в кабинете. Меняйте только по его просьбе: данные не удаляются.',
     'admin.businessDetail.sections.on': 'Включён',
     'admin.businessDetail.sections.off': 'Выключен',
+    'admin.businessDetail.sections.atCreation': 'Скрыт при создании бизнеса',
     'admin.businessDetail.sections.never': 'Владелец не менял',
     'admin.businessDetail.sections.changed': 'Изменил {who}, {date}',
     'admin.businessDetail.sections.deletedUser': 'удалённый пользователь',

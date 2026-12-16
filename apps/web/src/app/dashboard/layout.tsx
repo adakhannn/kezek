@@ -79,7 +79,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 <section className="min-h-screen min-w-0 flex-1 pb-8 pt-4 md:pb-0 lg:pt-0">
                     {/* A business change must discard the previous business's data and drafts. */}
                     <ErrorBoundary key={bizId}>
-                        <DashboardBizProvider bizId={bizId}>
+                        <DashboardBizProvider bizId={bizId} sections={sections}>
                             <BusinessTimeZoneProvider timeZone={businessTz}>{children}</BusinessTimeZoneProvider>
                         </DashboardBizProvider>
                     </ErrorBoundary>

@@ -2087,6 +2087,35 @@ end;
 $function$
 ;
 
+-- signature: private.enforce_section_on()
+CREATE OR REPLACE FUNCTION private.enforce_section_on()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_section text := tg_argv[0]; v_biz uuid;
+begin
+    if tg_table_name = 'client_visit_packages' then
+        select p.biz_id into v_biz from public.visit_package_plans p where p.id = new.plan_id;
+    else
+        v_biz := new.biz_id;
+        if tg_op = 'UPDATE' then
+            -- Only starting it again is new; an active row stays active, texts and switching off are always allowed.
+            if new.is_active is not true or old.is_active is true then return new; end if;
+        end if;
+    end if;
+    -- A missing plan is refused by the foreign key.
+    if v_biz is null then return new; end if;
+    perform pg_advisory_xact_lock_shared(hashtextextended('section:' || v_biz::text || ':' || v_section, 0));
+    if not private.business_section_on(v_biz, v_section) then
+        raise exception using errcode = 'PT409', message = 'SECTION_OFF', detail = v_section;
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.enforce_staff_plan_limit()
 CREATE OR REPLACE FUNCTION private.enforce_staff_plan_limit()
  RETURNS trigger
@@ -8942,6 +8971,35 @@ end;
 $function$
 ;
 
+-- signature: public.business_section_obligations(uuid)
+CREATE OR REPLACE FUNCTION public.business_section_obligations(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with today as (
+        select (now() at time zone coalesce((select nullif(btrim(b.tz), '') from public.businesses b where b.id = p_biz), 'Asia/Bishkek'))::date as day
+    ), packages as (
+        select c.id, c.client_id, c.remaining_visits
+          from public.client_visit_packages c join public.visit_package_plans p on p.id = c.plan_id, today
+         where p.biz_id = p_biz and c.cancelled_at is null and c.remaining_visits > 0 and c.valid_until >= today.day
+    ), promotions as (
+        select p.id, p.branch_id, (p.valid_to is null or p.valid_to >= today.day) as current
+          from public.branch_promotions p, today
+         where p.biz_id = p_biz and p.is_active
+    )
+    select jsonb_build_object(
+        'packages', (select count(*) from packages),
+        'package_clients', (select count(distinct coalesce(client_id, id)) from packages),
+        'package_visits', (select coalesce(sum(remaining_visits), 0) from packages),
+        'promotions', (select count(*) from promotions),
+        'promotion_bookings', (select count(*) from public.bookings b
+            where b.biz_id = p_biz and b.status in ('hold', 'confirmed') and b.start_at > now() and b.client_id is not null
+              and b.branch_id in (select branch_id from promotions where current)))
+$function$
+;
+
 -- signature: public.business_sections_for_member(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.business_sections_for_member(p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -9500,10 +9558,14 @@ begin
     select * into v_booking from public.bookings where id = p_booking_id;
     v_tz := coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = v_promotion.biz_id), 'Asia/Bishkek');
     v_day := coalesce((v_booking.start_at at time zone v_tz)::date, (now() at time zone v_tz)::date);
-    -- Active, or switched off after the visit started (R6).
+    -- Active, or switched off after the visit started (R6), or stopped together with the «Акции» section after this visit
+    -- was booked (20261231210000): the client booked while the promotion was offered and keeps it.
     if not (v_promotion.is_active
             or (v_booking.id is not null and v_promotion.deactivated_at is not null
-                and v_promotion.deactivated_at > v_booking.start_at)) then
+                and v_promotion.deactivated_at > v_booking.start_at)
+            or (v_booking.id is not null and exists (
+                select 1 from public.promotion_section_stops s
+                 where s.promotion_id = v_promotion.id and coalesce(v_booking.created_at, '-infinity'::timestamptz) <= s.stopped_at))) then
         return false;
     end if;
     if (v_promotion.valid_from is not null and v_promotion.valid_from > v_day)
@@ -15100,6 +15162,19 @@ AS $function$
 $function$
 ;
 
+-- signature: public.init_business_sections(uuid)
+CREATE OR REPLACE FUNCTION public.init_business_sections(p_biz uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.business_sections (biz_id, section, is_on)
+    values (p_biz, 'supplies', false), (p_biz, 'visit_packages', false)
+    on conflict (biz_id, section) do nothing
+$function$
+;
+
 -- signature: public.initialize_all_ratings(integer)
 CREATE OR REPLACE FUNCTION public.initialize_all_ratings(p_days_back integer DEFAULT 30)
  RETURNS void
@@ -19911,16 +19986,32 @@ begin
     if not private.business_section_can_edit(p_biz, p_actor) then
         raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
     end if;
-    -- The sections built so far; the next steps of the design extend this list together with their obligations.
-    if p_on is null or p_section is null or p_section not in ('supplies', 'assistant', 'reports') then
+    -- The sections built so far; finance is the last step of the design.
+    if p_on is null or p_section is null or p_section not in ('supplies', 'visit_packages', 'promotions', 'assistant', 'reports') then
         raise exception using errcode = '22023', message = 'SECTION_INVALID';
     end if;
+    if p_section = 'promotions' and not p_on then
+        -- The rows first, then the section: the order of an update that starts a promotion (its row, then the trigger).
+        perform 1 from public.branch_promotions p where p.biz_id = p_biz and p.is_active order by p.id for update;
+    end if;
+    -- Waits for a sale or a new promotion in flight; a later one sees the new state (private.enforce_section_on).
+    perform pg_advisory_xact_lock(hashtextextended('section:' || p_biz::text || ':' || p_section, 0));
     -- A repeated press keeps who changed the section and when.
     insert into public.business_sections as s (biz_id, section, is_on, changed_by, changed_at)
     values (p_biz, p_section, p_on, p_actor, now())
     on conflict (biz_id, section) do update
         set is_on = excluded.is_on, changed_by = excluded.changed_by, changed_at = excluded.changed_at
         where s.is_on is distinct from excluded.is_on;
+    if p_section = 'promotions' and not p_on then
+        -- Stopped, so the salon page, the booking and the apps stop offering them; visits booked by now keep them
+        -- (can_use_promotion). clock_timestamp: a booking made while this command waited for a lock counts as made before.
+        with stopped as (
+            update public.branch_promotions p set is_active = false where p.biz_id = p_biz and p.is_active returning p.id
+        )
+        insert into public.promotion_section_stops as t (promotion_id, stopped_at)
+        select s.id, clock_timestamp() from stopped s
+        on conflict (promotion_id) do update set stopped_at = excluded.stopped_at;
+    end if;
     select * into v_row from public.business_sections s where s.biz_id = p_biz and s.section = p_section;
     return jsonb_build_object('section', v_row.section, 'is_on', v_row.is_on, 'changed_at', v_row.changed_at);
 end;

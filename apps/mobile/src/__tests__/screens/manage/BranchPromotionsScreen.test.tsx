@@ -9,7 +9,10 @@ import BranchPromotionsScreen from '../../../screens/manage/catalog/BranchPromot
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
-jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
+jest.mock('../../../screens/manage/currentBusiness', () => ({
+    ensureCurrentBusiness: jest.fn(async () => undefined),
+    refreshCurrentBusiness: jest.fn(async () => undefined),
+}));
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -107,6 +110,7 @@ describe('BranchPromotionsScreen (fix pack R1, R2, R8, R10, P16, P18)', () => {
         await waitFor(() => expect(writes()).toHaveLength(1));
         const [endpoint, init] = writes()[0];
         expect(endpoint).toBe(LIST);
+        expect((init as RequestInit).headers).toEqual({ 'X-Kezek-Biz-Id': 'biz-1' });
         expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({
             promotion_type: 'free_after_n_visits',
             params: { visit_count: 5 },
@@ -138,6 +142,15 @@ describe('BranchPromotionsScreen (fix pack R1, R2, R8, R10, P16, P18)', () => {
         fireEvent.press(await screen.findByTestId('promotion-toggle-p1', undefined, { timeout: 5000 }));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: ru('billing.limit.featureTitle') })));
         expect(mockShowToast).not.toHaveBeenCalledWith(expect.anything(), 'error');
+    });
+
+    test('promotions switched off meanwhile: the reason of the server, not a code', async () => {
+        rows = [promotion({ is_active: false })];
+        const message = 'Раздел «Акции» выключен. Владелец может включить его в «Настройки → Разделы».';
+        writeError = new ApiError(message, 409, { ok: false, error: 'section_off', message, section: 'promotions' });
+        renderScreen();
+        fireEvent.press(await screen.findByTestId('promotion-toggle-p1', undefined, { timeout: 5000 }));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(message, 'error'));
     });
 
     test('a failed delete shows a human text', async () => {

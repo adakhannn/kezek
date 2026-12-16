@@ -121,7 +121,7 @@ export default function ManageVisitPackagePlanScreen() {
         if (problem) { setError(problem); return; }
         setSaving(true);
         try {
-            await savePlan(form, params.planId);
+            await savePlan(params.bizId, form, params.planId);
             void queryClient.invalidateQueries({ queryKey: ['manage-visit-plans'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-visit-plan-form'] });
             showToast(t('ops.packages.form.saved'), 'success');

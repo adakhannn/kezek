@@ -1,6 +1,6 @@
 import {
     BUSINESS_SECTIONS, FEATURE_SWITCHES, SWITCHABLE_SECTIONS, featureSwitchRequest, hiddenSections, parseSectionStates,
-    parseSectionsSettings, resolveSections, sectionVisible,
+    parseSectionsSettings, resolveSections, sectionAcceptsNew, sectionSwitchedOn, sectionVisible,
 } from './sections';
 
 describe('resolveSections', () => {
@@ -22,6 +22,8 @@ describe('resolveSections', () => {
             const expected = !deployment ? 'unavailable' : isOn === false ? (owed ? 'closing' : 'off') : plan ? 'on' : 'locked';
             expect(states.visit_packages).toBe(expected);
             expect(sectionVisible(states, 'visit_packages')).toBe(expected === 'on' || expected === 'locked' || expected === 'closing');
+            expect(sectionAcceptsNew(states, 'visit_packages')).toBe(expected === 'on' || expected === 'locked');
+            expect(sectionSwitchedOn(states.visit_packages)).toBe(expected !== 'off' && expected !== 'closing');
             expect(hiddenSections(states)).toEqual(expected === 'off' ? ['visit_packages'] : []);
             expect(states.supplies).toBe('on');
         });
@@ -72,8 +74,11 @@ describe('parseSectionsSettings', () => {
             features: [{ key: 'rankings', on: true }, { key: 'future', on: true }],
         })).toEqual({
             sections: [{ key: 'supplies', state: 'off' }],
-            features: [{ key: 'rankings', on: true }], supplies_pending: null,
+            features: [{ key: 'rankings', on: true }], supplies_pending: null, obligations: null,
         });
+        const held = { packages: 4, package_clients: 3, package_visits: 11, promotions: 2, promotion_bookings: 5 };
+        expect(parseSectionsSettings({ sections: [], features: [], obligations: held })?.obligations).toEqual(held);
+        expect(parseSectionsSettings({ sections: [], features: [], obligations: { packages: 'many' } })?.obligations).toBeNull();
         expect(parseSectionsSettings({ ok: true })).toBeNull();
         expect(parseSectionsSettings(null)).toBeNull();
     });

@@ -478,6 +478,8 @@ try {
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  // 20261231160000 redefined it last (the booking history names who marked the visit).
  await installLiveFunction(sql,'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
+ // 20261231210000 (applied by the fixture) is later than these re-runs: its body again.
+ await installLiveFunction(sql,'public.can_use_promotion(uuid,uuid,uuid,uuid)');
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
  // And the visit packages fix pack (20261227090000, 20261227090100) after them; both migrations re-run cleanly.
  await sql(`set check_function_bodies=off;

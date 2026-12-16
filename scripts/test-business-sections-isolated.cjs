@@ -1,4 +1,6 @@
-// Integration fixture for 20261231180000_business_sections («Настройки → Разделы», docs/BUSINESS_SECTIONS.md). A disposable
+// Integration fixture for 20261231180000_business_sections and 20261231210000_sections_packages_promotions («Настройки →
+// Разделы», docs/BUSINESS_SECTIONS.md; what the packages and promotions themselves do while off is in
+// test-visit-packages-db.mjs and test-promotions-db.mjs). A disposable
 // PostgreSQL with the tables the functions read and the live role predicates, then the real migration file:
 //   * RLS on, no policies; anon and authenticated reach neither the table nor the functions; service_role reads the table
 //     and writes only through set_business_section; definer functions pin search_path;
@@ -15,7 +17,8 @@ const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
-const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261231180000_business_sections.sql'), 'utf8').replace(/\r/g, '');
+const migration = ['20261231180000_business_sections.sql', '20261231210000_sections_packages_promotions.sql']
+    .map((name) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', name), 'utf8').replace(/\r/g, '')).join('\n');
 const container = `kezek-business-sections-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
     const child = spawn('docker', args, { windowsHide: true });
@@ -70,10 +73,15 @@ let created = false;
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
             create table public.super_admins_legacy(user_id uuid);
-            create table public.staff(id uuid primary key, biz_id uuid, user_id uuid, is_active boolean default true);`);
+            create table public.staff(id uuid primary key, biz_id uuid, user_id uuid, is_active boolean default true);
+            create table public.branch_promotions(id uuid primary key, biz_id uuid references public.businesses on delete cascade, is_active boolean);
+            create table public.visit_package_plans(id uuid primary key, biz_id uuid, is_active boolean);
+            create table public.client_visit_packages(id uuid primary key, plan_id uuid);
+            set check_function_bodies = off;`);
         // The live ones first, so the migration's create or replace keeps the live grants.
-        await sql(['public.finance_is_platform_admin(uuid)', 'public.enqueue_supply_reminders(integer)'].map(liveFunctionSql).join('\n'));
-        await sql(migration);
+        await sql(`set check_function_bodies = off;\n${['public.finance_is_platform_admin(uuid)', 'public.enqueue_supply_reminders(integer)',
+            'public.can_use_promotion(uuid,uuid,uuid,uuid)'].map(liveFunctionSql).join('\n')}`);
+        await sql(`set check_function_bodies = off;\n${migration}`);
         await sql(`insert into auth.users(id) values ${Object.values(who).map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${biz.a}', '${who.owner}', 'A'), ('${biz.b}', '${who.ownerB}', 'B');
             insert into public.branches values ('${branch.a}', '${biz.a}'), ('${branch.b}', '${biz.b}');
@@ -87,7 +95,7 @@ let created = false;
 
         // ------------------------------------------------------------ grants
         const functions = ['public.set_business_section(uuid,text,boolean,uuid)', 'public.business_sections_for_member(uuid,uuid,uuid)'];
-        const internal = ['private.business_section_on(uuid,text)', 'private.business_section_can_edit(uuid,uuid)'];
+        const internal = ['private.business_section_on(uuid,text)', 'private.business_section_can_edit(uuid,uuid)', 'private.enforce_section_on()'];
         for (const role of ['anon', 'authenticated']) {
             assert.equal(await sql(`select has_table_privilege('${role}', 'public.business_sections', 'select,insert,update,delete,truncate,references,trigger')`), 'f', role);
             for (const fn of [...functions, ...internal]) assert.equal(await sql(`select has_function_privilege('${role}', '${fn}', 'execute')`), 'f', `${role} ${fn}`);
@@ -101,6 +109,12 @@ let created = false;
             'business_sections_for_member(uuid,uuid,uuid)']) and p.prosecdef
             and exists (select 1 from unnest(p.proconfig) c where c = 'search_path=pg_catalog, public')`), '2', 'definer with a pinned search_path');
         await fails(`set role service_role; insert into public.business_sections(biz_id, section, is_on) values ('${biz.a}', 'supplies', false);`, /permission denied/);
+
+        for (const role of ['anon', 'authenticated', 'service_role']) {
+            assert.equal(await sql(`select string_agg(p, ',' order by p) from unnest(array['select','insert','update','delete']) p
+                where has_table_privilege('${role}', 'public.promotion_section_stops', p)`), role === 'service_role' ? 'select' : '', `stops: ${role}`);
+        }
+        assert.equal(await sql(`select relrowsecurity from pg_class where oid = 'public.promotion_section_stops'::regclass`), 't');
 
         // ------------------------------------------------------------ defaults and switching
         assert.equal(await on(biz.a, 'supplies'), 't', 'a missing row means on');
@@ -122,7 +136,14 @@ let created = false;
             await fails(`set role service_role; select public.set_business_section('${biz.a}', 'supplies', false, '${who[stranger]}');`, /SECTION_FORBIDDEN/, stranger);
         }
         await fails(`set role service_role; select public.set_business_section('${id()}', 'supplies', false, '${who.platform}');`, /SECTION_FORBIDDEN/, 'no such business');
-        for (const bad of ["'walk_in_queue'", "'finance'", "'promotions'", "'visit_packages'", 'null']) {
+        // B2: both of the second step, switched off and on again.
+        for (const section of ['visit_packages', 'promotions']) {
+            assert.equal((await set(biz.b, section, false, who.ownerB)).is_on, false, section);
+            assert.equal(await on(biz.b, section), 'f');
+            assert.equal((await set(biz.b, section, true, who.ownerB)).is_on, true, section);
+            await fails(`set role service_role; select public.set_business_section('${biz.b}', '${section}', false, '${who.manager}');`, /SECTION_FORBIDDEN/);
+        }
+        for (const bad of ["'walk_in_queue'", "'finance'", 'null']) {
             await fails(`set role service_role; select public.set_business_section('${biz.a}', ${bad}, false, '${who.owner}');`, /SECTION_INVALID/, bad);
         }
         await fails(`set role service_role; select public.set_business_section('${biz.a}', 'supplies', null, '${who.owner}');`, /SECTION_INVALID/);
@@ -145,7 +166,7 @@ let created = false;
         assert.equal(await sql(`select count(*) from public.business_sections where biz_id = '${biz.a}' and changed_by = '${who.owner}'`), '0');
         assert.equal(await sql(`select count(*) from public.business_sections where biz_id = '${biz.a}'`), '3', 'the state stays');
         await sql(`delete from public.businesses where id = '${biz.a}';`);
-        assert.equal(await sql('select count(*) from public.business_sections'), '0');
+        assert.equal(await sql(`select count(*) from public.business_sections where biz_id = '${biz.a}'`), '0');
 
         await assertLiveFunctions(sql, { suite: 'test-business-sections-isolated.cjs' });
         console.log('PASS business sections: grants, missing row = on, owner and platform admin only, repeated press, team read, race, deletes');

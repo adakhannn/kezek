@@ -1,6 +1,7 @@
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { validatePromotionWrite } from '@/lib/branchPromotionValidation';
+import { sectionOffFailure, type SectionOffFailure } from '@/lib/sections/sectionOff';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import type { Json } from '@/types/supabase';
 
@@ -10,7 +11,7 @@ type Failure = {
     error: 'validation' | 'not_found' | 'internal';
     message: string;
     details?: { field: string; code?: string };
-};
+} | SectionOffFailure;
 
 type Success<T> = {
     ok: true;
@@ -131,6 +132,8 @@ export async function createBranchPromotion({
         .single();
 
     if (insertError) {
+        const off = sectionOffFailure(insertError, 'promotions');
+        if (off) return off;
         return {
             ok: false,
             status: 500,

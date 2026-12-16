@@ -118,7 +118,8 @@ describe('S2/S4: the packages section', () => {
 
     test('a revert refused with 409 PACKAGE_CANCELLED shows the server reason, once', async () => {
         let reverts = 0;
-        api.mockImplementation(async (_endpoint: string, options?: RequestInit) => {
+        api.mockImplementation(async (endpoint: string, options?: RequestInit) => {
+            if (endpoint === '/me/current-business') return { ok: true };
             if (options?.method === 'POST') {
                 reverts += 1;
                 throw refusal('Пакет отменён — списание по нему вернуть нельзя.', 'PACKAGE_CANCELLED');
@@ -171,26 +172,31 @@ const soldPackage = (patch: Partial<SoldPackage>): SoldPackage => ({
 
 describe('S5/N8: the cancel confirm', () => {
     test('an expired package shows the server refund 0 and why', () => {
-        wrap(<CancelPackageModal pkg={soldPackage({ status: 'expired', refund_preview: 0 })} clientName="Айпери" onClose={jest.fn()} />);
+        wrap(<CancelPackageModal bizId="biz-1" pkg={soldPackage({ status: 'expired', refund_preview: 0 })} clientName="Айпери" onClose={jest.fn()} />);
         expect(screen.getByTestId('cancel-package-refund').props.children)
             .toBe('Возврат: 0 сом — срок пакета истёк, неиспользованные визиты не возвращаются');
     });
 
     test('an expired package the server still prices is shown with that amount', () => {
-        wrap(<CancelPackageModal pkg={soldPackage({ status: 'expired', refund_preview: 1600 })} clientName="Айпери" onClose={jest.fn()} />);
+        wrap(<CancelPackageModal bizId="biz-1" pkg={soldPackage({ status: 'expired', refund_preview: 1600 })} clientName="Айпери" onClose={jest.fn()} />);
         expect(screen.getByTestId('cancel-package-refund').props.children).toBe('Вернуть клиенту: 1 600 сом, Наличные');
     });
 
     test('409 PACKAGE_VISIT_PENDING shows «close the shift first» and does not retry by itself', async () => {
         const onClose = jest.fn();
-        api.mockRejectedValue(refusal('Сначала закройте смену с визитом по этому пакету', 'PACKAGE_VISIT_PENDING'));
-        wrap(<CancelPackageModal pkg={soldPackage({})} clientName="Айпери" onClose={onClose} />);
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            throw refusal('Сначала закройте смену с визитом по этому пакету', 'PACKAGE_VISIT_PENDING');
+        });
+        wrap(<CancelPackageModal bizId="biz-1" pkg={soldPackage({})} clientName="Айпери" onClose={onClose} />);
 
         fireEvent.changeText(screen.getByTestId('cancel-package-reason'), 'Переезжает');
         fireEvent.press(screen.getByTestId('cancel-package-confirm'));
         expect(await screen.findByText('Сначала закройте смену с визитом по этому пакету')).toBeTruthy();
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(api).toHaveBeenCalledTimes(1);
+        const cancels = api.mock.calls.filter(([endpoint]) => endpoint !== '/me/current-business');
+        expect(cancels).toHaveLength(1);
+        expect(cancels[0][1]?.headers).toMatchObject({ 'X-Kezek-Biz-Id': 'biz-1' });
         expect(onClose).not.toHaveBeenCalled();
         expect(screen.getByTestId('cancel-package-refund').props.children).toBe('Вернуть клиенту: 1 600 сом, Наличные');
     });

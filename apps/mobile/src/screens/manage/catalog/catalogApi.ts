@@ -2,7 +2,8 @@ import type { BusinessAudience } from '@shared-client/audience';
 
 import { apiRequest } from '../../../lib/api';
 import type { PlanLimits } from '../billing/billingData';
-import { ensureCurrentBusiness } from '../currentBusiness';
+import { bizHeaders } from '../assistant/assistantApi';
+import { ensureCurrentBusiness, refreshCurrentBusiness } from '../currentBusiness';
 
 /**
  * The web cabinet's routes behind the services, branches and settings screens (the website's
@@ -159,6 +160,12 @@ async function call<T>(bizId: string, endpoint: string, init?: RequestInit): Pro
     return response;
 }
 
+/** A write that names the business on screen: the server refuses it when another one was opened meanwhile. */
+async function command<T>(bizId: string, endpoint: string, init: RequestInit): Promise<Envelope<T>> {
+    await refreshCurrentBusiness(bizId);
+    return call<T>(bizId, endpoint, { ...init, headers: bizHeaders(bizId) });
+}
+
 async function read<T>(bizId: string, endpoint: string): Promise<T> {
     const response = await call<T>(bizId, endpoint);
     if (!response?.ok || response.data === undefined) throw new Error('Unexpected response');
@@ -194,12 +201,12 @@ export const catalogApi = {
     promotions: async (bizId: string, branchId: string) =>
         (await read<{ promotions?: Promotion[] }>(bizId, `/dashboard/branches/${id(branchId)}/promotions`)).promotions ?? [],
     createPromotion: (bizId: string, branchId: string, payload: unknown) =>
-        call(bizId, `/dashboard/branches/${id(branchId)}/promotions`, post(payload)),
+        command(bizId, `/dashboard/branches/${id(branchId)}/promotions`, post(payload)),
     updatePromotion: (bizId: string, branchId: string, promotionId: string, payload: unknown) =>
-        call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, post(payload, 'PATCH')),
+        command(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, post(payload, 'PATCH')),
     /** `archived`: clients already used it, so it was switched off instead of deleted (DB-14). */
     deletePromotion: async (bizId: string, branchId: string, promotionId: string) =>
-        !!(await call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
+        !!(await command(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
 
     settings: (bizId: string) => read<BusinessSettings>(bizId, '/dashboard/contact-settings'),
     saveSettings: async (

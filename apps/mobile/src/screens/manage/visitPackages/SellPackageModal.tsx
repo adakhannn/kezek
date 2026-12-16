@@ -121,7 +121,7 @@ export default function SellPackageModal({
         setSelling(true);
         setError(null);
         try {
-            await sellPackage(clientId, selectedPlan.id, saleKey.current.key, {
+            await sellPackage(bizId, clientId, selectedPlan.id, saleKey.current.key, {
                 paymentMethod: priced ? paymentMethod : undefined,
                 branchId: branchId || null,
                 expectedPrice: selectedPlan.price ?? null,

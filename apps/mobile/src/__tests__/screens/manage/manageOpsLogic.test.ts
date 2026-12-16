@@ -159,15 +159,15 @@ describe('visit packages', () => {
     });
 
     test('a sale sends the plan with its Idempotency-Key', async () => {
-        api.mockResolvedValueOnce({ ok: true, data: {} });
-        await sellPackage('client-1', 'plan-1', '11111111-1111-4111-8111-111111111111');
+        api.mockResolvedValue({ ok: true, data: {} });
+        await sellPackage('biz-1', 'client-1', 'plan-1', '11111111-1111-4111-8111-111111111111');
         expect(api).toHaveBeenCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
             method: 'POST',
             body: JSON.stringify({ plan_id: 'plan-1' }),
-            headers: expect.objectContaining({ 'Idempotency-Key': '11111111-1111-4111-8111-111111111111' }),
+            headers: expect.objectContaining({ 'Idempotency-Key': '11111111-1111-4111-8111-111111111111', 'X-Kezek-Biz-Id': 'biz-1' }),
         }));
-        api.mockResolvedValueOnce({ ok: true, data: {} });
-        await sellPackage('client-1', 'plan-1', 'key-2', { paymentMethod: 'card', branchId: 'br-2', expectedPrice: 3000 });
+        api.mockResolvedValue({ ok: true, data: {} });
+        await sellPackage('biz-1', 'client-1', 'plan-1', 'key-2', { paymentMethod: 'card', branchId: 'br-2', expectedPrice: 3000 });
         expect(api).toHaveBeenLastCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
             body: JSON.stringify({ plan_id: 'plan-1', payment_method: 'card', branch_id: 'br-2', expected_price: 3000 }),
         }));

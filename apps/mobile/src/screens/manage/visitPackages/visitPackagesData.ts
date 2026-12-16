@@ -4,6 +4,7 @@ import { translatePlural, type MobileI18nKey, type Translate } from '../../../i1
 import { apiRequest } from '../../../lib/api';
 import { getApiErrorStatus, getErrorMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
+import { businessCommand } from '../assistant/assistantApi';
 import { formatMoney } from '../opsKit/money';
 
 /*
@@ -317,8 +318,9 @@ export type CancelResult = { refundAmount: number; refundMethod: SalePaymentMeth
  * the amount the manager confirmed, and the server answers 409 PACKAGE_REFUND_CHANGED with the new amount
  * (details.refund) when a visit was used meanwhile.
  */
-export async function cancelSoldPackage(packageId: string, input: { reason: string; requestId: string; expectedRefund: number | null }): Promise<CancelResult> {
-    const response = await apiRequest<Envelope<{ refund_amount?: unknown; refund_method?: SalePaymentMethod | null; already_cancelled?: boolean }>>(
+export async function cancelSoldPackage(bizId: string, packageId: string, input: { reason: string; requestId: string; expectedRefund: number | null }): Promise<CancelResult> {
+    const response = await businessCommand<Envelope<{ refund_amount?: unknown; refund_method?: SalePaymentMethod | null; already_cancelled?: boolean }>>(
+        bizId,
         `/api/dashboard/visit-packages/${encodeURIComponent(packageId)}/cancel`,
         {
             method: 'POST',
@@ -374,16 +376,17 @@ export async function fetchDashboardBranches(): Promise<{ id: string; name: stri
     return response?.ok && Array.isArray(response.data) ? response.data : [];
 }
 
-export async function deactivatePlan(planId: string): Promise<void> {
-    const response = await apiRequest<Envelope<unknown>>(`/api/dashboard/visit-package-plans/${encodeURIComponent(planId)}`, {
+export async function deactivatePlan(bizId: string, planId: string): Promise<void> {
+    const response = await businessCommand<Envelope<unknown>>(bizId, `/api/dashboard/visit-package-plans/${encodeURIComponent(planId)}`, {
         method: 'PATCH',
         body: JSON.stringify({ is_active: false }),
     });
     if (!response?.ok) throw new Error(response?.message || 'Deactivation failed');
 }
 
-export async function savePlan(form: PlanForm, planId: string | undefined): Promise<void> {
-    const response = await apiRequest<Envelope<unknown>>(
+export async function savePlan(bizId: string, form: PlanForm, planId: string | undefined): Promise<void> {
+    const response = await businessCommand<Envelope<unknown>>(
+        bizId,
         planId ? `/api/dashboard/visit-package-plans/${encodeURIComponent(planId)}` : '/api/dashboard/visit-package-plans',
         { method: planId ? 'PATCH' : 'POST', body: JSON.stringify(planPayload(form, !!planId)) },
     );
@@ -447,8 +450,8 @@ export type SaleOptions = {
     clientEmail?: string | null;
 };
 
-export async function sellPackage(clientId: string, planId: string, idempotencyKey: string, options: SaleOptions = {}): Promise<void> {
-    const response = await apiRequest<Envelope<unknown>>(`/api/dashboard/clients/${encodeURIComponent(clientId)}/visit-packages`, {
+export async function sellPackage(bizId: string, clientId: string, planId: string, idempotencyKey: string, options: SaleOptions = {}): Promise<void> {
+    const response = await businessCommand<Envelope<unknown>>(bizId, `/api/dashboard/clients/${encodeURIComponent(clientId)}/visit-packages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({

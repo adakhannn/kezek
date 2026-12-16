@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { QUEUE_MODES, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SwitchableSection } from '@shared-client/sections';
+import {
+    QUEUE_MODES, sectionSwitchedOn, type FeatureSwitch, type FeatureSwitchState, type QueueMode, type SectionsSettings, type SwitchableSection,
+} from '@shared-client/sections';
 
 import Button from '../../../components/ui/Button';
 import EmptyState from '../../../components/ui/EmptyState';
@@ -14,7 +16,7 @@ import { RadioRow } from '../../../components/ui/SelectionRow';
 import { colors } from '../../../constants/colors';
 import { typeScale } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
-import { useLanguage } from '../../../i18n';
+import { useLanguage, type Translate } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { catalogErrorText } from '../catalog/catalogErrors';
@@ -23,6 +25,21 @@ import { fetchSectionsSettings, saveFeature, saveSection, sectionsKeys } from '.
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageSections'>;
 type OnOffFeature = Extract<FeatureSwitchState, { on: boolean }>;
+
+/** What switching the section off does, the website's SectionOffDetails. Numbers that were not read are left out. */
+function offLines(section: SwitchableSection, { supplies_pending: pending, obligations }: SectionsSettings, t: Translate): string[] {
+    const lines = [t(`sections.off.${section}`)];
+    if (section === 'supplies' && pending) lines.push(t('sections.off.suppliesPending', { count: pending }));
+    if (section === 'visit_packages') {
+        lines.push(t('sections.off.packagesKept'));
+        if (obligations?.packages) lines.push(t('sections.off.packagesLeft', { clients: obligations.package_clients, visits: obligations.package_visits }));
+    }
+    if (section === 'promotions' && obligations?.promotions) {
+        const bookings = obligations.promotion_bookings ? ` ${t('sections.off.promotionBookings', { count: obligations.promotion_bookings })}` : '';
+        lines.push(t('sections.off.promotionsActive', { promotions: obligations.promotions }) + bookings);
+    }
+    return [...lines, t('sections.off.price')];
+}
 
 /**
  * «Настройки → Разделы», the website's /dashboard/settings/sections (docs/BUSINESS_SECTIONS.md): the owner hides menu
@@ -48,7 +65,8 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
     }
     if (!query.data) return <LoadError screen title={t('sections.loadError')} onRetry={() => void query.refetch()} />;
 
-    const { sections, features, supplies_pending: pendingSupplies } = query.data;
+    const settings = query.data;
+    const { sections, features } = settings;
 
     const change = async (action: () => Promise<unknown>) => {
         setSaving(true);
@@ -72,12 +90,9 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
 
     const switchSection = async (section: SwitchableSection, on: boolean) => {
         if (on) return change(() => saveSection(bizId, section, true));
-        const lines = [t(`sections.off.${section}`)];
-        if (section === 'supplies' && pendingSupplies) lines.push(t('sections.off.suppliesPending', { count: pendingSupplies }));
-        lines.push(t('sections.off.price'));
         const accepted = await confirm({
             title: t('sections.off.title', { name: t(`sections.${section}`) }),
-            message: lines.join('\n\n'),
+            message: offLines(section, settings, t).join('\n\n'),
             confirmLabel: t('sections.turnOff'),
             cancelLabel: t('catalog.common.cancel'),
         });
@@ -112,9 +127,9 @@ export default function ManageSectionsScreen({ navigation, route }: Props) {
                         <ListRow
                             key={key}
                             title={t(`sections.${key}`)}
-                            subtitle={state === 'locked' ? t('sections.block.not_in_plan') : t(`sections.${key}Hint`)}
+                            subtitle={state === 'locked' ? t('sections.block.not_in_plan') : state === 'closing' ? t('sections.closing.note') : t(`sections.${key}Hint`)}
                             subtitleNumberOfLines={4}
-                            switchValue={state !== 'off'}
+                            switchValue={sectionSwitchedOn(state)}
                             onSwitchChange={(on) => void switchSection(key, on)}
                             disabled={saving}
                             testID={`section-switch-${key}`}

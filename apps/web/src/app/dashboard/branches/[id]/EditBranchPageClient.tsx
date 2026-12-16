@@ -1,6 +1,7 @@
 'use client';
 
 import { isRankingCity } from '@shared-client/rankings';
+import { sectionVisible } from '@shared-client/sections';
 
 import BranchForm from '../BranchForm';
 import DeleteBranchButton from '../DeleteBranchButton';
@@ -9,6 +10,7 @@ import BranchPromotionsPanel from './BranchPromotionsPanel';
 import BranchRatingCard, { type BranchRatingWeights } from './BranchRatingCard';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { BranchScheduleEditor } from '@/components/admin/branches/BranchScheduleEditor';
 import type { PublicContactFields } from '@/lib/businessContacts';
 
@@ -56,6 +58,7 @@ export default function EditBranchPageClient({
     ratingWeights?: BranchRatingWeights | null;
 }) {
     const { t } = useLanguage();
+    const sections = useDashboardSections();
 
     return (
         <main className="mx-auto max-w-3xl p-6 space-y-6">
@@ -108,8 +111,8 @@ export default function EditBranchPageClient({
                 <BranchRatingCard score={ratingScore} weights={ratingWeights} />
             )}
 
-            {/* Акции филиала */}
-            <BranchPromotionsPanel branchId={String(branch.id)} bizSlug={bizSlug} />
+            {/* Акции филиала: «Настройки → Разделы» */}
+            {sectionVisible(sections, 'promotions') ? <BranchPromotionsPanel branchId={String(branch.id)} bizSlug={bizSlug} /> : null}
 
             {/* Временно скрыто */}
             {/* <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">

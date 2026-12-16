@@ -31,6 +31,7 @@ import {
     type PackageUse,
 } from './packagesFinanceData';
 import { financePeriodRange } from './payoutsData';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import { invalidatePackageQueries, packageErrorCode, packageRefusalMessage } from '../visitPackages/visitPackagesData';
 
 const USES_SHOWN = 20;
@@ -67,6 +68,9 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
     const tz = resolveBusinessTimeZone(timeZone);
     const day = (iso: string) => (iso ? formatYmd(formatInTimeZone(new Date(iso), tz, 'yyyy-MM-dd'), locale) : '');
     const report = query.data;
+    const sectionOff = useBusinessSections({ bizId }).isOff('visit_packages');
+    // «Пакеты визитов» is switched off and there is nothing to report: no empty block. Money that exists is always shown.
+    if (sectionOff && !query.error && (!report || isPackagesFinanceEmpty(report))) return null;
 
     let body;
     if (query.isLoading && !report) {
@@ -235,6 +239,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
         <Section title={t('finance.packages.title')} caption={t('finance.packages.description')} testID="finance-packages">
             {body}
             <RevertUseModal
+                bizId={bizId}
                 use={reverting}
                 onClose={() => setReverting(null)}
                 onReverted={() => {
@@ -248,7 +253,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
 }
 
 /** «Отменить списание»: the reason is required (3–500 characters); the server refuses a visit in a closed shift. */
-function RevertUseModal({ use, onClose, onReverted }: { use: PackageUse | null; onClose: () => void; onReverted: () => void }) {
+function RevertUseModal({ bizId, use, onClose, onReverted }: { bizId: string; use: PackageUse | null; onClose: () => void; onReverted: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
@@ -269,7 +274,7 @@ function RevertUseModal({ use, onClose, onReverted }: { use: PackageUse | null; 
         setSaving(true);
         setError(null);
         try {
-            await revertPackageUse(use.id, reason);
+            await revertPackageUse(bizId, use.id, reason);
             showToast(t('finance.packages.revertedOk'), 'success');
             onReverted();
         } catch (revertError) {

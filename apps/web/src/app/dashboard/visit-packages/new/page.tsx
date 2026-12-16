@@ -1,5 +1,6 @@
 
 import { getT } from '@/app/_components/i18n/server';
+import { SectionGate } from '@/app/dashboard/components/SectionGate';
 import VisitPackagePlanForm from '@/app/dashboard/visit-packages/VisitPackagePlanForm';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -11,7 +12,11 @@ export const runtime = 'nodejs';
 type BranchRow = { id: string; name: string };
 type ServiceRow = { id: string; name_ru: string; branch_id: string };
 
-export default async function VisitPackageNewPage() {
+export default function VisitPackageNewPageGate() {
+    return <SectionGate section="visit_packages" createsNew ownPadding><VisitPackageNewPage /></SectionGate>;
+}
+
+async function VisitPackageNewPage() {
     const { supabase, bizId } = await getBizContextForManagers();
 
     const [

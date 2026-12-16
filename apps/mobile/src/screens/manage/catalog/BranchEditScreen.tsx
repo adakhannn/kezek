@@ -40,6 +40,7 @@ import {
 } from './branchForm';
 import { BranchRatingCard } from './BranchRatingCard';
 import { announceNextLaunchStep } from '../overview/launchNav';
+import { useBusinessSections } from '../sections/useBusinessSections';
 import { catalogApi, catalogKeys, type BranchForEdit, type ContactFields, type ServicesOverview } from './catalogApi';
 import { catalogErrorText, hasBookingsMessage } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
@@ -152,6 +153,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
     const { confirm } = useConfirm();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
+    const promotionsShown = useBusinessSections({ bizId }).visible('promotions');
     const [form, setForm] = useState<BranchFormState>(initial);
     const [nameError, setNameError] = useState<string | null>(null);
     const [coordsError, setCoordsError] = useState<string | null>(null);
@@ -439,14 +441,16 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                                 accessibilityHint={t('catalog.app.openSchedule')}
                                 testID="branch-open-schedule"
                             />
-                            <ListRow
-                                icon="gift-outline"
-                                iconTone="warning"
-                                title={t('catalog.branches.promotions.title')}
-                                onPress={() => onOpenPromotions?.()}
-                                accessibilityHint={t('catalog.app.openPromotions')}
-                                testID="branch-open-promotions"
-                            />
+                            {promotionsShown ? (
+                                <ListRow
+                                    icon="gift-outline"
+                                    iconTone="warning"
+                                    title={t('catalog.branches.promotions.title')}
+                                    onPress={() => onOpenPromotions?.()}
+                                    accessibilityHint={t('catalog.app.openPromotions')}
+                                    testID="branch-open-promotions"
+                                />
+                            ) : null}
                         </ListGroup>
                     </Section>
                     {detail.ratingWeights ? (
