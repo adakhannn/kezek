@@ -1,5 +1,5 @@
 import { cancelledBy, isCancelReasonCode } from '@core-domain/booking';
-import type { BookingCancellationDto, BookingCancelReasonCode, BookingHistoryDto, BookingHistoryEventDto } from '@shared-client/types';
+import type { BookingCancellationDto, BookingCancelReasonCode, BookingHistoryActionsDto, BookingHistoryDto, BookingHistoryEventDto, BookingHistoryRequestDto } from '@shared-client/types';
 
 /**
  * The booking history of 20261231160000 (docs/BOOKING_CANCELLATION.md), read with the service role:
@@ -58,5 +58,14 @@ export async function readBookingHistory(admin: unknown, bookingId: string, acto
     }
     const row = record(data);
     if (!row || typeof row.created_at !== 'string') throw new Error('BOOKING_HISTORY_INVALID_ANSWER');
-    return { created_at: row.created_at, events: (Array.isArray(row.events) ? row.events : []) as BookingHistoryEventDto[] };
+    // Both absent on a database without 20261231200000: no buttons then.
+    const actions = record(row.actions);
+    const request = record(row.request);
+    return {
+        created_at: row.created_at,
+        events: (Array.isArray(row.events) ? row.events : []) as BookingHistoryEventDto[],
+        request: request as BookingHistoryRequestDto | null,
+        actions: actions && Object.fromEntries((['can_cancel', 'can_request', 'can_withdraw', 'can_decide'] as const)
+            .map((key) => [key, actions[key] === true])) as BookingHistoryActionsDto | null,
+    };
 }

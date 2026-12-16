@@ -144,6 +144,8 @@ export async function setupFinanceFixture(sql) {
  for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql','20261227090200_visit_package_review_fixes.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  // 20261231160000: the booking history names who marked the visit (the rest of it: test-booking-events-db.mjs).
  await installLiveFunction(sql,'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
+ // 20261231200000: and who closed the shift.
+ await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

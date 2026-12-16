@@ -157,7 +157,8 @@ begin
     perform pg_temp.same('shift close', pg_temp.as_user(null, format('select public.close_staff_shift_command(%L, %L, %s, %L, %L)', sh.id, pg_temp.i('manager'), sh.ledger_revision, snap -> 'staff',
         json_build_object('totalAmount', 500, 'totalConsumables', 0, 'normalizedPercentMaster', 60, 'normalizedPercentSalon', 40, 'finalMasterShare', 300, 'finalSalonShare', 200,
             'hoursWorked', 1, 'hourlyRate', null, 'guaranteedAmount', 0, 'topupAmount', 0, 'closedAt', greatest(now(), sh.opened_at)))), '');
-    perform pg_temp.same('shift event', pg_temp.ev(b), 'attended/system/shift/-/-');
+    -- Who closed it: booking-cancel-requests-checks.sql (20261231200000).
+    perform pg_temp.same('shift event', pg_temp.ev(b), 'attended/manager/shift/-/-');
 end $$;
 
 -- A reason is for one booking: another booking changed in the same transaction does not inherit it.

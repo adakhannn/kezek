@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ClientContactActions from '../../components/ClientContactActions';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { SignOutRow } from '../../components/SignOutRow';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
@@ -40,6 +41,8 @@ export type StaffBookingsList = {
     onOpenBooking: (bookingId: string) => void;
     /** «Важно»: pinned client notes of the shown bookings (client card step 2); the text is in the details. */
     pinned?: PinnedByBooking;
+    /** «Не смогу принять» sent and waiting for the managers. */
+    asked?: ReadonlySet<string>;
 };
 
 type Props = {
@@ -192,6 +195,7 @@ export function StaffScreenSections({
                                     booking={booking}
                                     tz={tz}
                                     important={!!list.pinned?.[booking.id]}
+                                    asked={!!list.asked?.has(booking.id)}
                                     onOpen={() => list.onOpenBooking(booking.id)}
                                 />
                             ))}
@@ -229,7 +233,7 @@ export function StaffScreenSections({
 }
 
 /** One booking: start time on the left, service and client, the status, and the client's contacts. */
-function BookingItem({ booking, tz, important, onOpen }: { booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; onOpen: () => void }) {
+function BookingItem({ booking, tz, important, asked, onOpen }: { booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; asked?: boolean; onOpen: () => void }) {
     const { t, locale } = useLanguage();
     const service = getServiceName(booking.service, locale) || t('staff.service');
     const start = formatTime(booking.start_at, tz);
@@ -258,6 +262,7 @@ function BookingItem({ booking, tz, important, onOpen }: { booking: UpcomingBook
                 </View>
                 <View style={styles.bookingTrailing}>
                     <BookingStatusPill status={booking.status} />
+                    {asked ? <Badge label={t('cancelRequest.badge')} testID={`staff-booking-asked-${booking.id}`} /> : null}
                     {important ? <PinnedMark testID={`staff-booking-pinned-${booking.id}`} /> : null}
                 </View>
             </Pressable>

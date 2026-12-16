@@ -1,12 +1,15 @@
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
+
 /**
  * Stable public errors of every cancellation (site, app, mobile). The Russian text is translated in API responses by
  * src/lib/serverMessages.ts (the server.booking.* dictionaries).
  */
 export function bookingCancellationError(error: unknown): {
     ok: false;
-    error: 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed';
+    error: 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed'
+        | 'cancel_reason_invalid' | 'cancel_request_not_possible';
     message: string;
-    status: 403 | 404 | 409;
+    status: 400 | 403 | 404 | 409;
 } | null {
     const code = error && typeof error === 'object' && 'message' in error
         ? String(error.message) : '';
@@ -26,6 +29,11 @@ export function bookingCancellationError(error: unknown): {
                 message: 'Запись уже началась. Отменить её теперь может только организация.' };
         case 'BOOKING_CHANGED':
             return { ok: false, error: 'booking_changed', status: 409, message: 'Запись изменилась. Обновите её перед повторной отменой.' };
+        // A master, while the owner lets masters cancel: before the start, and never without a reason.
+        case 'BOOKING_REASON_INVALID':
+            return { ok: false, error: 'cancel_reason_invalid', status: 400, message: serverBookingRu['server.booking.cancelReasonInvalid'] };
+        case 'CANCEL_REQUEST_NOT_POSSIBLE':
+            return { ok: false, error: 'cancel_request_not_possible', status: 409, message: serverBookingRu['server.booking.cancelRequestNotPossible'] };
         default:
             return null;
     }

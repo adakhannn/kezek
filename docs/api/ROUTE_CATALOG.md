@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **344 route-файлов, 414 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **347 route-файлов, 418 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 893 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `c8f989b23ec937057e7caaa002f3b7b871e28f6dc017d318b534776eb9f99a34`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 900 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `aa9ee68d8080b99ba7a49446cd5d2aec7a551b1263f6e0c6c9bd6f9e4fbc49fc`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -129,11 +129,13 @@
 | `/api/auth/yandex/callback` | GET | [route](../../apps/web/src/app/api/auth/yandex/callback/route.ts) | [runYandexAuthCallbackHttp](../../apps/web/src/lib/yandexAuthCallbackHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/yandex/link/start` | POST | [route](../../apps/web/src/app/api/auth/yandex/link/start/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/yandex/start` | GET | [route](../../apps/web/src/app/api/auth/yandex/start/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/bookings/[id]/cancel-request` | POST | [route](../../apps/web/src/app/api/bookings/[id]/cancel-request/route.ts) | [runCancelRequestHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/cancel` | POST | [route](../../apps/web/src/app/api/bookings/[id]/cancel/route.ts) | [runBookingCancelHttp](../../apps/web/src/lib/bookingCancelHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/confirm` | POST | [route](../../apps/web/src/app/api/bookings/[id]/confirm/route.ts) | [runConfirmBookingHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/history` | GET | [route](../../apps/web/src/app/api/bookings/[id]/history/route.ts) | [runBookingHistoryHttp](../../apps/web/src/lib/bookingHistoryHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/mark-attendance` | POST | [route](../../apps/web/src/app/api/bookings/[id]/mark-attendance/route.ts) | [runMarkAttendanceHttp](../../apps/web/src/lib/markAttendanceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/reschedule` | POST | [route](../../apps/web/src/app/api/bookings/[id]/reschedule/route.ts) | [runBookingRescheduleHttp](../../apps/web/src/lib/bookingRescheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/cancel-requests` | GET | [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) | [runCancelRequestListHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/client-identities` | POST | [route](../../apps/web/src/app/api/bookings/client-identities/route.ts) | [runDashboardBookingClientIdentityHttp](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/bookings/internal` | POST | [route](../../apps/web/src/app/api/bookings/internal/route.ts) | [runInternalBookingHttp](../../apps/web/src/lib/internalBookingHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/delete` | POST | [route](../../apps/web/src/app/api/branches/[id]/delete/route.ts) | [runBranchDeleteHttp](../../apps/web/src/lib/branchDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
@@ -174,6 +176,7 @@
 | `/api/dashboard/billing/online-staff` | POST | [route](../../apps/web/src/app/api/dashboard/billing/online-staff/route.ts) | [runBillingOnlineStaffHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/resume-renewal` | POST | [route](../../apps/web/src/app/api/dashboard/billing/resume-renewal/route.ts) | [runBillingRenewalHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing` | GET | [route](../../apps/web/src/app/api/dashboard/billing/route.ts) | [runBillingOverviewHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/booking-cancel-setting` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts) | [runBookingCancelSettingReadHttp, runBookingCancelSettingWriteHttp](../../apps/web/src/lib/bookingCancelSettingHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/bookings/[id]/promotion/revert` | POST | [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts) | [runRevertPromotionUseHttp](../../apps/web/src/lib/promotionRevertService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions/[promotionId]` | PATCH, DELETE | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts) | [runDeleteBranchPromotionHttp, runUpdateBranchPromotionHttp](../../apps/web/src/lib/branchPromotionHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions` | GET, POST | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts) | [runCreateBranchPromotionHttp, runListBranchPromotionsHttp](../../apps/web/src/lib/branchPromotionsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |

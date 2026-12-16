@@ -659,9 +659,9 @@ async function stepThree({ sql, as, page, R }) {
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);
-        // 20261231160000: retention also erases typed cancellation reasons; its history table is the subject of
-        // test-booking-events-db.mjs, so only the columns the job writes are here.
-        await sql('create table public.booking_events (booking_id uuid, reason_text text);');
+        // 20261231160000 and 20261231200000: retention also erases typed reasons of cancellations and of masters' requests;
+        // the two tables are the subject of test-booking-events-db.mjs, so only the columns the job writes are here.
+        await sql('create table public.booking_events (booking_id uuid, reason_text text); create table public.booking_cancel_requests (booking_id uuid, reason_text text);');
         await sql(liveFunctionSql('public.anonymize_old_bookings_pii(integer)'));
 
         const R = { manager: id(), admin: id(), staff: id(), client: id(), superAdmin: id() };

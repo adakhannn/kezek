@@ -314,6 +314,8 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     // Walk-in bookings: no ordinary confirm/cancel, no client reschedule (the full-chain walk-in test covers them).
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231200000: the worker claims one event of a master's request right away.
+    installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {

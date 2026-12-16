@@ -1,6 +1,6 @@
 // apps/web/src/lib/notifications/messageBuilders.ts
 
-import { cancellationParts, type CancellationParts, type MessageAudience } from './cancellationText';
+import { cancellationParts, cancelRequestParts, type CancelRequestNotice, type CancellationParts, type MessageAudience } from './cancellationText';
 import {
     formatNotificationDateTime,
     formatNotificationTime,
@@ -10,7 +10,7 @@ import {
     notificationTitle,
     type NotificationLocale,
 } from './notificationText';
-import type { BookingRow, ServiceRow, StaffRow, BizRow, BranchRow, BookingEventType } from './types';
+import type { BookingRow, ServiceRow, StaffRow, BizRow, BranchRow, BookingMessageType } from './types';
 
 import type { BookingCancellation } from '@/lib/bookingHistoryService';
 import { escapeHtml } from '@/lib/htmlEscape';
@@ -28,13 +28,17 @@ export interface BookingDetails {
     timezone: string;
     /** Who cancelled and why (type cancel only); absent or null when it was not recorded. */
     cancellation?: BookingCancellation | null;
+    /** The master's «Не смогу принять» (types cancel_request, cancel_request_declined only). */
+    cancelRequest?: CancelRequestNotice | null;
 }
 
-const cancelParts = (details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience): CancellationParts =>
-    cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
+const cancelParts = (details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience): CancellationParts =>
+    notifyType === 'cancel_request' || notifyType === 'cancel_request_declined'
+        ? cancelRequestParts(details.cancelRequest, notifyType, locale)
+        : cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
 
 /** The values every message shows, in the recipient's language (FE-10). */
-function commonParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience) {
+function commonParts(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, origin, timezone } = details;
     const cancel = cancelParts(details, notifyType, locale, audience);
     return {
@@ -51,7 +55,7 @@ function commonParts(details: BookingDetails, notifyType: BookingEventType, loca
 }
 
 /** The values of the e-mail versions. */
-function emailParts(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale, audience: MessageAudience) {
+function emailParts(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, branch, clientName, clientPhone, clientEmail, timezone } = details;
     const svcDuration = service?.duration_min ?? 0;
     const svcPriceFrom = service?.price_from;
@@ -88,7 +92,7 @@ function emailParts(details: BookingDetails, notifyType: BookingEventType, local
 /**
  * Строит HTML версию письма
  */
-export function buildEmailHtml(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
+export function buildEmailHtml(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { booking, timezone } = details;
     // Names, contacts, addresses and titles come from clients, guests and businesses: every value
     // is escaped, or a guest name could put links or images into the e-mail (API-07).
@@ -146,7 +150,7 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingEvent
 /**
  * Строит текстовую версию письма
  */
-export function buildEmailText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
+export function buildEmailText(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { booking, timezone } = details;
     const {
         title, when, whenEnd, created, svcName, svcDuration, durationText, priceText, master, masterPhone,
@@ -180,7 +184,7 @@ const templateParameter = (value: string) => value.replace(/\s+/g, ' ').trim().s
  * {{5}} booking link. The same order for confirmed, cancelled and reminder templates
  * (docs/OWNER_ACTIONS.md §6).
  */
-export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string[] {
+export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru'): string[] {
     const { when, svcName, master, bizName, link } = commonParts(details, notifyType, locale, 'client');
     return [bizName, svcName, master, when, link].map(templateParameter);
 }
@@ -189,7 +193,7 @@ export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyT
  * Free-form WhatsApp text. Booking notifications no longer use it (Meta delivers free text only
  * inside the 24-hour customer service window, R25-07); they are sent as templates.
  */
-export function buildWhatsAppText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru'): string {
+export function buildWhatsAppText(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru'): string {
     const { title, when, svcName, master, bizName, link, statusText, label } = commonParts(details, notifyType, locale, 'client');
 
     return `${title}: ${bizName}\n\n` +
@@ -202,7 +206,7 @@ export function buildWhatsAppText(details: BookingDetails, notifyType: BookingEv
 /**
  * Строит текст для Telegram
  */
-export function buildTelegramText(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
+export function buildTelegramText(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): string {
     const { timezone } = details;
     // Sent with parse_mode HTML: unescaped <, > or & in a business or service name would make
     // Telegram reject the message, and tags would format or link it (API-07).
@@ -225,7 +229,7 @@ export function buildTelegramText(details: BookingDetails, notifyType: BookingEv
  * the service and the time in the business timezone; the master's name when known. A cancellation then
  * says who (the team) and why, last: a long typed reason is what gets cut.
  */
-export function buildPushMessage(details: BookingDetails, notifyType: BookingEventType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): { title: string; body: string } {
+export function buildPushMessage(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru', audience: MessageAudience = 'team'): { title: string; body: string } {
     const { title, when, svcName, bizName, cancel } = commonParts(details, notifyType, locale, audience);
     const master = details.staff?.full_name?.trim();
     const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();

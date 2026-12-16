@@ -60,6 +60,8 @@ try {
  const snapshot=await sql(`select row_to_json(i) from staff_shift_items i where id='${ids.item}'`);
  const calculation={totalAmount:500,totalConsumables:100,normalizedPercentMaster:60,normalizedPercentSalon:40,
   finalMasterShare:300,finalSalonShare:300,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:`${day}T12:00:00+06:00`};
+ // 20261231200000: the booking history names who closed the shift.
+ await installLiveFunction(sql, 'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  const close=`select close_staff_shift_command('${ids.shift}','${ids.owner}',${await revision()},${lit({percent_master:60,percent_salon:40,hourly_rate:null})},${lit(calculation)})`;
  await race(close,cancel,/BOOKING_FINANCIAL_REVERSAL_REQUIRED/);
  assert.equal(await sql(`select status from staff_shifts where id='${ids.shift}'`),'closed');

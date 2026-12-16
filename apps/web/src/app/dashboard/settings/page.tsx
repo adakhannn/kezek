@@ -1,5 +1,6 @@
 import { toBusinessAudience } from '@shared-client/audience';
 
+import { BookingCancelSettingsForm } from './BookingCancelSettingsForm';
 import { BusinessAudienceSettingsForm } from './BusinessAudienceSettingsForm';
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
 import { BusinessCoverSettingsForm } from './BusinessCoverSettingsForm';
@@ -82,6 +83,7 @@ export default async function BusinessSettingsPage() {
             <ReviewRequestSettingsForm bizId={bizId} initial={data?.review_requests_enabled !== false} />
             {/* Only with RETURN_REMINDERS_ENABLED on; reads its own route and still hides on a 503. */}
             {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm bizId={bizId} /> : null}
+            <BookingCancelSettingsForm bizId={bizId} />
             <WalkInQueueSettingsForm bizId={bizId} initial={walkInQueue} />
             <ClientAssistantSettingsForm bizId={bizId} />
             <WeeklyDigestSettingsForm bizId={bizId} />

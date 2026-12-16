@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { useOpenCancelRequests } from '../components/bookingCancelRequests';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import Screen from '../components/ui/Screen';
@@ -43,6 +44,7 @@ export default function StaffScreen() {
     const suppliesOn = useBusinessSections(staffInfo?.id ? { staffId: staffInfo.id } : null).visible('supplies');
     // «Важно» on the master's own bookings: one pinned-notes call for the bookings loaded.
     const pinned = usePinnedNotes(staffInfo?.biz_id, bookings.bookings.map((booking) => booking.id));
+    const asked = new Set(useOpenCancelRequests(staffInfo?.biz_id).map((request) => request.booking_id));
     const [choosingBusiness, setChoosingBusiness] = useState(false);
     const [selectingId, setSelectingId] = useState<string | null>(null);
     const [selectionError, setSelectionError] = useState<string | null>(null);
@@ -130,6 +132,7 @@ export default function StaffScreen() {
                 // B1: the master reads their own booking (viewer_role 'staff').
                 onOpenBooking: (id) => navigation.navigate('BookingDetails', { id }),
                 pinned,
+                asked,
             }}
             refreshing={refreshing}
             onRefresh={onRefresh}

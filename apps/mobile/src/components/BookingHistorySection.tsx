@@ -13,7 +13,7 @@ import Section from './ui/Section';
 
 export const bookingHistoryKey = (bookingId: string) => ['booking-history', bookingId] as const;
 
-async function fetchBookingHistory(bookingId: string): Promise<BookingHistoryDto> {
+export async function fetchBookingHistory(bookingId: string): Promise<BookingHistoryDto> {
     const response = await apiRequest<{ ok?: boolean; data?: BookingHistoryDto }>(`/api/bookings/${encodeURIComponent(bookingId)}/history`);
     if (!response?.ok || !response.data || !Array.isArray(response.data.events)) throw new Error('Unexpected booking history response');
     return response.data;
@@ -39,7 +39,7 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
         const via = bookingEventVia(event);
         const reason = bookingEventReason(event);
         const reasonText = reason?.kind === 'text' ? reason.text
-            : reason?.kind === 'code' ? t(`cancelReason.${reason.code}`)
+            : reason?.kind === 'code' ? t(event.kind === 'cancel_requested' && reason.code === 'master_unavailable' ? 'cancelRequest.askReason' : `cancelReason.${reason.code}`)
             : reason ? t('bookingHistory.reasonNotStated') : null;
         return [event.actor_name ? `${event.actor_name}, ${role}` : role, via ? t(`bookingHistory.via.${via}`) : null, reasonText]
             .filter(Boolean).join(' · ');

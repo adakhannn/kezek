@@ -486,6 +486,8 @@ ${await migration('20261227090000_visit_package_terms.sql')}`);
 ${await migration('20261227090100_visit_package_cancel_and_reports.sql')}`);
  await sql(`set check_function_bodies=off;
 ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
+ // 20261231200000 redefined it last (the booking history names who closed the shift).
+ await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).

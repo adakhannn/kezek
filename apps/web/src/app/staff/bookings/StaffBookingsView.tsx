@@ -12,6 +12,7 @@ import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
 import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
+import { useOpenCancelRequests } from '@/components/dashboard/useOpenCancelRequests';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { transliterate } from '@/lib/transliterate';
@@ -119,6 +120,8 @@ export default function StaffBookingsView({
     const bookings = tab === 'upcoming' ? upcoming : past;
     // «Важно» on the master's own bookings (client card step 2): an icon here, the text in the client card
     const pins = usePinnedNotes(bizId, tab === 'create' ? [] : bookings.map((booking) => booking.id));
+    // «Не смогу принять»: sent from the booking, waiting for the managers.
+    const asked = new Set(useOpenCancelRequests(bizId).map((request) => request.booking_id));
 
     return (
         <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
@@ -214,7 +217,14 @@ export default function StaffBookingsView({
                                                 <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 break-words flex-1 min-w-0 sm:truncate">
                                                     {serviceName}
                                                 </h3>
-                                                <div className="flex-shrink-0">{getStatusBadge(booking.status)}</div>
+                                                <div className="flex flex-shrink-0 flex-wrap gap-1">
+                                                    {getStatusBadge(booking.status)}
+                                                    {asked.has(booking.id) ? (
+                                                        <span className="inline-flex items-center rounded-full bg-[var(--surface-emphasis)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-primary)]" data-testid="staff-booking-asked">
+                                                            {t('booking.cancelRequest.badge', 'Ждёт решения')}
+                                                        </span>
+                                                    ) : null}
+                                                </div>
                                             </div>
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">

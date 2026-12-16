@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
 
 import BookingHistorySection from '../../components/BookingHistorySection';
+import BookingTeamActions from '../../components/BookingTeamActions';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -352,6 +353,7 @@ export function BookingDetailsSections({
                     />
                 </ListGroup>
             ) : null}
+            {isStaffView && !isOffline ? <BookingTeamActions bookingId={booking.id} /> : null}
             {isStaffView && !isOffline ? <BookingHistorySection bookingId={booking.id} timezone={tz} /> : null}
             {isStaffView && onManage ? (
                 <ListGroup inset>

@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingClientCardBlock';
 import { BookingHistoryBlock } from './BookingHistoryBlock';
 import { BookingSuccess } from './BookingSuccess';
+import { BookingTeamActions } from './BookingTeamActions';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
@@ -219,7 +220,8 @@ export default function BookingLayoutClient({
 
     let notice: string | null = null;
     if (viewer === 'staff') {
-        notice = t('booking.visit.staffView');
+        // Not next to buttons that do change it.
+        if (!Object.values(history?.actions ?? {}).some(Boolean)) notice = t('booking.visit.staffView');
     } else if (actions.started && (status === 'hold' || status === 'confirmed')) {
         notice = t('booking.details.startedNotice');
     } else if (isClient && actions.rescheduleNeedsBusiness) {
@@ -449,6 +451,8 @@ export default function BookingLayoutClient({
                 {viewer === 'staff' && clientCard ? (
                     <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />
                 ) : null}
+
+                {viewer === 'staff' && history ? <BookingTeamActions bookingId={bookingId} history={history} /> : null}
 
                 {viewer === 'staff' && history ? <BookingHistoryBlock history={history} timeZone={tz} /> : null}
 

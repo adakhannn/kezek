@@ -5,6 +5,7 @@ import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooki
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { checkBookingBelongsToBusiness } from '@/lib/authCheck';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
+import { readBookingHistory } from '@/lib/bookingHistoryService';
 import { dispatchBookingNotification } from '@/lib/bookingNotificationDispatch';
 import { runServerCancelBooking } from '@/lib/serverCancelBookingService';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -71,12 +72,16 @@ export async function runBookingCancelRoute({
     }
 
     const isClientOwner = booking.client_id === user.id;
+    let needsReason = reasonRequired;
     if (!isClientOwner) {
         const hasManagerAccess = isBusinessManager
             ? Boolean(booking.biz_id) && await isBusinessManager(user.id, String(booking.biz_id))
             : await canManagerCancelBooking(bookingId);
         if (!hasManagerAccess) {
-            return forbidden();
+            // The booking's own master while the owner lets masters cancel, or the branch's admin: the database says who.
+            if (!booking.biz_id) return forbidden();
+            if (booking.status !== 'cancelled' && !(await readBookingHistory(getServiceClient(), bookingId, user.id))?.actions?.can_cancel) return forbidden();
+            needsReason = true;
         }
     }
 
@@ -87,7 +92,7 @@ export async function runBookingCancelRoute({
         };
     }
 
-    if (!isClientOwner) return cancelByBusiness({ bookingId, bizId: booking.biz_id, actorId: user.id, reason, reasonRequired });
+    if (!isClientOwner) return cancelByBusiness({ bookingId, bizId: booking.biz_id, actorId: user.id, reason, reasonRequired: needsReason });
 
     try {
         await runServerCancelBooking(

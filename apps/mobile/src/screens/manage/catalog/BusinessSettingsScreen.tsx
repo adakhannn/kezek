@@ -28,6 +28,7 @@ import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } fr
 import { BusinessProfileForm } from './BusinessProfileForm';
 import { BusinessCoverForm } from './BusinessCoverForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
+import { BookingCancelSettingsSection } from './BookingCancelSettingsSection';
 import { QueryState } from './catalogUi';
 import { ReturnReminderSettingsSection } from './ReturnReminderSettingsSection';
 import { timeZoneLabel, timeZoneOptions } from './settings';
@@ -107,6 +108,8 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                         tz={tz ?? query.data!.tz}
                         onOpenBilling={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
                     />
+                    {/* «Кто может отменять записи клиентов»: its own read; hidden while it loads and on an older server. */}
+                    <BookingCancelSettingsSection bizId={bizId} />
                     {/* «Итоги недели на почту»: its own read; hidden while it loads and on an older server. */}
                     <WeeklyDigestSettingsSection bizId={bizId} />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (

@@ -189,10 +189,30 @@ describe('bookingCancelRouteService', () => {
 
         test('someone who does not manage that business is refused and nothing is cancelled', async () => {
             bookingOf('biz-2');
+            businessCancel.mockResolvedValue({ data: null, error: { message: 'BOOKING_FORBIDDEN' } });
             const result = await runBookingCancelRoute({ supabase: mockSupabase as never, bookingId: 'booking-1', isBusinessManager: jest.fn().mockResolvedValue(false) });
             expect(result).toMatchObject({ ok: false, status: 403, error: 'forbidden' });
-            expect(businessCancel).not.toHaveBeenCalled();
+            expect(businessCancel.mock.calls.map(([name]) => name)).toEqual(['booking_history']);
             expect(runServerCancelBooking).not.toHaveBeenCalled();
+        });
+
+        test('a master whom the owner lets cancel: the database says so, and the reason is required even from the app', async () => {
+            bookingOf('biz-2');
+            const request = { supabase: mockSupabase as never, bookingId: 'booking-1', isBusinessManager: jest.fn().mockResolvedValue(false) };
+            const history = (can_cancel: boolean) => ({ data: { created_at: '2026-12-16T05:00:00Z', events: [], actions: { can_cancel } }, error: null });
+            businessCancel.mockResolvedValueOnce(history(true));
+            expect(await runBookingCancelRoute(request)).toMatchObject({ ok: false, status: 400, error: 'cancel_reason_required' });
+            businessCancel.mockClear();
+            businessCancel.mockResolvedValueOnce(history(true));
+            expect(await runBookingCancelRoute({ ...request, reason: REASON })).toEqual({ ok: true });
+            expect(businessCancel.mock.calls).toEqual([
+                ['booking_history', { p_booking_id: 'booking-1', p_actor_id: 'manager-1' }],
+                ['cancel_booking_by_business', { p_booking_id: 'booking-1', p_biz_id: 'biz-2', p_actor_id: 'manager-1', p_reason_code: 'master_unavailable' }],
+            ]);
+            businessCancel.mockClear();
+            businessCancel.mockResolvedValueOnce(history(false));
+            expect(await runBookingCancelRoute({ ...request, reason: REASON })).toMatchObject({ ok: false, status: 403 });
+            expect(businessCancel).toHaveBeenCalledTimes(1);
         });
 
         test('a booking without a business is refused without asking', async () => {

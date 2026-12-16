@@ -406,6 +406,54 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_cancel_open(public.bookings)
+CREATE OR REPLACE FUNCTION private.booking_cancel_open(p_booking public.bookings)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_booking.status::text in ('hold', 'confirmed') and p_booking.start_at > now() and p_booking.source is distinct from 'walk_in';
+$function$
+;
+
+-- signature: private.booking_cancel_requests_follow()
+CREATE OR REPLACE FUNCTION private.booking_cancel_requests_follow()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if new.status::text not in ('hold', 'confirmed') or new.start_at is distinct from old.start_at or new.staff_id is distinct from old.staff_id then
+        update public.booking_cancel_requests set status = 'closed', decided_at = now() where booking_id = new.id and status = 'open';
+    else
+        update public.booking_notification_outbox o set booking_revision = new.notification_revision
+         where o.booking_id = new.id and o.booking_revision = old.notification_revision
+           and o.event_type in ('cancel_request', 'cancel_request_declined') and o.status in ('pending', 'processing');
+    end if;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.booking_cancel_requests_forget()
+CREATE OR REPLACE FUNCTION private.booking_cancel_requests_forget()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.booking_events set reason_text = null
+     where booking_id = new.booking_id and kind = 'cancel_requested' and reason_text is not null
+       and (actor_id is null or actor_id = old.requested_by);
+    new.reason_text := null;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.booking_catalog_amount(uuid)
 CREATE OR REPLACE FUNCTION private.booking_catalog_amount(p_booking_id uuid)
  RETURNS numeric
@@ -481,6 +529,7 @@ CREATE OR REPLACE FUNCTION private.booking_events_forget()
 AS $function$
 begin
     update public.booking_events set reason_text = null where booking_id = new.id and reason_text is not null;
+    update public.booking_cancel_requests set reason_text = null where booking_id = new.id and reason_text is not null;
     return new;
 end;
 $function$
@@ -582,6 +631,30 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_master_may_cancel(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_master_may_cancel(p_actor uuid, p_biz uuid, p_staff uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.booking_own_master(p_actor, p_biz, p_staff)
+       and exists (select 1 from public.businesses b where b.id = p_biz and b.booking_cancel_by = 'masters');
+$function$
+;
+
+-- signature: private.booking_own_master(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_own_master(p_actor uuid, p_biz uuid, p_staff uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_actor is not null and exists (select 1 from public.staff s
+        where s.id = p_staff and s.biz_id = p_biz and s.user_id = p_actor and s.is_active);
+$function$
+;
+
 -- signature: private.booking_reason_setting(uuid,text,text)
 CREATE OR REPLACE FUNCTION private.booking_reason_setting(p_booking uuid, p_code text, p_text text)
  RETURNS text
@@ -599,6 +672,50 @@ begin
     end if;
     return jsonb_build_object('booking_id', p_booking, 'code', p_code, 'text', case when p_code = 'other' then v_text end)::text;
 end;
+$function$
+;
+
+-- signature: private.booking_request_event(public.bookings,text,uuid,text,text)
+CREATE OR REPLACE FUNCTION private.booking_request_event(p_booking public.bookings, p_kind text, p_actor uuid, p_code text, p_text text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.booking_events (biz_id, booking_id, kind, actor_id, actor_role, via, reason_code, reason_text, old_status, new_status, notification_revision)
+    values (p_booking.biz_id, p_booking.id, p_kind, p_actor, private.booking_actor_role(p_actor, p_booking.biz_id, p_booking.branch_id, null), 'cabinet',
+            p_code, p_text, p_booking.status::text, p_booking.status::text, p_booking.notification_revision);
+$function$
+;
+
+-- signature: private.booking_request_notify(public.bookings,text)
+CREATE OR REPLACE FUNCTION private.booking_request_notify(p_booking public.bookings, p_type text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+begin
+    delete from public.booking_notification_outbox o
+     where o.booking_id = p_booking.id and o.event_type = p_type and o.booking_revision = p_booking.notification_revision;
+    insert into public.booking_notification_outbox (booking_id, booking_revision, event_type)
+    values (p_booking.id, p_booking.notification_revision, p_type) returning id into v_id;
+    return v_id;
+end;
+$function$
+;
+
+-- signature: private.booking_team_access(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_team_access(p_actor uuid, p_biz uuid, p_branch uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_actor is not null and (public.finance_can_manage_business(p_actor, p_biz)
+        or exists (select 1 from public.branch_admins a where a.branch_id = p_branch and a.user_id = p_actor));
 $function$
 ;
 
@@ -5758,6 +5875,11 @@ begin
       from public.bookings b
      where b.id = e.booking_id and e.reason_text is not null
        and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
+    -- What a master typed in «Не смогу принять» (20261231200000).
+    update public.booking_cancel_requests r set reason_text = null
+      from public.bookings b
+     where b.id = r.booking_id and r.reason_text is not null
+       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
     -- Client card notes (20261228100000): a guest card whose phone is on no guest booking of its business any more.
     perform private.client_card_forget_lapsed_guests();
     return v_updated_count;
@@ -6834,6 +6956,52 @@ end;
 $function$
 ;
 
+-- signature: public.booking_cancel_request_notice(uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancel_request_notice(p_event_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('staff_name', private.booking_actor_name(r.requested_by, r.biz_id), 'reason_code', r.reason_code, 'reason_text', r.reason_text,
+        'recipients', case when o.event_type = 'cancel_request_declined' then case when r.requested_by is null then '[]'::jsonb else jsonb_build_array(r.requested_by) end
+            else coalesce((select jsonb_agg(distinct p.id) from (
+                select z.owner_id as id from public.businesses z where z.id = r.biz_id
+                union all select u.user_id from public.user_roles u join public.roles k on k.id = u.role_id
+                    where u.biz_id = r.biz_id and k.key in ('owner', 'admin', 'manager')
+                union all select a.user_id from public.branch_admins a where a.branch_id = b.branch_id) p
+                where p.id is not null and p.id is distinct from r.requested_by), '[]'::jsonb) end)
+      from public.booking_notification_outbox o
+      join public.bookings b on b.id = o.booking_id
+      join lateral (select q.* from public.booking_cancel_requests q where q.booking_id = o.booking_id order by q.created_at desc limit 1) r on true
+     where o.id = p_event_id and private.booking_cancel_open(b)
+       and r.status = case o.event_type when 'cancel_request' then 'open' when 'cancel_request_declined' then 'declined' end;
+$function$
+;
+
+-- signature: public.booking_cancel_requests_open(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancel_requests_open(p_biz_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(jsonb_agg(to_jsonb(x) order by x.start_at, x.id), '[]'::jsonb) from (
+        select r.id, r.booking_id, r.created_at as at, b.start_at, b.end_at, b.client_name, s.full_name as staff_name, br.name as branch_name,
+               v.name_ru as service_name_ru, v.name_ky as service_name_ky, v.name_en as service_name_en, r.reason_code, r.reason_text,
+               private.booking_team_access(p_actor_id, b.biz_id, b.branch_id) as can_decide,
+               r.requested_by is not distinct from p_actor_id as mine
+          from public.booking_cancel_requests r
+          join public.bookings b on b.id = r.booking_id
+          left join public.staff s on s.id = b.staff_id
+          left join public.branches br on br.id = b.branch_id
+          left join public.services v on v.id = b.service_id
+         where r.biz_id = p_biz_id and r.status = 'open' and p_actor_id is not null and private.booking_cancel_open(b)
+           and (r.requested_by = p_actor_id or private.booking_team_access(p_actor_id, b.biz_id, b.branch_id))
+         order by b.start_at, r.id limit 200) x;
+$function$
+;
+
 -- signature: public.booking_cancellation(uuid)
 CREATE OR REPLACE FUNCTION public.booking_cancellation(p_booking_id uuid)
  RETURNS jsonb
@@ -6861,16 +7029,33 @@ CREATE OR REPLACE FUNCTION public.booking_history(p_booking_id uuid, p_actor_id 
 AS $function$
 declare
     v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+    v_team boolean;
+    v_master boolean;
+    v_open boolean;
+    v_may_cancel boolean;
+    v_mine boolean;
 begin
     select * into v_booking from public.bookings where id = p_booking_id;
     if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
-    if p_actor_id is null or not (public.finance_can_manage_business(p_actor_id, v_booking.biz_id)
-        or exists (select 1 from public.branch_admins a where a.branch_id = v_booking.branch_id and a.user_id = p_actor_id)
-        or exists (select 1 from public.staff s where s.id = v_booking.staff_id and s.biz_id = v_booking.biz_id
-                     and s.user_id = p_actor_id and s.is_active)) then
+    v_team := private.booking_team_access(p_actor_id, v_booking.biz_id, v_booking.branch_id);
+    v_master := private.booking_own_master(p_actor_id, v_booking.biz_id, v_booking.staff_id);
+    if not v_team and not v_master then
         raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
     end if;
+    v_open := private.booking_cancel_open(v_booking);
+    if v_open then
+        select r.* into v_request from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status = 'open';
+    end if;
+    v_mine := v_request.id is not null and v_request.requested_by is not distinct from p_actor_id;
+    v_may_cancel := v_open and (v_team or private.booking_master_may_cancel(p_actor_id, v_booking.biz_id, v_booking.staff_id));
     return jsonb_build_object('created_at', v_booking.created_at, 'created_via', v_booking.created_via,
+        'request', case when v_request.id is not null then jsonb_build_object('id', v_request.id, 'at', v_request.created_at,
+            'staff_name', private.booking_actor_name(v_request.requested_by, v_booking.biz_id), 'mine', v_mine,
+            'reason_code', v_request.reason_code, 'reason_text', v_request.reason_text) end,
+        'actions', jsonb_build_object('can_cancel', v_may_cancel, 'can_decide', v_team and v_request.id is not null, 'can_withdraw', v_mine,
+            'can_request', v_open and v_master and not v_may_cancel and v_request.id is null
+                and (select count(*) from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status in ('declined', 'withdrawn')) < 3),
         'events', coalesce((
             select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'at', e.created_at,
                        'actor_role', e.actor_role, 'actor_name', case when e.actor_role <> 'client' then private.booking_actor_name(e.actor_id, e.biz_id) end,
@@ -9381,21 +9566,27 @@ AS $function$
 declare
     v_booking public.bookings;
     v_reason text;
+    v_team boolean;
 begin
     if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
         raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
     end if;
     select * into v_booking from public.bookings where id = p_booking_id and biz_id = p_biz_id;
     if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
-    if p_actor_id is null or not (public.finance_can_manage_business(p_actor_id, p_biz_id)
-        or exists (select 1 from public.branch_admins a where a.branch_id = v_booking.branch_id and a.user_id = p_actor_id)) then
+    v_team := private.booking_team_access(p_actor_id, p_biz_id, v_booking.branch_id);
+    -- 20261231200000: the booking's own master, when the owner lets masters cancel.
+    if not v_team and not private.booking_master_may_cancel(p_actor_id, p_biz_id, v_booking.staff_id) then
         raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
     end if;
+    if not v_team and p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
     v_reason := private.booking_reason_setting(p_booking_id, p_reason_code, p_reason_text);
 
     -- Locks staff, then the booking: the answer about a repeat is read under them.
     v_booking := public._assert_booking_transition_access(p_booking_id);
     if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    if not v_team and not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_NOT_POSSIBLE';
+    end if;
     perform set_config('kezek.booking_actor', p_actor_id::text, true);
     perform set_config('kezek.booking_reason', v_reason, true);
     perform public.cancel_booking(p_booking_id);
@@ -9836,7 +10027,8 @@ begin
            lease_until = now() + make_interval(secs => p_lease_seconds)
      where o.id = (select c.id from public.booking_notification_outbox c
                     where c.id = p_event_id
-                      and c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed')
+                      and c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed',
+                                           'cancel_request', 'cancel_request_declined')
                       and c.created_at >= now() - interval '30 days' and c.attempts < 8 and c.available_at <= now()
                       and (c.status = 'pending' or (c.status = 'processing' and c.lease_until <= now()))
                     for update skip locked)
@@ -10721,6 +10913,8 @@ begin
             or b.staff_id<>v_shift.staff_id or (b.start_at at time zone public.finance_business_timezone(v_shift.biz_id))::date<>v_shift.shift_date)) then
         raise exception using errcode='42501',message='SHIFT_BOOKING_SCOPE';
     end if;
+    -- The booking history names who closed the shift (20261231200000); the forgotten-shift cron has no actor: «system».
+    perform set_config('kezek.booking_actor',coalesce(p_actor_id::text,''),true);
     for v_booking in select b.* from public.bookings b where (b.biz_id=v_shift.biz_id and b.staff_id=v_shift.staff_id
         and (b.start_at at time zone public.finance_business_timezone(v_shift.biz_id))::date=v_shift.shift_date)
         or exists(select 1 from public.staff_shift_items i where i.shift_id=p_shift_id and i.booking_id=b.id)
@@ -10746,6 +10940,7 @@ begin
             perform public.update_booking_status_no_check(v_booking.id,'no_show');
         end if;
     end loop;
+    perform set_config('kezek.booking_actor','',true);
     -- The settlement must give the price the rows show: a benefit the save did not see, or a previewed
     -- benefit that no longer applies (benefit_price, 20261215090000), stops the close.
     if exists(select 1 from public.staff_shift_items i join public.bookings b on b.id=i.booking_id where i.shift_id=p_shift_id
@@ -12168,6 +12363,52 @@ begin
                                        'default_mode', cfg.default_mode, 'default_quota', cfg.default_quota),
         'window', v_window, 'week_start', p_week_start, 'frozen', p_week_start < (v_window ->> 'next_week_start')::date,
         'groups', v_groups, 'conflicts', v_conflicts, 'staff', v_staff);
+end;
+$function$
+;
+
+-- signature: public.decide_booking_cancel_request(uuid,uuid,uuid,text,text,text)
+CREATE OR REPLACE FUNCTION public.decide_booking_cancel_request(p_booking_id uuid, p_request_id uuid, p_actor_id uuid, p_decision text, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_decision is null or p_decision not in ('accept', 'decline') then
+        raise exception using errcode = '22023', message = 'CANCEL_REQUEST_DECISION_INVALID';
+    end if;
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if not private.booking_team_access(p_actor_id, v_booking.biz_id, v_booking.branch_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_decision = 'accept' and p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
+    select r.* into v_request from public.booking_cancel_requests r where r.id = p_request_id and r.booking_id = p_booking_id;
+    if not found then raise exception using errcode = 'P0002', message = 'CANCEL_REQUEST_NOT_FOUND'; end if;
+    if v_request.status = (case p_decision when 'accept' then 'accepted' else 'declined' end) then
+        return jsonb_build_object('ok', true, 'already', true, 'event_id', null);
+    end if;
+    if v_request.status <> 'open' or not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_CLOSED';
+    end if;
+    update public.booking_cancel_requests set status = case p_decision when 'accept' then 'accepted' else 'declined' end,
+        decided_by = p_actor_id, decided_at = now() where id = v_request.id;
+    if p_decision = 'accept' then
+        -- Its refusals (a paid visit, a package) take the decision back with them: the request stays open.
+        perform public.cancel_booking_by_business(p_booking_id, v_booking.biz_id, p_actor_id, p_reason_code, p_reason_text);
+        return jsonb_build_object('ok', true, 'already', false, 'event_id', null);
+    end if;
+    update public.booking_notification_outbox set status = 'obsolete', lease_token = null, lease_until = null, completed_at = now(), last_error_code = 'request_closed'
+     where booking_id = p_booking_id and event_type = 'cancel_request' and status in ('pending', 'processing');
+    perform private.booking_request_event(v_booking, 'cancel_declined', p_actor_id, null, null);
+    return jsonb_build_object('ok', true, 'already', false, 'event_id', private.booking_request_notify(v_booking, 'cancel_request_declined'));
 end;
 $function$
 ;
@@ -18116,6 +18357,46 @@ end;
 $function$
 ;
 
+-- signature: public.request_booking_cancel(uuid,uuid,text,text)
+CREATE OR REPLACE FUNCTION public.request_booking_cancel(p_booking_id uuid, p_actor_id uuid, p_reason_code text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_reason jsonb;
+    v_id uuid;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    -- Locks the master's card, then the booking.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if not private.booking_own_master(p_actor_id, v_booking.biz_id, v_booking.staff_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_reason_code is null then raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID'; end if;
+    v_reason := private.booking_reason_setting(p_booking_id, p_reason_code, p_reason_text)::jsonb;
+    if not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_NOT_POSSIBLE';
+    end if;
+    select r.id into v_id from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status = 'open';
+    if found then return jsonb_build_object('ok', true, 'already', true, 'request_id', v_id, 'event_id', null); end if;
+    -- Three answers are enough: the next one is a conversation.
+    if (select count(*) from public.booking_cancel_requests r where r.booking_id = p_booking_id and r.status in ('declined', 'withdrawn')) >= 3 then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_LIMIT';
+    end if;
+    insert into public.booking_cancel_requests (biz_id, booking_id, requested_by, reason_code, reason_text)
+    values (v_booking.biz_id, p_booking_id, p_actor_id, v_reason ->> 'code', v_reason ->> 'text') returning id into v_id;
+    perform private.booking_request_event(v_booking, 'cancel_requested', p_actor_id, v_reason ->> 'code', v_reason ->> 'text');
+    return jsonb_build_object('ok', true, 'already', false, 'request_id', v_id, 'event_id', private.booking_request_notify(v_booking, 'cancel_request'));
+end;
+$function$
+;
+
 -- signature: public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)
 CREATE OR REPLACE FUNCTION public.reschedule_booking_request(p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_actor_id uuid)
  RETURNS jsonb
@@ -19592,6 +19873,27 @@ begin
     update public.business_subscriptions s set promo_code = p_code, updated_at = now() where s.biz_id = p_biz;
     perform private.billing_event(p_biz, p_actor, 'subscription.promo_set', jsonb_build_object('from', v_sub.promo_code, 'to', p_code));
     return public.business_entitlements(p_biz);
+end;
+$function$
+;
+
+-- signature: public.set_booking_cancel_by(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.set_booking_cancel_by(p_biz_id uuid, p_actor_id uuid, p_value text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+begin
+    if p_actor_id is null or private.booking_actor_role(p_actor_id, p_biz_id, null, null) <> 'owner' then
+        raise exception using errcode = '42501', message = 'BOOKING_SETTING_OWNER_ONLY';
+    end if;
+    if p_value is null or p_value not in ('managers', 'masters') then
+        raise exception using errcode = '22023', message = 'BOOKING_SETTING_INVALID';
+    end if;
+    update public.businesses set booking_cancel_by = p_value where id = p_biz_id and booking_cancel_by <> p_value;
+    return p_value;
 end;
 $function$
 ;
@@ -23583,6 +23885,38 @@ begin
       'oldest_due_age_seconds',coalesce(greatest(0,extract(epoch from observed_at-min(case when status='processing' then greatest(available_at,lease_until) else available_at end) filter(where due))),0)
     ) into result from flags;
   return result;
+end;
+$function$
+;
+
+-- signature: public.withdraw_booking_cancel_request(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.withdraw_booking_cancel_request(p_booking_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_request public.booking_cancel_requests;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    select r.* into v_request from public.booking_cancel_requests r
+     where r.booking_id = p_booking_id and r.requested_by = p_actor_id order by r.created_at desc limit 1;
+    if not found then raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN'; end if;
+    if v_request.status = 'withdrawn' then return jsonb_build_object('ok', true, 'already', true); end if;
+    if v_request.status <> 'open' or not private.booking_cancel_open(v_booking) then
+        raise exception using errcode = 'PT409', message = 'CANCEL_REQUEST_CLOSED';
+    end if;
+    update public.booking_cancel_requests set status = 'withdrawn', decided_by = p_actor_id, decided_at = now() where id = v_request.id;
+    update public.booking_notification_outbox set status = 'obsolete', lease_token = null, lease_until = null, completed_at = now(), last_error_code = 'request_closed'
+     where booking_id = p_booking_id and event_type = 'cancel_request' and status in ('pending', 'processing');
+    perform private.booking_request_event(v_booking, 'cancel_withdrawn', p_actor_id, null, null);
+    return jsonb_build_object('ok', true, 'already', false);
 end;
 $function$
 ;

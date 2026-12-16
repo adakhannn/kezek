@@ -302,7 +302,8 @@ export type BookingCancellationDto = {
 /** One change of a booking's status, start or master; the team only (GET /api/bookings/{id}/history). */
 export type BookingHistoryEventDto = {
     id: string;
-    kind: 'confirmed' | 'restored' | 'attended' | 'no_show' | 'cancelled' | 'moved' | 'staff_changed';
+    kind: 'confirmed' | 'restored' | 'attended' | 'no_show' | 'cancelled' | 'moved' | 'staff_changed'
+        | 'cancel_requested' | 'cancel_declined' | 'cancel_withdrawn';
     at: string;
     actor_role: 'client' | 'owner' | 'admin' | 'manager' | 'branch_admin' | 'master' | 'platform' | 'system';
     /** The team member's name; null for a client, the system and a deleted account. */
@@ -316,7 +317,55 @@ export type BookingHistoryEventDto = {
     new_staff_name: string | null;
 };
 
-export type BookingHistoryDto = { created_at: string; events: BookingHistoryEventDto[] };
+/** The open «Не смогу принять» of a booking (docs/BOOKING_CANCELLATION.md); the team only. */
+export type BookingHistoryRequestDto = {
+    id: string;
+    at: string;
+    /** The master who asked; null once their account was deleted. */
+    staff_name: string | null;
+    /** The reader asked it. */
+    mine: boolean;
+    reason_code: BookingCancelReasonCode;
+    reason_text: string | null;
+};
+
+/** What the reader may do with the booking now; the server checks again. */
+export type BookingHistoryActionsDto = { can_cancel: boolean; can_request: boolean; can_withdraw: boolean; can_decide: boolean };
+
+export type BookingHistoryDto = {
+    created_at: string;
+    events: BookingHistoryEventDto[];
+    /** Absent from a server of before the requests; null when none is open. */
+    request?: BookingHistoryRequestDto | null;
+    actions?: BookingHistoryActionsDto | null;
+};
+
+/** One open request in the list of a business (GET /api/bookings/cancel-requests). */
+export type BookingCancelRequestRowDto = {
+    id: string;
+    booking_id: string;
+    at: string;
+    start_at: string;
+    end_at: string;
+    client_name: string | null;
+    staff_name: string | null;
+    branch_name: string | null;
+    service_name_ru: string | null;
+    service_name_ky: string | null;
+    service_name_en: string | null;
+    reason_code: BookingCancelReasonCode;
+    reason_text: string | null;
+    can_decide: boolean;
+    mine: boolean;
+};
+
+/** «Кто может отменять записи клиентов» (GET, PUT /api/dashboard/booking-cancel-setting). */
+export type BookingCancelSettingDto = {
+    /** managers: the owner, admins and managers; masters: also each master, their own bookings. */
+    cancel_by: 'managers' | 'masters';
+    /** Only the owner changes it. */
+    can_edit: boolean;
+};
 
 /** DTO деталей бронирования для мобильного приложения */
 export type ClientBookingDetailsDto = ClientBookingExtrasDto & {

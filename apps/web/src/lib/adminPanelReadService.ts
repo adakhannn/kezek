@@ -285,6 +285,8 @@ export type AdminBusinessRow = {
     branch_limit: number;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: string | null;
+    /** Who cancels clients' bookings: managers | masters (docs/BOOKING_CANCELLATION.md). */
+    booking_cancel_by?: string | null;
 };
 
 export type AdminUserMini = { id: string; email: string | null; phone: string | null; full_name: string | null };
@@ -295,7 +297,7 @@ const SALON_ROLES = ['owner', 'admin', 'manager', 'branch_admin', 'master', 'pla
 export async function readAdminBusinessDetail(admin: AdminClient, id: string) {
     const { data: business, error: businessError } = await admin
         .from('businesses')
-        .select('id,name,slug,categories,owner_id,is_approved,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience')
+        .select('id,name,slug,categories,owner_id,is_approved,created_at,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,branch_limit,audience,booking_cancel_by')
         .eq('id', id)
         .maybeSingle<AdminBusinessRow>();
     if (businessError) return { ok: false as const, error: 'load' as const, message: businessError.message };

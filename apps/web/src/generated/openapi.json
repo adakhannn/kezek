@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 392,
+  "x-explicit-operation-count": 396,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -3449,6 +3449,35 @@
         "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },
+    "/api/bookings/{id}/cancel-request": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/bookings/[id]/cancel-request",
+        "x-source-file": "apps/web/src/app/api/bookings/[id]/cancel-request/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
     "/api/bookings/{id}/confirm": {
       "post": {
         "tags": [
@@ -3562,6 +3591,25 @@
         },
         "x-next-route": "/api/bookings/[id]/reschedule",
         "x-source-file": "apps/web/src/app/api/bookings/[id]/reschedule/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/bookings/cancel-requests": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/bookings/cancel-requests",
+        "x-source-file": "apps/web/src/app/api/bookings/cancel-requests/route.ts",
         "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },
@@ -4497,6 +4545,42 @@
         },
         "x-next-route": "/api/dashboard/billing/resume-renewal",
         "x-source-file": "apps/web/src/app/api/dashboard/billing/resume-renewal/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/booking-cancel-setting": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/booking-cancel-setting",
+        "x-source-file": "apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "put": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/booking-cancel-setting",
+        "x-source-file": "apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },

@@ -9,14 +9,21 @@ export type BookingEventReason =
     | { kind: 'text'; text: string }
     | { kind: 'not_stated' };
 
+/** What a «Не смогу принять» says: the typed text, the master's «Не смогу в это время», or another ready-made reason. */
+export function requestReasonLabel(request: { reason_code: BookingCancelReasonCode; reason_text: string | null }):
+    { kind: 'text'; text: string } | { kind: 'busy' } | { kind: 'code'; code: BookingCancelReasonCode } {
+    if (request.reason_text) return { kind: 'text', text: request.reason_text };
+    return request.reason_code === 'master_unavailable' ? { kind: 'busy' } : { kind: 'code', code: request.reason_code };
+}
+
 /**
- * The reason line of a cancellation, or null when none is due: a client or the system gives none, and the live queue
+ * The reason line of a cancellation or of a master's «Не смогу принять», or null when none is due: a client or the system gives none, and the live queue
  * has its own words. «Not stated»: an app of before the change, or a typed reason erased with the client's data.
  */
 export function bookingEventReason(
     event: Pick<BookingHistoryEventDto, 'kind' | 'actor_role' | 'via' | 'reason_code' | 'reason_text'>,
 ): BookingEventReason | null {
-    if (event.kind !== 'cancelled') return null;
+    if (event.kind !== 'cancelled' && event.kind !== 'cancel_requested') return null;
     if (event.reason_code && event.reason_code !== 'other') return { kind: 'code', code: event.reason_code };
     if (event.reason_code === 'other') return event.reason_text ? { kind: 'text', text: event.reason_text } : { kind: 'not_stated' };
     const team = event.actor_role !== 'client' && event.actor_role !== 'system';

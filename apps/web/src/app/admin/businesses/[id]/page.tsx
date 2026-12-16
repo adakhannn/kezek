@@ -235,6 +235,11 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                         .replace('{total}', String(detail.cancellations.total)).replace('{notStated}', String(detail.cancellations.notStated))}
                 </p>
             ) : null}
+            <p className="text-sm text-[var(--text-secondary)]" data-testid="admin-booking-cancel-by">
+                {detail.business.booking_cancel_by === 'masters'
+                    ? t('admin.businessDetail.cancelByMasters', 'Записи отменяют владелец, менеджеры и сами мастера.')
+                    : t('admin.businessDetail.cancelByManagers', 'Записи отменяют владелец и менеджеры; мастер отправляет запрос.')}
+            </p>
 
             <Card variant="outlined" padding="lg">
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)] lg:items-center">

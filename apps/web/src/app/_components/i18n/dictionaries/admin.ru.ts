@@ -9,6 +9,8 @@ export const adminRu = {
     'admin.businessDetail.stats.services': 'Услуги',
     'admin.businessDetail.stats.bookings': 'Бронирования',
     'admin.businessDetail.cancellations': 'Салон отменил записей за 30 дней: {total}. Без причины: {notStated}.',
+    'admin.businessDetail.cancelByMasters': 'Записи отменяют владелец, менеджеры и сами мастера.',
+    'admin.businessDetail.cancelByManagers': 'Записи отменяют владелец и менеджеры; мастер отправляет запрос.',
     'admin.businessDetail.setup.title': 'Готовность бизнеса',
     'admin.businessDetail.setup.description': 'Что ещё нужно для полноценной работы и записи клиентов.',
     'admin.businessDetail.setup.approved': 'Бизнес доступен клиентам',

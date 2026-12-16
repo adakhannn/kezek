@@ -289,6 +289,31 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Источники: [route](../../apps/web/src/app/api/dashboard/client-assistant/route.ts), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [service](../../apps/web/src/lib/assistant/clientAssistantQuotaService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql), [WhatsApp](../../apps/web/src/lib/whatsappAssistant/settings.ts), [SQL WhatsApp](../../supabase/migrations/20261231130000_whatsapp_assistant.sql), [Telegram](../../apps/web/src/lib/telegramAssistant/settings.ts), [SQL Telegram](../../supabase/migrations/20261231150000_telegram_assistant.sql).
 
+### GET `/api/dashboard/booking-cancel-setting`
+
+<!-- api-contract: GET /api/dashboard/booking-cancel-setting -->
+
+«Кто может отменять записи клиентов» ([BOOKING_CANCELLATION](../BOOKING_CANCELLATION.md)) в настройках на сайте и в приложении.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `getBizContextForManagers`. Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch` |
+| Успех | 200 `{ ok: true, cancel_by: "managers" \| "masters", can_edit }`; `can_edit` — только владелец |
+| Ошибки | 401; 403; 409; 500; 503 |
+
+### PUT `/api/dashboard/booking-cancel-setting`
+
+<!-- api-contract: PUT /api/dashboard/booking-cancel-setting -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у GET, затем только владелец (платформенный админ — нет), иначе 403 `forbidden`; SQL `set_booking_cancel_by` проверяет ещё раз. Limiter `normal` |
+| Тело | `{ cancel_by: "managers" \| "masters" }` (strict), иначе 400 `validation` |
+| Успех | 200 — то же тело, что у GET |
+| Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 500; 503 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/booking-cancel-setting/route.ts), [HTTP](../../apps/web/src/lib/bookingCancelSettingHttpService.ts), [SQL](../../supabase/migrations/20261231200000_booking_cancel_requests.sql).
+
 ### GET `/api/dashboard/weekly-digest`
 
 <!-- api-contract: GET /api/dashboard/weekly-digest -->

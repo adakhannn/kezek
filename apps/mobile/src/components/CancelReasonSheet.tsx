@@ -10,7 +10,15 @@ import { useLanguage } from '../i18n';
 import Button from './ui/Button';
 import MotionPressable from './ui/MotionPressable';
 
-type Texts = { title: string; message: string; submitLabel: string };
+type Texts = {
+    title: string;
+    message: string;
+    submitLabel: string;
+    /** request: a master's «Не смогу принять» to the managers; the client sees nothing of it. */
+    mode?: 'cancel' | 'request';
+    /** Picked when the sheet opens. */
+    initialCode?: CancelReasonCode | null;
+};
 
 type Props = Texts & {
     onClose: () => void;
@@ -20,12 +28,14 @@ type Props = Texts & {
 /**
  * Why the business cancels a client's booking (docs/BOOKING_CANCELLATION.md), as the website's dialog: one tap on a
  * reason, then the cancel button; only «Другое» needs a text. The client sees the reason, so nothing is sent without one.
+ * The same list asks a master why they cannot take the visit (`mode` request).
  */
-export function CancelReasonSheet({ title, message, submitLabel, onClose, onSubmit }: Props) {
+export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel', initialCode = null, onClose, onSubmit }: Props) {
     const { t } = useLanguage();
-    const [code, setCode] = useState<CancelReasonCode | null>(null);
+    const [code, setCode] = useState<CancelReasonCode | null>(initialCode);
     const [text, setText] = useState('');
     const reason = buildCancelReason(code, text);
+    const request = mode === 'request';
 
     return (
         <Modal visible animationType="slide" transparent onRequestClose={onClose}>
@@ -49,7 +59,7 @@ export function CancelReasonSheet({ title, message, submitLabel, onClose, onSubm
                                         size={22}
                                         color={code === value ? colors.text.primary : colors.text.tertiary}
                                     />
-                                    <Text style={styles.optionText}>{t(`cancelReason.${value}`)}</Text>
+                                    <Text style={styles.optionText}>{t(request && value === 'master_unavailable' ? 'cancelRequest.askReason' : `cancelReason.${value}`)}</Text>
                                 </MotionPressable>
                             ))}
                         </View>
@@ -66,7 +76,7 @@ export function CancelReasonSheet({ title, message, submitLabel, onClose, onSubm
                                     maxLength={CANCEL_REASON_TEXT_MAX}
                                     testID="cancel-reason-text"
                                 />
-                                <Text style={styles.hint}>{t('cancelReason.otherHint')}</Text>
+                                <Text style={styles.hint}>{t(request ? 'cancelRequest.askOtherHint' : 'cancelReason.otherHint')}</Text>
                             </>
                         ) : null}
                     </ScrollView>
@@ -74,14 +84,14 @@ export function CancelReasonSheet({ title, message, submitLabel, onClose, onSubm
                     <View style={styles.actions}>
                         <Button
                             title={submitLabel}
-                            variant="danger"
+                            variant={request ? 'primary' : 'danger'}
                             size="lg"
                             onPress={() => { if (reason) onSubmit(reason); }}
                             disabled={!reason}
                             fullWidth
                             testID="cancel-reason-submit"
                         />
-                        <Button title={t('cancelReason.keep')} variant="outline" size="lg" onPress={onClose} fullWidth testID="cancel-reason-keep" />
+                        <Button title={t(request ? 'cancelRequest.askKeep' : 'cancelReason.keep')} variant="outline" size="lg" onPress={onClose} fullWidth testID="cancel-reason-keep" />
                     </View>
                 </View>
             </KeyboardAvoidingView>
@@ -118,6 +128,8 @@ export function useCancelReason(): { askReason: (texts?: Texts) => Promise<Cance
                 title={question.title}
                 message={question.message}
                 submitLabel={question.submitLabel}
+                mode={question.mode}
+                initialCode={question.initialCode}
                 onClose={() => answer(null)}
                 onSubmit={answer}
             />

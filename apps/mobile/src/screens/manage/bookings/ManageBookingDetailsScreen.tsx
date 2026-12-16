@@ -8,6 +8,7 @@ import type { CancelReason } from '@core-domain/booking';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import BookingHistorySection, { bookingHistoryKey } from '../../../components/BookingHistorySection';
+import BookingTeamActions from '../../../components/BookingTeamActions';
 import { useCancelReason } from '../../../components/CancelReasonSheet';
 import ClientContactActions from '../../../components/ClientContactActions';
 import Card from '../../../components/ui/Card';
@@ -91,6 +92,7 @@ export default function ManageBookingDetailsScreen() {
             void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
             void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
+            void queryClient.invalidateQueries({ queryKey: ['cancel-requests'] });
             void queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
             void queryClient.invalidateQueries({ queryKey: bookingHistoryKey(bookingId) });
         },
@@ -157,6 +159,9 @@ export default function ManageBookingDetailsScreen() {
                     {minutes > 0 ? ` · ${minutes} ${t('ops.bookings.min')}` : ''}
                 </Text>
             </Card>
+
+            {/* A master's «Не смогу принять» waits for a decision: before the details. */}
+            <BookingTeamActions bookingId={bookingId} ownCancel={false} />
 
             <Section gap={space.md}>
                 <PinnedNotesNotice text={pinnedText(pinned, bookingId)} testID="manage-booking-pinned" />

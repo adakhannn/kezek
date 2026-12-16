@@ -1,5 +1,5 @@
 // Booking history and cancellation rules on the full migration chain (docs/BOOKING_CANCELLATION.md): runs
-// scripts/booking-events-checks.sql in one transaction and rolls it back. Local stack only (the guard of
+// scripts/booking-events-checks.sql and scripts/booking-cancel-requests-checks.sql, each in a transaction that is rolled back. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,12 +18,16 @@ if (!container) {
 const [command, prefix] = container
     ? ['docker', ['exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', container, 'psql', '-U', 'postgres', '-d', 'postgres']]
     : ['psql', [`--dbname=${target}`]];
-const checks = fs.readFileSync(new URL('./booking-events-checks.sql', import.meta.url), 'utf8');
-const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
-    input: `begin;\n${checks}\nrollback;\n`, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024,
-});
-if (result.error || result.status !== 0) {
-    console.error(result.stderr || result.error);
-    process.exit(1);
+// Each file creates its own synthetic business: they run apart, and both roll back. The second one opens and rolls back
+// its own transaction (it is the prod probe as it stands).
+for (const [file, ownTransaction] of [['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true]]) {
+    const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+    const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
+        input: ownTransaction ? checks : `begin;\n${checks}\nrollback;\n`, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024,
+    });
+    if (result.error || result.status !== 0) {
+        console.error(file, result.stderr || result.error);
+        process.exit(1);
+    }
 }
 console.log('Booking history and cancellation checks passed.');

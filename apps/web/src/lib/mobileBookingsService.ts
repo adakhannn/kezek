@@ -127,10 +127,11 @@ type MobileBookingsClient = DbQueryClient;
 
 type ServiceFailure = {
     ok: false;
-    error: 'internal' | 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed';
+    error: 'internal' | 'not_found' | 'forbidden' | 'financial_reversal_required' | 'not_cancellable' | 'booking_already_started' | 'booking_changed'
+        | 'cancel_reason_invalid' | 'cancel_request_not_possible';
     message: string;
     details?: unknown;
-    status: 403 | 404 | 409 | 500;
+    status: 400 | 403 | 404 | 409 | 500;
 };
 
 export const MOBILE_BOOKINGS_DEFAULT_LIMIT = 50;

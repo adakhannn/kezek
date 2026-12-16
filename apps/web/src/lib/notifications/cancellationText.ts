@@ -1,4 +1,5 @@
 import { notificationText, type NotificationLocale, type NotificationTextKey } from './notificationText';
+import type { CancelRequestEventType } from './types';
 
 import type { BookingCancellation } from '@/lib/bookingHistoryService';
 
@@ -45,6 +46,28 @@ export function cancellationParts(
         lines: [
             { label: text('server.notifications.cancelWho'), text: named ? notificationText(locale, 'server.notifications.cancelActor.named', { name: actorName, role }) : role },
             ...(by === 'business' ? [{ label: text('server.notifications.cancelReason'), text: reason ?? text('server.notifications.cancelNotStated') }] : []),
+        ],
+        bookAgainUrl: null,
+    };
+}
+
+/** The master's request, as booking_cancel_request_notice gives it. */
+export type CancelRequestNotice = { staff_name: string | null; reason_code: string | null; reason_text: string | null };
+
+/** What «Мастер не сможет принять» tells the managers, and the refusal the master: nothing here is for the client. */
+export function cancelRequestParts(notice: CancelRequestNotice | null | undefined, type: CancelRequestEventType, locale: NotificationLocale): CancellationParts {
+    const text = (key: NotificationTextKey) => notificationText(locale, key);
+    if (type === 'cancel_request_declined') return { title: null, lines: [{ label: null, text: text('server.notifications.cancelRequestDeclinedHint') }], bookAgainUrl: null };
+    const code = notice?.reason_code;
+    const reason = !code ? null : code === 'other' ? notice.reason_text
+        // The title already says the master cannot: their own words, not «Причина: мастер не сможет принять».
+        : code === 'master_unavailable' ? text('server.notifications.cancelRequestBusy') : text(`server.notifications.cancelReason.${code}` as NotificationTextKey);
+    return {
+        title: null,
+        lines: [
+            ...(notice?.staff_name ? [{ label: text('server.notifications.cancelRequestWho'), text: notice.staff_name }] : []),
+            { label: text('server.notifications.cancelReason'), text: reason ?? text('server.notifications.cancelNotStated') },
+            { label: null, text: text('server.notifications.cancelRequestHint') },
         ],
         bookAgainUrl: null,
     };

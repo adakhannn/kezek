@@ -2,7 +2,7 @@
 
 Статус: reference. Владелец: engineering. Статическая сверка: **2026-11-01**. Runtime: **NOT_RUN**.
 
-Этот справочник описывает 19 методов из соответствующих разделов прежнего общего справочника API. Контракт проверен по цепочке route → HTTP adapter → service → используемый validator; для расписания отдельно указана зависимость от SQL и флага. Наличие кода не доказывает, что миграции применены или что сценарий работает в развёрнутой среде. HTTP-запросы, тесты и изменения данных при подготовке документа не выполнялись.
+Этот справочник описывает 21 метод из соответствующих разделов прежнего общего справочника API. Контракт проверен по цепочке route → HTTP adapter → service → используемый validator; для расписания отдельно указана зависимость от SQL и флага. Наличие кода не доказывает, что миграции применены или что сценарий работает в развёрнутой среде. HTTP-запросы, тесты и изменения данных при подготовке документа не выполнялись.
 
 Навигация: [общий справочник API](../../API_DOCUMENTATION.md), [индекс документации](../README.md), [текущий статус проекта](../PROJECT_STATUS.md), [правила проверок](../../TESTING_GUIDE.md). Этот документ не меняет приёмку WEB и не возобновляет закрытую кампанию.
 
@@ -15,6 +15,8 @@
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
+| `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
+| `GET /api/bookings/cancel-requests` | Вход; что видно, решает SQL | Нет wrapper |
 | `POST /api/bookings/internal` | Verified user + SQL authority конкретного бизнеса/филиала/сотрудника | Ingress normal + verified-user budget |
 | `POST /api/branches/create` | Контекст бизнеса + его владелец или superadmin | `critical` |
 | `POST /api/branches/[id]/delete` | Контекст бизнеса + superadmin | Нет wrapper |
@@ -186,7 +188,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/bookings/[id]/cancel/route.ts) → [HTTP](../../apps/web/src/lib/bookingCancelHttpService.ts) → [route service](../../apps/web/src/lib/bookingCancelRouteService.ts) → клиент: [server cancellation](../../apps/web/src/lib/serverCancelBookingService.ts) (`cancel_booking`); бизнес: `cancel_booking_by_business` ([20261231160000](../../supabase/migrations/20261231160000_booking_events.sql)). Прямой вызов `cancel_booking` из сессии сотрудника или владельца после [20261231170000](../../supabase/migrations/20261231170000_cancel_booking_client_only.sql) отклоняется (`BOOKING_CHANGED`, 409). Правила и тексты — [BOOKING_CANCELLATION](../BOOKING_CANCELLATION.md).
 
-Доступ: cookie-сессия либо `Authorization: Bearer` (мобильное приложение, O1, 26 ноября 2026; [createRequestSupabaseClient](../../apps/web/src/lib/requestAuthContext.ts)). Разрешён владелец брони (`client_id === user.id`) либо управляющий: с cookie — пользователь, чей management context подтверждает принадлежность брони бизнесу; с Bearer — владелец, admin или manager бизнеса брони ([managerAccessToBusiness](../../apps/web/src/lib/businessManagerAccess.ts)), без cookie «текущего бизнеса». `[id]` — UUID. Локального limiter wrapper нет.
+Доступ: cookie-сессия либо `Authorization: Bearer` (мобильное приложение, O1, 26 ноября 2026; [createRequestSupabaseClient](../../apps/web/src/lib/requestAuthContext.ts)). Разрешён владелец брони (`client_id === user.id`) либо управляющий: с cookie — пользователь, чей management context подтверждает принадлежность брони бизнесу; с Bearer — владелец, admin или manager бизнеса брони ([managerAccessToBusiness](../../apps/web/src/lib/businessManagerAccess.ts)), без cookie «текущего бизнеса». С 20261231200000 ещё и мастер своей брони, если владелец включил `booking_cancel_by = masters`, и администратор филиала: причина обязательна и с Bearer, мастеру — только до начала визита (`409 / cancel_request_not_possible`). `[id]` — UUID. Локального limiter wrapper нет.
 
 Тело (16 декабря 2026, B-009): `{ "reason_code": "master_unavailable" | "client_asked" | "business_closed" | "mistake" | "other", "reason_text"?: string }`. `reason_text` нужен для `other`: 5–200 символов после обрезки пробелов; лишние поля отклоняются. Пустое тело или `{}` — причина не названа. Когда отменяет бизнес с cookie сайта, причина обязательна; с Bearer её может не быть — это версия приложения до изменения, в историю пишется «не указана». Когда отменяет клиент своей брони, причина не нужна и не сохраняется.
 
@@ -203,9 +205,36 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Доступ: cookie-сессия или `Authorization: Bearer`. Читают владелец, admin и manager бизнеса, администратор филиала и мастер этой брони, супер-админ — решает SQL. Клиенту истории нет: сторону и причину отмены он видит в `cancellation` своей записи. `[id]` — UUID. Локального limiter wrapper нет.
 
-Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`), `actor_role` (`client`, `owner`, `admin`, `manager`, `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`. Изменения до 20261231160000 не записаны.
+Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`, `cancel_requested`, `cancel_declined`, `cancel_withdrawn`), `actor_role` (`client`, `owner`, `admin`, `manager`, `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`. Изменения до 20261231160000 не записаны. С [20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql) ещё `request` — открытый запрос «Не смогу принять» (`id`, `at`, `staff_name`, `mine`, `reason_code`, `reason_text`) или null — и `actions`: что читающий может сделать сейчас (`can_cancel`, `can_request`, `can_withdraw`, `can_decide`); на базе без миграции оба null.
 
 Ошибки: `401 / auth`; `400 / validation` (UUID); `404 / not_found` — брони нет или она чужая (ответ один); `500 / internal` — ошибка чтения.
+
+<!-- api-contract: POST /api/bookings/[id]/cancel-request -->
+### POST `/api/bookings/[id]/cancel-request`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/cancel-request/route.ts) → [HTTP](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) → [service](../../apps/web/src/lib/bookingCancelRequestService.ts) → `request_booking_cancel`, `withdraw_booking_cancel_request`, `decide_booking_cancel_request` ([20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql)). Правила — [BOOKING_CANCELLATION](../BOOKING_CANCELLATION.md).
+
+Доступ: cookie-сессия или `Authorization: Bearer`; роль проверяет SQL. Limiter `normal`. Лишние поля отклоняются.
+
+| Тело | Кто | Что происходит |
+| --- | --- | --- |
+| `{ "action": "request", "reason_code", "reason_text"? }` | действующий мастер этой брони | открывается запрос, управляющие получают сообщение; бронь не меняется |
+| `{ "action": "withdraw" }` | автор запроса | запрос отозван, неотправленное сообщение снято |
+| `{ "action": "decline", "request_id" }` | управление бизнесом, администратор филиала | бронь остаётся, мастер получает сообщение |
+| `{ "action": "accept", "request_id", "reason_code", "reason_text"? }` | они же | бронь отменена с причиной, как через `/cancel` |
+
+Причина — как у `POST /api/bookings/[id]/cancel`. Успех: `{ "ok": true, "already": boolean }`; `already: true` — повтор того же шага, ничего не изменилось. Сообщение уходит сразу после ответа; что не ушло, отправит cron.
+
+Ошибки: `400 / validation`; `400 / cancel_reason_required`, `cancel_reason_invalid`; `401 / auth`; `403 / forbidden`; `404 / not_found` (брони нет), `404 / cancel_request_not_found`; `409 / cancel_request_closed` — уже решено, бронь изменилась или визит начался; `409 / cancel_request_limit` — три ответа по этой брони уже были; `409 / cancel_request_not_possible` — визит начался, бронь закрыта или это талон живой очереди; `409 / financial_reversal_required` (запрос остаётся открытым); 429; `500 / internal`.
+
+<!-- api-contract: GET /api/bookings/cancel-requests -->
+### GET `/api/bookings/cancel-requests`
+
+Источники: [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) → [HTTP](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) → `booking_cancel_requests_open`.
+
+Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID. Управляющие получают все открытые запросы бизнеса, администратор филиала — своего филиала, мастер — свои; остальные — пустой список.
+
+Успех: `{ "ok": true, "requests": [...] }`, до 200, ближайший визит первым: `id`, `booking_id`, `at`, `start_at`, `end_at`, `client_name`, `staff_name`, `branch_name`, `service_name_ru|ky|en`, `reason_code`, `reason_text`, `can_decide`, `mine`. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`.
 
 <!-- api-contract: POST /api/bookings/[id]/confirm -->
 ### POST `/api/bookings/[id]/confirm`

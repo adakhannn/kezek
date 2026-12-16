@@ -25,6 +25,7 @@ import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { manageMenuFor, type ManageMenuItem } from '../manage/manageMenu';
 import { availableManagerActions } from './managerBookings';
+import OpenCancelRequestsSection from './OpenCancelRequestsSection';
 import type { Business, ManagerBooking, ManagerBookingAction, ManagerBookingsScope } from './types';
 
 const ACTION_LABEL: Record<ManagerBookingAction, MobileI18nKey> = {
@@ -119,6 +120,8 @@ export function DashboardScreenSections(props: Props) {
                     {business.role ? <Badge label={t(`manager.role.${business.role}` as MobileI18nKey)} tone="neutral" size="md" /> : null}
                 </Card>
             </View>
+
+            <OpenCancelRequestsSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} onOpenBooking={props.onOpenBooking} />
 
             {menu.length > 0 ? (
                 <Section title={t('manager.manage.sectionTitle')}>

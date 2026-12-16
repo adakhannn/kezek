@@ -13,7 +13,7 @@ function eventNote(event: BookingHistoryEventDto, t: (key: string, fallback?: st
     const via = bookingEventVia(event);
     const reason = bookingEventReason(event);
     const reasonText = reason?.kind === 'text' ? reason.text
-        : reason?.kind === 'code' ? t(`booking.cancelReason.${reason.code}`)
+        : reason?.kind === 'code' ? t(event.kind === 'cancel_requested' && reason.code === 'master_unavailable' ? 'booking.cancelRequest.askReason' : `booking.cancelReason.${reason.code}`)
         : reason ? t('booking.history.reasonNotStated', 'причина не указана') : null;
     return [who, via ? t(`booking.history.via.${via}`) : null, reasonText].filter(Boolean).join(' · ');
 }
