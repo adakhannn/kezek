@@ -40,6 +40,7 @@ export function withSlots(text: string, slots: Record<string, ReactNode>): React
  * A cheaper plan than the paid one is a downgrade from the next period instead.
  */
 export function PlanChoiceFlow({
+    bizId,
     overview,
     planCode,
     cycle,
@@ -47,6 +48,8 @@ export function PlanChoiceFlow({
     onChanged,
     onDowngraded,
 }: {
+    /** The business the page was opened for: every command names it. */
+    bizId: string;
     overview: BillingOverview;
     planCode: string;
     cycle: BillingCycle;
@@ -95,7 +98,7 @@ export function PlanChoiceFlow({
             legal_name: buyerValues.legal_name.trim(),
             inn: buyerValues.inn.trim(),
             address: buyerValues.address.trim(),
-        });
+        }, 'POST', bizId);
         setBusy(false);
         if (!result.ok) return fail(result);
         await onChanged();
@@ -110,7 +113,7 @@ export function PlanChoiceFlow({
         }
         setBusy(true);
         if (!offerAccepted) {
-            const acceptance = await billingSend('/api/dashboard/billing/accept-offer', { offer_version: overview.offer.version ?? '' });
+            const acceptance = await billingSend('/api/dashboard/billing/accept-offer', { offer_version: overview.offer.version ?? '' }, 'POST', bizId);
             if (!acceptance.ok) {
                 setBusy(false);
                 if (acceptance.error === 'offer_outdated') {
@@ -123,7 +126,7 @@ export function PlanChoiceFlow({
         const result = await billingSend<{ invoice: BillingInvoiceFull; reused?: boolean }>('/api/dashboard/billing/invoices', {
             plan_code: planCode,
             billing_cycle: cycle,
-        });
+        }, 'POST', bizId);
         setBusy(false);
         if (!result.ok) {
             if (result.error === 'downgrade_next_period') { setStep('downgrade'); return; }
@@ -142,7 +145,7 @@ export function PlanChoiceFlow({
     async function downgrade() {
         setError(null);
         setBusy(true);
-        const result = await billingSend('/api/dashboard/billing/downgrade', { plan_code: planCode });
+        const result = await billingSend('/api/dashboard/billing/downgrade', { plan_code: planCode }, 'POST', bizId);
         setBusy(false);
         if (!result.ok) return fail(result);
         await onChanged();

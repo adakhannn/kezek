@@ -29,5 +29,6 @@ export default async function DashboardBillingPage() {
         logError('DashboardBillingPage', 'Billing overview could not be loaded', { bizId, status: result.status });
         return <LoadFailedNotice page />;
     }
-    return <BillingPageClient initial={result.data as unknown as BillingOverview} />;
+    // The key: another business's plan never stays on screen under this one's id.
+    return <BillingPageClient key={bizId} bizId={bizId} initial={result.data as unknown as BillingOverview} />;
 }

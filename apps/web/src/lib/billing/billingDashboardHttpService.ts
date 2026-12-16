@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import {
@@ -109,6 +110,9 @@ async function readJson(req: Request): Promise<unknown> {
 async function command(req: Request, routeId: string, allowed: BillingRole[], action: (ctx: Context) => Promise<NextResponse>) {
     const ctx = await resolveContext();
     if (isResponse(ctx)) return ctx;
+    // The page may show another business than the current one (another tab switched it): nothing is written then.
+    const mismatch = businessMismatchResponse(req, ctx.bizId);
+    if (mismatch) return mismatch;
     if (!allowed.includes(ctx.role)) {
         return createErrorResponse('forbidden', M['server.billing.onlyOwner'], { role: ctx.role }, 403);
     }
@@ -118,9 +122,11 @@ async function command(req: Request, routeId: string, allowed: BillingRole[], ac
 }
 
 /** GET /api/dashboard/billing */
-export async function runBillingOverviewHttp(): Promise<NextResponse> {
+export async function runBillingOverviewHttp(req?: Request): Promise<NextResponse> {
     const ctx = await resolveContext();
     if (isResponse(ctx)) return ctx;
+    const mismatch = businessMismatchResponse(req, ctx.bizId);
+    if (mismatch) return mismatch;
     return respond(await loadBillingOverview(ctx.admin, ctx.bizId, ctx.userId, ctx.role));
 }
 

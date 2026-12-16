@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /** «Помощник» page: an answer with **bold** and "- " lists is shown formatted, never with raw ** markers. */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import AssistantPageClient from '@/app/dashboard/assistant/AssistantPageClient';
 
@@ -36,4 +36,60 @@ test('the limit date is the month start in Bishkek, whatever the browser time zo
     }));
     render(<AssistantPageClient />);
     expect((await screen.findByTestId('assistant-exhausted')).textContent).toContain('Использовано 10 из 10. Лимит обновится 1 января.');
+});
+
+const DRAFT = {
+    id: 'd1', expires_at: '2099-01-01T00:00:00Z', status: 'proposed',
+    summary: {
+        client: { name: 'Айгуль', new: false }, services: [{ name: 'Стрижка', duration_min: 60 }], staff_name: 'Азамат', branch_name: 'Центр',
+        start_at: '2099-01-01T08:00:00Z', end_at: '2099-01-01T09:00:00Z', tz: 'Asia/Bishkek', price_from: 800, price_to: 800, currency: 'som',
+    },
+};
+
+describe('another tab switched the business', () => {
+    const TEXT = 'Открыт другой бизнес. Обновите экран и повторите.';
+    const refusal = { ok: false, status: 409, body: null, json: async () => ({ ok: false, error: 'business_mismatch', message: TEXT }) };
+    const quota = { ok: true, status: 200, json: async () => ({ ok: true, enabled: true, used: 1, quota: 10, plan_code: 'start', resets_at: null }) };
+    const serve = (answer: (url: string) => unknown) => {
+        const fetchMock = jest.fn(async (url: string, _init?: RequestInit) => answer(url));
+        (global as unknown as { fetch: unknown }).fetch = fetchMock;
+        return fetchMock;
+    };
+    const everyCallNamesTheBusiness = (fetchMock: ReturnType<typeof serve>) => {
+        for (const [, init] of fetchMock.mock.calls) expect((init?.headers as Record<string, string>)['x-kezek-biz-id']).toBe('biz-1');
+    };
+    beforeEach(() => window.sessionStorage.clear());
+
+    test('the counter: the server text is shown, no numbers of the other business', async () => {
+        const fetchMock = serve(() => refusal);
+        render(<AssistantPageClient />);
+        expect((await screen.findByTestId('assistant-error')).textContent).toContain(TEXT);
+        expect(screen.getByTestId('assistant-remaining').textContent).toBe('');
+        everyCallNamesTheBusiness(fetchMock);
+    });
+
+    test('a question: the text, and the question can be asked again', async () => {
+        const fetchMock = serve((url) => (url.endsWith('/chat') ? refusal : quota));
+        render(<AssistantPageClient />);
+        fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Кто завтра?' } });
+        fireEvent.click(screen.getByTestId('assistant-send'));
+        expect((await screen.findByTestId('assistant-error')).textContent).toContain(TEXT);
+        expect(screen.queryByTestId('assistant-messages')).toBeNull();
+        expect(screen.getByText('Повторить')).toBeTruthy();
+        expect(fetchMock.mock.calls.some(([url]) => url === '/api/dashboard/assistant/chat')).toBe(true);
+        everyCallNamesTheBusiness(fetchMock);
+    });
+
+    test.each([['confirm', 'assistant-draft-confirm'], ['cancel', 'assistant-draft-cancel']])('a booking card (%s): refused with the text, not booked', async (action, testId) => {
+        window.sessionStorage.setItem('kezek_assistant_chat:biz-1', JSON.stringify([
+            { role: 'user', content: 'Запиши' },
+            { role: 'assistant', content: 'Проверьте', drafts: [DRAFT] },
+        ]));
+        const fetchMock = serve((url) => (url.includes('/drafts/') ? refusal : quota));
+        render(<AssistantPageClient />);
+        fireEvent.click(await screen.findByTestId(testId));
+        expect(await screen.findByText(TEXT)).toBeTruthy();
+        expect(fetchMock.mock.calls.some(([url]) => url === `/api/dashboard/assistant/drafts/d1/${action}`)).toBe(true);
+        everyCallNamesTheBusiness(fetchMock);
+    });
 });

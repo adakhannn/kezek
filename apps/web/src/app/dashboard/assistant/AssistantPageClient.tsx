@@ -15,6 +15,7 @@ import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { BILLING_TIME_ZONE } from '@/lib/billing/billingFormat';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /** drafts: the booking draft cards of an answer (v2); they stay on the page only, never in the history sent back. */
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: DraftCardState[] };
@@ -93,8 +94,10 @@ export default function AssistantPageClient() {
 
     const loadQuota = useCallback(async () => {
         try {
-            const response = await fetch('/api/dashboard/assistant/quota', { cache: 'no-store' });
-            const json = (await response.json()) as Partial<Quota> & { ok?: boolean };
+            const response = await fetch('/api/dashboard/assistant/quota', { cache: 'no-store', headers: bizHeaders(bizId) });
+            const json = (await response.json()) as Partial<Quota> & { ok?: boolean; message?: string };
+            // Another business is open now: the server's text says so (an error already shown stays).
+            if (response.status === 409 && json.message) setFailure((shown) => shown ?? { message: json.message!, question: '' });
             if (!response.ok || !json.ok) throw new Error('quota');
             setQuota({ enabled: !!json.enabled, used: json.used ?? 0, quota: json.quota ?? 0, plan_code: json.plan_code ?? null, resets_at: json.resets_at ?? null,
                 exhausted_reason: json.exhausted_reason === 'quota' || json.exhausted_reason === 'cost_cap' ? json.exhausted_reason : null });
@@ -102,7 +105,7 @@ export default function AssistantPageClient() {
         } catch {
             setQuotaError(true);
         }
-    }, []);
+    }, [bizId]);
     useEffect(() => { void loadQuota(); }, [loadQuota]);
 
     const formatDate = (iso: string | null) => {
@@ -134,7 +137,7 @@ export default function AssistantPageClient() {
         try {
             const response = await fetch('/api/dashboard/assistant/chat', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify({ messages: textOnly(sent).slice(-(ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale }),
                 signal: controller.signal,
             });
@@ -198,7 +201,7 @@ export default function AssistantPageClient() {
             setFailure({ message: failed, question: kept ? '' : text });
             void loadQuota();
         }
-    }, [busy, loadQuota, locale, t]);
+    }, [bizId, busy, loadQuota, locale, t]);
 
     /** Updates one draft card wherever it is in the conversation. */
     const updateDraft = useCallback((id: string, change: Partial<DraftCardState>) => {
@@ -213,7 +216,7 @@ export default function AssistantPageClient() {
         try {
             const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/confirm`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...bizHeaders(bizId) },
                 body: JSON.stringify(contact ? { client_phone: contact.phone, client_name: contact.name } : {}),
             });
             const json = (await response.json().catch(() => null)) as { ok?: boolean; booking_id?: string; error?: string; message?: string } | null;
@@ -231,7 +234,7 @@ export default function AssistantPageClient() {
         } catch {
             updateDraft(draft.id, { status: 'error', error: t('assistant.draft.error') });
         }
-    }, [t, updateDraft]);
+    }, [bizId, t, updateDraft]);
 
     /**
      * «Изменить/Отмена»: the draft can no longer be booked; the person writes what to change. The card changes only on
@@ -241,7 +244,7 @@ export default function AssistantPageClient() {
     const cancelDraft = useCallback(async (draft: DraftCardState) => {
         updateDraft(draft.id, { pending: true, error: null });
         try {
-            const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/cancel`, { method: 'POST' });
+            const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/cancel`, { method: 'POST', headers: bizHeaders(bizId) });
             const json = (await response.json().catch(() => null)) as
                 { ok?: boolean; status?: string; error?: string; message?: string; details?: { booking_id?: string | null } } | null;
             if (response.ok && json?.ok && (json.status === 'cancelled' || json.status === 'expired')) {
@@ -255,7 +258,7 @@ export default function AssistantPageClient() {
         } catch {
             updateDraft(draft.id, { status: 'error', error: t('assistant.draft.cancelFailed'), pending: false });
         }
-    }, [t, updateDraft]);
+    }, [bizId, t, updateDraft]);
 
     /** «Спросить другое время»: the question goes into the input, the person sends it (a question counts). */
     const askOther = useCallback((draft: DraftCardState) => {
