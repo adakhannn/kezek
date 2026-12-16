@@ -520,6 +520,26 @@ end;
 $function$
 ;
 
+-- signature: private.booking_client_heard(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_client_heard(p_event_id uuid, p_client_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case when o.payloads_pruned_at is not null then o.status = 'sent' else exists (
+        select 1 from public.booking_notification_deliveries d
+         where d.event_id = o.id and d.status in ('sending', 'sent', 'ambiguous') and d.delivery_key in (
+            select c.channel || ':' || encode(sha256(convert_to(c.recipient, 'UTF8')), 'hex') from (
+                select 'push' as channel, t.token as recipient from public.push_tokens t where t.user_id = p_client_id
+                union all select 'email', lower(btrim(m.email)) from public.user_notification_emails m where m.user_id = p_client_id
+                union all select 'telegram', p.telegram_id::text from public.profiles p where p.id = p_client_id
+                union all select 'whatsapp', regexp_replace(p.whatsapp_phone, '\D', '', 'g') from public.profiles p where p.id = p_client_id) c
+             where c.recipient is not null)) end
+      from public.booking_notification_outbox o where o.id = p_event_id;
+$function$
+;
+
 -- signature: private.booking_event_after_move(uuid,text,text,bigint)
 CREATE OR REPLACE FUNCTION private.booking_event_after_move(p_booking_id uuid, p_kind text, p_role text, p_revision bigint)
  RETURNS boolean
@@ -7247,13 +7267,12 @@ begin
     v_old_staff := coalesce(v_last.old_staff_id, v_booking.staff_id);
     v_step := v_last;
     loop
-        -- The move before, when its message never went out: the client still knows the place it started from.
+        -- The move before, when its message never reached the client: they still know the place it started from.
         select e.* into v_step from public.booking_events e
           join public.booking_notification_outbox o on o.booking_id = e.booking_id and o.booking_revision = e.notification_revision and o.event_type = 'confirm'
          where e.booking_id = p_booking_id and e.notification_revision = v_step.notification_revision - 1
            and e.kind in ('moved', 'staff_changed') and e.reason_code is not null and not coalesce(e.client_told, false)
-           and o.status in ('pending', 'processing', 'obsolete')
-           and not exists (select 1 from public.booking_notification_deliveries d where d.event_id = o.id and d.status in ('sending', 'sent', 'ambiguous'));
+           and not private.booking_client_heard(o.id, v_booking.client_id);
         exit when not found;
         v_old_start := coalesce(v_step.old_start_at, v_old_start);
         v_old_staff := coalesce(v_step.old_staff_id, v_old_staff);

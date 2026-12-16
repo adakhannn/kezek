@@ -210,10 +210,10 @@ declare b uuid; v_start timestamptz; v_day integer;
 begin
     update public.working_hours set intervals = '[{"start":"00:00","end":"23:59"}]', breaks = '[]' where biz_id = pg_temp.i('biz');
     -- Both starts must fall on one business day: late in the evening the check uses tomorrow's night and is skipped.
-    v_start := date_trunc('hour', now()) + interval '2 hours';
-    if (v_start at time zone 'Asia/Bishkek')::date = ((v_start + interval '4 hours') at time zone 'Asia/Bishkek')::date and v_start > now() + interval '61 minutes' then
+    v_start := date_trunc('minute', now()) + interval '90 minutes';
+    if (v_start at time zone 'Asia/Bishkek')::date = ((v_start + interval '4 hours') at time zone 'Asia/Bishkek')::date then
         b := pg_temp.book(v_start, 'staff', pg_temp.i('client'));
-        perform pg_temp.same('an hour or two before', pg_temp.move(b, 'owner', 'staff', v_start + interval '3 hours'), 'BOOKING_MOVE_CLIENT_SOON');
+        perform pg_temp.same('an hour and a half before', pg_temp.move(b, 'owner', 'staff', v_start + interval '3 hours'), 'BOOKING_MOVE_CLIENT_SOON');
         perform pg_temp.same('another master, the same time', pg_temp.move(b, 'owner', 'staff2', v_start), '');
         perform pg_temp.same('told by phone', pg_temp.move(b, 'owner', 'staff2', v_start + interval '3 hours', p_told => true, p_reachable => false), '');
         perform pg_temp.same('and recorded', pg_temp.ev(b), 'staff_changed/owner/cabinet/master_unavailable/-/f moved/owner/cabinet/master_unavailable/-/t');

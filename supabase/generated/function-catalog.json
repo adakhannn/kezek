@@ -528,6 +528,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_client_heard(uuid,uuid)": {
+      "arguments": "p_event_id uuid, p_client_id uuid",
+      "body": "bc635279d165d6629a935cfae11df55b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_event_after_move(uuid,text,text,bigint)": {
       "arguments": "p_booking_id uuid, p_kind text, p_role text, p_revision bigint",
       "body": "b50162421931d58057efdc09adb32b35",
@@ -4873,7 +4893,7 @@
     },
     "public.booking_move_notice(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "953fb9a5b2eb1c723151c42c80905b11",
+      "body": "9ad112daf796c385be798f9442147d8d",
       "config": [
         "search_path=pg_catalog, public"
       ],

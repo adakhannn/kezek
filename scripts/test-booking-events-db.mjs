@@ -33,7 +33,8 @@ for (const [file, ownTransaction] of [['booking-events-checks.sql', false], ['bo
     }
 }
 
-// Two people at once: two managers, a manager and the client, a manager and a new booking. One wins, nobody deadlocks.
+// Two people at once: two managers, a manager and the client, a manager and a new booking, a cancellation, a master's request,
+// an absence, and one request sent twice. One wins or both fit, nobody deadlocks.
 const args = [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'];
 const once = (sql) => {
     const result = spawnSync(command, args, { input: sql, encoding: 'utf8', windowsHide: true });
@@ -48,43 +49,82 @@ const parallel = (sql) => new Promise((resolve) => {
     child.on('close', (code) => resolve(code === 0 ? 'ok' : error.split('\n')[0]));
     child.stdin.end(sql);
 });
-const id = Object.fromEntries(['owner', 'client', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b'].map((name) => [name, randomUUID()]));
-const at = (time) => `(((now() at time zone 'Asia/Bishkek')::date + 3 + time '${time}') at time zone 'Asia/Bishkek')`;
-const booking = (key, staff, time) => `insert into public.bookings (id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
-    values ('${key}', '${id.biz}', '${id.branch}', '${id.service}', '${staff}', ${at(time)}, ${at(time)} + interval '30 minutes', 'confirmed', '${id.client}', 'Проверка');`;
-const move = (key, staff, time) => `select public.move_booking_by_business('${randomUUID()}', '${key}', '${id.biz}', '${id.owner}', '${staff}', ${at(time)}, 'mistake');`;
+// Both connect first, start at one moment and hold their locks for a while: otherwise a slow start turns a race into a queue.
+const race = async (...commands) => {
+    const start = once("select clock_timestamp() + interval '1.5 seconds'");
+    return Promise.all(commands.map((sql) => parallel(`select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp()))); begin; ${sql} select pg_sleep(0.2); commit;`)));
+};
+const id = Object.fromEntries(['owner', 'client', 'master', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b'].map((name) => [name, randomUUID()]));
+const at = (time, day = 3) => `(((now() at time zone 'Asia/Bishkek')::date + ${day} + time '${time}') at time zone 'Asia/Bishkek')`;
+const booking = (key, staff, time, day = 3) => `insert into public.bookings (id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
+    values ('${key}', '${id.biz}', '${id.branch}', '${id.service}', '${staff}', ${at(time, day)}, ${at(time, day)} + interval '30 minutes', 'confirmed', '${id.client}', 'Проверка');`;
+const move = (key, staff, time, request = randomUUID()) => `select public.move_booking_by_business('${request}', '${key}', '${id.biz}', '${id.owner}', '${staff}', ${at(time)}, 'mistake');`;
+const asClient = (sql) => `select set_config('request.jwt.claims', '{"sub":"${id.client}","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '${id.client}', true);
+    set local role authenticated; ${sql} reset role;`;
+const reset = () => once(`delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
+    ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00', 4)}`);
+// The booking as «master time status, moves, open requests, absences».
+const state = () => once(`select concat_ws(' ', case b.staff_id when '${id.one}' then 'one' else 'two' end, to_char(b.start_at at time zone 'Asia/Bishkek', 'HH24:MI'), b.status,
+    (select count(*) from public.booking_events e where e.booking_id = b.id and e.kind = 'moved'),
+    (select count(*) from public.booking_cancel_requests r where r.booking_id = b.id and r.status = 'open'),
+    (select count(*) from public.staff_time_off f where f.biz_id = b.biz_id)) from public.bookings b where b.id = '${id.a}'`);
+const ends = (what, results, allowed) => {
+    const got = `${results.map((result) => (result === 'ok' ? 'ok' : result.replace(/^ERROR: +/, ''))).join(' + ')} => ${state()}`;
+    if (!allowed.some((pattern) => pattern.test(got))) throw new Error(`${what}: ${got}`);
+};
 const TAKEN = /time slot is already booked|SCHEDULE_SLOT_TAKEN|no_overlap/;
 const expect = (what, results, wins, refusal) => {
     const lost = results.filter((result) => result !== 'ok');
     if (results.length - lost.length !== wins || lost.some((result) => !refusal.test(result))) throw new Error(`${what}: ${JSON.stringify(results)}`);
 };
 try {
-    once(`insert into auth.users (id, email) values ('${id.owner}', '${id.owner}@move-race.kezek.test'), ('${id.client}', '${id.client}@move-race.kezek.test');
+    once(`insert into auth.users (id, email) values ('${id.owner}', '${id.owner}@move-race.kezek.test'), ('${id.client}', '${id.client}@move-race.kezek.test'), ('${id.master}', '${id.master}@move-race.kezek.test');
         insert into public.businesses (id, name, slug, tz, owner_id, is_approved) values ('${id.biz}', 'Move race', 'move-race-${id.biz}', 'Asia/Bishkek', '${id.owner}', true);
         insert into public.branches (id, biz_id, name, is_active) values ('${id.branch}', '${id.biz}', 'Центр', true);
-        insert into public.staff (id, biz_id, branch_id, full_name, is_active) values ('${id.one}', '${id.biz}', '${id.branch}', 'Первый', true), ('${id.two}', '${id.biz}', '${id.branch}', 'Второй', true);
+        insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id) values ('${id.one}', '${id.biz}', '${id.branch}', 'Первый', true, '${id.master}'), ('${id.two}', '${id.biz}', '${id.branch}', 'Второй', true, null);
         insert into public.staff_branch_assignments (biz_id, staff_id, branch_id, valid_from) select biz_id, id, branch_id, current_date - 5 from public.staff where biz_id = '${id.biz}';
         insert into public.services (id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to) values ('${id.service}', '${id.biz}', '${id.branch}', 'Стрижка', 30, true, 500, 500);
         insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks) select '${id.biz}', s::uuid, d, '[{"start":"08:00","end":"20:00"}]', '[]' from unnest(array['${id.one}', '${id.two}']) s, generate_series(0, 6) d;`);
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round < 2; round += 1) {
         once(`delete from public.bookings where biz_id = '${id.biz}'; ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00')}`);
-        expect('two bookings into one slot', await Promise.all([parallel(move(id.a, id.two, '15:00')), parallel(move(id.b, id.two, '15:00'))]), 1, TAKEN);
+        expect('two bookings into one slot', await race(move(id.a, id.two, '15:00'), move(id.b, id.two, '15:00')), 1, TAKEN);
         once(`delete from public.bookings where biz_id = '${id.biz}'; ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00')}`);
-        expect('two managers, one booking', await Promise.all([parallel(move(id.a, id.two, '15:00')), parallel(move(id.a, id.one, '16:00'))]), 1, /BOOKING_CHANGED/);
-        expect('the masters swap', await Promise.all([parallel(move(id.a, id.one, '17:00')), parallel(move(id.b, id.one, '18:00'))]), 2, /./);
+        expect('two managers, one booking', await race(move(id.a, id.two, '15:00'), move(id.a, id.one, '16:00')), 1, /BOOKING_CHANGED/);
+        expect('the masters swap', await race(move(id.a, id.one, '17:00'), move(id.b, id.one, '18:00')), 2, /./);
         once(`delete from public.bookings where biz_id = '${id.biz}'; ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00')}`);
-        expect('crossing masters', await Promise.all([parallel(move(id.a, id.two, '15:00')), parallel(move(id.b, id.one, '15:00'))]), 2, /./);
-        expect('a manager and the client', await Promise.all([parallel(move(id.a, id.one, '18:00')),
-            parallel(`select public.reschedule_booking_request('${randomUUID()}', '${id.b}', ${at('18:00')}, '${id.client}');`)]), 1, TAKEN);
-        expect('a manager and a new booking', await Promise.all([parallel(move(id.a, id.two, '09:00')), parallel(booking(randomUUID(), id.two, '09:15'))]), 1, TAKEN);
+        expect('crossing masters', await race(move(id.a, id.two, '15:00'), move(id.b, id.one, '15:00')), 2, /./);
+        expect('a manager and the client', await race(move(id.a, id.one, '18:00'),
+            `select public.reschedule_booking_request('${randomUUID()}', '${id.b}', ${at('18:00')}, '${id.client}');`), 1, TAKEN);
+        expect('a manager and a new booking', await race(move(id.a, id.two, '09:00'), booking(randomUUID(), id.two, '09:15')), 1, TAKEN);
+
+        reset();
+        const key = randomUUID();
+        ends('one request twice', await race(move(id.a, id.two, '15:00', key), move(id.a, id.two, '15:00', key)), [/^ok \+ ok => two 15:00 confirmed 1 0 0$/]);
+        // A cancellation after the move stands, and before it the move is refused. One that read the booking just before the move
+        // committed is refused openly, «Запись изменилась»: whoever cancels looks again at what it is now.
+        const cancelled = [/^ok \+ BOOKING_CHANGED => two 15:00 confirmed 1 0 0$/, /^ok \+ ok => two 15:00 cancelled 1 0 0$/, /^(BOOKING_STATUS_NOT_RESCHEDULABLE|BOOKING_CHANGED) \+ ok => one 10:00 cancelled 0 0 0$/];
+        reset();
+        ends('a move and the client\'s cancellation', await race(move(id.a, id.two, '15:00'), asClient(`select public.cancel_booking('${id.a}');`)), cancelled);
+        reset();
+        ends('a move and a manager\'s cancellation', await race(move(id.a, id.two, '15:00'),
+            `select public.cancel_booking_by_business('${id.a}', '${id.biz}', '${id.owner}', 'mistake', null);`), cancelled);
+        // The old master's request is closed by the move, or comes too late; it never stays open on another master's booking.
+        reset();
+        ends('a move and the master\'s request', await race(move(id.a, id.two, '15:00'),
+            `select public.request_booking_cancel('${id.a}', '${id.master}', 'master_unavailable');`), [/^ok \+ (ok|BOOKING_[A-Z_]+) => two 15:00 confirmed 1 0 0$/]);
+        reset();
+        ends('a move and an absence of the new master', await race(move(id.a, id.two, '15:00'),
+            `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.two}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null);`),
+        [/^ok \+ (?!ok).+ => two 15:00 confirmed 1 0 0$/, /^SCHEDULE_OUTSIDE_WORKING_HOURS \+ ok => one 10:00 confirmed 0 0 1$/]);
+        reset();
     }
 } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
 } finally {
     once(`delete from public.bookings where biz_id = '${id.biz}'; delete from public.businesses where id = '${id.biz}'; 
-        insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) select u.id, 'pending', now() - interval '31 days', now() - interval '1 day' from auth.users u where u.id in ('${id.owner}', '${id.client}');
-        delete from auth.users where id in ('${id.owner}', '${id.client}');
+        insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) select u.id, 'pending', now() - interval '31 days', now() - interval '1 day' from auth.users u where u.id in ('${id.owner}', '${id.client}', '${id.master}');
+        delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}');
         delete from public.booking_creation_requests where booking_id in ('${id.a}', '${id.b}');`);
 }
 if (!process.exitCode) console.log('Booking history, cancellation and move checks passed.');
