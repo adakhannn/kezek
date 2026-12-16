@@ -52,16 +52,23 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
 
     const digests = settings.features.filter((feature) => (feature.key === 'digest_email' || feature.key === 'digest_push') && 'on' in feature && feature.on);
 
-    async function change(action: () => Promise<{ ok: true } | { ok: false; message: string | null }>, section?: SwitchableSection) {
+    async function change(action: () => Promise<{ ok: true; stored?: SectionsSettings } | { ok: false; message: string | null }>, section?: SwitchableSection) {
         setSaving(true);
         setMessage(null);
         const result = await action();
-        // Read back in both cases: the screen shows what is stored, also after a half-finished change.
+        if (result.ok) {
+            // Said as soon as the server confirmed it: the owner must not wait for another read to learn that it was saved.
+            setMessage({ variant: 'success', text: t('sections.saved') });
+            if (result.stored) setSettings(result.stored);
+            else await load();
+            return setSaving(false);
+        }
+        // Read back: the screen shows what is stored, also after a half-finished change.
         const stored = await load();
         setSaving(false);
         // A shift opened or a debt appeared after the screen was read: the same reasons as before the question.
-        if (!result.ok && section === 'finance' && financeOffBlocked(stored?.finance ?? null)) return setBlocked(true);
-        setMessage(result.ok ? { variant: 'success', text: t('sections.saved') } : { variant: 'danger', text: result.message ?? t('sections.saveError') });
+        if (section === 'finance' && financeOffBlocked(stored?.finance ?? null)) return setBlocked(true);
+        setMessage({ variant: 'danger', text: result.message ?? t('sections.saveError') });
     }
 
     function switchSection(section: SwitchableSection, on: boolean, stopDigest = false) {
@@ -70,7 +77,8 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
             if (!result.ok) return result;
             // The menu is drawn by the server layout.
             router.refresh();
-            for (const digest of stopDigest ? digests : []) {
+            if (!stopDigest) return { ok: true, stored: result.data };
+            for (const digest of digests) {
                 const stopped = await saveFeature(bizId, digest.key, false);
                 if (!stopped.ok) return stopped;
             }

@@ -48,7 +48,10 @@ async function createSalon(): Promise<Salon> {
     const days = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ biz_id: bizId, day_of_week: day, intervals: [{ start: '00:00', end: '23:59' }], breaks: [] }));
     await insert('branch_working_hours', days.map((day) => ({ ...day, branch_id: branchId })));
     await insert('working_hours', days.map((day) => ({ ...day, staff_id: staffId, exceptions: [] })));
-    const start = Date.now() - 60 * 60_000;
+    // An hour ago, but not before today's midnight in Bishkek (UTC+6): a visit of the day before the switch is not the master's to mark.
+    const zone = 6 * 3_600_000;
+    const midnight = Math.floor((Date.now() + zone) / 86_400_000) * 86_400_000 - zone;
+    const start = Math.max(Date.now() - 60 * 60_000, midnight);
     await insert('bookings', {
         biz_id: bizId, branch_id: branchId, service_id: serviceId, staff_id: staffId, client_name: 'E2E Без суммы', client_phone: '+996700000301', status: 'confirmed',
         start_at: new Date(start).toISOString(), end_at: new Date(start + 30 * 60_000).toISOString(), source: 'dashboard',

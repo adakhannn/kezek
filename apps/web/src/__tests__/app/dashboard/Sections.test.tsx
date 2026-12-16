@@ -130,6 +130,18 @@ describe('SectionsSettingsClient', () => {
         expect(screen.getByText('Ещё не подключено.')).toBeTruthy();
     });
 
+    it.each([['off', 'finance'], ['on', 'assistant']])('switching %s says «Сохранено» from the answer of the save, without another read', async (to, key) => {
+        await open();
+        const after = { ...settings, sections: settings.sections.map((row) => (row.key === key ? { ...row, state: to } : row)) };
+        // A second read that never answers: the owner still learns that it was saved.
+        fetchMock.mockImplementation((_path: string, init: RequestInit) => (init.method === 'PUT' ? Promise.resolve(answer(after)) : new Promise(() => undefined)));
+        fireEvent.click(screen.getByTestId(`section-switch-${key}`));
+        if (to === 'off') fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Выключить' }));
+        expect(await screen.findByText('Сохранено')).toBeTruthy();
+        expect(screen.getByTestId<HTMLInputElement>(`section-switch-${key}`).checked).toBe(to === 'on');
+        expect(screen.getByTestId<HTMLInputElement>(`section-switch-${key}`).disabled).toBe(false);
+    });
+
     it('shows the server message of a refusal and a retry after a failed load', async () => {
         await open();
         fetchMock.mockImplementationOnce(async () => answer({ ok: false, message: 'Отказ сервера' }, false));
