@@ -279,7 +279,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                 >
                                     {t('staff.card.open', 'Открыть')}
                                 </Link>
-                                <ActionButtons id={String(staff.id)} isActive={!!staff.is_active} />
+                                <ActionButtons id={String(staff.id)} name={staff.full_name} isActive={!!staff.is_active} />
                             </div>
                             {pendingInvitations.has(staff.id) && (
                                 <div className="mt-2">

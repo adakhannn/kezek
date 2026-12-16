@@ -42,8 +42,6 @@ export const discoveryEn: Record<keyof typeof discoveryRu, string> = {
     'discovery.home.nearMe': 'Near me',
     'discovery.home.nearMeHint': 'Asks for your location and shows the nearest branches',
     'discovery.home.map': 'Businesses on the map',
-    'discovery.home.ownerTitle': 'Own a business?',
-    'discovery.home.ownerAction': 'Connect Kezek',
     'discovery.home.signIn': 'Sign in',
     'discovery.business.newSalon': 'New',
     'discovery.business.ratingLine': '★ {value} · {reviews}',

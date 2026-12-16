@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { AuthShell } from '../_components/AuthShell';
 
+import { BusinessEntryLinks } from '@/app/_components/BusinessEntryLinks';
 import { GoogleIcon, WhatsAppIcon, YandexIcon } from '@/components/auth/AuthBrandIcons';
 import { TelegramBotLogin } from '@/components/auth/TelegramBotLogin';
 import { TelegramLoginWidget } from '@/components/auth/TelegramLoginWidget';
@@ -65,7 +66,20 @@ export function SignInPageView({
             testId="sign-in"
             title={t('auth.signIn.title', 'Вход в Kezek')}
             lead={t('auth.signIn.lead', 'Без пароля — через аккаунт, который у вас уже есть.')}
-            footer={<LegalCaption t={t} />}
+            footer={(
+                <div className="space-y-6">
+                    <LegalCaption t={t} />
+                    {/* Not for who came from one of the two applications: they sign in to go back to it. */}
+                    {redirectTo.startsWith('/business/') ? null : (
+                        <section className="border-t border-[var(--border-subtle)] pt-4" data-testid="sign-in-for-business">
+                            <h2 className="kz-type-caption px-3 pb-1 font-semibold text-[var(--text-secondary)]">
+                                {t('cabinet.forBusiness.title', 'Для бизнеса')}
+                            </h2>
+                            <BusinessEntryLinks />
+                        </section>
+                    )}
+                </div>
+            )}
         >
             {error ? <AlertBanner variant="danger" message={error} compact /> : null}
 

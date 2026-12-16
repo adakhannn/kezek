@@ -33,7 +33,7 @@ function Row({ href, icon, label, testId, accent }: { href: string; icon: ReactN
 
 /**
  * «Для бизнеса» at the end of the profile (client design §4.6, the app's CabinetWorkspacesBlock):
- * the account's other cabinets, then «Подключить бизнес» and «Присоединиться к команде».
+ * the account's other cabinets, then «Подключить бизнес» and «Стать сотрудником».
  * Replaces the «У вас также есть доступ к…» banner.
  */
 export function CabinetForBusiness() {
@@ -106,9 +106,9 @@ export function CabinetForBusiness() {
                     icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v8M8 12h8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>}
                 />
                 <Row
-                    href="/business/role-apply"
+                    href="/business/staff-apply"
                     testId="cabinet-for-business-join"
-                    label={t('cabinet.forBusiness.join', 'Присоединиться к команде')}
+                    label={t('cabinet.forBusiness.join', 'Стать сотрудником')}
                     icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 0 0-5.36-1.86M17 20H7m10 0v-2c0-.66-.13-1.28-.36-1.86M7 20H2v-2a3 3 0 0 1 5.36-1.86M7 20v-2c0-.66.13-1.28.36-1.86m0 0a5 5 0 0 1 9.28 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>}
                 />
             </ul>

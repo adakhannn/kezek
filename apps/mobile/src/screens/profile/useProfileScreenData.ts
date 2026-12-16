@@ -9,7 +9,6 @@ import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { getErrorMessage } from '../../lib/errors';
 import { TimeoutError } from '../../lib/fetchWithTimeout';
-import { countPendingShiftOperations, signOutConfirmationText, signOutSafely } from '../../lib/signOut';
 import { supabase } from '../../lib/supabase';
 import { useSessionUser } from '../../hooks/useSessionUser';
 import { PROFILE_WEB_PATH, TELEGRAM_LINK_WEB_PATH, openWebAsCurrentUser, webPageUrl } from '../../lib/webLinks';
@@ -51,7 +50,6 @@ export function useProfileScreenData() {
     const [notifyWhatsApp, setNotifyWhatsApp] = useState(true);
     const [notifyTelegram, setNotifyTelegram] = useState(true);
     const [notificationEmails, setNotificationEmails] = useState<NotificationEmail[]>([]);
-    const [isSigningOut, setIsSigningOut] = useState(false);
     const [connecting, setConnecting] = useState<SocialProvider | null>(null);
     const [unlinking, setUnlinking] = useState<SocialProvider | null>(null);
     const [telegramSheetOpen, setTelegramSheetOpen] = useState(false);
@@ -269,35 +267,6 @@ export function useProfileScreenData() {
         }
     };
 
-    const confirmSignOut = async () => {
-        const text = signOutConfirmationText(await countPendingShiftOperations(), t);
-        const shouldSignOut = await confirm({
-            title: text.title,
-            message: text.message,
-            confirmLabel: text.confirmLabel,
-            cancelLabel: t('cabinet.ui.cancel'),
-            variant: 'danger',
-        });
-
-        if (!shouldSignOut) {
-            return;
-        }
-
-        try {
-            setIsSigningOut(true);
-            await signOutSafely();
-
-            showToast(t('cabinet.profile.signedOut'), 'success');
-        } catch (error: unknown) {
-            showToast(
-                getErrorMessage(error, t('cabinet.profile.signOutError'), t),
-                'error',
-            );
-        } finally {
-            setIsSigningOut(false);
-        }
-    };
-
     return {
         user: userQuery.data,
         profile: profileQuery.data,
@@ -345,11 +314,9 @@ export function useProfileScreenData() {
         telegramUsername,
         isRefreshing: account.isRefetching || profileQuery.isRefetching,
         saveProfile,
-        confirmSignOut,
         openPrivacy: () => void openWebPage('/privacy'),
         openTerms: () => void openWebPage('/terms'),
         isSaving: updateProfileMutation.isPending,
-        isSigningOut,
     };
 }
 

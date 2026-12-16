@@ -61,8 +61,8 @@ export const cabinetRu = {
     'cabinet.format.currency': 'сом',
 
     // lib/signOut.ts
-    'cabinet.signOut.title': 'Выход',
-    'cabinet.signOut.message': 'Вы уверены, что хотите выйти?',
+    'cabinet.signOut.title': 'Выйти из аккаунта?',
+    'cabinet.signOut.message': 'Записи и данные сохранятся. Чтобы увидеть их снова, нужно будет войти.',
     'cabinet.signOut.confirm': 'Выйти',
     'cabinet.signOut.confirmDelete': 'Выйти и удалить',
     'cabinet.signOut.unknown.title': 'Есть несохранённые данные смены',
@@ -74,7 +74,6 @@ export const cabinetRu = {
     'cabinet.signOut.pending.message.many': '{count} изменений смены ещё не отправлены на сервер. После выхода они будут удалены с этого устройства. Подключитесь к интернету и дождитесь отправки или выйдите всё равно.',
 
     // screens/CabinetScreen.tsx, screens/cabinet
-    'cabinet.signOutTitle': 'Выход из аккаунта',
     'cabinet.noUser.title': 'Пользователь не найден',
     'cabinet.noUser.message': 'Сессия могла устареть. Выйдите и авторизуйтесь снова.',
     'cabinet.noUser.signOut': 'Выйти и войти снова',
@@ -158,7 +157,6 @@ export const cabinetRu = {
     'cabinet.profile.notifications.whatsapp': 'Уведомления в WhatsApp',
     'cabinet.profile.notifications.whatsappHint': 'Получать уведомления в WhatsApp',
     'cabinet.profile.save': 'Сохранить',
-    'cabinet.profile.signOut': 'Выйти',
     'cabinet.profile.account.title': 'Аккаунт и документы',
     'cabinet.profile.account.privacy': 'Политика конфиденциальности',
     'cabinet.profile.account.terms': 'Условия использования',

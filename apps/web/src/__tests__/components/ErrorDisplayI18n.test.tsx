@@ -32,6 +32,7 @@ describe('ErrorDisplay localization', () => {
         expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
         expect(screen.getByRole('link', { name: home, exact: true }).getAttribute('href')).toBe('/');
         expect(screen.getByRole('link', { name: signIn, exact: true }).getAttribute('href')).toBe('/auth/sign-in');
+        expect(screen.getByRole('link', { name: /Стать сотрудником|Кызматкер болуп кошулуу|Join as staff/ }).getAttribute('href')).toBe('/business/staff-apply');
         if (locale !== 'ru') {
             expect(screen.queryByText('Что делать:', { exact: true })).toBeNull();
             expect(screen.queryByText('Убедитесь, что вы авторизованы под правильной учётной записью.', { exact: true })).toBeNull();
@@ -55,6 +56,7 @@ describe('ErrorDisplay localization', () => {
             expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
             expect(screen.getByText(help, { exact: true })).toBeTruthy();
             expect(screen.getByRole('link', { name: /Мои записи|Менин жазылыштарым|My bookings/, exact: true }).getAttribute('href')).toBe('/cabinet');
+            expect(screen.getByRole('link', { name: /Подключить бизнес|Бизнести кошуу|Add your business/ }).getAttribute('href')).toBe('/business/apply');
             expect(container.textContent).not.toMatch(/user_roles|businesses\.owner_id|user\.id|checkedUserRoles|userRolesFound/);
             expect(container.querySelector('pre')).toBeNull();
         } finally {

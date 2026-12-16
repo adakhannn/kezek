@@ -54,6 +54,19 @@ describe('WorkspaceSidebarShell', () => {
         expect(props.onOpen).toHaveBeenCalledTimes(1);
     });
 
+    test('the phone sheet ends with «Выйти», which closes it and asks', () => {
+        const asked = jest.fn();
+        window.addEventListener('kezek:sign-out-request', asked);
+        const { rerender } = render(<WorkspaceSidebarShell {...props} />);
+        // The desktop sidebar has the account menu of the header above it.
+        expect(screen.queryByRole('button', { name: 'Выйти' })).toBeNull();
+        rerender(<WorkspaceSidebarShell {...props} isOpen />);
+        fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+        expect(props.onClose).toHaveBeenCalled();
+        expect(asked).toHaveBeenCalledTimes(1);
+        window.removeEventListener('kezek:sign-out-request', asked);
+    });
+
     test('closes the mobile sheet with Escape and locks background scroll while open', () => {
         render(<WorkspaceSidebarShell {...props} isOpen />);
 

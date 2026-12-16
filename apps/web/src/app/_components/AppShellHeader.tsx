@@ -2,6 +2,7 @@ import { AppShellHeaderFrame } from './AppShellHeaderFrame';
 import { AuthStatusServer } from './AuthStatusServer';
 import { Logo } from './Logo';
 import { MobileHeaderMenu } from './MobileHeaderMenu';
+import { SignOutDialog } from './SignOutDialog';
 import { LanguageSwitcher } from './i18n/LanguageSwitcher';
 
 import type { ShellAccount } from '@/lib/shellAccount';
@@ -32,6 +33,7 @@ export async function AppShellHeader() {
                 <div className="shrink-0 lg:hidden">
                     <MobileHeaderMenu account={account} />
                 </div>
+                {account ? <SignOutDialog /> : null}
             </div>
         </AppShellHeaderFrame>
     );

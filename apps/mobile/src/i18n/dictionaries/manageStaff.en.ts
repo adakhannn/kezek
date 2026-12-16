@@ -263,7 +263,7 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.danger.delete.processing': 'Deleting…',
     'manageStaff.staff.danger.delete.title': 'Delete permanently?',
     'manageStaff.staff.danger.dismiss.button': 'Dismiss staff',
-    'manageStaff.staff.danger.dismiss.confirm': 'Dismiss staff? Future bookings must be cancelled in advance. Staff will be hidden, but data will be preserved.',
+    'manageStaff.staff.danger.dismiss.confirm': '{name} will lose access to this business and can no longer be booked.\n\nIf they have upcoming bookings, they cannot be dismissed: cancel those first. History and payouts are kept, and you can restore them later.',
     'manageStaff.staff.danger.dismiss.desc': 'The staff member will be hidden, but all data is kept. You can restore them later.',
     'manageStaff.staff.danger.dismiss.processing': 'Processing…',
     'manageStaff.staff.danger.dismiss.title': 'Dismiss the employee?',

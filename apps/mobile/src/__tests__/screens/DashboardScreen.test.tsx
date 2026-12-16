@@ -88,6 +88,7 @@ describe('DashboardScreen (O1)', () => {
         expect(screen.getByText('Позвонить')).toBeTruthy();
         expect(screen.getByText('В ожидании')).toBeTruthy();
         expect(screen.getByText('Открыть веб-кабинет')).toBeTruthy();
+        expect(screen.getByText('Выйти из аккаунта')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Предстоящие'));
         expect(await screen.findByText('Борода')).toBeTruthy();

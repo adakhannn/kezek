@@ -4,6 +4,10 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
 
+import { SignOutButton } from '../SignOutButton';
+
+import { buttonStyles } from '@/components/ui/buttonStyles';
+
 export type WorkspaceNavItem = {
     href: string;
     label: string;
@@ -96,6 +100,7 @@ function WorkspaceSidebarPanel({
     headerSlot,
     onNavigate,
     closeButton,
+    footer,
 }: {
     title: string;
     subtitle: string;
@@ -106,6 +111,8 @@ function WorkspaceSidebarPanel({
     headerSlot?: ReactNode;
     onNavigate?: () => void;
     closeButton?: ReactNode;
+    /** Under the sections, always in view. */
+    footer?: ReactNode;
 }) {
     return (
         <div className="flex h-full flex-col overflow-hidden rounded-[32px] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-xl)]">
@@ -131,6 +138,7 @@ function WorkspaceSidebarPanel({
                 </div>
                 <WorkspaceNavList items={items} pathname={pathname} onNavigate={onNavigate} />
             </div>
+            {footer ? <div className="border-t border-[var(--border-subtle)] p-3 sm:px-4">{footer}</div> : null}
         </div>
     );
 }
@@ -353,6 +361,7 @@ export function WorkspaceSidebarShell({
                             navTitle={navTitle}
                             headerSlot={headerSlot}
                             onNavigate={onClose}
+                            footer={<SignOutButton onAction={onClose} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} />}
                             closeButton={
                                 <button
                                     type="button"

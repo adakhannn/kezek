@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 
 import { AudienceCatalogEmpty } from '../AudienceControls';
+import { BusinessEntryLinks } from '../BusinessEntryLinks';
 import { FavoritesHomeBlock } from '../favorites/FavoritesList';
 import { FavoritesRoot } from '../favorites/FavoritesRoot';
 import { useLanguage } from '../i18n/LanguageProvider';
@@ -316,15 +317,14 @@ export function HomeView(props: HomeViewProps) {
                         <RowLink href="/top" label={translate('ratings.nav.top', 'Лучшие мастера')} divided />
                     </nav>
 
-                    <p className="kz-type-body mt-4 flex flex-wrap items-center gap-x-2 text-[var(--text-secondary)]">
-                        <span>{translate('home.business.row')}</span>
-                        <Link
-                            href="/business/apply"
-                            className="inline-flex min-h-11 items-center font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-                        >
-                            {translate('home.business.rowAction')}
-                        </Link>
-                    </p>
+                    <section aria-labelledby="home-for-business" className="mt-6">
+                        <h2 id="home-for-business" className="kz-type-caption mb-1 px-3 font-semibold text-[var(--text-secondary)]">
+                            {translate('cabinet.forBusiness.title')}
+                        </h2>
+                        <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)]">
+                            <BusinessEntryLinks />
+                        </div>
+                    </section>
                 </div>
             </div>
 

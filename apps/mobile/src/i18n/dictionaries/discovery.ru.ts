@@ -41,8 +41,6 @@ export const discoveryRu = {
     'discovery.home.nearMe': 'Рядом со мной',
     'discovery.home.nearMeHint': 'Спросит доступ к геолокации и покажет ближайшие филиалы',
     'discovery.home.map': 'Заведения на карте',
-    'discovery.home.ownerTitle': 'У вас свой бизнес?',
-    'discovery.home.ownerAction': 'Подключить Kezek',
     'discovery.home.signIn': 'Войти',
     'discovery.business.newSalon': 'Новое',
     'discovery.business.ratingLine': '★ {value} · {reviews}',

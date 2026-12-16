@@ -15,8 +15,6 @@ export const homeEn = {
     'home.card.newSalon': 'New',
     'home.empty.reset': 'Clear filters',
     'home.more.map': 'Businesses on the map',
-    'home.business.row': 'Own a business?',
-    'home.business.rowAction': 'Connect Kezek',
     'home.question': 'What would you like?',
     'home.specialty.hair': 'Hair',
     'home.specialty.barber': 'Barbershop',

@@ -266,7 +266,7 @@ export const manageStaffRu = {
     'manageStaff.staff.danger.delete.processing': 'Удаление…',
     'manageStaff.staff.danger.delete.title': 'Удалить навсегда?',
     'manageStaff.staff.danger.dismiss.button': 'Уволить сотрудника',
-    'manageStaff.staff.danger.dismiss.confirm': 'Уволить сотрудника? Будущие бронирования необходимо отменить заранее. Сотрудник будет скрыт, но данные будут сохранены.',
+    'manageStaff.staff.danger.dismiss.confirm': '{name} потеряет доступ к кабинету этого бизнеса, и новые записи к этому сотруднику закроются.\n\nЕсли у сотрудника есть будущие записи, уволить не получится: сначала отмените их. История и выплаты сохранятся, сотрудника можно восстановить.',
     'manageStaff.staff.danger.dismiss.desc': 'Сотрудник будет скрыт, но все данные сохранятся. Можно восстановить позже.',
     'manageStaff.staff.danger.dismiss.processing': 'Обработка…',
     'manageStaff.staff.danger.dismiss.title': 'Уволить сотрудника?',

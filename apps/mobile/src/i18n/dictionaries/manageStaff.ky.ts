@@ -263,7 +263,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.danger.delete.processing': 'Жок кылууда…',
     'manageStaff.staff.danger.delete.title': 'Биротоло өчүрөсүзбү?',
     'manageStaff.staff.danger.dismiss.button': 'Кызматкерди жумуштан бошотуу',
-    'manageStaff.staff.danger.dismiss.confirm': 'Кызматкерди жумуштан бошотуу? Келечектеги жазылыштар мурунтан жокко чыгарылышы керек. Кызматкер жабылат, бирок маалыматтар сакталат.',
+    'manageStaff.staff.danger.dismiss.confirm': '{name} бул бизнестин кабинетине кире албай калат, бул кызматкерге жаңы жазылуулар жабылат.\n\nКызматкердин алдыдагы жазылуулары болсо, бошотууга болбойт: адегенде аларды жокко чыгарыңыз. Тарых жана төлөмдөр сакталат, кызматкерди кайра калыбына келтирсе болот.',
     'manageStaff.staff.danger.dismiss.desc': 'Кызматкер жашырылат, бирок бардык маалыматтар сакталат. Кийинчерээк калыбына келтирүүгө болот.',
     'manageStaff.staff.danger.dismiss.processing': 'Иштетип жатабыз…',
     'manageStaff.staff.danger.dismiss.title': 'Кызматкерди жумуштан бошотосузбу?',

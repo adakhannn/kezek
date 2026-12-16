@@ -76,7 +76,7 @@ export async function runStaffDismiss({
             ok: false,
             status: 409,
             error: 'conflict',
-            message: 'У сотрудника есть будущие брони',
+            message: 'У сотрудника есть будущие записи. Отмените их и повторите.',
         };
     }
 

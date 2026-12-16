@@ -7,6 +7,7 @@ import {
     type NativeSyntheticEvent,
 } from 'react-native';
 
+import { BusinessEntryRows } from '../../components/BusinessEntryRows';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import { useNavigation } from '@react-navigation/native';
@@ -20,8 +21,11 @@ import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import Screen from '../../components/ui/Screen';
+import Section from '../../components/ui/Section';
+import { SignOutRow } from '../../components/SignOutRow';
 import { colors } from '../../constants/colors';
 import type { Tone } from '../../constants/theme';
+import { useUserRole } from '../../hooks/useUserRole';
 import { useLanguage, type Locale } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { businessTodayYmd } from '../../utils/businessWeek';
@@ -104,14 +108,12 @@ type Props = {
     onRefresh: () => Promise<void>;
     onBookingPress: (bookingId: string) => void;
     onProfilePress: () => void;
-    onSignOut: () => void;
-    isSigningOut: boolean;
 };
 
 /**
  * «Мои записи» (client design §4.6): the person (opens the profile), the next visit with its date
  * block, invitations, «Предстоящие | Прошедшие» with compact rows, then «Записаться снова» and the
- * packages, then account links. Business entry points live at the end of Profile («Для бизнеса»).
+ * packages, «Для бизнеса» for who has no workspace yet, then account links.
  * The data state shows only when it matters: an offline copy or a failed refresh.
  */
 export function CabinetScreenSections({
@@ -133,11 +135,10 @@ export function CabinetScreenSections({
     onRefresh,
     onBookingPress,
     onProfilePress,
-    onSignOut,
-    isSigningOut,
 }: Props) {
     const { t, locale } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+    const { isBusinessManager, isStaff, isLoading: rolesLoading } = useUserRole();
     const isHistory = activeTab === 'history';
     const visibleBookings = isHistory ? pastBookings : upcomingBookings;
     const featuredBooking = upcomingBookings[0] ?? null;
@@ -293,6 +294,13 @@ export function CabinetScreenSections({
                 </>
             ) : null}
 
+            {/* Somebody with no workspace yet finds how to start one here too; the others have it in Profile. */}
+            {!rolesLoading && !isBusinessManager && !isStaff ? (
+                <Section title={t('cabinet.forBusiness.title')}>
+                    <BusinessEntryRows testID="cabinet-for-business" />
+                </Section>
+            ) : null}
+
             <ListGroup inset>
                 <ListRow
                     icon="trophy-outline"
@@ -307,15 +315,9 @@ export function CabinetScreenSections({
                     title={t('cabinet.footer.openProfile')}
                     onPress={onProfilePress}
                 />
-                <ListRow
-                    icon="log-out-outline"
-                    title={isSigningOut ? t('cabinet.ui.signingOut') : t('cabinet.footer.signOut')}
-                    onPress={onSignOut}
-                    disabled={isSigningOut}
-                    destructive
-                    chevron={false}
-                />
             </ListGroup>
+
+            <SignOutRow />
         </Screen>
     );
 }

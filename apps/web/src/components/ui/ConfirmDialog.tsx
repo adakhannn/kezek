@@ -57,7 +57,7 @@ export function ConfirmDialog({
                 </div>
             }
         >
-            {typeof message === 'string' ? <p className="type-body text-[var(--text-secondary)]">{message}</p> : message}
+            {typeof message === 'string' ? <p className="type-body whitespace-pre-line text-[var(--text-secondary)]">{message}</p> : message}
         </Dialog>
     );
 }

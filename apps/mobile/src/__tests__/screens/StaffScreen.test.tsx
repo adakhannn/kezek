@@ -410,6 +410,8 @@ describe('StaffScreen', () => {
             renderWithProviders(<StaffScreen />);
 
             expect(await screen.findByText('Не удалось загрузить записи')).toBeTruthy();
+            // «Выйти» is the last row for a master too.
+            expect(screen.getByText('Выйти из аккаунта')).toBeTruthy();
             expect(screen.getByText(TEXT.shiftAction)).toBeTruthy();
             expect(screen.queryByText('Нет предстоящих записей')).toBeNull();
         });
