@@ -24,7 +24,7 @@ export default async function SectionsSettingsPage() {
     }
     return (
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 lg:px-8 lg:py-8">
-            <Link href="/dashboard/settings" className="text-sm font-semibold text-[var(--accent-text)]">← {t('dashboard.nav.settings')}</Link>
+            <Link href="/dashboard/settings" className="inline-block text-sm font-semibold text-[var(--accent-text)]">← {t('dashboard.nav.settings')}</Link>
             <PageHeader title={t('sections.title')} description={t('sections.description')} />
             <SectionsSettingsClient bizId={context.bizId} />
         </main>

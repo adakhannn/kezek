@@ -92,7 +92,7 @@ export function SectionsSettingsClient({ bizId }: { bizId: string }) {
             </Group>
             <Group title={t('sections.groupFeatures')} hint={t('sections.groupFeaturesHint')}>
                 {settings.features.map((feature) => (feature.key === 'walk_in_queue' ? (
-                    <div key={feature.key} className="space-y-2 py-4" data-testid="section-row-walk_in_queue">
+                    <div key={feature.key} className="flex flex-col gap-2 py-4" data-testid="section-row-walk_in_queue">
                         <RowText label={t('sections.walk_in_queue')} hint={t('sections.walk_in_queueHint')} />
                         <Select aria-label={t('sections.walk_in_queue')} value={feature.mode} disabled={saving}
                             onChange={(event) => void switchFeature('walk_in_queue', event.target.value as QueueMode)}>
