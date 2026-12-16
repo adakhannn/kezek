@@ -356,6 +356,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
+        // The two Kyrgyz labels together are wider than a card at 320 dp.
+        flexWrap: 'wrap',
         gap: space.xs,
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,

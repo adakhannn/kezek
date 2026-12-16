@@ -221,7 +221,7 @@ export default function ManageStaffFinanceStatsScreen() {
                                 {index > 0 ? <View style={ui.hairline} /> : null}
                                 <View style={styles.audit}>
                                     <View style={styles.auditTop}>
-                                        <Text style={ui.strong} numberOfLines={1}>{entry.changed_by_name || t('manageStaff.finance.auditLog.unknownUser')}</Text>
+                                        <Text style={[ui.strong, styles.name]} numberOfLines={1}>{entry.changed_by_name || t('manageStaff.finance.auditLog.unknownUser')}</Text>
                                         <Text style={ui.muted}>{shortDateTime(entry.changed_at, tz)}</Text>
                                     </View>
                                     {entry.field_changes.length > 0 ? entry.field_changes.map((change, changeIndex) => (
@@ -382,7 +382,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                             {index > 0 ? <View style={ui.hairline} /> : null}
                             <View style={styles.item}>
                                 <View style={styles.itemTop}>
-                                    <Text style={ui.strong} numberOfLines={1}>{item.client_name || t('manageStaff.finance.staffStats.clientNotSpecified')}</Text>
+                                    <Text style={[ui.strong, styles.name]} numberOfLines={1}>{item.client_name || t('manageStaff.finance.staffStats.clientNotSpecified')}</Text>
                                     <Text style={ui.strong}>{money(item.service_amount)}</Text>
                                 </View>
                                 <Text style={ui.muted}>{item.service_name || '—'}</Text>
@@ -424,5 +424,7 @@ const styles = StyleSheet.create({
     secondary: { flex: 1 },
     primary: { flex: 2 },
     item: { paddingVertical: space.sm, gap: space.xxs },
+    /** A long name is cut with «…»; the amount or the date beside it stays on the screen. */
+    name: { flexShrink: 1 },
     itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
 });
