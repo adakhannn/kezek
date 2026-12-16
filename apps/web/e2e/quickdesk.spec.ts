@@ -142,8 +142,28 @@ test.describe('QuickDesk - управление бронированиями', (
 
     test('должен отменить бронирование', async ({ page }) => {
         const row = await bookingRow(page, 'E2E Отмена');
-        await row.getByRole('button', { name: 'Отменить', exact: true }).click();
-        await confirmDialog(page);
+        const cancelButton = row.getByRole('button', { name: 'Отменить', exact: true });
+        await cancelButton.click();
+        const dialog = page.getByRole('dialog', { name: 'Почему отменяете запись?' });
+        const submit = dialog.getByRole('button', { name: 'Отменить запись', exact: true });
+        // No cancellation without a reason; «Другое» needs its text, and «Не отменять» leaves the booking as it was.
+        await expect(submit).toBeDisabled();
+        await dialog.getByRole('radio', { name: 'Другое', exact: true }).check();
+        await expect(submit).toBeDisabled();
+        await dialog.getByRole('button', { name: 'Не отменять', exact: true }).click();
+        await expect(dialog).toBeHidden();
+        await expect(row).toContainText('Подтверждено');
+
+        // The reason picked last time is not kept.
+        await cancelButton.click();
+        await expect(submit).toBeDisabled();
+        await dialog.getByRole('radio', { name: 'Мастер не сможет принять', exact: true }).check();
+        const answer = page.waitForResponse((response) => /\/api\/bookings\/[^/]+\/cancel$/.test(response.url()));
+        await submit.click();
+        const response = await answer;
+        expect(response.request().postDataJSON()).toEqual({ reason_code: 'master_unavailable' });
+        expect(response.status()).toBe(200);
+        await expect(dialog).toBeHidden();
         await expect(page.getByText('Запись отменена')).toBeVisible();
         // Cancelled bookings leave the default "active" list.
         await page.locator('select', { has: page.locator('option[value="no_show"]') }).selectOption('cancelled');

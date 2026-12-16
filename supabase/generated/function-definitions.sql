@@ -18108,7 +18108,7 @@ begin
   if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
   if row(v_locked.client_id, v_locked.biz_id, v_locked.branch_id, v_locked.staff_id)
     is distinct from row(v_booking.client_id, v_booking.biz_id, v_booking.branch_id, v_booking.staff_id) then
-    raise exception using errcode = '40001', message = 'BOOKING_CHANGED';
+    raise exception using errcode = 'PT409', message = 'BOOKING_CHANGED';
   end if;
   -- A place in the walk-in queue is left, not moved: leave the queue and book a time instead.
   if v_locked.source = 'walk_in' then

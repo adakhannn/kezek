@@ -22,6 +22,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 
+import { liveFunctionSql } from './lib/live-schema.cjs';
 import { refuseTarget } from './run-sql-tests.mjs';
 
 const container = process.env.KEZEK_PSQL_DOCKER;
@@ -540,6 +541,9 @@ async function main() {
         for (const file of ['20261213090000_walk_in_queue.sql', '20261213090100_walk_in_queue_notifications.sql', '20261214090000_walk_in_queue_fixes.sql']) {
             sql(fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
         }
+        // The second file brings back a reschedule_booking_request that raises 40001 (replaced by 20261226090600): put the
+        // current one in place again, or a function catalog generated from this database later records the old body.
+        sql(liveFunctionSql('public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)'));
         assert.equal(state(), stateBefore);
         assert.equal(sql("select walk_in_queue_mode from public.businesses where id = " + lit(B1) + ";"), 'staff', 'settings kept');
         console.log('PASS walk-in queue: ACL, off by default, placement and FIFO around online bookings, idempotency, limits, any master, pull-forward never later, call/start/done/skip/remove/leave, 4.3 conflict, client rules, working-day cutoffs, isolation, notification exclusions, concurrent joins, cron expiry by inactivity (late master), desk accounts and desk tickets outside the client rules, key reuse conflict, released future slot on «Готово», no pull to «now» past a serving visit.');
