@@ -90,9 +90,31 @@ describe('POST', () => {
         });
         expect(await response.json()).toEqual({ ok: true, data: {
             id: timeOffId, date_from: '2099-01-10', date_to: '2099-01-12', reason: 'Отпуск', kind: 'absence', created_at: 'c', cancelled_at: null,
-            overRuleDays: ['2099-01-11'],
+            overRuleDays: ['2099-01-11'], openBookings: 0,
         } });
         expect(db.chains.staff_time_off).toBeUndefined();
+    });
+
+    test.each(['true', ''])('closeWithBookings closes over the bookings through create_staff_absence (DAY_OFF_PICKS_ENABLED=%j)', async (flag) => {
+        process.env.DAY_OFF_PICKS_ENABLED = flag;
+        const db = client({ staff: [staffRow], businesses: [businessRow] }, { data: {
+            ok: true, id: timeOffId, date_from: '2099-01-10', date_to: '2099-01-12', reason: null, kind: 'absence', created_at: 'c', cancelled_at: null,
+            over_rule_days: [], open_bookings: 2,
+        }, error: null });
+        jest.mocked(getServiceClient).mockReturnValue(db as never);
+        const response = await staffTimeOffHttp(request('POST', { from: '2099-01-10', to: '2099-01-12', closeWithBookings: true }), staffId);
+        expect((await response.json()).data.openBookings).toBe(2);
+        expect(db.rpc).toHaveBeenCalledWith('create_staff_absence', expect.objectContaining({ p_actor: actorId, p_close_with_bookings: true }));
+        expect(db.chains.staff_time_off).toBeUndefined();
+    });
+
+    test('closeWithBookings of any other kind is refused, and it never reaches the database unasked', async () => {
+        const db = client({ staff: [staffRow, staffRow], businesses: [businessRow, businessRow] }, { data: { ok: true }, error: null });
+        jest.mocked(getServiceClient).mockReturnValue(db as never);
+        expect((await staffTimeOffHttp(request('POST', { from: '2099-01-10', to: '2099-01-12', closeWithBookings: 'yes' }), staffId)).status).toBe(400);
+        expect(db.rpc).not.toHaveBeenCalled();
+        await staffTimeOffHttp(request('POST', { from: '2099-01-10', to: '2099-01-12', closeWithBookings: false }), staffId);
+        expect(db.rpc.mock.calls[0][1]).not.toHaveProperty('p_close_with_bookings');
     });
 
     test('409 day_off_occupied and day_off_overlap carry camelCase days', async () => {

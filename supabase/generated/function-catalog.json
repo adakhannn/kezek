@@ -708,6 +708,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_on_closed_day(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
+      "arguments": "p_staff uuid, p_biz uuid, p_start timestamp with time zone, p_end timestamp with time zone",
+      "body": "408fbd111af9a7620a1eb975cef4c9bd",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_own_master(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid",
       "body": "3e90b0b6c0200f2cea9569472f6de1be",
@@ -2727,6 +2747,26 @@
       "result": "text",
       "strict": false,
       "volatility": "i"
+    },
+    "private.schedule_keeps_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
+      "arguments": "p_staff uuid, p_branch uuid, p_start timestamp with time zone, p_end timestamp with time zone",
+      "body": "ea3381ba07307d5ee6c512e25080c427",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
     },
     "private.schedule_planned_days(uuid[],date,date,boolean)": {
       "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
@@ -4931,6 +4971,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.booking_day_closed(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "7328cb8eda1ff740a15a05eafd82e09d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.booking_history(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_actor_id uuid",
       "body": "c239a871066de8c034ac7ec02c124437",
@@ -5088,6 +5148,26 @@
       "language": "sql",
       "owner": "postgres",
       "result": "TABLE(id uuid, status public.booking_status, start_at timestamp with time zone, end_at timestamp with time zone, staff_name text, services jsonb, tz text)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.bookings_to_decide(uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid DEFAULT NULL::uuid",
+      "body": "c51b106e4063a7c6eba450e6e99bd3bf",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "s"
     },
@@ -5883,7 +5963,7 @@
     },
     "public.check_explicit_schedule_booking()": {
       "arguments": "",
-      "body": "19058dce512bc72de3533dad9cfa0149",
+      "body": "83b5cb342d3e15ba520efc45b548fd78",
       "config": [
         "search_path=public"
       ],
@@ -6731,9 +6811,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.create_staff_absence(uuid,uuid,uuid,date,date,text,boolean)": {
-      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_reason text, p_confirm_over_rule boolean DEFAULT false",
-      "body": "e5e82448cad32d6bd88183c20a237034",
+    "public.create_staff_absence(uuid,uuid,uuid,date,date,text,boolean,boolean)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_reason text, p_confirm_over_rule boolean DEFAULT false, p_close_with_bookings boolean DEFAULT false",
+      "body": "7893adab414513feca02546511cb9b14",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -7058,7 +7138,7 @@
     },
     "public.enqueue_booking_reminders(integer)": {
       "arguments": "p_limit integer DEFAULT 200",
-      "body": "970f8c6d7bc5bdb366f3d15a14b418da",
+      "body": "d3de689f25719664628dbdbfd0164642",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7865,7 +7945,7 @@
     },
     "public.guard_staff_absence_booking()": {
       "arguments": "",
-      "body": "bd02ab0f951d3743914ddacec8967849",
+      "body": "d1a09387fac4a61825774a1d30a7fd3f",
       "config": [
         "search_path=public"
       ],
@@ -8799,7 +8879,7 @@
     },
     "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb",
-      "body": "d5fbe9aa3d488cd3c66e73bdd6f84ca9",
+      "body": "01394e5fce971bbf9f09754b98d84992",
       "config": [
         "search_path=public"
       ],
@@ -9684,7 +9764,7 @@
     },
     "public.replace_branch_schedule(uuid,uuid,uuid,jsonb)": {
       "arguments": "p_biz uuid, p_branch uuid, p_actor uuid, p_days jsonb",
-      "body": "bac332e88a168be42c7c1e39608872d9",
+      "body": "3878b5a0a639d1c2cbd4ae0d53095f59",
       "config": [
         "search_path=public"
       ],
@@ -11081,7 +11161,7 @@
     },
     "public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid",
-      "body": "a8289825bbded6a156cbd49510953284",
+      "body": "22e7f09fb76a73aad5027ffd6e4d7330",
       "config": [
         "search_path=public"
       ],

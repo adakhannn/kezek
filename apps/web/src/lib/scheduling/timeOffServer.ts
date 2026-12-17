@@ -40,6 +40,9 @@ export function withTimeOffKind<T extends Record<string, unknown>>(row: T): T & 
  * rule: 409 day_off_occupied / day_off_overlap, confirmOverRule) and PATCH of a picked day off goes
  * through release_day_off, so old app builds keep working (R4). Off: the queries of before the feature;
  * items only gain kind 'absence'.
+ * `closeWithBookings: true` in POST is «Закрыть и решить позже»: the days close although clients are booked, the
+ * bookings stay and are listed by GET /api/bookings/to-decide. Only create_staff_absence can do it (20261231280000), so it
+ * is called with the flag off too. Without it the bookings refuse the absence, as old app builds expect.
  */
 export async function staffTimeOffHttp(request: Request, staffId: string) {
     if (!explicitSchedulingEnabled()) return featureDisabledResponse('Новая модель расписаний ещё не включена.');
@@ -72,20 +75,24 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
         const body: unknown = await request.json();
         if (!body || typeof body !== 'object') return createErrorResponse('invalid', 'Проверьте данные отсутствия.', undefined, 400);
         if (request.method === 'POST') {
-            const input = body as { from?: unknown; to?: unknown; reason?: unknown; confirmOverRule?: unknown; kind?: unknown };
+            const input = body as { from?: unknown; to?: unknown; reason?: unknown; confirmOverRule?: unknown; closeWithBookings?: unknown; kind?: unknown };
             if (typeof input.from !== 'string' || typeof input.to !== 'string' ||
                 !validDate(input.from) || !validDate(input.to) || input.from < today || input.to < input.from ||
                 (Date.parse(input.to) - Date.parse(input.from)) / 86400000 > 365 ||
+                (input.closeWithBookings != null && typeof input.closeWithBookings !== 'boolean') ||
                 (input.reason != null && (typeof input.reason !== 'string' || input.reason.length > 240)) ||
                 (dayOff && ('kind' in input || (input.confirmOverRule != null && typeof input.confirmOverRule !== 'boolean')))) {
                 return createErrorResponse('invalid', 'Проверьте даты и комментарий (не более 240 символов).', undefined, 400);
             }
             const reason = typeof input.reason === 'string' ? input.reason.trim() || null : null;
-            if (dayOff) {
+            const closeWithBookings = input.closeWithBookings === true;
+            if (dayOff || closeWithBookings) {
                 const db = service as unknown as DayOffDb;
                 const result = await callDayOff(db, 'create_staff_absence', {
                     p_actor: context.userId, p_biz: context.bizId, p_staff: staffId, p_from: input.from, p_to: input.to,
                     p_reason: reason, p_confirm_over_rule: input.confirmOverRule === true,
+                    // Sent only when asked for: everything else works on a database before 20261231280000 too.
+                    ...(closeWithBookings ? { p_close_with_bookings: true } : {}),
                 }, { scope: 'StaffTimeOff', timeZone: async () => zone, absence: { actorId: context.userId, bizId: context.bizId } }, mapAbsenceResult);
                 if (!result.ok) return result.response;
                 return createSuccessResponse(result.data);

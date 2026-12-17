@@ -1,8 +1,9 @@
 // Booking history, cancellation and move rules on the full migration chain (docs/BOOKING_CANCELLATION.md): runs
 // scripts/booking-events-checks.sql, scripts/booking-cancel-requests-checks.sql, scripts/booking-move-checks.sql and
-// scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them) and
-// scripts/sql/probe-guest-booking-language.sql (the language a guest booked in) and
-// scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator), each in a
+// scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them),
+// scripts/sql/probe-guest-booking-language.sql (the language a guest booked in),
+// scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator) and
+// scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -23,12 +24,12 @@ if (!container) {
 const [command, prefix] = container
     ? ['docker', ['exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', container, 'psql', '-U', 'postgres', '-d', 'postgres']]
     : ['psql', [`--dbname=${target}`]];
-// Each file creates its own synthetic business: they run apart, and all roll back. The last five open and roll back
+// Each file creates its own synthetic business: they run apart, and all roll back. All but the first open and roll back
 // their own transactions (they are the prod probes as they stand).
 for (const [file, ownTransaction] of [
     ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
-    ['sql/probe-management-rights.sql', true],
+    ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
@@ -123,6 +124,18 @@ try {
         ends('a move and an absence of the new master', await race(move(id.a, id.two, '15:00'),
             `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.two}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null);`),
         [/^ok \+ (?!ok).+ => two 15:00 confirmed 1 0 0$/, /^SCHEDULE_OUTSIDE_WORKING_HOURS \+ ok => one 10:00 confirmed 0 0 1$/]);
+        // «Закрыть и решить позже» while somebody books or moves onto that day: whoever was first stays, and everything that stayed
+        // is in the list of the manager. Nothing lands after the day is closed.
+        for (const [what, other] of [['a new booking', booking(randomUUID(), id.one, '15:00')], ['a move', move(id.b, id.one, '15:00')]]) {
+            reset();
+            const results = await race(`select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.one}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, false, true);`, other);
+            const left = once(`select count(*) || ' ' || (public.bookings_to_decide('${id.owner}', '${id.biz}') ->> 'total') from public.bookings b
+                where b.staff_id = '${id.one}' and b.status = 'confirmed' and (b.start_at at time zone 'Asia/Bishkek')::date = (now() at time zone 'Asia/Bishkek')::date + 3`);
+            const stayed = results[1] === 'ok' ? '2 2' : '1 1';
+            if (results[0] !== 'ok' || (results[1] !== 'ok' && !/SCHEDULE_OUTSIDE_WORKING_HOURS/.test(results[1])) || left !== stayed) {
+                throw new Error(`closing a day and ${what}: ${JSON.stringify(results)} ${left}`);
+            }
+        }
         reset();
     }
 } catch (error) {

@@ -7,11 +7,12 @@ import { useEffect, useState } from 'react';
 
 import { DayHoursEditor } from './DayHoursEditor';
 import { ConflictList } from './ScheduleConflicts';
-import { postSchedule, ScheduleWriteError } from './scheduleApi';
+import { closeDayLater, postSchedule, ScheduleWriteError } from './scheduleApi';
 import { branchFit, branchHoursOn, cloneDay, dayTimesFilled, formatScheduleDay, isoWeekday, rangesLabel, type BranchHoursRow } from './scheduleDays';
 import { useBranchHours } from './useBranchHours';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { refreshBookingsToDecide } from '@/components/dashboard/useBookingsToDecide';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -24,9 +25,11 @@ type Mode = 'work' | 'off' | 'regular';
  * Changes one date only: working hours, a day off, or back to the regular week. Saving here is the
  * confirmation (one click); a refusal keeps the dialog open with the reason.
  */
-export function DayEditDialog({ day, endpoint, revision, timezone, branches, homeBranchId, onClose, onSaved }: {
+export function DayEditDialog({ day, endpoint, timeOffEndpoint, revision, timezone, branches, homeBranchId, onClose, onSaved }: {
     day: EffectiveDay | null;
     endpoint: string;
+    /** Where a day is closed over its bookings; absent, the dialog offers only to deal with them. */
+    timeOffEndpoint?: string;
     revision: number;
     timezone: string;
     branches: { id: string; name: string }[];
@@ -44,6 +47,8 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [branchRows, setBranchRows] = useState<BranchHoursRow[] | null>(null);
     const [branchProblem, setBranchProblem] = useState(false);
+    // «Закрыть и решить позже» met the rule of the day-off picks (409 day_off_occupied): one more press sets it over the rule.
+    const [overRule, setOverRule] = useState(false);
 
     useEffect(() => {
         if (!day) return;
@@ -51,7 +56,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
         setMode(works || day.source === 'unconfigured' || day.source === 'absence' ? 'work' : 'off');
         setHours(works ? cloneDay(day) : { intervals: [{ start: '', end: '' }], breaks: [] });
         setBranchId(day.branch_id && branches.some(b => b.id === day.branch_id) ? day.branch_id : homeBranchId);
-        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setSaving(false); setBranchProblem(false);
+        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setSaving(false); setBranchProblem(false); setOverRule(false);
     }, [day, branches, homeBranchId]);
 
     useEffect(() => {
@@ -75,7 +80,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
 
     async function save() {
         if (!day) return;
-        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
+        setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false); setOverRule(false);
         let body: unknown;
         if (mode === 'regular') {
             body = { action: 'reset-day', from: day.date, expectedRevision: revision };
@@ -109,6 +114,23 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
         } finally { setSaving(false); }
     }
 
+    /** The day closes as an absence of one day: the bookings stay and wait in «Нужно решить». */
+    async function closeLater() {
+        if (!day || !timeOffEndpoint) return;
+        setSaving(true); setError('');
+        try {
+            const left = await closeDayLater(timeOffEndpoint, day.date, overRule, t('scheduleForm.saveError'));
+            refreshBookingsToDecide();
+            await onSaved(left ? t('scheduleForm.closedLater').replace('{count}', String(left))
+                : t('scheduleForm.dayOffSaved').replace('{date}', formatScheduleDay(day.date, locale)));
+        } catch (cause) {
+            const occupied = cause instanceof ScheduleWriteError && cause.code === 'day_off_occupied';
+            setOverRule(occupied);
+            if (!occupied) setConflicts(NO_SCHEDULE_CONFLICTS);
+            setError(cause instanceof ScheduleWriteError ? cause.message : t('scheduleForm.genericError'));
+        } finally { setSaving(false); }
+    }
+
     const modes: { key: Mode; label: string }[] = [
         { key: 'work', label: t('scheduleForm.dayModeWork') },
         { key: 'off', label: t('scheduling.off') },
@@ -133,7 +155,7 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
                             : 'border-[var(--border-default)] text-[var(--text-secondary)]',
                     )}>
                         <input type="radio" name="schedule-day-mode" value={option.key} checked={mode === option.key}
-                            onChange={() => { setMode(option.key); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); }} className="accent-[var(--accent-primary)]" />
+                            onChange={() => { setMode(option.key); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS); setOverRule(false); }} className="accent-[var(--accent-primary)]" />
                         {option.label}
                     </label>)}
                 </div>
@@ -148,8 +170,11 @@ export function DayEditDialog({ day, endpoint, revision, timezone, branches, hom
                     : branchOpen && branchOpen.length > 0 && <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.branchOpen').replace('{hours}', rangesLabel(branchOpen))}</p>}
                 <DayHoursEditor day={hours} onChange={value => { setHours(value); setError(''); }} name={title} disabled={saving} />
             </div>}
-            {error && !conflicts.total && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
-            <ConflictList conflicts={conflicts} timezone={timezone} />
+            {overRule && <AlertBanner variant="warning" compact message={error} action={<Button type="button" size="sm" variant="outline" disabled={saving}
+                onClick={() => void closeLater()}>{t('scheduleForm.overRuleConfirm')}</Button>} />}
+            {error && !overRule && !conflicts.total && <div><AlertBanner variant="danger" compact message={error} />{branchProblem && <BranchHoursLink branchId={branchId} />}</div>}
+            <ConflictList conflicts={conflicts} timezone={timezone} busy={saving}
+                onCloseLater={mode === 'off' && timeOffEndpoint && day.source !== 'absence' && !overRule ? () => void closeLater() : undefined} />
         </div>
     </Dialog>;
 }

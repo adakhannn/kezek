@@ -13,6 +13,7 @@ import { FavoritesOwnerHomeStat } from '@/app/_components/favorites/FavoritesOwn
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WeeklyDigestHomeCard } from '@/app/dashboard/analytics/WeeklyDigestCard';
 import { SelfStaffButton } from '@/app/dashboard/staff/SelfStaffButton';
+import { BookingsToDecidePanel } from '@/components/dashboard/BookingsToDecidePanel';
 import { OwnerRankingsCard } from '@/components/rankings/RankingCards';
 
 export function DashboardHomeClient(props: DashboardHomeClientProps) {
@@ -21,6 +22,8 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
 
     return (
         <main className="mx-auto max-w-[var(--container-2xl)] space-y-6 px-4 py-6 lg:px-8 lg:py-7">
+            <BookingsToDecidePanel bizId={props.bizId} timeZone={props.timezone} />
+
             <DashboardHomeHero
                 displayBizName={viewModel.displayBizName}
                 formattedDateLocalized={viewModel.formattedDateLocalized}

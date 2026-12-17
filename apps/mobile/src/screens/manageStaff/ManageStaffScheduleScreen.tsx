@@ -2,6 +2,7 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
+import BookingsToDecideSection from '../../components/BookingsToDecideSection';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Screen from '../../components/ui/Screen';
@@ -91,6 +92,7 @@ export default function ManageStaffScheduleScreen() {
         >
             {/* The header says "Расписание": one muted line with the person and the business. */}
             <ScreenIntro>{intro}</ScreenIntro>
+            <BookingsToDecideSection bizId={params.bizId} staffId={staff.id} timezone={tz} />
             {editor}
         </Screen>
     );

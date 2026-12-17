@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CancelReason } from '@core-domain/booking';
 
+import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness, resetCurrentBusiness } from '../manage/currentBusiness';
@@ -68,12 +69,16 @@ export function useDashboardScreenData() {
         mutationFn: ({ bookingId, action, reason }: { bookingId: string; action: ManagerBookingAction; reason?: CancelReason }) =>
             runManagerBookingAction(bookingId, action, reason),
         // Whatever the outcome, the list is read again: the booking may have changed elsewhere.
-        onSettled: () => queryClient.invalidateQueries({ queryKey: ['manager-bookings'] }),
+        onSettled: () => {
+            refreshBookingsToDecide(queryClient);
+            return queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
+        },
     });
 
     const onRefresh = async () => {
         setRefreshing(true);
         try {
+            refreshBookingsToDecide(queryClient);
             await Promise.all([businessesQuery.refetch(), bizId ? bookingsQuery.refetch() : Promise.resolve()]);
         } finally {
             setRefreshing(false);

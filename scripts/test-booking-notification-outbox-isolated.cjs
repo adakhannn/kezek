@@ -73,6 +73,11 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     // 20261213090100 needs the booking tables (reschedule_booking_request); the full-chain walk-in test runs it whole.
     // Here: its trigger and reminder bodies, which queue nothing ordinary for a walk-in booking.
     installLiveFunction(sql,'public.booking_notification_enqueue_trigger()');
+    // 20261231280000: no reminder for a visit on a closed day of its master; the rule reads the absences and the time zone.
+    sql(`create schema if not exists private; create table businesses(id uuid primary key,tz text);
+      create table staff_time_off(id uuid primary key default gen_random_uuid(),staff_id uuid,date_from date,date_to date,cancelled_at timestamptz);`);
+    installLiveFunction(sql,'private.booking_on_closed_day(uuid,uuid,timestamp with time zone,timestamp with time zone)');
+    installLiveFunction(sql,'public.booking_day_closed(uuid)');
     installLiveFunction(sql,'public.enqueue_booking_reminders(integer)');
     // 20261226090600: lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
@@ -226,6 +231,18 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     for (const id of [in30h, in10m, cancelled, hold]) assert.equal(reminders(id), '', 'outside the window or not confirmed');
     assert.equal(reminders(fresh), '', 'booked inside the 24 h lead: the confirmation was just sent');
     assert.equal(enqueueReminders(), '0', 'idempotent per (booking, revision, type)');
+    // «Закрыть и решить позже»: the reminder waits while the day of the master is closed, and is due again when it is open.
+    const closedBiz=randomUUID(),closedStaff=randomUUID(),closedBooking=booked('90 minutes');
+    sql(`insert into businesses values('${closedBiz}','Asia/Bishkek');
+      update bookings set biz_id='${closedBiz}',staff_id='${closedStaff}' where id='${closedBooking}';
+      update booking_notification_outbox set created_at=now()-interval '7 days' where booking_id='${closedBooking}';
+      insert into staff_time_off(staff_id,date_from,date_to) select '${closedStaff}',(start_at at time zone 'Asia/Bishkek')::date,(start_at at time zone 'Asia/Bishkek')::date from bookings where id='${closedBooking}';`);
+    assert.equal(call(`select booking_day_closed('${closedBooking}');`), 't');
+    assert.equal(call(`select booking_day_closed('${in3h}');`), 'f', 'no master on the row, no closed day');
+    assert.equal(enqueueReminders(), '0', 'nobody is told to come on a closed day');
+    sql('update staff_time_off set cancelled_at=now();');
+    assert.equal(enqueueReminders(), '1');
+    assert.match(reminders(closedBooking), /^reminder_2h@/, 'the day is open again');
     // Reschedule: a new revision with a fresh confirmation inside the lead time gets no 24 h reminder;
     // the old reminder belongs to the old revision and is fenced as obsolete before any send.
     sql(`update bookings set start_at=now()+interval '21 hours' where id='${moved}';`);

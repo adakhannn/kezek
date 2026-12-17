@@ -93,6 +93,7 @@ export default function ManageBookingDetailsScreen() {
             void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
             void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
             void queryClient.invalidateQueries({ queryKey: ['cancel-requests'] });
+            void queryClient.invalidateQueries({ queryKey: ['bookings-to-decide'] });
             void queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
             void queryClient.invalidateQueries({ queryKey: bookingHistoryKey(bookingId) });
         },

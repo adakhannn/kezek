@@ -25,6 +25,17 @@ assert.equal((await db.query('select count(*)::int n from staff_time_off where i
 await assert.rejects(db.query('update staff_time_off set cancelled_at=null where id=$1',[created]),/SCHEDULE_INVALID/);
 await db.query("insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,'2099-01-05 09:00+06','2099-01-05 10:00+06','confirmed')",[staff,biz,branch]);
 await assert.rejects(insert(),/SCHEDULE_BOOKING_CONFLICT/);
+// 20261231280000: over live bookings only with the mark, and only by a manager; the mark goes away when there was nothing to accept.
+const over = (who, from='2099-01-05') => db.query('insert into staff_time_off(staff_id,biz_id,date_from,date_to,created_by,open_bookings_accepted) values($1,$2,$3,$3,$4,true) returning open_bookings_accepted ok',[staff,biz,from,who]);
+await assert.rejects(over('00000000-0000-0000-0000-000000000005'),/SCHEDULE_FORBIDDEN/); // the master
+await assert.rejects(over(null),/SCHEDULE_FORBIDDEN/);
+assert.equal((await over(owner)).rows[0].ok,true);
+assert.equal((await over(owner,'2099-01-20')).rows[0].ok,false);
+const open = (time) => db.query("insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4::timestamptz,$4::timestamptz+interval '30 minutes','confirmed')",[staff,biz,branch,time]);
+await assert.rejects(open('2099-01-05 15:00+06'),/SCHEDULE_OUTSIDE_WORKING_HOURS/);
+// The visit left there may end earlier, not later.
+await db.query("update bookings set end_at='2099-01-05 09:40+06' where staff_id=$1",[staff]);
+await assert.rejects(db.query("update bookings set end_at='2099-01-05 10:00+06' where staff_id=$1",[staff]),/SCHEDULE_OUTSIDE_WORKING_HOURS/);
 await assertLiveFunctions(sql, { suite: 'test-schedule-absence.mjs' });
 });
 console.log('PASS: absence overrides schedule, overlap and booking conflict blocked, immutable cancellation restores schedule, history kept');

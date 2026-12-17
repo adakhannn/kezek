@@ -27,6 +27,8 @@ export interface OutboxStore {
     prune(): Promise<number>;
     /** Enqueues due client reminders (24 h / 2 h before the visit); returns how many were added. */
     enqueueReminders(): Promise<number>;
+    /** Whether the master does not work on the day of the booking: its visit waits for a manager, the client gets no reminder (booking_day_closed). */
+    bookingDayClosed(event: OutboxEvent): Promise<boolean>;
     /** Enqueues review reminders 24 h after a sent review request without a review (docs/REVIEW_REQUESTS.md). */
     enqueueReviewReminders(): Promise<number>;
     /** Why a review request/reminder of the booking must not go out now, or null (review_request_skip_reason). */
@@ -75,6 +77,13 @@ export function createOutboxStore(admin: SupabaseClient): OutboxStore {
         enqueueReminders: async () => {
             const data = await rpc('enqueue_booking_reminders', { p_limit: 200 });
             if (typeof data !== 'number' || !Number.isInteger(data) || data < 0) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data;
+        },
+        bookingDayClosed: async event => {
+            const { data, error } = await admin.rpc('booking_day_closed', { p_booking_id: event.booking_id });
+            // A database before 20261231280000 has no such days: the reminder goes as before.
+            if (error?.code === 'PGRST202') return false;
+            if (error || typeof data !== 'boolean') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
             return data;
         },
         enqueueReviewReminders: async () => {

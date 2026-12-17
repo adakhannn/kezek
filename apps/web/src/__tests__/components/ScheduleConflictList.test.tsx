@@ -63,7 +63,31 @@ describe('every refused change shows the list', () => {
         fireEvent.click(await screen.findByRole('button', { name: scheduleFormRu['scheduleForm.absenceReviewButton'] }));
         fireEvent.click(screen.getByRole('button', { name: scheduleFormRu['scheduleForm.absenceConfirm'] }));
         expect((await screen.findByRole('link')).textContent).toContain('Айгуль');
-        expect(screen.getAllByText('На эти даты уже есть записи клиентов.')).toHaveLength(1);
+        expect(screen.getByText(scheduleFormRu['scheduleForm.closeLaterTitle'])).toBeTruthy();
+    });
+
+    test('«Закрыть и решить позже» sends the same days again and tells how many bookings are left', async () => {
+        const bodies: object[] = [];
+        const changed = jest.fn();
+        window.addEventListener('kezek:bookings-to-decide', changed);
+        global.fetch = jest.fn(async (_url: unknown, init?: RequestInit) => {
+            if (init?.method !== 'POST') return answer(200, { ok: true, data: { today: '2026-12-16', items: [] } });
+            bodies.push(JSON.parse(String(init.body)));
+            return bodies.length === 1 ? answer(409, refusal('На эти даты уже есть записи клиентов.')) : answer(200, { ok: true, data: { openBookings: 3 } });
+        }) as never;
+        const { container } = render(<TimeOffEditor staffId="s1" onChanged={async () => undefined} />);
+        await screen.findByText(scheduleFormRu['scheduleForm.absenceEmpty']);
+        const [from, to] = Array.from(container.querySelectorAll('input[type="date"]'));
+        fireEvent.change(from, { target: { value: '2026-12-21' } });
+        fireEvent.change(to, { target: { value: '2026-12-22' } });
+        fireEvent.click(await screen.findByRole('button', { name: scheduleFormRu['scheduleForm.absenceReviewButton'] }));
+        expect(screen.queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: scheduleFormRu['scheduleForm.absenceConfirm'] }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Закрыть и решить позже' }));
+        expect(await screen.findByText(/Осталось решить по записям: 3\./)).toBeTruthy();
+        expect(bodies).toEqual([{ from: '2026-12-21', to: '2026-12-22', reason: '' }, { from: '2026-12-21', to: '2026-12-22', reason: '', closeWithBookings: true }]);
+        expect(changed).toHaveBeenCalledTimes(1);
+        window.removeEventListener('kezek:bookings-to-decide', changed);
     });
 
     test('branch hours name the master; an edit clears the list', async () => {
@@ -72,6 +96,8 @@ describe('every refused change shows the list', () => {
         fireEvent.click(screen.getByRole('button', { name: 'branches.schedule.saveButton' }));
         const link = await screen.findByRole('link');
         expect(link.textContent).toContain('Стрижка · Азиз');
+        // Branch hours are not a day off: nothing to close here.
+        expect(screen.queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
         fireEvent.click(screen.getAllByRole('button', { name: 'scheduling.add' })[0]);
         expect(screen.queryByRole('link')).toBeNull();
     });

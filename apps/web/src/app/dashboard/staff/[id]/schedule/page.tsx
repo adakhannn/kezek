@@ -5,6 +5,7 @@ import StaffSchedulePageClient from './StaffSchedulePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { BookingsToDecidePanel } from '@/components/dashboard/BookingsToDecidePanel';
 import ScheduleEditor from '@/components/scheduling/ScheduleEditor';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffScheduleContext } from '@/lib/dashboardStaffReadService';
@@ -48,6 +49,8 @@ export default async function StaffSchedulePage({
                 bizName={bizName}
                 bizCity={bizCity}
             />
+
+            <BookingsToDecidePanel bizId={String(bizId)} staffId={staff.id} />
 
             {legacyContext?.failed ? <LoadFailedNotice /> : explicitScheduling || !legacyContext ? <ScheduleEditor
                 staffId={staff.id}

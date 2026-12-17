@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
+import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -19,7 +21,6 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
 import {
     cancelTimeOff,
-    createTimeOff,
     fetchBranchSchedule,
     fetchScheduleSnapshot,
     fetchTimeOff,
@@ -31,6 +32,7 @@ import { groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule
 import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
+import { useCloseDays } from './useCloseDays';
 import { useScheduleDraft, type ScheduleBase } from './useScheduleDraft';
 
 const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
@@ -75,6 +77,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
+    const closeDays = useCloseDays(bizId, staffId);
 
     const refresh = useCallback(async () => {
         const requestId = ++sequence.current;
@@ -183,6 +186,19 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
         } finally { setSaving(false); }
     };
 
+    /** «Закрыть и решить позже» for the chosen date: the day closes as an absence, the bookings wait in «Нужно решить». */
+    const closeDayLater = async () => {
+        setSaving(true);
+        try {
+            const left = await closeDays({ from: draftFrom, to: draftFrom, reason: '' }, true);
+            clearMessages();
+            await Promise.all([refresh(), draft.reload()]);
+            setNotice({ variant: 'success', message: left ? t('manageStaff.scheduleForm.closedLater', { count: left }) : t('manageStaff.scheduleForm.daySaved', { date: dmy(draftFrom) }) });
+        } catch (error) {
+            failed(error);
+        } finally { setSaving(false); }
+    };
+
     const resetDay = async () => {
         if (!snapshot || !base) return;
         clearMessages();
@@ -215,6 +231,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     }
 
     const busy = saving || loading;
+    const canCloseLater = conflicts.total > 0 && kind === 'day' && !hasWorkingDays(days) && base?.source !== 'absence';
     const branchName = (id: string | null) => branches.find((branch) => branch.id === id)?.name || t('manageStaff.scheduleForm.branchUnavailable');
     const allEmpty = snapshot?.days.every((day) => day.source === 'unconfigured');
     const weekSummary = (week: ScheduleBase) => [
@@ -419,12 +436,13 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                     {notice ? (
                         <FeedbackBanner
                             variant={notice.variant}
-                            message={notice.message}
+                            message={canCloseLater ? t('manageStaff.scheduleForm.closeLaterTitle') : notice.message}
                             compact
                             action={notice.stale ? <Button title={t('manageStaff.form.refresh')} size="sm" variant="outline" onPress={() => void reloadAll()} /> : undefined}
                         />
                     ) : null}
-                    <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={snapshot.timezone} />
+                    <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={snapshot.timezone} busy={saving}
+                        onCloseLater={canCloseLater ? () => void closeDayLater() : undefined} />
                     {base ? (
                         <Button
                             title={t(saving ? 'manageStaff.scheduleForm.save' : kind === 'week' ? 'manageStaff.scheduleForm.saveWeek' : 'manageStaff.scheduleForm.saveDay')}
@@ -508,6 +526,8 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
     const [error, setError] = useState('');
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [notice, setNotice] = useState('');
+    const closeDays = useCloseDays(bizId, staffId);
+    const queryClient = useQueryClient();
     const inFlight = useRef(false);
 
     const load = useCallback(async () => {
@@ -522,15 +542,20 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
         void load().catch((cause) => setError(staffErrorMessage(cause, t('manageStaff.scheduleForm.absenceLoadError'), t)));
     }, [load, t]);
 
-    const create = async () => {
+    /** Other dates: the bookings of the refused ones are no longer the question. */
+    const changed = () => { setReview(false); setConflicts(NO_SCHEDULE_CONFLICTS); setError(''); };
+
+    /** `closeWithBookings`: «Закрыть и решить позже», after the refusal has shown the bookings. */
+    const create = async (closeWithBookings = false) => {
         if (inFlight.current) return;
         setConflicts(NO_SCHEDULE_CONFLICTS);
         if (!validTimeOff(from, to, today)) { setError(t('manageStaff.scheduleForm.absenceInvalid')); return; }
         if (!review) { setError(''); setNotice(''); setReview(true); return; }
         inFlight.current = true; setBusy(true); setError('');
         try {
-            await createTimeOff(bizId, staffId, { from, to, reason });
-            setReview(false); setReason(''); setNotice(t('manageStaff.scheduleForm.absenceCreated'));
+            const left = await closeDays({ from, to, reason }, closeWithBookings);
+            setReview(false); setReason('');
+            setNotice(left ? t('manageStaff.scheduleForm.closedLater', { count: left }) : t('manageStaff.scheduleForm.absenceCreated'));
             await Promise.all([load(), onChanged()]);
         } catch (cause) {
             setConflicts(scheduleConflictsOf(cause));
@@ -552,6 +577,7 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
         try {
             await cancelTimeOff(bizId, staffId, item.id);
             setNotice(t('manageStaff.scheduleForm.absenceCancelled'));
+            refreshBookingsToDecide(queryClient);
             await Promise.all([load(), onChanged()]);
         } catch (cause) {
             setError(staffErrorMessage(cause, t('manageStaff.scheduleForm.absenceSaveError'), t));
@@ -564,9 +590,9 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                 {today ? (
                     <>
                         <DateStepper label={t('manageStaff.scheduleForm.absenceFrom')} value={from || today} min={today} today={today} disabled={busy}
-                            onChange={(value) => { setFromDate(value); if (to < value) setTo(value); setReview(false); }} />
+                            onChange={(value) => { setFromDate(value); if (to < value) setTo(value); changed(); }} />
                         <DateStepper label={t('manageStaff.scheduleForm.absenceTo')} value={to || from || today} min={from || today} disabled={busy}
-                            onChange={(value) => { setTo(value); setReview(false); }} />
+                            onChange={(value) => { setTo(value); changed(); }} />
                     </>
                 ) : null}
                 <FormField label={t('manageStaff.scheduleForm.absenceReason')} value={reason} maxLength={240} editable={!busy}
@@ -585,10 +611,10 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                 </View>
             </View>
             {error ? (
-                <FeedbackBanner variant="danger" message={error} compact
+                <FeedbackBanner variant="danger" message={conflicts.total && review ? t('manageStaff.scheduleForm.closeLaterTitle') : error} compact
                     action={conflicts.total ? undefined : <Button title={t('manageStaff.scheduleForm.retry')} size="sm" variant="outline" onPress={() => void load().then(() => setError('')).catch(() => {})} />} />
             ) : null}
-            <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={timezone} />
+            <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={timezone} busy={busy} onCloseLater={review ? () => void create(true) : undefined} />
             {notice ? <FeedbackBanner variant="success" message={notice} compact /> : null}
             <Text style={ui.label}>{t('manageStaff.scheduleForm.absenceHistory')}</Text>
             {items.length === 0 ? (

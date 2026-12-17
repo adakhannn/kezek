@@ -550,6 +550,8 @@ async function main() {
         // The second file brings back a reschedule_booking_request that raises 40001 (replaced by 20261226090600): put the
         // current one in place again, or a function catalog generated from this database later records the old body.
         sql(liveFunctionSql('public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)'));
+        // And the reminders that wait on a closed day of the master (20261231280000).
+        sql(liveFunctionSql('public.enqueue_booking_reminders(integer)'));
         // Likewise the event types and the single claim of later migrations (20261231200000): the suites after this one use them.
         sql(liveFunctionSql('public.claim_booking_notification(uuid,integer)'));
         // And the shift rule that «Финансы» off leaves out (20261231250000).

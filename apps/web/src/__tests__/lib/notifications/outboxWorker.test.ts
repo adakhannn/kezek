@@ -27,6 +27,7 @@ function setup(deliveries = [delivery('email')]) {
         fail: jest.fn().mockImplementation(async (_event, key, outcome) => { deliveries.find(value => value.delivery_key === key)!.status = outcome === 'retry' ? 'pending' : outcome; }),
         finish: jest.fn().mockResolvedValue(undefined), prune: jest.fn().mockResolvedValue(0),
         enqueueReminders: jest.fn().mockResolvedValue(0),
+        bookingDayClosed: jest.fn().mockResolvedValue(false),
         enqueueReviewReminders: jest.fn().mockResolvedValue(0),
         reviewSkipReason: jest.fn().mockResolvedValue(null),
         deferReviewQuietHours: jest.fn().mockResolvedValue(null),
@@ -235,6 +236,19 @@ describe('reminders', () => {
         await runBookingNotificationWorker({ ...deps, now: () => start - 90 * 60_000 });
         expect(deps.plan).not.toHaveBeenCalled(); expect(deps.send).not.toHaveBeenCalled();
         expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', code, 0);
+    });
+
+    test.each(['reminder_24h', 'reminder_2h'] as const)('%s is not sent while the master does not work that day', async (type) => {
+        const deps = setup();
+        const queued = reminderEvent(type);
+        deps.store.claim.mockImplementation(async (exclude: string[]) => exclude.includes(event.id) ? [] : [queued]);
+        deps.store.booking.mockResolvedValue({ id: 'booking', status: 'confirmed', notification_revision: 4, start_at: new Date(start).toISOString() });
+        deps.store.bookingDayClosed.mockResolvedValue(true);
+        await runBookingNotificationWorker({ ...deps, now: () => start - 90 * 60_000 - (type === 'reminder_24h' ? 18 * 3_600_000 : 0) });
+        expect(deps.store.bookingDayClosed).toHaveBeenCalledWith(queued);
+        expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.send).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(queued, 'obsolete', 'master_day_closed', 0);
     });
 
     test.each([

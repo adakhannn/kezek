@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **350 route-файлов, 422 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **351 route-файлов, 423 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 912 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `52987a42e7d3592d8e047985eeb3224e3df1c4b3a80cb176c4f0f335e83b935d`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 915 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `25027cf0d04d11126131576669eda59c3dc403967a1ce49f2c01e275fa1e21bc`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -140,6 +140,7 @@
 | `/api/bookings/cancel-requests` | GET | [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) | [runCancelRequestListHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/client-identities` | POST | [route](../../apps/web/src/app/api/bookings/client-identities/route.ts) | [runDashboardBookingClientIdentityHttp](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/bookings/internal` | POST | [route](../../apps/web/src/app/api/bookings/internal/route.ts) | [runInternalBookingHttp](../../apps/web/src/lib/internalBookingHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/to-decide` | GET | [route](../../apps/web/src/app/api/bookings/to-decide/route.ts) | [runBookingsToDecideHttp](../../apps/web/src/lib/scheduling/bookingsToDecide.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/delete` | POST | [route](../../apps/web/src/app/api/branches/[id]/delete/route.ts) | [runBranchDeleteHttp](../../apps/web/src/lib/branchDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/schedule` | GET, POST | [route](../../apps/web/src/app/api/branches/[id]/schedule/route.ts) | [runGetBranchScheduleHttp, runSaveBranchScheduleHttp](../../apps/web/src/lib/branchScheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/update` | POST | [route](../../apps/web/src/app/api/branches/[id]/update/route.ts) | [runBranchUpdateHttp](../../apps/web/src/lib/branchUpdateHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |

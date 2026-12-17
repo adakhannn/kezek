@@ -1,8 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
 import { ExplicitScheduleEditor } from '../../../screens/manageStaff/ExplicitScheduleEditor';
+import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
@@ -57,7 +59,11 @@ beforeEach(() => {
     });
 });
 
-const renderEditor = () => render(<ExplicitScheduleEditor bizId="biz-1" staffId="staff-1" branches={[{ id: BRANCH, name: 'Центр' }]} homeBranchId={BRANCH} />);
+const renderEditor = () => render(
+    <QueryClientProvider client={createTestQueryClient()}>
+        <ExplicitScheduleEditor bizId="biz-1" staffId="staff-1" branches={[{ id: BRANCH, name: 'Центр' }]} homeBranchId={BRANCH} />
+    </QueryClientProvider>,
+);
 const openWeek = () => screen.findByTestId('schedule-edit-1', undefined, { timeout: 5000 });
 const removeFirstRange = (day: string) => fireEvent.press(within(screen.getByTestId(`schedule-edit-${day}`)).getByLabelText('Рабочее время: Удалить 1'));
 const fillFromBranch = (rows: unknown[]) => {
@@ -204,6 +210,8 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         const row = await screen.findByText('21.12.2026 11:00 · Айгуль');
         expect(screen.getByText('Стрижка, Укладка')).toBeTruthy();
         expect(screen.getByText(/Показаны первые 1 из 23/)).toBeTruthy();
+        // A changed week is not a closed day.
+        expect(screen.queryByTestId('schedule-close-later')).toBeNull();
         fireEvent.press(row);
         expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', { bizId: 'biz-1', tz: 'Asia/Bishkek', bookingId: 'b-1', move: true });
         // The change is still in the form after a look at the booking.
@@ -225,8 +233,71 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         fireEvent.press(await screen.findByText('Подтвердить отсутствие'));
         expect(await screen.findByText('16.12.2026 11:00 · Клиент')).toBeTruthy();
         expect(screen.getByText('Маникюр')).toBeTruthy();
-        expect(screen.getByText('На эти даты уже есть записи клиентов.')).toBeTruthy();
+        expect(screen.getByText(/Решите по ним сейчас или закройте дни и решите позже/)).toBeTruthy();
         expect(screen.queryByText(/из 1/)).toBeNull();
+    });
+
+    /** The time-off route: `answers` in order, the last one stays; returns the bodies sent. */
+    const answerAbsences = (...answers: (() => unknown)[]) => {
+        const previous = api.getMockImplementation()!;
+        const bodies: unknown[] = [];
+        api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => {
+            if (!endpoint.includes('/time-off') || options?.method !== 'POST') return previous(endpoint, options);
+            bodies.push(JSON.parse(String(options.body)));
+            return (answers.length > 1 ? answers.shift()! : answers[0])();
+        });
+        return bodies;
+    };
+    const refuse = (details: object) => () => { throw Object.assign(new Error('m'), { status: 409, details: { ok: false, message: 'm', ...details } }); };
+    const booked = { error: 'conflict', total: 1, details: [{ id: 'b-2', start_at: '2026-12-16T05:00:00Z', timezone: 'Asia/Bishkek', client_name: 'Айгуль', services: [] }] };
+
+    test('days with bookings can be closed at once and decided later', async () => {
+        const bodies = answerAbsences(refuse(booked), () => ({ ok: true, data: { openBookings: 3 } }));
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Проверить отсутствие'));
+        expect(screen.queryByTestId('schedule-close-later')).toBeNull();
+        fireEvent.press(await screen.findByText('Подтвердить отсутствие'));
+        fireEvent.press(await screen.findByTestId('schedule-close-later'));
+        expect(await screen.findByText(/Осталось решить по записям: 3\./)).toBeTruthy();
+        expect(bodies).toEqual([{ from: TODAY, to: TODAY, reason: '' }, { from: TODAY, to: TODAY, reason: '', closeWithBookings: true }]);
+        expect(screen.queryByTestId('schedule-close-later')).toBeNull();
+    });
+
+    test('a group that already rests asks once, also when bookings come next; a declined question closes nothing', async () => {
+        const bodies = answerAbsences(refuse({ error: 'day_off_occupied' }), refuse(booked), () => ({ ok: true, data: { openBookings: 1 } }));
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Проверить отсутствие'));
+        fireEvent.press(await screen.findByText('Подтвердить отсутствие'));
+        fireEvent.press(await screen.findByTestId('schedule-close-later'));
+        expect(await screen.findByText(/Осталось решить по записям: 1\./)).toBeTruthy();
+        expect(mockConfirm).toHaveBeenCalledTimes(1);
+        expect(bodies).toEqual([
+            { from: TODAY, to: TODAY, reason: '' }, { from: TODAY, to: TODAY, reason: '', confirmOverRule: true },
+            { from: TODAY, to: TODAY, reason: '', confirmOverRule: true, closeWithBookings: true },
+        ]);
+        mockConfirm.mockResolvedValue(false);
+        bodies.length = 0;
+        const again = answerAbsences(refuse({ error: 'day_off_occupied' }));
+        fireEvent.press(screen.getByText('Проверить отсутствие'));
+        fireEvent.press(await screen.findByText('Подтвердить отсутствие'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(2));
+        expect(again).toEqual([{ from: TODAY, to: TODAY, reason: '' }]);
+    });
+
+    test('one date made a day off over bookings closes as an absence of that day', async () => {
+        post.mockImplementation(refuse(booked));
+        const bodies = answerAbsences(() => ({ ok: true, data: { openBookings: 1 } }));
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Конкретный день'));
+        await screen.findByTestId('schedule-edit-day');
+        removeFirstRange('day');
+        fireEvent.press(screen.getByText('Сохранить'));
+        fireEvent.press(await screen.findByTestId('schedule-close-later'));
+        expect(await screen.findByText(/Осталось решить по записям: 1\./)).toBeTruthy();
+        expect(bodies).toEqual([{ from: TODAY, to: TODAY, reason: '', closeWithBookings: true }]);
     });
 
     test('a refused save names the visits without internal numbers (an answer without names)', async () => {

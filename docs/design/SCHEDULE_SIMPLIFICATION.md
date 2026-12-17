@@ -253,6 +253,8 @@ select staff_id, effective_from, revision from staff_schedule_versions v where k
   and not exists(select 1 from jsonb_each(days) d where jsonb_array_length(d.value->'intervals')>0);
 ```
 
+**Шаг 6 собран** (17 декабря 2026, миграции 20261231220000 и 20261231280000; вторая в прод не применена): [как работает](../EXPLICIT_STAFF_SCHEDULES.md#закрыть-день-с-записями-решить-позже). Отличия от плана: список «нужно решить» считается по действующему отсутствию, а не по `schedule_contains_booking` (иначе в него попали бы записи сверх графика); красный блок стоит на нынешних страницах, потому что «Графика» команды (шаг 5) ещё нет; напоминание руководителю накануне не сделано.
+
 ### Миграции по шагам
 
 - **4:** `branch_closures(id, biz_id, branch_id, date_from, date_to, public_note, created_by, cancelled_at, cancelled_by)`; запись только через функцию сервисной роли; без пересечений; проверка записей под той же блокировкой, что `replace_branch_schedule`.

@@ -19,6 +19,7 @@
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
 | `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
 | `GET /api/bookings/cancel-requests` | Вход; что видно, решает SQL | Нет wrapper |
+| `GET /api/bookings/to-decide` | Вход; что видно, решает SQL | Нет wrapper |
 | `POST /api/bookings/internal` | Verified user + SQL authority конкретного бизнеса/филиала/сотрудника | Ingress normal + verified-user budget |
 | `POST /api/branches/create` | Контекст бизнеса + его владелец или superadmin | `critical` |
 | `POST /api/branches/[id]/delete` | Контекст бизнеса + superadmin | Нет wrapper |
@@ -254,6 +255,15 @@ Browser сохраняет только request ID под хешем actor/actio
 Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID. Управляющие получают все открытые запросы бизнеса, администратор филиала — своего филиала, мастер — свои; остальные — пустой список.
 
 Успех: `{ "ok": true, "requests": [...] }`, до 200, ближайший визит первым: `id`, `booking_id`, `at`, `start_at`, `end_at`, `client_name`, `staff_name`, `branch_name`, `service_name_ru|ky|en`, `reason_code`, `reason_text`, `can_decide`, `mine`. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`.
+
+<!-- api-contract: GET /api/bookings/to-decide -->
+### GET `/api/bookings/to-decide`
+
+Источники: [route](../../apps/web/src/app/api/bookings/to-decide/route.ts) → [HTTP](../../apps/web/src/lib/scheduling/bookingsToDecide.ts) → `bookings_to_decide` ([20261231280000](../../supabase/migrations/20261231280000_close_day_with_bookings.sql)). Правила — [EXPLICIT_STAFF_SCHEDULES](../EXPLICIT_STAFF_SCHEDULES.md#закрыть-день-с-записями-решить-позже).
+
+«Нужно решить»: подтверждённые записи на дни, когда их мастер не работает. Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID, `&staff_id=` — UUID, только один мастер. Управляющие получают записи бизнеса, администратор филиала — своего филиала; остальные, в том числе мастер, — пустой список.
+
+Успех: `{ "ok": true, "bookings": [...], "total": number }`, до 20, ближайший визит первым: `id`, `start_at`, `end_at`, `timezone`, `client_name`, `staff_name`, `services: [{ name_ru, name_ky, name_en }]`, `staff_id`, `branch_name`, `queue` (талон живой очереди), `can_move`. Телефона нет. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`, в том числе пока миграция не применена.
 
 <!-- api-contract: GET /api/bookings/[id]/move -->
 ### GET `/api/bookings/[id]/move`

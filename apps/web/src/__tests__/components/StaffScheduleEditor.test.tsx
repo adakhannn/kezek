@@ -137,8 +137,45 @@ describe('owner schedule page', () => {
         const dialog = await screen.findByRole('dialog');
         fireEvent.click(within(dialog).getByRole('radio', { name: 'Выходной' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
-        await within(dialog).findByText(/На это время есть записи клиентов/);
+        await within(dialog).findByText(/На эти даты есть записи клиентов/);
         expect(within(dialog).getByText(/5 дек\. • 12:00/)).not.toBeNull();
+    });
+
+    test('a day off over bookings can be closed at once and decided later; the rule of the picks is asked about once', async () => {
+        const fetchMock = mockApi({ postStatus: 409, post: { ok: false, error: 'conflict', message: 'm', details: [{ id: 'b1', start_at: '2026-12-05T06:00:00Z' }] } });
+        const schedule = fetchMock.getMockImplementation()!;
+        const absences: object[] = [];
+        fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+            if (init?.method !== 'POST' || !url.endsWith('/time-off')) return schedule(url, init);
+            absences.push(JSON.parse(String(init.body)));
+            return Promise.resolve(absences.length === 1
+                ? { ok: false, status: 409, json: async () => ({ ok: false, error: 'day_off_occupied', message: 'Дни уже заняты.' }) }
+                : { ok: true, status: 200, json: async () => ({ ok: true, data: { openBookings: 1 } }) });
+        });
+        renderEditor();
+        fireEvent.click(await screen.findByRole('button', { name: /Изменить: сб, 5 декабря/ }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Выходной' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+        fireEvent.click(await within(dialog).findByRole('button', { name: 'Закрыть и решить позже' }));
+        await within(dialog).findByText('Дни уже заняты.');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Назначить сверх правила' }));
+        await screen.findByText(/Осталось решить по записям: 1\./);
+        expect(absences).toEqual([{ from: TODAY, to: TODAY, closeWithBookings: true }, { from: TODAY, to: TODAY, closeWithBookings: true, confirmOverRule: true }]);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    test('shorter hours over bookings are not a closed day: nothing to decide later', async () => {
+        mockApi({ postStatus: 409, post: { ok: false, error: 'conflict', message: 'm', details: [{ id: 'b1', start_at: '2026-12-05T06:00:00Z' }] } });
+        renderEditor();
+        fireEvent.click(await screen.findByRole('button', { name: /Изменить: сб, 5 декабря/ }));
+        const dialog = await screen.findByRole('dialog');
+        await within(dialog).findByText('Филиал работает: 09:00–20:00');
+        fireEvent.change(within(dialog).getByLabelText(/: Начало$/), { target: { value: '14:00' } });
+        fireEvent.change(within(dialog).getByLabelText(/: Окончание$/), { target: { value: '15:00' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+        await within(dialog).findByText(/На это время есть записи клиентов/);
+        expect(within(dialog).queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
     });
 
     test('regular week: tick Monday, copy it to the weekdays, confirm once', async () => {

@@ -110,6 +110,16 @@ assert.equal((await db.query('select client_name,status from bookings where id=$
 await assert.rejects(db.query("update bookings set start_at=start_at+interval '1 hour',end_at=end_at+interval '1 hour' where id=$1", [past]), OUTSIDE);
 await db.query("update bookings set status='cancelled' where id=$1", [past]);
 
+// (f) 20261231280000, a day closed over bookings: a hold made just before is not confirmed there, a visit only gets shorter.
+const held = (await db.query("insert into bookings(biz_id,branch_id,staff_id,start_at,end_at,status,expires_at) values($1,$2,$3,'2099-01-20 12:00+06','2099-01-20 13:00+06','hold',now()+interval '2 minutes') returning id", [biz, branch, staff2])).rows[0].id;
+const left = (await internal('2099-01-20T10:00:00+06:00', 60, staff2)).rows[0].id;
+await assert.rejects(absent(staff2, '2099-01-20'), /SCHEDULE_BOOKING_CONFLICT/);
+await db.query("insert into staff_time_off(staff_id,biz_id,date_from,date_to,created_by,open_bookings_accepted) values($1,$2,'2099-01-20','2099-01-20',$3,true)", [staff2, biz, owner]);
+await assert.rejects(db.query("update bookings set status='confirmed',expires_at=null where id=$1", [held]), OUTSIDE);
+await db.query("update bookings set end_at='2099-01-20 10:45+06' where id=$1", [left]);
+await assert.rejects(db.query("update bookings set end_at='2099-01-20 11:00+06' where id=$1", [left]), OUTSIDE);
+await db.query("update bookings set status='paid' where id=$1", [left]);
+
 await assertLiveFunctions(sql, { suite: 'test-booking-absence-guard.mjs', stubs });
 });
 console.log('PASS: absence days refuse internal, complex and direct bookings for masters without versions in the business time zone, versioned masters unchanged, moves onto an absence refused, other edits allowed');

@@ -30,12 +30,15 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
     const [error, setError] = useState<string | null>(null);
     const { request, actions } = history;
     const canMove = actions?.can_move === true;
-    // «/booking/<id>#move» (the list of a refused schedule change): the move opens at once, and only once.
+    const canCancel = actions?.can_cancel === true && actions.can_decide !== true;
+    // «/booking/<id>#move» and «#cancel» (the list of a refused schedule change, «Нужно решить»): the step opens at once, and only once.
     useEffect(() => {
-        if (!canMove || window.location.hash !== '#move') return;
+        const { hash } = window.location;
+        if (!(canMove && hash === '#move') && !(canCancel && hash === '#cancel')) return;
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-        setMoving(true);
-    }, [canMove]);
+        if (hash === '#move') setMoving(true);
+        else setAsking('cancel');
+    }, [canMove, canCancel]);
     // The error outlives the buttons: «уже решили» comes together with a page that has none.
     if (!error && (!actions || !Object.values(actions).some(Boolean))) return null;
 

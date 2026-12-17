@@ -659,6 +659,8 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 - `details`: до 20 ближайших записей по времени `[{ id, start_at, end_at, timezone, client_name, staff_name, services: [{ name_ru, name_ky, name_en }] }]`. Только те, которые этот человек вправе открыть: решает база (`schedule_conflict_bookings` → `_internal_booking_actor_allowed`), телефона нет. Поля имён могут быть `null`, если имена не прочитались: неделя и день тогда сохраняют время записей, остальные отказы остаются без `details`.
 - `total`: сколько записей мешает всего, вместе с непоказанными. Нет, если база ещё без миграции 20261231240000.
 
+Отсутствие можно назначить и поверх записей: повторить `POST /api/staff/[id]/time-off` с `closeWithBookings: true`, записи уйдут в [«Нужно решить»](BOOKING_AND_CATALOG.md#get-apibookingsto-decide). У остальных четырёх изменений такого пути нет.
+
 Старые сборки приложения читают из `details` только `id` и `start_at`. Разбор ответа общий для сайта и приложения: [scheduleConflicts.ts](../../packages/shared-client/src/scheduleConflicts.ts), сервер — [conflictBookings.ts](../../apps/web/src/lib/scheduling/conflictBookings.ts).
 
 ### POST `/api/staff/[id]/schedule`
@@ -697,8 +699,8 @@ RPC проверяет actor, активность staff/филиала, буд�
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как GET time-off |
-| Body | from/to — существующие YYYY-MM-DD; from >= сегодня бизнеса, to >= from, разница <=365 дней; optional reason string/null, длина <=240; причина trim, пустая становится null. С `DAY_OFF_PICKS_ENABLED`: optional `confirmOverRule` boolean; ключ `kind` — 400 invalid (выходные ставятся только через `/api/dashboard/days-off`) |
-| Успех | `data` — созданная строка с полями GET (включая `kind: "absence"`) и `overRuleDays: string[]` — дни, назначенные сверх правила «один отдыхающий в группе филиалов» (без флага — всегда `[]`); записывается created_by=userId. С флагом запись идёт через RPC `create_staff_absence` (при выключенной настройке бизнеса это прежняя вставка) |
+| Body | from/to — существующие YYYY-MM-DD; from >= сегодня бизнеса, to >= from, разница <=365 дней; optional reason string/null, длина <=240; причина trim, пустая становится null. С `DAY_OFF_PICKS_ENABLED`: optional `confirmOverRule` boolean; optional `closeWithBookings` boolean (работает и без флага, нужна миграция 20261231280000; не boolean — 400): закрыть дни, хотя есть записи клиентов, записи остаются; ключ `kind` — 400 invalid (выходные ставятся только через `/api/dashboard/days-off`) |
+| Успех | `data` — созданная строка с полями GET (включая `kind: "absence"`) и `overRuleDays: string[]` — дни, назначенные сверх правила «один отдыхающий в группе филиалов» (без флага — всегда `[]`) и `openBookings: number` — сколько записей осталось решить (не 0 только с `closeWithBookings`); записывается created_by=userId. С флагом запись идёт через RPC `create_staff_absence` (при выключенной настройке бизнеса это прежняя вставка) |
 | Ошибки | 400 invalid для входа/SCHEDULE_INVALID; 409 conflict для SCHEDULE_BOOKING_CONFLICT (со [списком записей](#отказ-графика-из-за-записей)) и SCHEDULE_ABSENCE_OVERLAP; с флагом и включённой настройкой — 409 `day_off_overlap` (`details.days: ["YYYY-MM-DD"]` — выбранные выходные мастера в диапазоне) и 409 `day_off_occupied` (`details.days: [{ date, occupants }]`; повторить с `confirmOverRule: true`); общие 503/401/403/404 и неожиданные ошибки как GET |
 
 В HTTP нет строгого запрета неизвестных полей. Проверка пересечений bookings/отсутствий делегирована БД; catch только отображает её маркеры. Источники: [route](../../apps/web/src/app/api/staff/[id]/time-off/route.ts), [handler](../../apps/web/src/lib/scheduling/timeOffServer.ts), [validDate](../../apps/web/src/lib/scheduling/model.ts).

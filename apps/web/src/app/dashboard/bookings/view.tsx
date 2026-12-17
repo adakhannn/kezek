@@ -11,6 +11,7 @@ import type { BranchRow, ServiceRow, StaffRow, TabKey } from './components/booki
 import { notify } from './notify';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { BookingsToDecidePanel } from '@/components/dashboard/BookingsToDecidePanel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getBusinessTimezone } from '@/lib/time';
 
@@ -79,6 +80,7 @@ export default function AdminBookingsView({
 
     return (
         <div className="space-y-5 px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8 xl:px-8">
+            <BookingsToDecidePanel bizId={bizId} timeZone={timezone} />
             <CancelRequestsPanel bizId={bizId} timeZone={timezone} />
             <section className="rounded-[30px] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-md)] sm:p-5 lg:p-6">
                 <PageHeader

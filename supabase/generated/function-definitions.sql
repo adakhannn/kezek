@@ -755,6 +755,21 @@ end;
 $function$
 ;
 
+-- signature: private.booking_on_closed_day(uuid,uuid,timestamp with time zone,timestamp with time zone)
+CREATE OR REPLACE FUNCTION private.booking_on_closed_day(p_staff uuid, p_biz uuid, p_start timestamp with time zone, p_end timestamp with time zone)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (
+        select 1 from public.staff_time_off t join public.businesses z on z.id = p_biz
+         where t.staff_id = p_staff and t.cancelled_at is null
+           and p_start < ((t.date_to + 1)::timestamp at time zone coalesce(nullif(btrim(z.tz), ''), 'Asia/Bishkek'))
+           and p_end > (t.date_from::timestamp at time zone coalesce(nullif(btrim(z.tz), ''), 'Asia/Bishkek')))
+$function$
+;
+
 -- signature: private.booking_own_master(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION private.booking_own_master(p_actor uuid, p_biz uuid, p_staff uuid)
  RETURNS boolean
@@ -3550,6 +3565,30 @@ CREATE OR REPLACE FUNCTION private.schedule_conflict_detail(p_ids uuid[])
  SET search_path TO 'pg_catalog'
 AS $function$
     select jsonb_build_object('total', cardinality(p_ids), 'ids', to_jsonb(p_ids[1:20]))::text
+$function$
+;
+
+-- signature: private.schedule_keeps_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)
+CREATE OR REPLACE FUNCTION private.schedule_keeps_booking(p_staff uuid, p_branch uuid, p_start timestamp with time zone, p_end timestamp with time zone)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare d jsonb; day date; tz text; a timestamp; z timestamp; biz uuid;
+begin
+    if public.schedule_contains_booking(p_staff, p_branch, p_start, p_end) then return true; end if;
+    select s.biz_id, coalesce(b.tz, 'Asia/Bishkek') into biz, tz from public.staff s join public.businesses b on b.id = s.biz_id where s.id = p_staff;
+    if biz is null or not private.booking_on_closed_day(p_staff, biz, p_start, p_end) then return false; end if;
+    a := p_start at time zone tz; z := p_end at time zone tz; day := a::date;
+    select p.planned into d from private.schedule_planned_days(array[p_staff], day, day, true) p;
+    -- The question of schedule_contains_booking, asked of the day as if there were no absence.
+    return coalesce((d ->> 'branch_id')::uuid = p_branch and z > a and z::date = day
+        and exists (select 1 from jsonb_array_elements(d -> 'intervals') w
+            where day + (w ->> 'start')::time <= a and day + (w ->> 'end')::time >= z)
+        and not exists (select 1 from jsonb_array_elements(d -> 'breaks') w
+            where tsrange(day + (w ->> 'start')::time, day + (w ->> 'end')::time, '[)') && tsrange(a, z, '[)')), false);
+end;
 $function$
 ;
 
@@ -7276,6 +7315,17 @@ AS $function$
 $function$
 ;
 
+-- signature: public.booking_day_closed(uuid)
+CREATE OR REPLACE FUNCTION public.booking_day_closed(p_booking_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce((select private.booking_on_closed_day(b.staff_id, b.biz_id, b.start_at, b.end_at) from public.bookings b where b.id = p_booking_id), false)
+$function$
+;
+
 -- signature: public.booking_history(uuid,uuid)
 CREATE OR REPLACE FUNCTION public.booking_history(p_booking_id uuid, p_actor_id uuid)
  RETURNS jsonb
@@ -7523,6 +7573,30 @@ AS $function$
   join public.services primary_service on primary_service.id=b.service_id
   join public.businesses biz on biz.id=b.biz_id
   where b.id=p_id;
+$function$
+;
+
+-- signature: public.bookings_to_decide(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.bookings_to_decide(p_actor uuid, p_biz uuid, p_staff uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with open as materialized (
+        select b.id, b.staff_id, b.branch_id, b.start_at, b.source = 'walk_in' as queue, private.booking_move_refusal(b) is null as can_move
+          from public.bookings b
+         where b.biz_id = p_biz and b.status = 'confirmed' and b.end_at > now() and (p_staff is null or b.staff_id = p_staff)
+           and b.staff_id in (select t.staff_id from public.staff_time_off t where t.biz_id = p_biz and t.cancelled_at is null)
+           and private.booking_on_closed_day(b.staff_id, b.biz_id, b.start_at, b.end_at)
+           and private.booking_team_access(p_actor, b.biz_id, b.branch_id)
+    )
+    select jsonb_build_object('total', (select count(*) from open), 'bookings', coalesce((
+        select jsonb_agg(r.value || jsonb_build_object('staff_id', o.staff_id, 'queue', o.queue, 'can_move', o.can_move,
+                   'branch_name', (select br.name from public.branches br where br.id = o.branch_id)) order by o.start_at, o.id)
+          from jsonb_array_elements(public.schedule_conflict_bookings(p_actor, p_biz,
+                   array(select f.id from open f order by f.start_at, f.id limit 20))) r
+          join open o on o.id = (r.value ->> 'id')::uuid), '[]'::jsonb))
 $function$
 ;
 
@@ -10350,13 +10424,19 @@ CREATE OR REPLACE FUNCTION public.check_explicit_schedule_booking()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare business_tz text;
+declare business_tz text; stays boolean:=false; confirms boolean:=false;
 begin
+    if TG_OP='UPDATE' then
+        -- 20261231280000: the booking keeps its master and lies inside its own time (a visit that ended earlier): it lands nowhere new.
+        stays:=old.status::text in ('hold','confirmed','paid') and new.staff_id=old.staff_id and new.branch_id is not distinct from old.branch_id
+            and new.start_at>=old.start_at and new.end_at<=old.end_at and new.start_at<new.end_at;
+        confirms:=old.status::text='hold' and new.status::text in ('confirmed','paid');
+    end if;
     perform 1 from public.staff where id=new.staff_id for update;
     if new.status::text in ('hold','confirmed','paid')
-        and (TG_OP='INSERT' or new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
+        and (TG_OP='INSERT' or confirms or (not stays and (new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
              or new.staff_id is distinct from old.staff_id
-             or old.status::text not in ('hold','confirmed','paid'))
+             or old.status::text not in ('hold','confirmed','paid'))))
     then
         business_tz:=coalesce((select nullif(btrim(b.tz),'') from public.businesses b where b.id=new.biz_id),'Asia/Bishkek');
         if exists(select 1 from public.staff_time_off t where t.staff_id=new.staff_id and t.cancelled_at is null
@@ -10366,8 +10446,8 @@ begin
     end if;
     if new.status::text in ('hold','confirmed','paid')
         and exists(select 1 from public.staff_schedule_versions where staff_id=new.staff_id)
-        and (TG_OP='INSERT' or new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
-             or new.staff_id is distinct from old.staff_id or new.branch_id is distinct from old.branch_id
+        and (TG_OP='INSERT' or (not stays and (new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
+             or new.staff_id is distinct from old.staff_id or new.branch_id is distinct from old.branch_id))
              or (new.status::text in ('confirmed','paid') and old.status::text not in ('confirmed','paid')))
     then
         if not public.schedule_contains_booking(new.staff_id,new.branch_id,new.start_at,new.end_at)
@@ -12378,8 +12458,8 @@ begin
 end $function$
 ;
 
--- signature: public.create_staff_absence(uuid,uuid,uuid,date,date,text,boolean)
-CREATE OR REPLACE FUNCTION public.create_staff_absence(p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_reason text, p_confirm_over_rule boolean DEFAULT false)
+-- signature: public.create_staff_absence(uuid,uuid,uuid,date,date,text,boolean,boolean)
+CREATE OR REPLACE FUNCTION public.create_staff_absence(p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_reason text, p_confirm_over_rule boolean DEFAULT false, p_close_with_bookings boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -12400,6 +12480,7 @@ declare
     v_group uuid[];
     v_row public.staff_time_off%rowtype;
     v_over jsonb := '[]'::jsonb;
+    v_open integer := 0;
 begin
     if p_actor is null or p_biz is null or p_staff is null or p_from is null or p_to is null then
         raise exception using errcode = '22023', message = 'DAY_OFF_INVALID';
@@ -12452,8 +12533,17 @@ begin
         end if;
     end if;
     -- 4. The absence (guard_staff_absence_booking: overlaps and bookings raise as before).
-    insert into public.staff_time_off (biz_id, staff_id, date_from, date_to, reason, kind, created_by)
-    values (p_biz, p_staff, p_from, p_to, v_reason, 'absence', p_actor) returning * into v_row;
+    --    20261231280000: p_close_with_bookings lets the absence stand over live bookings; they are counted after the insert, under
+    --    the master's lock, so the number also has the ones made while the manager was reading the refusal.
+    insert into public.staff_time_off (biz_id, staff_id, date_from, date_to, reason, kind, created_by, open_bookings_accepted)
+    values (p_biz, p_staff, p_from, p_to, v_reason, 'absence', p_actor, coalesce(p_close_with_bookings, false)) returning * into v_row;
+    if v_row.open_bookings_accepted then
+        select count(*) into v_open from public.bookings b
+         where b.staff_id = p_staff and b.biz_id = p_biz and b.status = 'confirmed' and b.end_at > now()
+           and private.booking_on_closed_day(b.staff_id, b.biz_id, b.start_at, b.end_at)
+           and b.start_at < ((p_to + 1)::timestamp at time zone (v_window ->> 'time_zone'))
+           and b.end_at > (p_from::timestamp at time zone (v_window ->> 'time_zone'));
+    end if;
     if jsonb_array_length(v_over) > 0 then
         insert into public.staff_day_off_log (biz_id, staff_id, day, action, actor, actor_is_manager, frozen, forced, details)
         values (p_biz, p_staff, p_from, 'absence_over_rule', p_actor, true, p_from < (v_window ->> 'next_week_start')::date, true,
@@ -12461,7 +12551,8 @@ begin
                     'days', (select coalesce(jsonb_agg(e), '[]'::jsonb) from (select e from jsonb_array_elements(v_over) e limit 60) x)));
     end if;
     return jsonb_build_object('ok', true, 'id', v_row.id, 'date_from', v_row.date_from, 'date_to', v_row.date_to, 'reason', v_row.reason,
-        'kind', v_row.kind, 'created_at', v_row.created_at, 'cancelled_at', v_row.cancelled_at, 'over_rule_days', v_over);
+        'kind', v_row.kind, 'created_at', v_row.created_at, 'cancelled_at', v_row.cancelled_at, 'over_rule_days', v_over,
+        'open_bookings', v_open);
 end;
 $function$
 ;
@@ -13322,6 +13413,8 @@ begin
             and b.start_at > now() + w.min_lead and b.start_at <= now() + w.lead_time
         where b.created_at <= b.start_at - w.lead_time
           and b.source is distinct from 'walk_in'
+          -- 20261231280000: the master does not work that day and nobody has decided yet what happens to the visit.
+          and not private.booking_on_closed_day(b.staff_id, b.biz_id, b.start_at, b.end_at)
           and not exists (select 1 from public.booking_notification_outbox o
               where o.booking_id = b.id and o.booking_revision = b.notification_revision
                 and (o.event_type = w.event_type
@@ -15188,7 +15281,10 @@ AS $function$
  if exists(select 1 from public.staff_time_off t where t.staff_id=new.staff_id and t.biz_id=new.biz_id and t.cancelled_at is null and t.date_from<=new.date_to and t.date_to>=new.date_from) then raise exception 'SCHEDULE_ABSENCE_OVERLAP'; end if;
  select coalesce(tz,'Asia/Bishkek') into business_tz from public.businesses where id=new.biz_id;
  select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.staff_id=new.staff_id and b.biz_id=new.biz_id and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now())) and b.end_at>now() and b.start_at<((new.date_to+1)::timestamp at time zone business_tz) and b.end_at>(new.date_from::timestamp at time zone business_tz);
- if blocking is not null then raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
+ if blocking is null then new.open_bookings_accepted:=false;
+ elsif not new.open_bookings_accepted then raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking);
+ elsif not public.schedule_actor_can_manage(new.created_by,new.biz_id) then raise exception 'SCHEDULE_FORBIDDEN';
+ end if;
  return new;
  end $function$
 ;
@@ -17202,7 +17298,7 @@ begin
             and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
             and (b.start_at at time zone tz)::date>=p_from
             and (p_kind='week' or (b.start_at at time zone tz)::date=p_from)
-            and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at)) c;
+            and not private.schedule_keeps_booking(p_staff,b.branch_id,b.start_at,b.end_at)) c;
         if conflicts is not null then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;
     exception when raise_exception then
         if sqlerrm='SCHEDULE_BOOKING_CONFLICT' then
@@ -18963,7 +19059,7 @@ begin
     select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.biz_id=p_biz and b.branch_id=p_branch and b.end_at>now()
         and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
         and exists(select 1 from public.staff_schedule_versions v where v.staff_id=b.staff_id)
-        and not public.schedule_contains_booking(b.staff_id,b.branch_id,b.start_at,b.end_at);
+        and not private.schedule_keeps_booking(b.staff_id,b.branch_id,b.start_at,b.end_at);
     if blocking is not null then
         raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
 end;
@@ -21932,7 +22028,7 @@ begin
     -- A conflicting future reservation aborts membership, assignments and audit together.
     select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.staff_id=p_staff and b.end_at>now()
         and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
-        and not public.schedule_contains_booking(p_staff,b.branch_id,b.start_at,b.end_at);
+        and not private.schedule_keeps_booking(p_staff,b.branch_id,b.start_at,b.end_at);
     if blocking is not null then
         raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
     return jsonb_build_object('note','HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED');

@@ -50,8 +50,8 @@ function baselineTrigger(baseline, name, table) {
 // on bookings and legacy rules. None changed after the prod baseline except grants (20261119050000) and
 // check_explicit_schedule_booking, redefined by 20261223090000_booking_absence_guard (applied below), and
 // 20261223100000 (schedule_planned_day split out of schedule_effective_day, branch locks FOR NO KEY UPDATE
-// in transfer_staff_home and replace_branch_schedule), applied whole after it, and 20261231240000 (the
-// refusals over bookings name them).
+// in transfer_staff_home and replace_branch_schedule), applied whole after it, 20261231240000 (the
+// refusals over bookings name them) and 20261231280000 (a day closed over bookings).
 const SCHEDULE_FUNCTIONS = [
     'schedule_validate_day', 'schedule_actor_can_manage', 'schedule_bound_to_branch', 'resolve_staff_day_legacy',
     'schedule_effective_day', 'resolve_staff_day', 'schedule_contains_booking', 'publish_staff_schedule',
@@ -103,6 +103,14 @@ async function installBookingWriters(sql, baseline) {
 export const BILLING_NOT_LAUNCHED_STUB = {
     'private.billing_launched()': { reason: 'tariffs not launched: the fixture has no billing tables (billing_settings)', skip: ['body'] },
 };
+
+/** create_staff_absence of 20261231280000 and the rule of its mark: for a suite that has the day-off tables (20261224090000). */
+export async function closeDayCommand() {
+    const close = '20261231280000_close_day_with_bookings.sql';
+    const text = await migration(close);
+    return `${part(text, close, 'drop function public.create_staff_absence(', '-- ---------------------------------------------------------------- 6.')}
+alter table public.staff_time_off add constraint staff_time_off_open_bookings_absence check (not open_bookings_accepted or kind = 'absence');`;
+}
 
 /**
  * Builds the fixture with `sql` (text run as postgres). `bookingWriters` adds hold_slot, hold_slot_guest,
@@ -185,6 +193,11 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     const listsText = await migration(lists);
     await sql(part(listsText, lists, 'create function private.schedule_conflict_detail(', 'create function public.schedule_conflict_bookings('));
     await sql(part(listsText, lists, 'CREATE OR REPLACE FUNCTION public.publish_staff_schedule(', '\ncommit;'));
+    // 20261231280000: a manager may close a day over bookings. The command and the list need tables this fixture does not have
+    // (closeDayCommand below, scripts/sql/probe-close-day-later.sql); the helpers, the schedule writers and both guards are here.
+    const close = '20261231280000_close_day_with_bookings.sql';
+    await sql(part(await migration(close), close, 'create function private.booking_on_closed_day(', '-- ---------------------------------------------------------------- 5.'));
+    await sql('alter table public.staff_time_off add column open_bookings_accepted boolean not null default false;');
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

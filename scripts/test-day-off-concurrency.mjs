@@ -28,7 +28,7 @@
 import assert from 'node:assert/strict';
 import { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
-import { setupScheduleFixture, migration, id, biz, branch as B1, branch2 as B2, staff as M0, owner, other } from './lib/explicit-schedule-fixture.mjs';
+import { closeDayCommand, setupScheduleFixture, migration, id, biz, branch as B1, branch2 as B2, staff as M0, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
 const B3 = id(7);
 const M1 = id(30), M2 = id(31), M3 = id(32), M4 = id(33), M6 = id(35), M7 = id(36), M8 = id(37);
@@ -69,6 +69,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await sql(await migration('20261224090000_staff_day_off.sql'));
     await sql(await migration('20261224090100_staff_day_off_rpcs.sql'));
     await sql(await migration('20261224100000_day_off_perf.sql'));
+    // 20261231280000: create_staff_absence with p_close_with_bookings.
+    await sql(await closeDayCommand());
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     // The test clock (the chain's private.day_off_now() is now()).
@@ -154,6 +156,16 @@ delete from staff_day_off_profile; delete from bookings; update staff set is_act
     assert.equal(plain.kind, 'absence');
     assert.deepEqual(plain.over_rule_days, []);
     assert.equal(await value('select count(*) from day_off_branch_locks l where false'), '0');
+    // «Закрыть и решить позже» (20261231280000): only with the parameter, and only for a manager.
+    const visit = (who, where) => sql(`insert into bookings(biz_id,branch_id,service_id,staff_id,start_at,end_at,status) values('${biz}','${where}','${SERVICE}','${who}','${N.fri} 10:00+06','${N.fri} 11:00+06','confirmed')`);
+    await visit(M1, B1);
+    await raises(`select create_staff_absence('${owner}','${biz}','${M1}','${N.fri}','${N.fri}',null)`, 'P0001', 'SCHEDULE_BOOKING_CONFLICT');
+    await raises(`select create_staff_absence('${U[M1]}','${biz}','${M1}','${N.fri}','${N.fri}',null,false,true)`, '42501', 'DAY_OFF_FORBIDDEN');
+    const closed = await one(`create_staff_absence('${owner}','${biz}','${M1}','${N.fri}','${N.fri}',null,false,true)`);
+    assert.equal(closed.ok, true);
+    assert.equal(closed.open_bookings, 1);
+    await assert.rejects(visit(M1, B1), /SCHEDULE_OUTSIDE_WORKING_HOURS|no_overlap/);
+    assert.equal(plain.open_bookings, 0);
     await reset();
     const enabled = await settings(true);
     assert.deepEqual(enabled, { enabled: true, opens_at: '10:00', default_mode: 'pick', default_quota: 1 });

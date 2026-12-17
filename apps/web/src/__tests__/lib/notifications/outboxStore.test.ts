@@ -37,6 +37,17 @@ test('enqueues due reminders through the bounded service RPC and rejects a malfo
     await expect(store.enqueueReminders()).rejects.toThrow('OUTBOX_DATABASE_FAILED');
 });
 
+test('a day closed over its bookings is asked of the database; an older database has none', async () => {
+    const rpc = jest.fn().mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'not found' } })
+        .mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } });
+    const store = createOutboxStore({ rpc } as never);
+    const reminder = { ...event, booking_id: 'booking', event_type: 'reminder_2h' } as OutboxEvent;
+    expect(await store.bookingDayClosed(reminder)).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('booking_day_closed', { p_booking_id: 'booking' });
+    expect(await store.bookingDayClosed(reminder)).toBe(false);
+    await expect(store.bookingDayClosed(reminder)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+});
+
 test('review requests: reminders and the skip reason go through their service RPCs (docs/REVIEW_REQUESTS.md)', async () => {
     const rpc = jest.fn().mockResolvedValueOnce({ data: 2, error: null }).mockResolvedValueOnce({ data: 'review_exists', error: null })
         .mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: 5, error: null })

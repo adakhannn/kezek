@@ -50,7 +50,7 @@ export function useOpenCancelRequests(bizId: string | null | undefined): Booking
 /** Every screen that shows the booking or its request reads it again. */
 export function refreshAfterCancelRequest(queryClient: QueryClient, bookingId: string): void {
     for (const queryKey of [
-        ['booking-history', bookingId], ['booking', bookingId], ['cancel-requests'], ['staff-bookings'],
+        ['booking-history', bookingId], ['booking', bookingId], ['cancel-requests'], ['bookings-to-decide'], ['staff-bookings'],
         ['manage-booking-details'], ['manage-bookings-list'], ['manage-calendar-day'], ['manager-bookings'],
     ]) void queryClient.invalidateQueries({ queryKey });
 }

@@ -70,6 +70,11 @@ function createEventProcessor({ store, plan, send, now = Date.now, returnReminde
             if (isReminderType(event.event_type) && reminderWindowPassed(booking, event.event_type, now())) {
                 return await finish('obsolete', 'reminder_window_passed');
             }
+            // «Закрыть и решить позже» (docs/EXPLICIT_STAFF_SCHEDULES.md): nobody is told to come to a master who does not
+            // work that day. Same rule as enqueue_booking_reminders(), for an event queued just before the day was closed.
+            if (isReminderType(event.event_type) && await store.bookingDayClosed(event)) {
+                return await finish('obsolete', 'master_day_closed');
+            }
             if (!event.prepared_at) {
                 // A review request is checked once more before it is prepared: a review written meanwhile,
                 // the business turning requests off, an opt-out or a request sent for another visit end it.

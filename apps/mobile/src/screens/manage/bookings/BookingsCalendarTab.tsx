@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 
+import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
+import BookingsToDecideSection from '../../../components/BookingsToDecideSection';
 import Avatar from '../../../components/ui/Avatar';
 import Badge from '../../../components/ui/Badge';
 import ChipGroup from '../../../components/ui/ChipGroup';
@@ -68,6 +70,7 @@ export default function BookingsCalendarTab({
     const [date, setDate] = useState(() => todayInTz(timezone));
     const [branchId, setBranchId] = useState('all');
     const [refreshing, setRefreshing] = useState(false);
+    const queryClient = useQueryClient();
     const query = useQuery({
         queryKey: ['manage-calendar-day', bizId, date],
         queryFn: () => fetchCalendarDay(bizId, date, timezone),
@@ -92,11 +95,13 @@ export default function BookingsCalendarTab({
 
     const onRefresh = async () => {
         setRefreshing(true);
+        refreshBookingsToDecide(queryClient);
         try { await query.refetch(); } finally { setRefreshing(false); }
     };
 
     return (
         <Screen refreshing={refreshing} onRefresh={onRefresh} testID="bookings-calendar-tab">
+            <BookingsToDecideSection bizId={bizId} timezone={timezone} />
             <Section gap={space.md}>
                 <DateNavigator value={date} onChange={setDate} timeZone={timezone} testID="calendar-date" />
                 {options.branches.length > 1 ? (

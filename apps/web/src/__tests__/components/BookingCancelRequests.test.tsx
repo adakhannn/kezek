@@ -59,6 +59,20 @@ describe('the booking page of the team', () => {
         expect(window.location.search).toBe('?x=1');
     });
 
+    test('«#cancel» opens the question about the reason, only for who may cancel', () => {
+        const page = (actions: Partial<BookingHistoryActionsDto>) => <BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history(actions)} />;
+        window.history.replaceState(null, '', '/booking/b-1#cancel');
+        const { unmount } = render(page({ can_request: true }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        unmount();
+        window.history.replaceState(null, '', '/booking/b-1#cancel');
+        render(page({ can_cancel: true }));
+        expect(screen.getByRole('dialog')).toBeTruthy();
+        expect(window.location.hash).toBe('');
+        // Nothing is cancelled by the link itself.
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     test('a sent request is shown with its way back', async () => {
         render(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" timeZone="Asia/Bishkek" history={history({ can_withdraw: true }, { ...request, mine: true })} />);
         expect(screen.getByText('Вы сообщили, что не сможете принять')).toBeTruthy();

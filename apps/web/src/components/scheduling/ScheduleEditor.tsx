@@ -67,7 +67,7 @@ export default function ScheduleEditor({ staffId, branches, homeBranchId }: {
             </div>
         </details>
 
-        {editing && snapshot && <DayEditDialog day={editing} endpoint={endpoint} revision={snapshot.revision} timezone={snapshot.timezone}
+        {editing && snapshot && <DayEditDialog day={editing} endpoint={endpoint} timeOffEndpoint={`/api/staff/${staffId}/time-off`} revision={snapshot.revision} timezone={snapshot.timezone}
             branches={branches} homeBranchId={homeBranchId} onClose={() => setEditing(null)} onSaved={saved} />}
         <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
     </div>;

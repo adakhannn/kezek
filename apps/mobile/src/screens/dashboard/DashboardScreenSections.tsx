@@ -13,6 +13,7 @@ import ErrorState from '../../components/ui/ErrorState';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import Screen from '../../components/ui/Screen';
+import BookingsToDecideSection from '../../components/BookingsToDecideSection';
 import { SignOutRow } from '../../components/SignOutRow';
 import Section from '../../components/ui/Section';
 import { SkeletonList } from '../../components/ui/Skeleton';
@@ -121,6 +122,7 @@ export function DashboardScreenSections(props: Props) {
                 </Card>
             </View>
 
+            <BookingsToDecideSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} />
             <OpenCancelRequestsSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} onOpenBooking={props.onOpenBooking} />
 
             {menu.length > 0 ? (

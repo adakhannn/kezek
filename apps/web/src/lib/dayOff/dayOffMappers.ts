@@ -274,7 +274,7 @@ function mapBooking(value: unknown): DayOffBooking {
     return { id: str(b.id), startAt: str(b.start_at), endAt: str(b.end_at), serviceName: strOrNull(b.service_name), clientName: strOrNull(b.client_name) };
 }
 
-/** create_staff_absence success: the time-off item of the existing route plus overRuleDays. */
+/** create_staff_absence success: the time-off item of the existing route plus overRuleDays and the visits left there (closeWithBookings). */
 export function mapAbsenceResult(value: unknown) {
     const r = rec(value, 'absence');
     return {
@@ -286,6 +286,7 @@ export function mapAbsenceResult(value: unknown) {
         created_at: str(r.created_at),
         cancelled_at: strOrNull(r.cancelled_at),
         overRuleDays: list(r.over_rule_days).map(str),
+        openBookings: typeof r.open_bookings === 'number' ? r.open_bookings : 0,
     };
 }
 

@@ -503,6 +503,9 @@ grant select, insert, update on public.reviews to authenticated;
 
         // 20261213090100 (walk-in queue) needs booking tables this suite does not build; its trigger and reminder bodies:
         await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
+        // 20261231280000: the reminders ask for the closed days of the master.
+        sql('create table if not exists public.staff_time_off(staff_id uuid, date_from date, date_to date, cancelled_at timestamptz);');
+        await installLiveFunction(sql, 'private.booking_on_closed_day(uuid,uuid,timestamp with time zone,timestamp with time zone)');
         await installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
         await assertLiveFunctions(sql, { suite: 'test-review-requests-isolated.cjs' });
         console.log('PASS review requests: paid trigger and send time out of quiet hours, every skip reason at enqueue and send, 7-day rule and batch order, quiet-hours deferral, WhatsApp quota rule, link redaction, one reminder, hashed single-use links, account and guest reviews, opt-out, cabinet numbers, column guard, ACL, re-run no-op.');

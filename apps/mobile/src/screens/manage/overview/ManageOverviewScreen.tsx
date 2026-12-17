@@ -3,10 +3,12 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, ru } from 'date-fns/locale';
 
+import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
+import BookingsToDecideSection from '../../../components/BookingsToDecideSection';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import ListRow, { KeyValueRow, ListGroup } from '../../../components/ui/ListRow';
@@ -78,6 +80,7 @@ export default function ManageOverviewScreen() {
     const { t, locale } = useLanguage();
     const business = useCurrentBusinessReady(params.bizId);
     const [refreshing, setRefreshing] = useState(false);
+    const queryClient = useQueryClient();
     const query = useQuery({
         queryKey: ['manage-overview', params.bizId],
         queryFn: fetchOverview,
@@ -109,6 +112,7 @@ export default function ManageOverviewScreen() {
     const weights = data.ratingWeights;
     const onRefresh = async () => {
         setRefreshing(true);
+        refreshBookingsToDecide(queryClient);
         try { await query.refetch(); } finally { setRefreshing(false); }
     };
 
@@ -119,6 +123,8 @@ export default function ManageOverviewScreen() {
                 <Text style={styles.heroName} numberOfLines={2}>{data.bizName || params.bizName || t('ops.home.defaultBizName')}</Text>
                 <ScreenIntro>{`${longDate(data.formattedDate, locale, data.timezone)}${data.bizCity ? ` · ${data.bizCity}` : ''}`}</ScreenIntro>
             </View>
+
+            <BookingsToDecideSection bizId={params.bizId} timezone={data.timezone} />
 
             <StatGrid>
                 {METRICS.map((metric) => (

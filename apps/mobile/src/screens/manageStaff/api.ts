@@ -237,8 +237,12 @@ export async function fetchTimeOff(bizId: string, staffId: string): Promise<{ to
     return unwrap(await request<{ today: string; items: TimeOff[] }>(bizId, `/api/staff/${id(staffId)}/time-off`), 'time_off_failed');
 }
 
-export async function createTimeOff(bizId: string, staffId: string, input: { from: string; to: string; reason: string }): Promise<void> {
-    unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/time-off`, json(input)), 'time_off_save_failed');
+export type TimeOffInput = { from: string; to: string; reason: string };
+
+/** Returns how many bookings the absence left to decide («Закрыть и решить позже», `closeWithBookings`). */
+export async function createTimeOff(bizId: string, staffId: string, input: TimeOffInput & { confirmOverRule?: true; closeWithBookings?: true }): Promise<number> {
+    const saved = unwrap(await request<{ openBookings?: number } | null>(bizId, `/api/staff/${id(staffId)}/time-off`, json(input)), 'time_off_save_failed');
+    return saved?.openBookings ?? 0;
 }
 
 export async function cancelTimeOff(bizId: string, staffId: string, timeOffId: string): Promise<void> {

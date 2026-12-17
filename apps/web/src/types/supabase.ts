@@ -6421,6 +6421,7 @@ export type Database = {
                     "date_to": string;
                     "id": string;
                     "kind": string;
+                    "open_bookings_accepted": boolean;
                     "reason": string | null;
                     "staff_id": string;
                 };
@@ -6435,6 +6436,7 @@ export type Database = {
                     "date_to": string;
                     "id"?: string;
                     "kind"?: string;
+                    "open_bookings_accepted"?: boolean;
                     "reason"?: string | null;
                     "staff_id": string;
                 };
@@ -6448,6 +6450,7 @@ export type Database = {
                     "date_to"?: string;
                     "id"?: string;
                     "kind"?: string;
+                    "open_bookings_accepted"?: boolean;
                     "reason"?: string | null;
                     "staff_id"?: string;
                 };
@@ -9170,6 +9173,12 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "booking_day_closed": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: boolean;
+            };
             "booking_history": {
                 Args: {
                     "p_actor_id": string;
@@ -9212,6 +9221,14 @@ export type Database = {
                     "status": Database["public"]['Enums']["booking_status"];
                     "tz": string;
                 }[];
+            };
+            "bookings_to_decide": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff"?: string;
+                };
+                Returns: Json;
             };
             "branch_admins_effective": {
                 Args: {
@@ -9911,6 +9928,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_close_with_bookings"?: boolean;
                     "p_confirm_over_rule"?: boolean;
                     "p_from": string;
                     "p_reason": string;

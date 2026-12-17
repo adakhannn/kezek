@@ -22,6 +22,7 @@ export default async function DashboardHome() {
 
     return (
         <DashboardHomeClient
+            bizId={context.bizId}
             staffApplications={data.staffApplications}
             bizName={data.bizName}
             bizCity={data.bizCity}
