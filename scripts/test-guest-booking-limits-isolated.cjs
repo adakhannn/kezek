@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-guest-limits-' + randomUUID();
@@ -152,7 +153,8 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     sql(source('20261125150100_client_reschedule.sql'));
     sql(source('20261110133000_internal_booking_requests.sql'));
     // 20261231300000: an administrator of a branch may book only while the branch is open.
-    sql('create schema if not exists private;');
+    // 20261231320000: or whoever has the reception desk of the branch open.
+    sql(deskAccessSql());
     for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     sql(source('20261110140000_booking_legacy_surface.sql'));
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-whatsapp-inbox-' + randomUUID();
 const run = (args, input, allowError = false) => {
@@ -115,7 +116,8 @@ const expectFailure = (statement, pattern) => {
     // dropped (20261119020000). The inbox only confirms and cancels, so no schedule is needed.
     sql(source('20261110133000_internal_booking_requests.sql'));
     // 20261231300000: an administrator of a branch may book only while the branch is open.
-    sql('create schema if not exists private;');
+    // 20261231320000: or whoever has the reception desk of the branch open.
+    sql(deskAccessSql());
     for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     installLiveFunction(sql, 'public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)');
     sql(source('20261118100000_booking_service_staff_checks.sql'));

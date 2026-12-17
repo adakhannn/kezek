@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
 const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, installLiveFunction, liveFunctionSql }=require('./live-schema.cjs');
+const { deskAccessSql }=require('./reception-desk-access.cjs');
 export const ids = {
  biz:'a0000000-0000-4000-8000-000000000001', otherBiz:'a0000000-0000-4000-8000-000000000002',
  staff:'b0000000-0000-4000-8000-000000000001', otherStaff:'b0000000-0000-4000-8000-000000000002',
@@ -155,6 +156,9 @@ export async function setupFinanceFixture(sql) {
  // 20261231300000: an administrator of the branch marks visits too. The fixture has none: the probe of the full chain covers them.
  await sql('create table if not exists public.branch_admins(branch_id uuid,user_id uuid,primary key(branch_id,user_id))');
  await sql(await migrationPart('20261231300000_business_administrators.sql','CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(','-- ---------------------------------------------------------------- 8.'));
+ // 20261231320000: so does whoever has the reception desk open (test-booking-events-db.mjs and the probe open one; here nobody does).
+ await sql(deskAccessSql());
+ await sql(await migrationPart('20261231320000_reception_desk.sql','CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(','-- ---------------------------------------------------------------- 4.'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;
