@@ -42,8 +42,8 @@
 --   run select public.bookings_to_decide(owner, biz) for the businesses concerned before, and settle what it names.
 --   re-run enqueue_booking_reminders of 20261213090100, publish_staff_schedule, replace_branch_schedule, transfer_staff_home and
 --     guard_staff_absence_booking of 20261231240000, check_explicit_schedule_booking of 20261223090000 (create or replace);
---   drop function public.create_staff_absence(uuid, uuid, uuid, date, date, text, boolean, boolean), then re-run the create function and its
---     two grants of 20261224090100;
+--   drop function public.create_staff_absence(uuid, uuid, uuid, date, date, text, boolean, boolean), then re-run its create function of
+--     20261224090100, revoke all on it from public, anon, authenticated and grant execute on it to service_role;
 --   drop function public.bookings_to_decide(uuid, uuid, uuid), public.booking_day_closed(uuid),
 --     private.schedule_keeps_booking(uuid, uuid, timestamptz, timestamptz), private.booking_on_closed_day(uuid, uuid, timestamptz, timestamptz);
 --   alter table public.staff_time_off drop constraint staff_time_off_open_bookings_absence, drop column open_bookings_accepted;
