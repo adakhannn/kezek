@@ -24,6 +24,7 @@ export const serverBookingKy = {
     'server.booking.movePriceRises': 'Жаңы күнү кардардын акциясы же пакети иштебейт, визит кымбаттап калат. Башка күндү тандаңыз.',
     'server.booking.moveClientUnreachable': 'Билдирүү кардарга жетпейт. Адегенде ага өзүңүз чалыңыз же жазыңыз, анан жылдырууну ырастаңыз.',
     'server.booking.moveClientSoon': 'Визитке эки сааттан аз калды, кардар билдирүүнү көрбөй калышы мүмкүн. Адегенде ага чалыңыз, анан жылдырууну ырастаңыз.',
+    'server.booking.clientNotAllowed': 'Бул кардарды бул жерден тандоого болбойт. Атын жана телефонун жазыңыз.',
     'server.booking.rescheduleForbidden': 'Жазылууну анын кардары гана жылдыра алат',
     'server.booking.rescheduleAlreadyStarted': 'Жазылуу башталып калды. Аны уюм гана жылдыра алат.',
     'server.booking.rescheduleNotConfirmed': 'Ырасталган жазылууну гана жылдырууга болот',

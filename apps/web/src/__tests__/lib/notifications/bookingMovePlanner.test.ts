@@ -1,7 +1,9 @@
+import { listBusinessManagerUserIds } from '@/lib/businessManagerAccess';
 import { planBookingNotifications } from '@/lib/notifications/BookingNotificationPlanner';
 import type { BookingRow } from '@/lib/notifications/types';
 import { listPushTokens } from '@/lib/pushTokens';
 
+jest.mock('@/lib/businessManagerAccess', () => ({ listBusinessManagerUserIds: jest.fn() }));
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
 jest.mock('@/lib/env', () => ({
     getEmailFrom: () => 'noreply@kezek.test', getSiteOrigin: () => 'https://kezek.test', getTimezone: () => 'Asia/Bishkek',
@@ -58,6 +60,7 @@ beforeEach(() => {
     for (const id of ['client', 'owner', 'manager', 'admin', 'old', 'new']) profiles[id] = profile();
     notice = moved();
     rpc.mockClear();
+    jest.mocked(listBusinessManagerUserIds).mockResolvedValue(['owner', 'manager']);
     jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => ['client', 'owner', 'manager', 'admin', 'old', 'new'].filter((id) => ids.includes(id)).map(push) as never);
 });
 
@@ -143,4 +146,17 @@ test('not a move: the ordinary confirmation; a failed read is a failed preparati
     const failure = { message: 'offline' };
     rpc.mockResolvedValueOnce({ data: null, error: failure } as never);
     await expect(planBookingNotifications(admin, booking, 'confirm')).rejects.toBe(failure);
+});
+
+test('an administrator of the branch reads the move without the number of the client and the price', async () => {
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    for (const id of ['owner', 'admin']) emails[id] = [`${id}@kezek.test`];
+    const messages = await sent();
+    const to = (user: string) => messages.find((message) => message.to === `email:${user}@kezek.test`)!.text;
+    expect(to('owner')).toContain('+996555000111');
+    expect(to('admin')).toContain('Имя: Имя');
+    expect(to('admin')).not.toMatch(/996555000111|\b500\b/);
+    // Who manages is not guessed: a failed read is a failed preparation, and the event is tried again.
+    jest.mocked(listBusinessManagerUserIds).mockRejectedValueOnce(new Error('down'));
+    await expect(sent()).rejects.toThrow('down');
 });

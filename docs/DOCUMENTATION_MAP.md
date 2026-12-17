@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 136.
+Документов: 137.
 
 | Документ | Путь |
 | --- | --- |
@@ -68,6 +68,7 @@
 | [Уведомления о бронировании](../apps/web/src/lib/notifications/README.md) | `apps/web/src/lib/notifications/README.md` |
 | [Валидация данных в API Routes](../apps/web/src/lib/validation/README.md) | `apps/web/src/lib/validation/README.md` |
 | [Синхронизация типов и схем](../apps/web/src/lib/validation/README_TYPES.md) | `apps/web/src/lib/validation/README_TYPES.md` |
+| [Администратор салона](ADMINISTRATOR.md) | `docs/ADMINISTRATOR.md` |
 | [Application anti-abuse policy](APPLICATION_ANTI_ABUSE_POLICY.md) | `docs/APPLICATION_ANTI_ABUSE_POLICY.md` |
 | [Для кого: услуги и салоны для женщин и для мужчин](AUDIENCE_SPLIT.md) | `docs/AUDIENCE_SPLIT.md` |
 | [Отмена и перенос записи салоном: причина и история](BOOKING_CANCELLATION.md) | `docs/BOOKING_CANCELLATION.md` |

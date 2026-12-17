@@ -24,6 +24,7 @@ export const serverBookingRu = {
     'server.booking.movePriceRises': 'На новую дату не действует акция или пакет клиента, и визит станет дороже. Выберите другую дату.',
     'server.booking.moveClientUnreachable': 'Сообщение до клиента не дойдёт. Сначала позвоните или напишите ему сами, затем подтвердите перенос.',
     'server.booking.moveClientSoon': 'До визита меньше двух часов, клиент может не увидеть сообщение. Сначала позвоните ему, затем подтвердите перенос.',
+    'server.booking.clientNotAllowed': 'Этого клиента здесь нельзя выбрать. Впишите имя и телефон.',
     'server.booking.rescheduleForbidden': 'Перенести запись может только её клиент',
     'server.booking.rescheduleAlreadyStarted': 'Запись уже началась. Перенести её может только организация.',
     'server.booking.rescheduleNotConfirmed': 'Перенести можно только подтверждённую запись',

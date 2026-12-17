@@ -53,14 +53,17 @@ export function WalkInQueuePanel({
     branches,
     services,
     timezone,
+    desk = false,
 }: {
     branches: BranchRow[];
     services: ServiceRow[];
     timezone: string;
+    /** The administrator's cabinet: its own routes, no client list and no link to the settings. */
+    desk?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const [branchId, setBranchId] = useState<string | null>(branches[0]?.id ?? null);
-    const queue = useWalkInQueue(branchId);
+    const queue = useWalkInQueue(branchId, desk ? '/api/administrator/queue' : '/api/dashboard/queue');
     const [adding, setAdding] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [removing, setRemoving] = useState<QueueEntry | null>(null);
@@ -114,12 +117,12 @@ export function WalkInQueuePanel({
                     <div className="min-w-0">
                         <p className="type-label text-[var(--text-primary)]">
                             {who}
-                            {entry.client_phone ? <span className="type-caption ml-2 text-[var(--text-muted)]">{entry.client_phone}</span> : null}
+                            {entry.client_phone || entry.client_phone_masked ? <span className="type-caption ml-2 text-[var(--text-muted)]">{entry.client_phone || entry.client_phone_masked}</span> : null}
                         </p>
                         <p className="type-caption text-[var(--text-secondary)]">
                             {entry.services.map((service) => serviceName(service, locale)).join(', ')}
                         </p>
-                        {entry.client_id || entry.client_phone ? (
+                        {!desk && (entry.client_id || entry.client_phone) ? (
                             <ClientCardLauncher
                                 className="block"
                                 clientId={entry.client_id}
@@ -248,8 +251,8 @@ export function WalkInQueuePanel({
             {board && off ? (
                 <AlertBanner
                     variant="info"
-                    message={boardHasTickets(board) ? t('queue.offWithTickets', 'Очередь выключена: новых мест нет, текущие дорабатывают до конца дня.') : t('queue.off', 'Живая очередь выключена. Включите её в настройках бизнеса.')}
-                    action={<Link className="type-label underline" href="/dashboard/settings">{t('queue.settingsLink', 'Открыть настройки')}</Link>}
+                    message={boardHasTickets(board) ? t('queue.offWithTickets', 'Очередь выключена: новых мест нет, текущие дорабатывают до конца дня.') : desk ? t('administrator.queueOff') : t('queue.off', 'Живая очередь выключена. Включите её в настройках бизнеса.')}
+                    action={desk ? null : <Link className="type-label underline" href="/dashboard/settings">{t('queue.settingsLink', 'Открыть настройки')}</Link>}
                 />
             ) : null}
 
@@ -262,6 +265,7 @@ export function WalkInQueuePanel({
                     busy={queue.busy === 'add'}
                     onAdd={queue.add}
                     onClose={() => setAdding(false)}
+                    accountLookup={!desk}
                     newRequestId={queue.newRequestId}
                 />
             ) : null}

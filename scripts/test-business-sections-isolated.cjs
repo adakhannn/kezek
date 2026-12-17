@@ -86,6 +86,8 @@ let created = false;
         await sql(`set check_function_bodies = off;\n${['public.finance_is_platform_admin(uuid)', 'public.enqueue_supply_reminders(integer)',
             'public.can_use_promotion(uuid,uuid,uuid,uuid)'].map(liveFunctionSql).join('\n')}`);
         await sql(`set check_function_bodies = off;\n${migration}`);
+        // 20261231300000 lets an administrator mark a visit; that rule is in scripts/sql/probe-administrators.sql.
+        await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)')}`);
         await sql(`insert into auth.users(id) values ${Object.values(who).map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${biz.a}', '${who.owner}', 'A'), ('${biz.b}', '${who.ownerB}', 'B');
             insert into public.branches values ('${branch.a}', '${biz.a}'), ('${branch.b}', '${biz.b}');

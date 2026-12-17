@@ -23,6 +23,7 @@ import { runServerCancelBooking } from '@/lib/serverCancelBookingService';
 import { getServiceClient } from '@/lib/supabaseService';
 
 const businessCancel = jest.fn();
+const readBooking = jest.fn();
 const REASON = { reason_code: 'master_unavailable' } as const;
 
 describe('bookingCancelRouteService', () => {
@@ -36,11 +37,11 @@ describe('bookingCancelRouteService', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         businessCancel.mockReset().mockResolvedValue({ data: { changed: true, already_cancelled: false }, error: null });
-        jest.mocked(getServiceClient).mockReturnValue({ rpc: businessCancel } as never);
+        jest.mocked(getServiceClient).mockReturnValue({ rpc: businessCancel, from: readBooking } as never);
     });
 
     test('returns not_found when booking does not exist', async () => {
-        mockSupabase.from.mockReturnValue({
+        readBooking.mockReturnValue({
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockReturnThis(),
             maybeSingle: jest.fn().mockResolvedValue({
@@ -66,8 +67,15 @@ describe('bookingCancelRouteService', () => {
         });
     });
 
+    test('a failed read is a failure, not «no such booking»', async () => {
+        const failure = { message: 'connection lost' };
+        readBooking.mockReturnValue({ select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: null, error: failure }) });
+        mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        await expect(runBookingCancelRoute({ supabase: mockSupabase as never, bookingId: 'booking-1' })).rejects.toBe(failure);
+    });
+
     test('cancels client owned booking and sends notify callback', async () => {
-        mockSupabase.from.mockReturnValue({
+        readBooking.mockReturnValue({
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockReturnThis(),
             maybeSingle: jest.fn().mockResolvedValue({
@@ -106,7 +114,7 @@ describe('bookingCancelRouteService', () => {
     });
 
     test('allows manager access when booking belongs to manager business', async () => {
-        mockSupabase.from.mockReturnValue({
+        readBooking.mockReturnValue({
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockReturnThis(),
             maybeSingle: jest.fn().mockResolvedValue({
@@ -144,7 +152,7 @@ describe('bookingCancelRouteService', () => {
     });
 
     describe('explicit management check (the app\'s Bearer caller, O1)', () => {
-        const bookingOf = (bizId: string | null) => mockSupabase.from.mockReturnValue({
+        const bookingOf = (bizId: string | null) => readBooking.mockReturnValue({
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockReturnThis(),
             maybeSingle: jest.fn().mockResolvedValue({ data: { id: 'booking-1', client_id: 'client-1', biz_id: bizId, status: 'confirmed' }, error: null }),
@@ -187,11 +195,11 @@ describe('bookingCancelRouteService', () => {
             await expect(runBookingCancelRoute(request)).rejects.toBe(failure);
         });
 
-        test('someone who does not manage that business is refused and nothing is cancelled', async () => {
+        test('someone else\'s booking does not exist for the caller, and nothing is cancelled', async () => {
             bookingOf('biz-2');
             businessCancel.mockResolvedValue({ data: null, error: { message: 'BOOKING_FORBIDDEN' } });
             const result = await runBookingCancelRoute({ supabase: mockSupabase as never, bookingId: 'booking-1', isBusinessManager: jest.fn().mockResolvedValue(false) });
-            expect(result).toMatchObject({ ok: false, status: 403, error: 'forbidden' });
+            expect(result).toMatchObject({ ok: false, status: 404, error: 'not_found' });
             expect(businessCancel.mock.calls.map(([name]) => name)).toEqual(['booking_history']);
             expect(runServerCancelBooking).not.toHaveBeenCalled();
         });
@@ -215,11 +223,12 @@ describe('bookingCancelRouteService', () => {
             expect(businessCancel).toHaveBeenCalledTimes(1);
         });
 
-        test('a booking without a business is refused without asking', async () => {
+        test('a booking without a business is nobody\'s to cancel but its client\'s', async () => {
             bookingOf(null);
             const isBusinessManager = jest.fn();
+            businessCancel.mockResolvedValue({ data: null, error: { message: 'BOOKING_FORBIDDEN' } });
             const result = await runBookingCancelRoute({ supabase: mockSupabase as never, bookingId: 'booking-1', isBusinessManager });
-            expect(result).toMatchObject({ ok: false, status: 403 });
+            expect(result).toMatchObject({ ok: false, status: 404 });
             expect(isBusinessManager).not.toHaveBeenCalled();
         });
     });

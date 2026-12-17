@@ -9,6 +9,7 @@ import { adminAnalyticsKy } from './adminAnalytics.ky';
 import { adminBillingKy } from './adminBilling.ky';
 import { adminCatalogKy } from './adminCatalog.ky';
 import { adminOpsKy } from './adminOps.ky';
+import { administratorsKy } from './administrators.ky';
 import { apiDocsKy } from './apiDocs.ky';
 import { applicationHistoryKy } from './applicationHistory';
 import { assistantKy } from './assistant.ky';
@@ -106,4 +107,5 @@ export const ky: Translations = Object.assign(
     clientsKy,
     promotionKy,
     returnRemindersKy,
+    administratorsKy,
 );

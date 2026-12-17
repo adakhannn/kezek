@@ -50,6 +50,7 @@ export default async function PricingPage() {
         ...(telegramAssistantReady() ? [t('pricing.facts.telegram')] : []),
         t('pricing.facts.weeklyDigest'),
         t('pricing.facts.sections'),
+        t('pricing.facts.administrator'),
         ...(catalog.launched ? [] : aiFact({
             both: t('pricing.facts.aiPrelaunch', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'),
             assistant: t('pricing.facts.aiPrelaunchAssistant', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц; чат-запись для клиентов не входит.'),

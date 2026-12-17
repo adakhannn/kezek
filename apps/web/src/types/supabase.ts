@@ -1912,6 +1912,232 @@ export type Database = {
                     }
                 ];
             };
+            "business_admin_invitations": {
+                Row: {
+                    "accepted_at": string | null;
+                    "accepted_by": string | null;
+                    "all_branches": boolean;
+                    "biz_id": string;
+                    "branch_ids": (string)[];
+                    "created_at": string;
+                    "created_by": string | null;
+                    "expires_at": string;
+                    "id": string;
+                    "status": string;
+                    "target_user_id": string | null;
+                    "token_hash": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "accepted_at"?: string | null;
+                    "accepted_by"?: string | null;
+                    "all_branches": boolean;
+                    "biz_id": string;
+                    "branch_ids"?: (string)[];
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "expires_at"?: string;
+                    "id"?: string;
+                    "status"?: string;
+                    "target_user_id"?: string | null;
+                    "token_hash": string;
+                };
+                Update: {
+                    "accepted_at"?: string | null;
+                    "accepted_by"?: string | null;
+                    "all_branches"?: boolean;
+                    "biz_id"?: string;
+                    "branch_ids"?: (string)[];
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "expires_at"?: string;
+                    "id"?: string;
+                    "status"?: string;
+                    "target_user_id"?: string | null;
+                    "token_hash"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_admin_invitations_accepted_by_fkey";
+                        columns: [
+                            "accepted_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_invitations_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_invitations_created_by_fkey";
+                        columns: [
+                            "created_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_invitations_target_user_id_fkey";
+                        columns: [
+                            "target_user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "business_admin_log": {
+                Row: {
+                    "action": string;
+                    "actor_id": string | null;
+                    "biz_id": string;
+                    "booking_id": string | null;
+                    "created_at": string;
+                    "id": string;
+                    "target_user_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "action": string;
+                    "actor_id"?: string | null;
+                    "biz_id": string;
+                    "booking_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "target_user_id"?: string | null;
+                };
+                Update: {
+                    "action"?: string;
+                    "actor_id"?: string | null;
+                    "biz_id"?: string;
+                    "booking_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "target_user_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_admin_log_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_log_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_log_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admin_log_target_user_id_fkey";
+                        columns: [
+                            "target_user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "business_admins": {
+                Row: {
+                    "all_branches": boolean;
+                    "biz_id": string;
+                    "granted_at": string;
+                    "granted_by": string | null;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "all_branches"?: boolean;
+                    "biz_id": string;
+                    "granted_at"?: string;
+                    "granted_by"?: string | null;
+                    "user_id": string;
+                };
+                Update: {
+                    "all_branches"?: boolean;
+                    "biz_id"?: string;
+                    "granted_at"?: string;
+                    "granted_by"?: string | null;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_admins_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admins_granted_by_fkey";
+                        columns: [
+                            "granted_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_admins_user_id_fkey";
+                        columns: [
+                            "user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "business_client_audit": {
                 Row: {
                     "action": string;
@@ -8863,6 +9089,13 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "accept_administrator_invitation": {
+                Args: {
+                    "p_actor": string;
+                    "p_token_hash": string;
+                };
+                Returns: Json;
+            };
             "accept_billing_offer": {
                 Args: {
                     "p_biz": string;
@@ -8971,6 +9204,20 @@ export type Database = {
             "admin_user_stats": {
                 Args: {
                     "p_actor_id": string;
+                };
+                Returns: Json;
+            };
+            "administrator_client_phone": {
+                Args: {
+                    "p_actor": string;
+                    "p_booking": string;
+                };
+                Returns: string;
+            };
+            "administrator_invitation": {
+                Args: {
+                    "p_actor": string;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };
@@ -9250,6 +9497,13 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "business_administrators": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "business_client_audit_page": {
                 Args: {
                     "p_biz_id": string;
@@ -9456,6 +9710,14 @@ export type Database = {
                     "p_branch_id": string;
                     "p_client_id": string;
                     "p_promotion_id": string;
+                };
+                Returns: boolean;
+            };
+            "cancel_administrator_invitation": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_invitation": string;
                 };
                 Returns: boolean;
             };
@@ -9856,6 +10118,17 @@ export type Database = {
                     "p_flow": string;
                     "p_state_hash": string;
                     "p_user_id": string;
+                };
+                Returns: Json;
+            };
+            "create_administrator_invitation": {
+                Args: {
+                    "p_actor": string;
+                    "p_all_branches": boolean;
+                    "p_biz": string;
+                    "p_branch_ids": (string)[];
+                    "p_target": string;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };
@@ -10614,13 +10887,6 @@ export type Database = {
             "gettransactionid": {
                 Args: Record<PropertyKey, never>;
                 Returns: unknown;
-            };
-            "grant_branch_admin": {
-                Args: {
-                    "p_branch_id": string;
-                    "p_user_id": string;
-                };
-                Returns: undefined;
             };
             "has_branch_admin": {
                 Args: {
@@ -11387,6 +11653,14 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "remove_business_administrator": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_user": string;
+                };
+                Returns: boolean;
+            };
             "remove_user_notification_email_source": {
                 Args: {
                     "target_source": string;
@@ -11545,13 +11819,6 @@ export type Database = {
                 };
                 Returns: boolean;
             };
-            "revoke_branch_admin": {
-                Args: {
-                    "p_branch_id": string;
-                    "p_user_id": string;
-                };
-                Returns: undefined;
-            };
             "role_id": {
                 Args: {
                     "p_key": string;
@@ -11707,6 +11974,16 @@ export type Database = {
                     "p_value": string;
                 };
                 Returns: string;
+            };
+            "set_business_administrator": {
+                Args: {
+                    "p_actor": string;
+                    "p_all_branches": boolean;
+                    "p_biz": string;
+                    "p_branch_ids": (string)[];
+                    "p_user": string;
+                };
+                Returns: undefined;
             };
             "set_business_section": {
                 Args: {

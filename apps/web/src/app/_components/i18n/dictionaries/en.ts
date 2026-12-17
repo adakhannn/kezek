@@ -9,6 +9,7 @@ import { adminAnalyticsEn } from './adminAnalytics.en';
 import { adminBillingEn } from './adminBilling.en';
 import { adminCatalogEn } from './adminCatalog.en';
 import { adminOpsEn } from './adminOps.en';
+import { administratorsEn } from './administrators.en';
 import { apiDocsEn } from './apiDocs.en';
 import { applicationHistoryEn } from './applicationHistory';
 import { assistantEn } from './assistant.en';
@@ -106,4 +107,5 @@ export const en: Translations = Object.assign(
     clientsEn,
     promotionEn,
     returnRemindersEn,
+    administratorsEn,
 );

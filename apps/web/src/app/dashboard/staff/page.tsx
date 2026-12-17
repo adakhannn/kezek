@@ -1,6 +1,7 @@
 import StaffPageClient from './StaffPageClient';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { loadOwnerAdministrators } from '@/lib/administrator/ownerBlock';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
@@ -23,7 +24,7 @@ export default async function Page({
     const showDismissed = dismissedParam === '1';
 
     // The same read serves GET /api/dashboard/staff (the mobile app).
-    const list = await loadDashboardStaffList({ supabase, bizId, userId });
+    const [list, administrators] = await Promise.all([loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId)]);
     if (!list.ok) {
         return <LoadFailedNotice page />;
     }
@@ -40,6 +41,7 @@ export default async function Page({
             bizName={bizName}
             bizCity={bizCity}
             daysOffEnabled={dayOffPicksEnabled()}
+            administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
         />
     );
 }

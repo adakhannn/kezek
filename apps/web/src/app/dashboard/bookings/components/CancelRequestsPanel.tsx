@@ -10,7 +10,7 @@ import { useOpenCancelRequests } from '@/components/dashboard/useOpenCancelReque
 import { getServiceName } from '@/lib/i18nHelpers';
 
 /** «Мастера не смогут принять»: the visits that wait for a manager's decision, the soonest first; absent when none do. */
-export function CancelRequestsPanel({ bizId, timeZone }: { bizId: string; timeZone: string }) {
+export function CancelRequestsPanel({ bizId, timeZone, bookingPath = '/booking' }: { bizId: string; timeZone: string; /** The administrator opens their own card. */ bookingPath?: string }) {
     const { t, locale } = useLanguage();
     const requests = useOpenCancelRequests(bizId).filter((request) => request.can_decide);
     if (requests.length === 0) return null;
@@ -35,7 +35,7 @@ export function CancelRequestsPanel({ bizId, timeZone }: { bizId: string; timeZo
                 {requests.map((request) => (
                     <li key={request.id}>
                         <Link
-                            href={`/booking/${request.booking_id}`}
+                            href={`${bookingPath}/${request.booking_id}`}
                             className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                             data-testid="cancel-request-row"
                         >

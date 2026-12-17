@@ -93,6 +93,19 @@ export function useSignInRedirectDecision({
         return (count ?? 0) > 0;
     }, []);
 
+    const fetchAdministrator = useCallback(async (userId?: string): Promise<boolean> => {
+        if (!userId) return false;
+        const { count, error } = await supabase
+            .from('branch_admins')
+            .select('branch_id', { count: 'exact', head: true })
+            .eq('user_id', userId);
+        if (error) {
+            logWarn('SignInRedirect', 'Failed to check the administrator role', { message: error.message });
+            return false;
+        }
+        return (count ?? 0) > 0;
+    }, []);
+
     const decideRedirect = useCallback(
         async (fallback: string, userId?: string) => {
             return decideSignInRedirect(
@@ -101,6 +114,7 @@ export function useSignInRedirectDecision({
                     fetchCurrentBusinessState,
                     setCurrentBusiness,
                     fetchOwnsBusiness,
+                    fetchAdministrator,
                     fetchActiveStaff,
                     fetchMyRoles,
                     warn: (message: string, details?: unknown) => logWarn('SignIn', message, details),
@@ -111,6 +125,7 @@ export function useSignInRedirectDecision({
         },
         [
             fetchActiveStaff,
+            fetchAdministrator,
             fetchCurrentBusinessState,
             fetchIsSuper,
             fetchMyRoles,

@@ -2,17 +2,10 @@
 // pattern of it with {placeholders}; ky and en translate it. Not part of the client bundle: only
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverStaffRu = {
-    // Branches and their administrators
+    // Branches
     'server.staff.accessCheckUnavailable': 'Проверка доступа недоступна',
-    'server.staff.noBranchManagementAccess': 'Нет доступа к управлению филиалом',
     'server.staff.invalidBranchIdentifier': 'Неверный идентификатор филиала',
-    'server.staff.branchCheckFailed': 'Не удалось проверить филиал',
-    'server.staff.branchNotInSelectedBusiness': 'Филиал недоступен в выбранном бизнесе',
     'server.staff.userNotFound': 'Пользователь не найден',
-    'server.staff.branchAdminChangeUnconfirmed': 'Изменение прав не подтверждено',
-    'server.staff.branchAdminOwnerOnly': 'Назначать и снимать администратора филиала может только владелец бизнеса',
-    'server.staff.branchAdminsLoadFailed': 'Не удалось загрузить администраторов',
-    'server.staff.branchAdminContactsLoadFailed': 'Не удалось загрузить контакты администраторов',
     'server.staff.branchCreateForbidden': 'Только владелец бизнеса или суперадминистратор может создавать филиалы',
     'server.staff.branchLimitReached': 'Достигнут лимит филиалов: {count} из {limit}. Обратитесь к суперадминистратору для увеличения лимита.',
     'server.staff.branchNameRequired': 'Название филиала обязательно',

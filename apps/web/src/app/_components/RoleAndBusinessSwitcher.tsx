@@ -21,7 +21,7 @@ type RoleAndBusinessSwitcherProps = {
 };
 
 export type CabinetLink = {
-    href: '/dashboard' | '/staff' | '/cabinet' | '/admin';
+    href: '/dashboard' | '/administrator' | '/staff' | '/cabinet' | '/admin';
     label: string;
 };
 
@@ -33,13 +33,14 @@ export function matchesCabinet(pathname: string, href: CabinetLink['href']) {
 
 /** Owners, staff and admins: the entries to start one are not offered in their menus (the profile keeps them). */
 export function hasWorkspace(roles: ShellRoles): boolean {
-    return Boolean(roles.hasDashboard || roles.hasStaff || roles.hasAdmin);
+    return Boolean(roles.hasDashboard || roles.hasAdministrator || roles.hasStaff || roles.hasAdmin);
 }
 
 /** The cabinets an account can open, in the header's order. */
 export function cabinetLinksFor(roles: ShellRoles, t: Translate): CabinetLink[] {
     const links: CabinetLink[] = [];
     if (roles.hasDashboard) links.push({ href: '/dashboard', label: t('header.businessCabinet', 'Кабинет бизнеса') });
+    if (roles.hasAdministrator) links.push({ href: '/administrator', label: t('header.administratorCabinet', 'Кабинет администратора') });
     if (roles.hasStaff) links.push({ href: '/staff', label: t('header.staffCabinet', 'Кабинет сотрудника') });
     if (roles.hasCabinet) links.push({ href: '/cabinet', label: t('header.myBookings', 'Мои записи') });
     if (roles.hasAdmin) links.push({ href: '/admin', label: t('header.adminPanel', 'Админ-панель') });
@@ -120,6 +121,7 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
     if (!currentCabinet) {
         if (roles.hasAdmin) controlLabel = t('header.roleBusiness.admin');
         else if (roles.hasDashboard) controlLabel = t('header.roleBusiness.owner');
+        else if (roles.hasAdministrator) controlLabel = t('header.roleBusiness.administrator', 'Администратор');
         else if (roles.hasStaff) controlLabel = t('header.roleBusiness.staff');
     }
 

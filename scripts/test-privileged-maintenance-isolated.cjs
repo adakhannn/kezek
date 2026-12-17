@@ -102,17 +102,11 @@ let created=false;
   for(const id of [owner,manager,stranger]) assert.equal(await caller(id,'select is_super_admin()'),'f');
   await sql(`insert into user_roles values('${stranger}','${roleSuper}','${otherBiz}')`);
   assert.equal(await caller(stranger,'select is_super_admin()'),'f','Tenant super_admin is not global');
-  // 20261231270000: only the owner and the platform give and take a branch; a manager no longer does.
-  for(const name of ['grant_branch_admin','revoke_branch_admin']) await installLiveFunction(sql,`public.${name}(uuid,uuid)`);
-  for(const name of ['grant_branch_admin','revoke_branch_admin']) await assert.rejects(caller(manager,`select ${name}('${branch}','${target}')`),/BRANCH_ADMIN_FORBIDDEN/);
-  for(const id of [owner,platform,legacy,oldGlobal]) {
-   await caller(id,`select grant_branch_admin('${branch}','${target}'); select grant_branch_admin('${branch}','${target}');`);
-   assert.equal(await sql(`select count(*) from branch_admins where branch_id='${branch}' and user_id='${target}'`),'1');
-   await caller(id,`select revoke_branch_admin('${branch}','${target}');`);
+  // 20261231300000: a branch is given by accepting a link only; the two commands that gave it without consent are dropped.
+  for(const name of ['grant_branch_admin','revoke_branch_admin']) {
+   await sql(`drop function ${name}(uuid,uuid)`);
+   assert.ok(migration('20261231300000_business_administrators.sql').includes(`drop function public.${name}(uuid, uuid);`),`${name} is dropped by the migration`);
   }
-  await assert.rejects(caller(stranger,`select grant_branch_admin('${branch}','${target}')`),/BRANCH_ADMIN_FORBIDDEN/);
-  await assert.rejects(caller(stranger,`select revoke_branch_admin('${branch}','${target}')`),/BRANCH_ADMIN_FORBIDDEN/);
-  await assert.rejects(sql(`set role anon;select grant_branch_admin('${branch}','${target}')`),/permission denied/);
   await assert.rejects(caller(owner,`insert into branch_admins values('${branch}','${target}')`),/permission denied/);
   await assert.rejects(sql(`set role anon;select purge_user('${target}')`),/permission denied/);
   // The retired commands and the dev shortcut are dropped later; the kept ones stay service-only.

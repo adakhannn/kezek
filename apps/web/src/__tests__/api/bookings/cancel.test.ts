@@ -33,6 +33,11 @@ jest.mock('@/lib/routeParams', () => ({
     }),
 }));
 
+// The row is read with the service client: the session of an administrator sees no booking.
+const readBooking = jest.fn();
+const serviceRpc = jest.fn();
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({ from: (table: string) => readBooking(table), rpc: (...args: unknown[]) => serviceRpc(...args) }) }));
+
 // Мокаем fetch для notify
 global.fetch = jest.fn();
 
@@ -61,16 +66,6 @@ describe('/api/bookings/[id]/cancel', () => {
                 error: null,
             });
 
-            // Получение бронирования
-            mockSupabase.from.mockReturnValueOnce({
-                select: jest.fn().mockReturnThis(),
-                eq: jest.fn().mockReturnThis(),
-                maybeSingle: jest.fn().mockResolvedValue({
-                    data: { id: bookingId, client_id: 'other-user-id', status: 'confirmed' },
-                    error: null,
-                }),
-            });
-
             const req = createMockRequest(`http://localhost/api/bookings/${bookingId}/cancel`, {
                 method: 'POST',
             });
@@ -81,7 +76,8 @@ describe('/api/bookings/[id]/cancel', () => {
     });
 
     describe('Проверка прав доступа', () => {
-        test('должен вернуть 403 если пользователь не имеет прав на отмену', async () => {
+        test('чужая запись отвечает 404, как несуществующая', async () => {
+            serviceRpc.mockResolvedValue({ data: null, error: { message: 'BOOKING_FORBIDDEN' } });
             const userId = 'user-id';
             mockSupabase.auth.getUser.mockResolvedValue({
                 data: { user: { id: userId } },
@@ -89,7 +85,7 @@ describe('/api/bookings/[id]/cancel', () => {
             });
 
             // Получение бронирования
-            mockSupabase.from.mockReturnValueOnce({
+            readBooking.mockReturnValueOnce({
                 select: jest.fn().mockReturnThis(),
                 eq: jest.fn().mockReturnThis(),
                 maybeSingle: jest.fn().mockResolvedValue({
@@ -103,7 +99,7 @@ describe('/api/bookings/[id]/cancel', () => {
             });
 
             const res = await POST(req, { params: { id: bookingId } });
-            await expectErrorResponse(res, 403, 'forbidden');
+            await expectErrorResponse(res, 404, 'not_found');
         });
     });
 
@@ -116,7 +112,7 @@ describe('/api/bookings/[id]/cancel', () => {
             });
 
             // Получение бронирования
-            mockSupabase.from.mockReturnValueOnce({
+            readBooking.mockReturnValueOnce({
                 select: jest.fn().mockReturnThis(),
                 eq: jest.fn().mockReturnThis(),
                 maybeSingle: jest.fn().mockResolvedValue({
@@ -158,7 +154,7 @@ describe('/api/bookings/[id]/cancel', () => {
                 error: null,
             });
 
-            mockSupabase.from.mockReturnValueOnce({
+            readBooking.mockReturnValueOnce({
                 select: jest.fn().mockReturnThis(),
                 eq: jest.fn().mockReturnThis(),
                 maybeSingle: jest.fn().mockResolvedValue({

@@ -183,3 +183,14 @@ test.each([['ky', walkInQueueKy], ['en', walkInQueueEn]] as const)('is translate
     expect(screen.queryByText('Позвать следующего')).toBeNull();
     expect(Object.keys(dictionary).sort()).toEqual(Object.keys(walkInQueueRu).sort());
 });
+
+test('the administrator works through their own routes, without the client card, «из базы» and the settings', async () => {
+    const masked = entry('e1', 'waiting', { client_id: 'client', client_phone: undefined, client_phone_masked: '•••• 22 33' });
+    fetchMock.mockImplementation((url: string) => (String(url).includes('?branch_id=') ? ok(board('staff', [masked])) : ok({ entry: masked, changed: true, moved: true, conflict: null, released: false })));
+    const { container } = render(<WalkInQueuePanel desk branches={[{ id: BRANCH, name: 'Центр' }]} services={[{ ...service, branch_id: BRANCH }]} timezone="Asia/Bishkek" />);
+    expect(await screen.findByText('•••• 22 33')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Позвать следующего' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/administrator/queue/staff/${STAFF}/call-next`, expect.objectContaining({ method: 'POST' })));
+    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/administrator/queue'))).toBe(true);
+    expect(container.querySelector('a[href^="/dashboard"]')).toBeNull();
+});

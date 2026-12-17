@@ -21,6 +21,7 @@ export const selectBusinessRu = {
     'selectCabinet.title': 'Как вы хотите зайти?',
     'selectCabinet.optionAdmin': 'Админ-панель',
     'selectCabinet.optionDashboard': 'Кабинет бизнеса',
+    'selectCabinet.optionAdministrator': 'Кабинет администратора',
     'selectCabinet.optionStaff': 'Кабинет сотрудника',
     'selectCabinet.optionCabinet': 'Мои записи',
 } as const;

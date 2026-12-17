@@ -27,6 +27,9 @@ export default async function SelectCabinetPage() {
     if (profile.canDashboard) {
         options.push({ path: '/dashboard', labelKey: 'selectCabinet.optionDashboard' });
     }
+    if (profile.canAdminister) {
+        options.push({ path: '/administrator', labelKey: 'selectCabinet.optionAdministrator' });
+    }
     if (profile.canStaff) {
         options.push({ path: '/staff', labelKey: 'selectCabinet.optionStaff' });
     }

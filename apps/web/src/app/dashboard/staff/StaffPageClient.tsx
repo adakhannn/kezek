@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 
+import { AdministratorsSection } from './AdministratorsSection';
 import FlashBanner from './FlashBanner';
 import StaffListClient from './StaffListClient';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import type { AdministratorsView } from '@/lib/administrator/team';
 
 type Row = {
     id: string;
@@ -23,6 +25,7 @@ export default function StaffPageClient({
     bizCity,
     staffApplications,
     daysOffEnabled = false,
+    administrators = null,
 }: {
     initialRows: Row[];
     pendingInvitationStaffIds?: string[];
@@ -32,6 +35,8 @@ export default function StaffPageClient({
     staffApplications?: import('@/lib/staffApplicationSummary').StaffApplicationSummary;
     /** The staff day-off picks are deployed (DAY_OFF_PICKS_ENABLED): show the «Выходные команды» entry. */
     daysOffEnabled?: boolean;
+    /** For the owner only; null for everybody else. */
+    administrators?: { view: AdministratorsView | null; branches: Array<{ id: string; name: string }>; timeZone: string } | null;
 }) {
     const { t } = useLanguage();
 
@@ -100,6 +105,7 @@ export default function StaffPageClient({
                 </Link>
             )}
             <StaffListClient initialRows={initialRows} pendingInvitationStaffIds={pendingInvitationStaffIds} />
+            {administrators ? <AdministratorsSection {...administrators} /> : null}
         </main>
     );
 }

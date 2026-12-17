@@ -33,10 +33,10 @@ function newRequestId(): string {
 }
 
 /**
- * The reception's live queue of one branch: the board (GET /api/dashboard/queue), polled while the tab is
+ * The reception's live queue of one branch: the board (GET /api/dashboard/queue, or /api/administrator/queue), polled while the tab is
  * visible, and the commands. A failed poll keeps the last board on screen with an error.
  */
-export function useWalkInQueue(branchId: string | null) {
+export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/queue' | '/api/administrator/queue' = '/api/dashboard/queue') {
     const [board, setBoard] = useState<QueueBoard | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
@@ -50,7 +50,7 @@ export function useWalkInQueue(branchId: string | null) {
         if (!branch) return;
         setLoading(true);
         try {
-            const response = await fetch(`/api/dashboard/queue?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
+            const response = await fetch(`${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
             const answer = await readAnswer<unknown>(response);
             if (branch !== branchRef.current) return;
             const parsed = answer.ok ? parseQueueBoard(answer.data) : null;
@@ -66,7 +66,7 @@ export function useWalkInQueue(branchId: string | null) {
         } finally {
             if (branch === branchRef.current) setLoading(false);
         }
-    }, []);
+    }, [api]);
 
     useEffect(() => {
         setBoard(null);
@@ -102,16 +102,16 @@ export function useWalkInQueue(branchId: string | null) {
 
     /** `reason`: «Убрать» cancels the client's booking, and the server asks why. */
     const act = useCallback((entryId: string, action: QueueAction, reason?: CancelReason) =>
-        command(`${entryId}:${action}`, `/api/dashboard/queue/${encodeURIComponent(entryId)}/${action}`, reason), [command]);
+        command(`${entryId}:${action}`, `${api}/${encodeURIComponent(entryId)}/${action}`, reason), [api, command]);
 
     const callNext = useCallback((staffId: string) =>
-        command(`${staffId}:next`, `/api/dashboard/queue/staff/${encodeURIComponent(staffId)}/call-next`), [command]);
+        command(`${staffId}:next`, `${api}/staff/${encodeURIComponent(staffId)}/call-next`), [api, command]);
 
     /** Adds a ticket. The same request id is reused when the caller retries the same form. */
     const add = useCallback(async (input: QueueAddInput, requestId: string = newRequestId()) => {
         setBusy('add');
         try {
-            const response = await fetch('/api/dashboard/queue', {
+            const response = await fetch(api, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', 'Idempotency-Key': requestId },
                 body: JSON.stringify(input),
@@ -123,7 +123,7 @@ export function useWalkInQueue(branchId: string | null) {
             setBusy(null);
             void load();
         }
-    }, [load]);
+    }, [api, load]);
 
     return { board, loading, error, updatedAt, busy, reload: load, act, callNext, add, newRequestId };
 }

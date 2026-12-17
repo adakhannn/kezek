@@ -9,6 +9,8 @@ export const headerRu = {
     'header.staffCabinet': 'Кабинет сотрудника',
     'header.roleBusiness.admin': 'Админ',
     'header.roleBusiness.owner': 'Владелец',
+    'header.administratorCabinet': 'Кабинет администратора',
+    'header.roleBusiness.administrator': 'Администратор',
     'header.roleBusiness.staff': 'Сотрудник',
     'header.roleBusiness.captionRoles': 'Переключить кабинет',
     'header.menu': 'Меню',

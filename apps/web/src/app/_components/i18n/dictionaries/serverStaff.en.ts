@@ -2,17 +2,10 @@
 // pattern of it with {placeholders}; ky and en translate it. Not part of the client bundle: only
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverStaffEn = {
-    // Branches and their administrators
+    // Branches
     'server.staff.accessCheckUnavailable': 'Access check is unavailable',
-    'server.staff.noBranchManagementAccess': 'No access to manage this branch',
     'server.staff.invalidBranchIdentifier': 'Invalid branch ID',
-    'server.staff.branchCheckFailed': 'Could not check the branch',
-    'server.staff.branchNotInSelectedBusiness': 'The branch is not available in the selected business',
     'server.staff.userNotFound': 'User not found',
-    'server.staff.branchAdminChangeUnconfirmed': 'The change of permissions was not confirmed',
-    'server.staff.branchAdminOwnerOnly': 'Only the business owner can appoint or remove a branch administrator',
-    'server.staff.branchAdminsLoadFailed': 'Could not load the administrators',
-    'server.staff.branchAdminContactsLoadFailed': 'Could not load the administrators\' contacts',
     'server.staff.branchCreateForbidden': 'Only the business owner or a super administrator can create branches',
     'server.staff.branchLimitReached': 'Branch limit reached: {count} of {limit}. Contact a super administrator to increase the limit.',
     'server.staff.branchNameRequired': 'Branch name is required',

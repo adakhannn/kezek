@@ -21,6 +21,8 @@ export interface UserRoleProfile {
     canAdmin: boolean;
     canDashboard: boolean;
     canStaff: boolean;
+    /** Administrator of at least one branch (branch_admins): the cabinet /administrator. */
+    canAdminister: boolean;
     canCabinet: boolean;
     businesses: BusinessWithRole[];
 }
@@ -42,6 +44,7 @@ export async function getUserRoleProfile(
         { count: staffCount },
         { data: ownedBusinesses },
         { data: userRolesRows },
+        { count: administeredCount },
     ] = await Promise.all([
         supabase.rpc('is_super_admin'),
         supabase.rpc('my_role_keys'),
@@ -54,6 +57,8 @@ export async function getUserRoleProfile(
             .eq('is_active', true),
         supabase.from('businesses').select('id').eq('owner_id', userId),
         supabase.from('user_roles').select('biz_id, role_id').eq('user_id', userId).not('biz_id', 'is', null),
+        // RLS (branch_admins_select_own) shows a person their own rows.
+        supabase.from('branch_admins').select('branch_id', { count: 'exact', head: true }).eq('user_id', userId),
     ]);
 
     const keys = Array.isArray(roleKeys) ? (roleKeys as string[]) : [];
@@ -102,6 +107,7 @@ export async function getUserRoleProfile(
         canAdmin: isSuper,
         canDashboard: hasManagerRoles,
         canStaff: hasStaff,
+        canAdminister: (administeredCount ?? 0) > 0,
         canCabinet: true,
         businesses,
     };

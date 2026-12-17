@@ -49,27 +49,19 @@ export async function runBookingCancelRoute({
     reason?: CancelReason | null;
     reasonRequired?: boolean;
 }): Promise<BookingCancelRouteResult> {
-    const { data: booking } = await supabase
+    const { data: auth } = await supabase.auth.getUser();
+    const user = auth.user;
+    if (!user) return forbidden();
+
+    // Not with the caller's session: an administrator of the branch has no policy on bookings, and must not have one (it would open
+    // numbers and sums over REST). Nothing of this row is told before the checks below.
+    const { data: booking, error: readError } = await getServiceClient()
         .from('bookings')
         .select('id, client_id, biz_id, status')
         .eq('id', bookingId)
         .maybeSingle<BookingRow>();
-
-    const { data: auth } = await supabase.auth.getUser();
-    const user = auth.user;
-
-    if (!user) {
-        return forbidden();
-    }
-
-    if (!booking) {
-        return {
-            ok: false,
-            status: 404,
-            error: 'not_found',
-            message: 'Бронирование не найдено',
-        };
-    }
+    if (readError) throw readError;
+    if (!booking) return notFound();
 
     const isClientOwner = booking.client_id === user.id;
     let needsReason = reasonRequired;
@@ -79,8 +71,10 @@ export async function runBookingCancelRoute({
             : await canManagerCancelBooking(bookingId);
         if (!hasManagerAccess) {
             // The booking's own master while the owner lets masters cancel, or the branch's admin: the database says who.
-            if (!booking.biz_id) return forbidden();
-            if (booking.status !== 'cancelled' && !(await readBookingHistory(getServiceClient(), bookingId, user.id))?.actions?.can_cancel) return forbidden();
+            const history = await readBookingHistory(getServiceClient(), bookingId, user.id);
+            // Somebody else's booking answers like one that does not exist.
+            if (!history || !booking.biz_id) return notFound();
+            if (booking.status !== 'cancelled' && !history.actions?.can_cancel) return forbidden();
             needsReason = true;
         }
     }
@@ -136,6 +130,10 @@ async function cancelByBusiness({ bookingId, bizId, actorId, reason, reasonRequi
         throw error;
     }
     return (data as { already_cancelled?: unknown } | null)?.already_cancelled === true ? { ok: true, alreadyCancelled: true } : { ok: true };
+}
+
+function notFound(): CancelFailure {
+    return { ok: false, status: 404, error: 'not_found', message: 'Бронирование не найдено' };
 }
 
 function forbidden(): CancelFailure {

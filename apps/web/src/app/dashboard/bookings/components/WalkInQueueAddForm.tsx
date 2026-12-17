@@ -37,6 +37,7 @@ export function WalkInQueueAddForm({
     onAdd,
     onClose,
     newRequestId,
+    accountLookup = true,
 }: {
     branchId: string;
     services: ServiceRow[];
@@ -46,6 +47,8 @@ export function WalkInQueueAddForm({
     onAdd: (input: QueueAddInput, requestId: string) => Promise<{ ok: true; data: { entry: QueueEntry } } | { ok: false; message: string | null }>;
     onClose: () => void;
     newRequestId: () => string;
+    /** «Из базы»: closed to an administrator, who does not see the client list. */
+    accountLookup?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const bizId = useDashboardBizId();
@@ -174,7 +177,7 @@ export function WalkInQueueAddForm({
             <fieldset className="mt-4">
                 <legend className="type-label text-[var(--text-secondary)]">{t('queue.add.client', 'Клиент')}</legend>
                 <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
-                    {(['none', 'new', 'account'] as const).map((value) => (
+                    {(accountLookup ? ['none', 'new', 'account'] as const : ['none', 'new'] as const).map((value) => (
                         <Button
                             key={value}
                             type="button"

@@ -429,6 +429,9 @@ const expectFailure = (statement, pattern) => {
     assert.equal(sql("select to_regprocedure('public.create_internal_booking(uuid,uuid,uuid,uuid,timestamptz,integer,uuid)') is null"),'t');
     {
     sql(source('20261110133000_internal_booking_requests.sql'));
+    // 20261231300000: an administrator of a branch may book only while the branch is open.
+    sql('create schema if not exists private;');
+    for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     const internalPayload={mode:'simple',biz_id:biz,branch_id:branch,staff_id:staff,service_id:service,
       start_at:'2039-01-01T10:00:00Z',duration_min:30,client_id:user,client_name:null,client_phone:null};
     const internalCommand=(requestId,input=internalPayload,actor=owner)=>`set role service_role;set request.jwt.claim.sub='${other}';select create_internal_booking_request('${requestId}',${quote(JSON.stringify(input))}::jsonb,'${actor}');`;

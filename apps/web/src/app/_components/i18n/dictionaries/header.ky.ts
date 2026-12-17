@@ -9,6 +9,8 @@ export const headerKy = {
     'header.staffCabinet': 'Кызматкердин кабинети',
     'header.roleBusiness.admin': 'Админ',
     'header.roleBusiness.owner': 'Ээси',
+    'header.administratorCabinet': 'Администратордун кабинети',
+    'header.roleBusiness.administrator': 'Администратор',
     'header.roleBusiness.staff': 'Кызматкер',
     'header.roleBusiness.captionRoles': 'Кабинетти алмаштыруу',
     'header.menu': 'Меню',

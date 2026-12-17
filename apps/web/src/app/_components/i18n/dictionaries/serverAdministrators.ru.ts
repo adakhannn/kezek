@@ -1,0 +1,22 @@
+// Server messages (FE-10) of the administrators (docs/ADMINISTRATOR.md). Only src/lib/serverMessages.ts and the services import these.
+export const serverAdministratorsRu = {
+    'server.administrators.deskForbidden': 'Нужен доступ администратора этого филиала',
+    'server.administrators.phoneLimit': 'На сегодня больше номеров открыть нельзя. Обратитесь к владельцу салона.',
+    'server.administrators.ownCardPhoneLimit': 'За сутки вам открылось 50 номеров клиентов. Запись к себе откроет ещё один: выберите другого мастера или обратитесь к владельцу салона.',
+    'server.administrators.phoneMissing': 'У этой записи нет номера клиента',
+    'server.administrators.ownerOnly': 'Администраторов назначает и снимает только владелец бизнеса',
+    'server.administrators.branchesInvalid': 'Выберите филиалы этого бизнеса',
+    'server.administrators.targetInvalid': 'Этот человек не работает в команде или ещё не привязал аккаунт. Создайте ссылку для нового человека.',
+    'server.administrators.alreadyManages': 'Этот человек уже управляет бизнесом: роль администратора ему не нужна',
+    'server.administrators.already': 'Этот человек уже администратор этого бизнеса',
+    'server.administrators.invitationsLimit': 'Слишком много приглашений без ответа. Отзовите лишние.',
+    'server.administrators.notFound': 'Этот человек уже не администратор',
+    'server.administrators.linkInvalid': 'Ссылка неверная. Откройте её целиком или попросите владельца создать новую.',
+    'server.administrators.linkUsed': 'Эту ссылку уже использовали. Попросите владельца создать новую.',
+    'server.administrators.linkCancelled': 'Владелец отозвал это приглашение',
+    'server.administrators.linkExpired': 'Срок ссылки истёк. Попросите владельца создать новую.',
+    'server.administrators.linkForeign': 'Это приглашение для другого человека. Войдите в аккаунт, который привязан к вашей карточке сотрудника.',
+    'server.administrators.linkDismissed': 'Вы раньше работали в этом салоне, и общая ссылка вам не подойдёт. Попросите владельца выбрать в приглашении ваше имя и прислать новую.',
+    'server.administrators.accountClosing': 'Вы запросили удаление аккаунта. Отмените запрос в профиле, чтобы принять приглашение.',
+    'server.administrators.busy': 'Сейчас не получилось сохранить. Повторите через несколько секунд.',
+} as const;

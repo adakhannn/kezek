@@ -51,6 +51,9 @@ export const receptionQueueAddSchema = z.object({
     ...deskClient,
 }).strict();
 
+/** POST /api/administrator/queue: the same without an account: an administrator does not search the client list. */
+export const administratorQueueAddSchema = receptionQueueAddSchema.omit({ client_id: true, client_email: true });
+
 /** POST /api/staff/queue: the master adds a ticket to their own queue (branch: the master's, or given). */
 export const staffQueueAddSchema = z.object({
     branch_id: uuidSchema.optional(),

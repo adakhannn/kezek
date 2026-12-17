@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { ParticipantDataService } from './ParticipantDataService';
+import { teamDetailsFor } from './deskRecipients';
 import { buildBookingEmailPayload } from './emailPayload';
 import { buildEmailRecipients } from './emailRecipients';
 import { listManagerPushRecipients } from './managerPushRecipients';
@@ -149,11 +150,12 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
 async function planMoveForTeam(admin: SupabaseClient, details: BookingDetails, move: BookingMove, from: string, taken: string[]): Promise<PreparedDelivery[]> {
     const { biz, staff, booking } = details;
     const ownerId = biz?.owner_id ?? null;
+    const detailsFor = await teamDetailsFor(admin, details, move.managerIds);
     const recipients: TeamRecipient[] = [
         ...(staff ? [{ userId: staff.user_id ?? null, name: staff.full_name, email: staff.email, role: 'staff' as const,
             details: { ...details, moveFor: move.staff_changed ? 'new_master' as const : 'master' as const } }] : []),
         ...(move.oldMaster ? [{ ...move.oldMaster, role: 'staff' as const, details: { ...details, moveFor: 'old_master' as const } }] : []),
-        ...move.managerIds.map((userId) => ({ userId, role: userId === ownerId ? 'owner' as const : 'admin' as const, details: { ...details, moveFor: 'manager' as const } })),
+        ...move.managerIds.map((userId) => ({ userId, role: userId === ownerId ? 'owner' as const : 'admin' as const, details: { ...detailsFor(userId), moveFor: 'manager' as const } })),
     ].filter(({ userId }) => !userId || (userId !== move.actorId && userId !== booking.client_id));
     return planTeamDeliveries(admin, recipients, 'confirm', {
         from, bookingId: booking.id, ownerId, taken, fallback: { emails: biz?.email_notify_to ?? null, details: { ...details, moveFor: 'manager' } },

@@ -152,6 +152,9 @@ export async function setupFinanceFixture(sql) {
  // 20261231250000: no new shifts, payouts and prepaid sales while «Финансы» are off; the master's «Пришёл».
  await installLiveFunction(sql,'private.booking_own_master(uuid,uuid,uuid)');
  for(const name of ['20261231180000_business_sections.sql','20261231210000_sections_packages_promotions.sql','20261231250000_sections_finance.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
+ // 20261231300000: an administrator of the branch marks visits too. The fixture has none: the probe of the full chain covers them.
+ await sql('create table if not exists public.branch_admins(branch_id uuid,user_id uuid,primary key(branch_id,user_id))');
+ await sql(await migrationPart('20261231300000_business_administrators.sql','CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(','-- ---------------------------------------------------------------- 8.'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

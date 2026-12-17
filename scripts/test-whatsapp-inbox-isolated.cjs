@@ -114,6 +114,9 @@ const expectFailure = (statement, pattern) => {
     // redefines comes from 20261110121000 with grants for the client roles) and the old outbox claim
     // dropped (20261119020000). The inbox only confirms and cancels, so no schedule is needed.
     sql(source('20261110133000_internal_booking_requests.sql'));
+    // 20261231300000: an administrator of a branch may book only while the branch is open.
+    sql('create schema if not exists private;');
+    for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     installLiveFunction(sql, 'public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)');
     sql(source('20261118100000_booking_service_staff_checks.sql'));
     sql(source('20261125110100_booking_requires_approved_business.sql'));

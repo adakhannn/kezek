@@ -21,6 +21,7 @@ export const selectBusinessKy = {
     'selectCabinet.title': 'Кайсы кабинетке кирүүнү каалайсыз?',
     'selectCabinet.optionAdmin': 'Админ-панель',
     'selectCabinet.optionDashboard': 'Бизнес кабинети',
+    'selectCabinet.optionAdministrator': 'Администратордун кабинети',
     'selectCabinet.optionStaff': 'Кызматкер кабинети',
     'selectCabinet.optionCabinet': 'Менин жазылыштарым',
 } as const;

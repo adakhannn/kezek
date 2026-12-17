@@ -9,6 +9,8 @@ export const headerEn = {
     'header.staffCabinet': 'Staff workspace',
     'header.roleBusiness.admin': 'Admin',
     'header.roleBusiness.owner': 'Owner',
+    'header.administratorCabinet': 'Administrator dashboard',
+    'header.roleBusiness.administrator': 'Administrator',
     'header.roleBusiness.staff': 'Staff',
     'header.roleBusiness.captionRoles': 'Switch workspace',
     'header.menu': 'Menu',

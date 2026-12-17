@@ -73,7 +73,7 @@ let created = false;
                 email_confirmed_at timestamptz, phone_confirmed_at timestamptz, deleted_at timestamptz);
             create table public.businesses(id uuid primary key, name text, categories text[], is_approved boolean default true,
                 owner_id uuid, branch_limit integer default 1, rating_score numeric);
-            create table public.branches(id uuid primary key, biz_id uuid references public.businesses(id), name text);
+            create table public.branches(id uuid primary key, biz_id uuid references public.businesses(id), name text, is_active boolean not null default true);
             create table public.staff(id uuid primary key default gen_random_uuid(), biz_id uuid references public.businesses(id),
                 branch_id uuid references public.branches(id), full_name text, skills text[], is_active boolean default true,
                 created_at timestamptz default now(), email text, phone text, user_id uuid, avatar_url text,

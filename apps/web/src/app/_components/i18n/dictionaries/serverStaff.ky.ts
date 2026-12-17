@@ -2,17 +2,10 @@
 // pattern of it with {placeholders}; ky and en translate it. Not part of the client bundle: only
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverStaffKy = {
-    // Branches and their administrators
+    // Branches
     'server.staff.accessCheckUnavailable': 'Кирүү укугун текшерүү жеткиликсиз',
-    'server.staff.noBranchManagementAccess': 'Филиалды башкарууга уруксат жок',
     'server.staff.invalidBranchIdentifier': 'Филиалдын идентификатору туура эмес',
-    'server.staff.branchCheckFailed': 'Филиалды текшерүү мүмкүн болгон жок',
-    'server.staff.branchNotInSelectedBusiness': 'Филиал тандалган бизнесте жеткиликсиз',
     'server.staff.userNotFound': 'Колдонуучу табылган жок',
-    'server.staff.branchAdminChangeUnconfirmed': 'Укуктардын өзгөртүлүшү ырасталган жок',
-    'server.staff.branchAdminOwnerOnly': 'Филиалдын администраторун бизнестин ээси гана дайындап же алып сала алат',
-    'server.staff.branchAdminsLoadFailed': 'Администраторлорду жүктөө мүмкүн болгон жок',
-    'server.staff.branchAdminContactsLoadFailed': 'Администраторлордун байланыштарын жүктөө мүмкүн болгон жок',
     'server.staff.branchCreateForbidden': 'Филиалды бизнестин ээси же суперадминистратор гана түзө алат',
     'server.staff.branchLimitReached': 'Филиалдардын саны чегине жетти: {limit} ичинен {count}. Чекти көбөйтүү үчүн суперадминистраторго кайрылыңыз.',
     'server.staff.branchNameRequired': 'Филиалдын аталышы милдеттүү',

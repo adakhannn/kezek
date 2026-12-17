@@ -9,6 +9,7 @@ import { adminAnalyticsRu } from './adminAnalytics.ru';
 import { adminBillingRu } from './adminBilling.ru';
 import { adminCatalogRu } from './adminCatalog.ru';
 import { adminOpsRu } from './adminOps.ru';
+import { administratorsRu } from './administrators.ru';
 import { apiDocsRu } from './apiDocs.ru';
 import { applicationHistoryRu } from './applicationHistory';
 import { assistantRu } from './assistant.ru';
@@ -106,4 +107,5 @@ export const ru: Translations = Object.assign(
     clientsRu,
     promotionRu,
     returnRemindersRu,
+    administratorsRu,
 );

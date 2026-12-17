@@ -1,3 +1,4 @@
+import { serverAdministratorsRu } from '@/app/_components/i18n/dictionaries/serverAdministrators.ru';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
@@ -36,8 +37,14 @@ export const BOOKING_LIMIT_FAILURES: Readonly<Record<string, Failure>> = {
     INVALID_GUEST_PHONE: ['invalid_guest_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
 };
 
+/** What an administrator or a master may not do in a booking of the business (20261231300000). */
+const TEAM_FAILURES: Readonly<Record<string, Failure>> = {
+    BOOKING_CLIENT_NOT_ALLOWED: ['booking_client_not_allowed', serverBookingRu['server.booking.clientNotAllowed'], 400],
+    ADMINISTRATOR_PHONE_LIMIT: ['phone_limit', serverAdministratorsRu['server.administrators.ownCardPhoneLimit'], 429],
+};
+
 function bookingLimitResponse(code: string, args: Record<string, unknown>) {
-    const failure = BOOKING_LIMIT_FAILURES[code];
+    const failure = BOOKING_LIMIT_FAILURES[code] ?? TEAM_FAILURES[code];
     if (!failure) return null;
     if (code === 'GUEST_BUSINESS_DAILY_LIMIT') {
         // 50 guest bookings in one day is far above a real salon's day: most likely an attack.

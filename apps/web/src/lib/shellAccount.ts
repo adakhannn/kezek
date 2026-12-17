@@ -2,6 +2,8 @@
 export type ShellRoles = {
     hasDashboard: boolean;
     hasStaff: boolean;
+    /** Administrator of a salon's branch (docs/ADMINISTRATOR.md), not the platform admin. */
+    hasAdministrator?: boolean;
     hasCabinet: boolean;
     hasAdmin: boolean;
 };

@@ -114,11 +114,6 @@ export default function EditBranchPageClient({
             {/* Акции филиала: «Настройки → Разделы» */}
             {sectionVisible(sections, 'promotions') ? <BranchPromotionsPanel branchId={String(branch.id)} bizSlug={bizSlug} /> : null}
 
-            {/* Временно скрыто */}
-            {/* <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
-                <BranchAdminsPanel branchId={String(branch.id)} />
-            </div> */}
-
             {/* Опасная зона - только для суперадмина */}
             {isSuperAdmin && (
                 <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-900/20 dark:to-orange-900/20 border border-red-200 dark:border-red-800 rounded-xl p-6 shadow-lg space-y-4">

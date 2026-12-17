@@ -24,6 +24,7 @@ export const serverBookingEn = {
     'server.booking.movePriceRises': 'The client’s promotion or package does not apply on the new date, so the visit would cost more. Choose another date.',
     'server.booking.moveClientUnreachable': 'A message will not reach the client. Call or write to them yourself first, then confirm the move.',
     'server.booking.moveClientSoon': 'The visit is less than two hours away and the client may miss the message. Call them first, then confirm the move.',
+    'server.booking.clientNotAllowed': 'This client cannot be selected here. Enter a name and a phone number.',
     'server.booking.rescheduleForbidden': 'Only the client of this booking can reschedule it',
     'server.booking.rescheduleAlreadyStarted': 'The booking has already started. Only the business can change it now.',
     'server.booking.rescheduleNotConfirmed': 'Only a confirmed booking can be rescheduled',

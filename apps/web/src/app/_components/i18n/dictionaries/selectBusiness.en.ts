@@ -21,6 +21,7 @@ export const selectBusinessEn = {
     'selectCabinet.title': 'How would you like to continue?',
     'selectCabinet.optionAdmin': 'Admin panel',
     'selectCabinet.optionDashboard': 'Business dashboard',
+    'selectCabinet.optionAdministrator': 'Administrator dashboard',
     'selectCabinet.optionStaff': 'Staff workspace',
     'selectCabinet.optionCabinet': 'My bookings',
 } as const;

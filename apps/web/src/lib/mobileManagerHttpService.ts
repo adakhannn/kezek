@@ -39,7 +39,7 @@ export async function runListManagerBookingsHttp(req: Request): Promise<NextResp
     return createSuccessResponse(result.data, { page: result.page, timezone: result.timezone });
 }
 
-function confirmError(error: unknown): NextResponse {
+export function confirmBookingError(error: unknown): NextResponse {
     const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : '';
     if (message.startsWith('Booking status cannot be changed')) {
         return createErrorResponse('not_confirmable', 'Подтвердить можно только запись в ожидании', undefined, 409);
@@ -73,7 +73,7 @@ export async function runConfirmBookingHttp(req: Request, context: unknown): Pro
     if (booking.status !== 'hold') return createErrorResponse('not_confirmable', 'Подтвердить можно только запись в ожидании', undefined, 409);
 
     const { error: rpcError } = await authResult.client.rpc('confirm_booking', { p_booking_id: bookingId });
-    if (rpcError) return confirmError(rpcError);
+    if (rpcError) return confirmBookingError(rpcError);
     await dispatchBookingNotification(authResult.client, bookingId, 'confirm');
     return createSuccessResponse({ confirmed: true, alreadyConfirmed: false });
 }

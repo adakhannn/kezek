@@ -3,8 +3,9 @@
 // scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them),
 // scripts/sql/probe-guest-booking-language.sql (the language a guest booked in),
 // scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator),
-// scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить») and
-// scripts/sql/probe-booking-author.sql (who made a booking), each in a
+// scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»),
+// scripts/sql/probe-booking-author.sql (who made a booking) and
+// scripts/sql/probe-administrators.sql (who invites an administrator and what one may do), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -31,6 +32,7 @@ for (const [file, ownTransaction] of [
     ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
+    ['sql/probe-administrators.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
@@ -153,6 +155,62 @@ try {
             }
         }
         reset();
+
+        // One link, two presses: the same person gets one right, two people get one administrator. A removal and a press never leave half.
+        const link = () => {
+            const hash = randomUUID().replaceAll('-', '').repeat(2);
+            once(`select public.remove_business_administrator('${id.biz}', '${id.owner}', u.id) from auth.users u where u.id in ('${id.client}', '${id.master}');
+                select public.create_administrator_invitation('${id.biz}', '${id.owner}', '${hash}', true, null, null);`);
+            return (user) => `select public.accept_administrator_invitation('${hash}', '${user}');`;
+        };
+        const administrators = (wanted) => {
+            const got = once(`select (select count(*) from public.business_admins where biz_id = '${id.biz}') || ' ' || (select count(*) from public.branch_admins where branch_id = '${id.branch}')`);
+            if (got !== wanted) throw new Error(`administrators: ${got}, not ${wanted}`);
+        };
+        let accept = link();
+        expect('one link pressed twice', await race(accept(id.client), accept(id.client)), 2, /./);
+        administrators('1 1');
+        accept = link();
+        expect('one link, two people', await race(accept(id.client), accept(id.master)), 1, /ADMINISTRATOR_LINK_USED/);
+        administrators('1 1');
+        accept = link();
+        once(accept(id.client));
+        expect('a press and the removal', await race(accept(id.client), `select public.remove_business_administrator('${id.biz}', '${id.owner}', '${id.client}');`), 2, /./);
+        administrators('0 0');
+        // A removal against a command the administrator is running: both end, a command is done whole or refused, and the next one is refused.
+        const desk = {
+            cancel: [() => `select public.cancel_booking_by_business('${id.a}', '${id.biz}', '${id.client}', 'mistake', null);`, / cancelled /],
+            move: [() => `select public.move_booking_by_business('${randomUUID()}', '${id.a}', '${id.biz}', '${id.client}', '${id.two}', ${at('15:00')}, 'mistake');`, /^two 15:00 confirmed /],
+            attendance: [() => `select set_config('request.jwt.claims', '{"role":"service_role"}', true); select public.mark_booking_attendance_command('${id.a}', '${id.biz}', '${id.client}', true);`, / paid /],
+            phone: [() => `select public.administrator_client_phone('${id.a}', '${id.client}');`, / confirmed /],
+        };
+        const removal = `select public.remove_business_administrator('${id.biz}', '${id.owner}', '${id.client}');`;
+        for (const [what, [command, done]] of Object.entries(desk)) {
+            for (const first of ['command', 'removal']) {
+                reset();
+                once(`update public.bookings set client_id = null${what === 'attendance' ? ", start_at = start_at - interval '7 days', end_at = end_at - interval '7 days'" : ''} where biz_id = '${id.biz}';`);
+                accept = link();
+                once(accept(id.client));
+                const before = state();
+                const [ran, removed] = await raceAfter(first === 'command' ? [0, 0.1] : [0.1, 0], command(), removal);
+                const after = state();
+                const ok = removed === 'ok' && (ran === 'ok' ? done.test(after) : first === 'removal' && /BOOKING_(FORBIDDEN|NOT_FOUND)/.test(ran) && after === before);
+                if (!ok) throw new Error(`removal against ${what}, ${first} first: ${ran} + ${removed}; ${before} => ${after}`);
+                administrators('0 0');
+                const next = await parallel(`begin; ${command()} commit;`);
+                if (!/BOOKING_(FORBIDDEN|NOT_FOUND)/.test(next) || state() !== after) throw new Error(`${what} after the removal: ${next}`);
+            }
+        }
+        reset();
+        // With the tariffs launched and more masters than the plan has, a client does not see some of them; an administrator of the branch sees all.
+        const hidden = once(`begin;
+            update public.billing_settings set launched_at = now() - interval '1 hour' where id;
+            update public.billing_plans set max_active_staff = 1 where code = 'start';
+            delete from public.business_subscriptions where biz_id = '${id.biz}';
+            insert into public.branch_admins(branch_id, user_id) values ('${id.branch}', '${id.client}');
+            select cardinality(private.online_hidden_staff('${id.biz}', '${id.client}')) || ' ' || cardinality(private.online_hidden_staff('${id.biz}', gen_random_uuid()));
+            rollback;`);
+        if (!/^0 [1-9]/.test(hidden)) throw new Error(`free times: ${hidden}`);
     }
 } catch (error) {
     console.error(error instanceof Error ? error.message : error);

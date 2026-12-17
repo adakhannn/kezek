@@ -137,6 +137,9 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(source('20261203090000_billing_tariffs.sql'));
     sql(source('20261204090000_billing_trial_days_carry_over.sql'));
     sql(source('20261207090000_billing_review_fixes.sql'));
+    // 20261231300000: an administrator of a branch sees every master, like a manager.
+    sql('create table if not exists public.branch_admins(branch_id uuid, user_id uuid);');
+    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     // The AI quota columns and ledgers of 20261230090000 / 20261231100000 (the columns those quota-state functions
     // read, with the same checks and plan values) and the live quota-state functions, then the tariff-screen migration.
     sql(`

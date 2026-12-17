@@ -10,7 +10,7 @@ const COOKIE_MAX_AGE_YEAR = 365 * 24 * 60 * 60;
 
 export type CabinetOption = {
     path: string;
-    labelKey: 'selectCabinet.optionAdmin' | 'selectCabinet.optionDashboard' | 'selectCabinet.optionStaff' | 'selectCabinet.optionCabinet';
+    labelKey: 'selectCabinet.optionAdmin' | 'selectCabinet.optionDashboard' | 'selectCabinet.optionAdministrator' | 'selectCabinet.optionStaff' | 'selectCabinet.optionCabinet';
 };
 
 type Props = {
@@ -29,6 +29,7 @@ export function SelectCabinetClient({ options }: Props) {
     const labels: Record<CabinetOption['labelKey'], string> = {
         'selectCabinet.optionAdmin': t('selectCabinet.optionAdmin', 'Админ-панель'),
         'selectCabinet.optionDashboard': t('selectCabinet.optionDashboard', 'Кабинет бизнеса'),
+        'selectCabinet.optionAdministrator': t('selectCabinet.optionAdministrator', 'Кабинет администратора'),
         'selectCabinet.optionStaff': t('selectCabinet.optionStaff', 'Кабинет сотрудника'),
         'selectCabinet.optionCabinet': t('selectCabinet.optionCabinet', 'Мои записи'),
     };

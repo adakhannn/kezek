@@ -26,4 +26,5 @@ export const pricingEn = {
     'pricing.applyLink': 'Plans and prices: online booking is free on every plan',
     'pricing.facts.weeklyDigest': 'The weekly summary is in every plan: every Monday the owner gets the week\'s bookings, no-shows and cancellations and the number of bookings for the new week by e-mail and in the app; clients not seen for a while, turnover and visits are in the plans with full analytics, each master\'s load in the plans with staff analytics. The same summary is in the dashboard and the app.',
     'pricing.facts.sections': 'You can hide sections of the dashboard you do not need; the plan price does not change.',
+    'pricing.facts.administrator': 'An administrator runs the bookings and the live queue and is not counted as a master: without a staff card they take no place in the plan.',
 } as const;

@@ -1,9 +1,11 @@
+jest.mock('@/lib/businessManagerAccess', () => ({ listBusinessManagerUserIds: jest.fn() }));
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
 jest.mock('@/lib/env', () => ({
     getEmailFrom: jest.fn(() => 'noreply@kezek.test'), getSiteOrigin: () => 'https://kezek.test', getTimezone: () => 'Asia/Bishkek',
     getEmailReplyTo: () => undefined,
 }));
 
+import { listBusinessManagerUserIds } from '@/lib/businessManagerAccess';
 import { getEmailFrom } from '@/lib/env';
 import { planCancelRequest } from '@/lib/notifications/cancelRequestPlanner';
 import type { BookingRow } from '@/lib/notifications/types';
@@ -101,4 +103,15 @@ test('a settled request has nothing to say; a failed read is retried, not droppe
     expect(await planCancelRequest(admin, booking, 'cancel_request', 'event-1')).toEqual([]);
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'down' } });
     await expect(planCancelRequest(admin, booking, 'cancel_request', 'event-1')).rejects.toThrow('CANCEL_REQUEST_NOTICE_READ_FAILED');
+});
+
+test('an administrator of the branch reads the request without the number of the client', async () => {
+    const card = { ...booking, biz: { ...(booking as unknown as { biz: object }).biz, id: 'biz' } } as unknown as BookingRow;
+    rpc.mockResolvedValue({ data: notice({ recipients: ['manager', 'admin'] }), error: null });
+    emails.push({ user_id: 'manager', email: 'manager@kezek.test' }, { user_id: 'admin', email: 'admin@kezek.test' });
+    jest.mocked(listBusinessManagerUserIds).mockResolvedValue(['owner', 'manager']);
+    const deliveries = await planCancelRequest(admin, card, 'cancel_request', 'event-1');
+    const text = (user: string) => JSON.stringify(deliveries.find(({ payload }) => String(payload.to).includes(user))!.payload);
+    expect(text('manager@')).toContain('996555000111');
+    expect(text('admin@')).not.toMatch(/996555000111|client@kezek/);
 });

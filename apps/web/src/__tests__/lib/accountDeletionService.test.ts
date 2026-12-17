@@ -37,6 +37,13 @@ describe('accountDeletionService', () => {
         ]);
     });
 
+    // The database keeps the account while it holds a branch: without this the deletion would stop silently.
+    test('an administrator of a salon leaves the role first', async () => {
+        const blockers = await assessAccountDeletion(createAssessmentAdmin({ branch_admins: 2 }) as never, 'user-id');
+
+        expect(blockers).toEqual([expect.objectContaining({ code: 'business_roles', count: 2 })]);
+    });
+
     // DB-10: a super admin recorded in any store blocks the deletion, not only one in user_roles.
     test('blocks a super admin found by the shared rule', async () => {
         const admin = createAssessmentAdmin({}, ['other-admin', 'user-id']);

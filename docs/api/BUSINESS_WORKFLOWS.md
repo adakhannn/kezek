@@ -1091,42 +1091,6 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 Источники: [route](../../apps/web/src/app/dashboard/api/role-applications/[id]/status/route.ts), [approveStaffApplication/isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts), [rejectBusinessRoleApplication](../../apps/web/src/lib/businessRoleApplicationService.ts), [reject/unblock RPC helpers](../../apps/web/src/lib/applicationPolicy.ts), [уведомления](../../apps/web/src/lib/businessRoleApplicationNotificationService.ts).
 
-### POST `/dashboard/api/branches/[id]/admins/add`
-
-<!-- api-contract: POST /dashboard/api/branches/[id]/admins/add -->
-
-| Часть | Контракт |
-| --- | --- |
-| Доступ/вход | Manager context, но назначает только владелец (owner_id или роль owner) и супер-админ: это проверяет SQL; await params, UUID branch ID; strict JSON `{user_id: UUID}`, лишние поля и malformed JSON отклонены |
-| Успех | `{ok:true}` после checked `grant_branch_admin` через подтверждённую session; отдельного limiter нет |
-| Ошибки | 401 отсутствующая identity; 403 нет прав (admin и manager тоже)/чужой branch; 400 UUID/JSON/target FK; 503 ошибка проверки доступа/branch read; 500 неподтверждённый RPC outcome |
-| Изоляция | Branch читается с id + выбранным bizId; SQL повторяет проверку actor и реального бизнеса под branch lock. Повторная выдача идемпотентна |
-
-Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/add/route.ts), [HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL: кто назначает](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql), [ACL таблиц](../../supabase/migrations/20261110132000_privileged_maintenance_acl.sql).
-
-### POST `/dashboard/api/branches/[id]/admins/remove`
-
-<!-- api-contract: POST /dashboard/api/branches/[id]/admins/remove -->
-
-Тот же input, auth, scoped branch read и ошибки, что у add. Вызывает `revoke_branch_admin` под caller session; повторное снятие идемпотентно. Не меняет owner/global/business роли. Назначение уходит и само, когда карточка сотрудника этого человека закрыта ([увольнение](STAFF_AND_FINANCE.md)).
-
-Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/remove/route.ts), [общий HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql).
-
-### POST `/dashboard/api/branches/[id]/admins/list`
-
-<!-- api-contract: POST /dashboard/api/branches/[id]/admins/list -->
-
-| Часть | Контракт |
-| --- | --- |
-| Доступ/вход | Manager-контекст; body/query не читаются, branchId из асинхронных route params, UUID; limiter отсутствует |
-| Успех | Плоский `{ ok: true, items }`; user_id,source (owner/biz_admin/branch_admin),email,phone,full_name |
-| Ошибки | 401/403/503 по manager-контексту; 400 при невалидном branchId; 403, если филиал не принадлежит бизнесу manager-контекста; 503 при ошибке RPC или lookup контактов |
-| Ограничения | Принадлежность филиала проверяется сессией вызывающего (`branches.id` + `biz_id`) до service client. Только затем service client вызывает branch_admins_effective и читает auth_users_view для полученных IDs |
-
-Репозиторная функция `branch_admins_effective` получает бизнес **из переданного филиала** и сама не сверяет вызывающий manager-контекст; поэтому проверка выполняется в [HTTP service](../../apps/web/src/lib/branchAdminListHttpService.ts) до привилегированного вызова (исправлено 17 ноября 2026: раньше проверки не было, а синхронное чтение params давало undefined). Возвращённые записи могут повторять пользователя с разными source.
-
-Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/list/route.ts), [HTTP service](../../apps/web/src/lib/branchAdminListHttpService.ts), [определение RPC](../../supabase/migrations_archive/20250101000000_create_branch_admins_effective.sql), [поздние grants/revokes](../../supabase/migrations_archive/20260307000000_security_advisor_rls_and_revokes.sql).
-
 ## Живая очередь: ресепшен
 
 Салонная часть очереди ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: сайт — cookie и текущий бизнес (`getBizContextForManagers`): цель из другого бизнеса — 404; приложение — Bearer и `managerAccessToBusiness` по бизнесу цели (иначе 403); затем SQL `_internal_booking_actor_allowed` (владелец, админ, менеджер, админ филиала). Limiter — route `normal`. Команда «Позвать» сразу после коммита отправляет «Мастер готов» клиенту (push, иначе Telegram) тем же кодом worker, если включён `BOOKING_NOTIFICATION_WORKER_ENABLED`; что не ушло, отправит cron. Ошибки очереди (`server.queue.*`, на языке запроса): 403 `walk_in_disabled`, `walk_in_blocked`, `walk_in_too_far` (`details: { distance_m, radius_m }`, расстояние округлено до 50 м), `forbidden`; 409 `walk_in_full`, `walk_in_no_time_today`, `walk_in_wait_too_long`, `walk_in_shift_not_open`, `walk_in_service_not_performed`, `walk_in_not_working_today`, `walk_in_staff_unavailable`, `walk_in_no_staff_available`, `walk_in_already_queued`, `walk_in_request_conflict`, `walk_in_invalid_transition`, `walk_in_queue_empty`; 429 `walk_in_daily_limit` и limiter; 400 `validation`, `location_required`, `location_imprecise`; 404 `not_found`; 503 `service_unavailable` (блокировка, повторить); 500 `internal` (текст БД наружу не выходит, причина — в Sentry).
@@ -1211,6 +1175,161 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Что | «Позвать следующего»: первый ожидающий талон мастера сегодня, как `call` |
 | Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 мастер другого бизнеса; 409 `walk_in_queue_empty`; ошибки очереди |
+
+## Администратор салона
+
+Человек со строкой `branch_admins`, правила — [ADMINISTRATOR](../ADMINISTRATOR.md). Общее для раздела:
+
+- **Доступ.** `/api/administrator/**` — [access.ts](../../apps/web/src/lib/administrator/access.ts): cookie-сессия или Bearer; филиалы читаются на каждый запрос. 401 — нет сессии; 403 `forbidden` — ни одного открытого филиала (в том числе владелец и менеджер: у них свой кабинет) или чужой филиал; 404 — запись или талон другого филиала, как несуществующие. Владелец: `/api/dashboard/administrators/**` — текущий бизнес из `getBizContextForManagers`, но команда SQL пускает только владельца: менеджеру 403.
+- **Ответы** собираются из перечисленных полей: без цен, акций, `client_id`, e-mail и полного номера (`client_phone_masked` — «•••• 12 34»). Полный номер — только `POST …/phone`.
+- **Прочее.** Отмена, перенос, просьбы мастеров, история и новая запись — общие маршруты `/api/bookings/**`, филиал проверяет их SQL. Неизвестный сбой — 500 `internal` без текста базы; занятая блокировка — 503 `service_unavailable`.
+
+### POST `/api/administrator/bookings/[id]/confirm`
+
+<!-- api-contract: POST /api/administrator/bookings/[id]/confirm -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | тело не читается |
+| Успех | `data: { confirmed: true }`; уже подтверждённая — тот же ответ |
+| Ошибки | 401/403/404; ошибки `confirm_booking`, как в `POST /api/bookings/[id]/confirm` |
+
+### POST `/api/administrator/bookings/[id]/attendance`
+
+<!-- api-contract: POST /api/administrator/bookings/[id]/attendance -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ attended: boolean }` |
+| Успех | `data: { status }` (`paid` — «Выполнено», `no_show`) — без сведений об акции и абонементе |
+| Ошибки | 400; 401/403/404; коды отметки посещения, как в `POST /api/bookings/[id]/mark-attendance`. Свой визит как мастера — по правилам мастера: «Не пришёл» — 403, при включённых «Финансах» «Пришёл» — 409 (его закрывает смена) |
+
+### POST `/api/administrator/bookings/[id]/phone`
+
+<!-- api-contract: POST /api/administrator/bookings/[id]/phone -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Полный номер клиента одной записи. Записывается в журнал владельца; повтор по той же записи в тот же день лимит не тратит |
+| Успех | `data: { phone }` |
+| Ошибки | 401/403/404 (`not_found` и тогда, когда номера нет); 429 `phone_limit` — больше 50 разных записей за день |
+
+### GET `/api/administrator/queue`
+
+<!-- api-contract: GET /api/administrator/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query strict `branch_id` — свой филиал |
+| Успех | как `GET /api/dashboard/queue`, но талон — `id, status, booking_id, staff_id, start_at, end_at, eta_start, position, joined_at, called_at, serving_at, origin, client_name, client_phone_masked, services[]{id,name_ru,name_ky,name_en,duration_min}` |
+| Ошибки | 400; 401/403; ошибки очереди |
+
+### POST `/api/administrator/queue`
+
+<!-- api-contract: POST /api/administrator/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `Idempotency-Key`; JSON strict `{ branch_id, staff_id \| null, service_ids (1–5), client_name?, client_phone? }`. Аккаунт клиента не принимается: поиска по базе у администратора нет |
+| Успех | `data: { entry, replayed }`, талон как в `GET` |
+| Ошибки | 400; 401/403; 409 `walk_in_request_conflict`; 429 — больше 30 добавлений за 10 минут; ошибки очереди |
+
+### POST `/api/administrator/queue/[id]/[action]`
+
+<!-- api-contract: POST /api/administrator/queue/[id]/[action] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `action` — `call`, `start`, `done`, `skip`, `remove`; другое — 404. Для `remove` обязательна причина `{ reason_code, reason_text? }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`, талон как в `GET`; `conflict` — без номера |
+| Ошибки | 400; 401/403; 404 талон другого филиала; ошибки очереди |
+
+### POST `/api/administrator/queue/staff/[staffId]/call-next`
+
+<!-- api-contract: POST /api/administrator/queue/staff/[staffId]/call-next -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Позвать следующего». Где мастер работает сегодня, знает только команда SQL: она и отказывает за другой филиал |
+| Успех | как у действия с талоном |
+| Ошибки | 401/403; 404 мастер другого бизнеса; 409 `walk_in_queue_empty`; ошибки очереди |
+
+### POST `/api/administrator/invitation/preview`
+
+<!-- api-contract: POST /api/administrator/invitation/preview -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | нужна сессия; JSON strict `{ token }` из ссылки `/administrator/invite#<token>` |
+| Успех | `data: { business_name, all_branches, branches[], accepted, expires_at }`; `accepted: true` — этот же человек уже принял. Ничего не меняет |
+| Ошибки | 400; 401; 403 `link_foreign` (ссылка для другого человека команды), `link_dismissed` (у человека здесь только закрытая карточка: нужна ссылка на его имя); 404 `link_invalid`; 409 `link_used`, `link_cancelled`, `link_expired`, `administrator_already_manages`, `account_closing`; 429 |
+
+### POST `/api/administrator/invitation/accept`
+
+<!-- api-contract: POST /api/administrator/invitation/accept -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | как у `preview` |
+| Успех | `data: { already, business_name }`; второе нажатие того же человека — `already: true` |
+| Ошибки | как у `preview` |
+
+### POST `/api/administrator/leave`
+
+<!-- api-contract: POST /api/administrator/leave -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ biz_id }`: только про себя |
+| Успех | `data: { left }`; `false` — роли уже не было |
+| Ошибки | 400; 401 |
+
+### GET `/api/dashboard/administrators`
+
+<!-- api-contract: GET /api/dashboard/administrators -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { administrators[]{user_id,name,contact,all_branches,branch_ids,since,is_master,phones_30d}, invitations[], team[]{user_id,name,dismissed}, log[] }` — действующие, приглашения без ответа, кого из команды можно позвать (`dismissed` — карточка закрыта), последние изменения |
+| Ошибки | 401/403 |
+
+### POST `/api/dashboard/administrators/invitations`
+
+<!-- api-contract: POST /api/dashboard/administrators/invitations -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ all_branches, branch_ids?, user_id? }`; `user_id` — человек команды с привязанным аккаунтом, карточка может быть закрыта; без него — новый человек |
+| Успех | `data: { id, link, expires_at }`. Ссылка есть только в этом ответе; сам сайт её никому не отправляет |
+| Ошибки | 400; 401/403; 409 `administrator_already`, `administrator_already_manages`, `invitations_limit` |
+
+### DELETE `/api/dashboard/administrators/invitations/[id]`
+
+<!-- api-contract: DELETE /api/dashboard/administrators/invitations/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { cancelled }`: ссылка больше не работает; `false` — ждать было уже нечего |
+| Ошибки | 401/403 |
+
+### PATCH `/api/dashboard/administrators/[userId]`
+
+<!-- api-contract: PATCH /api/dashboard/administrators/[userId] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ all_branches, branch_ids? }` |
+| Успех | `data: { saved: true }`, филиалы заменены; действует со следующего запроса |
+| Ошибки | 400; 401/403; 404 — уже не администратор |
+
+### DELETE `/api/dashboard/administrators/[userId]`
+
+<!-- api-contract: DELETE /api/dashboard/administrators/[userId] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { removed }`: доступ снят во всех филиалах бизнеса, карточка мастера и записи не меняются; `false` — уже был снят |
+| Ошибки | 401/403 |
 
 ## Выходные мастеров
 

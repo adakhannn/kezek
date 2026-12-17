@@ -151,6 +151,9 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     installLiveFunction(sql, 'public.cancel_booking(uuid)');
     sql(source('20261125150100_client_reschedule.sql'));
     sql(source('20261110133000_internal_booking_requests.sql'));
+    // 20261231300000: an administrator of a branch may book only while the branch is open.
+    sql('create schema if not exists private;');
+    for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     sql(source('20261110140000_booking_legacy_surface.sql'));
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");
     sql(source('20261119020000_dead_functions_and_cleanup_jobs.sql'));

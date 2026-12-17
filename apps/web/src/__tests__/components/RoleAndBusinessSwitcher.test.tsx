@@ -90,6 +90,18 @@ describe('RoleAndBusinessSwitcher', () => {
         await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     });
 
+    it('offers the administrator cabinet to an administrator only', () => {
+        pathname = '/administrator';
+        const { unmount } = renderSwitcher({ ...client, roles: { ...client.roles, hasAdministrator: true } });
+        fireEvent.click(screen.getByRole('button'));
+        expect(document.querySelector('a[href="/administrator"]')).toBeTruthy();
+        expect(document.querySelector('a[href="/dashboard"]')).toBeNull();
+        unmount();
+        renderSwitcher({ ...client, roles: { ...client.roles, hasStaff: true } });
+        fireEvent.click(screen.getByRole('button'));
+        expect(document.querySelector('a[href="/administrator"]')).toBeNull();
+    });
+
     it('shows the actual current cabinet instead of the highest available role', async () => {
         pathname = '/dashboard/bookings';
         renderSwitcher(owner);

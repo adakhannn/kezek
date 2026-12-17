@@ -1,5 +1,6 @@
 /** GET and POST /api/bookings/[id]/move: the business moves a booking (docs/BOOKING_CANCELLATION.md). */
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
+jest.mock('@/lib/businessManagerAccess', () => ({ managerAccessToBusiness: jest.fn(async () => 'none') }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 jest.mock('@/lib/notifications/outboxWorkerDeps', () => ({ createBookingNotificationWorkerDeps: jest.fn() }));
@@ -16,7 +17,10 @@ jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () 
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
+import { strictDb, type Read, type Row } from '../strictDb';
+
 import { GET, POST } from '@/app/api/bookings/[id]/move/route';
+import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { logError } from '@/lib/log';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
 import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
@@ -31,10 +35,13 @@ const KEY = '33333333-3333-4333-8333-333333333333';
 const REQUEST = '44444444-4444-4444-8444-444444444444';
 const START = '2034-01-02T06:00:00Z';
 const rpc = jest.fn();
-const maybeSingle = jest.fn();
-const query = { select: () => query, eq: () => query, maybeSingle };
+let rows: Row[];
+let administrators: Row[];
+/** The booking and the administrators of its branch; a read of anything else, or of another column, is an error. */
+const reads: Read[] = [];
+const db = strictDb(() => ({ bookings: rows, branch_admins: administrators }), reads);
 const body = { start_at: START, staff_id: STAFF, reason_code: 'master_unavailable' };
-const row = { biz_id: 'biz-1', client_id: 'client-1', client_phone: '+996555000111', client_name: 'Нурия', client_email: 'typed@kezek.test' };
+const row = { id: BOOKING, biz_id: 'biz-1', branch_id: 'branch-1', client_id: 'client-1', client_phone: '+996555000111', client_name: 'Нурия', client_email: 'typed@kezek.test' };
 const nobody = { email: 'sign-in@kezek.test', notificationEmails: [], phone: '+996555000111', whatsappPhone: null, telegramId: null, notifyEmail: true, notifyWhatsApp: true, notifyTelegram: true, whatsappVerified: false, telegramVerified: false };
 const reach = (client: object, tokens: object[] = []) => {
     jest.mocked(ParticipantDataService).mockImplementation(() => ({ getClientData: async () => ({ ...nobody, ...client }) }) as never);
@@ -51,8 +58,10 @@ beforeEach(() => {
     jest.clearAllMocks();
     process.env.BOOKING_NOTIFICATION_WORKER_ENABLED = 'true';
     rpc.mockResolvedValue({ data: { booking_id: BOOKING, moved: true, start_at: START, end_at: '2034-01-02T07:00:00Z', staff_id: STAFF, event_id: 'event-1' }, error: null });
-    maybeSingle.mockResolvedValue({ data: row, error: null });
-    jest.mocked(getServiceClient).mockReturnValue({ rpc: (...args: unknown[]) => Object.assign(Promise.resolve(rpc(...args)), { abortSignal() { return this; } }), from: () => query } as never);
+    rows = [{ ...row, id: KEY, client_phone: 'another' }, row];
+    administrators = [];
+    reads.length = 0;
+    jest.mocked(getServiceClient).mockReturnValue({ rpc: (...args: unknown[]) => Object.assign(Promise.resolve(rpc(...args)), { abortSignal() { return this; } }), from: db } as never);
     jest.mocked(resolveRequestAuthContext).mockResolvedValue({ user: { id: 'user-1' } } as never);
     reach({}, [{ user_id: 'client-1', token: 'x' }]);
 });
@@ -144,7 +153,7 @@ describe('POST', () => {
         ['a guest', { telegramId: 5, telegramVerified: true }, [], { client_id: null }, false],
     ])('the client is reachable through %s', async (_name, client, tokens, booking, reachable) => {
         reach(client, tokens);
-        maybeSingle.mockResolvedValue({ data: { ...row, ...booking }, error: null });
+        rows = [{ ...row, ...booking }];
         await post(body);
         expect(rpc.mock.calls[0][1].p_client_reachable).toBe(reachable);
     });
@@ -156,7 +165,7 @@ describe('POST', () => {
     });
 
     test('an unknown booking and a signed-out reader', async () => {
-        maybeSingle.mockResolvedValue({ data: null, error: null });
+        rows = [];
         expect((await post(body)).status).toBe(404);
         jest.mocked(resolveRequestAuthContext).mockResolvedValue(new Response(null, { status: 401 }) as never);
         expect((await post(body)).status).toBe(401);
@@ -175,6 +184,18 @@ describe('GET', () => {
         expect(rpc).toHaveBeenCalledWith('booking_move_options', { p_booking_id: BOOKING, p_actor_id: 'user-1', p_day: '2034-01-02' });
     });
 
+    test('an administrator of the branch gets the times without the number; one who also manages the business gets it', async () => {
+        rpc.mockResolvedValue({ data: options, error: null });
+        const number = async () => (await (await get('2034-01-02')).json()).data.client_phone;
+        administrators = [{ branch_id: 'branch-1', user_id: 'somebody else' }, { branch_id: 'branch-2', user_id: 'user-1' }];
+        expect(await number()).toBe(row.client_phone);
+        administrators.push({ branch_id: 'branch-1', user_id: 'user-1' });
+        expect(await number()).toBeNull();
+        expect(reads.at(-1)).toEqual({ table: 'branch_admins', columns: 'branch_id', filters: [['eq', 'branch_id', 'branch-1'], ['eq', 'user_id', 'user-1']] });
+        jest.mocked(managerAccessToBusiness).mockResolvedValueOnce('manager');
+        expect(await number()).toBe(row.client_phone);
+    });
+
     test.each(['', '2034-02-30', '2026-99-99', '02.01.2034'])('day %j is refused', async (day) => {
         expect((await get(day)).status).toBe(400);
         expect(rpc).not.toHaveBeenCalled();
@@ -185,6 +206,6 @@ describe('GET', () => {
         const response = await get('2034-01-02');
         expect(response.status).toBe(403);
         expect(JSON.stringify(await response.json())).not.toContain('996');
-        expect(maybeSingle).not.toHaveBeenCalled();
+        expect(reads).toEqual([]);
     });
 });

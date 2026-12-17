@@ -1,7 +1,5 @@
 import { notFound } from 'next/navigation';
 
-// Временно скрыто
-// import BranchAdminsPanel from "@/app/dashboard/branches/[id]/BranchAdminsPanel";
 import BranchErrorDisplay from './BranchErrorDisplay';
 import EditBranchPageClient from './EditBranchPageClient';
 

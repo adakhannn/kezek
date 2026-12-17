@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **351 route-файлов, 423 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **361 route-файлов, 435 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 916 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `df531f1de95363cb47a47a86732318376549cf06204806db738cecef35b9310f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 924 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `bef58533f6d1fa8a5e288762d3442499b6f900833d481514ff8220ec08ddd149`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -109,6 +109,15 @@
 | `/api/admin/ratings/jobs` | GET | [route](../../apps/web/src/app/api/admin/ratings/jobs/route.ts) | [runRatingsJobsHttp](../../apps/web/src/lib/ratingsAdminHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/api/admin/ratings/recalculate` | POST | [route](../../apps/web/src/app/api/admin/ratings/recalculate/route.ts) | [runRatingsManualRecalculateHttp](../../apps/web/src/lib/ratingsManualRecalculateHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/api/admin/ratings/status` | GET | [route](../../apps/web/src/app/api/admin/ratings/status/route.ts) | [runRatingsStatusHttp](../../apps/web/src/lib/ratingsAdminHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/administrator/bookings/[id]/attendance` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/attendance/route.ts) | [runAdministratorAttendanceHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/bookings/[id]/confirm` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/confirm/route.ts) | [runAdministratorConfirmHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/bookings/[id]/phone` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/phone/route.ts) | [runAdministratorPhoneHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/invitation/accept` | POST | [route](../../apps/web/src/app/api/administrator/invitation/accept/route.ts) | [runInvitationAcceptHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/invitation/preview` | POST | [route](../../apps/web/src/app/api/administrator/invitation/preview/route.ts) | [runInvitationPreviewHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/leave` | POST | [route](../../apps/web/src/app/api/administrator/leave/route.ts) | [runAdministratorLeaveHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/queue/[id]/[action]` | POST | [route](../../apps/web/src/app/api/administrator/queue/[id]/[action]/route.ts) | [runAdministratorQueueActionHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/queue` | GET, POST | [route](../../apps/web/src/app/api/administrator/queue/route.ts) | [runAdministratorQueueAddHttp, runAdministratorQueueHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/queue/staff/[staffId]/call-next` | POST | [route](../../apps/web/src/app/api/administrator/queue/staff/[staffId]/call-next/route.ts) | [runAdministratorQueueCallNextHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/auth/connections/unlink` | POST | [route](../../apps/web/src/app/api/auth/connections/unlink/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/auth/mobile-exchange` | GET, POST | [route](../../apps/web/src/app/api/auth/mobile-exchange/route.ts) | [runMobileExchangeGetHttp, runMobileExchangePostHttp](../../apps/web/src/lib/mobileExchangeHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/auth/sign-out` | POST | [route](../../apps/web/src/app/api/auth/sign-out/route.ts) | [runAuthSignOutHttp](../../apps/web/src/lib/authSignOutHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
@@ -163,6 +172,10 @@
 | `/api/cron/weekly-digest` | GET | [route](../../apps/web/src/app/api/cron/weekly-digest/route.ts) | [runWeeklyDigestCronHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-assistant` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts) | Внутри route; читать исходник | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/dashboard/administrators/[userId]` | PATCH, DELETE | [route](../../apps/web/src/app/api/dashboard/administrators/[userId]/route.ts) | [runAdministratorChangeHttp, runAdministratorRemoveHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/administrators/invitations/[id]` | DELETE | [route](../../apps/web/src/app/api/dashboard/administrators/invitations/[id]/route.ts) | [runAdministratorInvitationCancelHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/administrators/invitations` | POST | [route](../../apps/web/src/app/api/dashboard/administrators/invitations/route.ts) | [runAdministratorInviteHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/administrators` | GET | [route](../../apps/web/src/app/api/dashboard/administrators/route.ts) | [runAdministratorsListHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/assistant/chat` | POST | [route](../../apps/web/src/app/api/dashboard/assistant/chat/route.ts) | [runAssistantChatHttp](../../apps/web/src/lib/assistant/assistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -386,9 +399,6 @@
 | Путь | Явные методы | Исходник | Делегирование | Контракт |
 | --- | --- | --- | --- | --- |
 | `/dashboard/api/[...path]` | GET, POST, PUT, PATCH, DELETE | [route](../../apps/web/src/app/dashboard/api/[...path]/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
-| `/dashboard/api/branches/[id]/admins/add` | POST | [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/add/route.ts) | [runBranchAdminChangeHttp](../../apps/web/src/lib/branchAdminChangeHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
-| `/dashboard/api/branches/[id]/admins/list` | POST | [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/list/route.ts) | [runBranchAdminListHttp](../../apps/web/src/lib/branchAdminListHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
-| `/dashboard/api/branches/[id]/admins/remove` | POST | [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/remove/route.ts) | [runBranchAdminChangeHttp](../../apps/web/src/lib/branchAdminChangeHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/dashboard/api/role-applications/[id]/status` | POST | [route](../../apps/web/src/app/dashboard/api/role-applications/[id]/status/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/dashboard/api/role-applications` | GET | [route](../../apps/web/src/app/dashboard/api/role-applications/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 

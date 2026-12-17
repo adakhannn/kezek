@@ -2,10 +2,13 @@ import type { CancelReason } from '@core-domain/booking';
 import type { BookingMoveOptionsDto } from '@shared-client/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverAdministratorsRu } from '@/app/_components/i18n/dictionaries/serverAdministrators.ru';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
+import { isDeskOnly } from '@/lib/administrator/branchHeld';
 import { BOOKING_LIMIT_FAILURES, callBookingCommand, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
 import { bookingCommandError, BookingSlotConflictError } from '@/lib/bookingSlotConflict';
+import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { getEmailFrom } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
@@ -51,6 +54,8 @@ const FAILURES: Readonly<Record<string, BookingMoveFailure>> = {
     BOOKING_MOVE_PRICE_RISES: fail(409, 'move_price_rises', M['server.booking.movePriceRises']),
     BOOKING_MOVE_CLIENT_UNREACHABLE: fail(409, 'move_client_unreachable', M['server.booking.moveClientUnreachable']),
     BOOKING_MOVE_CLIENT_SOON: fail(409, 'move_client_soon', M['server.booking.moveClientSoon']),
+    // The administrator takes the booking to their own card, where its number opens to them (20261231300000).
+    ADMINISTRATOR_PHONE_LIMIT: fail(429, 'phone_limit', serverAdministratorsRu['server.administrators.ownCardPhoneLimit']),
     BOOKING_TOO_FAR_AHEAD: fail(BOOKING_LIMIT_FAILURES.BOOKING_TOO_FAR_AHEAD[2], BOOKING_LIMIT_FAILURES.BOOKING_TOO_FAR_AHEAD[0], BOOKING_LIMIT_FAILURES.BOOKING_TOO_FAR_AHEAD[1]),
     SCHEDULE_SLOT_TAKEN: SLOT_TAKEN,
     SCHEDULE_OUTSIDE_WORKING_HOURS: TIME_UNAVAILABLE,
@@ -65,10 +70,10 @@ function failureFor(error: { message: string; code?: string }): BookingMoveFailu
     return error.code === '55P03' || isConflictSqlState(error.code) ? UNAVAILABLE : null;
 }
 
-type BookingContact = { biz_id: string; client_id: string | null; client_phone: string | null; client_name: string | null; client_email: string | null };
+type BookingContact = { biz_id: string; branch_id: string | null; client_id: string | null; client_phone: string | null; client_name: string | null; client_email: string | null };
 
 async function readBookingContact(admin: SupabaseClient, bookingId: string): Promise<BookingContact | null> {
-    const { data, error } = await admin.from('bookings').select('biz_id, client_id, client_phone, client_name, client_email').eq('id', bookingId).maybeSingle<BookingContact>();
+    const { data, error } = await admin.from('bookings').select('biz_id, branch_id, client_id, client_phone, client_name, client_email').eq('id', bookingId).maybeSingle<BookingContact>();
     if (error) throw error;
     return data;
 }
@@ -97,7 +102,9 @@ export async function readBookingMoveOptions(admin: SupabaseClient, bookingId: s
     const booking = await readBookingContact(admin, bookingId);
     if (!booking) return NOT_FOUND;
     const options = data as unknown as Omit<BookingMoveOptionsDto, 'client_reachable' | 'client_phone'>;
-    return { ok: true, options: { ...options, client_reachable: await isBookingClientReachable(admin, booking), client_phone: booking.client_phone } };
+    // An administrator of the branch opens a number one at a time on the booking's card, where it is counted.
+    const desk = await isDeskOnly(admin, actorId, booking.branch_id, async () => await managerAccessToBusiness(admin, actorId, booking.biz_id) === 'manager');
+    return { ok: true, options: { ...options, client_reachable: await isBookingClientReachable(admin, booking), client_phone: desk ? null : booking.client_phone } };
 }
 
 /** Moves the booking. The same request id answers the same: a lost response is repeated, not moved twice. */

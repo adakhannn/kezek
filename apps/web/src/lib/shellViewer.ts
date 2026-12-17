@@ -73,6 +73,7 @@ async function loadShellViewer(): Promise<ShellViewer> {
         roles: {
             hasDashboard: !!roleProfile?.canDashboard,
             hasStaff: !!roleProfile?.canStaff,
+            hasAdministrator: !!roleProfile?.canAdminister,
             hasCabinet: true,
             hasAdmin: !!roleProfile?.canAdmin,
         },

@@ -39,6 +39,11 @@ describe('signInRedirectLogic', () => {
         });
         await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/admin');
     });
+    test('an administrator of a salon opens their cabinet before the master one, and a failed read goes on', async () => {
+        const fetchActiveStaff = jest.fn().mockResolvedValue(true);
+        await expect(decideSignInRedirect(createDeps({ fetchAdministrator: jest.fn().mockResolvedValue(true), fetchActiveStaff }), '/', 'user-1')).resolves.toBe('/administrator');
+        await expect(decideSignInRedirect(createDeps({ fetchAdministrator: jest.fn().mockRejectedValue(new Error('down')), fetchActiveStaff }), '/', 'user-1')).resolves.toBe('/staff');
+    });
     test('routes to dashboard for a single current business and syncs it when needed', async () => {
         const setCurrentBusiness = jest.fn().mockResolvedValue(undefined);
         const deps = createDeps({

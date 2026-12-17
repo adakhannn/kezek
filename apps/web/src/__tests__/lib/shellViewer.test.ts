@@ -40,13 +40,13 @@ test('an invalid Supabase configuration is "unavailable", a missing session is "
 test('one profile query gives the label and the reminder; roles come from the role profile', async () => {
     const supabase = client({ id: 'u1', email: 'u1@example.test' }, { full_name: '  Aida ', telegram_id: null, telegram_verified: null });
     mockCreateServerClient.mockResolvedValueOnce(supabase);
-    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile({ canDashboard: true, canStaff: true }));
+    mockGetUserRoleProfile.mockResolvedValueOnce(roleProfile({ canDashboard: true, canStaff: true, canAdminister: true }));
 
     await expect(getShellViewer()).resolves.toEqual({
         status: 'signed-in',
         userId: 'u1',
         accountLabel: 'Aida',
-        roles: { hasDashboard: true, hasStaff: true, hasCabinet: true, hasAdmin: false },
+        roles: { hasDashboard: true, hasStaff: true, hasCabinet: true, hasAdmin: false, hasAdministrator: true },
         reminder: 'telegram',
     });
     expect(supabase.from).toHaveBeenCalledTimes(1);

@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
 import BookingLayoutClient, { type BookingVisitService } from './BookingLayoutClient';
 import NotFoundMessage from './NotFoundMessage';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { holdsBookingBranch } from '@/lib/administrator/branchHeld';
 import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
 import { logError } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -92,6 +94,11 @@ export default async function BookingPage({
 
     // Guests use a narrow UUID-based receipt RPC, never a privileged table client.
     if (!data) {
+        // The links of team messages land here: an administrator of the branch works in their own card, without sums.
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user && await optional('Failed to check the administrator', id, () => holdsBookingBranch(getServiceClient(), user.id, id))) {
+            redirect(`/administrator/booking/${id}`);
+        }
         return <FallbackBooking id={id} created={created}/>;
     }
 

@@ -28,6 +28,8 @@ export type QueueEntry = {
     client_id?: string | null;
     client_name?: string | null;
     client_phone?: string | null;
+    /** Instead of client_phone for an administrator. */
+    client_phone_masked?: string | null;
 };
 
 export type QueueStaff = {

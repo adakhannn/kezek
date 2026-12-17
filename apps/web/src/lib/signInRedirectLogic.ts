@@ -9,6 +9,8 @@ export type SignInRedirectDeps = {
     fetchCurrentBusinessState(userId: string): Promise<CurrentBusinessState | null>;
     setCurrentBusiness?(bizId: string): Promise<void>;
     fetchOwnsBusiness(userId?: string): Promise<boolean>;
+    /** Administrator of a salon's branch: the desk comes before the master's own cabinet. */
+    fetchAdministrator?(userId?: string): Promise<boolean>;
     fetchActiveStaff(userId?: string): Promise<boolean>;
     fetchMyRoles(): Promise<string[]>;
     warn?(message: string, details?: unknown): void;
@@ -59,6 +61,11 @@ export async function decideSignInRedirect(
         return '/dashboard';
     }
     if (userId) {
+        try {
+            if (await deps.fetchAdministrator?.(userId)) return '/administrator';
+        } catch (error) {
+            deps.warn?.('fetchAdministrator failed', error);
+        }
         try {
             if (await deps.fetchActiveStaff(userId)) {
                 return '/staff';

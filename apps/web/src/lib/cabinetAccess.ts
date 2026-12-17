@@ -1,9 +1,10 @@
 /** Значение cookie выбранного кабинета. */
-export type PreferredCabinet = 'admin' | 'dashboard' | 'staff' | 'cabinet';
+export type PreferredCabinet = 'admin' | 'dashboard' | 'administrator' | 'staff' | 'cabinet';
 
 const PREFERRED_TO_PATH: Record<PreferredCabinet, string> = {
     admin: '/admin',
     dashboard: '/dashboard',
+    administrator: '/administrator',
     staff: '/staff',
     cabinet: '/cabinet',
 };
@@ -17,6 +18,7 @@ export interface CabinetAccessProfile {
     canAdmin: boolean;
     canDashboard: boolean;
     canStaff: boolean;
+    canAdminister?: boolean;
     canCabinet: boolean;
     businesses: Array<{ id: string; role: 'owner' | 'admin' | 'manager' }>;
 }
@@ -25,6 +27,7 @@ export type DefaultDashboardResult =
     | { path: '/admin' }
     | { path: '/dashboard' }
     | { path: '/select-business' }
+    | { path: '/administrator' }
     | { path: '/staff' }
     | { path: '/cabinet' };
 
@@ -41,6 +44,10 @@ export function resolveDefaultDashboard(
 
     if (profile.hasManagerRoles) {
         return { path: '/dashboard' };
+    }
+
+    if (profile.canAdminister) {
+        return { path: '/administrator' };
     }
 
     if (profile.hasStaff) {
@@ -63,6 +70,7 @@ export function countAvailableCabinetTypes(profile: CabinetAccessProfile): numbe
     let n = 0;
     if (profile.canAdmin) n++;
     if (profile.canDashboard) n++;
+    if (profile.canAdminister) n++;
     if (profile.canStaff) n++;
     if (profile.canCabinet) n++;
     return n;
@@ -76,6 +84,7 @@ export function getPathForPreferredCabinet(
     const path = PREFERRED_TO_PATH[preferred as PreferredCabinet];
     if (path === '/admin' && !profile.canAdmin) return null;
     if (path === '/dashboard' && !profile.canDashboard) return null;
+    if (path === '/administrator' && !profile.canAdminister) return null;
     if (path === '/staff' && !profile.canStaff) return null;
     if (path === '/cabinet' && !profile.canCabinet) return null;
     return path;

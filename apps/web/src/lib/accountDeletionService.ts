@@ -31,11 +31,13 @@ async function countQuery(query: PromiseLike<{ count: number | null; error: { me
 
 export async function assessAccountDeletion(admin: AdminLike, userId: string): Promise<AccountDeletionBlocker[]> {
     const now = new Date().toISOString();
-    const [superAdmin, ownedBusinesses, businessRoles, globalRoles, staffRecords, activeBookings] = await Promise.all([
+    const [superAdmin, ownedBusinesses, businessRoles, globalRoles, administeredBranches, staffRecords, activeBookings] = await Promise.all([
         superAdminCount(admin, userId),
         countQuery(admin.from('businesses').select('id', { count: 'exact', head: true }).eq('owner_id', userId)),
         countQuery(admin.from('user_roles').select('id', { count: 'exact', head: true }).eq('user_id', userId)),
         countQuery(admin.from('user_global_roles').select('user_id', { count: 'exact', head: true }).eq('user_id', userId)),
+        // An administrator of a salon: the database keeps the account while it holds a branch; leaving is in /administrator.
+        countQuery(admin.from('branch_admins').select('user_id', { count: 'exact', head: true }).eq('user_id', userId)),
         countQuery(admin.from('staff').select('id', { count: 'exact', head: true }).eq('user_id', userId)),
         countQuery(admin.from('bookings').select('id', { count: 'exact', head: true }).eq('client_id', userId).in('status', [...ACTIVE_BOOKING_STATUSES]).gte('start_at', now)),
     ]);
@@ -43,7 +45,7 @@ export async function assessAccountDeletion(admin: AdminLike, userId: string): P
     const blockers: AccountDeletionBlocker[] = [];
     if (superAdmin) blockers.push({ code: 'super_admin', count: superAdmin, message: 'Сначала передайте права super-admin другому администратору.' });
     if (ownedBusinesses) blockers.push({ code: 'owned_businesses', count: ownedBusinesses, message: 'Сначала передайте владение или закройте все принадлежащие вам бизнесы.' });
-    if (businessRoles + globalRoles) blockers.push({ code: 'business_roles', count: businessRoles + globalRoles, message: 'Сначала попросите администратора удалить ваши роли в системе и бизнесах.' });
+    if (businessRoles + globalRoles + administeredBranches) blockers.push({ code: 'business_roles', count: businessRoles + globalRoles + administeredBranches, message: 'Сначала попросите администратора удалить ваши роли в системе и бизнесах.' });
     if (staffRecords) blockers.push({ code: 'active_staff', count: staffRecords, message: 'Сначала попросите владельца удалить или обезличить ваши карточки сотрудника.' });
     if (activeBookings) blockers.push({ code: 'active_bookings', count: activeBookings, message: 'Сначала отмените или завершите будущие активные записи.' });
     return blockers;

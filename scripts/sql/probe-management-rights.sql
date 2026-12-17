@@ -27,10 +27,13 @@ begin
                   and coalesce(qual, '') || coalesce(with_check, '') like '%branch_admin%') then
         raise exception 'PROBE: a policy still relies on a branch admin';
     end if;
-    if has_function_privilege('anon', 'public.grant_branch_admin(uuid,uuid)', 'execute')
+    -- grant_branch_admin and revoke_branch_admin are there until 20261231300000 (probe-administrators.sql checks that they are gone).
+    if to_regprocedure('public.grant_branch_admin(uuid,uuid)') is not null and (has_function_privilege('anon', 'public.grant_branch_admin(uuid,uuid)', 'execute')
        or has_function_privilege('anon', 'public.revoke_branch_admin(uuid,uuid)', 'execute')
-       or not has_function_privilege('authenticated', 'public.grant_branch_admin(uuid,uuid)', 'execute')
-       or has_function_privilege('authenticated', 'private.staff_rights_follow_card()', 'execute')
+       or not has_function_privilege('authenticated', 'public.grant_branch_admin(uuid,uuid)', 'execute')) then
+        raise exception 'PROBE: grants of the branch commands differ';
+    end if;
+    if has_function_privilege('authenticated', 'private.staff_rights_follow_card()', 'execute')
        or has_function_privilege('authenticated', 'private.staff_removal_guard()', 'execute') then
         raise exception 'PROBE: grants of functions differ';
     end if;
@@ -81,6 +84,7 @@ begin
     -- Direct requests of a signed-in manager and branch admin.
     foreach v_case in array array['manager grants', 'manager revokes', 'manager removes the branch admin', 'manager removes the admin',
         'manager removes the owner card', 'manager moves the admin card', 'manager inserts a branch', 'owner inserts a branch', 'admin grants', 'other owner grants'] loop
+        continue when to_regprocedure('public.grant_branch_admin(uuid,uuid)') is null and (v_case like '%grants' or v_case = 'manager revokes');
         v_user := case when v_case like 'manager%' then v_manager when v_case like 'admin%' then v_admin when v_case like 'owner%' then v_owner else v_other_owner end;
         perform set_config('request.jwt.claims', jsonb_build_object('sub', v_user, 'role', 'authenticated')::text, true),
                 set_config('request.jwt.claim.sub', v_user::text, true);
@@ -117,8 +121,10 @@ begin
     -- The owner gives and takes a branch, switches off own card and still reads the bookings and the messages.
     perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner, 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', v_owner::text, true);
     set local role authenticated;
-    perform public.grant_branch_admin(v_branch, v_master);
-    perform public.revoke_branch_admin(v_branch, v_master);
+    if to_regprocedure('public.grant_branch_admin(uuid,uuid)') is not null then
+        perform public.grant_branch_admin(v_branch, v_master);
+        perform public.revoke_branch_admin(v_branch, v_master);
+    end if;
     update public.staff set is_active = false where id = v_owner_card;
     get diagnostics v_count = row_count;
     if v_count <> 1 or not exists (select 1 from public.bookings where id = v_booking) or not exists (select 1 from public.whatsapp_messages where biz_id = v_biz) then

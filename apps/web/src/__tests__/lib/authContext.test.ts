@@ -20,6 +20,7 @@ function makeProfile(overrides: Partial<UserRoleProfile> = {}): UserRoleProfile 
         canDashboard: false,
         canStaff: false,
         canCabinet: true,
+        canAdminister: false,
         businesses: [],
         ...overrides,
     };
@@ -33,6 +34,7 @@ describe('authContext', () => {
             roleKeys: string[];
             ownedCount: number;
             staffCount: number;
+            administeredCount: number;
             ownedBusinesses: Array<{ id: string }>;
             userRolesRows: Array<{ biz_id: string; role_id: string }>;
             roles: Array<{ id: string; key: string }>;
@@ -43,6 +45,7 @@ describe('authContext', () => {
                 roleKeys: [] as string[],
                 ownedCount: 0,
                 staffCount: 0,
+                administeredCount: 0,
                 ownedBusinesses: [] as Array<{ id: string }>,
                 userRolesRows: [] as Array<{ biz_id: string; role_id: string }>,
                 roles: [] as Array<{ id: string; key: string }>,
@@ -103,6 +106,9 @@ describe('authContext', () => {
                 }
                 if (table === 'staff') {
                     return staffQuery;
+                }
+                if (table === 'branch_admins') {
+                    return { select: () => ({ eq: async () => ({ count: config.administeredCount, error: null }) }) };
                 }
                 if (table === 'user_roles') {
                     return userRolesQuery;
@@ -183,6 +189,17 @@ describe('authContext', () => {
 
             expect(profile?.hasManagerRoles).toBe(true);
             expect(profile?.businesses).toEqual([{ id: 'biz-3', role: 'manager' }]);
+        });
+
+        it('an administrator of a branch gets the administrator cabinet and no business dashboard', async () => {
+            const profile = await getUserRoleProfile(createSupabaseMock({ administeredCount: 1 }) as never);
+
+            expect(profile).toMatchObject({ canAdminister: true, canDashboard: false, canStaff: false, businesses: [] });
+            expect(resolveDefaultDashboard(profile!)).toEqual({ path: '/administrator' });
+            expect(countAvailableCabinetTypes(profile!)).toBe(2);
+            expect(pathToPreferredCabinet('/administrator')).toBe('administrator');
+            expect(getPathForPreferredCabinet(profile!, 'administrator')).toBe('/administrator');
+            expect(getPathForPreferredCabinet(makeProfile(), 'administrator')).toBeNull();
         });
 
         it('derives staff access from staff record or staff role key', async () => {
