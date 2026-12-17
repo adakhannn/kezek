@@ -130,6 +130,8 @@ export const serverNotificationsEn = {
     'server.notifications.deskConnectedText': 'A new computer was connected to the reception of “{business}”. If it was not you, disconnect it in “Staff → Reception” and change your password: {origin}/dashboard/staff',
     'server.notifications.deskCopiedSubject': 'Kezek: the reception computer was disconnected',
     'server.notifications.deskCopiedText': 'The reception computer of “{business}” was disconnected for safety: its key was used somewhere else. Check who had access to the computer and connect it again: {origin}/dashboard/staff',
+    'server.notifications.deskBlockedSubject': 'Kezek: the reception computer is closed',
+    'server.notifications.deskBlockedText': 'The reception computer of “{business}” is closed: a wrong PIN was entered on it 20 times in one day. Bookings cannot be opened at the desk now. If these were your people, press “Allow again” in “Staff → Reception”: {origin}/dashboard/staff#reception-title',
     'server.notifications.invitationSubject': 'Kezek: invitation to the “{business}” team',
     'server.notifications.invitationText': '“{business}”{branch} invites you to join the team. Open your Kezek account to accept or decline the invitation: {origin}/cabinet',
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} invites you to join the team.</p><p>Open your Kezek account to accept or decline the invitation.</p><p><a href="{origin}/cabinet">Open your account</a></p>',

@@ -21,6 +21,7 @@ export const serverReceptionKy = {
     'server.reception.pinPaused': 'Ката өтө көп. 15 мүнөт күтүңүз.',
     'server.reception.pinClosed': '10 катадан кийин PIN жабылды. Телефонуңуздагы профилиңизден жаңысын коюңуз.',
     'server.reception.pinNone': 'PIN азырынча түзүлө элек. Аны телефонуңуздагы профилиңизден коюңуз.',
+    'server.reception.pinRenew': 'PINди кайра коюу керек: мурункусу мындан ары иштебейт. Телефонуңуздагы профилиңизди ачыңыз. Бул аракет эсептелген жок.',
     'server.reception.personGone': 'Бул адам мындан ары ресепшенде жок',
     'server.reception.serviceGone': 'Бул кызмат филиалда мындан ары жок. Башкасын тандаңыз.',
 } as const;

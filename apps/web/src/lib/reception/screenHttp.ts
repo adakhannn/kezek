@@ -4,8 +4,8 @@ import { z } from 'zod';
 
 import { deviceRoute, readUnlock, receptionRoute } from './access';
 import { clearClaim, clearDeviceKey, hashCode, hashKey, keyOfClaim, newCode, newKey, readClaim, readDeviceKey, setClaim, setDeviceKey } from './device';
-import { tellOwnerAboutDesk } from './ownerNotice';
-import { verifyPin } from './pin';
+import { tellOwnersSoon } from './ownerNotice';
+import { secretLabel, verifyPin } from './pin';
 import { PIN_PATTERN } from './pinRules';
 import { refusal } from './refusals';
 
@@ -21,17 +21,18 @@ const PAIR_LIMIT = { maxRequests: 10, windowMs: 60_000 };
 const PIN_LIMIT = { maxRequests: 60, windowMs: 60_000 };
 
 /** POST /api/reception/session: what this laptop is. Once a day the answer brings it a new key. */
-export const runDeskSession = (req: Request) => receptionRoute(req, 'ReceptionSession', '/api/reception/session', async () => {
+export const runDeskSession = (req: Request) => receptionRoute(req, 'ReceptionSession', '/api/reception/session', async (secret) => {
     const key = readDeviceKey(req);
     if (!key) return createSuccessResponse({ status: 'none' });
     const next = newKey();
-    const { data, error } = await getServiceClient().rpc('desk_session', { p_key_hash: hashKey(key), p_next_hash: hashKey(next) });
+    const { data, error } = await getServiceClient().rpc('desk_session', { p_key_hash: hashKey(key), p_next_hash: hashKey(next), p_label: secretLabel(secret) });
     if (error) return refusal(error);
-    const { rotate, tell, ...session } = data as unknown as { status: string; rotate?: boolean; tell?: string };
+    const { rotate, tell, ...session } = data as unknown as { status: string; rotate?: boolean; tell?: boolean };
     const response = createSuccessResponse(session);
     if (rotate) setDeviceKey(response, next);
     if (session.status === 'none' || session.status === 'disconnected') clearDeviceKey(response);
-    if (tell) tellOwnerAboutDesk(tell, 'copied');
+    // Also a letter that did not leave before: a closed laptop asks every five minutes.
+    if (tell) tellOwnersSoon();
     return response;
 });
 
@@ -54,7 +55,7 @@ export const runDeskClaim = (req: Request) => receptionRoute(req, 'ReceptionClai
     if (error) return refusal(error);
     const response = createSuccessResponse({ status: data });
     // The claim stays for a repeat after a lost answer; it opens nothing but this laptop's own key, and it ends by itself.
-    if (data === 'connected') setDeviceKey(response, key);
+    if (data === 'connected') { setDeviceKey(response, key); tellOwnersSoon(); }
     if (data === 'expired') clearClaim(response);
     return response;
 });
@@ -69,16 +70,18 @@ export const runDeskLockedDay = (req: Request) => deviceRoute(req, 'ReceptionDay
 });
 
 const unlockSchema = z.object({ user_id: uuidSchema, pin: z.string().regex(PIN_PATTERN) }).strict();
-type Attempt = { status: 'check'; unlock: string; biz_id: string; pin_hash: string } | { status: 'person' | 'none' | 'closed' | 'blocked' } | { status: 'paused'; until: string };
-type Outcome = { status: 'open'; unlock: string; name: string | null } | { status: 'wrong'; left: number } | { status: 'person' | 'none' | 'closed' | 'blocked' } | { status: 'paused'; until: string };
+type Attempt = { status: 'check'; unlock: string; biz_id: string; pin_hash: string } | { status: 'person' | 'none' | 'renew' | 'closed' | 'blocked' } | { status: 'paused'; until: string };
+type Outcome = { status: 'open'; unlock: string; name: string | null; missed: number } | { status: 'wrong'; left: number } | { status: 'person' | 'none' | 'closed' | 'blocked' } | { status: 'paused'; until: string };
 
 function pinAnswer(outcome: Attempt | Outcome) {
+    if (outcome.status === 'blocked') tellOwnersSoon();
     switch (outcome.status) {
-        case 'open': return createSuccessResponse({ unlock: outcome.unlock, name: outcome.name });
+        case 'open': return createSuccessResponse({ unlock: outcome.unlock, name: outcome.name, missed: outcome.missed });
         case 'wrong': return createErrorResponse('desk_pin_wrong', m['server.reception.pinWrong'].replace('{left}', String(outcome.left)), { left: outcome.left }, 403);
         case 'paused': return createErrorResponse('desk_pin_paused', m['server.reception.pinPaused'], { until: outcome.until }, 403);
         case 'closed': return createErrorResponse('desk_pin_closed', m['server.reception.pinClosed'], undefined, 403);
         case 'blocked': return createErrorResponse('desk_blocked', m['server.reception.blocked'], undefined, 403);
+        case 'renew': return createErrorResponse('desk_pin_renew', m['server.reception.pinRenew'], undefined, 403);
         case 'none': return createErrorResponse('desk_pin_none', m['server.reception.pinNone'], undefined, 403);
         default: return createErrorResponse('desk_person', m['server.reception.personGone'], undefined, 403);
     }
@@ -89,7 +92,7 @@ export const runDeskUnlock = (req: Request) => deviceRoute(req, 'ReceptionUnlock
     // Not validateRequest: its answer names the field that was wrong, and here that is a PIN.
     const body = unlockSchema.safeParse(await req.json().catch(() => null));
     if (!body.success) return createErrorResponse('validation', m['server.reception.pinFormat'], undefined, 400);
-    const { data, error } = await admin.rpc('desk_pin_attempt', { p_key_hash: keyHash, p_user: body.data.user_id });
+    const { data, error } = await admin.rpc('desk_pin_attempt', { p_key_hash: keyHash, p_user: body.data.user_id, p_label: secretLabel(secret) });
     if (error) return refusal(error);
     const attempt = data as unknown as Attempt;
     if (attempt.status !== 'check') return pinAnswer(attempt);

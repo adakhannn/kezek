@@ -204,6 +204,7 @@ test('ресепшен: подключение, PIN, работа у стойк�
         opened = await unlock(laptop, 'Открыть записи');
         expect(opened).not.toBe('');
         await expect(laptop.getByTestId('reception-open')).toContainText('Работает: E2E Айгуль');
+        await expect(laptop.getByTestId('reception-missed')).toContainText('Неверных PIN с прошлого входа: 1');
         // The number of the open screen is in the memory of the page only.
         expect(await laptop.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]))).not.toContain(opened);
     });
@@ -289,6 +290,34 @@ test('ресепшен: подключение, PIN, работа у стойк�
         await expect(laptop.getByTestId('reception-locked')).toBeVisible();
         await expect(laptop.locator('body')).not.toContainText('E2E Новая Гостья');
         await expect.poll(async () => (await laptop.request.get(`/api/reception/bookings?day=${salon.pastDay}`, { headers: headers() })).status()).toBe(423);
+    });
+
+    await test.step('по-киргизски и по-английски', async () => {
+        for (const [locale, name, action] of [['ky', 'Кыргызча', 'Жазылууларды ачуу'], ['en', 'English', 'Open the bookings'], ['ru', 'Русский', '']] as const) {
+            await laptop.getByTestId('language-trigger').click();
+            await laptop.getByRole('menuitemradio', { name }).click();
+            if (!action) break;
+            await shots(laptop, `locked-${locale}`);
+            await laptop.getByRole('button', { name: action, exact: true }).click();
+            await laptop.getByTestId('reception-people').getByRole('button', { name: /E2E Айгуль/ }).click();
+            await shots(laptop, `pin-${locale}`);
+            await laptop.keyboard.press('Escape');
+            await unlock(laptop, action);
+            await shots(laptop, `open-${locale}`);
+            await laptop.keyboard.press('F9');
+            await expect(laptop.getByTestId('reception-locked')).toBeVisible();
+        }
+        await expect(laptop.getByRole('button', { name: 'Открыть записи' })).toBeVisible({ timeout: 30_000 });
+    });
+
+    await test.step('личный аккаунт, открытый в этом браузере позже, закрывает ресепшен', async () => {
+        await unlock(laptop, 'Открыть записи');
+        await laptop.context().addCookies(await createSessionCookies(salon.master.email));
+        await laptop.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(laptop.getByTestId('reception-signed-in')).toBeVisible({ timeout: 30_000 });
+        await expect(laptop.getByTestId('reception-open')).toHaveCount(0);
+        await laptop.getByRole('button', { name: 'Выйти' }).first().click();
+        await expect(laptop.getByTestId('reception-locked')).toBeVisible({ timeout: 60_000 });
     });
 
     await test.step('ключ ноутбука не открывает ничего другого', async () => {

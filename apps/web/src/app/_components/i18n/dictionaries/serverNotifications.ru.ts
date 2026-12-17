@@ -130,6 +130,8 @@ export const serverNotificationsRu = {
     'server.notifications.deskConnectedText': 'К ресепшену «{business}» подключён новый компьютер. Если это были не вы, отключите его в «Сотрудники → Ресепшен» и смените пароль: {origin}/dashboard/staff',
     'server.notifications.deskCopiedSubject': 'Kezek: компьютер ресепшена отключён',
     'server.notifications.deskCopiedText': 'Компьютер ресепшена «{business}» отключён для безопасности: его ключ использовали в другом месте. Проверьте, у кого был доступ к компьютеру, и подключите его заново: {origin}/dashboard/staff',
+    'server.notifications.deskBlockedSubject': 'Kezek: компьютер ресепшена закрыт',
+    'server.notifications.deskBlockedText': 'Компьютер ресепшена «{business}» закрыт: за день на нём 20 раз ввели неверный PIN. Записи у стойки сейчас не открыть. Если это были ваши люди, нажмите «Разрешить снова» в «Сотрудники → Ресепшен»: {origin}/dashboard/staff#reception-title',
     'server.notifications.invitationSubject': 'Kezek: приглашение в команду «{business}»',
     'server.notifications.invitationText': '«{business}»{branch} приглашает вас в команду. Откройте личный кабинет Kezek, чтобы принять или отклонить приглашение: {origin}/cabinet',
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} приглашает вас в команду.</p><p>Откройте личный кабинет Kezek, чтобы принять или отклонить приглашение.</p><p><a href="{origin}/cabinet">Открыть личный кабинет</a></p>',

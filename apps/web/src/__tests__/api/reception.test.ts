@@ -17,6 +17,9 @@ jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()), checkRateLimit: jest.fn(async () => ({ success: true })),
     checkVerifiedPrincipalRateLimit: jest.fn(async () => ({ success: true })), rateLimitDeniedResponse: jest.fn(), RateLimitConfigs: { normal: {}, authenticatedIngress: {} },
 }));
+jest.mock('@/lib/senders/email', () => ({ sendEmail: jest.fn() }));
+jest.mock('@/lib/senders/telegram', () => ({ sendTelegram: jest.fn() }));
+jest.mock('@/lib/businessRoleApplicationNotificationService', () => ({ getRecipient: jest.fn() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
@@ -26,10 +29,14 @@ import path from 'node:path';
 
 import { strictDb, type Row } from './strictDb';
 
+import { getRecipient } from '@/lib/businessRoleApplicationNotificationService';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { CLAIM_COOKIE, DEVICE_COOKIE, hashKey, isOwnOrigin, newCode, newKey, readCode } from '@/lib/reception/device';
-import { hashPin, verifyPin } from '@/lib/reception/pin';
+import { runDeskNotices } from '@/lib/reception/ownerNotice';
+import { hashPin, secretLabel, verifyPin } from '@/lib/reception/pin';
 import { isWeakPin } from '@/lib/reception/pinRules';
+import { sendEmail } from '@/lib/senders/email';
+import { sendTelegram } from '@/lib/senders/telegram';
 import { getServiceClient } from '@/lib/supabaseService';
 
 const SRC = path.resolve(__dirname, '../..');
@@ -90,7 +97,7 @@ beforeEach(() => {
         desk_context: ({ p_unlock }) => p_unlock === UNLOCK
             ? { data: { biz_id: BIZ, branch_id: BRANCH, user_id: PERSON, business_name: 'Салон', branch_name: 'Центр', tz: 'Asia/Bishkek' } } : { error: { message: 'DESK_LOCKED', code: 'PT423' } },
         desk_pin_attempt: () => ({ data: { status: 'check', unlock: UNLOCK, biz_id: BIZ, pin_hash: stored } }),
-        desk_pin_result: ({ p_ok }) => ({ data: p_ok ? { status: 'open', unlock: UNLOCK, name: 'Айгуль' } : { status: 'wrong', left: 4 } }),
+        desk_pin_result: ({ p_ok }) => ({ data: p_ok ? { status: 'open', unlock: UNLOCK, name: 'Айгуль', missed: 0 } : { status: 'wrong', left: 4 } }),
     };
     jest.mocked(getServiceClient).mockReturnValue({ from: strictDb(() => tables), rpc } as never);
 });
@@ -168,7 +175,7 @@ describe('the key of the laptop', () => {
         for (const part of ['Path=/api/reception', 'HttpOnly', 'Secure', 'SameSite=strict']) expect(cookie.toLowerCase()).toContain(part.toLowerCase());
         const next = /^__Secure-kezek-desk=([\w-]{43});/.exec(cookie)![1];
         expect(next).not.toBe(KEY);
-        expect(calls[0].args).toEqual({ p_key_hash: hashKey(KEY), p_next_hash: hashKey(next) });
+        expect(calls[0].args).toEqual({ p_key_hash: hashKey(KEY), p_next_hash: hashKey(next), p_label: secretLabel(SECRET) });
         expect(await response.json()).toEqual({ ok: true, data: { status: 'ready', people: [] } });
         answers.desk_session = () => ({ data: { status: 'disconnected', reason: 'owner' } });
         expect((await call('POST /api/reception/session')).headers.get('set-cookie')).toMatch(/^__Secure-kezek-desk=;.*Max-Age=0/i);
@@ -198,8 +205,8 @@ describe('the PIN', () => {
     it('is counted before it is compared', async () => {
         const order: string[] = [];
         answers.desk_pin_attempt = () => { order.push('counted'); return { data: { status: 'check', unlock: UNLOCK, biz_id: BIZ, get pin_hash() { order.push('compared'); return stored; } } }; };
-        answers.desk_pin_result = ({ p_ok }) => { order.push(`told ${p_ok}`); return { data: { status: 'open', unlock: UNLOCK, name: 'Айгуль' } }; };
-        expect(await (await unlock(PIN)).json()).toEqual({ ok: true, data: { unlock: UNLOCK, name: 'Айгуль' } });
+        answers.desk_pin_result = ({ p_ok }) => { order.push(`told ${p_ok}`); return { data: { status: 'open', unlock: UNLOCK, name: 'Айгуль', missed: 2 } }; };
+        expect(await (await unlock(PIN)).json()).toEqual({ ok: true, data: { unlock: UNLOCK, name: 'Айгуль', missed: 2 } });
         expect(order).toEqual(['counted', 'compared', 'told true']);
     });
 
@@ -210,7 +217,7 @@ describe('the PIN', () => {
         expect(calls.map(({ name, args }) => [name, args.p_ok])).toEqual([['desk_pin_attempt', undefined], ['desk_pin_result', false]]);
     });
 
-    it.each([['paused', 'desk_pin_paused'], ['closed', 'desk_pin_closed'], ['blocked', 'desk_blocked'], ['none', 'desk_pin_none'], ['person', 'desk_person']])('%s: not even the right one is compared', async (status, code) => {
+    it.each([['paused', 'desk_pin_paused'], ['closed', 'desk_pin_closed'], ['blocked', 'desk_blocked'], ['none', 'desk_pin_none'], ['renew', 'desk_pin_renew'], ['person', 'desk_person']])('%s: not even the right one is compared', async (status, code) => {
         answers.desk_pin_attempt = () => ({ data: { status, until: '2026-12-17T10:00:00Z' } });
         const response = await unlock(PIN);
         expect([response.status, (await response.json() as { error: string }).error]).toEqual([403, code]);
@@ -229,6 +236,16 @@ describe('the PIN', () => {
         const ok = (pin: string, owner = { bizId: BIZ, userId: PERSON }, secret = SECRET, hash = stored) => verifyPin(pin, hash, owner, secret);
         expect(await Promise.all([ok(PIN), ok('7295'), ok(PIN, { bizId: uuid(8), userId: PERSON }), ok(PIN, { bizId: BIZ, userId: uuid(8) }), ok(PIN, undefined, `${SECRET}!`), ok(PIN, undefined, SECRET, 'md5$x')]))
             .toEqual([true, false, false, false, false, false]);
+    });
+
+    it('names the secret it was made with, so that a changed one costs nobody an attempt', async () => {
+        await unlock(PIN);
+        process.env.DESK_PIN_SECRET = `${SECRET}!`;
+        await unlock(PIN);
+        const labels = calls.filter(({ name }) => name === 'desk_pin_attempt').map(({ args }) => args.p_label as string);
+        expect(labels).toEqual([secretLabel(SECRET), secretLabel(`${SECRET}!`)]);
+        expect(labels[0]).toMatch(/^[0-9a-f]{12}$/);
+        expect(labels[0]).not.toBe(labels[1]);
     });
 
     it('refuses the ones people try first', () => {
@@ -295,6 +312,60 @@ it('a PIN, a code, a key, a number of a client and a name never reach a log, als
     for (const secret of [PIN, data.code, KEY, hashKey(KEY), PHONE, 'Тайная', SECRET]) expect(logged).not.toContain(secret);
 });
 
+describe('the letters to the owner', () => {
+    const owner = { locale: 'ru', canReceiveEmail: true, emails: ['owner@example.test'], canReceiveTelegram: true, telegramId: 5 };
+    const names = () => calls.map(({ name }) => name);
+    beforeEach(() => {
+        tables.businesses = [{ id: BIZ, name: 'Салон', owner_id: PERSON }];
+        answers.desk_notices_claim = () => ({ data: [{ id: uuid(7), biz_id: BIZ, action: 'blocked', attempts: 1 }] });
+        jest.mocked(getRecipient).mockResolvedValue(owner as never);
+        jest.mocked(sendEmail).mockResolvedValue(undefined as never);
+        jest.mocked(sendTelegram).mockResolvedValue(undefined as never);
+    });
+
+    it.each([['ru', 'Разрешить снова'], ['ky', 'Кайра уруксат берүү'], ['en', 'Allow again']])('a closed laptop, in %s: what to press and where, and nobody is named', async (locale, press) => {
+        jest.mocked(getRecipient).mockResolvedValue({ ...owner, locale } as never);
+        expect(await runDeskNotices()).toEqual({ claimed: 1, sent: 1, errors: 0 });
+        const { text } = jest.mocked(sendEmail).mock.calls[0][0];
+        expect(text).toContain(press);
+        expect(text).toMatch(/\/dashboard\/staff#reception-title$/);
+        expect(text).not.toMatch(/\{\w+\}|Айгуль|\+996/);
+        expect(names()).toEqual(['desk_notices_claim', 'desk_notice_sent']);
+    });
+
+    it('is done with one channel, and stays due when no channel took it', async () => {
+        jest.mocked(sendEmail).mockRejectedValue(new Error('no'));
+        expect(await runDeskNotices()).toEqual({ claimed: 1, sent: 1, errors: 0 });
+        jest.mocked(sendTelegram).mockRejectedValue(new Error('no'));
+        calls.length = 0;
+        expect(await runDeskNotices()).toEqual({ claimed: 1, sent: 0, errors: 1 });
+        expect(names()).toEqual(['desk_notices_claim']);
+    });
+
+    it('is sent after the answer that closed the laptop, and after a session that says one is due', async () => {
+        const { after } = jest.requireMock('next/server') as { after: jest.Mock };
+        answers.desk_pin_result = () => ({ data: { status: 'blocked' } });
+        await call('POST /api/reception/unlock', { unlock: null, body: { user_id: PERSON, pin: '8350' } });
+        expect(after).toHaveBeenCalledTimes(1);
+        answers.desk_session = () => ({ data: { status: 'blocked', rotate: false, tell: true, device_name: 'Ноутбук' } });
+        expect(await (await call('POST /api/reception/session')).json()).toEqual({ ok: true, data: { status: 'blocked', device_name: 'Ноутбук' } });
+        expect(after).toHaveBeenCalledTimes(2);
+        answers.desk_session = () => ({ data: { status: 'blocked', rotate: false, tell: false } });
+        await call('POST /api/reception/session');
+        expect(after).toHaveBeenCalledTimes(2);
+    });
+});
+
+it.each([[undefined, SECRET, false], ['1', SECRET, false], ['true', '', false], ['true', SECRET, true]])('the public promise: RECEPTION_LAUNCHED=%s', async (flag, secret, shown) => {
+    const { receptionLaunched } = await import('@/lib/reception/config');
+    process.env.DESK_PIN_SECRET = secret;
+    if (flag) process.env.RECEPTION_LAUNCHED = flag; else delete process.env.RECEPTION_LAUNCHED;
+    expect(receptionLaunched()).toBe(shown);
+    delete process.env.RECEPTION_LAUNCHED;
+    const page = readFileSync(path.join(SRC, 'app/pricing/page.tsx'), 'utf8');
+    expect(page).toContain("receptionLaunched() ? [t('pricing.facts.reception')]");
+});
+
 describe('the accounts', () => {
     const json = (method: string, body?: unknown) => new Request('http://localhost/api', { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
 
@@ -306,7 +377,7 @@ describe('the accounts', () => {
         expect(calls.some(({ name }) => name === 'set_desk_pin')).toBe(false);
         expect((await PUT(json('PUT', { biz_id: BIZ, pin: PIN }))).status).toBe(200);
         const saved = calls.find(({ name }) => name === 'set_desk_pin')!.args;
-        expect(saved).toMatchObject({ p_biz: BIZ, p_actor: 'person' });
+        expect(saved).toMatchObject({ p_biz: BIZ, p_actor: 'person', p_label: secretLabel(SECRET) });
         expect(await verifyPin(PIN, saved.p_pin_hash as string, { bizId: BIZ, userId: 'person' }, SECRET)).toBe(true);
         process.env.DESK_PIN_SECRET = '';
         expect((await PUT(json('PUT', { biz_id: BIZ, pin: PIN }))).status).toBe(503);

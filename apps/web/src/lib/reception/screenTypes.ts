@@ -6,7 +6,7 @@ export const UNLOCK_HEADER = 'x-desk-unlock';
 /** One booking at the open desk. `in_shift`: the person's own visit, which is finished in their shift. */
 export type ReceptionBookingCard = DeskBookingCard & { in_shift: boolean };
 
-export type DeskPinState = 'none' | 'ready' | 'paused' | 'closed';
+export type DeskPinState = 'none' | 'renew' | 'ready' | 'paused' | 'closed';
 export type DeskPerson = { user_id: string; name: string | null; pin: DeskPinState };
 export type DeskReady = {
     status: 'ready'; device_name: string; business_name: string; branch_name: string; time_zone: string; today: string;

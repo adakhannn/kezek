@@ -10,6 +10,8 @@ import { runBookingNotificationWorker } from '@/lib/notifications/outboxWorker';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
 import { runShiftNotificationWorker, type ShiftNotificationWorkerResult } from '@/lib/notifications/shiftNotificationOutbox';
 import { enqueueSupplyReminders, runSupplyNotificationWorker, type SupplyNotificationWorkerResult } from '@/lib/notifications/supplyNotificationOutbox';
+import { receptionConfigured } from '@/lib/reception/config';
+import { runDeskNotices } from '@/lib/reception/ownerNotice';
 import { getServiceClient } from '@/lib/supabaseService';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
@@ -33,10 +35,12 @@ export async function GET(req: Request) {
     // everything due goes out. Only behind SUPPLIES_ENABLED; a database without the migration is unavailable.
     const supplies = await runSupplyNotifications();
     const supplyNotifications = supplies ? supplySummary(supplies) : undefined;
-    const sideErrors = shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
+    // Letters to owners about the shared laptop of the reception that did not leave at once (docs/RECEPTION_DESK.md).
+    const deskNotices = receptionConfigured() ? await runDeskNotices() : undefined;
+    const sideErrors = (deskNotices?.errors ?? 0) + shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
     // Activation follows schema rollout and explicit deployment configuration.
     if (process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') {
-        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications }, { status: sideErrors === 0 ? 200 : 503 });
+        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: sideErrors === 0 ? 200 : 503 });
     }
 
     return trackCronExecution('booking-notifications', async () => {
@@ -46,10 +50,10 @@ export async function GET(req: Request) {
         // like the WhatsApp inbox worker; per-event causes are already logged by the worker.
         const ok = result.errors === 0 && sideErrors === 0;
         if (result.errors !== 0) logError('BookingNotificationsCron', 'Outbox worker finished with errors', { claimed: result.claimed, errors: result.errors });
-        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications, supplyNotifications }, { status: ok ? 200 : 503 });
+        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: ok ? 200 : 503 });
     } catch (error) {
         logError('BookingNotificationsCron', 'Outbox worker failed', error);
-        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications, supplyNotifications }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: 503 });
     }
     });
 }

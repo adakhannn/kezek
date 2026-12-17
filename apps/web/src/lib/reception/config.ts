@@ -10,4 +10,10 @@ export function deskSecret(): string | null {
     return secret.length >= 32 ? secret : null;
 }
 
+/**
+ * The public promise of the desk (a line on /pricing) is switched on separately and last, with RECEPTION_LAUNCHED=true: the secret is needed for the
+ * first trial already, when no salon has the desk yet. It is not a secret. The legal texts do not wait for it.
+ */
+export const receptionLaunched = (): boolean => receptionConfigured() && process.env.RECEPTION_LAUNCHED === 'true';
+
 export const receptionConfigured = (): boolean => deskSecret() !== null;

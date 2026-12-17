@@ -4,7 +4,9 @@ jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/app/_components/i18n/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }));
-jest.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession: jest.fn(async () => ({ data: { session: mockSession } })), signOut: jest.fn() } } }));
+jest.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession: jest.fn(async () => ({ data: { session: mockSession }, error: mockAuthError })), signOut: jest.fn(),
+    onAuthStateChange: jest.fn((run: typeof mockAuthChange) => { mockAuthChange = run; return { data: { subscription: { unsubscribe: jest.fn() } } }; }),
+} } }));
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -24,6 +26,8 @@ import type { DeskOverview } from '@/lib/reception/ownerHttp';
 
 const mockRouter = { push: jest.fn(), refresh: jest.fn() };
 let mockSession: object | null = null;
+let mockAuthError: object | null = null;
+let mockAuthChange: (event: string, session: object | null) => void = () => undefined;
 const t = (key: string, fallback?: string) => (ru as Record<string, string>)[key] ?? fallback ?? key;
 const reply = (body: object, status = 200) => {
     const response = { ok: status < 400, status, json: async () => body, clone: () => response };
@@ -45,11 +49,12 @@ beforeEach(() => {
     jest.clearAllMocks();
     fetchMock.mockReset();
     mockSession = null;
+    mockAuthError = null;
     window.localStorage.clear();
     answers = {
         '/session': () => ok(session),
         '/day': () => ok({ day: '2026-12-17', closed: null, staff: [{ name: 'Айгуль', hours: [{ start: '09:00', end: '18:00' }], breaks: [], busy: [{ start_at: visit.start_at, end_at: visit.end_at }], waiting: 0 }] }),
-        '/unlock': () => ok({ unlock: 'screen-1', name: 'Айгуль' }), '/bookings': () => ok({ day: '2026-12-17', bookings: [visit] }),
+        '/unlock': () => ok({ unlock: 'screen-1', name: 'Айгуль', missed: 0 }), '/bookings': () => ok({ day: '2026-12-17', bookings: [visit] }),
         '/options': () => ok({ services: [], staff: [] }), '/lock': () => ok({ locked: true }), '/activity': () => ok({ open: true }),
     };
     fetchMock.mockImplementation((url: string) => {
@@ -78,6 +83,51 @@ describe('the laptop', () => {
         await flush(10);
         expect(screen.getByTestId('reception-signed-in').textContent).toContain(t('reception.signedIn'));
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('an answer that failed is not «nobody is signed in»', async () => {
+        mockAuthError = { message: 'offline' };
+        render(<ReceptionClient />);
+        await flush(10);
+        expect(screen.getByTestId('reception-auth-unknown')).toBeTruthy();
+        expect(fetchMock).not.toHaveBeenCalled();
+        mockAuthError = null;
+        fireEvent.click(screen.getByRole('button', { name: t('reception.retry') }));
+        await flush(10);
+        expect(screen.getByRole('button', { name: t('reception.openDay') })).toBeTruthy();
+    });
+
+    it.each(['the library says so', 'the page is looked at again', 'it cannot be read any more'])('an account that appears later closes the open desk: %s', async (how) => {
+        await opened();
+        if (how === 'it cannot be read any more') mockAuthError = { message: 'offline' }; else mockSession = { user: {} };
+        if (how === 'the library says so') act(() => mockAuthChange('SIGNED_IN', mockSession)); else fireEvent.focus(window);
+        await flush(10);
+        expect(document.body.textContent).not.toContain('Нурия');
+        expect(screen.queryByTestId('reception-signed-in') ?? screen.queryByTestId('reception-auth-unknown')).toBeTruthy();
+        expect(sent('/lock')).toHaveLength(1);
+    });
+
+    it('an empty event of the library is read again and not believed', async () => {
+        mockSession = { user: {} };
+        render(<ReceptionClient />);
+        act(() => mockAuthChange('INITIAL_SESSION', null));
+        await flush(10);
+        expect(screen.getByTestId('reception-signed-in')).toBeTruthy();
+    });
+
+    it('tells the person how many wrong PINs there were while they were away', async () => {
+        answers['/unlock'] = () => ok({ unlock: 'screen-1', name: 'Айгуль', missed: 3 });
+        await opened();
+        expect(screen.getByTestId('reception-missed').textContent).toContain('Неверных PIN с прошлого входа: 3');
+    });
+
+    it('who has a PIN of an older secret is sent to set a new one', async () => {
+        answers['/session'] = () => ok({ ...session, people: [{ ...PERSON, pin: 'renew' }] });
+        render(<ReceptionClient />);
+        await flush(10);
+        fireEvent.click(screen.getByRole('button', { name: t('reception.openDay') }));
+        expect(screen.getByRole<HTMLButtonElement>('button', { name: `Айгуль · ${t('reception.pinState.renew')}` }).disabled).toBe(true);
+        expect(screen.getByText(t('reception.pin.where'))).toBeTruthy();
     });
 
     it('the closed screen shows the hours and says when the branch is closed', async () => {

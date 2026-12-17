@@ -1,7 +1,8 @@
 import 'server-only';
 
-import { receptionConfigured } from './config';
+import { deskSecret, receptionConfigured } from './config';
 import { readPinPlaces, type DeskOverview, type DeskPinPlace } from './ownerHttp';
+import { secretLabel } from './pin';
 
 import { logError } from '@/lib/log';
 import { isMissingFunction } from '@/lib/scheduling/branchClosuresPublic';
@@ -13,11 +14,12 @@ import { getServiceClient } from '@/lib/supabaseService';
  * the database is of before 20261231320000. `failed`: there is a desk, and it could not be read.
  */
 export async function loadDeskOverview(bizId: string, userId: string): Promise<DeskOverview | 'failed' | null> {
-    if (!receptionConfigured()) return null;
+    const secret = deskSecret();
+    if (!secret) return null;
     const admin = getServiceClient();
     try {
         if (!(await isBusinessOwner({ admin, userId, bizId }))) return null;
-        const { data, error } = await admin.rpc('desk_overview', { p_biz: bizId, p_actor: userId });
+        const { data, error } = await admin.rpc('desk_overview', { p_biz: bizId, p_actor: userId, p_label: secretLabel(secret) });
         if (error) throw error;
         const view = data as unknown as DeskOverview | { enabled: false };
         return view.enabled ? view : null;
@@ -29,9 +31,10 @@ export async function loadDeskOverview(bizId: string, userId: string): Promise<D
 }
 
 export async function loadPinPlaces(userId: string): Promise<DeskPinPlace[]> {
-    if (!receptionConfigured()) return [];
+    const secret = deskSecret();
+    if (!secret) return [];
     try {
-        return await readPinPlaces(getServiceClient(), userId);
+        return await readPinPlaces(getServiceClient(), userId, secret);
     } catch (error) {
         if (!isMissingFunction(error)) logError('Reception', 'The places of a desk PIN could not be loaded', { error });
         return [];

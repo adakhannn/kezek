@@ -28,8 +28,8 @@ const LAPTOP_BRANCH = 'laptop';
 const LOCK_KEY = 'F9';
 
 /** The desk of the person who entered the PIN. It is thrown away as a whole when it closes, with everything typed into it. */
-export function OpenScreen({ unlock, name, target, desk, onClosed }: {
-    unlock: string; name: string | null; target: DeskTarget; desk: DeskReady; onClosed: (code: string | null) => void;
+export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
+    unlock: string; name: string | null; missed: number; target: DeskTarget; desk: DeskReady; onClosed: (code: string | null) => void;
 }) {
     const { t } = useLanguage();
     const [tab, setTab] = useState<DeskTarget>(target);
@@ -61,6 +61,7 @@ export function OpenScreen({ unlock, name, target, desk, onClosed }: {
             </DeskBar>
             <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-6">
                 {left !== null ? <div role="status"><AlertBanner variant="warning" compact message={t('reception.closing').replace('{seconds}', String(left))} /></div> : null}
+                {missed > 0 ? <div role="status" data-testid="reception-missed"><AlertBanner variant="warning" message={t('reception.missed').replace('{count}', String(missed))} /></div> : null}
                 <nav className="flex gap-2 overflow-x-auto" aria-label={t('reception.title')}>
                     {tabs.map((item) => (
                         <Button key={item} type="button" className="shrink-0" variant={tab === item && !booking ? 'primary' : 'outline'} aria-current={tab === item && !booking ? 'page' : undefined} onClick={() => show(item)}>

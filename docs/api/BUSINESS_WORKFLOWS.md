@@ -1370,7 +1370,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 - **Доступ.** `/api/reception/**` — [access.ts](../../apps/web/src/lib/reception/access.ts). Сессия аккаунта и Bearer здесь ничего не значат: компьютер узнают по cookie `__Secure-kezek-desk`, человека — по номеру открытого экрана в заголовке `x-desk-unlock`. Ни то ни другое не принимает ни один маршрут вне этого раздела.
 - **Общие отказы.** 503 `desk_unavailable` — нет `DESK_PIN_SECRET`; 403 `forbidden` — чужой или пустой `Origin` (у GET — `Sec-Fetch-Site` не `same-origin`); 401 `desk_disconnected` — компьютер не подключён, отключён или ключ старый; 403 `desk_off`, `desk_blocked`; 429 — лимит.
-- **Открытый экран.** Ещё 423 `desk_locked`: экран закрыт, срок вышел или человек больше не отмечен. Проверяется до работы и ещё раз внутри каждой команды (`desk_command`). 409 и 429 `desk_busy` — не выполнено, можно повторить.
+- **Открытый экран.** Ещё 423 `desk_locked`: экран закрыт, срок вышел или человек больше не отмечен. Проверяется до работы и ещё раз внутри каждой команды (`desk_command`). 409 `desk_busy` — не выполнено, можно повторить.
 - **Бизнес, филиал и автор** берутся из базы. Поле `biz_id`, `branch_id` или автор в теле — 400.
 - **Ответы** — как у [администратора](#администратор-салона): без цен, `client_id`, e-mail и полного номера. `Cache-Control: no-store`.
 
@@ -1382,7 +1382,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Что | Чем является этот компьютер. Раз в сутки ответ меняет ему ключ |
 | Вход | тело не читается |
-| Успех | `data.status`: `none`; `disconnected` + `reason` (`owner`, `expired`, `key_copied`); `blocked`, `off` + `device_name`; `ready` + `device_name, business_name, branch_name, time_zone, today, queue, people[]{user_id,name,pin}` (`pin`: `none`, `ready`, `paused`, `closed`) |
+| Успех | `data.status`: `none`; `disconnected` + `reason` (`owner`, `expired`, `key_copied`); `blocked`, `off` + `device_name`; `ready` + `device_name, business_name, branch_name, time_zone, today, queue, people[]{user_id,name,pin}` (`pin`: `none`, `renew` — сделан с другим секретом сервера, `ready`, `paused`, `closed`) |
 | Ошибки | общие, кроме 401 |
 
 ### POST `/api/reception/pair`
@@ -1394,7 +1394,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Что | Код для владельца. Компьютер получает cookie со своим секретом: один код ничего не подключает |
 | Вход | тело не читается |
 | Успех | `data: { code, expires_at }`: 8 знаков, 10 минут |
-| Ошибки | общие, кроме 401; 429 — больше 10 за минуту с адреса |
+| Ошибки | общие, кроме 401; 429 — больше 10 за минуту с адреса. Общего отказа из-за чужих кодов нет: ушедшим считается код, о котором дольше всех не спрашивали |
 
 ### POST `/api/reception/pair/claim`
 
@@ -1426,8 +1426,8 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Что | Открыть экран по PIN. Попытка считается и сохраняется до сравнения |
 | Вход | JSON strict `{ user_id, pin }`, `pin` — 4 цифры |
-| Успех | `data: { unlock, name }` |
-| Ошибки | 400 без повторения введённого; 403 `desk_pin_wrong` (`details.left`), `desk_pin_paused` (`details.until`), `desk_pin_closed`, `desk_pin_none`, `desk_person`, `desk_blocked`; общие |
+| Успех | `data: { unlock, name, missed }`; `missed` — неверных PIN этого человека с его прошлого входа |
+| Ошибки | 400 без повторения введённого; 403 `desk_pin_wrong` (`details.left`), `desk_pin_paused` (`details.until`), `desk_pin_closed`, `desk_pin_none`, `desk_pin_renew` (секрет сервера сменился: PIN ставят заново, попытка не считается), `desk_person`, `desk_blocked`; общие |
 
 ### POST `/api/reception/lock`
 

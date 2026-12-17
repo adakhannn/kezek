@@ -130,6 +130,8 @@ export const serverNotificationsKy = {
     'server.notifications.deskConnectedText': '«{business}» ресепшенине жаңы компьютер туташтырылды. Эгер бул сиз болбосоңуз, аны «Кызматкерлер → Ресепшен» бөлүмүнөн өчүрүп, сырсөзүңүздү алмаштырыңыз: {origin}/dashboard/staff',
     'server.notifications.deskCopiedSubject': 'Kezek: ресепшендин компьютери өчүрүлдү',
     'server.notifications.deskCopiedText': '«{business}» ресепшенинин компьютери коопсуздук үчүн өчүрүлдү: анын ачкычы башка жерде колдонулду. Компьютерге кимдин жетүүсү болгонун текшерип, кайра туташтырыңыз: {origin}/dashboard/staff',
+    'server.notifications.deskBlockedSubject': 'Kezek: ресепшендин компьютери жабылды',
+    'server.notifications.deskBlockedText': '«{business}» ресепшенинин компьютери жабылды: бир күндө анда 20 жолу туура эмес PIN терилди. Ресепшендеги жазылуулар азыр ачылбайт. Эгер булар сиздин адамдарыңыз болсо, «Кызматкерлер → Ресепшен» бөлүмүнөн «Кайра уруксат берүү» баскычын басыңыз: {origin}/dashboard/staff#reception-title',
     'server.notifications.invitationSubject': 'Kezek: «{business}» командасына чакыруу',
     'server.notifications.invitationText': '«{business}»{branch} сизди командага чакырат. Чакырууну кабыл алуу же четке кагуу үчүн Kezek жеке кабинетиңизди ачыңыз: {origin}/cabinet',
     'server.notifications.invitationHtml': '<p><b>{business}</b>{branch} сизди командага чакырат.</p><p>Чакырууну кабыл алуу же четке кагуу үчүн Kezek жеке кабинетиңизди ачыңыз.</p><p><a href="{origin}/cabinet">Жеке кабинетти ачуу</a></p>',

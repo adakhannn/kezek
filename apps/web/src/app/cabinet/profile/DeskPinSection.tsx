@@ -64,6 +64,7 @@ function PinForm({ place }: { place: DeskPinPlace }) {
                 <Input label={t('deskPin.new')} value={pin} {...field} onChange={(event) => setPin(digits(event.target.value))} />
                 <Input label={t('deskPin.again')} value={again} {...field} onChange={(event) => setAgain(digits(event.target.value))} />
             </div>
+            <p className="text-sm text-[var(--text-secondary)]">{t('deskPin.tip')}</p>
             {error ? <AlertBanner variant="danger" message={error} /> : null}
             {saved ? <AlertBanner variant="success" message={t('deskPin.saved')} /> : null}
             <Button type="submit" isLoading={busy}>{t(place.pin === 'none' ? 'deskPin.create' : 'deskPin.change')}</Button>

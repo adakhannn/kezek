@@ -5,8 +5,7 @@ import { z } from 'zod';
 
 import { deskSecret } from './config';
 import { hashCode, readCode } from './device';
-import { tellOwnerAboutDesk } from './ownerNotice';
-import { hashPin } from './pin';
+import { hashPin, secretLabel } from './pin';
 import { isWeakPin, PIN_PATTERN } from './pinRules';
 import { notConfigured, refusal } from './refusals';
 
@@ -26,7 +25,8 @@ import { uuidSchema } from '@/lib/validation/schemas';
  * The reception desk from the side of accounts (docs/RECEPTION_DESK.md): the owner's laptops and people, a person's own PIN, the switch of the
  * platform. The SQL commands of 20261231320000 decide who may; the cabinet's business only says which salon it is about.
  */
-export type PinState = 'none' | 'ready' | 'paused' | 'closed';
+/** `renew`: made with another DESK_PIN_SECRET, to be set again. */
+export type PinState = 'none' | 'renew' | 'ready' | 'paused' | 'closed';
 export type DeskOverview = {
     enabled: true;
     devices: Array<{ id: string; name: string; branch_id: string; connected_at: string; last_seen_at: string; expires_at: string; blocked: boolean; copied_at: string | null }>;
@@ -76,7 +76,6 @@ export const runDeskPairApproveHttp = (req: Request) => owner(async ({ bizId, us
     if (!code) return refusal({ message: 'DESK_CODE' });
     const { error } = await admin.rpc('desk_pair_approve', { p_biz: bizId, p_actor: userId, p_code_hash: hashCode(code, secret), p_branch: body.data.branch_id, p_name: body.data.name });
     if (error) return refusal(error);
-    tellOwnerAboutDesk(bizId, 'connected');
     return createSuccessResponse({ approved: true });
 });
 
@@ -116,8 +115,8 @@ export const runDeskPinResetHttp = (context: unknown) => owner(async ({ bizId, u
 
 // ---------------------------------------------------------------- the person's own PIN
 
-export async function readPinPlaces(admin: DbClient, userId: string): Promise<DeskPinPlace[]> {
-    const { data, error } = await admin.rpc('desk_pin_places', { p_actor: userId });
+export async function readPinPlaces(admin: DbClient, userId: string, secret: string): Promise<DeskPinPlace[]> {
+    const { data, error } = await admin.rpc('desk_pin_places', { p_actor: userId, p_label: secretLabel(secret) });
     if (error) throw error;
     return (data ?? []) as unknown as DeskPinPlace[];
 }
@@ -138,10 +137,10 @@ export async function runSetDeskPinHttp(req: Request): Promise<NextResponse> {
     if (isWeakPin(body.data.pin)) return createErrorResponse('desk_pin_weak', serverReceptionRu['server.reception.pinWeak'], undefined, 400);
     const admin = getServiceClient();
     // The slow hash is for people of a desk only; the command asks again.
-    const places = await readPinPlaces(admin, auth.user.id);
+    const places = await readPinPlaces(admin, auth.user.id, secret);
     if (!places.some(({ biz_id }) => biz_id === body.data.biz_id)) return refusal({ message: 'DESK_PIN_NOT_YOURS' });
     const { error } = await admin.rpc('set_desk_pin', {
-        p_biz: body.data.biz_id, p_actor: auth.user.id, p_pin_hash: await hashPin(body.data.pin, { bizId: body.data.biz_id, userId: auth.user.id }, secret),
+        p_biz: body.data.biz_id, p_actor: auth.user.id, p_pin_hash: await hashPin(body.data.pin, { bizId: body.data.biz_id, userId: auth.user.id }, secret), p_label: secretLabel(secret),
     });
     return error ? refusal(error) : createSuccessResponse({ saved: true });
 }

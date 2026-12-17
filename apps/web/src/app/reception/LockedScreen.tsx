@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { DayPicker } from './DayPicker';
 import { DeskBar, useNow } from './DeskBar';
-import { PinDialog } from './PinDialog';
+import { PinDialog, type Opened } from './PinDialog';
 import type { DeskTarget } from './ReceptionClient';
 import { plainFetch } from './deskApi';
 import { masterDay } from './lockedDayModel';
@@ -21,7 +21,7 @@ import type { DeskReady, LockedDay } from '@/lib/reception/screenTypes';
 
 /** The usual state of the laptop, seen by the clients in the hall: when every master is busy and free. Nothing about who comes and for what. */
 export function LockedScreen({ desk, notice, reload, onOpen }: {
-    desk: DeskReady; notice: string | null; reload: () => Promise<void>; onOpen: (open: { unlock: string; name: string | null; target: DeskTarget }) => void;
+    desk: DeskReady; notice: string | null; reload: () => Promise<void>; onOpen: (open: Opened & { target: DeskTarget }) => void;
 }) {
     const { t, locale } = useLanguage();
     const [chosen, setChosen] = useState<string | null>(null);

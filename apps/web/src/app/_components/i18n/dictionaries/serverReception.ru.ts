@@ -22,6 +22,7 @@ export const serverReceptionRu = {
     'server.reception.pinPaused': 'Слишком много ошибок. Подождите 15 минут.',
     'server.reception.pinClosed': 'PIN закрыт после 10 ошибок. Поставьте новый в своём профиле на телефоне.',
     'server.reception.pinNone': 'PIN ещё не создан. Поставьте его в своём профиле на телефоне.',
+    'server.reception.pinRenew': 'PIN нужно поставить заново: прежний больше не действует. Откройте свой профиль на телефоне. Попытка не засчитана.',
     'server.reception.personGone': 'Этого человека больше нет на ресепшене',
     'server.reception.serviceGone': 'Этой услуги в филиале уже нет. Выберите другую.',
 } as const;

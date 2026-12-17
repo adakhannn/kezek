@@ -17,6 +17,12 @@ const derive = (pin: string, owner: PinOwner, secret: string, salt: Buffer) => n
     scrypt(pepper(pin, owner, secret), salt, 32, COST, (error, key) => { if (error) reject(error); else resolve(key); });
 });
 
+/**
+ * Which secret a PIN was made with, 48 bits of HMAC: it says whether two secrets are the same and nothing else about them. A PIN of another secret
+ * cannot be compared, so the database answers «set it again» before it counts an attempt (desk_pin_attempt).
+ */
+export const secretLabel = (secret: string): string => createHmac('sha256', secret).update('desk-pin-secret-label').digest('hex').slice(0, 12);
+
 export async function hashPin(pin: string, owner: PinOwner, secret: string): Promise<string> {
     const salt = randomBytes(16);
     const key = await derive(pin, owner, secret, salt);

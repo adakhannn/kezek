@@ -14,7 +14,6 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     DESK_BLOCKED: ['desk_blocked', m['server.reception.blocked'], 403],
     DESK_OFF: ['desk_off', m['server.reception.off'], 403],
     DESK_DAY: ['validation', m['server.reception.day'], 400],
-    DESK_BUSY: ['desk_busy', m['server.reception.busy'], 429],
     DESK_OWNER_ONLY: ['forbidden', m['server.reception.ownerOnly'], 403],
     DESK_FORBIDDEN: ['forbidden', m['server.reception.ownerOnly'], 403],
     DESK_CODE: ['desk_code', m['server.reception.code'], 404],

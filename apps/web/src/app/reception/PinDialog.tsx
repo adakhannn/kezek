@@ -12,13 +12,16 @@ import { Dialog } from '@/components/ui/Dialog';
 import type { DeskPerson } from '@/lib/reception/screenTypes';
 
 const LENGTH = 4;
+/** `missed`: wrong PINs of this person since they opened the desk the last time. */
+export type Opened = { unlock: string; name: string | null; missed: number };
+const needsPin = ({ pin }: DeskPerson) => pin === 'none' || pin === 'renew' || pin === 'closed';
 
 /**
  * Who it is and their PIN. The digits are buttons and keys, not a field: a browser would offer to keep the PIN of a field, and show it to the next
  * person.
  */
 export function PinDialog({ people, timeZone, onClose, onOpen }: {
-    people: DeskPerson[]; timeZone: string; onClose: () => void; onOpen: (open: { unlock: string; name: string | null }) => void;
+    people: DeskPerson[]; timeZone: string; onClose: () => void; onOpen: (open: Opened) => void;
 }) {
     const { t } = useLanguage();
     const [person, setPerson] = useState<DeskPerson | null>(null);
@@ -34,7 +37,7 @@ export function PinDialog({ people, timeZone, onClose, onOpen }: {
         sending.current = true;
         setBusy(true);
         setError(null);
-        const answer = await deskPost<{ unlock: string; name: string | null }>(plainFetch, '/unlock', { user_id: userId, pin });
+        const answer = await deskPost<Opened>(plainFetch, '/unlock', { user_id: userId, pin });
         sending.current = false;
         setBusy(false);
         type('');
@@ -66,12 +69,12 @@ export function PinDialog({ people, timeZone, onClose, onOpen }: {
                 <ul className="grid gap-2" data-testid="reception-people">
                     {people.map((one) => (
                         <li key={one.user_id}>
-                            <Button type="button" size="lg" variant="outline" fullWidth disabled={one.pin === 'none' || one.pin === 'closed'} onClick={() => { setError(null); setPerson(one); }}>
+                            <Button type="button" size="lg" variant="outline" fullWidth disabled={needsPin(one)} onClick={() => { setError(null); setPerson(one); }}>
                                 <span className="min-w-0 break-words">{one.name ?? t('administrators.noName')}{one.pin === 'ready' ? '' : ` · ${t(`reception.pinState.${one.pin}`)}`}</span>
                             </Button>
                         </li>
                     ))}
-                    {people.some(({ pin }) => pin === 'none' || pin === 'closed') ? <li className="text-sm text-[var(--text-secondary)]">{t('reception.pin.where')}</li> : null}
+                    {people.some(needsPin) ? <li className="text-sm text-[var(--text-secondary)]">{t('reception.pin.where')}</li> : null}
                 </ul>
             ) : (
                 <div className="space-y-4" data-testid="reception-pin">

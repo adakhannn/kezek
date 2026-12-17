@@ -21,6 +21,7 @@ export const serverReceptionEn = {
     'server.reception.pinPaused': 'Too many mistakes. Wait 15 minutes.',
     'server.reception.pinClosed': 'The PIN is closed after 10 mistakes. Set a new one in your profile on your phone.',
     'server.reception.pinNone': 'There is no PIN yet. Set it in your profile on your phone.',
+    'server.reception.pinRenew': 'The PIN has to be set again: the old one no longer works. Open your profile on your phone. This attempt was not counted.',
     'server.reception.personGone': 'This person is no longer at the reception',
     'server.reception.serviceGone': 'The branch no longer has this service. Choose another.',
 } as const;

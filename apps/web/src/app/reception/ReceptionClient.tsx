@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ConnectScreen } from './ConnectScreen';
 import { LockedScreen } from './LockedScreen';
 import { OpenScreen } from './OpenScreen';
-import { deskPost, plainFetch } from './deskApi';
+import type { Opened } from './PinDialog';
+import { deskPost, openDesk, plainFetch } from './deskApi';
+import { usePersonalAccount } from './usePersonalAccount';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
@@ -16,7 +18,7 @@ import { supabase } from '@/lib/supabaseClient';
 
 const SESSION_MS = 5 * 60_000;
 export type DeskTarget = 'day' | 'new' | 'queue';
-type Open = { unlock: string; name: string | null; target: DeskTarget };
+type Open = Opened & { target: DeskTarget };
 
 /**
  * The shared laptop of the reception (docs/RECEPTION_DESK.md): connecting, the closed screen, the open one. The number of the open screen is only
@@ -24,11 +26,17 @@ type Open = { unlock: string; name: string | null; target: DeskTarget };
  */
 export function ReceptionClient() {
     const { t } = useLanguage();
-    const [signedIn, setSignedIn] = useState<boolean | null>(null);
     const [session, setSession] = useState<DeskSession | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [open, setOpen] = useState<Open | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    const current = useRef<Open | null>(null);
+    useEffect(() => { current.current = open; }, [open]);
+    // Somebody's own account on a laptop that everybody uses is the one thing the desk is here to avoid: an open screen closes as well.
+    const { account, check } = usePersonalAccount(useCallback(() => {
+        if (current.current) openDesk(current.current.unlock, () => undefined).lock();
+        setOpen(null);
+    }, []));
 
     const load = useCallback(async () => {
         const answer = await deskPost<DeskSession>(plainFetch, '/session');
@@ -39,15 +47,11 @@ export function ReceptionClient() {
         } else setFailure(answer.message ?? '');
     }, []);
     useEffect(() => {
-        // Somebody's own account on a laptop that everybody uses is the one thing the desk is here to avoid.
-        supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session))).catch(() => setSignedIn(false));
-    }, []);
-    useEffect(() => {
-        if (signedIn !== false) return undefined;
+        if (account !== 'none') return undefined;
         const first = setTimeout(() => void load(), 0);
         const timer = setInterval(() => void load(), SESSION_MS);
         return () => { clearTimeout(first); clearInterval(timer); };
-    }, [signedIn, load]);
+    }, [account, load]);
 
     const closed = useCallback((code: string | null) => {
         setOpen(null);
@@ -55,10 +59,10 @@ export function ReceptionClient() {
         void load();
     }, [load, t]);
 
-    if (open && session?.status === 'ready') {
-        return <OpenScreen key={open.unlock} unlock={open.unlock} name={open.name} target={open.target} desk={session} onClosed={closed} />;
+    if (account === 'none' && open && session?.status === 'ready') {
+        return <OpenScreen key={open.unlock} unlock={open.unlock} name={open.name} missed={open.missed} target={open.target} desk={session} onClosed={closed} />;
     }
-    if (signedIn === false && session?.status === 'ready') {
+    if (account === 'none' && session?.status === 'ready') {
         return <LockedScreen desk={session} notice={notice} reload={load} onOpen={(next) => { setNotice(null); setOpen(next); }} />;
     }
     return (
@@ -67,7 +71,12 @@ export function ReceptionClient() {
                 <h1 className="type-page-title text-[var(--text-primary)]">{t('reception.title')}</h1>
                 <LanguageSwitcher />
             </div>
-            {signedIn ? <SignOutFirst /> : signedIn === null || (!session && failure === null) ? <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>
+            {account === 'open' ? <SignOutFirst /> : account === 'unknown' ? (
+                <div className="space-y-4" data-testid="reception-auth-unknown">
+                    <AlertBanner variant="danger" message={t('reception.authUnknown')} />
+                    <Button type="button" onClick={check}>{t('reception.retry')}</Button>
+                </div>
+            ) : account === null || (!session && failure === null) ? <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>
                 : !session ? (
                     <>
                         <AlertBanner variant="danger" message={failure || t('reception.noConnection')} />
