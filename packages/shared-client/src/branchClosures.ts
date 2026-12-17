@@ -91,6 +91,14 @@ export function formatClosureDates(from: string, to: string, locale: VisitLocale
     return from === to ? start : `${start} – ${formatClosureDay(to, locale, now)}`;
 }
 
+/**
+ * Sentences in one line. A Russian date ends with a full stop («20 дек.») and so may the words of the salon: there is never a second one.
+ */
+export function closureSentences(...parts: (string | null | undefined)[]): string {
+    return parts.flatMap((part) => (part ? [part.replace(/([^.])\.\.$|([^.])\.\.(?=\s)/g, '$1$2.')] : []))
+        .reduce((line, part) => (line ? `${line}${/[.!?…]$/.test(line) ? ' ' : '. '}${part}` : part), '');
+}
+
 /** Dictionary keys of the sentence, the same in both apps. `{date}` is in all but the first. */
 export type ClosedTextKey = 'branchClosed.today' | 'branchClosed.on' | 'branchClosed.until';
 

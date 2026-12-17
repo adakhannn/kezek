@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
+import { closedDayText, closureSentences, readClosedDay } from '@shared-client/branchClosures';
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -216,7 +216,7 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay
                 : null;
             const label = nearestText ? t('discovery.salon.panel.nearestAction', { nearest: nearestText }) : null;
             const closed = readClosedDay(query.data.branch.closure);
-            const closedText = closed ? [closedDayText(closed, day, today, locale, t), closed.note].filter(Boolean).join('. ') : null;
+            const closedText = closed ? closureSentences(closedDayText(closed, day, today, locale, t), closed.note) : null;
             body = nearest && label ? (
                 <View style={styles.panelError} testID="business-panel-none">
                     <Text style={styles.panelText}>{closedText ?? t('discovery.salon.panel.none', { day: word })}</Text>

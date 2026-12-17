@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CLOSURE_NOTE_MAX, formatClosureDates, groupClosures, type ClosureGroup } from '@shared-client/branchClosures';
+import { CLOSURE_NOTE_MAX, closureSentences, formatClosureDates, groupClosures, type ClosureGroup } from '@shared-client/branchClosures';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
@@ -73,7 +73,7 @@ export default function BranchClosuresSection({ bizId, branches, timezone }: { b
         const left = await catalogApi.closeBranches(bizId, {
             branchIds: branchId === ALL ? ALL : [branchId], from: range.from, to, note: note.trim() || null, ...(closeWithBookings ? { closeWithBookings: true } : {}),
         });
-        setNotice([t('branchClosures.closed', { dates: dates({ from: range.from, to }) }), left ? t('manageStaff.scheduleForm.closedLater', { count: left }) : null].filter(Boolean).join(' '));
+        setNotice(closureSentences(t('branchClosures.closed', { dates: dates({ from: range.from, to }) }), left ? t('manageStaff.scheduleForm.closedLater', { count: left }) : null));
         setRange({ from: '', to: '' });
         setNote('');
     });
@@ -87,7 +87,7 @@ export default function BranchClosuresSection({ bizId, branches, timezone }: { b
         const action = t(branchId === ALL ? 'branchClosures.confirmAll' : 'branchClosures.confirm');
         const accepted = await confirm({
             title: action,
-            message: `${t('branchClosures.review', { branch: chosenName, dates: dates({ from: range.from, to }) })} ${t('branchClosures.reviewHint')}`,
+            message: closureSentences(t('branchClosures.review', { branch: chosenName, dates: dates({ from: range.from, to }) }), t('branchClosures.reviewHint')),
             confirmLabel: action,
             cancelLabel: t('branchClosures.back'),
         });
@@ -104,7 +104,7 @@ export default function BranchClosuresSection({ bizId, branches, timezone }: { b
         if (!accepted) return;
         await run(async () => {
             await catalogApi.openBranches(bizId, group.ids);
-            setNotice(t('branchClosures.opened', { dates: dates({ from: group.from < today ? today : group.from, to: group.to }) }));
+            setNotice(closureSentences(t('branchClosures.opened', { dates: dates({ from: group.from < today ? today : group.from, to: group.to }) })));
         });
     };
 

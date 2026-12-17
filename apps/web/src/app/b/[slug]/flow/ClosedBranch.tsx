@@ -1,6 +1,6 @@
 'use client';
 
-import { type ClosedDay, closedDaysNotices, closedDayText } from '@shared-client/branchClosures';
+import { type ClosedDay, closedDaysNotices, closedDayText, closureSentences } from '@shared-client/branchClosures';
 
 import type { DayCounts } from './timeStepModel';
 
@@ -12,7 +12,7 @@ export function ClosedDaysNotice({ dates, counts, today }: { dates: string[]; co
     const { t, locale } = useLanguage();
     return closedDaysNotices(dates.map((day) => ({ day, closure: counts?.get(day)?.closure })), today, locale, t).map((item) => (
         <div key={item.text} data-testid="booking-branch-closed">
-            <AlertBanner variant="info" compact message={[item.text, item.note].filter(Boolean).join('. ')} />
+            <AlertBanner variant="info" compact message={closureSentences(item.text, item.note)} />
         </div>
     ));
 }

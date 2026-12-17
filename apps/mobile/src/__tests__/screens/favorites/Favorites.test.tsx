@@ -327,7 +327,9 @@ describe('the owner', () => {
             businessContacts: { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null },
         };
         let favorites: unknown = { ok: true, data: { total: 4, branches: [{ branchId: B1, count: 4 }] } };
-        mockRoutes((endpoint) => (endpoint === '/api/dashboard/favorites' ? favorites : { ok: true, data: overview }));
+        // Without closed dates on the server the names of the branches stand in the list only.
+        mockRoutes((endpoint) => (endpoint === '/api/dashboard/favorites' ? favorites
+            : endpoint.includes('/branches/closures') ? { ok: true, data: { available: false } } : { ok: true, data: overview }));
         const props = {
             navigation: { navigate: mockNavigate },
             route: { key: 'k', name: 'ManageBranches', params: { bizId: 'biz-1', bizName: 'Low Fade', tz: null } },

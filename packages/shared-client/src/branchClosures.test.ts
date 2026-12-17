@@ -1,4 +1,4 @@
-import { closedDayPhrase, closedDayText, closedDaysNotices, closureOn, formatClosureDates, groupClosures, readBranchClosures, readClosedDay } from './branchClosures';
+import { closedDayPhrase, closedDayText, closedDaysNotices, closureOn, closureSentences, formatClosureDates, groupClosures, readBranchClosures, readClosedDay } from './branchClosures';
 
 const NOW = new Date('2026-12-17T06:00:00Z');
 
@@ -46,6 +46,15 @@ describe('closures of a branch', () => {
             '2026-12-17', 'ru', t, NOW)).toEqual([{ text: 'until 18 дек.', note: 'Repair' }, { text: 'on 20 дек. – 22 дек.', note: null }, { text: 'on 24 дек.', note: null }]);
         expect(closedDaysNotices([day('2026-12-17')], '2026-12-17', 'ru', t, NOW)).toEqual([]);
         expect(closedDayText({ until: '2026-12-17', note: null }, '2026-12-17', '2026-12-17', 'ru', t, NOW)).toBe('today');
+    });
+
+    it('never puts two full stops after a date or the words of the salon', () => {
+        expect(closureSentences('Филиал закрыт 18 дек. – 20 дек.', 'Ремонт')).toBe('Филиал закрыт 18 дек. – 20 дек. Ремонт');
+        expect(closureSentences('Филиал сегодня закрыт', 'Ремонт!', null, 'Звоните')).toBe('Филиал сегодня закрыт. Ремонт! Звоните');
+        expect(closureSentences('Закрыто: 18 дек. – 20 дек..', 'Осталось решить: 3.')).toBe('Закрыто: 18 дек. – 20 дек. Осталось решить: 3.');
+        expect(closureSentences('Открыто: 20 дек.. Записаться снова можно.')).toBe('Открыто: 20 дек. Записаться снова можно.');
+        expect(closureSentences('Филиал закрыт', null)).toBe('Филиал закрыт');
+        expect(closureSentences('Ждём вас...')).toBe('Ждём вас...');
     });
 
     it('says the dates as every visit date', () => {

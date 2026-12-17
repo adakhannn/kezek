@@ -1,6 +1,6 @@
 'use client';
 
-import { CLOSURE_NOTE_MAX, formatClosureDates, groupClosures, readBranchClosures, type BranchClosures, type ClosureGroup } from '@shared-client/branchClosures';
+import { CLOSURE_NOTE_MAX, closureSentences, formatClosureDates, groupClosures, readBranchClosures, type BranchClosures, type ClosureGroup } from '@shared-client/branchClosures';
 import { NO_SCHEDULE_CONFLICTS, readScheduleConflicts } from '@shared-client/scheduleConflicts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -87,7 +87,7 @@ export function BranchClosuresPanel({ branches }: { branches: { id: string; name
             return;
         }
         const left = Number(payload.data?.openBookings) || 0;
-        setNotice([t('branchClosures.closed').replace('{dates}', dates({ from, to: end })), left ? t('scheduleForm.closedLater').replace('{count}', String(left)) : null].filter(Boolean).join(' '));
+        setNotice(closureSentences(t('branchClosures.closed').replace('{dates}', dates({ from, to: end })), left ? t('scheduleForm.closedLater').replace('{count}', String(left)) : null));
         setReview(false); setFrom(''); setTo(''); setNote('');
         refreshBookingsToDecide();
         await load();
@@ -97,7 +97,7 @@ export function BranchClosuresPanel({ branches }: { branches: { id: string; name
         const { ok, payload } = await request('PATCH', { ids: group.ids });
         if (!ok) { setError(payload.message || t('branchClosures.saveError')); return; }
         setOpening(null);
-        setNotice(t('branchClosures.opened').replace('{dates}', dates({ from: group.from < today ? today : group.from, to: group.to })));
+        setNotice(closureSentences(t('branchClosures.opened').replace('{dates}', dates({ from: group.from < today ? today : group.from, to: group.to }))));
         refreshBookingsToDecide();
         await load();
     });
@@ -135,7 +135,7 @@ export function BranchClosuresPanel({ branches }: { branches: { id: string; name
                 </div>
             </div>
             {review && <div role="status" className="space-y-1 rounded-[var(--radius-md)] bg-[var(--surface-raised)] p-3 text-sm" data-testid="branch-closures-review">
-                <p className="font-semibold text-[var(--text-primary)]">{t('branchClosures.review').replace('{branch}', chosenName).replace('{dates}', dates({ from, to: end }))}</p>
+                <p className="font-semibold text-[var(--text-primary)]">{closureSentences(t('branchClosures.review').replace('{branch}', chosenName).replace('{dates}', dates({ from, to: end })))}</p>
                 <p className="text-[var(--text-secondary)]">{t('branchClosures.reviewHint')}</p>
             </div>}
             <div className="flex flex-wrap gap-2">

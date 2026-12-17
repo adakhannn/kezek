@@ -282,7 +282,10 @@ test('администратор: приглашение, работа с зап
         }
         for (const [method, path, data] of [
             ['post', '/api/dashboard/administrators/invitations', { all_branches: true, branch_ids: [], user_id: null }], ['patch', `/api/dashboard/administrators/${salon.desk.id}`, { all_branches: true, branch_ids: [] }],
-            ...(schedule ? [['post', `/api/staff/${salon.master}/time-off`, { from: businessDate(5), to: businessDate(5), closeWithBookings: true }] as const] : []),
+            ...(schedule ? [
+                ['post', `/api/staff/${salon.master}/time-off`, { from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['get', '/api/branches/closures', undefined],
+                ['post', '/api/branches/closures', { branchIds: [salon.centre], from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['patch', '/api/branches/closures', { ids: [salon.centre] }],
+            ] as const : []),
             ['post', `/api/staff/${salon.master}/dismiss`, {}],
             ['post', `/api/bookings/${salon.past}/mark-attendance`, { attended: true }],
         ] as const) {

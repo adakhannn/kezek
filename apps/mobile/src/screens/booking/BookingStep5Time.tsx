@@ -6,7 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
-import { closedDaysNotices, closedDayText } from '@shared-client/branchClosures';
+import { closedDaysNotices, closedDayText, closureSentences } from '@shared-client/branchClosures';
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatVisitWhen } from '@shared-client/visitFormat';
@@ -534,7 +534,7 @@ export default function BookingStep5Time() {
 
             {closedNotices.map((item) => (
                 <View key={item.text} testID="booking-branch-closed">
-                    <FeedbackBanner variant="info" compact message={[item.text, item.note].filter(Boolean).join('. ')} style={bookingStepStyles.banner} />
+                    <FeedbackBanner variant="info" compact message={closureSentences(item.text, item.note)} style={bookingStepStyles.banner} />
                 </View>
             ))}
 

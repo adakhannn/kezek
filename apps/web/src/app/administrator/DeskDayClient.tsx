@@ -1,6 +1,6 @@
 'use client';
 
-import { type ClosedDay, closedDayText } from '@shared-client/branchClosures';
+import { type ClosedDay, closedDayText, closureSentences } from '@shared-client/branchClosures';
 import { formatInTimeZone } from 'date-fns-tz';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -59,7 +59,7 @@ export function DeskDayClient({ branches, branch, day, today, bookings, closed =
                 {day !== today ? <Link className={buttonStyles({ variant: 'ghost' })} href={deskPath('day', branch.id)}>{t('administrator.today')}</Link> : null}
             </div>
             {closed ? <div data-testid="desk-branch-closed">
-                <AlertBanner variant="warning" compact message={[closedDayText(closed, day, today, locale, t), closed.note].filter(Boolean).join('. ')} />
+                <AlertBanner variant="warning" compact message={closureSentences(closedDayText(closed, day, today, locale, t), closed.note)} />
             </div> : null}
             {bookings.length === 0 ? <EmptyState compact title={t('administrator.empty')} /> : (
                 <ul aria-label={t('administrator.tab.day')} className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)]">
