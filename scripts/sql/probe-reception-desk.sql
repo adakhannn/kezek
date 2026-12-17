@@ -30,7 +30,7 @@ declare
     v_far_cut uuid := gen_random_uuid(); v_past uuid := gen_random_uuid(); v_past2 uuid := gen_random_uuid(); v_future uuid := gen_random_uuid(); v_next uuid := gen_random_uuid();
     v_far uuid := gen_random_uuid(); v_old uuid := gen_random_uuid(); v_new uuid;
     v_tz text := 'Asia/Bishkek'; v_today date := (now() at time zone 'Asia/Bishkek')::date; v_day date; v_at timestamptz; v_case record; v_text text; v_json jsonb; v_desk uuid; v_mine uuid; v_device uuid; v_payload jsonb;
-    v_open jsonb := '[{"start":"00:00","end":"23:59"}]'; v_pin text := 'scrypt$' || repeat('a', 60); v_count integer;
+    v_open jsonb := '[{"start":"00:00","end":"23:59"}]'; v_pin text := 'scrypt$' || repeat('a', 60); v_label text := repeat('a', 12); v_count integer;
     v_hash text[] := array(select encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex') from generate_series(1, 12)); v_key text := v_hash[1];
 begin
     -- Grants: the tables are for nobody, not even the server; the functions are for the server.
@@ -69,16 +69,16 @@ begin
 
     -- The flag is off: nothing can be connected, nobody has a PIN to set.
     perform public.desk_pair_start(v_hash[2], v_hash[3]);
-    if public.desk_enabled(v_biz) or public.desk_overview(v_biz, v_owner) <> '{"enabled": false}'::jsonb or public.desk_pin_places(v_admin) <> '[]'::jsonb
+    if public.desk_enabled(v_biz) or public.desk_overview(v_biz, v_owner, v_label) <> '{"enabled": false}'::jsonb or public.desk_pin_places(v_admin, v_label) <> '[]'::jsonb
        or pg_temp.said(format('select public.desk_pair_approve(%L, %L, %L, %L, %L)::text', v_biz, v_owner, v_hash[3], v_branch, 'Probe')) <> 'DESK_OFF'
-       or pg_temp.said(format('select public.set_desk_pin(%L, %L, %L)::text', v_biz, v_admin, v_pin)) <> 'DESK_PIN_NOT_YOURS'
+       or pg_temp.said(format('select public.set_desk_pin(%L, %L, %L, %L)::text', v_biz, v_admin, v_pin, v_label)) <> 'DESK_PIN_NOT_YOURS'
        or pg_temp.said(format('select public.set_desk_enabled(%L, %L, true)::text', v_biz, v_owner)) <> 'DESK_FORBIDDEN' or not public.set_desk_enabled(v_biz, v_platform, true) then
         raise exception 'PROBE: the desk is there without the flag';
     end if;
 
     -- Only the owner of this business connects, marks and resets.
     for v_case in select * from (values ('the administrator', v_admin), ('the master', v_master), ('another owner', v_other_owner), ('the platform', v_platform), ('nobody', null::uuid)) c(who, actor) loop
-        foreach v_text in array array[format('select public.desk_overview(%L, %L)::text', v_biz, v_case.actor), format('select public.desk_pair_preview(%L, %L, %L)::text', v_biz, v_case.actor, v_hash[3]),
+        foreach v_text in array array[format('select public.desk_overview(%L, %L, %L)::text', v_biz, v_case.actor, v_label), format('select public.desk_pair_preview(%L, %L, %L)::text', v_biz, v_case.actor, v_hash[3]),
             format('select public.desk_pair_approve(%L, %L, %L, %L, %L)::text', v_biz, v_case.actor, v_hash[3], v_branch, 'Probe'), format('select public.set_desk_people(%L, %L, %L, array[%L]::uuid[], true)::text', v_biz, v_case.actor, v_branch, v_master),
             format('select public.reset_desk_pin(%L, %L, %L)::text', v_biz, v_case.actor, v_admin), format('select public.desk_device_change(%L, %L, %L, %L)::text', v_biz, v_case.actor, gen_random_uuid(), 'disconnect')] loop
             if pg_temp.said(v_text) <> 'DESK_OWNER_ONLY' then raise exception 'PROBE: % was answered %', v_case.who, pg_temp.said(v_text); end if;
@@ -91,11 +91,11 @@ begin
         raise exception 'PROBE: connecting differs';
     end if;
     perform public.set_desk_people(v_biz, v_owner, v_branch, array[v_master, v_owner], true);
-    if pg_temp.said(format('select public.set_desk_pin(%L, %L, %L)::text', v_biz, v_client, v_pin)) <> 'DESK_PIN_NOT_YOURS' or not public.set_desk_pin(v_biz, v_admin, v_pin)
-       or not public.set_desk_pin(v_biz, v_master, v_pin) or not public.set_desk_pin(v_biz, v_owner, v_pin) then raise exception 'PROBE: whose PIN it is differs'; end if;
-    v_json := public.desk_session(v_key, null);
+    if pg_temp.said(format('select public.set_desk_pin(%L, %L, %L, %L)::text', v_biz, v_client, v_pin, v_label)) <> 'DESK_PIN_NOT_YOURS' or not public.set_desk_pin(v_biz, v_admin, v_pin, v_label)
+       or not public.set_desk_pin(v_biz, v_master, v_pin, v_label) or not public.set_desk_pin(v_biz, v_owner, v_pin, v_label) then raise exception 'PROBE: whose PIN it is differs'; end if;
+    v_json := public.desk_session(v_key, null, v_label);
     if v_json ->> 'status' <> 'ready' or jsonb_array_length(v_json -> 'people') <> 3 or v_json::text ~ 'scrypt|example.invalid|[0-9a-f]{64}' then raise exception 'PROBE: the laptop is told %', v_json; end if;
-    if public.desk_overview(v_biz, v_owner)::text ~ 'scrypt|[0-9a-f]{64}' then raise exception 'PROBE: the owner is told a secret'; end if;
+    if public.desk_overview(v_biz, v_owner, v_label)::text ~ 'scrypt|[0-9a-f]{64}' then raise exception 'PROBE: the owner is told a secret'; end if;
 
     -- Visits. Noon of a day, so that the probe does not depend on the hour it runs at.
     v_day := v_today + 2;
@@ -116,7 +116,7 @@ begin
     if public.desk_locked_day(v_key, v_today + 20) #>> '{closed,note}' <> 'Ремонт' then raise exception 'PROBE: a closed branch looks open'; end if;
 
     -- Nothing works without an open screen: no unlock, a pending one, one of another laptop.
-    v_desk := (public.desk_pin_attempt(v_key, v_admin) ->> 'unlock')::uuid;
+    v_desk := (public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'unlock')::uuid;
     for v_case in select * from (values ('nothing', null::uuid), ('a made up one', gen_random_uuid()), ('an attempt that was not checked', v_desk)) c(what, unlock) loop
         if pg_temp.desk(v_key, v_case.unlock, 'booking_history', jsonb_build_object('p_booking_id', v_future)) <> 'DESK_LOCKED'
            or pg_temp.said(format('select public.desk_context(%L, %L)::text', v_key, v_case.unlock)) <> 'DESK_LOCKED' then raise exception 'PROBE: % opens the desk', v_case.what; end if;
@@ -127,12 +127,17 @@ begin
     if public.desk_pin_result(v_key, v_desk, true) ->> 'status' <> 'open' then raise exception 'PROBE: the right PIN does not open'; end if;
     if private.booking_team_access(v_master, v_biz, v_branch) or private.booking_team_access(v_client, v_biz, v_branch) or not private.desk_actor(v_admin, v_branch)
        or private.desk_actor(v_admin, v_branch2) then raise exception 'PROBE: an open screen gives access to another person or branch'; end if;
+    -- A wrong PIN is told to its person at the next unlock; a PIN of another secret is neither compared nor counted.
+    if public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, false) ->> 'left' <> '4'
+       or public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, true) ->> 'missed' <> '1'
+       or public.desk_pin_attempt(v_key, v_owner, repeat('b', 12)) <> '{"status": "renew"}'::jsonb or (select failures from public.desk_pins where biz_id = v_biz and user_id = v_owner) <> 0
+       then raise exception 'PROBE: the wrong PINs are not told, or another secret costs an attempt'; end if;
     perform set_config('kezek.desk_unlock', '', true);
     if private.desk_actor(v_admin, v_branch) then raise exception 'PROBE: the desk is open outside of its command'; end if;
 
     -- The same row for everybody: a master, the administrator and the owner work alike, only in this branch and on the days of the screen.
     for v_case in select * from (values ('the administrator', v_admin), ('a master', v_master), ('the owner', v_owner)) c(who, actor) loop
-        v_desk := (public.desk_pin_attempt(v_key, v_case.actor) ->> 'unlock')::uuid;
+        v_desk := (public.desk_pin_attempt(v_key, v_case.actor, v_label) ->> 'unlock')::uuid;
         perform public.desk_pin_result(v_key, v_desk, true);
         if public.desk_context(v_key, v_desk) ->> 'user_id' <> v_case.actor::text then raise exception 'PROBE: % opened it as somebody else', v_case.who; end if;
         v_text := pg_temp.desk(v_key, v_desk, 'booking_history', jsonb_build_object('p_booking_id', v_future));
@@ -152,7 +157,7 @@ begin
     end loop;
 
     -- A master at the desk: not their own visits, by name, «у стойки». The author and the place in the request are not read.
-    v_mine := (public.desk_pin_attempt(v_key, v_master) ->> 'unlock')::uuid;
+    v_mine := (public.desk_pin_attempt(v_key, v_master, v_label) ->> 'unlock')::uuid;
     perform public.desk_pin_result(v_key, v_mine, true);
     select count(*) into v_count from public.bookings;
     v_payload := jsonb_build_object('biz_id', v_other_biz, 'branch_id', v_branch2, 'service_id', v_cut, 'staff_id', v_staff2, 'mode', 'simple', 'duration_min', 15, 'start_at', v_at + interval '3 hours', 'client_name', 'Probe Guest', 'client_phone', '+996555000157');
@@ -212,7 +217,7 @@ begin
             update auth.users u set raw_app_meta_data = coalesce(u.raw_app_meta_data, ''{}'') || jsonb_build_object(''kezek_lifecycle_command'', c.command_id) from public.user_lifecycle_commands c where c.user_id = u.id and u.id = %1$L;
             update auth.users set banned_until = now() + interval ''1 day'' where id = %1$L', v_master, v_platform), 'DESK_LOCKED'),
         ('PIN reset', format('select public.reset_desk_pin(%L, %L, %L)', v_biz, v_owner, v_master), 'DESK_LOCKED'),
-        ('a new PIN', format('select public.set_desk_pin(%L, %L, %L)', v_biz, v_master, v_pin), 'DESK_LOCKED'),
+        ('a new PIN', format('select public.set_desk_pin(%L, %L, %L, %L)', v_biz, v_master, v_pin, v_label), 'DESK_LOCKED'),
         ('closed', format('select public.desk_lock(%L, %L)', v_key, v_mine), 'DESK_LOCKED'),
         ('branch switched off', format('update public.branches set is_active = false where id = %L', v_branch), 'DESK_OFF'),
         ('flag', format('select public.set_desk_enabled(%L, %L, false)', v_biz, v_platform), 'DESK_OFF'),
@@ -226,11 +231,11 @@ begin
         end;
     end loop;
     -- The removed administrator too, and their PIN goes with the last branch.
-    v_desk := (public.desk_pin_attempt(v_key, v_admin) ->> 'unlock')::uuid;
+    v_desk := (public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'unlock')::uuid;
     perform public.desk_pin_result(v_key, v_desk, true);
     delete from public.branch_admins where user_id = v_admin;
     if pg_temp.desk(v_key, v_desk, 'booking_history', jsonb_build_object('p_booking_id', v_next)) <> 'DESK_LOCKED' or exists (select 1 from public.desk_pins where user_id = v_admin)
-       or public.desk_pin_attempt(v_key, v_admin) ->> 'status' <> 'person' then raise exception 'PROBE: a removed administrator keeps the desk'; end if;
+       or public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'status' <> 'person' then raise exception 'PROBE: a removed administrator keeps the desk'; end if;
 
     raise notice 'PROBE OK: closed without the flag, only the owner connects, one branch, an author by the PIN, no client on the closed screen, every removal works at once';
     -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.

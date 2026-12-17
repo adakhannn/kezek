@@ -7,7 +7,8 @@
 --      desk_pairings     a code shown on a new laptop, 10 minutes, once.
 --      desk_people       who works at the desk of a branch by the owner's choice. Administrators of the branch are there without a row.
 --      desk_pins         one PIN of a person in a business: a slow hash peppered by the server (DESK_PIN_SECRET), and the wrong attempts.
---      desk_unlocks      every attempt and every open screen: who, where, from when to when. desk_log: what the owner changed.
+--      desk_unlocks      every attempt and every open screen: who, where, from when to when. The wrong PINs of a person in a day are counted here.
+--      desk_log          what was changed, and the letters to the owner about it: written in the same transaction, sent and repeated by the site.
 -- 2. public.desk_command: the one door to the booking commands. It checks the device, the branch, the person and the open screen, takes the
 --    business, the branch and the author from there and never from the request, calls the existing command, and checks everything again before
 --    the commit under the locks of the device and of the unlock. The second check is the binding one: whatever was revoked while the command
@@ -35,17 +36,17 @@
 --   drop trigger staff_rights_follow_desk on public.staff; drop trigger desk_rights_follow_admin on public.branch_admins;
 --   drop trigger desk_rights_follow_person on public.desk_people;
 --   drop trigger booking_events_desk on public.booking_events;
---   drop function public.desk_session(text, text), public.desk_context(text, uuid), public.desk_activity(text, uuid), public.desk_lock(text, uuid),
+--   drop function public.desk_session(text, text, text), public.desk_notices_claim(integer), public.desk_notice_sent(uuid), public.desk_context(text, uuid), public.desk_activity(text, uuid), public.desk_lock(text, uuid),
 --     public.desk_locked_day(text, date), public.desk_command(text, uuid, text, jsonb), public.desk_pair_start(text, text), public.desk_pair_claim(text, text),
---     public.desk_pair_preview(uuid, uuid, text), public.desk_pair_approve(uuid, uuid, text, uuid, text), public.desk_overview(uuid, uuid),
+--     public.desk_pair_preview(uuid, uuid, text), public.desk_pair_approve(uuid, uuid, text, uuid, text), public.desk_overview(uuid, uuid, text),
 --     public.desk_device_change(uuid, uuid, uuid, text, text), public.set_desk_people(uuid, uuid, uuid, uuid[], boolean), public.reset_desk_pin(uuid, uuid, uuid),
---     public.set_desk_pin(uuid, uuid, text), public.desk_pin_places(uuid), public.desk_pin_attempt(text, uuid), public.desk_pin_result(text, uuid, boolean),
+--     public.set_desk_pin(uuid, uuid, text, text), public.desk_pin_places(uuid, text), public.desk_pin_attempt(text, uuid, text), public.desk_pin_result(text, uuid, boolean),
 --     public.set_desk_enabled(uuid, uuid, boolean), public.desk_enabled(uuid);
 --   update public.booking_events set via = 'cabinet' where via = 'desk'; alter table public.booking_events drop column desk_device_id,
 --     drop constraint booking_events_via_check, add constraint booking_events_via_check check (via in ('client', 'cabinet', 'whatsapp', 'queue', 'shift', 'job'));
 --   drop function private.desk_event(), private.staff_rights_follow_desk(), private.desk_rights_follow(), private.desk_end(text, uuid, boolean),
 --     private.desk_begin(text, uuid), private.desk_device(text), private.desk_unlock_open(public.desk_unlocks), private.desk_actor(uuid, uuid),
---     private.desk_free_times(uuid), private.desk_person(uuid, uuid), private.desk_pin_state(uuid, uuid), private.desk_owner(uuid, uuid);
+--     private.desk_free_times(uuid), private.desk_block(uuid, uuid), private.desk_wrong_today(public.desk_pins, uuid), private.desk_person(uuid, uuid), private.desk_pin_state(uuid, uuid, text), private.desk_owner(uuid, uuid);
 --   drop table public.desk_log, public.desk_unlocks, public.desk_pins, public.desk_people, public.desk_pairings, public.desk_device_keys, public.desk_devices,
 --     public.desk_businesses; (after the functions, which return their rows)
 --   then supabase migration repair --status reverted 20261231320000. Who worked «у стойки» is lost; the authors themselves stay.
@@ -103,6 +104,7 @@ create table public.desk_pairings (
     claim_hash text primary key check (claim_hash ~ '^[0-9a-f]{64}$'),
     code_hash text not null unique check (code_hash ~ '^[0-9a-f]{64}$'),
     created_at timestamptz not null default now(),
+    asked_at timestamptz not null default now(),
     expires_at timestamptz not null default now() + interval '10 minutes',
     biz_id uuid references public.businesses(id) on delete cascade,
     branch_id uuid references public.branches(id) on delete cascade,
@@ -114,6 +116,7 @@ create table public.desk_pairings (
 comment on table public.desk_pairings is
     'A new laptop waits for the owner: keyed hashes of the code on its screen and of the secret it keeps. Lives for an hour at most. 20261231320000.';
 create index desk_pairings_expires on public.desk_pairings(expires_at);
+create index desk_pairings_waiting on public.desk_pairings(asked_at) where approved_at is null;
 create index desk_pairings_biz on public.desk_pairings(biz_id) where biz_id is not null;
 create index desk_pairings_branch on public.desk_pairings(branch_id) where branch_id is not null;
 create index desk_pairings_approved_by on public.desk_pairings(approved_by) where approved_by is not null;
@@ -135,6 +138,7 @@ create table public.desk_pins (
     biz_id uuid not null references public.businesses(id) on delete cascade,
     user_id uuid not null references auth.users(id) on delete cascade,
     pin_hash text not null check (length(pin_hash) between 40 and 300),
+    secret_label text not null check (secret_label ~ '^[0-9a-f]{12}$'),
     set_at timestamptz not null default clock_timestamp(),
     failures integer not null default 0,
     paused_until timestamptz,
@@ -142,7 +146,7 @@ create table public.desk_pins (
     primary key (biz_id, user_id)
 );
 comment on table public.desk_pins is
-    'PIN of a person at the desks of one business: a slow hash peppered with the server''s DESK_PIN_SECRET, never the PIN. failures grows before the check. 20261231320000.';
+    'PIN of a person at the desks of one business: a slow hash peppered with the server''s DESK_PIN_SECRET, never the PIN. secret_label: which secret it was made with. failures grows before the check. 20261231320000.';
 create index desk_pins_user on public.desk_pins(user_id);
 
 create table public.desk_unlocks (
@@ -175,10 +179,13 @@ create table public.desk_log (
     actor_id uuid references auth.users(id) on delete set null,
     target_user_id uuid references auth.users(id) on delete set null,
     device_id uuid references public.desk_devices(id) on delete set null,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    tell_at timestamptz,
+    tell_attempts integer not null default 0
 );
-comment on table public.desk_log is 'What was changed about the desk of a business: ids only. 20261231320000.';
+comment on table public.desk_log is 'What was changed about the desk of a business: ids only. tell_at: when the site writes to the owner about it (again); null: nothing to write, or written. 20261231320000.';
 create index desk_log_biz on public.desk_log(biz_id, created_at desc);
+create index desk_log_tell on public.desk_log(tell_at) where tell_at is not null;
 create index desk_log_actor on public.desk_log(actor_id) where actor_id is not null;
 create index desk_log_target on public.desk_log(target_user_id) where target_user_id is not null;
 create index desk_log_device on public.desk_log(device_id) where device_id is not null;
@@ -337,14 +344,14 @@ as $$
 $$;
 
 -- What the screen and the owner are told about a PIN.
-create function private.desk_pin_state(p_biz uuid, p_user uuid)
+create function private.desk_pin_state(p_biz uuid, p_user uuid, p_label text)
 returns text
 language sql
 stable
 security definer
 set search_path = pg_catalog, public
 as $$
-    select coalesce((select case when p.closed_at is not null then 'closed' when p.paused_until > now() then 'paused' else 'ready' end
+    select coalesce((select case when p.secret_label is distinct from p_label then 'renew' when p.closed_at is not null then 'closed' when p.paused_until > now() then 'paused' else 'ready' end
                        from public.desk_pins p where p.biz_id = p_biz and p.user_id = p_user), 'none');
 $$;
 
@@ -364,7 +371,7 @@ end;
 $$;
 
 revoke all on function private.desk_person(uuid, uuid), private.desk_unlock_open(public.desk_unlocks), private.desk_device(text), private.desk_begin(text, uuid),
-    private.desk_end(text, uuid, boolean), private.desk_actor(uuid, uuid), private.desk_free_times(uuid), private.desk_pin_state(uuid, uuid),
+    private.desk_end(text, uuid, boolean), private.desk_actor(uuid, uuid), private.desk_free_times(uuid), private.desk_pin_state(uuid, uuid, text),
     private.desk_owner(uuid, uuid) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- 3. the checks of access know the desk (one condition each)
@@ -528,7 +535,9 @@ security definer
 set search_path = pg_catalog, public
 as $$ select exists (select 1 from public.desk_businesses f where f.biz_id = p_biz); $$;
 
--- A code on a new laptop. Nothing is connected yet: only an owner can give it a branch.
+-- A code on a new laptop. Nothing is connected yet: only an owner can give it a branch. Anybody may ask for a code, so the number of waiting ones is
+-- limited, and a flood must not stop the others: the code nobody has asked about for the longest goes. A laptop asks every 4 seconds while its code is
+-- on the screen, so a real one goes only when 5000 newer codes are made between two of its questions. An approved one never goes.
 create function public.desk_pair_start(p_claim_hash text, p_code_hash text)
 returns jsonb
 language plpgsql
@@ -540,9 +549,9 @@ declare
     v_until timestamptz;
 begin
     delete from public.desk_pairings where expires_at < now() - interval '50 minutes';
-    if (select count(*) from public.desk_pairings where expires_at > now() and approved_at is null) >= 500 then
-        raise exception using errcode = 'PT429', message = 'DESK_BUSY';
-    end if;
+    delete from public.desk_pairings where claim_hash in (
+        select w.claim_hash from public.desk_pairings w where w.approved_at is null order by w.asked_at
+         limit greatest((select count(*) from public.desk_pairings c where c.approved_at is null) - 4999, 0) for update skip locked);
     insert into public.desk_pairings(claim_hash, code_hash) values (p_claim_hash, p_code_hash) returning expires_at into v_until;
     return jsonb_build_object('expires_at', v_until);
 end;
@@ -608,14 +617,18 @@ begin
     if v_pair.device_id is not null then
         return case when exists (select 1 from public.desk_device_keys k where k.key_hash = p_key_hash and k.device_id = v_pair.device_id) then 'connected' else 'expired' end;
     end if;
-    if v_pair.approved_at is null then return case when v_pair.expires_at > now() then 'waiting' else 'expired' end; end if;
+    if v_pair.approved_at is null then
+        if v_pair.expires_at <= now() then return 'expired'; end if;
+        update public.desk_pairings set asked_at = clock_timestamp() where claim_hash = p_claim_hash;
+        return 'waiting';
+    end if;
     -- The consent holds while the one who gave it is still the owner and the business still has the desk.
     if v_pair.approved_at <= now() - interval '10 minutes' or not private.business_owner(v_pair.approved_by, v_pair.biz_id)
        or not public.desk_enabled(v_pair.biz_id) then return 'expired'; end if;
     insert into public.desk_devices(biz_id, branch_id, name, connected_by) values (v_pair.biz_id, v_pair.branch_id, v_pair.name, v_pair.approved_by) returning id into v_device;
     insert into public.desk_device_keys(key_hash, device_id, used_at) values (p_key_hash, v_device, now());
     update public.desk_pairings set device_id = v_device where claim_hash = p_claim_hash;
-    insert into public.desk_log(biz_id, action, actor_id, device_id) values (v_pair.biz_id, 'connected', v_pair.approved_by, v_device);
+    insert into public.desk_log(biz_id, action, actor_id, device_id, tell_at) values (v_pair.biz_id, 'connected', v_pair.approved_by, v_device, now());
     return 'connected';
 end;
 $$;
@@ -623,7 +636,7 @@ $$;
 -- What the laptop is and who may open it. The only place where a key is replaced: once a day the server offers a new one (p_next_hash), and it
 -- becomes the key when it is first used; the old one works for 60 seconds more, for a second tab. A key replaced longer ago can only be a copy:
 -- either the copy or the laptop has moved on without the other, so the device is disconnected. «rotate»: give the laptop the offered key.
-create function public.desk_session(p_key_hash text, p_next_hash text)
+create function public.desk_session(p_key_hash text, p_next_hash text, p_label text)
 returns jsonb
 language plpgsql
 volatile
@@ -634,6 +647,7 @@ declare
     v_device public.desk_devices;
     v_key public.desk_device_keys;
     v_rotate boolean := false;
+    v_tell boolean;
     v_status text := 'ready';
 begin
     select d.* into v_device from public.desk_devices d where d.id = (select k.device_id from public.desk_device_keys k where k.key_hash = p_key_hash) for no key update; -- no key: the history of a running command refers to this row
@@ -648,9 +662,9 @@ begin
     if v_key.replaced_at < now() - interval '60 seconds' then
         update public.desk_devices set revoked_at = now(), revoke_reason = 'key_copied' where id = v_device.id;
         update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'device' where device_id = v_device.id and ended_at is null;
-        insert into public.desk_log(biz_id, action, device_id) values (v_device.biz_id, 'key_copied', v_device.id);
-        -- «tell»: the server writes to the owner once, not on every later request.
-        return jsonb_build_object('status', 'disconnected', 'reason', 'key_copied', 'tell', v_device.biz_id);
+        insert into public.desk_log(biz_id, action, device_id, tell_at) values (v_device.biz_id, 'key_copied', v_device.id, now());
+        -- «tell»: a letter to the owner is due (desk_notices_claim).
+        return jsonb_build_object('status', 'disconnected', 'reason', 'key_copied', 'tell', true);
     end if;
     if v_key.used_at is null then
         update public.desk_device_keys set replaced_at = now() where device_id = v_device.id and key_hash <> p_key_hash and replaced_at is null;
@@ -667,11 +681,12 @@ begin
     if v_device.blocked_at is not null then v_status := 'blocked';
     elsif not public.desk_enabled(v_device.biz_id) or not exists (select 1 from public.branches b where b.id = v_device.branch_id and b.is_active) then v_status := 'off';
     end if;
-    if v_status <> 'ready' then return jsonb_build_object('status', v_status, 'rotate', v_rotate, 'device_name', v_device.name); end if;
-    return jsonb_build_object('status', v_status, 'rotate', v_rotate, 'device_name', v_device.name) || (
+    v_tell := exists (select 1 from public.desk_log l where l.biz_id = v_device.biz_id and l.tell_at <= now());
+    if v_status <> 'ready' then return jsonb_build_object('status', v_status, 'rotate', v_rotate, 'tell', v_tell, 'device_name', v_device.name); end if;
+    return jsonb_build_object('status', v_status, 'rotate', v_rotate, 'tell', v_tell, 'device_name', v_device.name) || (
         select jsonb_build_object('business_name', z.name, 'branch_name', b.name, 'time_zone', public.finance_business_timezone(z.id),
             'today', (now() at time zone public.finance_business_timezone(z.id))::date, 'queue', z.walk_in_queue_mode <> 'off',
-            'people', coalesce((select jsonb_agg(jsonb_build_object('user_id', p.user_id, 'name', p.name, 'pin', private.desk_pin_state(z.id, p.user_id)) order by p.name, p.user_id)
+            'people', coalesce((select jsonb_agg(jsonb_build_object('user_id', p.user_id, 'name', p.name, 'pin', private.desk_pin_state(z.id, p.user_id, p_label)) order by p.name, p.user_id)
                 from (select x.user_id, private.booking_actor_name(x.user_id, z.id) as name
                         from (select a.user_id from public.branch_admins a where a.branch_id = b.id union select d.user_id from public.desk_people d where d.branch_id = b.id) x
                        where private.desk_person(b.id, x.user_id)) p), '[]'::jsonb))
@@ -714,9 +729,39 @@ end;
 $$;
 
 -- ---------------------------------------------------------------- 5. the PIN
+-- Too many wrong PINs on one laptop: closed until the owner allows it. The letter to the owner is a row of the same transaction, one for each time.
+create function private.desk_block(p_biz uuid, p_device uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+    update public.desk_devices set blocked_at = now() where id = p_device;
+    update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'device' where device_id = p_device and ended_at is null;
+    insert into public.desk_log(biz_id, action, device_id, tell_at) values (p_biz, 'blocked', p_device, now());
+end;
+$$;
+
+-- How many PINs of this person were not right today, on every laptop of the business, since the PIN was set. An attempt without an answer is one of
+-- them. Unlike desk_pins.failures, a right PIN in between changes nothing here: otherwise a colleague could guess for ever, four at a time.
+create function private.desk_wrong_today(p_pin public.desk_pins, p_except uuid)
+returns integer
+language sql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+    select count(*)::integer from public.desk_unlocks u
+     where u.user_id = p_pin.user_id and u.biz_id = p_pin.biz_id and u.opened_at is null and u.id is distinct from p_except
+       and u.requested_at >= greatest(p_pin.set_at, date_trunc('day', clock_timestamp(), public.finance_business_timezone(p_pin.biz_id)));
+$$;
+revoke all on function private.desk_block(uuid, uuid), private.desk_wrong_today(public.desk_pins, uuid) from public, anon, authenticated, service_role;
+
 -- An attempt is counted here, before the server compares anything; the comparison itself is slow and needs the server's secret. Every refusal is an
 -- answer and not an error, because an error would take the count back.
-create function public.desk_pin_attempt(p_key_hash text, p_user uuid)
+create function public.desk_pin_attempt(p_key_hash text, p_user uuid, p_label text)
 returns jsonb
 language plpgsql
 volatile
@@ -737,20 +782,20 @@ begin
     v_today := (now() at time zone public.finance_business_timezone(v_device.biz_id))::date;
     v_wrong := case when v_device.wrong_day = v_today then v_device.wrong_count else 0 end;
     if v_wrong >= 20 then
-        update public.desk_devices set blocked_at = now() where id = v_device.id;
-        update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'device' where device_id = v_device.id and ended_at is null;
-        insert into public.desk_log(biz_id, action, device_id) values (v_device.biz_id, 'blocked', v_device.id);
+        perform private.desk_block(v_device.biz_id, v_device.id);
         return jsonb_build_object('status', 'blocked');
     end if;
     select * into v_pin from public.desk_pins where biz_id = v_device.biz_id and user_id = p_user for update;
     if not found then return jsonb_build_object('status', 'none'); end if;
+    -- Made with another DESK_PIN_SECRET: even the right PIN would look wrong, so nothing is compared and nothing is counted.
+    if v_pin.secret_label is distinct from p_label then return jsonb_build_object('status', 'renew'); end if;
     if v_pin.closed_at is not null then return jsonb_build_object('status', 'closed'); end if;
     if v_pin.paused_until > clock_timestamp() then return jsonb_build_object('status', 'paused', 'until', v_pin.paused_until); end if;
     update public.desk_devices set wrong_day = v_today, wrong_count = v_wrong + 1 where id = v_device.id;
-    -- The fifth attempt pauses and the tenth closes at once, before its answer is known: a right PIN takes both back.
+    -- The fifth attempt pauses and the tenth closes (in a row, or in a day) at once, before its answer is known: a right PIN takes it back.
     update public.desk_pins set failures = v_pin.failures + 1,
         paused_until = case when v_pin.failures + 1 = 5 then clock_timestamp() + interval '15 minutes' end,
-        closed_at = case when v_pin.failures + 1 >= 10 then clock_timestamp() end
+        closed_at = case when v_pin.failures + 1 >= 10 or private.desk_wrong_today(v_pin, null) + 1 >= 10 then clock_timestamp() end
      where biz_id = v_device.biz_id and user_id = p_user;
     delete from public.desk_unlocks where biz_id = v_device.biz_id and requested_at < now() - interval '180 days';
     insert into public.desk_unlocks(device_id, biz_id, branch_id, user_id, pin_set_at) values (v_device.id, v_device.biz_id, v_device.branch_id, p_user, v_pin.set_at) returning id into v_unlock;
@@ -770,6 +815,7 @@ declare
     v_device public.desk_devices;
     v_pin public.desk_pins;
     v_unlock public.desk_unlocks;
+    v_missed integer;
 begin
     perform 1 from public.desk_devices d join public.desk_device_keys k on k.device_id = d.id where k.key_hash = p_key_hash for no key update of d;
     v_device := private.desk_device(p_key_hash);
@@ -785,26 +831,28 @@ begin
     if p_ok is not true then
         update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'wrong_pin' where id = p_unlock;
         if v_device.wrong_count >= 20 then
-            update public.desk_devices set blocked_at = now() where id = v_device.id;
-            update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'device' where device_id = v_device.id and ended_at is null;
-            insert into public.desk_log(biz_id, action, device_id) values (v_device.biz_id, 'blocked', v_device.id);
+            perform private.desk_block(v_device.biz_id, v_device.id);
             return jsonb_build_object('status', 'blocked');
         end if;
         if v_pin.closed_at is not null then return jsonb_build_object('status', 'closed'); end if;
         if v_pin.paused_until > clock_timestamp() then return jsonb_build_object('status', 'paused', 'until', v_pin.paused_until); end if;
-        return jsonb_build_object('status', 'wrong', 'left', case when v_pin.failures < 5 then 5 - v_pin.failures else 10 - v_pin.failures end);
+        return jsonb_build_object('status', 'wrong', 'left', least(case when v_pin.failures < 5 then 5 else 10 end - v_pin.failures, 10 - private.desk_wrong_today(v_pin, null)));
     end if;
     if not private.desk_person(v_unlock.branch_id, v_unlock.user_id) then return jsonb_build_object('status', 'person'); end if;
-    update public.desk_pins set failures = 0, paused_until = null, closed_at = null where biz_id = v_unlock.biz_id and user_id = v_unlock.user_id;
+    update public.desk_pins set failures = 0, paused_until = null, closed_at = case when private.desk_wrong_today(v_pin, p_unlock) >= 10 then closed_at end
+     where biz_id = v_unlock.biz_id and user_id = v_unlock.user_id;
+    -- Told to the person: somebody tried their PIN while they were away.
+    select count(*) into v_missed from public.desk_unlocks u where u.user_id = v_unlock.user_id and u.biz_id = v_unlock.biz_id and u.end_reason = 'wrong_pin'
+       and u.requested_at > coalesce((select max(o.opened_at) from public.desk_unlocks o where o.user_id = v_unlock.user_id and o.biz_id = v_unlock.biz_id), '-infinity');
     update public.desk_devices set wrong_count = greatest(wrong_count - 1, 0) where id = v_device.id;
     update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'replaced' where device_id = v_device.id and opened_at is not null and ended_at is null;
     update public.desk_unlocks set opened_at = clock_timestamp(), last_action_at = clock_timestamp() where id = p_unlock;
-    return jsonb_build_object('status', 'open', 'unlock', p_unlock, 'name', private.booking_actor_name(v_unlock.user_id, v_unlock.biz_id));
+    return jsonb_build_object('status', 'open', 'unlock', p_unlock, 'name', private.booking_actor_name(v_unlock.user_id, v_unlock.biz_id), 'missed', v_missed);
 end;
 $$;
 
 -- The person sets it on their own account; the site has checked the four digits and made the hash.
-create function public.set_desk_pin(p_biz uuid, p_actor uuid, p_pin_hash text)
+create function public.set_desk_pin(p_biz uuid, p_actor uuid, p_pin_hash text, p_label text)
 returns boolean
 language plpgsql
 volatile
@@ -815,22 +863,22 @@ begin
     if not public.desk_enabled(p_biz) or not exists (select 1 from public.branches b where b.biz_id = p_biz and private.desk_person(b.id, p_actor)) then
         raise exception using errcode = '42501', message = 'DESK_PIN_NOT_YOURS';
     end if;
-    insert into public.desk_pins(biz_id, user_id, pin_hash) values (p_biz, p_actor, p_pin_hash)
-        on conflict (biz_id, user_id) do update set pin_hash = excluded.pin_hash, set_at = clock_timestamp(), failures = 0, paused_until = null, closed_at = null;
+    insert into public.desk_pins(biz_id, user_id, pin_hash, secret_label) values (p_biz, p_actor, p_pin_hash, p_label)
+        on conflict (biz_id, user_id) do update set pin_hash = excluded.pin_hash, secret_label = excluded.secret_label, set_at = clock_timestamp(), failures = 0, paused_until = null, closed_at = null;
     update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'rights' where biz_id = p_biz and user_id = p_actor and ended_at is null;
     return true;
 end;
 $$;
 
 -- Where this account works at a desk, for the page of their PIN. Empty for everybody else.
-create function public.desk_pin_places(p_actor uuid)
+create function public.desk_pin_places(p_actor uuid, p_label text)
 returns jsonb
 language sql
 stable
 security definer
 set search_path = pg_catalog, public
 as $$
-    select coalesce(jsonb_agg(jsonb_build_object('biz_id', z.id, 'business_name', z.name, 'branches', x.names, 'pin', private.desk_pin_state(z.id, p_actor)) order by z.name, z.id), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object('biz_id', z.id, 'business_name', z.name, 'branches', x.names, 'pin', private.desk_pin_state(z.id, p_actor, p_label)) order by z.name, z.id), '[]'::jsonb)
       from public.desk_businesses f join public.businesses z on z.id = f.biz_id
       join lateral (select jsonb_agg(b.name order by b.name, b.id) as names from public.branches b where b.biz_id = z.id and private.desk_person(b.id, p_actor)) x on x.names is not null;
 $$;
@@ -983,7 +1031,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------- 7. the owner
-create function public.desk_overview(p_biz uuid, p_actor uuid)
+create function public.desk_overview(p_biz uuid, p_actor uuid, p_label text)
 returns jsonb
 language plpgsql
 stable
@@ -1003,7 +1051,7 @@ begin
                    or d.revoke_reason = 'key_copied' and d.revoked_at > now() - interval '7 days')), '[]'::jsonb),
         'branches', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'people', (
                 select coalesce(jsonb_agg(jsonb_build_object('user_id', p.user_id, 'name', private.booking_actor_name(p.user_id, p_biz), 'automatic', p.automatic,
-                           'pin', private.desk_pin_state(p_biz, p.user_id),
+                           'pin', private.desk_pin_state(p_biz, p.user_id, p_label),
                            'last_open_at', (select max(u.opened_at) from public.desk_unlocks u where u.branch_id = b.id and u.user_id = p.user_id)) order by private.booking_actor_name(p.user_id, p_biz), p.user_id), '[]'::jsonb)
                   from (select x.user_id, bool_or(x.automatic) as automatic
                           from (select a.user_id, true as automatic from public.branch_admins a where a.branch_id = b.id
@@ -1049,6 +1097,8 @@ begin
     else
         raise exception using errcode = '22023', message = 'DESK_NAME';
     end if;
+    -- The owner is here: a letter that has not left yet would only ask for what is done.
+    if p_action <> 'rename' then update public.desk_log set tell_at = null where biz_id = p_biz and device_id = p_device and action = 'blocked' and tell_at is not null; end if;
     insert into public.desk_log(biz_id, action, actor_id, device_id)
         values (p_biz, case p_action when 'disconnect' then 'disconnected' when 'unblock' then 'unblocked' else 'renamed' end, p_actor, p_device);
     return true;
@@ -1124,15 +1174,38 @@ begin
 end;
 $$;
 
+-- The letters to the owner that are due. Taking one puts its next time off (5 minutes, then twice as long), so whoever takes it and dies does not
+-- lose it; after 8 times it is left. The site says when it is sent.
+create function public.desk_notices_claim(p_limit integer)
+returns table (id uuid, biz_id uuid, action text, attempts integer)
+language sql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+    update public.desk_log l
+       set tell_attempts = l.tell_attempts + 1, tell_at = case when l.tell_attempts < 7 then now() + interval '5 minutes' * power(2, l.tell_attempts) end
+     where l.id in (select d.id from public.desk_log d where d.tell_at <= now() order by d.tell_at limit least(greatest(p_limit, 1), 100) for update skip locked)
+    returning l.id, l.biz_id, l.action, l.tell_attempts;
+$$;
+
+create function public.desk_notice_sent(p_id uuid)
+returns void
+language sql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$ update public.desk_log set tell_at = null where id = p_id; $$;
+
 do $grants$
 declare
     v_function regprocedure;
 begin
     foreach v_function in array array['public.desk_enabled(uuid)', 'public.desk_pair_start(text,text)', 'public.desk_pair_preview(uuid,uuid,text)',
-        'public.desk_pair_approve(uuid,uuid,text,uuid,text)', 'public.desk_pair_claim(text,text)', 'public.desk_session(text,text)', 'public.desk_locked_day(text,date)',
-        'public.desk_pin_attempt(text,uuid)', 'public.desk_pin_result(text,uuid,boolean)', 'public.set_desk_pin(uuid,uuid,text)', 'public.desk_pin_places(uuid)',
+        'public.desk_pair_approve(uuid,uuid,text,uuid,text)', 'public.desk_pair_claim(text,text)', 'public.desk_session(text,text,text)', 'public.desk_locked_day(text,date)',
+        'public.desk_pin_attempt(text,uuid,text)', 'public.desk_pin_result(text,uuid,boolean)', 'public.set_desk_pin(uuid,uuid,text,text)', 'public.desk_pin_places(uuid,text)',
         'public.desk_context(text,uuid)', 'public.desk_activity(text,uuid)', 'public.desk_lock(text,uuid)', 'public.desk_command(text,uuid,text,jsonb)',
-        'public.desk_overview(uuid,uuid)', 'public.desk_device_change(uuid,uuid,uuid,text,text)', 'public.set_desk_people(uuid,uuid,uuid,uuid[],boolean)',
+        'public.desk_notices_claim(integer)', 'public.desk_notice_sent(uuid)', 'public.desk_overview(uuid,uuid,text)', 'public.desk_device_change(uuid,uuid,uuid,text,text)', 'public.set_desk_people(uuid,uuid,uuid,uuid[],boolean)',
         'public.reset_desk_pin(uuid,uuid,uuid)', 'public.set_desk_enabled(uuid,uuid,boolean)']::regprocedure[] loop
         execute format('revoke all on function %s from public, anon, authenticated', v_function);
         execute format('grant execute on function %s to service_role', v_function);

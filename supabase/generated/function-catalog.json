@@ -2110,6 +2110,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.desk_block(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_device uuid",
+      "body": "ffcade12a81fb0932fd7c14961cf69af",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.desk_device(text)": {
       "arguments": "p_key_hash text",
       "body": "4393d319f78bd4c535e62da40b46a67f",
@@ -2230,9 +2250,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "private.desk_pin_state(uuid,uuid)": {
-      "arguments": "p_biz uuid, p_user uuid",
-      "body": "f93f638b2a2fa13679dd787a315cd563",
+    "private.desk_pin_state(uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_user uuid, p_label text",
+      "body": "ee8931fb727d5fef5d48d4760e446d1d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2287,6 +2307,26 @@
       "language": "sql",
       "owner": "postgres",
       "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_wrong_today(public.desk_pins,uuid)": {
+      "arguments": "p_pin public.desk_pins, p_except uuid",
+      "body": "1696d5135d82545f8fdd721d0b2241d2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
       "strict": false,
       "volatility": "v"
     },
@@ -7722,7 +7762,7 @@
     },
     "public.desk_device_change(uuid,uuid,uuid,text,text)": {
       "arguments": "p_biz uuid, p_actor uuid, p_device uuid, p_action text, p_name text DEFAULT NULL::text",
-      "body": "a5af93847d263b325c1d778474698bfc",
+      "body": "7b2d92f769c664fb5b214974e5499e87",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7800,9 +7840,49 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.desk_overview(uuid,uuid)": {
-      "arguments": "p_biz uuid, p_actor uuid",
-      "body": "976622db906ecaec7cde7454bd754e74",
+    "public.desk_notice_sent(uuid)": {
+      "arguments": "p_id uuid",
+      "body": "4fb0a9e2bb63d33e8d5acecc96ac97cf",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_notices_claim(integer)": {
+      "arguments": "p_limit integer",
+      "body": "2e15ce4fba1364a6d13323e6cea29893",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(id uuid, biz_id uuid, action text, attempts integer)",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_overview(uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_label text",
+      "body": "367e5b3239e6dfbd6fba3c16eb7c3d98",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7842,7 +7922,7 @@
     },
     "public.desk_pair_claim(text,text)": {
       "arguments": "p_claim_hash text, p_key_hash text",
-      "body": "2a8ed90195f43e1d407c5c75c8ef2d38",
+      "body": "b98586afcc139886be479c027cd3d51c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7882,7 +7962,7 @@
     },
     "public.desk_pair_start(text,text)": {
       "arguments": "p_claim_hash text, p_code_hash text",
-      "body": "76281e0502f441563fe263e368430d37",
+      "body": "d329d3a0e39e052e4a10318a1d19ba10",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7900,9 +7980,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.desk_pin_attempt(text,uuid)": {
-      "arguments": "p_key_hash text, p_user uuid",
-      "body": "ebc6426839b3473a572a70f64f7f3512",
+    "public.desk_pin_attempt(text,uuid,text)": {
+      "arguments": "p_key_hash text, p_user uuid, p_label text",
+      "body": "f3ab8b526288643bfe87bf98a9b1e878",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -7921,9 +8001,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.desk_pin_places(uuid)": {
-      "arguments": "p_actor uuid",
-      "body": "abc1ae97bc7e3838cbbd542f52ec4da5",
+    "public.desk_pin_places(uuid,text)": {
+      "arguments": "p_actor uuid, p_label text",
+      "body": "be048960c84d035a5a718de99a05ef18",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7943,7 +8023,7 @@
     },
     "public.desk_pin_result(text,uuid,boolean)": {
       "arguments": "p_key_hash text, p_unlock uuid, p_ok boolean",
-      "body": "258fb44639bd156ee67caf1947c29d8e",
+      "body": "e76bd7b9e6ffb50fdb2996482ec10f11",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -7962,9 +8042,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.desk_session(text,text)": {
-      "arguments": "p_key_hash text, p_next_hash text",
-      "body": "1f7edd6747029025dd0812d063d15551",
+    "public.desk_session(text,text,text)": {
+      "arguments": "p_key_hash text, p_next_hash text, p_label text",
+      "body": "5afe3e3a6aa869b76e7dec1a7209fd7e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11572,9 +11652,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.set_desk_pin(uuid,uuid,text)": {
-      "arguments": "p_biz uuid, p_actor uuid, p_pin_hash text",
-      "body": "338614393985ee73bed4933bb1f3f70d",
+    "public.set_desk_pin(uuid,uuid,text,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_pin_hash text, p_label text",
+      "body": "ea6529e93c6d701a759b009c40e3f6e1",
       "config": [
         "search_path=pg_catalog, public"
       ],

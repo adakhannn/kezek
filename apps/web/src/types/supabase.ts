@@ -4230,6 +4230,8 @@ export type Database = {
                     "device_id": string | null;
                     "id": string;
                     "target_user_id": string | null;
+                    "tell_at": string | null;
+                    "tell_attempts": number;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -4240,6 +4242,8 @@ export type Database = {
                     "device_id"?: string | null;
                     "id"?: string;
                     "target_user_id"?: string | null;
+                    "tell_at"?: string | null;
+                    "tell_attempts"?: number;
                 };
                 Update: {
                     "action"?: string;
@@ -4249,6 +4253,8 @@ export type Database = {
                     "device_id"?: string | null;
                     "id"?: string;
                     "target_user_id"?: string | null;
+                    "tell_at"?: string | null;
+                    "tell_attempts"?: number;
                 };
                 Relationships: [
                     {
@@ -4301,6 +4307,7 @@ export type Database = {
                 Row: {
                     "approved_at": string | null;
                     "approved_by": string | null;
+                    "asked_at": string;
                     "biz_id": string | null;
                     "branch_id": string | null;
                     "claim_hash": string;
@@ -4314,6 +4321,7 @@ export type Database = {
                 Insert: {
                     "approved_at"?: string | null;
                     "approved_by"?: string | null;
+                    "asked_at"?: string;
                     "biz_id"?: string | null;
                     "branch_id"?: string | null;
                     "claim_hash": string;
@@ -4326,6 +4334,7 @@ export type Database = {
                 Update: {
                     "approved_at"?: string | null;
                     "approved_by"?: string | null;
+                    "asked_at"?: string;
                     "biz_id"?: string | null;
                     "branch_id"?: string | null;
                     "claim_hash"?: string;
@@ -4445,6 +4454,7 @@ export type Database = {
                     "failures": number;
                     "paused_until": string | null;
                     "pin_hash": string;
+                    "secret_label": string;
                     "set_at": string;
                     "user_id": string;
                 };
@@ -4455,6 +4465,7 @@ export type Database = {
                     "failures"?: number;
                     "paused_until"?: string | null;
                     "pin_hash": string;
+                    "secret_label": string;
                     "set_at"?: string;
                     "user_id": string;
                 };
@@ -4464,6 +4475,7 @@ export type Database = {
                     "failures"?: number;
                     "paused_until"?: string | null;
                     "pin_hash"?: string;
+                    "secret_label"?: string;
                     "set_at"?: string;
                     "user_id"?: string;
                 };
@@ -10995,10 +11007,28 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "desk_notice_sent": {
+                Args: {
+                    "p_id": string;
+                };
+                Returns: undefined;
+            };
+            "desk_notices_claim": {
+                Args: {
+                    "p_limit": number;
+                };
+                Returns: {
+                    "action": string;
+                    "attempts": number;
+                    "biz_id": string;
+                    "id": string;
+                }[];
+            };
             "desk_overview": {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_label": string;
                 };
                 Returns: Json;
             };
@@ -11037,6 +11067,7 @@ export type Database = {
             "desk_pin_attempt": {
                 Args: {
                     "p_key_hash": string;
+                    "p_label": string;
                     "p_user": string;
                 };
                 Returns: Json;
@@ -11044,6 +11075,7 @@ export type Database = {
             "desk_pin_places": {
                 Args: {
                     "p_actor": string;
+                    "p_label": string;
                 };
                 Returns: Json;
             };
@@ -11058,6 +11090,7 @@ export type Database = {
             "desk_session": {
                 Args: {
                     "p_key_hash": string;
+                    "p_label": string;
                     "p_next_hash": string;
                 };
                 Returns: Json;
@@ -12802,6 +12835,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_label": string;
                     "p_pin_hash": string;
                 };
                 Returns: boolean;

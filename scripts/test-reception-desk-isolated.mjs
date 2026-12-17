@@ -4,9 +4,12 @@
 // 20261231320000_reception_desk, everything about the laptop, the PIN and the open screen that does not need a booking (the commands, the queue
 // and the history on the full chain are in scripts/sql/probe-reception-desk.sql, the races of commands in scripts/test-booking-events-db.mjs):
 //   - the tables and the private functions are closed to every API role, the commands are for service_role;
+//   - a flood of codes does not push out a laptop that is waiting, nor an approved one;
 //   - connecting: 10 minutes, once, one branch, two laptops at most, the consent of somebody who is still the owner;
 //   - the key: a new one a day, the old one for 60 seconds, a copy disconnects the laptop, 14 days without a visit, 90 days at all;
-//   - the PIN: 100 wrong ones at once give five checks and no more, an attempt without an answer counts, the pause, the closed PIN, the day of a laptop;
+//   - the PIN: 100 wrong ones at once give five checks and no more, an attempt without an answer counts, the pause, the closed PIN, the day of a laptop, and the day of
+//     a person, which a right PIN in between does not begin again; a PIN made with another secret costs no attempt;
+//   - the letters to the owner: one for each block, repeated until it is sent;
 //   - the screen: 3 minutes, 60 minutes, one person at a time, the clock of the moment and not of the transaction;
 //   - a disconnected laptop, a removed person and a new PIN against a command that is already running: whoever commits first wins, nothing after it.
 import assert from 'node:assert/strict';
@@ -19,6 +22,7 @@ const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 const owner = id(1), administrator = id(2), master = id(3), second = id(4), third = id(5), stranger = id(6), platform = id(7), biz = id(11), branch = id(21), south = id(22);
 const PIN = `scrypt$${'a'.repeat(60)}`;
+const LABEL = 'aaaaaaaaaaaa';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await withSchedulePostgres('kezek-reception-desk', async (sql) => {
@@ -70,7 +74,7 @@ insert into user_global_roles select '${platform}', id from roles;`);
     assert.equal(await value(`select count(*) from ${tables}`), '8');
     assert.equal(await value(`select count(*) from ${tables} and (not c.relrowsecurity or exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r
         where has_table_privilege(r, c.oid, 'select,insert,update,delete,truncate')))`), '0');
-    for (const role of ['anon', 'authenticated']) await refused(`set role ${role}; select desk_session('${hash('x')}', null)`, /permission denied/);
+    for (const role of ['anon', 'authenticated']) await refused(`set role ${role}; select desk_session('${hash('x')}', null, '${LABEL}')`, /permission denied/);
     await refused(`set role service_role; select private.desk_device('${hash('x')}')`, /permission denied/);
     await refused('set role service_role; select * from desk_pins', /permission denied/);
 
@@ -122,10 +126,23 @@ insert into user_global_roles select '${platform}', id from roles;`);
     assert.ok(pressed.filter((one) => one.status === 'rejected').every((one) => /DESK_DEVICES_LIMIT/.test(one.reason.message)));
     await sql(`delete from desk_pairings where branch_id = '${south}'`);
 
+    // A flood from many addresses: 5000 newer codes. The laptop that still asks and the one the owner has agreed to stay; what nobody asks about goes.
+    const asking = await ask(), agreed = await ask(), forgotten = await ask();
+    await sql(`update desk_pairings set asked_at = now() - interval '1 hour', created_at = now() - interval '9 minutes';
+        update desk_pairings set biz_id = '${biz}', branch_id = '${south}', name = 'Agreed', approved_by = '${owner}', approved_at = now() where claim_hash = '${agreed.claim}'`);
+    assert.equal(await claim(asking, hash('asking')), 'waiting');
+    await sql("insert into desk_pairings(claim_hash, code_hash, asked_at) select encode(sha256(('f' || n)::bytea), 'hex'), encode(sha256(('g' || n)::bytea), 'hex'), clock_timestamp() - interval '1 minute' from generate_series(1, 5000) n");
+    const during = await Promise.all(Array.from({ length: 10 }, () => ask()));
+    assert.ok(Number(await value('select count(*) from desk_pairings where approved_at is null')) <= 5010);
+    for (const one of [asking, ...during]) assert.equal(await claim(one, hash('asking')), 'waiting');
+    assert.equal(await claim(forgotten, hash('forgotten')), 'expired');
+    assert.equal(await claim(agreed, hash('agreed')), 'connected');
+    await sql("delete from desk_pairings; delete from desk_devices where name = 'Agreed'");
+
     // ---- The key
     const key = hash('key1');
-    const session = (one, next = null) => json(`select desk_session('${one}', ${next ? `'${next}'` : 'null'})`);
-    const setPin = (who) => sql(`select set_desk_pin('${biz}', '${who}', '${PIN}')`);
+    const session = (one, next = null) => json(`select desk_session('${one}', ${next ? `'${next}'` : 'null'}, '${LABEL}')`);
+    const setPin = (who) => sql(`select set_desk_pin('${biz}', '${who}', '${PIN}', '${LABEL}')`);
     const device = await value(`select device_id from desk_device_keys where key_hash = '${key}'`);
     assert.deepEqual(await session(hash('nothing')), { status: 'none' });
     let seen = await session(key, hash('next1'));
@@ -150,13 +167,13 @@ insert into user_global_roles select '${platform}', id from roles;`);
     // ---- The PIN
     await sql(`select set_desk_people('${biz}', '${owner}', '${branch}', array['${master}', '${second}', '${third}', '${owner}']::uuid[], true)`);
     for (const who of [administrator, master, second, third, owner]) await setPin(who);
-    await refused(`select set_desk_pin('${biz}', '${stranger}', '${PIN}')`, /DESK_PIN_NOT_YOURS/);
-    const attempt = (who, one = current) => json(`select desk_pin_attempt('${one}', '${who}')`);
+    await refused(`select set_desk_pin('${biz}', '${stranger}', '${PIN}', '${LABEL}')`, /DESK_PIN_NOT_YOURS/);
+    const attempt = (who, one = current) => json(`select desk_pin_attempt('${one}', '${who}', '${LABEL}')`);
     const result = (unlock, ok, one = current) => json(`select desk_pin_result('${one}', '${unlock}', ${ok})`);
     const open = async (who, one = current) => (await result((await attempt(who, one)).unlock, true, one)).unlock;
     const pinOf = (who) => value(`select failures || ' ' || coalesce((paused_until > clock_timestamp())::text, '-') || ' ' || (closed_at is not null)::text from desk_pins where user_id = '${who}'`);
     const count = () => value(`select wrong_count from desk_devices where id = '${device}'`);
-    const forget = () => sql('update desk_pins set failures = 0, paused_until = null, closed_at = null; update desk_devices set wrong_count = 0');
+    const forget = () => sql('update desk_pins set failures = 0, paused_until = null, closed_at = null; update desk_devices set wrong_count = 0; delete from desk_unlocks where opened_at is null');
     assert.deepEqual(await attempt(stranger), { status: 'person' });
     assert.equal((await attempt(master)).pin_hash, PIN);
     assert.equal(await pinOf(master), '1 - false'); // no answer yet, and it is counted
@@ -168,7 +185,7 @@ insert into user_global_roles select '${platform}', id from roles;`);
 create procedure guess_wrong() language plpgsql as $$
 declare a jsonb;
 begin
-    a := public.desk_pin_attempt('${current}', '${master}');
+    a := public.desk_pin_attempt('${current}', '${master}', '${LABEL}');
     commit;
     if a ->> 'unlock' is not null then perform public.desk_pin_result('${current}', (a ->> 'unlock')::uuid, false); end if;
     insert into heard values (a ->> 'status');
@@ -184,7 +201,7 @@ $$;`);
     for (let left = 4; left >= 1; left -= 1) assert.deepEqual(await result((await attempt(master)).unlock, false), { status: 'wrong', left });
     assert.deepEqual(await result((await attempt(master)).unlock, false), { status: 'closed' });
     assert.equal((await attempt(master)).status, 'closed');
-    assert.equal(await value(`select private.desk_pin_state('${biz}', '${master}')`), 'closed');
+    assert.equal(await value(`select private.desk_pin_state('${biz}', '${master}', '${LABEL}')`), 'closed');
     assert.equal(await value(`select reset_desk_pin('${biz}', '${owner}', '${master}')`), 't');
     assert.equal((await attempt(master)).status, 'none');
     await setPin(master);
@@ -192,13 +209,61 @@ $$;`);
     await sql(`update desk_pins set failures = 9 where user_id = '${second}'`);
     assert.equal((await result((await attempt(second)).unlock, true)).status, 'open');
     assert.equal(await pinOf(second), '0 - false');
+    // Four wrong ones between the person's own unlocks, again and again: the right PIN begins the row again, but not the day. The tenth of the day
+    // closes the PIN on every laptop, until the person sets a new one; the person hears each time how many there were.
+    await forget();
+    const wrong = async (who) => (await result((await attempt(who)).unlock, false));
+    const right = async (who) => result((await attempt(who)).unlock, true);
+    await right(second);
+    for (let round = 0; round < 2; round += 1) {
+        for (let left = 4; left >= 1; left -= 1) assert.deepEqual(await wrong(second), { status: 'wrong', left });
+        assert.equal((await right(second)).missed, 4);
+    }
+    assert.equal((await right(second)).missed, 0);
+    assert.deepEqual(await wrong(second), { status: 'wrong', left: 1 });
+    // The right one as the tenth attempt of the day still opens; the tenth wrong one does not.
+    assert.equal((await right(second)).missed, 1);
+    assert.deepEqual(await wrong(second), { status: 'closed' });
+    await sql("update desk_unlocks set requested_at = requested_at - interval '1 day', opened_at = opened_at - interval '1 day', last_action_at = last_action_at - interval '1 day'");
+    assert.equal((await attempt(second)).status, 'closed'); // tomorrow too
+    await setPin(second);
+    assert.deepEqual(await wrong(second), { status: 'wrong', left: 4 });
+    // The day of the salon, not of the server.
+    await forget();
+    await sql(`insert into desk_unlocks(device_id, biz_id, branch_id, user_id, pin_set_at, requested_at) select '${device}', '${biz}', '${branch}', '${second}', now(),
+        date_trunc('day', now(), 'Asia/Bishkek') - interval '1 second' from generate_series(1, 12); update desk_pins set set_at = now() - interval '9 days' where user_id = '${second}'`);
+    assert.deepEqual(await wrong(second), { status: 'wrong', left: 4 });
+    await forget();
+
+    // Another secret on the server: no PIN can be compared, so nothing is counted, also for a closed one, and the pages say so.
+    const other_secret = 'bbbbbbbbbbbb';
+    for (let turn = 0; turn < 12; turn += 1) assert.deepEqual(await json(`select desk_pin_attempt('${current}', '${second}', '${other_secret}')`), { status: 'renew' });
+    assert.deepEqual([await pinOf(second), await count()], ['0 - false', '0']);
+    assert.equal(await value(`select private.desk_pin_state('${biz}', '${second}', '${other_secret}') || private.desk_pin_state('${biz}', '${stranger}', '${other_secret}')`), 'renewnone');
+
     // The laptop: 20 wrong ones a day for everybody together, then no PIN at all, until the owner allows it. A new day starts again.
     await sql("update desk_devices set wrong_count = 18, wrong_day = (now() at time zone 'Asia/Bishkek')::date");
     assert.equal((await result((await attempt(second)).unlock, false)).status, 'wrong');
     assert.equal((await result((await attempt(third)).unlock, false)).status, 'blocked');
-    await refused(`select desk_pin_attempt('${current}', '${owner}')`, /DESK_BLOCKED/);
-    assert.equal((await session(current)).status, 'blocked');
+    await refused(`select desk_pin_attempt('${current}', '${owner}', '${LABEL}')`, /DESK_BLOCKED/);
+    // One letter for one block, in the transaction of the block. It is due until the site says it is sent, later and later, eight times.
+    await sql("update desk_log set tell_at = null where action <> 'blocked'");
+    assert.deepEqual([(await session(current)).status, (await session(current)).tell], ['blocked', true]);
+    const due = () => value("select coalesce(string_agg(action || ' ' || attempts, ','), '-') from desk_notices_claim(10)");
+    const later = () => sql('update desk_log set tell_at = now() where tell_at is not null');
+    assert.deepEqual((await Promise.all([due(), due()])).sort(), ['-', 'blocked 1']);
+    assert.equal((await session(current)).tell, false);
+    assert.equal(await value("select tell_at - now() between interval '4 minutes' and interval '5 minutes' from desk_log where tell_at is not null"), 't');
+    for (let turn = 2; turn <= 8; turn += 1) { await later(); assert.equal(await due(), `blocked ${turn}`); }
+    await later();
+    assert.equal(await due(), '-');
+    const tell = () => sql("update desk_log set tell_at = now() where action = 'blocked'");
+    await tell();
+    await sql("select desk_notice_sent(id) from desk_notices_claim(10)");
+    assert.equal(await value('select count(*) from desk_log where tell_at is not null'), '0');
+    await tell();
     assert.equal(await value(`select desk_device_change('${biz}', '${owner}', '${device}', 'unblock')`), 't');
+    assert.equal(await due(), '-'); // the owner has been here before the letter
     await sql(`update desk_devices set wrong_count = 19, wrong_day = wrong_day - 1 where id = '${device}'`);
     assert.equal((await result((await attempt(third)).unlock, false)).status, 'wrong');
     assert.equal(await count(), '1');
@@ -270,7 +335,7 @@ $$;`);
         'the person is unmarked': () => `select set_desk_people('${biz}', '${owner}', '${branch}', array['${master}']::uuid[], false)`,
         'the person is dismissed': () => `update staff set is_active = false where id = '${id(31)}'`,
         'the card is given away': () => `update staff set user_id = null where id = '${id(31)}'`,
-        'a new PIN': () => `select set_desk_pin('${biz}', '${master}', '${PIN}')`,
+        'a new PIN': () => `select set_desk_pin('${biz}', '${master}', '${PIN}', '${LABEL}')`,
         'the PIN is reset': () => `select reset_desk_pin('${biz}', '${owner}', '${master}')`,
         'the flag is off': () => `select set_desk_enabled('${biz}', '${platform}', false)`,
         'the account is blocked': () => `insert into user_suspensions values ('${master}')`,
@@ -301,11 +366,11 @@ $$;`);
     assert.equal((await session(hash('thief'))).status, 'ready'); // the copy took the new key first
     await sql(`update desk_device_keys set replaced_at = now() - interval '61 seconds' where key_hash = '${current}'`);
     seen = await session(current);
-    assert.deepEqual(seen, { status: 'disconnected', reason: 'key_copied', tell: biz });
+    assert.deepEqual(seen, { status: 'disconnected', reason: 'key_copied', tell: true });
     assert.deepEqual(await session(current), { status: 'disconnected', reason: 'key_copied' });
     assert.equal((await session(hash('thief'))).status, 'disconnected');
     await refused(act(unlock, hash('thief')), /DESK_DEVICE/);
-    const overview = () => json(`select desk_overview('${biz}', '${owner}')`);
+    const overview = () => json(`select desk_overview('${biz}', '${owner}', '${LABEL}')`);
     assert.equal((await overview()).devices.filter((one) => one.copied_at).length, 1);
     await sql("update desk_devices set revoked_at = revoked_at - interval '8 days' where revoke_reason = 'key_copied'");
     assert.equal((await overview()).devices.length, 1);
@@ -314,12 +379,12 @@ $$;`);
     assert.equal((await session(last)).status, 'ready');
     for (const [column, days] of [['last_seen_at', 14], ['connected_at', 90]]) {
         await sql(`update desk_devices set ${column} = now() - interval '${days} days 1 minute' where revoked_at is null`);
-        await refused(`select desk_pin_attempt('${last}', '${master}')`, /DESK_DEVICE/);
+        await refused(`select desk_pin_attempt('${last}', '${master}', '${LABEL}')`, /DESK_DEVICE/);
         assert.deepEqual(await session(last), { status: 'disconnected', reason: 'expired' });
         await sql("update desk_devices set revoked_at = null, revoke_reason = null, last_seen_at = now(), connected_at = now() where revoke_reason = 'expired'");
     }
     // Nothing that can open a desk is told to anybody.
-    assert.doesNotMatch(JSON.stringify([await overview(), await session(last), await json(`select desk_pin_places('${master}')`)]), /scrypt|[0-9a-f]{64}/);
+    assert.doesNotMatch(JSON.stringify([await overview(), await session(last), await json(`select desk_pin_places('${master}', '${LABEL}')`)]), /scrypt|[0-9a-f]{64}/);
 
     await assertLiveFunctions(sql, { suite: 'test-reception-desk-isolated.mjs' });
 });

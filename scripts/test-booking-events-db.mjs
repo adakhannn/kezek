@@ -237,8 +237,8 @@ try {
         const opens = () => {
             once(`update public.desk_devices set revoked_at = null, revoke_reason = null, revoked_by = null where id = '${laptop.device}';
                 update public.staff set is_active = true where id = '${id.one}';
-                select public.set_desk_people('${id.biz}', '${id.owner}', '${id.branch}', array['${id.master}']::uuid[], true), public.set_desk_pin('${id.biz}', '${id.master}', repeat('x', 60));`);
-            const unlock = once(`select public.desk_pin_attempt('${laptop.key}', '${id.master}') ->> 'unlock'`);
+                select public.set_desk_people('${id.biz}', '${id.owner}', '${id.branch}', array['${id.master}']::uuid[], true), public.set_desk_pin('${id.biz}', '${id.master}', repeat('x', 60), 'aaaaaaaaaaaa');`);
+            const unlock = once(`select public.desk_pin_attempt('${laptop.key}', '${id.master}', 'aaaaaaaaaaaa') ->> 'unlock'`);
             once(`select public.desk_pin_result('${laptop.key}', '${unlock}', true)`);
             return (command, args) => `select public.desk_command('${laptop.key}', '${unlock}', '${command}', jsonb_build_object('p_booking_id', '${id.a}', ${args}));`;
         };
