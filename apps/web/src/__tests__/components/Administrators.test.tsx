@@ -166,7 +166,13 @@ describe('the cabinet', () => {
     test('the day: one row a booking, the next day keeps the branch, and leaving asks first', async () => {
         fetchMock.mockImplementation((url: string) => reply(url.startsWith('/api/bookings/cancel-requests') ? { ok: true, data: { requests: [] } } : { ok: true, data: {} }));
         const branch = { id: 'b1', name: 'Центр', bizId: 'z1', bizName: 'Салон', timeZone: 'Asia/Bishkek' };
-        render(<DeskDayClient branches={[branch]} branch={branch} day="2026-12-31" today="2026-12-17" bookings={[card]} />);
+        const day = (closed?: object) => <DeskDayClient branches={[branch]} branch={branch} day="2026-12-31" today="2026-12-17" bookings={[card]} closed={closed as never} />;
+        const { rerender } = render(day({ until: '2027-01-02', note: 'Праздник' }));
+        // A closed branch is explained, and what is booked stays to be settled. Closing and opening are not offered here.
+        expect(screen.getByTestId('desk-branch-closed').textContent).toMatch(/Праздник$/);
+        expect(screen.getByTestId('desk-booking')).toBeTruthy();
+        rerender(day());
+        expect(screen.queryByTestId('desk-branch-closed')).toBeNull();
         expect(screen.getByTestId('desk-booking').getAttribute('href')).toBe('/administrator/booking/k1');
         expect(screen.getByRole('link', { name: t('administrator.nextDay') }).getAttribute('href')).toBe('/administrator?branch=b1&day=2027-01-01');
         fireEvent.click(button('administrator.leave'));

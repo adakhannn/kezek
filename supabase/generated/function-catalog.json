@@ -710,6 +710,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.booking_in_closed_branch(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
+      "arguments": "p_branch uuid, p_biz uuid, p_start timestamp with time zone, p_end timestamp with time zone",
+      "body": "1faad811de9592da10916e307aebcf09",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_line_benefit(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "55a456f8751b250b6bbef8d015b624e8",
@@ -1007,6 +1027,26 @@
       "language": "sql",
       "owner": "postgres",
       "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.branch_closure_on(uuid,date)": {
+      "arguments": "p_branch uuid, p_day date",
+      "body": "4796707ad4e28a9ceba1ee658f08f3ff",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "s"
     },
@@ -2892,7 +2932,7 @@
     },
     "private.schedule_keeps_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
       "arguments": "p_staff uuid, p_branch uuid, p_start timestamp with time zone, p_end timestamp with time zone",
-      "body": "ea3381ba07307d5ee6c512e25080c427",
+      "body": "501d1c3b368096644c78d35a05fbb582",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5175,7 +5215,7 @@
     },
     "public.booking_day_closed(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "7328cb8eda1ff740a15a05eafd82e09d",
+      "body": "adc71ee46d7d71ded09dd8260f3e5663",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5355,7 +5395,7 @@
     },
     "public.bookings_to_decide(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "c51b106e4063a7c6eba450e6e99bd3bf",
+      "body": "b928fdf5e60da5c97b84e0dad1cc9925",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5392,6 +5432,46 @@
       "result": "TABLE(user_id uuid, source text)",
       "strict": false,
       "volatility": "v"
+    },
+    "public.branch_closures_ahead(uuid[],date)": {
+      "arguments": "p_branches uuid[], p_from date",
+      "body": "980ee6618bbd21547656b412940968d7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.branch_closures_for_manager(uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid",
+      "body": "5b1f0ee9a27e49072e1fea7411f26f24",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.branch_promotion_is_public(uuid,uuid,public.promotion_type,jsonb,date,date)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid, p_type public.promotion_type, p_params jsonb, p_valid_from date, p_valid_to date",
@@ -6205,7 +6285,7 @@
     },
     "public.check_explicit_schedule_booking()": {
       "arguments": "",
-      "body": "83b5cb342d3e15ba520efc45b548fd78",
+      "body": "7f32fe358a72e83ca8a44fdaaec88cfd",
       "config": [
         "search_path=public"
       ],
@@ -6746,6 +6826,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "public.close_branches(uuid,uuid,uuid[],date,date,text,boolean)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_branches uuid[], p_from date, p_to date, p_note text DEFAULT NULL::text, p_close_with_bookings boolean DEFAULT false",
+      "body": "c34f9d28dd623d80d780e362389c3d42",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)": {
       "arguments": "p_shift_id uuid, p_actor_id uuid, p_expected_revision bigint, p_expected_settings jsonb, p_calculation jsonb",
@@ -7400,7 +7500,7 @@
     },
     "public.enqueue_booking_reminders(integer)": {
       "arguments": "p_limit integer DEFAULT 200",
-      "body": "d3de689f25719664628dbdbfd0164642",
+      "body": "0ff9ff0c69fd1f843507910d6fae1b0b",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -8839,6 +8939,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.open_branch_closures(uuid,uuid,uuid[])": {
+      "arguments": "p_actor uuid, p_biz uuid, p_ids uuid[]",
+      "body": "75b27bdaf631eab12d74dd61f77b7e53",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer,double precision,double precision,double precision)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0, p_lat double precision DEFAULT NULL::double precision, p_lon double precision DEFAULT NULL::double precision, p_accuracy_m double precision DEFAULT NULL::double precision",
       "body": "76bbc23f5a23b40d7f2fcf1085839c06",
@@ -9441,7 +9561,7 @@
     },
     "public.read_staff_schedule_draft(uuid,uuid,date,text)": {
       "arguments": "p_staff uuid, p_biz uuid, p_day date, p_kind text",
-      "body": "7ceccbf57af6a161d6d5ca920f53e53a",
+      "body": "6900cfbf2f515c729af426a16faa7f61",
       "config": [
         "search_path=public"
       ],
@@ -10566,7 +10686,7 @@
     },
     "public.schedule_effective_day(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "2f5e47054ff525c7f73ba95fa021d815",
+      "body": "09c2af2f9b29131410224375c6b2ebca",
       "config": [
         "search_path=public"
       ],

@@ -9554,7 +9554,7 @@ export type Database = {
             };
             "branch_closures_ahead": {
                 Args: {
-                    "p_branches": string[];
+                    "p_branches": (string)[];
                     "p_from": string;
                 };
                 Returns: Json;
@@ -10132,7 +10132,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
-                    "p_branches": string[];
+                    "p_branches": (string)[];
                     "p_close_with_bookings"?: boolean;
                     "p_from": string;
                     "p_note"?: string;
@@ -11208,7 +11208,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
-                    "p_ids": string[];
+                    "p_ids": (string)[];
                 };
                 Returns: Json;
             };

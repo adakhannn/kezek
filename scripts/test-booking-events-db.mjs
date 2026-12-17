@@ -136,13 +136,15 @@ try {
         // «Закрыть и решить позже» while somebody books, moves or confirms a hold on that day: whoever was first stays, and everything
         // that stayed is in the list of the manager. Nothing lands after the day is closed.
         const hold = randomUUID();
-        for (const [what, other, before = ''] of [
+        // New request ids for every race: a repeated request only repeats its answer.
+        const others = () => [
             ['a new booking', booking(randomUUID(), id.one, '15:00')],
             ['a guest on the public page', guestBooks('15:00')],
             ['a move', move(id.b, id.one, '15:00')],
             ['a hold being confirmed', `select public.confirm_booking('${hold}');`,
                 `${booking(hold, id.one, '15:00')} update public.bookings set status = 'hold', expires_at = now() + interval '5 minutes' where id = '${hold}';`],
-        ]) {
+        ];
+        for (const [what, other, before = ''] of others()) {
             // Both orders, each time overlapping: the closing first in the first round, the other first in the second.
             reset();
             if (before) once(before);
@@ -157,19 +159,22 @@ try {
         }
         // The same for a branch closed for that day, whoever the master is (20261231310000).
         const closes = (accept) => `select public.close_branches('${id.owner}', '${id.biz}', array['${id.branch}']::uuid[], ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, ${accept});`;
-        for (const [what, other] of [['a new booking', booking(randomUUID(), id.two, '15:00')], ['a move', move(id.b, id.two, '15:00')]]) {
+        const order = round ? [0.1, 0] : [0, 0.1];
+        for (const [index, [what, other, before = '']] of others().entries()) {
             reset();
-            const results = await race(closes(true), other);
+            if (before) once(before);
+            const results = await raceAfter(order, closes(true), other);
             const left = once(`select count(*) || ' ' || (public.bookings_to_decide('${id.owner}', '${id.biz}') ->> 'total') from public.bookings b
                 where b.biz_id = '${id.biz}' and b.status = 'confirmed' and (b.start_at at time zone 'Asia/Bishkek')::date = (now() at time zone 'Asia/Bishkek')::date + 3`);
             const stayed = results[1] === 'ok' ? '2 2' : '1 1';
+            outcomes[`branch, ${what}`] = [...(outcomes[`branch, ${what}`] ?? []), results[1] === 'ok' ? 'stays' : 'refused'];
             if (results[0] !== 'ok' || (results[1] !== 'ok' && !/SCHEDULE_OUTSIDE_WORKING_HOURS/.test(results[1])) || left !== stayed) {
                 throw new Error(`closing a branch and ${what}: ${JSON.stringify(results)} ${left}`);
             }
             // Without accepting the bookings one of the two is refused, never both and never none.
             reset();
-            once(`delete from public.bookings where id = '${id.a}'`);
-            const strict = await race(closes(false), other);
+            once(`delete from public.bookings where id = '${id.a}'; ${before}`);
+            const strict = await raceAfter(order, closes(false), others()[index][1]);
             if (strict.filter((result) => result === 'ok').length !== 1 || !strict.some((result) => /SCHEDULE_OUTSIDE_WORKING_HOURS|SCHEDULE_BOOKING_CONFLICT/.test(result))) {
                 throw new Error(`closing an empty branch and ${what}: ${JSON.stringify(strict)}`);
             }
@@ -241,5 +246,5 @@ try {
         delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}');
         delete from public.booking_creation_requests where booking_id in ('${id.a}', '${id.b}');`);
 }
-if (!process.exitCode) console.log(`Closing a day against ${Object.entries(outcomes).map(([what, seen]) => `${what}: ${seen.join(', ')}`).join('; ')}.`);
+if (!process.exitCode) console.log(`Closing a day or a branch against ${Object.entries(outcomes).map(([what, seen]) => `${what}: ${seen.join(', ')}`).join('; ')}.`);
 if (!process.exitCode) console.log('Booking history, cancellation and move checks passed.');

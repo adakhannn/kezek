@@ -21,6 +21,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await withSchedulePostgres('kezek-branch-closures', async (sql) => {
     await setupScheduleFixture(sql);
+    // A visit left on a closed day is checked against the plan under the closure (private.schedule_keeps_booking).
+    await sql(liveFunctionSql('private.schedule_planned_days(uuid[],date,date,boolean)'));
     const value = async (query) => (await sql(query)).split(/\r?\n/).pop();
     const json = async (query) => JSON.parse(await value(query));
     await sql(`

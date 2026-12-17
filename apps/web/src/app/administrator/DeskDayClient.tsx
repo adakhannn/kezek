@@ -1,5 +1,6 @@
 'use client';
 
+import { type ClosedDay, closedDayText } from '@shared-client/branchClosures';
 import { formatInTimeZone } from 'date-fns-tz';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -24,8 +25,10 @@ import { shiftDay } from '@/lib/administrator/deskDay';
 const REFRESH_MS = 60_000;
 
 /** The day of one branch: the masters' requests first, then the bookings in the order of time. Read again every minute while visible. */
-export function DeskDayClient({ branches, branch, day, today, bookings }: {
+export function DeskDayClient({ branches, branch, day, today, bookings, closed = null }: {
     branches: AdministratorBranch[]; branch: AdministratorBranch; day: string; today: string; bookings: DeskBooking[];
+    /** The branch is closed on this day: there are no free times to book, and the bookings below still have to be settled. */
+    closed?: ClosedDay | null;
 }) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -55,6 +58,9 @@ export function DeskDayClient({ branches, branch, day, today, bookings }: {
                 </div>
                 {day !== today ? <Link className={buttonStyles({ variant: 'ghost' })} href={deskPath('day', branch.id)}>{t('administrator.today')}</Link> : null}
             </div>
+            {closed ? <div data-testid="desk-branch-closed">
+                <AlertBanner variant="warning" compact message={[closedDayText(closed, day, today, locale, t), closed.note].filter(Boolean).join('. ')} />
+            </div> : null}
             {bookings.length === 0 ? <EmptyState compact title={t('administrator.empty')} /> : (
                 <ul aria-label={t('administrator.tab.day')} className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)]">
                     {bookings.map((booking) => (
