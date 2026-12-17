@@ -5,8 +5,8 @@
 // scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator),
 // scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»),
 // scripts/sql/probe-booking-author.sql (who made a booking),
-// scripts/sql/probe-administrators.sql (who invites an administrator and what one may do) and
-// scripts/sql/probe-branch-closures.sql (a branch closed for dates), each in a
+// scripts/sql/probe-administrators.sql (who invites an administrator and what one may do),
+// scripts/sql/probe-branch-closures.sql (a branch closed for dates) and scripts/sql/probe-reception-desk.sql (the laptop of a salon), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -34,6 +34,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
+    ['sql/probe-reception-desk.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
@@ -226,6 +227,59 @@ try {
                 if (!/BOOKING_(FORBIDDEN|NOT_FOUND)/.test(next) || state() !== after) throw new Error(`${what} after the removal: ${next}`);
             }
         }
+        reset();
+        // The reception desk. The master has opened it and runs a command on their own booking; the owner dismisses, unmarks or disconnects meanwhile. A
+        // command that waits for the row of a dismissed master is refused by the last check; a command that came first is done whole, the next is refused.
+        const laptop = { key: randomUUID().replaceAll('-', '').repeat(2), device: randomUUID() };
+        once(`insert into public.desk_businesses(biz_id) values ('${id.biz}');
+            insert into public.desk_devices(id, biz_id, branch_id, name) values ('${laptop.device}', '${id.biz}', '${id.branch}', 'Race');
+            insert into public.desk_device_keys(key_hash, device_id, used_at) values ('${laptop.key}', '${laptop.device}', now());`);
+        const opens = () => {
+            once(`update public.desk_devices set revoked_at = null, revoke_reason = null, revoked_by = null where id = '${laptop.device}';
+                update public.staff set is_active = true where id = '${id.one}';
+                select public.set_desk_people('${id.biz}', '${id.owner}', '${id.branch}', array['${id.master}']::uuid[], true), public.set_desk_pin('${id.biz}', '${id.master}', repeat('x', 60));`);
+            const unlock = once(`select public.desk_pin_attempt('${laptop.key}', '${id.master}') ->> 'unlock'`);
+            once(`select public.desk_pin_result('${laptop.key}', '${unlock}', true)`);
+            return (command, args) => `select public.desk_command('${laptop.key}', '${unlock}', '${command}', jsonb_build_object('p_booking_id', '${id.a}', ${args}));`;
+        };
+        const atDesk = {
+            cancel: ['cancel_booking_by_business', "'p_reason_code', 'mistake'", / cancelled /],
+            move: ['move_booking_by_business', `'p_request_id', gen_random_uuid(), 'p_new_staff', '${id.two}', 'p_new_start', ${at('15:00')}, 'p_reason_code', 'mistake', 'p_client_told', true`, /^two 15:00 confirmed /],
+            attendance: ['mark_booking_attendance_command', "'p_attended', true", / paid /],
+            phone: ['client_phone', "'p', 1", / confirmed /],
+        };
+        const takes = {
+            dismissal: `update public.staff set is_active = false where id = '${id.one}';`,
+            unmarking: `select public.set_desk_people('${id.biz}', '${id.owner}', '${id.branch}', array['${id.master}']::uuid[], false);`,
+            disconnection: `select public.desk_device_change('${id.biz}', '${id.owner}', '${laptop.device}', 'disconnect');`,
+        };
+        const role = `select set_config('request.jwt.claims', '{"role":"service_role"}', true);`;
+        for (const [taken, take] of Object.entries(takes)) {
+            for (const [what, [name, args, done]] of Object.entries(atDesk)) {
+                for (const first of ['command', 'revocation']) {
+                    reset();
+                    // A visit of another master: their own one a master marks in the shift, with its sum.
+                    if (what === 'attendance') once(`update public.bookings set staff_id = '${id.two}', start_at = start_at - interval '7 days', end_at = end_at - interval '7 days' where id = '${id.a}';`);
+                    const before = state();
+                    const command = role + opens()(name, args);
+                    const [ran, revoked] = await raceAfter(first === 'command' ? [0, 0.1] : [0.1, 0], command, take);
+                    const after = state();
+                    const ok = revoked === 'ok' && (ran === 'ok' ? done.test(after) : first === 'revocation' && /DESK_(LOCKED|DEVICE)/.test(ran) && after === before);
+                    if (!ok) throw new Error(`${taken} against ${what} at the desk, ${first} first: ${ran} + ${revoked}; ${before} => ${after}`);
+                    outcomes[`desk, ${taken}, ${first} first`] = [...(outcomes[`desk, ${taken}, ${first} first`] ?? []), ran === 'ok' ? 'done' : 'refused'];
+                    const next = await parallel(`begin; ${command} commit;`);
+                    if (!/DESK_(LOCKED|DEVICE)/.test(next) || state() !== after) throw new Error(`${what} at the desk after the ${taken}: ${next}`);
+                }
+            }
+        }
+        // Two laptops, two people, one place: one booking.
+        reset();
+        const seat = opens();
+        const books = (name, staff) => `${role} select public.desk_command(${seat('x', "'p', 1").match(/'[0-9a-f]{64}', '[0-9a-f-]{36}'/)[0]}, 'create_internal_booking_request', jsonb_build_object('p_request_id', '${randomUUID()}', 'p_payload',
+            jsonb_build_object('mode', 'simple', 'service_id', '${id.service}', 'staff_id', '${staff}', 'start_at', ${at('17:00')}, 'duration_min', 30, 'client_name', '${name}', 'client_phone', '+996555000161')));`;
+        expect('one place, the desk and the cabinet', await race(books('A', id.two), `select public.create_internal_booking_request('${randomUUID()}', jsonb_build_object('biz_id', '${id.biz}', 'branch_id', '${id.branch}', 'mode', 'simple',
+            'service_id', '${id.service}', 'staff_id', '${id.two}', 'start_at', ${at('17:00')}, 'duration_min', 30, 'client_name', 'B', 'client_phone', '+996555000162'), '${id.owner}');`), 1, TAKEN);
+        once(`update public.staff set is_active = true where id = '${id.one}'; delete from public.desk_businesses where biz_id = '${id.biz}';`);
         reset();
         // With the tariffs launched and more masters than the plan has, a client does not see some of them; an administrator of the branch sees all.
         const hidden = once(`begin;

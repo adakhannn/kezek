@@ -1205,6 +1205,7 @@ export type Database = {
                     "booking_id": string;
                     "client_told": boolean | null;
                     "created_at": string;
+                    "desk_device_id": string | null;
                     "id": string;
                     "kind": string;
                     "new_staff_id": string | null;
@@ -1226,6 +1227,7 @@ export type Database = {
                     "booking_id": string;
                     "client_told"?: boolean | null;
                     "created_at"?: string;
+                    "desk_device_id"?: string | null;
                     "id"?: string;
                     "kind": string;
                     "new_staff_id"?: string | null;
@@ -1246,6 +1248,7 @@ export type Database = {
                     "booking_id"?: string;
                     "client_told"?: boolean | null;
                     "created_at"?: string;
+                    "desk_device_id"?: string | null;
                     "id"?: string;
                     "kind"?: string;
                     "new_staff_id"?: string | null;
@@ -1278,6 +1281,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "booking_events_desk_device_id_fkey";
+                        columns: [
+                            "desk_device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
                         referencedColumns: [
                             "id"
                         ];
@@ -4028,6 +4042,538 @@ export type Database = {
                         ];
                         isOneToOne: true;
                         referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_businesses": {
+                Row: {
+                    "biz_id": string;
+                    "enabled_at": string;
+                    "enabled_by": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "enabled_at"?: string;
+                    "enabled_by"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "enabled_at"?: string;
+                    "enabled_by"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_businesses_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_businesses_enabled_by_fkey";
+                        columns: [
+                            "enabled_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_device_keys": {
+                Row: {
+                    "device_id": string;
+                    "issued_at": string;
+                    "key_hash": string;
+                    "replaced_at": string | null;
+                    "used_at": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "device_id": string;
+                    "issued_at"?: string;
+                    "key_hash": string;
+                    "replaced_at"?: string | null;
+                    "used_at"?: string | null;
+                };
+                Update: {
+                    "device_id"?: string;
+                    "issued_at"?: string;
+                    "key_hash"?: string;
+                    "replaced_at"?: string | null;
+                    "used_at"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_device_keys_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_devices": {
+                Row: {
+                    "biz_id": string;
+                    "blocked_at": string | null;
+                    "branch_id": string;
+                    "connected_at": string;
+                    "connected_by": string | null;
+                    "id": string;
+                    "last_seen_at": string;
+                    "name": string;
+                    "revoke_reason": string | null;
+                    "revoked_at": string | null;
+                    "revoked_by": string | null;
+                    "wrong_count": number;
+                    "wrong_day": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "blocked_at"?: string | null;
+                    "branch_id": string;
+                    "connected_at"?: string;
+                    "connected_by"?: string | null;
+                    "id"?: string;
+                    "last_seen_at"?: string;
+                    "name": string;
+                    "revoke_reason"?: string | null;
+                    "revoked_at"?: string | null;
+                    "revoked_by"?: string | null;
+                    "wrong_count"?: number;
+                    "wrong_day"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "blocked_at"?: string | null;
+                    "branch_id"?: string;
+                    "connected_at"?: string;
+                    "connected_by"?: string | null;
+                    "id"?: string;
+                    "last_seen_at"?: string;
+                    "name"?: string;
+                    "revoke_reason"?: string | null;
+                    "revoked_at"?: string | null;
+                    "revoked_by"?: string | null;
+                    "wrong_count"?: number;
+                    "wrong_day"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_devices_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_devices_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_devices_connected_by_fkey";
+                        columns: [
+                            "connected_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_devices_revoked_by_fkey";
+                        columns: [
+                            "revoked_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_log": {
+                Row: {
+                    "action": string;
+                    "actor_id": string | null;
+                    "biz_id": string;
+                    "created_at": string;
+                    "device_id": string | null;
+                    "id": string;
+                    "target_user_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "action": string;
+                    "actor_id"?: string | null;
+                    "biz_id": string;
+                    "created_at"?: string;
+                    "device_id"?: string | null;
+                    "id"?: string;
+                    "target_user_id"?: string | null;
+                };
+                Update: {
+                    "action"?: string;
+                    "actor_id"?: string | null;
+                    "biz_id"?: string;
+                    "created_at"?: string;
+                    "device_id"?: string | null;
+                    "id"?: string;
+                    "target_user_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_log_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_log_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_log_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_log_target_user_id_fkey";
+                        columns: [
+                            "target_user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_pairings": {
+                Row: {
+                    "approved_at": string | null;
+                    "approved_by": string | null;
+                    "biz_id": string | null;
+                    "branch_id": string | null;
+                    "claim_hash": string;
+                    "code_hash": string;
+                    "created_at": string;
+                    "device_id": string | null;
+                    "expires_at": string;
+                    "name": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "approved_at"?: string | null;
+                    "approved_by"?: string | null;
+                    "biz_id"?: string | null;
+                    "branch_id"?: string | null;
+                    "claim_hash": string;
+                    "code_hash": string;
+                    "created_at"?: string;
+                    "device_id"?: string | null;
+                    "expires_at"?: string;
+                    "name"?: string | null;
+                };
+                Update: {
+                    "approved_at"?: string | null;
+                    "approved_by"?: string | null;
+                    "biz_id"?: string | null;
+                    "branch_id"?: string | null;
+                    "claim_hash"?: string;
+                    "code_hash"?: string;
+                    "created_at"?: string;
+                    "device_id"?: string | null;
+                    "expires_at"?: string;
+                    "name"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_pairings_approved_by_fkey";
+                        columns: [
+                            "approved_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_pairings_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_pairings_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_pairings_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_people": {
+                Row: {
+                    "added_at": string;
+                    "added_by": string | null;
+                    "branch_id": string;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "added_at"?: string;
+                    "added_by"?: string | null;
+                    "branch_id": string;
+                    "user_id": string;
+                };
+                Update: {
+                    "added_at"?: string;
+                    "added_by"?: string | null;
+                    "branch_id"?: string;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_people_added_by_fkey";
+                        columns: [
+                            "added_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_people_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_people_user_id_fkey";
+                        columns: [
+                            "user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_pins": {
+                Row: {
+                    "biz_id": string;
+                    "closed_at": string | null;
+                    "failures": number;
+                    "paused_until": string | null;
+                    "pin_hash": string;
+                    "set_at": string;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "closed_at"?: string | null;
+                    "failures"?: number;
+                    "paused_until"?: string | null;
+                    "pin_hash": string;
+                    "set_at"?: string;
+                    "user_id": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "closed_at"?: string | null;
+                    "failures"?: number;
+                    "paused_until"?: string | null;
+                    "pin_hash"?: string;
+                    "set_at"?: string;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_pins_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_pins_user_id_fkey";
+                        columns: [
+                            "user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_unlocks": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "device_id": string;
+                    "end_reason": string | null;
+                    "ended_at": string | null;
+                    "id": string;
+                    "last_action_at": string | null;
+                    "opened_at": string | null;
+                    "pin_set_at": string;
+                    "requested_at": string;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "device_id": string;
+                    "end_reason"?: string | null;
+                    "ended_at"?: string | null;
+                    "id"?: string;
+                    "last_action_at"?: string | null;
+                    "opened_at"?: string | null;
+                    "pin_set_at": string;
+                    "requested_at"?: string;
+                    "user_id": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "device_id"?: string;
+                    "end_reason"?: string | null;
+                    "ended_at"?: string | null;
+                    "id"?: string;
+                    "last_action_at"?: string | null;
+                    "opened_at"?: string | null;
+                    "pin_set_at"?: string;
+                    "requested_at"?: string;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_unlocks_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_unlocks_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_unlocks_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_unlocks_user_id_fkey";
+                        columns: [
+                            "user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
                         referencedColumns: [
                             "id"
                         ];
@@ -10396,6 +10942,126 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "desk_activity": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_unlock": string;
+                };
+                Returns: boolean;
+            };
+            "desk_command": {
+                Args: {
+                    "p_args": Json;
+                    "p_command": string;
+                    "p_key_hash": string;
+                    "p_unlock": string;
+                };
+                Returns: Json;
+            };
+            "desk_context": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_unlock": string;
+                };
+                Returns: Json;
+            };
+            "desk_device_change": {
+                Args: {
+                    "p_action": string;
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_device": string;
+                    "p_name"?: string;
+                };
+                Returns: boolean;
+            };
+            "desk_enabled": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: boolean;
+            };
+            "desk_lock": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_unlock": string;
+                };
+                Returns: boolean;
+            };
+            "desk_locked_day": {
+                Args: {
+                    "p_day": string;
+                    "p_key_hash": string;
+                };
+                Returns: Json;
+            };
+            "desk_overview": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "desk_pair_approve": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_code_hash": string;
+                    "p_name": string;
+                };
+                Returns: boolean;
+            };
+            "desk_pair_claim": {
+                Args: {
+                    "p_claim_hash": string;
+                    "p_key_hash": string;
+                };
+                Returns: string;
+            };
+            "desk_pair_preview": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_code_hash": string;
+                };
+                Returns: Json;
+            };
+            "desk_pair_start": {
+                Args: {
+                    "p_claim_hash": string;
+                    "p_code_hash": string;
+                };
+                Returns: Json;
+            };
+            "desk_pin_attempt": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_user": string;
+                };
+                Returns: Json;
+            };
+            "desk_pin_places": {
+                Args: {
+                    "p_actor": string;
+                };
+                Returns: Json;
+            };
+            "desk_pin_result": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_ok": boolean;
+                    "p_unlock": string;
+                };
+                Returns: Json;
+            };
+            "desk_session": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_next_hash": string;
+                };
+                Returns: Json;
+            };
             "disablelongtransactions": {
                 Args: Record<PropertyKey, never>;
                 Returns: string;
@@ -11809,6 +12475,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "reset_desk_pin": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_user": string;
+                };
+                Returns: boolean;
+            };
             "reset_staff_schedule_day": {
                 Args: {
                     "p_actor": string;
@@ -12105,6 +12779,32 @@ export type Database = {
                     "p_staff_ids": (string)[];
                 };
                 Returns: Json;
+            };
+            "set_desk_enabled": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_enabled": boolean;
+                };
+                Returns: boolean;
+            };
+            "set_desk_people": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_on": boolean;
+                    "p_users": (string)[];
+                };
+                Returns: number;
+            };
+            "set_desk_pin": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_pin_hash": string;
+                };
+                Returns: boolean;
             };
             "set_my_notification_email_preferences": {
                 Args: {

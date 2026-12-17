@@ -932,7 +932,7 @@
     },
     "private.booking_team_access(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_branch uuid",
-      "body": "f14dae2164f64ffbde84920afb0601ac",
+      "body": "74675521dc9e483f3c10dd847c08aee9",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2070,6 +2070,226 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.desk_actor(uuid,uuid)": {
+      "arguments": "p_actor uuid, p_branch uuid",
+      "body": "79250b1e8504428ff40da3b9e3176fcf",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.desk_begin(text,uuid)": {
+      "arguments": "p_key_hash text, p_unlock uuid",
+      "body": "292f6f687f5d2086640b432f5709c8e6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.desk_unlocks",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_device(text)": {
+      "arguments": "p_key_hash text",
+      "body": "4393d319f78bd4c535e62da40b46a67f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.desk_devices",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.desk_end(text,uuid,boolean)": {
+      "arguments": "p_key_hash text, p_unlock uuid, p_touch boolean",
+      "body": "2208b408d8c405bca12148eb4b343269",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_event()": {
+      "arguments": "",
+      "body": "16a323ce010631216ec34280107a65a6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_free_times(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "e0aad096bfbe2e6617029695b8d6127b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.desk_owner(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "44c13a0533290ce660d86c9e7f597fb6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_person(uuid,uuid)": {
+      "arguments": "p_branch uuid, p_user uuid",
+      "body": "f1be685c98285cf06a4a63aa518b5570",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.desk_pin_state(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_user uuid",
+      "body": "f93f638b2a2fa13679dd787a315cd563",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.desk_rights_follow()": {
+      "arguments": "",
+      "body": "c6970971cccd691f55b5073caaa53cb8",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.desk_unlock_open(public.desk_unlocks)": {
+      "arguments": "p_unlock public.desk_unlocks",
+      "body": "fcf80bad1d60fcf1acb6ffb352413d89",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.discount_card_benefit(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_package_id uuid",
       "body": "b89dbc3cd2efc9f48397327b1de569dc",
@@ -2372,7 +2592,7 @@
     },
     "private.online_hidden_staff(uuid,uuid)": {
       "arguments": "p_biz uuid, p_viewer uuid",
-      "body": "7dfc510d35026f7eb6793f7aa872c2d1",
+      "body": "a35dc5d007675b89515e1b4a3842d706",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3134,6 +3354,26 @@
     "private.staff_rights_follow_card()": {
       "arguments": "",
       "body": "dba72fe7a144bd8c29f36658df4ffbaa",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.staff_rights_follow_desk()": {
+      "arguments": "",
+      "body": "4d9b941ef88ca0fb725cc10c514e6cf3",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4353,7 +4593,7 @@
     },
     "public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_branch uuid, p_staff uuid",
-      "body": "61f3d739113badadf57663c415a0152a",
+      "body": "8d5baef33e5ef26b1db50fa12681f5ca",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7418,6 +7658,330 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.desk_activity(text,uuid)": {
+      "arguments": "p_key_hash text, p_unlock uuid",
+      "body": "ab23caf73b956cf267326da77ad13e49",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_command(text,uuid,text,jsonb)": {
+      "arguments": "p_key_hash text, p_unlock uuid, p_command text, p_args jsonb",
+      "body": "378eb883be67961e5f2aafff2c76d8d4",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_context(text,uuid)": {
+      "arguments": "p_key_hash text, p_unlock uuid",
+      "body": "449abfb13ea73bd3a5846020786e4a1c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_device_change(uuid,uuid,uuid,text,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_device uuid, p_action text, p_name text DEFAULT NULL::text",
+      "body": "a5af93847d263b325c1d778474698bfc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_enabled(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "73f88282aef6c3eed319c01652bb2eed",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.desk_lock(text,uuid)": {
+      "arguments": "p_key_hash text, p_unlock uuid",
+      "body": "743c268aa21adc37e89b073cc261745e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_locked_day(text,date)": {
+      "arguments": "p_key_hash text, p_day date",
+      "body": "de0744df9b6ee711aa77ab79eca78c0b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.desk_overview(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "976622db906ecaec7cde7454bd754e74",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.desk_pair_approve(uuid,uuid,text,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_code_hash text, p_branch uuid, p_name text",
+      "body": "170a9bc154709726e0368f47778e1b5e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_pair_claim(text,text)": {
+      "arguments": "p_claim_hash text, p_key_hash text",
+      "body": "2a8ed90195f43e1d407c5c75c8ef2d38",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_pair_preview(uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_code_hash text",
+      "body": "96b9677b6c317b2c9ac49c35f2a06397",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_pair_start(text,text)": {
+      "arguments": "p_claim_hash text, p_code_hash text",
+      "body": "76281e0502f441563fe263e368430d37",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_pin_attempt(text,uuid)": {
+      "arguments": "p_key_hash text, p_user uuid",
+      "body": "ebc6426839b3473a572a70f64f7f3512",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_pin_places(uuid)": {
+      "arguments": "p_actor uuid",
+      "body": "abc1ae97bc7e3838cbbd542f52ec4da5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.desk_pin_result(text,uuid,boolean)": {
+      "arguments": "p_key_hash text, p_unlock uuid, p_ok boolean",
+      "body": "258fb44639bd156ee67caf1947c29d8e",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.desk_session(text,text)": {
+      "arguments": "p_key_hash text, p_next_hash text",
+      "body": "1f7edd6747029025dd0812d063d15551",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.enforce_business_branch_limit()": {
       "arguments": "",
       "body": "936a5eb2e565ffb3c2576a3d3230b715",
@@ -8819,7 +9383,7 @@
     },
     "public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean",
-      "body": "235754042582adf58a290a9e88a8db5a",
+      "body": "c969cbda46a9718e0eaeaa089380611b",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -10226,6 +10790,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.reset_desk_pin(uuid,uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_user uuid",
+      "body": "6c03c5a07d3adf500e5334fa0e0a26a5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.reset_staff_schedule_day(uuid,uuid,uuid,bigint,date)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_day date",
       "body": "804a69da3499a37a34ba249c30d986cd",
@@ -10945,6 +11529,66 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_desk_enabled(uuid,uuid,boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
+      "body": "fc8e7189efdcf6e18b8efb610766f84b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_desk_people(uuid,uuid,uuid,uuid[],boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_branch uuid, p_users uuid[], p_on boolean",
+      "body": "307aa53f6021377a2e5b59487422f218",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_desk_pin(uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_pin_hash text",
+      "body": "338614393985ee73bed4933bb1f3f70d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
       "strict": false,
       "volatility": "v"
     },

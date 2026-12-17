@@ -68,6 +68,7 @@
   "test-day-off-concurrency.mjs",
   "test-schedule-planned-days.mjs",
   "test-branch-closures.mjs",
+  "test-reception-desk-isolated.mjs",
   "test-supplies-db.mjs",
   "test-favorites-db.mjs",
   "test-return-reminders-db.mjs",
