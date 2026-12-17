@@ -4,10 +4,12 @@ import Link from 'next/link';
 
 import { AdministratorsSection } from './AdministratorsSection';
 import FlashBanner from './FlashBanner';
+import { ReceptionSection } from './ReceptionSection';
 import StaffListClient from './StaffListClient';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import type { AdministratorsView } from '@/lib/administrator/team';
+import type { DeskOverview } from '@/lib/reception/ownerHttp';
 
 type Row = {
     id: string;
@@ -26,6 +28,7 @@ export default function StaffPageClient({
     staffApplications,
     daysOffEnabled = false,
     administrators = null,
+    reception = null,
 }: {
     initialRows: Row[];
     pendingInvitationStaffIds?: string[];
@@ -37,6 +40,8 @@ export default function StaffPageClient({
     daysOffEnabled?: boolean;
     /** For the owner only; null for everybody else. */
     administrators?: { view: AdministratorsView | null; branches: Array<{ id: string; name: string }>; timeZone: string } | null;
+    /** The shared laptop: for the owner of a business that has it. */
+    reception?: { view: DeskOverview | 'failed'; timeZone: string } | null;
 }) {
     const { t } = useLanguage();
 
@@ -106,6 +111,7 @@ export default function StaffPageClient({
             )}
             <StaffListClient initialRows={initialRows} pendingInvitationStaffIds={pendingInvitationStaffIds} />
             {administrators ? <AdministratorsSection {...administrators} /> : null}
+            {reception ? <ReceptionSection {...reception} /> : null}
         </main>
     );
 }

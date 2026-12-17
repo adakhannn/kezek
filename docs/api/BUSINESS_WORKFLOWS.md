@@ -1364,6 +1364,296 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `data: { removed }`: доступ снят во всех филиалах бизнеса, карточка мастера и записи не меняются; `false` — уже был снят |
 | Ошибки | 401/403 |
 
+## Ресепшен: общий ноутбук
+
+Правила — [RECEPTION_DESK](../RECEPTION_DESK.md). Общее для раздела:
+
+- **Доступ.** `/api/reception/**` — [access.ts](../../apps/web/src/lib/reception/access.ts). Сессия аккаунта и Bearer здесь ничего не значат: компьютер узнают по cookie `__Secure-kezek-desk`, человека — по номеру открытого экрана в заголовке `x-desk-unlock`. Ни то ни другое не принимает ни один маршрут вне этого раздела.
+- **Общие отказы.** 503 `desk_unavailable` — нет `DESK_PIN_SECRET`; 403 `forbidden` — чужой или пустой `Origin` (у GET — `Sec-Fetch-Site` не `same-origin`); 401 `desk_disconnected` — компьютер не подключён, отключён или ключ старый; 403 `desk_off`, `desk_blocked`; 429 — лимит.
+- **Открытый экран.** Ещё 423 `desk_locked`: экран закрыт, срок вышел или человек больше не отмечен. Проверяется до работы и ещё раз внутри каждой команды (`desk_command`). 409 и 429 `desk_busy` — не выполнено, можно повторить.
+- **Бизнес, филиал и автор** берутся из базы. Поле `biz_id`, `branch_id` или автор в теле — 400.
+- **Ответы** — как у [администратора](#администратор-салона): без цен, `client_id`, e-mail и полного номера. `Cache-Control: no-store`.
+
+### POST `/api/reception/session`
+
+<!-- api-contract: POST /api/reception/session -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Чем является этот компьютер. Раз в сутки ответ меняет ему ключ |
+| Вход | тело не читается |
+| Успех | `data.status`: `none`; `disconnected` + `reason` (`owner`, `expired`, `key_copied`); `blocked`, `off` + `device_name`; `ready` + `device_name, business_name, branch_name, time_zone, today, queue, people[]{user_id,name,pin}` (`pin`: `none`, `ready`, `paused`, `closed`) |
+| Ошибки | общие, кроме 401 |
+
+### POST `/api/reception/pair`
+
+<!-- api-contract: POST /api/reception/pair -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Код для владельца. Компьютер получает cookie со своим секретом: один код ничего не подключает |
+| Вход | тело не читается |
+| Успех | `data: { code, expires_at }`: 8 знаков, 10 минут |
+| Ошибки | общие, кроме 401; 429 — больше 10 за минуту с адреса |
+
+### POST `/api/reception/pair/claim`
+
+<!-- api-contract: POST /api/reception/pair/claim -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Согласился ли владелец. При `connected` ставит ключ; повтор даёт тот же ключ |
+| Вход | тело не читается |
+| Успех | `data.status`: `waiting`, `connected`, `expired` |
+| Ошибки | общие, кроме 401 |
+
+### GET `/api/reception/day`
+
+<!-- api-contract: GET /api/reception/day -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Закрытый экран |
+| Вход | query `day` (`YYYY-MM-DD`), от недели назад до 60 дней вперёд |
+| Успех | `data: { day, closed: null \| {from,to,note}, staff[]{name, hours[]{start,end}, breaks[], busy[]{start_at,end_at}, waiting} }` — без клиентов, услуг, номеров и id |
+| Ошибки | 400; общие |
+
+### POST `/api/reception/unlock`
+
+<!-- api-contract: POST /api/reception/unlock -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Открыть экран по PIN. Попытка считается и сохраняется до сравнения |
+| Вход | JSON strict `{ user_id, pin }`, `pin` — 4 цифры |
+| Успех | `data: { unlock, name }` |
+| Ошибки | 400 без повторения введённого; 403 `desk_pin_wrong` (`details.left`), `desk_pin_paused` (`details.until`), `desk_pin_closed`, `desk_pin_none`, `desk_person`, `desk_blocked`; общие |
+
+### POST `/api/reception/lock`
+
+<!-- api-contract: POST /api/reception/lock -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Закрыть экран. Повтор и опоздавший вызов отвечают тем же |
+| Вход | тело не читается |
+| Успех | `data: { locked: true }` |
+| Ошибки | общие |
+
+### POST `/api/reception/activity`
+
+<!-- api-contract: POST /api/reception/activity -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Человек ещё работает: сдвигает 3 минуты, но не общий час |
+| Вход | тело не читается |
+| Успех | `data: { open: true }` |
+| Ошибки | общие отказы открытого экрана |
+
+### GET `/api/reception/bookings`
+
+<!-- api-contract: GET /api/reception/bookings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query `day` |
+| Успех | `data: { day, bookings[]{id,status,start_at,end_at,staff_id,staff_name,client_name,client_phone_masked,services[],walk_in} }` |
+| Ошибки | 400; общие отказы открытого экрана |
+
+### POST `/api/reception/bookings`
+
+<!-- api-contract: POST /api/reception/bookings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Новая запись: одна услуга, клиент по имени или номеру. Аккаунт клиента не ищется |
+| Вход | `Idempotency-Key`; JSON strict `{ service_id, staff_id, start_at, client_name?, client_phone? }`, нужно имя или номер |
+| Успех | `data: { booking_id }` |
+| Ошибки | 400; ошибки `POST /api/bookings/internal` (занятое время, закрытый филиал); общие отказы открытого экрана |
+
+### GET `/api/reception/bookings/[id]`
+
+<!-- api-contract: GET /api/reception/bookings/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | запись и `history`, `can_attend`, `can_no_show`, `in_shift` (свой визит мастера при включённых «Финансах»: его закрывает смена); `can_confirm` всегда `false` |
+| Ошибки | 404 — другой филиал; общие отказы открытого экрана |
+
+### POST `/api/reception/bookings/[id]/cancel`
+
+<!-- api-contract: POST /api/reception/bookings/[id]/cancel -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON `{ reason_code, reason_text? }`, причина обязательна |
+| Успех | `data: { cancelled: true }` |
+| Ошибки | 400; ошибки `POST /api/bookings/[id]/cancel`; общие отказы открытого экрана |
+
+### GET `/api/reception/bookings/[id]/move`
+
+<!-- api-contract: GET /api/reception/bookings/[id]/move -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query `day` |
+| Успех | как `GET /api/bookings/[id]/move`, `client_phone` всегда `null` |
+| Ошибки | 400; 404; общие отказы открытого экрана |
+
+### POST `/api/reception/bookings/[id]/move`
+
+<!-- api-contract: POST /api/reception/bookings/[id]/move -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | как `POST /api/bookings/[id]/move` |
+| Успех | как там же |
+| Ошибки | как там же; общие отказы открытого экрана |
+
+### POST `/api/reception/bookings/[id]/attendance`
+
+<!-- api-contract: POST /api/reception/bookings/[id]/attendance -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ attended: boolean }` |
+| Успех | `data: { status }` |
+| Ошибки | как `POST /api/administrator/bookings/[id]/attendance`; общие отказы открытого экрана |
+
+### POST `/api/reception/bookings/[id]/phone`
+
+<!-- api-contract: POST /api/reception/bookings/[id]/phone -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Полный номер одной записи, в том же журнале и лимите, что у администратора; для владельца у стойки тоже |
+| Успех | `data: { phone }` |
+| Ошибки | 404; 429 `phone_limit`; общие отказы открытого экрана |
+
+### GET `/api/reception/options`
+
+<!-- api-contract: GET /api/reception/options -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { services[]{id,duration_min,name_ru,name_ky,name_en}, staff[]{id,name,service_ids[]} }` — без цен |
+| Ошибки | общие отказы открытого экрана |
+
+### GET `/api/reception/slots`
+
+<!-- api-contract: GET /api/reception/slots -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query strict `day, service_id, staff_id` |
+| Успех | `data: { slots[] }` только своего филиала |
+| Ошибки | 400; общие отказы открытого экрана |
+
+### GET `/api/reception/queue`
+
+<!-- api-contract: GET /api/reception/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | как `GET /api/administrator/queue` |
+| Ошибки | ошибки очереди; общие отказы открытого экрана |
+
+### POST `/api/reception/queue`
+
+<!-- api-contract: POST /api/reception/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `Idempotency-Key`; как `POST /api/administrator/queue`, без `branch_id` |
+| Успех | `data: { entry, replayed }` |
+| Ошибки | 400; ошибки очереди; общие отказы открытого экрана |
+
+### POST `/api/reception/queue/[id]/[action]`
+
+<!-- api-contract: POST /api/reception/queue/[id]/[action] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | как `POST /api/administrator/queue/[id]/[action]` |
+| Успех | как там же |
+| Ошибки | как там же; общие отказы открытого экрана |
+
+### POST `/api/reception/queue/staff/[staffId]/call-next`
+
+<!-- api-contract: POST /api/reception/queue/staff/[staffId]/call-next -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Позвать следующего» |
+| Успех | как у действия с талоном |
+| Ошибки | 404; 409 `walk_in_queue_empty`; общие отказы открытого экрана |
+
+### POST `/api/dashboard/reception/pairing/preview`
+
+<!-- api-contract: POST /api/dashboard/reception/pairing/preview -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Показывает ли код новый компьютер. Ничего не меняет |
+| Вход | JSON strict `{ code }`; регистр, пробелы и дефисы не важны |
+| Успех | `data: { created_at, expires_at }` |
+| Ошибки | 401; 403 — не владелец (менеджеру тоже); 404 `desk_code`; 429; 503 |
+
+### POST `/api/dashboard/reception/pairing/approve`
+
+<!-- api-contract: POST /api/dashboard/reception/pairing/approve -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Согласие владельца. Ключ компьютер забирает сам. Владельцу уходит письмо или Telegram |
+| Вход | JSON strict `{ code, branch_id, name }`, имя 1–60 знаков |
+| Успех | `data: { approved: true }` |
+| Ошибки | как у `preview`; 400; 409 `desk_devices_limit` — в филиале уже 2 |
+
+### PATCH `/api/dashboard/reception/devices/[id]`
+
+<!-- api-contract: PATCH /api/dashboard/reception/devices/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ action: "disconnect" \| "unblock" }` или `{ action: "rename", name }` |
+| Успех | `data: { changed }` |
+| Ошибки | 400; 401/403; 404. Работает и без `DESK_PIN_SECRET` |
+
+### PUT `/api/dashboard/reception/people`
+
+<!-- api-contract: PUT /api/dashboard/reception/people -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Отметить или убрать людей филиала. Администраторы филиала отмечены сами и не убираются |
+| Вход | JSON strict `{ branch_id, user_ids (1–100), on }` |
+| Успех | `data: { changed }` |
+| Ошибки | 400 — в том числе человек без работающей карточки; 401/403; 503 |
+
+### DELETE `/api/dashboard/reception/pins/[userId]`
+
+<!-- api-contract: DELETE /api/dashboard/reception/pins/[userId] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Сбросить PIN. Узнать его нельзя никому |
+| Успех | `data: { reset }`; `false` — PIN не было |
+| Ошибки | 401/403; 503 |
+
+### PUT `/api/me/desk-pin`
+
+<!-- api-contract: PUT /api/me/desk-pin -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Свой PIN для одного бизнеса |
+| Вход | сессия; JSON strict `{ biz_id, pin }` |
+| Успех | `data: { saved: true }` |
+| Ошибки | 400 без повторения введённого, `desk_pin_weak`; 401; 403 — человек не отмечен; 429; 503 |
+
+
 ## Выходные мастеров
 
 Мастера сами выбирают выходной на следующую неделю (не больше одного отдыхающего в день в группе связанных филиалов), руководитель назначает, снимает и оставляет «сверх правила». SQL — [20261224090000](../../supabase/migrations/20261224090000_staff_day_off.sql), [20261224090100](../../supabase/migrations/20261224090100_staff_day_off_rpcs.sql); типы ответа — [@shared-client/dayOff](../../packages/shared-client/src/dayOff.ts).

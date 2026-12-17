@@ -42,6 +42,7 @@ import { notificationsEn } from './notifications.en';
 import { pricingEn } from './pricing.en';
 import { promotionEn } from './promotion.en';
 import { ratingsEn } from './ratings.en';
+import { receptionEn } from './reception.en';
 import { reportsEn } from './reports.en';
 import { returnRemindersEn } from './returnReminders.en';
 import { scheduleFormEn } from './scheduleForm';
@@ -110,4 +111,5 @@ export const en: Translations = Object.assign(
     promotionEn,
     returnRemindersEn,
     administratorsEn,
+    receptionEn,
 );

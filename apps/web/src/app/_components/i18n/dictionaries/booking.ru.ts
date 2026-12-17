@@ -238,6 +238,7 @@ export const bookingRu = {
     'booking.history.via.whatsapp': 'через WhatsApp',
     'booking.history.via.queue': 'живая очередь',
     'booking.history.via.shift': 'через смену',
+    'booking.history.via.desk': 'у стойки',
     'booking.visit.review': 'Оставить отзыв',
     'booking.visit.reviewEdit': 'Изменить отзыв',
     'booking.visit.bookAgain': 'Записаться снова',

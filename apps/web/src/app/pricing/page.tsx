@@ -10,6 +10,7 @@ import { taxWording } from '@/lib/billing/billingFormat';
 import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { readPublicPlanCatalog, type AiQuotas } from '@/lib/billing/publicCatalog';
+import { receptionConfigured } from '@/lib/reception/config';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { telegramAssistantReady } from '@/lib/telegramAssistant/config';
 
@@ -51,6 +52,7 @@ export default async function PricingPage() {
         t('pricing.facts.weeklyDigest'),
         t('pricing.facts.sections'),
         t('pricing.facts.administrator'),
+        ...(receptionConfigured() ? [t('pricing.facts.reception')] : []),
         ...(catalog.launched ? [] : aiFact({
             both: t('pricing.facts.aiPrelaunch', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'),
             assistant: t('pricing.facts.aiPrelaunchAssistant', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц; чат-запись для клиентов не входит.'),

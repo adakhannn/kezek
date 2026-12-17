@@ -40,7 +40,7 @@ export async function runAdministratorConfirmHttp(req: Request, context: unknown
     return createSuccessResponse({ confirmed: true });
 }
 
-const attendanceSchema = z.object({ attended: z.boolean() }).strict();
+export const attendanceSchema = z.object({ attended: z.boolean() }).strict();
 
 /** POST /api/administrator/bookings/[id]/attendance: «Пришёл» / «Не пришёл». The answer is the status alone. */
 export async function runAdministratorAttendanceHttp(req: Request, context: unknown): Promise<NextResponse> {
@@ -81,7 +81,7 @@ const STAFF = ['staff_id', 'name', 'working_today', 'shift'] as const;
 const CONFLICT = ['booking_id', 'start_at', 'end_at', 'walk_in', 'client_name'] as const;
 
 /** A ticket without the client's account and with the number masked. */
-function deskEntry(value: unknown): Fields {
+export function deskEntry(value: unknown): Fields {
     const row = record(value) ?? {};
     return {
         ...pick(row, ENTRY),
@@ -101,12 +101,12 @@ export function deskQueueBoard(data: Fields): Fields {
     };
 }
 
-function queueCommandAnswer(result: QueueCommandResult) {
+export function queueCommandAnswer(result: QueueCommandResult) {
     scheduleQueueNotification(result.notifyEventId);
     return createSuccessResponse({ ...commandPayload(result), entry: deskEntry(result.entry), conflict: result.conflict ? pick(result.conflict, CONFLICT) : null });
 }
 
-const queueNotFound = () => createErrorResponse('not_found', serverQueueRu['server.queue.notFound'], undefined, 404);
+export const queueNotFound = () => createErrorResponse('not_found', serverQueueRu['server.queue.notFound'], undefined, 404);
 
 /** GET /api/administrator/queue?branch_id= */
 export async function runAdministratorQueueHttp(req: Request): Promise<NextResponse> {
@@ -140,7 +140,7 @@ export async function runAdministratorQueueAddHttp(req: Request): Promise<NextRe
     return result.ok ? createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed }) : result.response;
 }
 
-const QUEUE_ACTIONS = ['call', 'start', 'done', 'skip', 'remove'] as const satisfies readonly QueueAction[];
+export const QUEUE_ACTIONS = ['call', 'start', 'done', 'skip', 'remove'] as const satisfies readonly QueueAction[];
 
 /** POST /api/administrator/queue/[id]/[action] */
 export async function runAdministratorQueueActionHttp(req: Request, context: unknown): Promise<NextResponse> {

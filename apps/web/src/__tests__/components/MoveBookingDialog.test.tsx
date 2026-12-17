@@ -35,7 +35,7 @@ test('a time and a reason are both needed; another master is one tap', async () 
     const onMoved = jest.fn();
     render(<MoveBookingDialog booking={booking} onClose={jest.fn()} onMoved={onMoved} />);
     expect(await screen.findByText('08:00')).toBeTruthy();
-    expect(loadBookingMoveOptions).toHaveBeenCalledWith('b-1', day);
+    expect(loadBookingMoveOptions).toHaveBeenCalledWith('b-1', day, undefined);
     fireEvent.click(screen.getByRole('radio', { name: 'Бермет' }));
     fireEvent.click(screen.getByText('09:00'));
     expect(confirm().disabled).toBe(true);
@@ -43,7 +43,7 @@ test('a time and a reason are both needed; another master is one tap', async () 
     expect(screen.queryByTestId('move-tell-client')).toBeNull();
     fireEvent.click(confirm());
     await waitFor(() => expect(onMoved).toHaveBeenCalled());
-    expect(postBookingMove).toHaveBeenCalledWith('b-1', { start_at: at('09:00'), staff_id: 's-2', reason_code: 'business_closed' });
+    expect(postBookingMove).toHaveBeenCalledWith('b-1', { start_at: at('09:00'), staff_id: 's-2', reason_code: 'business_closed' }, undefined);
 });
 
 test('a client no message reaches: the salon calls first and says so', async () => {
@@ -55,7 +55,7 @@ test('a client no message reaches: the salon calls first and says so', async () 
     expect(confirm().disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Клиент знает о переносе и согласен'));
     fireEvent.click(confirm());
-    await waitFor(() => expect(postBookingMove).toHaveBeenCalledWith('b-1', expect.objectContaining({ client_told: true })));
+    await waitFor(() => expect(postBookingMove).toHaveBeenCalledWith('b-1', expect.objectContaining({ client_told: true }), undefined));
 });
 
 test('a taken time is said, dropped and read again; a server that wants a call gets the tick', async () => {
@@ -92,7 +92,7 @@ test('«Не смогу принять»: another master first, the ready-made r
     fireEvent.click(await screen.findByText('06:00'));
     fireEvent.click(confirm());
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(postBookingMove).toHaveBeenCalledWith('b-1', { start_at: at('06:00'), staff_id: 's-2', reason_code: 'master_unavailable', cancel_request_id: 'r-1' });
+    expect(postBookingMove).toHaveBeenCalledWith('b-1', { start_at: at('06:00'), staff_id: 's-2', reason_code: 'master_unavailable', cancel_request_id: 'r-1' }, undefined);
 });
 
 test('the history says who booked and from where, and nothing about it for a booking made before', () => {

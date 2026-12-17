@@ -6,6 +6,7 @@ import { AdminDangerZone } from '../../_components/AdminDangerZone';
 
 import { BranchLimitEditor } from './BranchLimitEditor';
 import { BusinessCardEdit } from './BusinessCardEdit';
+import { BusinessReceptionEditor } from './BusinessReceptionEditor';
 import { BusinessSectionsEditor } from './BusinessSectionsEditor';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
@@ -16,6 +17,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { readAdminBusinessDetail } from '@/lib/adminPanelReadService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { loadDeskEnabled } from '@/lib/reception/pageData';
 import { readFinanceObligations, readSectionObligations, readSectionsForAdmin } from '@/lib/sections/businessSections';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -67,7 +69,9 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
     if (!isSuperAdmin) return <div className="p-4">{t('admin.noAccess.title', 'Нет доступа')}</div>;
 
     const admin = createSupabaseAdminClient();
-    const [detail, sections, obligations, finance] = await Promise.all([readAdminBusinessDetail(admin, id), readSectionsForAdmin(admin, id), readSectionObligations(admin, id), readFinanceObligations(admin, id)]);
+    const [detail, sections, obligations, finance, reception] = await Promise.all([
+        readAdminBusinessDetail(admin, id), readSectionsForAdmin(admin, id), readSectionObligations(admin, id), readFinanceObligations(admin, id), loadDeskEnabled(id),
+    ]);
 
     if (!detail.ok && detail.error === 'load') {
         return <div className="p-4">{t('admin.error.load', 'Ошибка')}: {detail.message}</div>;
@@ -389,6 +393,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                                 .replace('{date}', formatLocalizedDate(new Date(row.changed.at), locale, { dateStyle: 'long' }))),
                         })) ?? null}
                     />
+                    {reception === null ? null : <BusinessReceptionEditor businessId={business.id} isOn={reception} />}
                 </aside>
             </div>
 

@@ -54,16 +54,19 @@ export function WalkInQueuePanel({
     services,
     timezone,
     desk = false,
+    laptop,
 }: {
     branches: BranchRow[];
     services: ServiceRow[];
     timezone: string;
     /** The administrator's cabinet: its own routes, no client list and no link to the settings. */
     desk?: boolean;
+    /** The shared laptop of the reception: a desk with its own routes and its own way to send. */
+    laptop?: typeof fetch;
 }) {
     const { t, locale } = useLanguage();
     const [branchId, setBranchId] = useState<string | null>(branches[0]?.id ?? null);
-    const queue = useWalkInQueue(branchId, desk ? '/api/administrator/queue' : '/api/dashboard/queue');
+    const queue = useWalkInQueue(branchId, laptop ? '/api/reception/queue' : desk ? '/api/administrator/queue' : '/api/dashboard/queue', laptop);
     const [adding, setAdding] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [removing, setRemoving] = useState<QueueEntry | null>(null);

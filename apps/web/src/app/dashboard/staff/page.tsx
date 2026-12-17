@@ -5,6 +5,7 @@ import { loadOwnerAdministrators } from '@/lib/administrator/ownerBlock';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
+import { loadDeskOverview } from '@/lib/reception/pageData';
 
 
 export const runtime = 'nodejs';
@@ -24,7 +25,9 @@ export default async function Page({
     const showDismissed = dismissedParam === '1';
 
     // The same read serves GET /api/dashboard/staff (the mobile app).
-    const [list, administrators] = await Promise.all([loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId)]);
+    const [list, administrators, reception] = await Promise.all([
+        loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId), loadDeskOverview(bizId, userId),
+    ]);
     if (!list.ok) {
         return <LoadFailedNotice page />;
     }
@@ -42,6 +45,7 @@ export default async function Page({
             bizCity={bizCity}
             daysOffEnabled={dayOffPicksEnabled()}
             administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
+            reception={reception && { view: reception, timeZone: business?.tz ?? 'Asia/Bishkek' }}
         />
     );
 }

@@ -9,6 +9,7 @@ import { readBookingHistory } from '@/lib/bookingHistoryService';
 import { dispatchBookingNotification } from '@/lib/bookingNotificationDispatch';
 import { runServerCancelBooking } from '@/lib/serverCancelBookingService';
 import { getServiceClient } from '@/lib/supabaseService';
+import type { DbRpcClient } from '@/lib/supabaseTypes';
 
 type BookingRow = {
     id: string;
@@ -112,14 +113,16 @@ export async function runBookingCancelRoute({
  * The business cancels through cancel_booking_by_business (20261231160000): the command checks the actor and the reason
  * again and writes both to the booking's history. The status change itself queues the messages (DB trigger).
  */
-async function cancelByBusiness({ bookingId, bizId, actorId, reason, reasonRequired }: {
+export async function cancelByBusiness({ bookingId, bizId, actorId, reason, reasonRequired, db = getServiceClient() }: {
     bookingId: string; bizId: string | null; actorId: string; reason: CancelReason | null; reasonRequired: boolean;
+    /** The reception desk sends its commands through a client of its own (lib/reception/access.ts). */
+    db?: DbRpcClient;
 }): Promise<BookingCancelRouteResult> {
     if (!bizId) return forbidden();
     if (!reason && reasonRequired) {
         return { ok: false, status: 400, error: 'cancel_reason_required', message: serverBookingRu['server.booking.cancelReasonRequired'] };
     }
-    const { data, error } = await getServiceClient().rpc('cancel_booking_by_business', {
+    const { data, error } = await db.rpc('cancel_booking_by_business', {
         p_booking_id: bookingId, p_biz_id: bizId, p_actor_id: actorId,
         ...(reason ? { p_reason_code: reason.reason_code } : {}),
         ...(reason?.reason_text ? { p_reason_text: reason.reason_text } : {}),

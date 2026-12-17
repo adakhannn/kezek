@@ -8,6 +8,7 @@ import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
 
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ refresh: jest.fn() }),
+    usePathname: () => '/',
 }));
 
 describe('Footer localization', () => {

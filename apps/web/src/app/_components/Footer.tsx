@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import { useLanguage } from './i18n/LanguageProvider';
 
@@ -9,7 +10,9 @@ const LINK_CLASS =
 
 export function Footer() {
     const { t } = useLanguage();
+    const pathname = usePathname();
     const year = new Date().getFullYear();
+    if (pathname === '/reception') return null;
 
     return (
         <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--surface-page)]">

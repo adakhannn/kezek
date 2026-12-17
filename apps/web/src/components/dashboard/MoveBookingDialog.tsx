@@ -16,7 +16,7 @@ import { DayStrip } from '@/components/ui/DayStrip';
 import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SlotGrid, slotPartOfDay, type SlotGridGroup } from '@/components/ui/SlotGrid';
-import { loadBookingMoveOptions, postBookingMove } from '@/lib/bookingMoveClient';
+import { loadBookingMoveOptions, postBookingMove, type BookingMoveApi } from '@/lib/bookingMoveClient';
 import { rescheduleDays } from '@/lib/bookingRescheduleClient';
 import { logWarn } from '@/lib/log';
 import { toLabel } from '@/lib/time';
@@ -27,6 +27,8 @@ type MoveBookingDialogProps = {
     request?: { id: string; reasonCode: CancelReasonCode | null } | null;
     onClose: () => void;
     onMoved: () => void;
+    /** The shared laptop of the reception; it must not change between renders. */
+    api?: BookingMoveApi;
 };
 type Options = { day: string; status: 'loading' } | { day: string; status: 'error'; message: string | null } | { day: string; status: 'ready'; data: BookingMoveOptionsDto };
 
@@ -35,7 +37,7 @@ type Options = { day: string; status: 'loading' } | { day: string; status: 'erro
  * masters of the branch who can do the visit and only free times; the branch, the services and the length stay. Mount it
  * to open it, so every opening starts clean. A client whom no message reaches in time is told by the salon first.
  */
-export function MoveBookingDialog({ booking, request = null, onClose, onMoved }: MoveBookingDialogProps) {
+export function MoveBookingDialog({ booking, request = null, onClose, onMoved, api }: MoveBookingDialogProps) {
     const { t, locale } = useLanguage();
     const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
     const tz = booking.timeZone;
@@ -56,7 +58,7 @@ export function MoveBookingDialog({ booking, request = null, onClose, onMoved }:
     useEffect(() => {
         let gone = false;
         setOptions({ day, status: 'loading' });
-        loadBookingMoveOptions(booking.id, day)
+        loadBookingMoveOptions(booking.id, day, api)
             .then((answer) => { if (!gone) setOptions('options' in answer ? { day, status: 'ready', data: answer.options } : { day, status: 'error', message: answer.message }); })
             .catch((reason: unknown) => {
                 if (gone) return;
@@ -64,7 +66,7 @@ export function MoveBookingDialog({ booking, request = null, onClose, onMoved }:
                 setOptions({ day, status: 'error', message: null });
             });
         return () => { gone = true; };
-    }, [booking.id, day, reloadKey]);
+    }, [booking.id, day, reloadKey, api]);
 
     const data = options.status === 'ready' && options.day === day ? options.data : null;
     const staff = useMemo(() => data?.staff ?? [], [data]);
@@ -101,7 +103,7 @@ export function MoveBookingDialog({ booking, request = null, onClose, onMoved }:
             const outcome = await postBookingMove(booking.id, {
                 start_at: picked, staff_id: master.id, ...reason,
                 ...(request ? { cancel_request_id: request.id } : {}), ...(askTold ? { client_told: true } : {}),
-            });
+            }, api);
             if (outcome.ok) return onMoved();
             setError(outcome.message ?? failed);
             if (outcome.error === 'move_client_unreachable' || outcome.error === 'move_client_soon') setMustTell(true);

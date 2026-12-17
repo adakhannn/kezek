@@ -5,18 +5,19 @@ import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooki
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { createErrorResponse, createSuccessResponse, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { cancelReasonSchema } from '@/lib/bookingCancelReason';
-import { moveBookingByBusiness, readBookingMoveOptions } from '@/lib/bookingMoveService';
+import { moveBookingByBusiness, readBookingMoveOptions, type BookingMoveInput } from '@/lib/bookingMoveService';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
+import type { DbClient } from '@/lib/supabaseTypes';
 import { bookingRescheduleSchema } from '@/lib/validation/bookingSchemas';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 
-const invalid = () => createErrorResponse('validation', serverCommonRu['server.common.validationError'], undefined, 400);
+export const invalidMoveRequest = () => createErrorResponse('validation', serverCommonRu['server.common.validationError'], undefined, 400);
 
 /** A real calendar day: 2026-02-30 and 2026-99-99 are not. */
-const isDay = (value: string) => {
+export const isDay = (value: string) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
     return !!date && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 };
@@ -33,7 +34,7 @@ export async function runBookingMoveOptionsHttp(req: Request, context: unknown):
     const auth = await resolveRequestAuthContext(req, 'BookingMove');
     if (auth instanceof Response) return auth as NextResponse;
     const day = new URL(req.url).searchParams.get('day') ?? '';
-    if (!isDay(day)) return invalid();
+    if (!isDay(day)) return invalidMoveRequest();
     try {
         const result = await readBookingMoveOptions(getServiceClient(), bookingId, auth.user.id, day);
         return result.ok ? createSuccessResponse(result.options) : createErrorResponse(result.error, result.message, undefined, result.status);
@@ -47,20 +48,31 @@ export async function runBookingMoveHttp(req: Request, context: unknown): Promis
     const bookingId = await getRouteParamUuid(context, 'id');
     const auth = await resolveRequestAuthContext(req, 'BookingMove');
     if (auth instanceof Response) return auth as NextResponse;
-    const identity = readBookingRequestIdentity(req, false);
-    if (identity instanceof NextResponse) return identity;
+    return runMove(req, getServiceClient(), bookingId, auth.user.id);
+}
+
+async function readMove(req: Request): Promise<BookingMoveInput | NextResponse> {
     const body = await req.json().catch(() => null) as unknown;
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return invalidMoveRequest();
     const { reason_code, reason_text, ...rest } = body as Record<string, unknown>;
     const place = placeSchema.safeParse(rest);
-    if (!place.success) return invalid();
+    if (!place.success) return invalidMoveRequest();
     const reason = cancelReasonSchema.safeParse({ reason_code, ...(reason_text === undefined ? {} : { reason_text }) });
     if (!reason.success) return createErrorResponse('cancel_reason_invalid', serverBookingRu['server.booking.moveReasonInvalid'], undefined, 400);
+    return {
+        startAt: place.data.start_at, staffId: place.data.staff_id, reason: reason.data,
+        cancelRequestId: place.data.cancel_request_id ?? null, clientTold: place.data.client_told === true,
+    };
+}
+
+/** The move itself, for whoever the caller has already recognised: an account, or the open reception desk. */
+export async function runMove(req: Request, db: DbClient, bookingId: string, actorId: string): Promise<NextResponse> {
+    const identity = readBookingRequestIdentity(req, false);
+    if (identity instanceof NextResponse) return identity;
+    const input = await readMove(req);
+    if (input instanceof NextResponse) return input;
     try {
-        const result = await moveBookingByBusiness(getServiceClient(), identity.requestId, bookingId, auth.user.id, {
-            startAt: place.data.start_at, staffId: place.data.staff_id, reason: reason.data,
-            cancelRequestId: place.data.cancel_request_id ?? null, clientTold: place.data.client_told === true,
-        });
+        const result = await moveBookingByBusiness(db, identity.requestId, bookingId, actorId, input);
         if (!result.ok) return createErrorResponse(result.error, result.message, undefined, result.status);
         // The client hears at once; what is not sent now the cron sends.
         scheduleQueueNotification(result.eventId);

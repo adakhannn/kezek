@@ -308,7 +308,7 @@ export type BookingHistoryEventDto = {
     actor_role: 'client' | 'owner' | 'admin' | 'manager' | 'branch_admin' | 'master' | 'platform' | 'system';
     /** The team member's name; null for a client, the system and a deleted account. */
     actor_name: string | null;
-    via: 'client' | 'cabinet' | 'whatsapp' | 'queue' | 'shift' | 'job';
+    via: 'client' | 'cabinet' | 'whatsapp' | 'queue' | 'shift' | 'job' | 'desk';
     reason_code: BookingCancelReasonCode | null;
     reason_text: string | null;
     old_start_at: string | null;

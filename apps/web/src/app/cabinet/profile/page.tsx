@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import ProfilePageClient from './ProfilePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import { loadPinPlaces } from '@/lib/reception/pageData';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,6 +25,6 @@ export default async function ProfilePage() {
         redirect('/auth/sign-in');
     }
 
-    return <ProfilePageClient />;
+    return <ProfilePageClient deskPinPlaces={await loadPinPlaces(userId)} />;
 }
 

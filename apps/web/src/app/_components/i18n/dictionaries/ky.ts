@@ -42,6 +42,7 @@ import { notificationsKy } from './notifications.ky';
 import { pricingKy } from './pricing.ky';
 import { promotionKy } from './promotion.ky';
 import { ratingsKy } from './ratings.ky';
+import { receptionKy } from './reception.ky';
 import { reportsKy } from './reports.ky';
 import { returnRemindersKy } from './returnReminders.ky';
 import { scheduleFormKy } from './scheduleForm';
@@ -110,4 +111,5 @@ export const ky: Translations = Object.assign(
     promotionKy,
     returnRemindersKy,
     administratorsKy,
+    receptionKy,
 );

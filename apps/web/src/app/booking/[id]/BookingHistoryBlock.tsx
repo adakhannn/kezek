@@ -14,10 +14,13 @@ function authorLabel({ actor_role, actor_name }: Pick<BookingHistoryEventDto, 'a
     return actor_name ? `${actor_name}, ${role}` : role;
 }
 
+/** «У стойки» is said on the site only: the app has no word for it and shows the name alone. */
+const viaOf = (event: Pick<BookingHistoryEventDto, 'via'>) => event.via === 'desk' ? 'desk' : bookingEventVia(event);
+
 /** One event as two lines: what happened, then who, how and why. */
 function eventNote(event: BookingHistoryEventDto, t: Translate): string {
     const who = authorLabel(event, t);
-    const via = bookingEventVia(event);
+    const via = viaOf(event);
     const reason = bookingEventReason(event);
     const reasonText = reason?.kind === 'text' ? reason.text
         : reason?.kind === 'code' ? t(event.kind === 'cancel_requested' && reason.code === 'master_unavailable' ? 'booking.cancelRequest.askReason' : `booking.cancelReason.${reason.code}`)
@@ -33,7 +36,7 @@ export function BookingHistoryBlock({ history, timeZone }: { history: BookingHis
     const when = (iso: string) => formatVisitWhen(iso, null, locale, timeZone);
     // Null for a booking made before the author was written down: only the time is said then.
     const author = history.created_by;
-    const authorVia = author ? bookingEventVia(author) : null;
+    const authorVia = author ? viaOf(author) : null;
     // A move by the business may change the time and the master at once.
     const changes = (event: BookingHistoryEventDto): string[] => [
         event.kind === 'moved' && event.old_start_at && event.new_start_at ? `${when(event.old_start_at)} → ${when(event.new_start_at)}` : '',

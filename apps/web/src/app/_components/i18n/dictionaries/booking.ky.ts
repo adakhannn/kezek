@@ -238,6 +238,7 @@ export const bookingKy = {
     'booking.history.via.whatsapp': 'WhatsApp аркылуу',
     'booking.history.via.queue': 'жандуу кезек',
     'booking.history.via.shift': 'смена аркылуу',
+    'booking.history.via.desk': 'стойкада',
     'booking.visit.review': 'Пикир калтыруу',
     'booking.visit.reviewEdit': 'Пикирди түзөтүү',
     'booking.visit.bookAgain': 'Кайра жазылуу',

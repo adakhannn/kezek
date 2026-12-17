@@ -32,11 +32,16 @@ function newRequestId(): string {
         : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
 }
 
+type QueueApi = '/api/dashboard/queue' | '/api/administrator/queue' | '/api/reception/queue';
+/** The browser's fetch, found at the time of the call. */
+const browserFetch: typeof fetch = (input, init) => fetch(input, init);
+
 /**
  * The reception's live queue of one branch: the board (GET /api/dashboard/queue, or /api/administrator/queue), polled while the tab is
- * visible, and the commands. A failed poll keeps the last board on screen with an error.
+ * visible, and the commands. A failed poll keeps the last board on screen with an error. The shared laptop (/api/reception/queue) sends
+ * with a `request` of its own, and its branch is the laptop's: the server is not told one.
  */
-export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/queue' | '/api/administrator/queue' = '/api/dashboard/queue') {
+export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/dashboard/queue', request: typeof fetch = browserFetch) {
     const [board, setBoard] = useState<QueueBoard | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
@@ -50,7 +55,7 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
         if (!branch) return;
         setLoading(true);
         try {
-            const response = await fetch(`${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
+            const response = await request(api === '/api/reception/queue' ? api : `${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
             const answer = await readAnswer<unknown>(response);
             if (branch !== branchRef.current) return;
             const parsed = answer.ok ? parseQueueBoard(answer.data) : null;
@@ -66,7 +71,7 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
         } finally {
             if (branch === branchRef.current) setLoading(false);
         }
-    }, [api]);
+    }, [api, request]);
 
     useEffect(() => {
         setBoard(null);
@@ -90,7 +95,7 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
     const command = useCallback(async (key: string, url: string, body: object = {}): Promise<ApiAnswer<QueueCommandAnswer>> => {
         setBusy(key);
         try {
-            const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            const response = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
             return await readAnswer<QueueCommandAnswer>(response);
         } catch {
             return { ok: false, message: null };
@@ -98,7 +103,7 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
             setBusy(null);
             void load();
         }
-    }, [load]);
+    }, [load, request]);
 
     /** `reason`: «Убрать» cancels the client's booking, and the server asks why. */
     const act = useCallback((entryId: string, action: QueueAction, reason?: CancelReason) =>
@@ -111,10 +116,11 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
     const add = useCallback(async (input: QueueAddInput, requestId: string = newRequestId()) => {
         setBusy('add');
         try {
-            const response = await fetch(api, {
+            const { branch_id, ...ticket } = input;
+            const response = await request(api, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', 'Idempotency-Key': requestId },
-                body: JSON.stringify(input),
+                body: JSON.stringify(api === '/api/reception/queue' ? ticket : { branch_id, ...ticket }),
             });
             return await readAnswer<{ entry: QueueCommandAnswer['entry']; replayed: boolean }>(response);
         } catch {
@@ -123,7 +129,7 @@ export function useWalkInQueue(branchId: string | null, api: '/api/dashboard/que
             setBusy(null);
             void load();
         }
-    }, [api, load]);
+    }, [api, load, request]);
 
     return { board, loading, error, updatedAt, busy, reload: load, act, callNext, add, newRequestId };
 }

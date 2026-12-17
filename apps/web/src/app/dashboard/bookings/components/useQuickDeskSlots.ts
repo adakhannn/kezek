@@ -12,12 +12,14 @@ import { logDebug, logError } from '@/lib/log';
 export type UseQuickDeskSlotsParams = {
     bizId: string; branchId: string; staffId: string; serviceId: string; date: string;
     scheduleContext: ScheduleContext | null;
+    loadSlots?: typeof getFreeSlotsForServiceDay;
 };
 type RequestIdentity = { key: string };
 type Snapshot = { request: RequestIdentity; slots: DashboardSlot[]; selected: string; resolved: boolean; failed?: boolean };
 const EMPTY_SLOTS: DashboardSlot[] = [];
 
-export function useQuickDeskSlots({ bizId, branchId, staffId, serviceId, date, scheduleContext }: UseQuickDeskSlotsParams) {
+/** `loadSlots`: the shared laptop of the reception asks its own route; it must not change between renders. */
+export function useQuickDeskSlots({ bizId, branchId, staffId, serviceId, date, scheduleContext, loadSlots = getFreeSlotsForServiceDay }: UseQuickDeskSlotsParams) {
     const targetBranchId = scheduleContext?.targetBranchId ?? '';
     const isTemporaryTransfer = scheduleContext?.isTemporaryTransfer ?? false;
     const enabled = Boolean(bizId && branchId && staffId && staffId !== 'any' && serviceId && date && scheduleContext);
@@ -47,7 +49,7 @@ export function useQuickDeskSlots({ bizId, branchId, staffId, serviceId, date, s
         if (!enabled) return;
         let ignore = false;
         const generation = ++requestGeneration.current;
-        void getFreeSlotsForServiceDay({ bizId, serviceId, staffId, day: date, perStaff: 400, stepMinutes: 15 })
+        void loadSlots({ bizId, serviceId, staffId, day: date, perStaff: 400, stepMinutes: 15 })
             .then(raw => {
                 if (ignore || requestGeneration.current !== generation) return;
                 const filtered = filterSlotsByContext(raw, { staffId: staffId || 'any', branchId, targetBranchId,
@@ -66,7 +68,7 @@ export function useQuickDeskSlots({ bizId, branchId, staffId, serviceId, date, s
                 setSnapshot({ request, slots: [], selected: '', resolved: true, failed: true });
             });
         return () => { ignore = true; };
-    }, [bizId, branchId, staffId, serviceId, date, targetBranchId, isTemporaryTransfer, enabled, request]);
+    }, [bizId, branchId, staffId, serviceId, date, targetBranchId, isTemporaryTransfer, enabled, request, loadSlots]);
 
     const current = enabled && snapshot?.request === request ? snapshot : null;
     const retrySlots = useCallback(() => setAttempt(value => value + 1), []);
