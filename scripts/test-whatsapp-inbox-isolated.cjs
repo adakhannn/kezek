@@ -270,6 +270,7 @@ const expectFailure = (statement, pattern) => {
     // which nothing is hidden (test-billing-isolated and tests_critical_scenarios.sql cover the rule).
     sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
     sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
+    sql(source('20261231260000_guest_booking_language.sql'));
     // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     sql(source('20261213090100_walk_in_queue_notifications.sql'));

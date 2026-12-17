@@ -6589,7 +6589,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "6b6faaa1a6d4ec4fcb8452ee5a4b349c",
+      "body": "5bdbf27bcc17e7eddc1e3d4fc413e5b5",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"

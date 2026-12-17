@@ -12055,7 +12055,10 @@ begin
     end if;
     -- The public guest path is the only writer of source 'guest': what the guest limits count
     -- (business-created bookings without a client keep the default and are never counted).
-    update public.bookings set source = 'guest' where id = v_booking_id;
+    -- 20261231260000: and the language the guest booked in; anything else, or none, is «not known».
+    update public.bookings set source = 'guest',
+        client_locale = case when p_payload->>'client_locale' in ('ru', 'ky', 'en') then p_payload->>'client_locale' end
+      where id = v_booking_id;
   else
     if coalesce(jsonb_array_length(v_services), 0) > 0 then
       v_booking_id := public._hold_complex_slot_for_actor(v_biz_id, v_branch_id, v_staff_id, v_start, v_services, v_user_id);

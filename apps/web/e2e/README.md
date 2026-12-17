@@ -42,7 +42,7 @@ Specs меняют данные (брони, смены, пакеты); на о�
 | `pnpm -C apps/web test:e2e:http` | `whatsapp-webhook.spec.ts`: request-level сценарий |
 | `pnpm -C apps/web test:e2e:visual` | `visual-regressions.spec.ts` |
 | `pnpm -C apps/web test:e2e:auth-required` | QuickDesk, ratings-admin, role-switching, shift-management |
-| `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, hours, promotions, packages, visual |
+| `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, promotions, packages, visual |
 | `pnpm -C apps/web test:e2e:full-seeded` | Все функциональные seeded/auth specs и webhook, `--workers=1` (specs делят смену одного мастера); visual и smoke не входят |
 | `pnpm -C apps/web test:e2e` | Все обнаруженные specs |
 

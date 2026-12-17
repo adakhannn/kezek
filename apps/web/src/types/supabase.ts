@@ -1463,6 +1463,7 @@ export type Database = {
                     "branch_id": string;
                     "client_email": string | null;
                     "client_id": string | null;
+                    "client_locale": string | null;
                     "client_name": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;
@@ -1486,6 +1487,7 @@ export type Database = {
                     "branch_id": string;
                     "client_email"?: string | null;
                     "client_id"?: string | null;
+                    "client_locale"?: string | null;
                     "client_name"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
@@ -1508,6 +1510,7 @@ export type Database = {
                     "branch_id"?: string;
                     "client_email"?: string | null;
                     "client_id"?: string | null;
+                    "client_locale"?: string | null;
                     "client_name"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
@@ -8521,6 +8524,7 @@ export type Database = {
                     "branch_id": string;
                     "client_email": string | null;
                     "client_id": string | null;
+                    "client_locale": string | null;
                     "client_name": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;

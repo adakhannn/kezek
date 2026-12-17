@@ -38,6 +38,19 @@ export async function pickStripDay(page: Page, ymd: string): Promise<void> {
     await expect(day).toHaveAttribute('aria-checked', 'true');
 }
 
+/** The texts the steps below look for; the Russian page unless a spec walks another language. */
+export type BookingTexts = { time: string; review: string; guest: string; name: string; phone: string; book: string; created: string };
+
+const RUSSIAN_TEXTS: BookingTexts = {
+    time: 'Время',
+    review: 'Проверка',
+    guest: 'Запись без регистрации',
+    name: 'Ваше имя',
+    phone: 'Телефон',
+    book: 'Забронировать',
+    created: 'Вы записаны',
+};
+
 type BookingWalk = {
     slug: string;
     day: string;
@@ -50,7 +63,7 @@ type BookingWalk = {
  * branch, «Выбрать время» opens the flow at «Время», the master sheet picks «E2E Мастер», then `day` is
  * chosen in the ribbon. Returns the first free time of that day (not clicked).
  */
-export async function walkPublicBookingToSlots(page: Page, { slug, day, services = ['Стрижка'] }: BookingWalk) {
+export async function walkPublicBookingToSlots(page: Page, { slug, day, services = ['Стрижка'] }: BookingWalk, texts = RUSSIAN_TEXTS) {
     // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
     await page.goto(`/b/${slug}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
     await expect(page.getByTestId('services-section')).toBeVisible({ timeout: 30_000 });
@@ -67,7 +80,7 @@ export async function walkPublicBookingToSlots(page: Page, { slug, day, services
     const desktop = page.getByTestId('choose-time-desktop');
     await ((await desktop.isVisible()) ? desktop : page.getByTestId('choose-time')).click();
 
-    await expectBookingStep(page, 'Время');
+    await expectBookingStep(page, texts.time);
     await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
 
     // The master chip opens the sheet; «Любой мастер» is first, then the masters.
@@ -87,11 +100,11 @@ export async function walkPublicBookingToSlots(page: Page, { slug, day, services
 }
 
 /** Chooses `slot` and opens «Проверка», the only confirmation of the flow. */
-export async function reviewBooking(page: Page, slot: Locator): Promise<void> {
+export async function reviewBooking(page: Page, slot: Locator, texts = RUSSIAN_TEXTS): Promise<void> {
     await slot.click();
     await expect(slot).toHaveAttribute('aria-checked', 'true');
     await bookingNext(page);
-    await expectBookingStep(page, 'Проверка');
+    await expectBookingStep(page, texts.review);
 }
 
 /** «Записаться» on «Проверка». */
@@ -102,12 +115,12 @@ export async function submitBooking(page: Page): Promise<void> {
 }
 
 /** Guest path after a slot click: "without registration", name and phone, book. */
-export async function completeGuestBooking(page: Page, name: string, phone: string): Promise<void> {
-    await page.getByRole('dialog').getByRole('button', { name: /Запись без регистрации/ }).click();
+export async function completeGuestBooking(page: Page, name: string, phone: string, texts = RUSSIAN_TEXTS): Promise<void> {
+    await page.getByRole('dialog').getByRole('button', { name: texts.guest }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(/Ваше имя/).fill(name);
-    await dialog.getByLabel(/^Телефон/).fill(phone);
-    await dialog.getByRole('button', { name: 'Забронировать', exact: true }).click();
+    await dialog.getByLabel(texts.name).fill(name);
+    await dialog.getByLabel(new RegExp(`^${texts.phone}`)).fill(phone);
+    await dialog.getByRole('button', { name: texts.book, exact: true }).click();
 }
 
 /** The booking receipt page the flows redirect to. */
@@ -119,11 +132,11 @@ export async function expectBookingReceipt(page: Page): Promise<string> {
 }
 
 /** The booking page right after the flow created the booking: «Вы записаны» above the details. */
-export async function expectBookingCreated(page: Page): Promise<string> {
+export async function expectBookingCreated(page: Page, texts = RUSSIAN_TEXTS): Promise<string> {
     // The heading below waits for the page itself; the load event can lag behind under `next dev`.
     await page.waitForURL(/\/booking\/[0-9a-f-]{36}\?created=1/, { timeout: 45_000, waitUntil: 'commit' });
     const id = /\/booking\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
-    await expect(page.getByRole('heading', { level: 1, name: 'Вы записаны' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1, name: texts.created })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('booking-success-when')).toBeVisible();
     return id;
 }
