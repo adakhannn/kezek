@@ -2,9 +2,11 @@
 
 import type { CancelReason } from '@core-domain/booking';
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { deskGet, deskPost } from './deskApi';
+import { PollNotice } from './PollNotice';
+import { deskPost, isUnknown } from './deskApi';
+import { useDeskPoll } from './useDeskPoll';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { deskServices, deskStatusLabel } from '@/app/administrator/deskText';
@@ -17,39 +19,32 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import type { ReceptionBookingCard } from '@/lib/reception/screenTypes';
 
 /** One booking at the open desk: who, when, what to do next. No sums; the number of the client is opened one at a time and counted. */
-export function OpenBooking({ id, request, onBack }: { id: string; request: typeof fetch; onBack: () => void }) {
+export function OpenBooking({ id, request, timeZone, onBack }: { id: string; request: typeof fetch; timeZone: string; onBack: () => void }) {
     const { t, locale } = useLanguage();
-    const [booking, setBooking] = useState<ReceptionBookingCard | null>(null);
+    const poll = useDeskPoll<ReceptionBookingCard>(request, `/bookings/${id}`);
+    const { data: booking, reload } = poll;
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [phone, setPhone] = useState<string | null>(null);
     const [dialog, setDialog] = useState<'cancel' | 'move' | null>(null);
     const moveApi = useMemo(() => ({ base: '/api/reception/bookings', request }), [request]);
 
-    const load = useCallback(async (): Promise<string | null> => {
-        const answer = await deskGet<ReceptionBookingCard>(request, `/bookings/${id}`);
-        if (!answer.ok) return answer.message ?? t('reception.noConnection');
-        setBooking(answer.data);
-        return null;
-    }, [id, request, t]);
-    useEffect(() => {
-        const first = setTimeout(() => void load().then(setError), 0);
-        return () => clearTimeout(first);
-    }, [load]);
-
-    /** The page shows what is true after the command, also when it was refused. */
+    /**
+     * The page shows what is true after the command, also when it was refused. Without an answer the command may have been done: the card is read
+     * again, and pressing once more is safe, because marking and cancelling twice leave the booking as once.
+     */
     async function send<T>(key: string, path: string, body: object = {}, reread = true): Promise<T | null> {
         setBusy(key);
         const answer = await deskPost<T>(request, `/bookings/${id}/${path}`, body);
-        const failed = answer.ok ? null : answer.message ?? t('administrator.failed');
-        const stale = reread ? await load() : null;
-        setError(failed ?? stale);
+        if (reread) await reload();
+        setError(answer.ok ? null : isUnknown(answer) ? t(key === 'phone' ? 'reception.unknown.phone' : 'reception.unknown.booking') : answer.message ?? t('administrator.failed'));
         setBusy(null);
         return answer.ok ? answer.data : null;
     }
 
     const back = <Button type="button" variant="ghost" onClick={onBack}>← {t('administrator.back')}</Button>;
-    if (!booking) return <div className="space-y-4">{back}{error ? <AlertBanner variant="danger" message={error} /> : <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>}</div>;
+    const connection = <PollNotice poll={poll} timeZone={timeZone} retry={() => void reload()} />;
+    if (!booking) return <div className="space-y-4">{back}{poll.failure ? connection : <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>}</div>;
     const active = booking.status === 'hold' || booking.status === 'confirmed';
     const actions = booking.history.actions;
     const row = 'flex flex-col gap-0.5 px-4 py-3';
@@ -58,6 +53,7 @@ export function OpenBooking({ id, request, onBack }: { id: string; request: type
     return (
         <div className="mx-auto max-w-xl space-y-5" data-testid="reception-booking-card">
             {back}
+            {connection}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="type-section-title text-[var(--text-primary)]">{formatVisitWhen(booking.start_at, booking.end_at, locale, booking.time_zone)}</h2>
                 <StatusChip status={booking.status} label={deskStatusLabel(booking.status, t)} />
@@ -103,8 +99,8 @@ export function OpenBooking({ id, request, onBack }: { id: string; request: type
                 <MoveBookingDialog
                     booking={{ id, startAt: booking.start_at, timeZone: booking.time_zone }}
                     api={moveApi}
-                    onClose={() => setDialog(null)}
-                    onMoved={() => { setDialog(null); void load().then(setError); }}
+                    onClose={() => { setDialog(null); void reload(); }}
+                    onMoved={() => { setDialog(null); setError(null); void reload(); }}
                 />
             ) : null}
         </div>

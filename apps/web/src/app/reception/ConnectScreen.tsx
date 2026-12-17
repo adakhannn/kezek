@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { deskPost, plainFetch } from './deskApi';
+import { COMMAND_LIMIT_MS, deskPost, oneAtATime, plainFetch } from './deskApi';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -27,12 +27,16 @@ export function ConnectScreen({ onConnected }: { onConnected: () => Promise<void
         setExpired(false);
         setCode(answer.data.code);
     }
+    const [claims] = useState(() => oneAtATime(COMMAND_LIMIT_MS));
     const ask = useCallback(async () => {
-        const answer = await deskPost<{ status: 'waiting' | 'connected' | 'expired' }>(plainFetch, '/pair/claim');
+        const answer = await claims.ask((signal) => deskPost<{ status: 'waiting' | 'connected' | 'expired' }>((input, init) => plainFetch(input, { ...init, signal }), '/pair/claim'), 'tick');
+        if (!answer) return;
+        // The code stays: the next question brings the answer, also to a consent that has been given meanwhile.
+        setError(answer.ok ? null : answer.message ?? t('reception.noConnection'));
         if (!answer.ok) return;
         if (answer.data.status === 'connected') await onConnected();
         if (answer.data.status === 'expired') { setCode(null); setExpired(true); }
-    }, [onConnected]);
+    }, [claims, onConnected, t]);
     useEffect(() => {
         if (!code) return undefined;
         const timer = setInterval(() => void ask(), ASK_MS);

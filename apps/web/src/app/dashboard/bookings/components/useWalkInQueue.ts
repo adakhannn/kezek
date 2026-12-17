@@ -18,12 +18,13 @@ export type QueueAddInput = {
     client_email?: string | null;
 };
 
-type ApiAnswer<T> = { ok: true; data: T } | { ok: false; message: string | null };
+/** `unknown`: no answer of the server itself came, so the command may have been done. Said only by the shared laptop. */
+type ApiAnswer<T> = { ok: true; data: T } | { ok: false; message: string | null; unknown?: boolean };
 
 async function readAnswer<T>(response: Response): Promise<ApiAnswer<T>> {
     const payload = await response.json().catch(() => null) as { ok?: boolean; data?: T; message?: unknown } | null;
     if (response.ok && payload?.ok) return { ok: true, data: payload.data as T };
-    return { ok: false, message: typeof payload?.message === 'string' ? payload.message : null };
+    return { ok: false, message: typeof payload?.message === 'string' ? payload.message : null, ...(response.status >= 500 && !payload ? { unknown: true } : {}) };
 }
 
 function newRequestId(): string {
@@ -47,17 +48,27 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
     const [error, setError] = useState(false);
     const [updatedAt, setUpdatedAt] = useState<number | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
+    const laptop = api === '/api/reception/queue';
+    // After an unknown outcome «Позвать следующего» once more could call a second client: the buttons wait for a board asked after it.
+    const [unsure, setUnsure] = useState(false);
+    const unsureFrom = useRef(0);
+    const asked = useRef(0);
+    const applied = useRef(0);
     const branchRef = useRef(branchId);
     branchRef.current = branchId;
 
     const load = useCallback(async () => {
         const branch = branchRef.current;
         if (!branch) return;
+        const turn = ++asked.current;
+        const at = Date.now();
         setLoading(true);
         try {
             const response = await request(api === '/api/reception/queue' ? api : `${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
             const answer = await readAnswer<unknown>(response);
-            if (branch !== branchRef.current) return;
+            // An older answer never takes the place of a newer one.
+            if (branch !== branchRef.current || turn < applied.current) return;
+            applied.current = turn;
             const parsed = answer.ok ? parseQueueBoard(answer.data) : null;
             if (!parsed) {
                 setError(true);
@@ -65,9 +76,10 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
             }
             setBoard(parsed);
             setError(false);
-            setUpdatedAt(Date.now());
+            setUpdatedAt(at);
+            if (turn > unsureFrom.current) setUnsure(false);
         } catch {
-            if (branch === branchRef.current) setError(true);
+            if (branch === branchRef.current && turn >= applied.current) setError(true);
         } finally {
             if (branch === branchRef.current) setLoading(false);
         }
@@ -85,25 +97,34 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
             if (document.visibilityState === 'visible') void load();
         };
         document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('online', onVisible);
         return () => {
             clearInterval(timer);
             document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('online', onVisible);
         };
     }, [branchId, load]);
+
+    const lost = useCallback((waits: boolean) => {
+        if (!laptop) return { ok: false as const, message: null };
+        if (waits) { unsureFrom.current = asked.current; setUnsure(true); }
+        return { ok: false as const, message: null, unknown: true };
+    }, [laptop]);
 
     /** One command; the board is reloaded after it whatever the answer. */
     const command = useCallback(async (key: string, url: string, body: object = {}): Promise<ApiAnswer<QueueCommandAnswer>> => {
         setBusy(key);
         try {
             const response = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-            return await readAnswer<QueueCommandAnswer>(response);
+            const answer = await readAnswer<QueueCommandAnswer>(response);
+            return !answer.ok && answer.unknown ? lost(true) : answer;
         } catch {
-            return { ok: false, message: null };
+            return lost(true);
         } finally {
             setBusy(null);
             void load();
         }
-    }, [load, request]);
+    }, [load, lost, request]);
 
     /** `reason`: «Убрать» cancels the client's booking, and the server asks why. */
     const act = useCallback((entryId: string, action: QueueAction, reason?: CancelReason) =>
@@ -122,14 +143,16 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
                 headers: { 'content-type': 'application/json', 'Idempotency-Key': requestId },
                 body: JSON.stringify(api === '/api/reception/queue' ? ticket : { branch_id, ...ticket }),
             });
-            return await readAnswer<{ entry: QueueCommandAnswer['entry']; replayed: boolean }>(response);
+            const answer = await readAnswer<{ entry: QueueCommandAnswer['entry']; replayed: boolean }>(response);
+            return !answer.ok && answer.unknown ? lost(false) : answer;
         } catch {
-            return { ok: false as const, message: null };
+            // The same form keeps its number, so it is safe to send again.
+            return lost(false);
         } finally {
             setBusy(null);
             void load();
         }
-    }, [api, load, request]);
+    }, [api, load, lost, request]);
 
-    return { board, loading, error, updatedAt, busy, reload: load, act, callNext, add, newRequestId };
+    return { board, loading, error, updatedAt, busy, unsure, reload: load, act, callNext, add, newRequestId };
 }

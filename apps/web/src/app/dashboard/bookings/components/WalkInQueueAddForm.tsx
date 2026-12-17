@@ -44,7 +44,7 @@ export function WalkInQueueAddForm({
     staff: QueueStaff[];
     timezone: string;
     busy: boolean;
-    onAdd: (input: QueueAddInput, requestId: string) => Promise<{ ok: true; data: { entry: QueueEntry } } | { ok: false; message: string | null }>;
+    onAdd: (input: QueueAddInput, requestId: string) => Promise<{ ok: true; data: { entry: QueueEntry } } | { ok: false; message: string | null; unknown?: boolean }>;
     onClose: () => void;
     newRequestId: () => string;
     /** «Из базы»: closed to an administrator, who does not see the client list. */
@@ -118,7 +118,7 @@ export function WalkInQueueAddForm({
         requestId.current ??= newRequestId();
         const answer = await onAdd({ branch_id: branchId, staff_id: staffId || null, service_ids: serviceIds, ...client }, requestId.current);
         if (!answer.ok) {
-            setMessage({ variant: 'danger', text: answer.message ?? t('queue.add.failed', 'Не удалось добавить в очередь. Попробуйте ещё раз.') });
+            setMessage({ variant: 'danger', text: answer.unknown ? t('reception.unknown.queueAdd') : answer.message ?? t('queue.add.failed', 'Не удалось добавить в очередь. Попробуйте ещё раз.') });
             return;
         }
         const entry = answer.data.entry;

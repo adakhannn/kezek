@@ -2,33 +2,55 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { deskGet, type DeskAnswer } from './deskApi';
+import { deskGet, oneAtATime, onComeback, READ_LIMIT_MS, type DeskAnswer, type Why } from './deskApi';
 
 export const POLL_MS = 20_000;
-type State<T> = { path: string; data: T | null; at: number | null; failure: Extract<DeskAnswer<T>, { ok: false }> | null };
+/** While the connection is alive nothing on the screen is older than one poll and one answer. Older is said aloud. */
+export const STALE_MS = POLL_MS + READ_LIMIT_MS;
+type Refused = Extract<DeskAnswer<unknown>, { ok: false }>;
+type State<T> = { path: string; data: T | null; at: number | null; failure: Refused | null };
+export type DeskPoll<T> = State<T> & { late: boolean; reload: () => Promise<DeskAnswer<T> | null> };
+
+/** True when what was read at `at` is too old to be shown without a word. By the clock, so it is true right after a sleep. */
+export function useLate(at: number | null): boolean {
+    const [late, setLate] = useState(false);
+    useEffect(() => {
+        const look = () => setLate(at !== null && Date.now() - at > STALE_MS);
+        const first = setTimeout(look, 0);
+        const timer = setInterval(look, 1_000);
+        const forget = onComeback(look);
+        return () => { clearTimeout(first); clearInterval(timer); forget(); };
+    }, [at]);
+    return late;
+}
 
 /**
  * One screen of the desk, read again every 20 seconds while it is visible. What was read last stays when there is no connection, with its time; a read
  * never keeps the screen open on the server.
  */
-export function useDeskPoll<T>(request: typeof fetch, path: string): State<T> & { reload: () => Promise<void> } {
+export function useDeskPoll<T>(request: typeof fetch, path: string): DeskPoll<T> {
     const [state, setState] = useState<State<T>>({ path, data: null, at: null, failure: null });
+    const [reads] = useState(() => oneAtATime());
+    const late = useLate(state.path === path ? state.at : null);
     const current = useRef(path);
     useEffect(() => { current.current = path; }, [path]);
-    const reload = useCallback(async () => {
+    const load = useCallback(async (why: Why) => {
         const asked = path;
-        const answer = await deskGet<T>(request, asked);
-        if (current.current !== asked) return;
-        setState((before) => answer.ok ? { path: asked, data: answer.data, at: Date.now(), failure: null }
+        // As old as the question: what happened while the answer travelled is not in it.
+        const at = Date.now();
+        const answer = await reads.ask((signal) => deskGet<T>(request, asked, signal), why);
+        if (!answer || current.current !== asked) return null;
+        setState((before) => answer.ok ? { path: asked, data: answer.data, at, failure: null }
             : { path: asked, data: before.path === asked ? before.data : null, at: before.path === asked ? before.at : null, failure: answer });
-    }, [path, request]);
+        return answer;
+    }, [path, reads, request]);
     useEffect(() => {
-        const first = setTimeout(() => void reload(), 0);
-        const poll = () => { if (document.visibilityState === 'visible') void reload(); };
-        const timer = setInterval(poll, POLL_MS);
-        document.addEventListener('visibilitychange', poll);
-        window.addEventListener('online', poll);
-        return () => { clearTimeout(first); clearInterval(timer); document.removeEventListener('visibilitychange', poll); window.removeEventListener('online', poll); };
-    }, [reload]);
-    return state.path === path ? { ...state, reload } : { path, data: null, at: null, failure: null, reload };
+        const first = setTimeout(() => void load('now'), 0);
+        const timer = setInterval(() => { if (document.visibilityState === 'visible') void load('tick'); }, POLL_MS);
+        const forget = onComeback(() => void load('wake'));
+        return () => { clearTimeout(first); clearInterval(timer); forget(); };
+    }, [load]);
+    useEffect(() => () => reads.stop(), [reads]);
+    const reload = useCallback(() => load('now'), [load]);
+    return state.path === path ? { ...state, late, reload } : { path, data: null, at: null, failure: null, late: false, reload };
 }

@@ -135,3 +135,16 @@ test('the call rule is the one of the database', () => {
     expect(bookingMoveNeedsCall(soon, soon.start_at, now)).toBe(false);
     expect(bookingMoveNeedsCall({ ...far, client_reachable: false }, null, now)).toBe(true);
 });
+
+test('the laptop of the reception without an answer: the move may have been done, the same press is safe; an account keeps its words', async () => {
+    const api = { base: '/api/reception/bookings', request: jest.fn() as unknown as typeof fetch };
+    jest.mocked(postBookingMove).mockRejectedValue(new DOMException('No answer in time', 'AbortError'));
+    for (const [given, text] of [[api, ru['reception.unknown.move']], [undefined, ru['booking.move.error']]] as const) {
+        const { unmount } = render(<MoveBookingDialog booking={booking} onClose={jest.fn()} onMoved={jest.fn()} api={given} />);
+        fireEvent.click(await screen.findByText('08:00'));
+        fireEvent.click(screen.getByLabelText('Салон не работает в это время'));
+        fireEvent.click(confirm());
+        expect((await screen.findByRole('alert')).textContent).toBe(text);
+        unmount();
+    }
+});

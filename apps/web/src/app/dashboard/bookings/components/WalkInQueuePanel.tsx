@@ -22,6 +22,8 @@ import {
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { usePollNotice } from '@/app/reception/PollNotice';
+import { useLate } from '@/app/reception/useDeskPoll';
 import { CancelReasonDialog } from '@/components/dashboard';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
@@ -72,9 +74,13 @@ export function WalkInQueuePanel({
     const [removing, setRemoving] = useState<QueueEntry | null>(null);
     const now = useNow();
     const board = queue.board;
+    const late = useLate(laptop ? queue.updatedAt : null);
+    const old = usePollNotice({ at: queue.updatedAt, late, failure: queue.error ? { ok: false, status: 0, code: null, message: null, details: null } : null }, timezone);
+    const waits = Boolean(queue.busy) || queue.unsure;
 
-    function explain(answer: { ok: true; data: QueueCommandAnswer } | { ok: false; message: string | null }) {
+    function explain(answer: { ok: true; data: QueueCommandAnswer } | { ok: false; message: string | null; unknown?: boolean }) {
         if (!answer.ok) {
+            if (answer.unknown && laptop) return setNotice({ variant: 'warning', text: t('reception.unknown.queue') });
             setNotice({ variant: 'danger', text: answer.message ?? t('queue.action.failed', 'Не удалось выполнить действие. Попробуйте ещё раз.') });
             return;
         }
@@ -152,7 +158,7 @@ export function WalkInQueuePanel({
                             size="sm"
                             variant={action === 'remove' ? 'ghost' : action === 'skip' && timedOut ? 'danger' : action === 'skip' ? 'outline' : 'secondary'}
                             isLoading={queue.busy === `${entry.id}:${action}`}
-                            disabled={Boolean(queue.busy)}
+                            disabled={waits}
                             onClick={() => void run(entry, action)}
                             aria-label={`${actionLabel(action)}: ${who}`}
                         >
@@ -182,7 +188,7 @@ export function WalkInQueuePanel({
                     <Button
                         type="button"
                         size="sm"
-                        disabled={waiting.length === 0 || Boolean(queue.busy)}
+                        disabled={waiting.length === 0 || waits}
                         isLoading={queue.busy === `${member.staff_id}:next`}
                         onClick={async () => explain(await queue.callNext(member.staff_id))}
                     >
@@ -242,7 +248,7 @@ export function WalkInQueuePanel({
             <div aria-live="polite">
                 {notice ? <AlertBanner variant={notice.variant} message={notice.text} onClose={() => setNotice(null)} /> : null}
             </div>
-            {queue.error ? <AlertBanner variant="danger" message={t('queue.loadError', 'Не удалось загрузить очередь. Проверьте соединение и обновите.')} /> : null}
+            {laptop ? old ? <div role="status" data-testid="reception-connection"><AlertBanner variant="warning" message={old} /></div> : null : queue.error ? <AlertBanner variant="danger" message={t('queue.loadError', 'Не удалось загрузить очередь. Проверьте соединение и обновите.')} /> : null}
 
             {!board && !queue.error ? (
                 <Card padding="lg" aria-busy="true">

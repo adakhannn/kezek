@@ -3,7 +3,7 @@
 import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
 import { useCallback, useMemo, useState } from 'react';
 
-import { deskGet, deskPost, requestIds } from './deskApi';
+import { deskGet, deskPost, isUnknown, requestIds } from './deskApi';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { QuickDeskBookingFields } from '@/app/dashboard/bookings/components/QuickDeskBookingFields';
@@ -50,7 +50,8 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
         const answer = await deskPost<{ booking_id: string }>(request, '/bookings', form, { 'Idempotency-Key': requestId(form) });
         setBusy(false);
         if (answer.ok) return onBooked(answer.data.booking_id);
-        setError(answer.message ?? t('reception.notSent'));
+        // The same form keeps its number, so pressing again finds the booking that was made instead of making a second one.
+        setError(isUnknown(answer) ? t('reception.notSent') : answer.message ?? t('administrator.failed'));
         if (answer.code === 'booking_slot_unavailable') retrySlots();
     }
 

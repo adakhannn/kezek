@@ -6,7 +6,8 @@ import { ConnectScreen } from './ConnectScreen';
 import { LockedScreen } from './LockedScreen';
 import { OpenScreen } from './OpenScreen';
 import type { Opened } from './PinDialog';
-import { deskPost, openDesk, plainFetch } from './deskApi';
+import { COMMAND_LIMIT_MS, deskPost, oneAtATime, onComeback, openDesk, plainFetch, type Why } from './deskApi';
+import { POLL_MS } from './useDeskPoll';
 import { usePersonalAccount } from './usePersonalAccount';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -17,6 +18,8 @@ import type { DeskSession } from '@/lib/reception/screenTypes';
 import { supabase } from '@/lib/supabaseClient';
 
 const SESSION_MS = 5 * 60_000;
+/** Who looks at the laptop again after a minute gets the people and the day as they are now. */
+const COMEBACK_MS = 60_000;
 export type DeskTarget = 'day' | 'new' | 'queue';
 type Open = Opened & { target: DeskTarget };
 
@@ -38,20 +41,29 @@ export function ReceptionClient() {
         setOpen(null);
     }, []));
 
-    const load = useCallback(async () => {
-        const answer = await deskPost<DeskSession>(plainFetch, '/session');
+    const [reads] = useState(() => oneAtATime(COMMAND_LIMIT_MS));
+    const read = useRef({ at: 0, failed: false });
+    const ask = useCallback(async (why: Why) => {
+        const at = Date.now();
+        const answer = await reads.ask((signal) => deskPost<DeskSession>((input, init) => plainFetch(input, { ...init, signal }), '/session'), why);
+        if (!answer) return;
+        read.current = { at: answer.ok ? at : read.current.at, failed: !answer.ok };
         if (answer.ok) {
             setSession(answer.data);
             setFailure(null);
             if (answer.data.status !== 'ready') setOpen(null);
         } else setFailure(answer.message ?? '');
-    }, []);
+    }, [reads]);
+    const load = useCallback(() => ask('now'), [ask]);
     useEffect(() => {
         if (account !== 'none') return undefined;
-        const first = setTimeout(() => void load(), 0);
-        const timer = setInterval(() => void load(), SESSION_MS);
-        return () => { clearTimeout(first); clearInterval(timer); };
-    }, [account, load]);
+        const due = (age: number) => read.current.failed || Date.now() - read.current.at >= age;
+        const first = setTimeout(() => void ask('now'), 0);
+        // A failed one is asked again every 20 seconds, and at once when the computer is back.
+        const timer = setInterval(() => { if (due(SESSION_MS)) void ask('tick'); }, POLL_MS);
+        const forget = onComeback(() => { if (due(COMEBACK_MS)) void ask('wake'); });
+        return () => { clearTimeout(first); clearInterval(timer); forget(); };
+    }, [account, ask]);
 
     const closed = useCallback((code: string | null) => {
         setOpen(null);
@@ -63,7 +75,7 @@ export function ReceptionClient() {
         return <OpenScreen key={open.unlock} unlock={open.unlock} name={open.name} missed={open.missed} target={open.target} desk={session} onClosed={closed} />;
     }
     if (account === 'none' && session?.status === 'ready') {
-        return <LockedScreen desk={session} notice={notice} reload={load} onOpen={(next) => { setNotice(null); setOpen(next); }} />;
+        return <LockedScreen desk={session} failure={failure} notice={notice} reload={load} onOpen={(next) => { setNotice(null); setOpen(next); }} />;
     }
     return (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-6" data-testid="reception">

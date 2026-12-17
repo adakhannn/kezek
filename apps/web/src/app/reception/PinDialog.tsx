@@ -3,7 +3,7 @@
 import { formatVisitTime } from '@shared-client/visitFormat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { deskPost, plainFetch } from './deskApi';
+import { deskPost, isUnknown, plainFetch } from './deskApi';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -34,6 +34,8 @@ export function PinDialog({ people, timeZone, onClose, onOpen }: {
 
     const submit = useCallback(async (userId: string, pin: string) => {
         if (sending.current) return;
+        // Surely not sent, so surely not counted: the browser has no network at all.
+        if (!navigator.onLine) { type(''); return setError(t('reception.pin.offline')); }
         sending.current = true;
         setBusy(true);
         setError(null);
@@ -42,6 +44,8 @@ export function PinDialog({ people, timeZone, onClose, onOpen }: {
         setBusy(false);
         type('');
         if (answer.ok) return onOpen(answer.data);
+        // The attempt is counted before the PIN is compared, so a lost answer may have cost one. A screen it opened closes by itself in 3 minutes.
+        if (isUnknown(answer)) return setError(t('reception.pin.unknown'));
         const until = answer.details?.until;
         setError(until ? t('reception.pin.until').replace('{time}', formatVisitTime(until, timeZone)) : answer.message ?? t('reception.noConnection'));
     }, [onOpen, t, timeZone, type]);
@@ -83,7 +87,7 @@ export function PinDialog({ people, timeZone, onClose, onOpen }: {
                             <span key={index} aria-hidden className={`h-4 w-4 rounded-full border border-[var(--text-primary)] ${index < digits.length ? 'bg-[var(--text-primary)]' : ''}`} />
                         ))}
                     </p>
-                    {error ? <AlertBanner variant="danger" message={error} /> : null}
+                    {error ? <AlertBanner variant="danger" message={error} /> : busy ? <p className="text-center text-sm text-[var(--text-secondary)]">{t('reception.pin.checking')}</p> : null}
                     <div className="grid grid-cols-3 gap-2">
                         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => <button key={digit} type="button" className={pad} disabled={busy} onClick={() => press(digit)}>{digit}</button>)}
                         <button type="button" className={`${pad} text-sm!`} disabled={busy} onClick={() => { setPerson(null); type(''); setError(null); }}>{t('reception.pin.other')}</button>

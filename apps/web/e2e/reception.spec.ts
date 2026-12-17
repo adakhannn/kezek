@@ -4,7 +4,9 @@
  * - владелец подключает ноутбук по коду и отмечает мастера, мастер ставит свой PIN в профиле;
  * - закрытый экран не называет клиентов, услуги и номера; после PIN человек отмечает приход, записывает и отменяет, история пишет «у стойки»;
  * - ключ ноутбука не открывает ничего, кроме /api/reception, чужой Origin получает отказ;
- * - снятие человека и отключение ноутбука останавливают следующую же команду.
+ * - снятие человека и отключение ноутбука останавливают следующую же команду;
+ * - без связи (запросы висят) экран сам говорит «Нет связи», PIN-окно — что PIN мог не дойти; ответ на запись потерян — повторное «Записать»
+ *   не делает второй записи; связь вернулась — предупреждение уходит само; через 3 минуты без действий экран закрывается сам.
  *
  * Нужны локальный стек и DESK_PIN_SECRET (одноразовое значение) у сервера и у запуска; без него раздела нет, и спека пропускается.
  * E2E_SHOTS_DIR=<dir>: экраны ноутбука, планшета и 375 px.
@@ -26,7 +28,8 @@ async function confirmMove(page: Page) {
 
 test.skip(!process.env.DESK_PIN_SECRET, 'reception.spec.ts needs DESK_PIN_SECRET (a throwaway value, local stack only)');
 
-test.describe.configure({ mode: 'serial', timeout: 420_000 });
+// Over 3 minutes of it are the auto-lock waiting for real, and about one more the connection that hangs.
+test.describe.configure({ mode: 'serial', timeout: 900_000 });
 
 const PHONE = '+996700000512';
 const PIN = '7294';
@@ -73,13 +76,15 @@ async function createSalon() {
     const staff = await masterOf(master.name, master.id);
     const other = await masterOf('E2E Нурлан', null);
     const start = Math.floor(Date.now() / 3_600_000 - 25) * 3_600_000;
-    const visit = (staffId: string, client: string) => insert('bookings', {
+    const visit = (staffId: string, client: string, later = 0) => insert('bookings', {
         biz_id: biz, branch_id: branch, service_id: service, staff_id: staffId, client_name: client, client_phone: PHONE, status: 'confirmed', source: 'dashboard',
-        start_at: new Date(start).toISOString(), end_at: new Date(start + 30 * 60_000).toISOString(),
+        start_at: new Date(start + later).toISOString(), end_at: new Date(start + later + 30 * 60_000).toISOString(),
     });
     const past = await visit(other, 'E2E Тайный Гость');
+    // Within the same hour, so on the same day.
+    const absent = await visit(other, 'E2E Пропавший Гость', 30 * 60_000);
     await visit(staff, 'E2E Своя Гостья');
-    return { admin, biz, branch, owner, master, past, pastDay: new Date(start).toLocaleDateString('en-CA', { timeZone: 'Asia/Bishkek' }) };
+    return { admin, biz, branch, owner, master, past, absent, pastDay: new Date(start).toLocaleDateString('en-CA', { timeZone: 'Asia/Bishkek' }) };
 }
 
 async function signedIn(browser: Browser, email: string) {
@@ -225,6 +230,14 @@ test('ресепшен: подключение, PIN, работа у стойк�
         await shots(laptop, 'booking');
         const { data } = await salon.admin.from('bookings').select('status').eq('id', salon.past).single();
         expect(data?.status).toBe('paid');
+        // The history of the booking says where and who.
+        const events = await salon.admin.from('booking_events').select('via, actor_id').eq('booking_id', salon.past).eq('via', 'desk');
+        expect(events.data, JSON.stringify(events.error)).toContainEqual({ via: 'desk', actor_id: salon.master.id });
+        await card.getByRole('button', { name: 'К записям дня' }).click();
+        await laptop.getByTestId('reception-booking').filter({ hasText: 'E2E Пропавший Гость' }).click({ timeout: 30_000 });
+        await card.getByRole('button', { name: 'Не пришёл', exact: true }).click({ timeout: 30_000 });
+        await expect(card).toContainText('у стойки', { timeout: 30_000 });
+        await expect.poll(async () => (await salon.admin.from('bookings').select('status').eq('id', salon.absent).single()).data?.status, { timeout: 30_000 }).toBe('no_show');
         // The sum of their own visit is written in the shift.
         await card.getByRole('button', { name: 'К записям дня' }).click();
         await laptop.getByTestId('reception-booking').filter({ hasText: 'E2E Своя Гостья' }).click({ timeout: 30_000 });
@@ -242,11 +255,25 @@ test('ресепшен: подключение, PIN, работа у стойк�
         await form.getByLabel('Время', { exact: true }).selectOption({ label: '10:00–10:30' }, { timeout: 30_000 });
         await form.getByLabel('Имя клиента').fill('E2E Новая Гостья');
         await shots(laptop, 'new');
+        // The server books, its answer is lost on the way: the page may not call it failed, and the same press must not book twice.
+        const bookings = '**/api/reception/bookings';
+        let reached = 0;
+        await laptop.route(bookings, async (route) => {
+            if (route.request().method() !== 'POST') return route.fallback();
+            reached += 1;
+            await route.fetch();
+        });
+        await form.getByRole('button', { name: 'Записать' }).last().click();
+        await expect(form.getByText(/Ответ не пришёл. Ничего не меняйте и нажмите «Записать» ещё раз/)).toBeVisible({ timeout: 30_000 });
+        expect(reached).toBe(1);
+        await laptop.unroute(bookings);
         const answer = laptop.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/api/reception/bookings'));
         await form.getByRole('button', { name: 'Записать' }).last().click();
         const body = await (await answer).json() as { ok: boolean; data: { booking_id: string } };
         expect(body, JSON.stringify(body)).toMatchObject({ ok: true });
         created = body.data.booking_id;
+        const same = await salon.admin.from('bookings').select('id').eq('biz_id', salon.biz).eq('client_name', 'E2E Новая Гостья');
+        expect(same.data).toEqual([{ id: created }]);
         const card = laptop.getByTestId('reception-booking-card');
         await expect(card).toContainText('E2E Новая Гостья', { timeout: 30_000 });
         await card.getByRole('button', { name: 'Перенести или сменить мастера' }).click();
@@ -290,6 +317,26 @@ test('ресепшен: подключение, PIN, работа у стойк�
         await expect(laptop.getByTestId('reception-locked')).toBeVisible();
         await expect(laptop.locator('body')).not.toContainText('E2E Новая Гостья');
         await expect.poll(async () => (await laptop.request.get(`/api/reception/bookings?day=${salon.pastDay}`, { headers: headers() })).status()).toBe(423);
+    });
+
+    await test.step('нет связи: экран говорит сам, PIN-окно — что PIN мог не дойти; связь вернулась — всё само', async () => {
+        const all = '**/api/reception/**';
+        // Asked and never answered, like the laptop that fell asleep or a network that hangs.
+        await laptop.route(all, () => undefined);
+        const locked = laptop.getByTestId('reception-locked');
+        await expect(locked.getByTestId('reception-connection')).toContainText(/Нет связи, данные на \d\d:\d\d|Связи пока нет, данные на \d\d:\d\d/, { timeout: 60_000 });
+        await shots(laptop, 'no-connection');
+        await laptop.getByRole('button', { name: 'Открыть записи' }).click();
+        await laptop.getByTestId('reception-people').getByRole('button', { name: /E2E Айгуль/ }).click();
+        await laptop.keyboard.type(PIN);
+        await expect(laptop.getByText('Проверяем PIN…')).toBeVisible();
+        await expect(laptop.getByText(/Ответ не пришёл: PIN мог не дойти до сервера/)).toBeVisible({ timeout: 30_000 });
+        await shots(laptop, 'pin-unknown');
+        await laptop.keyboard.press('Escape');
+        await laptop.unroute(all);
+        await laptop.evaluate(() => window.dispatchEvent(new Event('online')));
+        await expect(locked.getByTestId('reception-connection')).toHaveCount(0, { timeout: 30_000 });
+        await expect(locked.getByTestId('reception-session-failed')).toHaveCount(0);
     });
 
     await test.step('по-киргизски и по-английски', async () => {
@@ -345,6 +392,15 @@ test('ресепшен: подключение, PIN, работа у стойк�
                 expect((await laptop.request.post(`/api/reception/${path}`, { headers: { origin: foreign }, data: {} })).status(), `${path} ${foreign}`).toBe(403);
             }
         }
+    });
+
+    await test.step('через 3 минуты без действий экран закрывается сам', async () => {
+        const opening = Date.now();
+        opened = await unlock(laptop, 'Открыть записи');
+        await expect(laptop.getByTestId('reception-locked')).toBeVisible({ timeout: 240_000 });
+        const after = Date.now() - opening;
+        expect(after, `closed after ${after} ms`).toBeGreaterThanOrEqual(170_000);
+        await expect.poll(async () => (await laptop.request.get(`/api/reception/bookings?day=${salon.pastDay}`, { headers: headers() })).status()).toBe(423);
     });
 
     await test.step('снятие человека закрывает его открытый экран', async () => {

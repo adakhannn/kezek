@@ -7,8 +7,9 @@ import { DayPicker } from './DayPicker';
 import { DeskBar } from './DeskBar';
 import { OpenBooking } from './OpenBooking';
 import { OpenNewBooking } from './OpenNewBooking';
+import { PollNotice } from './PollNotice';
 import type { DeskTarget } from './ReceptionClient';
-import { deskGet, openDesk } from './deskApi';
+import { openDesk } from './deskApi';
 import { useAutoLock } from './useAutoLock';
 import { useDeskPoll } from './useDeskPoll';
 import { useNewBookingSound } from './useNewBookingSound';
@@ -51,7 +52,8 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
         return () => { window.removeEventListener('keydown', key); window.removeEventListener('pagehide', leave); };
     }, [close]);
 
-    const options = useOptions(request);
+    const options = useDeskPoll<DeskOptions>(request, '/options');
+    const optionsNotice = <PollNotice poll={options} timeZone={desk.time_zone} retry={() => void options.reload()} />;
     const show = (next: DeskTarget) => { setBooking(null); setTab(next); };
     const tabs: DeskTarget[] = desk.queue ? ['day', 'new', 'queue'] : ['day', 'new'];
     return (
@@ -69,11 +71,10 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
                         </Button>
                     ))}
                 </nav>
-                {booking ? <OpenBooking key={booking} id={booking} request={request} onBack={() => { setBooking(null); setTab('day'); }} />
+                {!booking && tab === 'new' ? optionsNotice : null}
+                {booking ? <OpenBooking key={booking} id={booking} request={request} timeZone={desk.time_zone} onBack={() => { setBooking(null); setTab('day'); }} />
                     : tab === 'day' ? <OpenDay request={request} desk={desk} day={day} onDay={setDay} onBooking={setBooking} />
-                        : options.error ? (
-                            <div className="space-y-3"><AlertBanner variant="danger" message={options.error} /><Button type="button" onClick={options.retry}>{t('reception.retry')}</Button></div>
-                        ) : !options.data ? <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>
+                        : !options.data && options.failure ? (tab === 'queue' ? optionsNotice : null) : !options.data ? <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>
                             : tab === 'new' ? <OpenNewBooking request={request} desk={desk} options={options.data} day={day < desk.today ? desk.today : day} onBooked={setBooking} />
                                 : (
                                     <WalkInQueuePanel
@@ -89,34 +90,15 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
     );
 }
 
-function useOptions(request: typeof fetch) {
-    const { t } = useLanguage();
-    const [state, setState] = useState<{ data: DeskOptions | null; error: string | null }>({ data: null, error: null });
-    const load = useCallback(async () => {
-        setState({ data: null, error: null });
-        const answer = await deskGet<DeskOptions>(request, '/options');
-        setState(answer.ok ? { data: answer.data, error: null } : { data: null, error: answer.message ?? t('reception.noConnection') });
-    }, [request, t]);
-    useEffect(() => {
-        const first = setTimeout(() => void load(), 0);
-        return () => clearTimeout(first);
-    }, [load]);
-    return { ...state, retry: () => void load() };
-}
-
 function OpenDay({ request, desk, day, onDay, onBooking }: { request: typeof fetch; desk: DeskReady; day: string; onDay: (day: string) => void; onBooking: (id: string) => void }) {
     const { t, locale } = useLanguage();
-    const { data, at, failure, reload } = useDeskPoll<{ bookings: DeskBooking[] }>(request, `/bookings?day=${day}`);
+    const poll = useDeskPoll<{ bookings: DeskBooking[] }>(request, `/bookings?day=${day}`);
+    const { data, failure, reload } = poll;
     useNewBookingSound(day, useMemo(() => data?.bookings.map(({ id }) => id) ?? null, [data]));
     return (
         <>
             <DayPicker day={day} today={desk.today} onDay={onDay} />
-            {failure ? (
-                <div className="space-y-2">
-                    <AlertBanner variant="warning" message={failure.message ?? (at ? t('reception.offlineAt').replace('{time}', formatVisitTime(new Date(at), desk.time_zone)) : t('reception.noConnection'))} />
-                    {data ? null : <Button type="button" onClick={() => void reload()}>{t('reception.retry')}</Button>}
-                </div>
-            ) : null}
+            <PollNotice poll={poll} timeZone={desk.time_zone} retry={() => void reload()} />
             {!data ? (failure ? null : <p role="status" className="text-[15px] text-[var(--text-secondary)]">{t('reception.loading')}</p>)
                 : data.bookings.length === 0 ? <EmptyState compact title={t('administrator.empty')} /> : (
                     <ul aria-label={t('administrator.tab.day')} className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)]">

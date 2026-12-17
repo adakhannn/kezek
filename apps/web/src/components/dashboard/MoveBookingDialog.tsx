@@ -105,12 +105,13 @@ export function MoveBookingDialog({ booking, request = null, onClose, onMoved, a
                 ...(request ? { cancel_request_id: request.id } : {}), ...(askTold ? { client_told: true } : {}),
             }, api);
             if (outcome.ok) return onMoved();
-            setError(outcome.message ?? failed);
+            setError(outcome.message ?? (api && outcome.error === 'unknown' ? t('reception.unknown.move') : failed));
             if (outcome.error === 'move_client_unreachable' || outcome.error === 'move_client_soon') setMustTell(true);
             if (outcome.error === 'booking_slot_unavailable') { setStart(null); setReloadKey((key) => key + 1); }
         } catch (cause) {
             logWarn('MoveBookingDialog', 'Move request failed', cause);
-            setError(failed);
+            // The key of this move is kept, so the same move sent again is not a second one.
+            setError(api ? t('reception.unknown.move') : failed);
         } finally {
             setBusy(false);
         }
