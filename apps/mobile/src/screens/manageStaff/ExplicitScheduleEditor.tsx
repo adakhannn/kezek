@@ -597,7 +597,7 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                 ) : null}
                 <FormField label={t('manageStaff.scheduleForm.absenceReason')} value={reason} maxLength={240} editable={!busy}
                     onChangeText={(value) => { setReason(value); setReview(false); }} containerStyle={styles.reason} />
-                {review ? <FeedbackBanner variant="info" message={`${t('manageStaff.scheduleForm.absenceReview')} ${dmy(from)} — ${dmy(to)}. ${t('manageStaff.scheduleForm.conflictHint')}`} compact /> : null}
+                {review ? <FeedbackBanner variant="info" message={`${t('manageStaff.scheduleForm.absenceReview')} ${dmy(from)} — ${dmy(to)}. ${t('manageStaff.scheduleForm.conflictHint')}${to > from ? ` ${t('manageStaff.scheduleForm.absenceStartedHint')}` : ''}`} compact /> : null}
                 <View style={styles.formActions}>
                     {review ? <Button title={t('manageStaff.scheduleForm.absenceBack')} onPress={() => setReview(false)} disabled={busy} variant="ghost" style={styles.secondary} /> : null}
                     <Button

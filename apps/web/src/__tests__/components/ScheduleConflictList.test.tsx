@@ -82,8 +82,11 @@ describe('every refused change shows the list', () => {
         fireEvent.change(to, { target: { value: '2026-12-22' } });
         fireEvent.click(await screen.findByRole('button', { name: scheduleFormRu['scheduleForm.absenceReviewButton'] }));
         expect(screen.queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
+        // Said before the confirmation: later the rest of the days cannot be opened.
+        expect(screen.getByRole('status').textContent).toContain(scheduleFormRu['scheduleForm.absenceStartedHint']);
         fireEvent.click(screen.getByRole('button', { name: scheduleFormRu['scheduleForm.absenceConfirm'] }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Закрыть и решить позже' }));
+        expect(await screen.findByText(/клиенты сами ничего не узнают/)).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Закрыть и решить позже' }));
         expect(await screen.findByText(/Осталось решить по записям: 3\./)).toBeTruthy();
         expect(bodies).toEqual([{ from: '2026-12-21', to: '2026-12-22', reason: '' }, { from: '2026-12-21', to: '2026-12-22', reason: '', closeWithBookings: true }]);
         expect(changed).toHaveBeenCalledTimes(1);

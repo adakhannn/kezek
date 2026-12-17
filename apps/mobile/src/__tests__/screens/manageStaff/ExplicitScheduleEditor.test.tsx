@@ -251,6 +251,17 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
     const refuse = (details: object) => () => { throw Object.assign(new Error('m'), { status: 409, details: { ok: false, message: 'm', ...details } }); };
     const booked = { error: 'conflict', total: 1, details: [{ id: 'b-2', start_at: '2026-12-16T05:00:00Z', timezone: 'Asia/Bishkek', client_name: 'Айгуль', services: [] }] };
 
+    test('several days: the screen says before the confirmation that a started absence cannot be opened', async () => {
+        renderEditor();
+        await openWeek();
+        fireEvent.press(screen.getByText('Проверить отсутствие'));
+        expect(await screen.findByText(/мы сначала покажем их/)).toBeTruthy();
+        expect(screen.queryByText(/не позже его первого дня/)).toBeNull();
+        fireEvent.press(screen.getAllByLabelText('Вперёд').at(-1)!);
+        fireEvent.press(await screen.findByText('Проверить отсутствие'));
+        expect(await screen.findByText(/не позже его первого дня/)).toBeTruthy();
+    });
+
     test('days with bookings can be closed at once and decided later', async () => {
         const bodies = answerAbsences(refuse(booked), () => ({ ok: true, data: { openBookings: 3 } }));
         renderEditor();

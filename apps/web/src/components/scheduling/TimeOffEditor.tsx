@@ -101,7 +101,7 @@ export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffI
             <label className="flex flex-col gap-1">{t('scheduleForm.absenceTo')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={from || today} value={to} disabled={busy} onChange={e => { setTo(e.target.value); setReview(false); setOccupied(null); setConflicts(NO_SCHEDULE_CONFLICTS); setError(''); }} /></label>
         </div>
         <label className="flex flex-col gap-1">{t('scheduleForm.absenceReason')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" maxLength={240} value={reason} disabled={busy} onChange={e => { setReason(e.target.value); setReview(false); setOccupied(null); }} /></label>
-        {review && <div className="rounded-xl bg-indigo-500/10 p-3" role="status">{t('scheduleForm.absenceReview')} {day(from)} — {day(to)}. {t('scheduleForm.conflictHint')}</div>}
+        {review && <div className="rounded-xl bg-indigo-500/10 p-3" role="status">{t('scheduleForm.absenceReview')} {day(from)} — {day(to)}. {t('scheduleForm.conflictHint')}{to > from ? ` ${t('scheduleForm.absenceStartedHint')}` : ''}</div>}
         {occupied && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3" role="alert" data-testid="absence-over-rule">
             <p className="font-semibold">{t('scheduleForm.overRuleTitle')}</p>
             <p className="text-sm">{t('scheduleForm.overRuleBody')}</p>
