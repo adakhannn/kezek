@@ -1,7 +1,9 @@
 import { runDashboardStaffShiftOpen } from '@/lib/dashboardStaffShiftOpenService';
 import { readFinanceCalendar } from '@/lib/finance/calendar';
 jest.mock('@/lib/finance/calendar', () => ({ isFinanceDate: jest.requireActual('@/lib/finance/calendar').isFinanceDate, readFinanceCalendar: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => false }));
+const mockDay = jest.fn();
+jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => mockDay.getMockImplementation() !== undefined }));
+jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: () => mockDay() }));
 const calendar = { date: '2026-11-09', todayDate: '2026-11-09', timezone: 'America/New_York' };
 function setup(existing: unknown = null) {
     const admin: any = { from: jest.fn(() => admin), select: jest.fn(() => admin), eq: jest.fn(() => admin), maybeSingle: jest.fn().mockResolvedValue({ data: existing, error: null }), update: jest.fn(), insert: jest.fn() };
@@ -9,7 +11,13 @@ function setup(existing: unknown = null) {
     const run = (branch: string | null = 'branch') => runDashboardStaffShiftOpen({ req: new Request('http://localhost/api/dashboard/staff/id/shift/open?date=2026-11-09'), supabase, admin, bizId: 'biz', staffId: 'staff', staff: { branch_id: branch } });
     return { run, admin, supabase };
 }
-beforeEach(() => { jest.clearAllMocks(); jest.mocked(readFinanceCalendar).mockResolvedValue(calendar as any); });
+beforeEach(() => { jest.clearAllMocks(); mockDay.mockReset(); jest.mocked(readFinanceCalendar).mockResolvedValue(calendar as any); });
+test.each([[true, 'Филиал сегодня закрыт'], [undefined, 'не назначены рабочие часы']])('no shift on a day without hours; a closed branch is named as the reason (%s)', async (branch_closed, message) => {
+    mockDay.mockImplementation(async () => ({ expectedStart: null, day: { intervals: [], branch_id: 'branch', branch_closed } }));
+    const { run, supabase } = setup();
+    expect(await run()).toMatchObject({ ok: false, statusCode: 400, message: expect.stringContaining(message) });
+    expect(supabase.rpc).not.toHaveBeenCalled();
+});
 test('new shift still requires a branch', async () => { const { run } = setup(); expect(await run(null)).toMatchObject({ ok: false, statusCode: 400, message: expect.stringContaining('филиал') }); });
 test('historical date without an existing attendance record is explicit409, never invented now', async () => {
     jest.mocked(readFinanceCalendar).mockResolvedValue({ ...calendar, todayDate: '2026-11-10' } as any);

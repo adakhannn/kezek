@@ -1,6 +1,8 @@
 import type { BusinessAudience } from '@shared-client/audience';
+import { readBranchClosures, type BranchClosures } from '@shared-client/branchClosures';
 
 import { apiRequest } from '../../../lib/api';
+import { getApiErrorStatus } from '../../../lib/errors';
 import type { PlanLimits } from '../billing/billingData';
 import { bizHeaders } from '../assistant/assistantApi';
 import { ensureCurrentBusiness, refreshCurrentBusiness } from '../currentBusiness';
@@ -151,6 +153,9 @@ export type WalkInQueuePatch = {
     requiresShift?: boolean;
 };
 
+/** `note` is shown to clients. */
+export type ClosePayload = { branchIds: string[] | 'all'; from: string; to: string; note: string | null; closeWithBookings?: boolean };
+
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
 
 async function call<T>(bizId: string, endpoint: string, init?: RequestInit): Promise<Envelope<T>> {
@@ -197,6 +202,21 @@ export const catalogApi = {
     deleteBranch: (bizId: string, branchId: string) => call(bizId, `/branches/${id(branchId)}/delete`, { method: 'POST' }),
     saveSchedule: (bizId: string, branchId: string, schedule: BranchScheduleRow[]) =>
         call(bizId, `/branches/${id(branchId)}/schedule`, post({ schedule })),
+
+    /** Closed dates of the branches; null on a server that cannot close them (503, or a database before the feature). */
+    closures: async (bizId: string): Promise<BranchClosures | null> => {
+        try {
+            const data = await read<{ available?: boolean }>(bizId, '/branches/closures');
+            return data.available === false ? null : readBranchClosures(data);
+        } catch (error) {
+            if ([404, 405, 503].includes(getApiErrorStatus(error) ?? 0)) return null;
+            throw error;
+        }
+    },
+    /** Returns how many bookings were left to decide. */
+    closeBranches: async (bizId: string, payload: ClosePayload) =>
+        Number((await command<{ openBookings?: number }>(bizId, '/branches/closures', post(payload))).data?.openBookings) || 0,
+    openBranches: (bizId: string, ids: string[]) => command(bizId, '/branches/closures', post({ ids }, 'PATCH')),
 
     promotions: async (bizId: string, branchId: string) =>
         (await read<{ promotions?: Promotion[] }>(bizId, `/dashboard/branches/${id(branchId)}/promotions`)).promotions ?? [],
@@ -252,6 +272,7 @@ export const catalogKeys = {
     serviceMasters: (bizId: string, serviceId: string) => ['manage', bizId, 'serviceMasters', serviceId] as const,
     branches: (bizId: string) => ['manage', bizId, 'branches'] as const,
     branch: (bizId: string, branchId: string) => ['manage', bizId, 'branch', branchId] as const,
+    closures: (bizId: string) => ['manage', bizId, 'closures'] as const,
     promotions: (bizId: string, branchId: string) => ['manage', bizId, 'promotions', branchId] as const,
     settings: (bizId: string) => ['manage', bizId, 'settings'] as const,
 };

@@ -19,6 +19,10 @@ export type EffectiveDay = ScheduleDay & {
      * A separate field because installed apps know the five sources only.
      */
     time_off_kind?: 'absence' | 'day_off';
+    /** The branch is closed for this day (20261231310000): no hours, whatever the schedule under it says. `source` stays as it was. */
+    branch_closed?: boolean;
+    branch_closed_until?: string;
+    branch_closed_note?: string | null;
 };
 /** A regular week saved for a later date; it replaces the current one from `from` on. */
 export type PlannedWeek = { from: string; branchId: string; days: WeekPlan };

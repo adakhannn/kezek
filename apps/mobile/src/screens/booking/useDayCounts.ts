@@ -7,6 +7,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { readClosedDay } from '@shared-client/branchClosures';
 
 import { apiRequest } from '../../lib/api';
 import type { DayCount, DayCounts } from './timeStepModel';
@@ -17,7 +18,7 @@ export const DAY_COUNTS_STALE_MS = 30_000;
 type DaysAnswer = {
     branchId?: string;
     tz?: string;
-    days?: { day?: unknown; state?: unknown; count?: unknown; window?: unknown }[];
+    days?: { day?: unknown; state?: unknown; count?: unknown; window?: unknown; closure?: unknown }[];
 };
 
 export type DayCountsInput = {
@@ -52,12 +53,14 @@ export function parseDayCounts(payload: unknown): Map<string, DayCount> {
     for (const item of answer.days) {
         if (typeof item?.day !== 'string' || typeof item.state !== 'string' || !STATES.has(item.state)) continue;
         const window = item.window as { start?: unknown; end?: unknown } | null | undefined;
+        const closure = item.state === 'off' ? readClosedDay(item.closure) : null;
         result.set(item.day, {
             state: item.state as DayCount['state'],
             count: typeof item.count === 'number' && item.count > 0 ? item.count : 0,
             window: window && typeof window.start === 'string' && typeof window.end === 'string'
                 ? { start: window.start, end: window.end }
                 : null,
+            ...(closure ? { closure } : {}),
         });
     }
     return result;

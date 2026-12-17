@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
+import { closedDayText } from '@shared-client/branchClosures';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Badge, { StatusPill } from '../components/ui/Badge';
@@ -29,7 +30,7 @@ const rangeText = (items: TimeRange[]) => items.map((item) => `${item.start}–$
 /** The master's own working hours this week and next, read-only, like the website's /staff/schedule (S3). */
 export default function StaffScheduleScreen() {
     const navigation = useNavigation<Navigation>();
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const data = useStaffScheduleData();
     // «Выбрать выходной» only where the feature answers: a 503 (not deployed) or 403 (off in the business)
     // hides the entry instead of showing an error (day-off CONTRACT §4).
@@ -109,6 +110,12 @@ export default function StaffScheduleScreen() {
                                     {t(temporary ? 'staff.schedule.temporaryBranch' : 'staff.schedule.mainBranch', { name: branch })}
                                 </Text>
                             ) : null}
+                        </>
+                    ) : day.closed ? (
+                        <>
+                            <StatusPill label={t('branchClosed.short')} tone="warning" />
+                            {day.closed.until > ymd ? <Text style={styles.meta}>{closedDayText(day.closed, ymd, data.today, locale, t)}</Text> : null}
+                            {day.closed.note ? <Text style={styles.meta}>{day.closed.note}</Text> : null}
                         </>
                     ) : day.kind === 'unconfigured' ? (
                         <Text style={styles.muted}>{t('staff.schedule.notConfigured')}</Text>

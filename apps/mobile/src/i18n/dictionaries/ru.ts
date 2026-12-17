@@ -36,6 +36,7 @@ import { clientAssistantRu } from './clientAssistant.ru';
 import { supportRu } from './support.ru';
 import { sectionsRu } from './sections.ru';
 import { bookingHistoryRu } from './bookingHistory.ru';
+import { branchClosuresRu } from './branchClosures.ru';
 
 export const ru = {
     ...authRu,
@@ -71,6 +72,7 @@ export const ru = {
     ...clientAssistantRu,
     ...supportRu,
     ...bookingHistoryRu,
+    ...branchClosuresRu,
     ...sectionsRu,
 } as const;
 

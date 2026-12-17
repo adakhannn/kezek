@@ -41,6 +41,7 @@ export interface FinanceData {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    branchClosed?: boolean;
     stats?: Stats;
 }
 
@@ -73,6 +74,7 @@ export interface FinanceDataResponse {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    branchClosed?: boolean;
     stats?: Stats;
 }
 
@@ -265,6 +267,7 @@ export function useFinanceData({
             currentHoursWorked: response.currentHoursWorked ?? null,
             currentGuaranteedAmount: response.currentGuaranteedAmount ?? null,
             isDayOff: response.isDayOff ?? false,
+            branchClosed: response.branchClosed ?? false,
             stats: response.stats,
         };
     }, [query.data]);

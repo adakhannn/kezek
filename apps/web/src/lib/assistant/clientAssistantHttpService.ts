@@ -31,6 +31,7 @@ import { checkVerifiedUserRateLimits } from '@/lib/rateLimit';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { resolveOptionalRequestUser, resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParam } from '@/lib/routeParams';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { requestLocale } from '@/lib/serverMessages';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
@@ -287,9 +288,10 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
         locale = parsed.data.locale ?? await requestLocale();
         tz = salon.biz.tz || 'Asia/Bishkek';
         today = salonToday(tz);
-        const branchHours = await readBranchWeekHours(bizId, salon.branches.map((branch) => branch.id), admin);
+        const branchIds = salon.branches.map((branch) => branch.id);
+        const [branchHours, closures] = await Promise.all([readBranchWeekHours(bizId, branchIds, admin), readClosuresAhead(admin, branchIds, today)]);
         toolContext = {
-            salon, branchHours,
+            salon, branchHours, closures,
             anon: createSupabaseAnonClient() as unknown as ClientToolContext['anon'],
             db: ctx.auth.db,
             admin: admin as unknown as ClientToolContext['admin'],

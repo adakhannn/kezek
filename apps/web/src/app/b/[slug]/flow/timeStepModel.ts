@@ -15,6 +15,7 @@ import {
     parseClockMinutes,
     type AvailabilityWindow,
 } from '@shared-client/availability';
+import { readClosedDay, type ClosedDay } from '@shared-client/branchClosures';
 import { enGB, ru } from 'date-fns/locale';
 import { formatInTimeZone } from 'date-fns-tz';
 
@@ -34,6 +35,8 @@ export type DayCount = {
     state: 'open' | 'full' | 'off';
     count: number;
     window: AvailabilityWindow | null;
+    /** The branch is closed for this day (state 'off'): until when and the salon's words. */
+    closure?: ClosedDay;
 };
 
 export type DayCounts = ReadonlyMap<string, DayCount>;
@@ -69,15 +72,17 @@ export function parseDayCounts(payload: unknown): Map<string, DayCount> {
         : undefined;
     if (!Array.isArray(days)) throw new Error('Day counts unavailable');
     const result = new Map<string, DayCount>();
-    for (const item of days as Array<{ day?: unknown; state?: unknown; count?: unknown; window?: unknown }>) {
+    for (const item of days as Array<{ day?: unknown; state?: unknown; count?: unknown; window?: unknown; closure?: unknown }>) {
         if (typeof item?.day !== 'string' || typeof item.state !== 'string' || !STATES.has(item.state)) continue;
         const window = item.window as { start?: unknown; end?: unknown } | null | undefined;
+        const closure = item.state === 'off' ? readClosedDay(item.closure) : null;
         result.set(item.day, {
             state: item.state as DayCount['state'],
             count: typeof item.count === 'number' && item.count > 0 ? item.count : 0,
             window: window && typeof window.start === 'string' && typeof window.end === 'string'
                 ? { start: window.start, end: window.end }
                 : null,
+            ...(closure ? { closure } : {}),
         });
     }
     return result;
@@ -220,7 +225,9 @@ export function dayStripItems({ dates, today, locale, t, counts, isDayOff, live 
                 count: available ? count : undefined,
                 ariaLabel: available
                     ? freeLabel(count)
-                    : entry.state === 'off'
+                    : entry.closure
+                        ? t('branchClosed.day').replace('{day}', name)
+                        : entry.state === 'off'
                         ? t('booking.time.dayOff', '{day}, выходной').replace('{day}', name)
                         : t('booking.time.dayUnavailable', '{day}, нет свободного времени').replace('{day}', name),
             };

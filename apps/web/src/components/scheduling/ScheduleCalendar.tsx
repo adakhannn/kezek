@@ -1,5 +1,6 @@
 'use client';
 
+import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -93,7 +94,9 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAc
             : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График не задан")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
         <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
             {snapshot.days.map(day => {
-                const editable = Boolean(onEdit) && day.date >= snapshot.today;
+                // The day under a closure keeps its plan: changing it from the empty hours would lose it.
+                const closed = day.branch_closed ? readClosedDay({ until: day.branch_closed_until ?? day.date, note: day.branch_closed_note }) : null;
+                const editable = Boolean(onEdit) && day.date >= snapshot.today && !closed;
                 const label = formatScheduleDay(day.date, locale);
                 const relative = day.date === snapshot.today ? t('scheduling.today') : day.date === tomorrow ? t('scheduleForm.tomorrow') : '';
                 const showBranch = day.intervals.length > 0 && (homeBranchId ? day.branch_id !== homeBranchId : branches.length > 1);
@@ -107,6 +110,11 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAc
                             ? day.time_off_kind === 'day_off'
                                 ? <p className="text-[var(--text-secondary)]">{t('scheduling.off', 'Выходной')}</p>
                                 : <Badge variant="warning">{t('scheduleForm.statusAbsence')}</Badge>
+                            : closed ? <>
+                                <Badge variant="warning">{t('branchClosed.short')}</Badge>
+                                {closed.until > day.date && <p className="mt-1 text-sm text-[var(--text-secondary)]">{closedDayText(closed, day.date, snapshot.today, locale, t)}</p>}
+                                {closed.note && <p className="mt-1 break-words text-sm text-[var(--text-secondary)]">{closed.note}</p>}
+                            </>
                             : day.intervals.length
                                 ? <>
                                     <p className="font-semibold text-[var(--text-primary)]">{day.intervals.map((r, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{r.start}–{r.end}</span>)}</p>
@@ -115,7 +123,7 @@ export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAc
                                 : day.source === 'unconfigured'
                                     ? <p className="text-[var(--text-muted)]">{t('scheduleForm.statusUnset')}</p>
                                     : <p className="text-[var(--text-secondary)]">{t('scheduling.off', 'Выходной')}</p>}
-                        {(showBranch || day.source === 'day') && <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[var(--text-muted)]">
+                        {(showBranch || day.source === 'day') && !closed && <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[var(--text-muted)]">
                             {showBranch && <span>{branchName(day.branch_id)}</span>}
                             {day.source === 'day' && <span>{t('scheduleForm.changedForDay')}</span>}
                         </p>}

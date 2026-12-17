@@ -164,6 +164,7 @@ export function FinanceShiftTabSection({
                     isOpen={isOpen}
                     isClosed={isClosed}
                     isDayOff={financeData.data?.isDayOff ?? false}
+                    branchClosed={financeData.data?.branchClosed ?? false}
                     loading={financeData.isLoading}
                     saving={loadingShiftAction}
                     staffId={staffId}

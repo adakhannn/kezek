@@ -18,6 +18,7 @@ import { billingRu } from './billing.ru';
 import { bookingRu } from './booking.ru';
 import { bookingFlowRu } from './bookingFlow';
 import { bookingsRu } from './bookings.ru';
+import { branchClosuresRu } from './branchClosures';
 import { branchesRu } from './branches.ru';
 import { businessRu } from './business.ru';
 import { cabinetRu } from './cabinet.ru';
@@ -70,6 +71,7 @@ export const ru: Translations = Object.assign(
     staffRu,
     schedulingRu,
     scheduleFormRu,
+    branchClosuresRu,
     servicesRu,
     branchesRu,
     financeRu,

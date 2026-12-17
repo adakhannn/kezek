@@ -257,6 +257,8 @@ export type ManagedFinancePayload = {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    /** The day is free because the branch is closed (newer servers). */
+    branchClosed?: boolean;
 };
 
 /** The explicit (published) schedule model, SCHEDULE_V2_ENABLED. */
@@ -269,6 +271,10 @@ export type EffectiveDay = ScheduleDayPlan & {
     source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
     /** Only with source 'absence': a day off, or a vacation and the like. An older server does not send it. */
     time_off_kind?: 'absence' | 'day_off';
+    /** The branch is closed for this day: no hours, whatever the schedule under it says. An older server does not send it. */
+    branch_closed?: boolean;
+    branch_closed_until?: string;
+    branch_closed_note?: string | null;
 };
 /** A regular week saved for a later date; it replaces the current one from `from` on. */
 export type PlannedWeek = { from: string; branchId: string; days: WeekPlan };

@@ -164,7 +164,7 @@ export const bookingEn = {
     'booking.cancelRequest.decline': 'Keep booking',
     'booking.cancelRequest.error': 'Could not save. Refresh the page and try again.',
     'booking.toDecide.title': 'Needs a decision',
-    'booking.toDecide.hint': 'The master does not work on these days, but clients are booked and do not know. Move or cancel the booking. The day can be opened again in the master’s schedule, but no later than the first day of the absence.',
+    'booking.toDecide.hint': 'The master does not work on these days or the branch is closed, but clients are booked and do not know. Move or cancel the booking. The day can be opened again in the master’s schedule, but no later than the first day of the absence; a closed branch is opened again in “Branches”.',
     'booking.toDecide.move': 'Move',
     'booking.toDecide.cancel': 'Cancel',
     'booking.toDecide.more': 'Showing the first {shown} of {total}.',

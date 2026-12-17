@@ -212,4 +212,13 @@ export const serverStaffKy = {
     'server.staff.promotionRevertFailed': 'Акцияны жокко чыгаруу мүмкүн болгон жок',
     'server.staff.promotionRevertRetry': 'Смена азыр сакталып же жабылып жатат. Кайра аракет кылыңыз.',
     'server.staff.shiftPricingChanged': 'Жазылуунун баасы өзгөрдү — сумманы текшерип, кайра жабыңыз.',
+    'server.staff.closureForbidden': 'Филиалдарды бизнестин ээси жана менеджерлери гана жаба алат.',
+    'server.staff.closureAlready': 'Бул күндөргө филиал мурунтан эле жабылган.',
+    'server.staff.closureNotFound': 'Жабуу жокко чыгарылган же бүткөн. Баракты жаңыртыңыз.',
+    'server.staff.closureBranch': 'Филиал жеткиликсиз. Баракты жаңыртыңыз.',
+    'server.staff.closureInvalid': 'Күндөрдү жана себепти текшериңиз: бүгүндөн баштап бир жылга чейин жабууга болот, себеп 240 белгиден ашпасын.',
+    'server.staff.closureBookings': 'Бул күндөргө кардарлардын жазылуулары бар.',
+    'server.staff.closureUnavailable': 'Филиалды күндөргө жабуу азырынча мүмкүн эмес: сервис жаңыланып жатат. Кийинчерээк аракет кылыңыз.',
+    'server.staff.closureFailed': 'Сактоо мүмкүн болгон жок. Өзгөртүүлөр колдонулган жок.',
+    'server.staff.branchClosedToday': 'Филиал бүгүн жабык. Смена ачууга болбойт.',
 } as const;

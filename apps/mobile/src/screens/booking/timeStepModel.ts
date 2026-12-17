@@ -15,6 +15,7 @@ import {
     parseClockMinutes,
     type AvailabilityWindow,
 } from '@shared-client/availability';
+import type { ClosedDay } from '@shared-client/branchClosures';
 
 import type { DayStripItem } from '../../components/ui/DayStrip';
 import { translatePlural, type Locale, type Translate } from '../../i18n';
@@ -29,6 +30,8 @@ export type DayCount = {
     state: 'open' | 'full' | 'off';
     count: number;
     window: AvailabilityWindow | null;
+    /** The branch is closed for this day (state 'off'): until when and the salon's words. */
+    closure?: ClosedDay;
 };
 
 export type DayCounts = ReadonlyMap<string, DayCount>;
@@ -159,7 +162,9 @@ export function dayStripItems({ dates, today, locale, t, counts, countsLoading, 
                 count: available ? count : undefined,
                 accessibilityLabel: available
                     ? translatePlural(t, 'booking.time.dayFree', count, { day: name })
-                    : entry.state === 'off'
+                    : entry.closure
+                        ? t('branchClosed.day', { day: name })
+                        : entry.state === 'off'
                         ? t('booking.time.dayOff', { day: name })
                         : t('booking.time.dayUnavailable', { day: name }),
             };

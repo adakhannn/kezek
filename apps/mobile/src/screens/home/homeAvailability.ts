@@ -17,6 +17,7 @@ import {
     type HoursInterval,
 } from '@shared-client/availability';
 import type { ClientAudience } from '@shared-client/audience';
+import type { ClosedDay } from '@shared-client/branchClosures';
 import { formatCalendarDayShort } from '@shared-client/visitFormat';
 
 import { apiRequest } from '../../lib/api';
@@ -51,6 +52,8 @@ export type AvailabilityBranch = {
     mask?: string;
     freeCount?: number;
     nearest?: AvailabilityNearest | null;
+    /** Newer servers, only on a day the branch is closed for: until when and the salon's words. */
+    closure?: ClosedDay;
 };
 
 export type AvailabilityBusiness = {

@@ -1,6 +1,8 @@
+import { closureOn } from '@shared-client/branchClosures';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { logError } from '@/lib/log';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { readSectionRows, sectionOff } from '@/lib/sections/businessSections';
 import type { getServiceClient } from '@/lib/supabaseService';
 
@@ -65,12 +67,15 @@ export async function readQueueAvailability(admin: Admin, bizId: string, scope: 
         staff.add(shift.staff_id);
         open.set(shift.branch_id, staff);
     }
+    const active = (branches.data ?? []) as Array<{ id: string; lat: number | null; lon: number | null }>;
+    // A shift opened before the branch was closed for today: nobody takes a ticket there (walk_in_evaluate refuses it too).
+    const closures = await readClosuresAhead(admin, active.map((branch) => branch.id), day);
     const radius = row.walk_in_join_radius_m;
     return {
         enabled: true,
         // No shifts exist while the owner keeps «Финансы» off; private.walk_in_evaluate skips the rule then too.
         requires_shift: row.walk_in_requires_shift !== false && !sectionOff(sections, 'finance'),
-        branches: ((branches.data ?? []) as Array<{ id: string; lat: number | null; lon: number | null }>).map((branch) => ({
+        branches: active.filter((branch) => !closureOn(closures[branch.id], day)).map((branch) => ({
             branch_id: branch.id,
             open_staff: open.get(branch.id)?.size ?? 0,
             needs_location: radius !== null && radius !== undefined && branch.lat !== null && branch.lon !== null,

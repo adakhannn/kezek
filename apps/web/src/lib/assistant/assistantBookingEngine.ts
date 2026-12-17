@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { closureOn, type ClosurePeriod } from '@shared-client/branchClosures';
+
 import type { ClientCardRpc } from '@/lib/clientCard/clientCardService';
 import { isDeletedClientName, type ClientLookupItem } from '@/lib/clientCard/clientCardTypes';
 import { lookupBusinessClients, type ClientLookupAdmin } from '@/lib/clientCard/clientMergeService';
@@ -81,6 +83,8 @@ export type EngineContext = {
     drafts: { count: number };
     onDraft: (draft: DraftEvent) => void;
     now?: () => number;
+    /** The dates a branch is closed for from `from` on: why a day has no free time. Absent or empty when unknown. */
+    closures?: (branchId: string, from: string) => Promise<readonly ClosurePeriod[]>;
 };
 
 export type EngineResult = { ok: true; value: unknown } | { ok: false; error: string; hint: string };
@@ -336,6 +340,11 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
     }
     if (failed && picked.length === 0) return fail('slots_failed', 'Free time could not be read right now.');
     const staffNames = await namesOf(ctx, 'staff', [...new Set(picked.flatMap((slot) => slot.staff))]);
+    const closures = await ctx.closures?.(services.branchId, from) ?? [];
+    const closedDays = Array.from({ length: days }, (_, i) => addDays(from, i)).flatMap((day) => {
+        const closed = closureOn(closures, day);
+        return closed ? [{ date: day, closed_until: closed.until, reason: closed.note }] : [];
+    });
     return {
         ok: true,
         value: {
@@ -353,6 +362,7 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
                     staff: slot.staff.slice(0, 5).map((id) => ({ id, name: staffNames.get(id) ?? null })),
                 };
             }),
+            ...(closedDays.length ? { branch_closed_days: closedDays } : {}),
             ...(failed ? { partial: true } : {}),
         },
     };

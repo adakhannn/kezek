@@ -2,6 +2,7 @@
 
 import { isRankingCity } from '@shared-client/rankings';
 import { sectionVisible } from '@shared-client/sections';
+import Link from 'next/link';
 
 import BranchForm from '../BranchForm';
 import DeleteBranchButton from '../DeleteBranchButton';
@@ -104,6 +105,11 @@ export default function EditBranchPageClient({
                     initialSchedule={initialSchedule}
                     apiBase="/api/branches"
                 />
+                {branch.is_active ? (
+                    <Link href="/dashboard/branches#closures" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-primary)] underline">
+                        {t('branchClosures.link')}
+                    </Link>
+                ) : null}
             </div>
 
             {/* Объяснение рейтинга филиала */}

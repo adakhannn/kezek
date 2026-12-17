@@ -96,6 +96,7 @@ export type TodayResponse =
           currentHoursWorked?: number | null;
           currentGuaranteedAmount?: number | null;
           isDayOff?: boolean;
+          branchClosed?: boolean;
           stats: Stats;
       }
     | { ok: false; error: string };

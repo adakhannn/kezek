@@ -1,6 +1,8 @@
 'use client';
 
 import { audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
+import { localDayAndMinutes } from '@shared-client/availability';
+import { closedDayText, closureOn } from '@shared-client/branchClosures';
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
 import type { VisitLocale } from '@shared-client/visitFormat';
 import { useMemo, useState } from 'react';
@@ -51,6 +53,7 @@ import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
 import { promotionLine } from '@/lib/promotionCondition';
 import type { BranchWeekHours } from '@/lib/publicBranchHours';
 import type { PublicBusinessPageView, PublicBusinessPromotion } from '@/lib/publicBusinessPageData';
+import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
 
 export { branchRouteHref } from './salon/SalonParts';
 
@@ -72,6 +75,7 @@ export default function BusinessInfo({
     signedIn = false,
     params = NO_PARAMS,
     branchHours = {},
+    closures = {},
 }: {
     data: Data;
     /** «Для кого» (docs/AUDIENCE_SPLIT.md): the client's side from the cookie or the profile. */
@@ -81,6 +85,8 @@ export default function BusinessInfo({
     params?: SalonParams;
     /** Weekly working hours per branch for the opening line; empty = unknown. */
     branchHours?: Record<string, BranchWeekHours>;
+    /** The dates the branches are closed for, from today on. */
+    closures?: ClosuresByBranch;
 }) {
     const { biz, branches, services, staff, promotions = [] } = data;
     const { t, locale: rawLocale } = useLanguage();
@@ -164,6 +170,10 @@ export default function BusinessInfo({
     let opening = openingState(branchHours[branchId], biz.tz ?? 'Asia/Bishkek');
     // The hours table and the masters' schedules can disagree; free time today wins over «выходной».
     if (opening?.kind === 'closedToday' && currentAnswer && currentAnswer.day === today && currentAnswer.branch.freeCount > 0) opening = null;
+    // A branch closed for dates (a holiday, a repair) comes before its usual hours.
+    const salonDay = localDayAndMinutes(new Date(), biz.tz ?? 'Asia/Bishkek')?.day ?? today;
+    const closedNow = closureOn(closures[branchId], salonDay);
+    const openingLine = closedNow ? closedDayText(closedNow, salonDay, salonDay, visitLocale, t) : opening ? openingText(opening, t) : null;
 
     // ---------- promotions of the branch ----------
     const branchPromotions = promotions.filter((promotion) => promotion.branch_id === branchId);
@@ -201,7 +211,7 @@ export default function BusinessInfo({
                         {/* The heart (favorites CONTRACT §5A): hidden while the feature is off. */}
                         <div className="flex items-start gap-2">
                             <div className="min-w-0 flex-1">
-                                <SalonIdentity biz={biz} reviews={reviews} opening={opening ? openingText(opening, t) : null} t={t} />
+                                <SalonIdentity biz={biz} reviews={reviews} opening={openingLine} t={t} />
                             </div>
                             <BusinessFavoriteButton branches={branches} formatName={formatName} />
                         </div>

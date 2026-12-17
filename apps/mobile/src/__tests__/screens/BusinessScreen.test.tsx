@@ -503,6 +503,17 @@ describe('BusinessPageContent', () => {
         expect(screen.getByTestId('business-summary')).toBeTruthy();
     });
 
+    test('a closed branch: the top and the panel say until when and why, not an empty day', async () => {
+        const answer = sAnswer('br-1', []);
+        const closure = { until: TOMORROW, note: 'Ремонт' };
+        mockApi(() => ({ ...answer, data: { ...answer.data, businesses: answer.data.businesses.map((biz) => ({ ...biz, branches: biz.branches.map((branch) => ({ ...branch, hours: [], closure })) })) } }));
+        renderContent();
+        const panel = await screen.findByTestId('business-panel-none', {}, { timeout: 5000 });
+        expect(JSON.stringify(panel.props.children)).toMatch(/Филиал закрыт по .+ включительно\. Ремонт/);
+        expect(screen.getAllByText(/Филиал закрыт по/).length).toBeGreaterThan(1);
+        expect(screen.queryByText(/Сегодня мест нет|Сегодня выходной/)).toBeNull();
+    });
+
     test('a business without branches cannot be booked', () => {
         renderContent({ data: { ...data, branches: [] } });
         expect(screen.queryByText('Выбрать время')).toBeNull();

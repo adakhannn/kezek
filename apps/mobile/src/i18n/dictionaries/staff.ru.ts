@@ -149,6 +149,7 @@ export const staffRu = {
     // My shift: the screen (ShiftQuickSections)
     'staff.shiftQuick.dayOffTitle': 'Выходной',
     'staff.shiftQuick.dayOffMessage': 'Сегодня отмечен выходной, поэтому открыть смену не получится.',
+    'staff.shiftQuick.branchClosedMessage': 'Открыть смену не получится. Ваш график не изменился.',
     'staff.shiftQuick.statusTitle': 'Статус смены',
     'staff.shiftQuick.notStarted': 'Не начата',
     'staff.shiftQuick.openedAt': 'Открыта',

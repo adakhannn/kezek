@@ -10,6 +10,7 @@
 //   - ignore_absence = false returns, as text, exactly schedule_planned_day for every (master, day);
 //   - ignore_absence = true returns exactly what schedule_planned_day returns with no absence rows at all
 //     (legacy masters keep their legacy day under an absence);
+//   - a closed branch (20261231310000) changes neither copy: the closure lies over the plan, in schedule_effective_day only;
 //   - unknown staff gives no row; the function is private (no EXECUTE for anon, authenticated, service_role)
 //     with a pinned search_path.
 import assert from 'node:assert/strict';
@@ -146,6 +147,14 @@ ${setBased('ref_free', true)}`);
         assert.equal(await value(`select planned::jsonb->>'source' from set_ref_free where s = '${legacyStaff}' and d = '${day}'`), 'legacy');
     }
     assert.equal(await value(`select planned::jsonb->>'branch_id' from set_ref_free where s = '${legacyStaff}' and d = '2099-01-14'`), branch4);
+
+    // Closed branches: both copies still give the plan (the day-off links and a visit kept under a closure read it).
+    await sql(`insert into branch_closures(biz_id, branch_id, date_from, date_to) select '${biz}', b, '2099-01-01', '2099-01-31' from unnest(array['${branch}', '${branch2}']::uuid[]) b;
+${reference('ref_closed')}${setBased('ref_closed', false)}`);
+    assert.equal(JSON.parse(await value(compare('ref_closed'))).differ, 0);
+    assert.equal(await value('select count(*) from ref_closed c join ref_absent a using (s, d) where c.planned is distinct from a.planned'), '0');
+    assert.notEqual(await value(`select count(*) from ref_closed where schedule_effective_day(s, d) ? 'branch_closed'`), '0');
+    await sql('delete from branch_closures; drop table ref_closed, set_ref_closed;');
 
     // 3. Private: no EXECUTE for the API roles, search_path pinned, not SECURITY DEFINER (called by the RPCs).
     assert.equal(await value(`select string_agg(r||'='||has_function_privilege(r,'private.schedule_planned_days(uuid[],date,date,boolean)','execute'),',' order by r)

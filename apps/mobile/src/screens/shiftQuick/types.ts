@@ -78,6 +78,8 @@ export type FinanceData = {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    /** The day is free because the branch is closed (newer servers). */
+    branchClosed?: boolean;
     /** Today's bookings of the master; older cached payloads may not have them. */
     bookings?: FinanceBooking[];
 };

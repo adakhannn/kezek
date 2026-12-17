@@ -54,6 +54,19 @@ test('a salon with the client queue: open masters per branch on the salon day, l
     expect(calls.find((call) => call.table === 'branches')?.filters).toEqual([['biz_id', BIZ], ['is_active', true]]);
 });
 
+test('a branch closed today takes no queue, even with a shift opened before it was closed', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-04T20:30:00Z')); // 5 December in Bishkek
+    const { client } = admin({
+        businesses: business(),
+        branches: { data: [{ id: B1, lat: 1, lon: 2 }, { id: B2, lat: null, lon: null }], error: null },
+        staff_shifts: { data: [{ branch_id: B1, staff_id: 's1' }], error: null },
+    });
+    const rpc = jest.fn(async () => ({ data: [{ branch_id: B1, date_from: '2026-12-05', date_to: '2026-12-05', note: null }, { branch_id: B2, date_from: '2026-12-06', date_to: '2026-12-06', note: null }], error: null }));
+    const answer = await readQueueAvailability({ ...client, rpc } as never, BIZ, 'T');
+    expect(answer).toMatchObject({ branches: [{ branch_id: B2 }] });
+    expect(rpc).toHaveBeenCalledWith('branch_closures_ahead', { p_branches: [B1, B2], p_from: '2026-12-05' });
+});
+
 test('queue off or reception-only: nothing else is read and nothing is told', async () => {
     for (const mode of ['off', 'staff']) {
         const { client, calls } = admin({ businesses: business({ walk_in_queue_mode: mode }) });

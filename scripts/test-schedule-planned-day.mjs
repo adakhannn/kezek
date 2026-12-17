@@ -9,6 +9,9 @@
 //    closed and inactive branches, an inactive master, a master without a schedule, a business without tz,
 //    unknown staff). schedule_planned_day equals it wherever the master is active and not absent, and
 //    keeps the planned day under an absence.
+// 3. 20261231310000, closed branches over the same matrix: the planned day never changes; the effective day is the planned one with the hours
+//    taken away and the closure named, exactly where the branch of that day is closed and the master is active and not absent; open
+//    again, every day is what it was.
 // 2. Lock cycle: a booking holds its staff row and then takes KEY SHARE on a branch (bookings.branch_id
 //    FK) while transfer_staff_home / replace_branch_schedule hold that branch and wait for the staff row.
 //    With the prod-baseline FOR UPDATE this deadlocks (40P01); with FOR NO KEY UPDATE both commit.
@@ -126,6 +129,39 @@ select jsonb_build_object(
     'sources', (select jsonb_object_agg(source, n) from (select after::jsonb->>'source' source, count(*) n from runs group by 1) x)
 )::text
 from runs;`)).split(/\r?\n/).pop());
+    // 3. Closures of three branches (rows as close_branches writes them; 2099 is beyond what the command takes).
+    const closed = JSON.parse((await sql(`
+create table before_closures as select s, g::date d, schedule_effective_day(s, g::date)::text effective, schedule_planned_day(s, g::date)::text planned
+from unnest(array['${matrixStaff.join("','")}']::uuid[]) s cross join generate_series('2098-12-26'::date, '2099-02-08'::date, '1 day') g;
+insert into branch_closures(biz_id, branch_id, date_from, date_to, public_note, cancelled_at) values
+    ('${biz}', '${branch}', '2099-01-05', '2099-01-12', 'Repair', null), ('${biz}', '${branch}', '2099-01-13', '2099-01-14', null, null),
+    ('${biz}', '${branch}', '2099-01-20', '2099-01-24', null, now()), ('${biz}', '${branch2}', '2099-01-08', '2099-01-20', null, null),
+    ('${biz2}', '${branch5}', '2099-01-06', '2099-01-06', null, null);
+create temp table seen as select b.*, schedule_effective_day(b.s, b.d) e, schedule_planned_day(b.s, b.d)::text planned_now,
+    (select min(c.date_from)::text from branch_closures c where c.branch_id = (b.effective::jsonb ->> 'branch_id')::uuid and c.cancelled_at is null and b.d between c.date_from and c.date_to) closes
+from before_closures b;
+select jsonb_build_object(
+    'planChanged', count(*) filter (where planned_now is distinct from planned),
+    'openChanged', count(*) filter (where closes is null and e::text is distinct from effective),
+    'closedDays', count(*) filter (where e ? 'branch_closed'),
+    'withHours', count(*) filter (where e ? 'branch_closed' and jsonb_array_length(effective::jsonb -> 'intervals') > 0),
+    'missed', count(*) filter (where closes is not null and effective::jsonb ->> 'source' <> 'absence' and (select is_active from staff where id = s) and not e ? 'branch_closed'),
+    'wrong', count(*) filter (where e ? 'branch_closed' and (e - 'branch_closed' - 'branch_closed_until' - 'branch_closed_note')
+        is distinct from (effective::jsonb || '{"intervals":[],"breaks":[]}')),
+    'absenceTouched', count(*) filter (where effective::jsonb ->> 'source' = 'absence' and e::text is distinct from effective),
+    'branches', count(distinct e ->> 'branch_id') filter (where e ? 'branch_closed'))::text from seen;`)).split(/\r?\n/).pop());
+    assert.deepEqual([closed.planChanged, closed.openChanged, closed.missed, closed.wrong, closed.absenceTouched], [0, 0, 0, 0, 0], JSON.stringify(closed));
+    assert.ok(closed.withHours >= 10 && closed.branches === 3, `the closures take hours away in every branch: ${JSON.stringify(closed)}`);
+    // Closures that follow each other are one for the reader; the words are those of the day.
+    const shut = JSON.parse(await sql(`select schedule_effective_day('${staff}', '2099-01-05')::text`));
+    assert.deepEqual([shut.source, shut.branch_id, shut.intervals, shut.branch_closed, shut.branch_closed_until, shut.branch_closed_note],
+        ['week', branch, [], true, '2099-01-14', 'Repair']);
+    // Sent to the other branch that day (2099-01-06), he works while his own branch is closed.
+    assert.deepEqual(JSON.parse(await sql(`select schedule_effective_day('${staff}', '2099-01-06')::text`)).intervals, [{ start: '10:00', end: '15:00' }]);
+    await sql('update branch_closures set cancelled_at = now() where cancelled_at is null');
+    assert.equal(await sql("select count(*) from before_closures where schedule_effective_day(s, d)::text is distinct from effective"), '0');
+    await sql('delete from branch_closures; drop table before_closures;');
+
     assert.equal(matrix.differ, 0, `schedule_effective_day differs from the baseline: ${JSON.stringify(matrix.sample)}`);
     assert.equal(matrix.total, matrixStaff.length * 45);
     assert.equal(matrix.plannedDiffers, 0, 'schedule_planned_day differs from schedule_effective_day for an active master without absence');

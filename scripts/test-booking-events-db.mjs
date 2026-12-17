@@ -4,8 +4,9 @@
 // scripts/sql/probe-guest-booking-language.sql (the language a guest booked in),
 // scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator),
 // scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»),
-// scripts/sql/probe-booking-author.sql (who made a booking) and
-// scripts/sql/probe-administrators.sql (who invites an administrator and what one may do), each in a
+// scripts/sql/probe-booking-author.sql (who made a booking),
+// scripts/sql/probe-administrators.sql (who invites an administrator and what one may do) and
+// scripts/sql/probe-branch-closures.sql (a branch closed for dates), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -32,7 +33,7 @@ for (const [file, ownTransaction] of [
     ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
-    ['sql/probe-administrators.sql', true],
+    ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {
@@ -77,7 +78,7 @@ const guestBooks = (time) => `select public.create_confirmed_booking('${randomUU
 const outcomes = {};
 const asClient = (sql) => `select set_config('request.jwt.claims', '{"sub":"${id.client}","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '${id.client}', true);
     set local role authenticated; ${sql} reset role;`;
-const reset = () => once(`delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
+const reset = () => once(`delete from public.branch_closures where biz_id = '${id.biz}'; delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
     ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00', 4)}`);
 // The booking as «master time status, moves, open requests, absences».
 const state = () => once(`select concat_ws(' ', case b.staff_id when '${id.one}' then 'one' else 'two' end, to_char(b.start_at at time zone 'Asia/Bishkek', 'HH24:MI'), b.status,
@@ -152,6 +153,25 @@ try {
             outcomes[what] = [...(outcomes[what] ?? []), results[1] === 'ok' ? 'stays' : 'refused'];
             if (results[0] !== 'ok' || (results[1] !== 'ok' && !/SCHEDULE_OUTSIDE_WORKING_HOURS/.test(results[1])) || left !== stayed) {
                 throw new Error(`closing a day and ${what}: ${JSON.stringify(results)} ${left}`);
+            }
+        }
+        // The same for a branch closed for that day, whoever the master is (20261231310000).
+        const closes = (accept) => `select public.close_branches('${id.owner}', '${id.biz}', array['${id.branch}']::uuid[], ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, ${accept});`;
+        for (const [what, other] of [['a new booking', booking(randomUUID(), id.two, '15:00')], ['a move', move(id.b, id.two, '15:00')]]) {
+            reset();
+            const results = await race(closes(true), other);
+            const left = once(`select count(*) || ' ' || (public.bookings_to_decide('${id.owner}', '${id.biz}') ->> 'total') from public.bookings b
+                where b.biz_id = '${id.biz}' and b.status = 'confirmed' and (b.start_at at time zone 'Asia/Bishkek')::date = (now() at time zone 'Asia/Bishkek')::date + 3`);
+            const stayed = results[1] === 'ok' ? '2 2' : '1 1';
+            if (results[0] !== 'ok' || (results[1] !== 'ok' && !/SCHEDULE_OUTSIDE_WORKING_HOURS/.test(results[1])) || left !== stayed) {
+                throw new Error(`closing a branch and ${what}: ${JSON.stringify(results)} ${left}`);
+            }
+            // Without accepting the bookings one of the two is refused, never both and never none.
+            reset();
+            once(`delete from public.bookings where id = '${id.a}'`);
+            const strict = await race(closes(false), other);
+            if (strict.filter((result) => result === 'ok').length !== 1 || !strict.some((result) => /SCHEDULE_OUTSIDE_WORKING_HOURS|SCHEDULE_BOOKING_CONFLICT/.test(result))) {
+                throw new Error(`closing an empty branch and ${what}: ${JSON.stringify(strict)}`);
             }
         }
         reset();

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **361 route-файлов, 435 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **362 route-файлов, 438 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 924 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `bef58533f6d1fa8a5e288762d3442499b6f900833d481514ff8220ec08ddd149`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 927 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `3389696b9bc743a1e3da7a679263335c8fdeef98be568b8bf6d1ab8e0098b88b`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -153,6 +153,7 @@
 | `/api/branches/[id]/delete` | POST | [route](../../apps/web/src/app/api/branches/[id]/delete/route.ts) | [runBranchDeleteHttp](../../apps/web/src/lib/branchDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/schedule` | GET, POST | [route](../../apps/web/src/app/api/branches/[id]/schedule/route.ts) | [runGetBranchScheduleHttp, runSaveBranchScheduleHttp](../../apps/web/src/lib/branchScheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/[id]/update` | POST | [route](../../apps/web/src/app/api/branches/[id]/update/route.ts) | [runBranchUpdateHttp](../../apps/web/src/lib/branchUpdateHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
+| `/api/branches/closures` | GET, POST, PATCH | [route](../../apps/web/src/app/api/branches/closures/route.ts) | [runBranchClosuresHttp](../../apps/web/src/lib/scheduling/branchClosuresHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/branches/create` | POST | [route](../../apps/web/src/app/api/branches/create/route.ts) | [runBranchCreateHttp](../../apps/web/src/lib/branchCreateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/map` | GET | [route](../../apps/web/src/app/api/branches/map/route.ts) | [runBranchesMapHttp](../../apps/web/src/lib/branchesMapHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/branches/nearby` | GET | [route](../../apps/web/src/app/api/branches/nearby/route.ts) | [runBranchesNearbyHttp](../../apps/web/src/lib/branchesNearbyHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

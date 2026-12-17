@@ -49,6 +49,8 @@ function fakeClient(tables: Record<string, Result>, rpc: (call: RpcCall) => Resu
         return chain;
     });
     const rpcFn = jest.fn((name: string, args: Record<string, unknown> = {}) => {
+        // The closures of the branches are read beside the slots and never count as a slot request.
+        if (name === 'branch_closures_ahead') return Promise.resolve(tables.branch_closures_ahead ?? { data: [], error: null });
         const call = { name, args };
         rpcCalls.push(call);
         const promise = Promise.resolve().then(() => rpc(call));
@@ -162,6 +164,31 @@ describe('GET /api/public/availability', () => {
             name: 'get_public_branch_starts_v1',
             args: { p_branch_id: BRANCH_A1, p_from: TODAY, p_days: 14, p_stop_at_first: true },
         });
+    });
+
+    test('a closed branch says until when and why, and never shows its usual hours', async () => {
+        const tables = baseTables();
+        tables.branch_closures_ahead = { data: [{ branch_id: BRANCH_A1, date_from: TODAY, date_to: TOMORROW, note: 'Ремонт' }], error: null };
+        const fake = fakeClient(tables, () => ({ data: [], error: null }));
+        (getServiceClient as jest.Mock).mockReturnValue(fake.client);
+        const body = await (await availabilityGET(request(`/api/public/availability?day=${TODAY}&biz=${BIZ_A}`))).json();
+        const branch = (id: string) => body.data.businesses[0].branches.find((item: { branchId: string }) => item.branchId === id);
+        expect(branch(BRANCH_A1)).toMatchObject({ hours: [], freeCount: 0, closure: { until: TOMORROW, note: 'Ремонт' } });
+        expect(branch(BRANCH_A2)).not.toHaveProperty('closure');
+    });
+
+    test('a database without closures, or a failed read of them, changes nothing', async () => {
+        for (const code of ['PGRST202', '57014']) {
+            const tables = baseTables();
+            tables.branch_closures_ahead = { data: null, error: { code, message: 'x' } };
+            const fake = fakeClient(tables, () => ({ data: [], error: null }));
+            (getServiceClient as jest.Mock).mockReturnValue(fake.client);
+            const response = await availabilityGET(request(`/api/public/availability?day=${TODAY}&biz=${BIZ_A}`));
+            const body = await response.json();
+            expect(response.status).toBe(200);
+            expect(body.data.businesses[0].branches[0]).toMatchObject({ hours: [{ start: '09:00', end: '20:00' }] });
+            expect(JSON.stringify(body)).not.toContain('closure');
+        }
     });
 
     test('passes specialty, audience, services and master to the SQL function', async () => {
@@ -315,6 +342,15 @@ describe('GET /api/public/availability/days', () => {
         const covered = fake.rpcCalls.flatMap((call) => Array.from({ length: Number(call.args.p_days) }, (_, i) => addDays(String(call.args.p_from), i)));
         expect(covered.sort()).toEqual([TODAY, TOMORROW, '2026-12-11']);
         expect(fake.rpcCalls.every((call) => !call.args.p_stop_at_first && (call.args.p_service_ids as string[])[0] === SERVICE)).toBe(true);
+    });
+
+    test('a day of a closed branch stays «off» and carries the closure; a day with free time never does', async () => {
+        const tables = daysTables();
+        tables.branch_closures_ahead = { data: [{ branch_id: BRANCH_A1, date_from: TODAY, date_to: TOMORROW, note: null }], error: null };
+        const fake = fakeClient(tables, () => ({ data: [{ day: TODAY, start_at: at(TODAY, '15:00'), staff_id: STAFF }], error: null }));
+        (getServiceClient as jest.Mock).mockReturnValue(fake.client);
+        const body = await (await daysGET(request(`/api/public/availability/days?branch=${BRANCH_A1}&service=${SERVICE}&days=3`))).json();
+        expect(body.data.days.map((day: { state: string; closure?: unknown }) => [day.state, day.closure])).toEqual([['open', undefined], ['off', { until: TOMORROW, note: null }], ['off', undefined]]);
     });
 
     test('defaults: from today, 14 days', async () => {

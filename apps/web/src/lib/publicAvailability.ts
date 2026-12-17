@@ -8,6 +8,7 @@ import {
     type AvailabilityWindow,
     type HoursInterval,
 } from '@shared-client/availability';
+import { closureOn, type ClosedDay } from '@shared-client/branchClosures';
 import { businessLocalDate, isSupportedPromotionType, validatePromotionTypeParams } from '@shared-client/promotions';
 import { isSpecialtySlug, type SpecialtySlug } from '@shared-client/rankings';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
@@ -15,6 +16,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { logWarn } from '@/lib/log';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import type { DbQueryClient, DbRpcClient } from '@/lib/supabaseTypes';
 
 /**
@@ -278,7 +280,9 @@ export type BranchAvailability = (
       }
     | { branchId: string; status: 'unavailable'; hours: HoursInterval[]; window: AvailabilityWindow })
     /** Promotions fix pack R12: this branch has a promotion a client can get today (optional, additive). */
-    & { hasPromotion?: boolean };
+    & { hasPromotion?: boolean }
+    /** Only on a day the branch is closed for (a holiday, a repair): until when and the salon's words. `hours` is then empty (additive). */
+    & { closure?: ClosedDay };
 
 export type BusinessAvailability = {
     bizId: string;
@@ -336,11 +340,12 @@ export async function loadPublicAvailability({
     const branchIds = [...branchesByBiz.values()].flat().map((branch) => branch.id);
 
     const today = todayInCalendarTz(now);
-    const [hoursRead, promotionsRead] = await Promise.all([
+    const [hoursRead, promotionsRead, closures] = await Promise.all([
         branchIds.length
             ? db.from('branch_working_hours').select('branch_id, intervals').in('branch_id', branchIds).eq('day_of_week', weekdayOf(query.day))
             : Promise.resolve({ data: [], error: null }),
         db.from('branch_promotions').select('biz_id, branch_id, promotion_type, params, valid_from, valid_to').in('biz_id', bizIds).eq('is_active', true),
+        readClosuresAhead(db, branchIds, query.day),
     ]);
     if (hoursRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: hoursRead.error };
     const hoursByBranch = new Map<string, HoursInterval[]>();
@@ -392,14 +397,17 @@ export async function loadPublicAvailability({
     const out: BusinessAvailability[] = businesses.map((business) => {
         const tz = tzByBiz.get(business.id) ?? AVAILABILITY_CALENDAR_TZ;
         const branches: BranchAvailability[] = (branchesByBiz.get(business.id) ?? []).map((branch) => {
-            const hours = hoursByBranch.get(branch.id) ?? [];
+            const closed = closureOn(closures[branch.id], query.day);
+            // Apps that do not know `closure` then say «Сегодня выходной», not «Открыто до 20:00».
+            const hours = closed ? [] : hoursByBranch.get(branch.id) ?? [];
+            const closure = closed ? { closure: closed } : {};
             const window = availabilityWindowFromHours(hours);
             const result = resultByBranch.get(branch.id);
             if (!result || !result.ok) {
                 if (result && !result.ok) {
                     logWarn('PublicAvailability', 'Branch availability failed', { branchId: branch.id, kind: result.kind, error: result.error });
                 }
-                return { branchId: branch.id, status: 'unavailable', hours, window, hasPromotion: promoBranches.has(branch.id) };
+                return { branchId: branch.id, status: 'unavailable', hours, window, hasPromotion: promoBranches.has(branch.id), ...closure };
             }
             const starts = result.rows.filter((row) => row.start_at).map((row) => ({ day: row.day, startAt: normalizeInstant(row.start_at as string) }));
             const dayStarts = [...new Set(starts.filter((start) => start.day === query.day).map((start) => start.startAt))];
@@ -414,6 +422,7 @@ export async function loadPublicAvailability({
                 freeCount: dayStarts.length,
                 nearest: first,
                 hasPromotion: promoBranches.has(branch.id),
+                ...closure,
             };
         });
         const nearest = branches.reduce<BusinessAvailability['nearest']>((best, branch) => {
@@ -444,6 +453,8 @@ export type AvailabilityDay = {
     count: number;
     firstStartAt: string | null;
     window: AvailabilityWindow | null;
+    /** Only on a day the branch is closed for, with state 'off' (additive: installed apps know the three states). */
+    closure?: ClosedDay;
 };
 
 export type AvailabilityDaysResponse = { branchId: string; tz: string; generatedAt: string; days: AvailabilityDay[] };
@@ -483,6 +494,7 @@ export async function loadPublicAvailabilityDays({
     for (let offset = 0; offset < query.days; offset += chunkSize) {
         chunks.push({ from: addDays(query.from, offset), days: Math.min(chunkSize, query.days - offset) });
     }
+    const closuresRead = readClosuresAhead(db, [branch.id], query.from);
     const parts = await Promise.all(chunks.map((chunk) => callBranchStarts(db, {
         branchId: branch.id,
         from: chunk.from,
@@ -499,6 +511,7 @@ export async function loadPublicAvailabilityDays({
         return { ok: false, status: 503, error: 'service_unavailable', message: AVAILABILITY_MESSAGES.loadFailed, reported: true };
     }
 
+    const closures = (await closuresRead)[branch.id];
     const days: AvailabilityDay[] = [];
     for (let index = 0; index < query.days; index += 1) {
         const day = addDays(query.from, index);
@@ -506,12 +519,14 @@ export async function loadPublicAvailabilityDays({
         const starts = [...new Set(rows.filter((row) => row.start_at).map((row) => normalizeInstant(row.start_at as string)))].sort();
         const works = rows.some((row) => !row.start_at);
         const state: AvailabilityDay['state'] = starts.length ? 'open' : works ? 'full' : 'off';
+        const closed = state === 'off' ? closureOn(closures, day) : null;
         days.push({
             day,
             state,
             count: starts.length,
             firstStartAt: starts[0] ?? null,
             window: state === 'off' ? null : availabilityWindowFromHours(hoursByWeekday.get(weekdayOf(day))),
+            ...(closed ? { closure: closed } : {}),
         });
     }
     return {

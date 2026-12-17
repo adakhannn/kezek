@@ -14,6 +14,7 @@ import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
 import { logError, logWarn } from '@/lib/log';
 import { lockedReportSections, readBusinessReports } from '@/lib/reports/reportsService';
 import type { ReportSection, ReportsLocale, ReportsResponse } from '@/lib/reports/reportsTypes';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { readFinanceOffPeriods } from '@/lib/sections/businessSections';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
@@ -493,6 +494,7 @@ async function runBookingTool(ctx: ToolContext, name: 'find_clients' | 'list_ser
         drafts: state.drafts,
         onDraft: state.onDraft,
         now: state.now,
+        closures: async (branchId, from) => (await readClosuresAhead(ctx.admin as unknown as DbRpcClient, [branchId], from))[branchId] ?? [],
     };
     let result: EngineResult;
     if (name === 'find_clients') result = await findClients(engine, (input as z.infer<typeof INPUTS.find_clients>).query);

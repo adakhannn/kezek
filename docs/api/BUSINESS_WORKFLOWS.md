@@ -128,6 +128,39 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Успех | `data: { branch, schedule, ratingWeights, isSuperAdmin, bizSlug, bizName, businessContacts }`: поля формы филиала с `rating_score` (внутренний индекс работы), `city` (`osh`/`bishkek`/`other`/`null`, город для рейтинга мастеров) и `inherit_business_contacts` (null → true), расписание `branch_working_hours` `{ day_of_week, intervals, breaks }`, веса активного `rating_global_config` или null |
 | Ошибки | 401/403; 404 `not_found`, если филиала или бизнеса нет; 500 при сбое чтения филиала, бизнеса или расписания (непрочитанное расписание не выдаётся за «закрыто») |
 
+#### GET `/api/branches/closures`
+
+<!-- api-contract: GET /api/branches/closures -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Владелец, admin и manager бизнеса через [getBizContextForManagers](../../apps/web/src/lib/authBiz.ts) (cookie или Bearer); бизнес берётся из контекста, не из запроса. Право ещё раз проверяет база (`schedule_actor_can_manage`) |
+| Успех | `data: { available, today, items }`: текущие и будущие закрытия `{ id, branchId, branchName, from, to, note }`, даты включительно в поясе бизнеса. `available: false`, `today: null` — база ещё без миграции 20261231310000, раздел не показывается |
+| Ошибки | 401 `auth`; 403 `forbidden`; 503, если `SCHEDULE_V2_ENABLED` выключен; 500 |
+
+#### POST `/api/branches/closures`
+
+<!-- api-contract: POST /api/branches/closures -->
+
+| Часть | Контракт |
+| --- | --- |
+| Тело | `{ branchIds, from, to, note?, closeWithBookings? }`: `branchIds` — до 200 UUID или `"all"` (все активные филиалы); `from`/`to` — YYYY-MM-DD, `from` не раньше сегодня; `note` — до 240 знаков, её видят клиенты |
+| Успех | `data: { ids, openBookings }`: добавленные закрытия (только ещё открытые дни) и сколько записей осталось [решить](BOOKING_AND_CATALOG.md#get-apibookingsto-decide) |
+| Ошибки | 400 `invalid`; 401; 403; 409 `conflict` — есть записи, [со списком](#отказ-графика-из-за-записей), повтор с `closeWithBookings: true` закрывает и оставляет их; 409 `already_closed` — все дни уже закрыты; 503 — выключено или база без миграции; 500 |
+| Эффекты | Только `branch_closures`. Графики, записи и сообщения клиентам не меняются |
+
+#### PATCH `/api/branches/closures`
+
+<!-- api-contract: PATCH /api/branches/closures -->
+
+| Часть | Контракт |
+| --- | --- |
+| Тело | `{ ids }` — до 200 закрытий этого бизнеса |
+| Успех | `data: { opened }`. Будущее закрытие снимается целиком, начавшееся — с сегодняшнего дня |
+| Ошибки | 400 `invalid`; 401; 403; 404 `not_found` — нет или уже открыто; 503; 500 |
+
+Источники: [route](../../apps/web/src/app/api/branches/closures/route.ts), [HTTP](../../apps/web/src/lib/scheduling/branchClosuresHttp.ts), [миграция](../../supabase/migrations/20261231310000_branch_closures.sql). Правила — [EXPLICIT_STAFF_SCHEDULES](../EXPLICIT_STAFF_SCHEDULES.md#закрыть-филиал-на-даты).
+
 #### GET `/api/dashboard/contact-settings`
 
 <!-- api-contract: GET /api/dashboard/contact-settings -->
@@ -594,7 +627,7 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 | Доступ | Manager direct, staffId пути; сервис проверяет шаблон из 36 hex/hyphen символов, затем RPC |
 | Query: календарь | `from`, `to`: календарные YYYY-MM-DD; from по умолчанию сегодня в timezone бизнеса, to — from +13 дней |
 | Query: черновик | Наличие `draftKind` выбирает режим draft: `week`/`day` и обязательный `draftDate`; from/to этой веткой не используются |
-| Успех | `data` — ScheduleSnapshot (`revision`, `timezone`, `today`, `days`) либо draft (`days`, `branchId`, `source`, `revision`) из RPC. Черновик недели дополняется `planned`: недели, сохранённые на даты после `draftDate`, по одной на дату начала (последняя ревизия), поля `from`, `branchId`, `days`. День с `source: absence` (и черновик такого дня) получает необязательное `time_off_kind`: `day_off` для выходного, `absence` для отпуска и прочего; поля нет, если `DAY_OFF_PICKS_ENABLED` выключен или вид не прочитался |
+| Успех | `data` — ScheduleSnapshot (`revision`, `timezone`, `today`, `days`) либо draft (`days`, `branchId`, `source`, `revision`) из RPC. Черновик недели дополняется `planned`: недели, сохранённые на даты после `draftDate`, по одной на дату начала (последняя ревизия), поля `from`, `branchId`, `days`. День с `source: absence` (и черновик такого дня) получает необязательное `time_off_kind`: `day_off` для выходного, `absence` для отпуска и прочего; поля нет, если `DAY_OFF_PICKS_ENABLED` выключен или вид не прочитался. День закрытого филиала: `intervals: []`, прежний `source` и необязательные `branch_closed: true`, `branch_closed_until`, `branch_closed_note`; черновик такого дня отдаёт часы под закрытием |
 | Ошибки | 503 выключено; SCHEDULE_NOT_FOUND →404, SCHEDULE_FORBIDDEN →403, SCHEDULE_STALE →409; прочие известные SCHEDULE-коды →400; неизвестные исключения — handleApiError |
 
 SQL `read_staff_schedule` дополнительно проверяет порядок диапазона и разницу <=62 дня, связывает staff с biz. Draft читает исходный план, а не массив effective days. Источники: [route](../../apps/web/src/app/api/staff/[id]/schedule/route.ts), [HTTP/readSchedule](../../apps/web/src/lib/scheduling/server.ts), [ScheduleSnapshot](../../apps/web/src/lib/scheduling/model.ts), [RPC definitions](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
@@ -606,7 +639,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Часть | Контракт |
 | --- | --- |
 | Доступ/вход | Staff cookie сайта или Bearer приложения (S3, 26 ноября 2026: [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts)); карточка — заголовок `X-Kezek-Staff-Id`, иначе запомненная (cookie) или единственная. Календарные from/to и defaults как выше. Пока модель выключена, 503 возвращается до auth; приложение тогда читает датированные `staff_schedule_rules`, как страница сайта |
-| Успех | `data: ScheduleSnapshot`; дни с `source: absence` могут нести `time_off_kind`, как выше |
+| Успех | `data: ScheduleSnapshot`; дни с `source: absence` могут нести `time_off_kind`, дни закрытого филиала — `branch_closed*`, как выше |
 | Ошибки | Те же ошибки schedule; draftKind явно даёт 403 forbidden. Вызов не предоставляет staff публикацию |
 | Эффекты | Чтение расписания; получение staff-контекста может синхронизировать отсутствующую роль staff |
 
@@ -654,12 +687,12 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 
 #### Отказ графика из-за записей
 
-Один вид 409 у пяти изменений: неделя и день (`POST /api/staff/[id]/schedule`, в том числе `reset-day`), отсутствие (`POST /api/staff/[id]/time-off`), часы филиала (`POST /api/branches/[id]/schedule`, `POST /admin/api/businesses/[id]/branches/[branchId]/schedule`), перевод (`POST /api/staff/[id]/transfer`). Код `error` и `message` у каждого свои, как раньше; к ним добавлены:
+Один вид 409 у шести изменений: неделя и день (`POST /api/staff/[id]/schedule`, в том числе `reset-day`), отсутствие (`POST /api/staff/[id]/time-off`), часы филиала (`POST /api/branches/[id]/schedule`, `POST /admin/api/businesses/[id]/branches/[branchId]/schedule`), перевод (`POST /api/staff/[id]/transfer`), закрытие филиала (`POST /api/branches/closures`). Код `error` и `message` у каждого свои, как раньше; к ним добавлены:
 
 - `details`: до 20 ближайших записей по времени `[{ id, start_at, end_at, timezone, client_name, staff_name, services: [{ name_ru, name_ky, name_en }] }]`. Только те, которые этот человек вправе открыть: решает база (`schedule_conflict_bookings` → `_internal_booking_actor_allowed`), телефона нет. Поля имён могут быть `null`, если имена не прочитались: неделя и день тогда сохраняют время записей, остальные отказы остаются без `details`.
 - `total`: сколько записей мешает всего, вместе с непоказанными. Нет, если база ещё без миграции 20261231240000.
 
-Отсутствие можно назначить и поверх записей: повторить `POST /api/staff/[id]/time-off` с `closeWithBookings: true`, записи уйдут в [«Нужно решить»](BOOKING_AND_CATALOG.md#get-apibookingsto-decide). У остальных четырёх изменений такого пути нет.
+Отсутствие и закрытие филиала можно сохранить и поверх записей: повторить `POST /api/staff/[id]/time-off` или `POST /api/branches/closures` с `closeWithBookings: true`, записи уйдут в [«Нужно решить»](BOOKING_AND_CATALOG.md#get-apibookingsto-decide). У остальных четырёх изменений такого пути нет.
 
 Старые сборки приложения читают из `details` только `id` и `start_at`. Разбор ответа общий для сайта и приложения: [scheduleConflicts.ts](../../packages/shared-client/src/scheduleConflicts.ts), сервер — [conflictBookings.ts](../../apps/web/src/lib/scheduling/conflictBookings.ts).
 

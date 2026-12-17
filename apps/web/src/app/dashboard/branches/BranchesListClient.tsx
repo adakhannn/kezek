@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { BranchClosuresPanel } from './BranchClosuresPanel';
+
 import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
@@ -240,6 +242,7 @@ export default function BranchesListClient({
                     </table>
                 </div>
             </div>
+            <BranchClosuresPanel branches={branches.filter((branch) => branch.is_active).map((branch) => ({ id: branch.id, name: formatText(branch.name) }))} />
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </div>
         </>

@@ -18,6 +18,7 @@ import { billingEn } from './billing.en';
 import { bookingEn } from './booking.en';
 import { bookingFlowEn } from './bookingFlow';
 import { bookingsEn } from './bookings.en';
+import { branchClosuresEn } from './branchClosures';
 import { branchesEn } from './branches.en';
 import { businessEn } from './business.en';
 import { cabinetEn } from './cabinet.en';
@@ -70,6 +71,7 @@ export const en: Translations = Object.assign(
     staffEn,
     schedulingEn,
     scheduleFormEn,
+    branchClosuresEn,
     servicesEn,
     branchesEn,
     financeEn,

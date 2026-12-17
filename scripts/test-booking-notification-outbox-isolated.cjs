@@ -75,7 +75,10 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     installLiveFunction(sql,'public.booking_notification_enqueue_trigger()');
     // 20261231280000: no reminder for a visit on a closed day of its master; the rule reads the absences and the time zone.
     sql(`create schema if not exists private; create table businesses(id uuid primary key,tz text);
-      create table staff_time_off(id uuid primary key default gen_random_uuid(),staff_id uuid,date_from date,date_to date,cancelled_at timestamptz);`);
+      create table staff_time_off(id uuid primary key default gen_random_uuid(),staff_id uuid,date_from date,date_to date,cancelled_at timestamptz);
+      create table branch_closures(id uuid primary key default gen_random_uuid(),branch_id uuid,date_from date,date_to date,cancelled_at timestamptz);`);
+    // 20261231310000: nor for a visit in a closed branch.
+    installLiveFunction(sql,'private.booking_in_closed_branch(uuid,uuid,timestamp with time zone,timestamp with time zone)');
     installLiveFunction(sql,'private.booking_on_closed_day(uuid,uuid,timestamp with time zone,timestamp with time zone)');
     installLiveFunction(sql,'public.booking_day_closed(uuid)');
     installLiveFunction(sql,'public.enqueue_booking_reminders(integer)');
@@ -243,6 +246,17 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     sql('update staff_time_off set cancelled_at=now();');
     assert.equal(enqueueReminders(), '1');
     assert.match(reminders(closedBooking), /^reminder_2h@/, 'the day is open again');
+    // The same for a closed branch, whoever the master is.
+    const shutBranch=randomUUID(),shutBooking=booked('95 minutes');
+    sql(`update bookings set biz_id='${closedBiz}',branch_id='${shutBranch}' where id='${shutBooking}';
+      update booking_notification_outbox set created_at=now()-interval '7 days' where booking_id='${shutBooking}';
+      insert into branch_closures(branch_id,date_from,date_to) select '${shutBranch}',(start_at at time zone 'Asia/Bishkek')::date,(start_at at time zone 'Asia/Bishkek')::date from bookings where id='${shutBooking}';`);
+    assert.equal(call(`select booking_day_closed('${shutBooking}');`), 't');
+    assert.equal(enqueueReminders(), '0', 'nobody is told to come to a closed branch');
+    sql('update branch_closures set cancelled_at=now();');
+    assert.equal(call(`select booking_day_closed('${shutBooking}');`), 'f');
+    assert.equal(enqueueReminders(), '1');
+    assert.match(reminders(shutBooking), /^reminder_2h@/, 'the branch is open again');
     // Reschedule: a new revision with a fresh confirmation inside the lead time gets no 24 h reminder;
     // the old reminder belongs to the old revision and is fenced as obsolete before any send.
     sql(`update bookings set start_at=now()+interval '21 hours' where id='${moved}';`);

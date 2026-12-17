@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -26,9 +27,11 @@ import { salonStyles as styles } from './salonStyles';
  * then today's opening state of the selected branch when package S knows it. With a cover the thumb
  * opens the photo full-screen.
  */
-export function SalonIdentity({ business, opening, action }: {
+export function SalonIdentity({ business, opening, closed = null, action }: {
     business: BusinessPageBusiness;
     opening: OpeningState | null;
+    /** «Филиал закрыт по 10 янв. включительно»: comes before the usual hours. */
+    closed?: string | null;
     /** On the right of the name: the favorites heart. */
     action?: ReactNode;
 }) {
@@ -38,7 +41,7 @@ export function SalonIdentity({ business, opening, action }: {
     const ratingText = rating.kind === 'new'
         ? t('discovery.business.newSalon')
         : t('discovery.business.ratingLine', { value: rating.label, reviews: reviewCountText(t, rating.count) });
-    const meta = [ratingText, opening ? openingStateText(opening, t) : null].filter(Boolean).join(' · ');
+    const meta = [ratingText, closed ?? (opening ? openingStateText(opening, t) : null)].filter(Boolean).join(' · ');
     const cover = business.cover_url || null;
 
     return (
@@ -212,9 +215,11 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay
                         : formatShortDay(nearest.day, locale, { lower: true })}, ${nearest.time}`
                 : null;
             const label = nearestText ? t('discovery.salon.panel.nearestAction', { nearest: nearestText }) : null;
+            const closed = readClosedDay(query.data.branch.closure);
+            const closedText = closed ? [closedDayText(closed, day, today, locale, t), closed.note].filter(Boolean).join('. ') : null;
             body = nearest && label ? (
                 <View style={styles.panelError} testID="business-panel-none">
-                    <Text style={styles.panelText}>{t('discovery.salon.panel.none', { day: word })}</Text>
+                    <Text style={styles.panelText}>{closedText ?? t('discovery.salon.panel.none', { day: word })}</Text>
                     {/* Moves the panel to that day; it does not open the flow (as W3). */}
                     <MotionPressable
                         onPress={() => onPickDay(nearest.day)}
@@ -227,7 +232,7 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay
                     </MotionPressable>
                 </View>
             ) : (
-                <Text style={styles.panelText} testID="business-panel-none">{t('discovery.salon.panel.noneTwoWeeks')}</Text>
+                <Text style={styles.panelText} testID="business-panel-none">{closedText ?? t('discovery.salon.panel.noneTwoWeeks')}</Text>
             );
         }
     }

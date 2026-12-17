@@ -8,6 +8,8 @@ interface ShiftControlsProps {
     isOpen: boolean;
     isClosed: boolean;
     isDayOff: boolean;
+    /** The day is free because the branch is closed. */
+    branchClosed?: boolean;
     loading: boolean;
     saving: boolean;
     staffId?: string;
@@ -21,6 +23,7 @@ export function ShiftControls({
     isOpen,
     isClosed,
     isDayOff,
+    branchClosed = false,
     loading,
     saving,
     staffId,
@@ -41,7 +44,7 @@ export function ShiftControls({
                 <>
                     {isDayOff ? (
                         <div className="text-sm text-amber-600 dark:text-amber-400 font-medium px-3 py-2 bg-amber-50 dark:bg-amber-900/20 rounded-md border border-amber-200 dark:border-amber-800">
-                            {t('staff.finance.shift.dayOff', 'Выходной день')}
+                            {branchClosed ? t('branchClosed.short') : t('staff.finance.shift.dayOff', 'Выходной день')}
                         </div>
                     ) : (
                         <Button

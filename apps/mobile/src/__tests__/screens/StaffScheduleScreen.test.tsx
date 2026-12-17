@@ -64,6 +64,7 @@ describe('StaffScheduleScreen (S3)', () => {
             { date: week[1], intervals: [{ start: '10:00', end: '16:00' }], breaks: [], branch_id: 'other', tz: TZ, source: 'day' },
             { date: week[2], intervals: [], breaks: [], branch_id: null, tz: TZ, source: 'week' },
             { date: week[3], intervals: [], breaks: [], branch_id: null, tz: TZ, source: 'absence' },
+            { date: week[5], intervals: [], breaks: [], branch_id: 'home', tz: TZ, source: 'week', branch_closed: true, branch_closed_until: week[6], branch_closed_note: 'Ремонт' },
         ] } });
 
         renderScreen();
@@ -76,6 +77,11 @@ describe('StaffScheduleScreen (S3)', () => {
         expect(within(screen.getByTestId(`schedule-day-${week[2]}`)).getByText('Выходной')).toBeTruthy();
         expect(within(screen.getByTestId(`schedule-day-${week[3]}`)).getByText('Не работает')).toBeTruthy();
         expect(within(screen.getByTestId(`schedule-day-${week[4]}`)).getByText('График не задан')).toBeTruthy();
+        // A closed branch is not the master's day off: the reason and the last day are shown.
+        const closed = within(screen.getByTestId(`schedule-day-${week[5]}`));
+        expect(closed.getByText('Филиал закрыт')).toBeTruthy();
+        expect(closed.getByText(/^Филиал закрыт по .+ включительно$/)).toBeTruthy();
+        expect(closed.getByText('Ремонт')).toBeTruthy();
         expect(screen.getByText('Текущая неделя')).toBeTruthy();
         expect(screen.getByText('Следующая неделя')).toBeTruthy();
         expect(api).toHaveBeenCalledWith(`/api/staff/me/schedule?from=${week[0]}&to=${lastDay}`, { headers: { 'x-kezek-staff-id': 'staff-1' } });

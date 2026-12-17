@@ -14,6 +14,7 @@ import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { readPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { runQuickBookGuest } from '@/lib/quickBookGuestService';
 import { createSignedInQuickHold } from '@/lib/quickHoldHttpService';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { createSupabaseAdminClient, createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -31,6 +32,7 @@ export function createHandlerDeps(): HandlerDeps {
         origin: getPublicSiteOrigin(),
         readSalonPage: (slug) => readPublicBusinessPage(anon, slug),
         readHours: (bizId, branchIds) => readBranchWeekHours(bizId, branchIds, admin),
+        readClosures: (branchIds, from) => readClosuresAhead(admin, branchIds, from),
         findOwner: (phone) => findUniqueWhatsAppOwnerByPhone(admin, phone),
         modelEnabled: clientAssistantEnabled,
         model: clientAssistantModel(),

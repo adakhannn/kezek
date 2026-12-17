@@ -212,4 +212,13 @@ export const serverStaffRu = {
     'server.staff.promotionRevertFailed': 'Не удалось отменить акцию',
     'server.staff.promotionRevertRetry': 'Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.',
     'server.staff.shiftPricingChanged': 'Цена по записи изменилась — проверьте сумму и закройте снова.',
+    'server.staff.closureForbidden': 'Закрывать филиалы могут владелец и менеджеры бизнеса.',
+    'server.staff.closureAlready': 'На эти даты филиал уже закрыт.',
+    'server.staff.closureNotFound': 'Закрытие уже отменено или закончилось. Обновите страницу.',
+    'server.staff.closureBranch': 'Филиал недоступен. Обновите страницу.',
+    'server.staff.closureInvalid': 'Проверьте даты и причину: закрыть можно с сегодняшнего дня и не дальше чем на год вперёд, причина — до 240 символов.',
+    'server.staff.closureBookings': 'На эти даты есть записи клиентов.',
+    'server.staff.closureUnavailable': 'Закрыть филиал на даты пока нельзя: сервис обновляется. Попробуйте позже.',
+    'server.staff.closureFailed': 'Не удалось сохранить. Изменения не применены.',
+    'server.staff.branchClosedToday': 'Филиал сегодня закрыт. Открыть смену нельзя.',
 } as const;

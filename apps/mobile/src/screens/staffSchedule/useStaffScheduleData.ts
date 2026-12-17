@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { readClosedDay, type ClosedDay } from '@shared-client/branchClosures';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import { useCurrentStaff } from '../../hooks/useCurrentStaff';
@@ -18,6 +19,8 @@ export type ScheduleDayView = {
     intervals: TimeRange[];
     breaks: TimeRange[];
     branchId: string | null;
+    /** The branch is closed for this day: until when and the words of the manager. */
+    closed?: ClosedDay;
 };
 
 /** The explicit model's day (GET /api/staff/me/schedule, apps/web/src/lib/scheduling/model.ts). */
@@ -29,6 +32,10 @@ type EffectiveDay = {
     source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
     /** Only with source 'absence'; an older server does not send it. */
     time_off_kind?: 'absence' | 'day_off';
+    /** The branch is closed for this day: no hours, whatever the schedule under it says. An older server does not send it. */
+    branch_closed?: boolean;
+    branch_closed_until?: string;
+    branch_closed_note?: string | null;
 };
 
 function statusOf(error: unknown): number | undefined {
@@ -46,7 +53,8 @@ export function dayFromEffective(day: EffectiveDay): ScheduleDayView {
     const kind = day.source === 'unconfigured' ? 'unconfigured'
         : day.source === 'absence' ? (day.time_off_kind === 'day_off' ? 'off' : 'absence')
             : intervals.length > 0 ? 'working' : 'off';
-    return { date: day.date, kind, intervals, breaks: ranges(day.breaks), branchId: day.branch_id ?? null };
+    const closed = day.branch_closed ? readClosedDay({ until: day.branch_closed_until ?? day.date, note: day.branch_closed_note }) : null;
+    return { date: day.date, kind, intervals, breaks: ranges(day.breaks), branchId: day.branch_id ?? null, ...(closed ? { closed } : {}) };
 }
 
 /**

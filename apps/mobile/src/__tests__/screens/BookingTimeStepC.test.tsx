@@ -247,6 +247,11 @@ describe('time step rules', () => {
         const parsed = parseDayCounts({ ok: true, data: { days: [{ day: '2026-12-09', state: 'open', count: 3, window: null }, { day: 5, state: 'open' }, { day: '2026-12-10', state: 'weird' }] } });
         expect([...parsed.keys()]).toEqual(['2026-12-09']);
         expect(() => parseDayCounts({ ok: true, data: [] })).toThrow();
+        // A closed branch is said, not called a day off; an answer of an older server has no closure.
+        const closed = parseDayCounts({ ok: true, data: { days: [{ day: DAYS[0], state: 'off', count: 0, closure: { until: DAYS[1], note: 'Ремонт' } }, { day: DAYS[1], state: 'off', count: 0 }] } });
+        expect([closed.get(DAYS[0])?.closure, closed.get(DAYS[1])?.closure]).toEqual([{ until: DAYS[1], note: 'Ремонт' }, undefined]);
+        const items = dayStripItems({ dates: DAYS.slice(0, 2), today: DAYS[0], locale: 'ru', t: tRu, counts: closed, countsLoading: false, isDayOff: () => false, live: null });
+        expect(items.map((item) => [item.available, /филиал закрыт/.test(item.accessibilityLabel ?? '')])).toEqual([[false, true], [false, false]]);
     });
 
     test('branch sheet: only branches that have every chosen service, mapped by name', () => {

@@ -1,6 +1,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { localDayAndMinutes } from '@shared-client/availability';
+import { closedDayText, readClosedDay } from '@shared-client/branchClosures';
 import type { RankingBadge } from '@shared-client/rankings';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -304,6 +305,7 @@ export function BusinessPageContent({
     // «Сегодня выходной» never sits above a panel that shows free time today (as W3).
     const todayFree = panelDay === today && panel.data ? Boolean(panelStrip(panel.data, today, today)?.cells.some(Boolean)) : false;
     const opening = openingRaw?.kind === 'closedToday' && todayFree ? null : openingRaw;
+    const closedToday = readClosedDay(openingAnswer.data?.branch.closure);
     const stripShown = useRef(false);
     const animateStrip = !stripShown.current;
     useEffect(() => {
@@ -401,6 +403,7 @@ export function BusinessPageContent({
                 <SalonIdentity
                     business={business}
                     opening={opening}
+                    closed={closedToday ? closedDayText(closedToday, today, today, locale, t) : null}
                     action={<BusinessFavoriteButton name={business.name} branches={branches} />}
                 />
             </View>

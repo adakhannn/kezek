@@ -188,8 +188,8 @@ export function ShiftQuickSections({
             {financeData.isDayOff && !isOpen && !shift ? (
                 <FeedbackBanner
                     variant="warning"
-                    title={t('staff.shiftQuick.dayOffTitle')}
-                    message={t('staff.shiftQuick.dayOffMessage')}
+                    title={financeData.branchClosed ? t('branchClosed.today') : t('staff.shiftQuick.dayOffTitle')}
+                    message={t(financeData.branchClosed ? 'staff.shiftQuick.branchClosedMessage' : 'staff.shiftQuick.dayOffMessage')}
                     compact
                 />
             ) : null}

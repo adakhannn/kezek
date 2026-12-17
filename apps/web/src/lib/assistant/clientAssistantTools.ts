@@ -14,6 +14,7 @@ import { logError, logWarn } from '@/lib/log';
 import type { BranchWeekHours } from '@/lib/publicBranchHours';
 import type { PublicBusinessPageData, PublicService } from '@/lib/publicBusinessPageData';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
 
 /**
  * The tools of the client booking chat (docs/assistant/ASSISTANT.md §v3). Everything is public or the client's own:
@@ -40,6 +41,8 @@ type Reader = Rpc & { from(table: string): { select(columns: string): ReadQuery 
 export type ClientToolContext = {
     salon: Pick<PublicBusinessPageData, 'biz' | 'branches' | 'services' | 'staff'>;
     branchHours: Record<string, BranchWeekHours>;
+    /** The dates the branches are closed for from today on (holidays, repairs). */
+    closures?: ClosuresByBranch;
     /** Anonymous client: the public catalogue reads (service_staff, services, staff and branch names). */
     anon: Reader;
     /** The client's own session (RLS): slots as the booking page reads them, and the client's own bookings. */
@@ -245,6 +248,9 @@ function getSalonInfo(ctx: ClientToolContext): ToolResult {
             address: text(branch.address),
             ...(branch.inherit_business_contacts === false ? { phone: text(branch.contact_phone, 40), whatsapp: text(branch.contact_whatsapp, 40) } : {}),
             opening_hours: ctx.branchHours[branch.id] ?? null,
+            ...(ctx.closures?.[branch.id]?.length
+                ? { closed_dates: ctx.closures[branch.id].slice(0, 10).map((item) => ({ from: item.from, to: item.to, reason: text(item.note, 240) })) }
+                : {}),
         })),
     });
 }
@@ -324,6 +330,7 @@ function engineContext(ctx: ClientToolContext): EngineContext {
         drafts: ctx.drafts,
         onDraft: ctx.onDraft,
         now: ctx.now,
+        closures: async (branchId) => ctx.closures?.[branchId] ?? [],
     };
 }
 

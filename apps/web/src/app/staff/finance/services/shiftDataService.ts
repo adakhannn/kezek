@@ -116,6 +116,8 @@ export interface ShiftDataServiceResult {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    /** The day is free because the branch is closed for it. */
+    branchClosed: boolean;
     allShifts: Array<{
         shift_date: string;
         status: string;
@@ -651,6 +653,7 @@ export async function getShiftData({
         currentHoursWorked,
         currentGuaranteedAmount,
         isDayOff,
+        branchClosed: scheduledDay?.day.branch_closed === true,
         allShifts,
         stats,
     };
@@ -698,6 +701,7 @@ export type FinanceResponsePayload = {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    branchClosed: boolean;
     stats: ShiftDataServiceResult['stats'];
 };
 
@@ -736,6 +740,7 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
         currentHoursWorked: result.currentHoursWorked,
         currentGuaranteedAmount: result.currentGuaranteedAmount,
         isDayOff: result.isDayOff,
+        branchClosed: result.branchClosed,
         stats: result.stats,
     };
 }

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { isFinanceDate, readFinanceCalendar } from '@/lib/finance/calendar';
 import { logError } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -22,7 +23,7 @@ export async function runDashboardStaffShiftOpen({ req, supabase, admin, bizId, 
     if (!existing && ymd !== calendar.todayDate) return { ok: false, statusCode: 409, errorType: 'validation', message: 'За прошлый день можно повторно открыть только существующую смену с сохранённым временем открытия.' };
     if (!existing && !staff.branch_id) return { ok: false, statusCode: 400, errorType: 'validation', message: 'У сотрудника не указан филиал.' };
     const scheduled = !existing && explicitSchedulingEnabled() ? await readScheduledDay(staffId, bizId, ymd) : null;
-    if (scheduled && !scheduled.expectedStart) return { ok: false, statusCode: 400, errorType: 'validation', message: 'На этот день не назначены рабочие часы. Сначала настройте график сотрудника.' };
+    if (scheduled && !scheduled.expectedStart) return { ok: false, statusCode: 400, errorType: 'validation', message: scheduled.day.branch_closed ? serverStaffRu['server.staff.branchClosedToday'] : 'На этот день не назначены рабочие часы. Сначала настройте график сотрудника.' };
     const { expectedStart } = existing ? { expectedStart: null } : scheduled ?? await resolveExpectedStart({ supabase, bizId, staffId, ymd, timezone: calendar.timezone });
     const now = new Date();
     const { data, error } = await supabase.rpc('open_staff_shift_safe', {

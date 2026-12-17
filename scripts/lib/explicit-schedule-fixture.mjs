@@ -51,7 +51,7 @@ function baselineTrigger(baseline, name, table) {
 // check_explicit_schedule_booking, redefined by 20261223090000_booking_absence_guard (applied below), and
 // 20261223100000 (schedule_planned_day split out of schedule_effective_day, branch locks FOR NO KEY UPDATE
 // in transfer_staff_home and replace_branch_schedule), applied whole after it, 20261231240000 (the
-// refusals over bookings name them) and 20261231280000 (a day closed over bookings).
+// refusals over bookings name them), 20261231280000 (a day closed over bookings) and 20261231310000 (a closed branch).
 const SCHEDULE_FUNCTIONS = [
     'schedule_validate_day', 'schedule_actor_can_manage', 'schedule_bound_to_branch', 'resolve_staff_day_legacy',
     'schedule_effective_day', 'resolve_staff_day', 'schedule_contains_booking', 'publish_staff_schedule',
@@ -198,6 +198,12 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     const close = '20261231280000_close_day_with_bookings.sql';
     await sql(part(await migration(close), close, 'create function private.booking_on_closed_day(', '-- ---------------------------------------------------------------- 5.'));
     await sql('alter table public.staff_time_off add column open_bookings_accepted boolean not null default false;');
+    // 20261231310000: a branch closed for dates. All but the reminders and the list of 20261231280000, which need other tables.
+    const closures = '20261231310000_branch_closures.sql';
+    const closuresText = await migration(closures);
+    await sql(liveFunctionSql('private.tenant_reference_guard()'));
+    await sql(part(closuresText, closures, 'create table public.branch_closures (', 'CREATE OR REPLACE FUNCTION public.enqueue_booking_reminders('));
+    await sql(part(closuresText, closures, 'create function public.close_branches(', '\ncommit;'));
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

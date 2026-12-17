@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import ScheduleCalendar from '@/components/scheduling/ScheduleCalendar';
+import ScheduleCalendar, { ScheduleDays } from '@/components/scheduling/ScheduleCalendar';
 
 const snapshot = { revision: 0, timezone: 'Asia/Bishkek', today: '2026-09-18', days: [{ date: '2026-09-18', branch_id: 'branch', source: 'unconfigured', intervals: [], breaks: [] }] };
 describe('explicit schedule screens', () => {
@@ -21,6 +21,16 @@ describe('explicit schedule screens', () => {
         render(<ScheduleCalendar endpoint="/api/staff/me/schedule" branches={[]} />);
         expect(await screen.findAllByText('Выходной')).toHaveLength(1);
         expect(screen.getAllByText('scheduleForm.statusAbsence')).toHaveLength(2);
+    });
+    test('a day of a closed branch says so with the reason and cannot be edited', async () => {
+        const closed = { date: '2026-09-18', branch_id: 'branch', source: 'week', intervals: [], breaks: [], branch_closed: true, branch_closed_until: '2026-09-19', branch_closed_note: 'Ремонт' };
+        const off = { date: '2026-09-20', branch_id: 'branch', source: 'week', intervals: [], breaks: [] };
+        render(<ScheduleDays snapshot={{ ...snapshot, days: [closed, off] } as never} branches={[]} onEdit={jest.fn()} />);
+        expect(screen.getByText('branchClosed.short')).toBeTruthy();
+        expect(screen.getByText('Ремонт')).toBeTruthy();
+        expect(screen.getAllByText('Выходной')).toHaveLength(1);
+        // Its hours are still in the plan: an editor opened on the empty day would overwrite them.
+        expect(screen.getAllByRole('button')).toHaveLength(1);
     });
     test('network failure is not rendered as an empty schedule', async () => {
         global.fetch = jest.fn().mockRejectedValue(new Error('Связь прервана'));

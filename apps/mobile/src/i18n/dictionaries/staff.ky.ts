@@ -141,6 +141,7 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
 
     'staff.shiftQuick.dayOffTitle': 'Дем алыш',
     'staff.shiftQuick.dayOffMessage': 'Бүгүн дем алыш деп белгиленген, ошондуктан сменаны ачууга болбойт.',
+    'staff.shiftQuick.branchClosedMessage': 'Сменаны ачууга болбойт. Графигиңиз өзгөргөн жок.',
     'staff.shiftQuick.statusTitle': 'Сменанын статусу',
     'staff.shiftQuick.notStarted': 'Башталган жок',
     'staff.shiftQuick.openedAt': 'Ачылган',

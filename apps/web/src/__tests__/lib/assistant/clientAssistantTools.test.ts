@@ -120,6 +120,16 @@ describe('client chat tools', () => {
         expect(db.rpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_biz_id: BIZ, p_branch_id: BRANCH }));
     });
 
+    test('a closed branch: the salon info names the dates, free slots say why a day is empty', async () => {
+        const { ctx } = context({ closures: { [BRANCH]: [{ from: '2026-12-17', to: '2026-12-18', note: 'Ремонт' }] } });
+        const [first, second] = parse(await executeClientTool(ctx, 'get_salon_info', {})).branches;
+        expect(first.closed_dates).toEqual([{ from: '2026-12-17', to: '2026-12-18', reason: 'Ремонт' }]);
+        expect(second).not.toHaveProperty('closed_dates');
+        const find = async (from: string, to: string) => parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: from, date_to: to }));
+        expect((await find('2026-12-16', '2026-12-17')).branch_closed_days).toEqual([{ date: '2026-12-17', closed_until: '2026-12-18', reason: 'Ремонт' }]);
+        expect(await find('2026-12-16', '2026-12-16')).not.toHaveProperty('branch_closed_days');
+    });
+
     test('find_free_slots beyond the 60-day horizon is refused', async () => {
         const { ctx } = context();
         expect(parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: '2027-03-01', date_to: '2027-03-02' })).error).toBe('range_invalid');

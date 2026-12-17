@@ -1,3 +1,5 @@
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
+import { formatInTimeZone } from 'date-fns-tz';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { JSX } from 'react';
@@ -12,7 +14,9 @@ import { resolveViewerAudience } from '@/lib/clientAudience';
 import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { generateAlternates } from '@/lib/seo';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export async function generateMetadata({
     params,
@@ -77,9 +81,12 @@ export default async function Page({
     // «Для кого» (docs/AUDIENCE_SPLIT.md): the page opens by a direct link whatever the side; services
     // are filtered for it and a salon for the other side shows a hint with a switch.
     // The opening line (direction C §5.2) and the link's branch, specialty, day, master and services.
-    const [viewer, branchHours, query] = await Promise.all([
+    const branchIds = data.branches.map((branch) => branch.id);
+    const today = formatInTimeZone(new Date(), resolveBusinessTimeZone(data.biz.tz), 'yyyy-MM-dd');
+    const [viewer, branchHours, closures, query] = await Promise.all([
         resolveViewerAudience(),
-        readBranchWeekHours(data.biz.id, data.branches.map((branch) => branch.id)),
+        readBranchWeekHours(data.biz.id, branchIds),
+        readClosuresAhead(getServiceClient(), branchIds, today),
         searchParams ?? Promise.resolve({}),
     ]);
 
@@ -92,6 +99,7 @@ export default async function Page({
                 signedIn={viewer.signedIn}
                 params={parseSalonParams(query)}
                 branchHours={branchHours}
+                closures={closures}
             />
         </>
     );

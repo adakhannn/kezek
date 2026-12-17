@@ -212,4 +212,13 @@ export const serverStaffEn = {
     'server.staff.promotionRevertFailed': 'Could not undo the promotion',
     'server.staff.promotionRevertRetry': 'The shift is being saved or closed right now. Please try again.',
     'server.staff.shiftPricingChanged': 'The booking price has changed. Check the amount and close again.',
+    'server.staff.closureForbidden': 'Only the business owner and managers can close branches.',
+    'server.staff.closureAlready': 'The branch is already closed on these dates.',
+    'server.staff.closureNotFound': 'This closure is already cancelled or over. Refresh the page.',
+    'server.staff.closureBranch': 'The branch is not available. Refresh the page.',
+    'server.staff.closureInvalid': 'Check the dates and the reason: a branch can be closed from today and up to a year ahead; the reason is up to 240 characters.',
+    'server.staff.closureBookings': 'Clients are booked on these dates.',
+    'server.staff.closureUnavailable': 'Branches cannot be closed for dates yet: the service is being updated. Please try again later.',
+    'server.staff.closureFailed': 'Could not save. No changes were made.',
+    'server.staff.branchClosedToday': 'The branch is closed today. A shift cannot be opened.',
 } as const;

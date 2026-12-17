@@ -26,6 +26,7 @@ import type { PublicBusinessPageData } from '@/lib/publicBusinessPageData';
 import type { QuickBookGuestInput } from '@/lib/quickBookGuestService';
 import type { QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
 
 /**
  * One inbound message of a booking chat in a messenger → the replies to send: the conversation, the model turn, the booking
@@ -60,6 +61,8 @@ export type ChatDeps = {
     origin: string;
     readSalonPage: (slug: string) => Promise<PublicBusinessPageData | null>;
     readHours: (bizId: string, branchIds: string[]) => Promise<Record<string, BranchWeekHours>>;
+    /** The dates the branches are closed for from `from` on. */
+    readClosures?: (branchIds: string[], from: string) => Promise<ClosuresByBranch>;
     /** The one account that owns the sender by verified data, or null. */
     findOwner: (sender: string) => Promise<string | null>;
     modelEnabled: () => boolean;
@@ -433,6 +436,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
         toolContext = {
             salon: page,
             branchHours: await deps.readHours(salon.biz_id, page.branches.map((branch) => branch.id)),
+            closures: await deps.readClosures?.(page.branches.map((branch) => branch.id), salonToday(tz, now)),
             anon: deps.anon,
             // Free slots through the public slot RPC (anon may call it, as the booking page does before sign-in).
             db: deps.anon,

@@ -10,6 +10,7 @@ import { AuthChoiceModal } from './components/AuthChoiceModal';
 import { GuestBookingModal } from './components/GuestBookingModal';
 import { BookingFlowFrame } from './flow/BookingFlowFrame';
 import { BranchSheet, MasterSheet, SHEET_CLOSE_DELAY_MS, StepNotice, type BranchOption } from './flow/ChoiceSteps';
+import { ClosedDaysNotice, ClosedDayText } from './flow/ClosedBranch';
 import { ReviewStep } from './flow/ReviewStep';
 import { ExistingVisitsNotice, NearestDayButton, slotKey, TimeStep } from './flow/TimeStep';
 import { dayName, priceLabel, whenLine, type FlowLocale } from './flow/bookingFormat';
@@ -628,7 +629,9 @@ export default function BookingForm({ data }: { data: Data }) {
         }
         emptyContent = (
             <>
-                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">{t('booking.time.noSlots', 'На этот день мест нет')}</p>
+                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">
+                    {dayCount?.closure ? <ClosedDayText closed={dayCount.closure} day={dayStr} today={todayStr} /> : t('booking.time.noSlots', 'На этот день мест нет')}
+                </p>
                 {action}
             </>
         );
@@ -668,6 +671,7 @@ export default function BookingForm({ data }: { data: Data }) {
                 empty={emptyContent}
                 notices={(
                     <>
+                        <ClosedDaysNotice dates={dates} counts={counts} today={todayStr} />
                         {rebookStaffNotice ? (
                             <AlertBanner variant="warning" compact message={t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')} />
                         ) : null}

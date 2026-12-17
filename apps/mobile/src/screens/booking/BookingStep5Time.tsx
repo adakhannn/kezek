@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
+import { closedDaysNotices, closedDayText } from '@shared-client/branchClosures';
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatVisitWhen } from '@shared-client/visitFormat';
@@ -253,6 +254,10 @@ export default function BookingStep5Time() {
     const live = selectedDate && !isLoading && !hasMore && !slotsFailed ? { day: selectedDate, count: shown.length } : null;
     const days = dayStripItems({ dates, today: todayInTz, locale, t, counts, countsLoading: dayCounts.isLoading, isDayOff, live });
 
+    // Closed for dates: those days are struck through like days off, the banner says why and until when.
+    const closedNotices = closedDaysNotices(dates.map((day) => ({ day, closure: counts?.get(day)?.closure })), todayInTz, locale, t);
+    const closedDay = selectedDate ? counts?.get(selectedDate)?.closure : undefined;
+
     const staffName = (staffId: string) => bookingData.staff.find((person) => person.id === staffId)?.full_name ?? null;
     const parts = groupSlotsByPartOfDay(shown, tz);
     const groups: SlotGridGroup[] = (['morning', 'afternoon', 'evening'] as const)
@@ -429,7 +434,9 @@ export default function BookingStep5Time() {
     } else if (!hasMore) {
         slotsBlock = (
             <View style={styles.empty} testID="booking-slots-empty">
-                <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">{t('booking.time.noSlots')}</Text>
+                <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
+                    {closedDay ? closedDayText(closedDay, selectedDate, todayInTz, locale, t) : t('booking.time.noSlots')}
+                </Text>
                 {nearestOpen ? (
                     <NearestButton day={nearestOpen} onSelect={handleSelectDate} />
                 ) : !counts ? (
@@ -524,6 +531,12 @@ export default function BookingStep5Time() {
                     style={bookingStepStyles.banner}
                 />
             ) : null}
+
+            {closedNotices.map((item) => (
+                <View key={item.text} testID="booking-branch-closed">
+                    <FeedbackBanner variant="info" compact message={[item.text, item.note].filter(Boolean).join('. ')} style={bookingStepStyles.banner} />
+                </View>
+            ))}
 
             <View style={styles.days}>
                 <Text style={styles.month} testID="booking-month">{monthCaption(dates, locale)}</Text>

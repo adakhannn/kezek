@@ -227,7 +227,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | --- | --- |
 | Доступ | Staff cookie; query/body не читаются |
 | Limiter | Нет в route |
-| Успех | `data` содержит `today`, `allShifts`, `bookings`, `services`, `staffPercentMaster`, `staffPercentSalon`, `percentConfigured` (false, если в карточке нет процента: страница пишет «Процент не задан», а суммы считаются по запасным 60/40, как в SQL), `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff`, `stats` |
+| Успех | `data` содержит `today`, `allShifts`, `bookings`, `services`, `staffPercentMaster`, `staffPercentSalon`, `percentConfigured` (false, если в карточке нет процента: страница пишет «Процент не задан», а суммы считаются по запасным 60/40, как в SQL), `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff` (и `branchClosed: true`, когда день свободен из-за закрытого филиала), `stats` |
 | Нет смены | `data.today`: `exists: false`, `status: none`, `shift: null`, `items: []` |
 | Ошибки | 500 при ошибке чтения смены или истории; исключения контекста — по общей обёртке |
 
@@ -625,7 +625,7 @@ Body — строгая `recordStaffPayoutSchema`:
 | Доступ | Manager + staff; `id` — UUID |
 | Query | Строгая `staffFinanceByIdQuerySchema`: только необязательная календарная `date` в `YYYY-MM-DD`, год 1900–2100; без неё текущая дата |
 | Limiter | Нет в route |
-| Успех | `data`: `today`, `bookings`, `services`, `allShifts`, `staffPercentMaster`, `staffPercentSalon`, `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff`, `stats` |
+| Успех | `data`: `today`, `bookings`, `services`, `allShifts`, `staffPercentMaster`, `staffPercentSalon`, `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff` (и `branchClosed: true`, когда день свободен из-за закрытого филиала), `stats` |
 | Ошибки | 400 validation для query/UUID; 401/403 от manager wrapper; 404 not_found при staff-проверке; 500 internal при ошибках смен/истории; прочие исключения — по общей обёртке |
 
 `today` содержит `exists`, `status`, `shift`, `items`; без смены это false/none/null/пустой массив. Вложенная смена и позиции строятся отдельным legacy-сервисом; полная форма — в источнике ниже. Query `period`, `start_date`, `end_date` из старого описания отклоняются. Часть ошибок загрузки позиций/bookings/services сводится к пустым данным; история без пагинации. Нельзя обещать ни тот же формат, ни те же расчёты, что у `/staff/finance`, без сравнения построителей.

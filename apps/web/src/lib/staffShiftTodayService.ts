@@ -160,6 +160,7 @@ export async function runStaffShiftToday({
             bookings: todayBookings,
             services: availableServices,
             isDayOff,
+            ...(scheduled?.day.branch_closed ? { branchClosed: true } : {}),
             stats,
         },
     };

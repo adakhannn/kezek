@@ -17,6 +17,7 @@ import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
 import { favoritesKeys, fetchBusinessFavoriteStats, retryFavoritesRead } from '../../favorites/favoritesApi';
 import { branchPlanLimitText } from '../billing/billingData';
+import BranchClosuresSection from './BranchClosuresSection';
 import { branchBookingUrl } from './branchForm';
 import { catalogApi, catalogKeys } from './catalogApi';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
@@ -149,6 +150,11 @@ export default function BranchesScreen({ navigation, route }: Props) {
                                 ))}
                             </View>
                         )}
+                        <BranchClosuresSection
+                            bizId={bizId}
+                            timezone={tz}
+                            branches={data.branches.filter((branch) => branch.is_active).map((branch) => ({ id: branch.id, name: text(branch.name) }))}
+                        />
                     </Screen>
                 );
             }}

@@ -18,6 +18,7 @@ import { billingKy } from './billing.ky';
 import { bookingKy } from './booking.ky';
 import { bookingFlowKy } from './bookingFlow';
 import { bookingsKy } from './bookings.ky';
+import { branchClosuresKy } from './branchClosures';
 import { branchesKy } from './branches.ky';
 import { businessKy } from './business.ky';
 import { cabinetKy } from './cabinet.ky';
@@ -70,6 +71,7 @@ export const ky: Translations = Object.assign(
     staffKy,
     schedulingKy,
     scheduleFormKy,
+    branchClosuresKy,
     servicesKy,
     branchesKy,
     financeKy,

@@ -261,9 +261,9 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/bookings/to-decide/route.ts) → [HTTP](../../apps/web/src/lib/scheduling/bookingsToDecide.ts) → `bookings_to_decide` ([20261231280000](../../supabase/migrations/20261231280000_close_day_with_bookings.sql)). Правила — [EXPLICIT_STAFF_SCHEDULES](../EXPLICIT_STAFF_SCHEDULES.md#закрыть-день-с-записями-решить-позже).
 
-«Нужно решить»: подтверждённые записи на дни, когда их мастер не работает. Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID, `&staff_id=` — UUID, только один мастер. Управляющие получают записи бизнеса, администратор филиала — своего филиала; остальные, в том числе мастер, — пустой список.
+«Нужно решить»: подтверждённые записи на дни, когда их мастер не работает или филиал закрыт. Доступ: cookie-сессия или `Authorization: Bearer`. `?biz_id=` — UUID, `&staff_id=` — UUID, только один мастер. Управляющие получают записи бизнеса, администратор филиала — своего филиала; остальные, в том числе мастер, — пустой список.
 
-Успех: `{ "ok": true, "bookings": [...], "total": number }`, до 20, ближайший визит первым: `id`, `start_at`, `end_at`, `timezone`, `client_name`, `staff_name`, `services: [{ name_ru, name_ky, name_en }]`, `staff_id`, `branch_name`, `queue` (талон живой очереди), `can_move`. Телефона нет. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`, в том числе пока миграция не применена.
+Успех: `{ "ok": true, "bookings": [...], "total": number }`, до 20, ближайший визит первым: `id`, `start_at`, `end_at`, `timezone`, `client_name`, `staff_name`, `services: [{ name_ru, name_ky, name_en }]`, `staff_id`, `branch_name`, `queue` (талон живой очереди), `can_move`, `branch_closed` (причина — закрытый филиал; с миграции 20261231310000). Телефона нет. Ошибки: `400 / validation`; `401 / auth`; `500 / internal`, в том числе пока миграция не применена.
 
 <!-- api-contract: GET /api/bookings/[id]/move -->
 ### GET `/api/bookings/[id]/move`
@@ -673,6 +673,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | `window` | `hours`, расширенные до целых часов, ограничены 4–16 ч (дольше 16 ч — с начала окна); без часов — 09:00–21:00 |
 | `mask` | по символу на ячейку 30 минут окна в день `day`: `1` — хотя бы одно время начала в `[начало ячейки, конец)`. `buildAvailabilityMask` из S2 |
 | `freeCount` | число разных времён начала в `day` (столько же, сколько чисел покажет лента дней) |
+| `closure` | только когда филиал [закрыт на этот день](../EXPLICIT_STAFF_SCHEDULES.md#закрыть-филиал-на-даты): `{ until, note }`, последний закрытый день и слова салона (`null`, если их нет); `hours` тогда `[]`. Не прочиталось — поля нет, остальной ответ прежний |
 | `status` | `ok` или `unavailable` — расчёт этого филиала не удался или дольше 3 с: без `mask`/`nearest`/`freeCount`, остальной ответ возвращается (частичный ответ, не 500) |
 | `hasPromotion` | у бизнеса есть акция, которую клиент может получить сегодня, хотя бы в одном активном филиале: активна, тип поддерживается (`free_after_n_visits`, `first_visit_discount`) с верными параметрами, `valid_from`/`valid_to` включают сегодняшний день **по часовому поясу бизнеса** (с 2026-12-10, R12) |
 | `branches[].hasPromotion` | то же для одного филиала (с 2026-12-10, необязательное поле): значок акции на главной и карте ставится по филиалу |
@@ -696,7 +697,7 @@ Browser сохраняет только request ID под хешем actor/actio
 {"ok":true,"data":{"branchId":"…","tz":"Asia/Bishkek","generatedAt":"…","days":[{"day":"2026-12-09","state":"open","count":12,"firstStartAt":"2026-12-09T03:00:00Z","window":{"start":"09:00","end":"20:00"}},{"day":"2026-12-10","state":"full","count":0,"firstStartAt":null,"window":{"start":"09:00","end":"20:00"}},{"day":"2026-12-13","state":"off","count":0,"firstStartAt":null,"window":null}]}}
 ```
 
-`count` — разные времена начала в этот день = число кнопок времени шага «Время» (одна на время для «Любой мастер», правило `slotsForGrid` сайта). `state`: `open` (count > 0), `full` (кто-то работает в этом филиале, свободного нет), `off` (никто из подходящих мастеров не работает). `window` — как в `/availability` по часам филиала этого дня недели, `null` для `off`. Клиент подменяет `count` выбранного дня живым числом слотов, поэтому 30-секундный кеш не спорит с сеткой. Дни считаются до 4 параллельными вызовами SQL (`p_days` по 3–4 дня). Ошибки: `400 / validation`, `404 / not_found`, `503 / service_unavailable` (функция не развёрнута, ошибка или дольше 3 с), `500 / internal`, `429`.
+`count` — разные времена начала в этот день = число кнопок времени шага «Время» (одна на время для «Любой мастер», правило `slotsForGrid` сайта). `state`: `open` (count > 0), `full` (кто-то работает в этом филиале, свободного нет), `off` (никто из подходящих мастеров не работает). `window` — как в `/availability` по часам филиала этого дня недели, `null` для `off`. У дня `off`, когда филиал закрыт на эту дату, есть ещё `closure: { until, note }`, как выше. Клиент подменяет `count` выбранного дня живым числом слотов, поэтому 30-секундный кеш не спорит с сеткой. Дни считаются до 4 параллельными вызовами SQL (`p_days` по 3–4 дня). Ошибки: `400 / validation`, `404 / not_found`, `503 / service_unavailable` (функция не развёрнута, ошибка или дольше 3 с), `500 / internal`, `429`.
 
 <!-- api-contract: GET /api/public/specialties -->
 ### GET `/api/public/specialties`

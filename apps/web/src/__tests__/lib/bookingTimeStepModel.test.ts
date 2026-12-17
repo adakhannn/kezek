@@ -97,6 +97,13 @@ test('the day chips: counts from S, the live count wins for the chosen day, days
     expect(items[1].ariaLabel).toBe('Чт, 10 декабря, выходной');
     expect(items[2].ariaLabel).toBe('Пт, 11 декабря, 3 свободных окна');
 
+    // A closed branch is said, not called a day off; an answer of an older server has no closure.
+    const closed = parseDayCounts({ ok: true, data: { days: [{ day: dates[0], state: 'off', count: 0, closure: { until: dates[1], note: 'Ремонт' } }, { day: dates[1], state: 'open', count: 1, closure: { until: dates[1] } }] } });
+    expect(closed.get(dates[0])?.closure).toEqual({ until: dates[1], note: 'Ремонт' });
+    expect(closed.get(dates[1])).not.toHaveProperty('closure');
+    const [closedDay] = dayStripItems({ dates: [dates[0]], today: dates[0], locale: 'ru', t, counts: closed, isDayOff: () => false, live: null });
+    expect([closedDay.disabled, closedDay.ariaLabel]).toEqual([true, 'Сегодня, Ср, 9 декабря, филиал закрыт']);
+
     // Without counts: days off from the schedule, no bars except the chosen day's live count.
     const fallback = dayStripItems({ dates, today: dates[0], locale: 'ru', t, counts: null, isDayOff: (day) => day === dates[1], live: { day: dates[0], count: 1 } });
     expect(fallback.map((item) => [item.disabled, item.count])).toEqual([[false, 1], [true, undefined], [false, undefined], [false, undefined]]);

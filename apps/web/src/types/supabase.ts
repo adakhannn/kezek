@@ -1617,6 +1617,72 @@ export type Database = {
                     }
                 ];
             };
+            "branch_closures": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "cancelled_at": string | null;
+                    "cancelled_by": string | null;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "date_from": string;
+                    "date_to": string;
+                    "id": string;
+                    "open_bookings_accepted": boolean;
+                    "public_note": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "date_from": string;
+                    "date_to": string;
+                    "id"?: string;
+                    "open_bookings_accepted"?: boolean;
+                    "public_note"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "date_from"?: string;
+                    "date_to"?: string;
+                    "id"?: string;
+                    "open_bookings_accepted"?: boolean;
+                    "public_note"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "branch_closures_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "branch_closures_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "branch_day_metrics": {
                 Row: {
                     "avg_rating": number | null;
@@ -9486,6 +9552,20 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "branch_closures_ahead": {
+                Args: {
+                    "p_branches": string[];
+                    "p_from": string;
+                };
+                Returns: Json;
+            };
+            "branch_closures_for_manager": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "branch_promotion_is_public": {
                 Args: {
                     "p_biz_id": string;
@@ -10045,6 +10125,18 @@ export type Database = {
             "client_assistant_status": {
                 Args: {
                     "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "close_branches": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branches": string[];
+                    "p_close_with_bookings"?: boolean;
+                    "p_from": string;
+                    "p_note"?: string;
+                    "p_to": string;
                 };
                 Returns: Json;
             };
@@ -11111,6 +11203,14 @@ export type Database = {
                     "p_biz": string;
                 };
                 Returns: (string)[];
+            };
+            "open_branch_closures": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_ids": string[];
+                };
+                Returns: Json;
             };
             "open_staff_shift_safe": {
                 Args: {

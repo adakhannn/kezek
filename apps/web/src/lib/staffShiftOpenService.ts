@@ -90,7 +90,7 @@ export async function runOpenStaffShift({
     const dayOffResult = scheduled
         ? scheduled.expectedStart
             ? { ok: true as const, expectedStart: scheduled.expectedStart }
-            : { ok: false as const, status: 400 as const, error: 'validation' as const, message: 'На сегодня не назначены рабочие часы. Обратитесь к руководителю.' }
+            : { ok: false as const, status: 400 as const, error: 'validation' as const, message: scheduled.day.branch_closed ? serverStaffRu['server.staff.branchClosedToday'] : 'На сегодня не назначены рабочие часы. Обратитесь к руководителю.' }
         : await ensureStaffCanWorkToday({ supabase, staffId, bizId, ymd, timezone: calendar.timezone });
     if (!dayOffResult.ok) {
         return dayOffResult;

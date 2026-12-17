@@ -141,6 +141,7 @@ export const staffEn: Record<keyof typeof staffRu, string> = {
 
     'staff.shiftQuick.dayOffTitle': 'Day off',
     'staff.shiftQuick.dayOffMessage': 'Today is marked as a day off, so you cannot open a shift.',
+    'staff.shiftQuick.branchClosedMessage': 'You cannot open a shift. Your schedule has not changed.',
     'staff.shiftQuick.statusTitle': 'Shift status',
     'staff.shiftQuick.notStarted': 'Not started',
     'staff.shiftQuick.openedAt': 'Opened',

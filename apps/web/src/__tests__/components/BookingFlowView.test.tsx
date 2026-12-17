@@ -261,6 +261,17 @@ test('nothing in two weeks: «Любой мастер» offers the salon phone, 
     expect(await screen.findByTestId('booking-master-sheet')).toBeTruthy();
 });
 
+test('a closed branch is named with its last day and reason, not as an empty list of times', async () => {
+    const closed: DayCount = { state: 'off', count: 0, window: null, closure: { until: dayAt(13), note: 'Ремонт' } };
+    mockCounts = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [dayAt(index), closed]));
+    freeAt11(['never']);
+    openLink(`branch=branch-1&service=svc-1&day=${today}`);
+    const banner = await screen.findByTestId('booking-branch-closed');
+    expect(banner.textContent).toMatch(/^Филиал закрыт по .+ включительно\. Ремонт$/);
+    expect(screen.queryByText('На этот день мест нет')).toBeNull();
+    expect(screen.getByRole('radio', { name: /^Сегодня, .*филиал закрыт$/ }).hasAttribute('disabled')).toBe(true);
+});
+
 test('an empty day names the nearest day with free time', async () => {
     const later = dayAt(3);
     // S says tomorrow is open, but its time was taken meanwhile; the next open day is in three days.

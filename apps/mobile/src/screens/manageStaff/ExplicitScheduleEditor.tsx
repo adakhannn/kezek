@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
+import { closedDayText } from '@shared-client/branchClosures';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
@@ -64,7 +65,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     branches: { id: string; name: string }[];
     homeBranchId: string;
 }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
     const [from, setFrom] = useState<string | null>(null);
     const [snapshot, setSnapshot] = useState<ScheduleSnapshot | null>(null);
@@ -305,6 +306,16 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                                     <Text style={ui.text}>{ranges(day.intervals)}</Text>
                                                     {day.breaks.length ? <Text style={ui.muted}>{t('manageStaff.scheduling.breaks')}: {ranges(day.breaks)}</Text> : null}
                                                     <Text style={ui.muted} numberOfLines={1}>{branchName(day.branch_id)}</Text>
+                                                </>
+                                            ) : day.branch_closed ? (
+                                                <>
+                                                    <Text style={ui.muted}>{t('branchClosed.short')}</Text>
+                                                    {day.branch_closed_until && day.branch_closed_until > day.date ? (
+                                                        <Text style={ui.muted}>
+                                                            {closedDayText({ until: day.branch_closed_until, note: null }, day.date, snapshot.today, locale, t)}
+                                                        </Text>
+                                                    ) : null}
+                                                    {day.branch_closed_note ? <Text style={ui.muted}>{day.branch_closed_note}</Text> : null}
                                                 </>
                                             ) : day.source === 'unconfigured' ? (
                                                 <Text style={ui.muted}>{t('manageStaff.scheduleForm.unconfigured')}</Text>

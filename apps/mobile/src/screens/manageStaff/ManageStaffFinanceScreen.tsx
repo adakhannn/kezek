@@ -351,7 +351,7 @@ export default function ManageStaffFinanceScreen() {
                 <>
                     {!shift ? (
                         data.isDayOff ? (
-                            <FeedbackBanner variant="warning" message={t('manageStaff.staff.finance.shift.dayOff')} compact />
+                            <FeedbackBanner variant="warning" message={t(data.branchClosed ? 'branchClosed.today' : 'manageStaff.staff.finance.shift.dayOff')} compact />
                         ) : (
                             <EmptyState
                                 icon="play-circle-outline"
