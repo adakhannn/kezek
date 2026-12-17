@@ -48,8 +48,16 @@ describe('GET /api/bookings/[id]/history', () => {
         const response = await get();
         expect(response.status).toBe(200);
         // A database of before the requests says nothing about them: no buttons.
-        expect(await response.json()).toEqual({ ok: true, data: { ...history, request: null, actions: null } });
+        expect(await response.json()).toEqual({ ok: true, data: { ...history, created_by: null, request: null, actions: null } });
         expect(rpc).toHaveBeenCalledWith('booking_history', { p_booking_id: BOOKING, p_actor_id: 'u-1' });
+    });
+
+    test('says who booked in a field of its own, never among the events', async () => {
+        const created_by = { actor_role: 'branch_admin', actor_name: 'Айгуль', via: 'cabinet' };
+        rpc.mockResolvedValue({ data: { created_at: '2026-12-16T05:00:00Z', events: [], created_by }, error: null });
+        expect((await (await get()).json()).data).toMatchObject({ created_by, events: [] });
+        rpc.mockResolvedValue({ data: { created_at: '2026-12-16T05:00:00Z', events: [], created_by: null }, error: null });
+        expect((await (await get()).json()).data.created_by).toBeNull();
     });
 
     test('passes on the open request and what the reader may do, as true or false only', async () => {

@@ -107,8 +107,12 @@ export async function readBookingHistory(admin: unknown, bookingId: string, acto
     // Both absent on a database without 20261231200000: no buttons then; can_move only with 20261231220000.
     const actions = record(row.actions);
     const request = record(row.request);
+    const author = record(row.created_by);
     return {
         created_at: row.created_at,
+        created_by: author && text(author.actor_role) ? {
+            actor_role: author.actor_role, actor_name: text(author.actor_name), via: text(author.via) ?? 'cabinet',
+        } as BookingHistoryDto['created_by'] : null,
         events: (Array.isArray(row.events) ? row.events : []) as BookingHistoryEventDto[],
         request: request as BookingHistoryRequestDto | null,
         actions: actions && Object.fromEntries((['can_cancel', 'can_request', 'can_withdraw', 'can_decide', 'can_move'] as const)

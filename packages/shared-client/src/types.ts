@@ -371,6 +371,11 @@ export type BookingMoveOptionsDto = {
 
 export type BookingHistoryDto = {
     created_at: string;
+    /**
+     * Who made the booking (20261231290000), apart from the events: an installed app knows only the kinds it was built with.
+     * Null for a booking made before it was written down; absent from an older server.
+     */
+    created_by?: Pick<BookingHistoryEventDto, 'actor_role' | 'actor_name' | 'via'> | null;
     events: BookingHistoryEventDto[];
     /** Absent from a server of before the requests; null when none is open. */
     request?: BookingHistoryRequestDto | null;

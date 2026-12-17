@@ -2,8 +2,9 @@
 // scripts/booking-events-checks.sql, scripts/booking-cancel-requests-checks.sql, scripts/booking-move-checks.sql and
 // scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them),
 // scripts/sql/probe-guest-booking-language.sql (the language a guest booked in),
-// scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator) and
-// scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»), each in a
+// scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator),
+// scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить») and
+// scripts/sql/probe-booking-author.sql (who made a booking), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -29,7 +30,7 @@ const [command, prefix] = container
 for (const [file, ownTransaction] of [
     ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
-    ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true],
+    ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

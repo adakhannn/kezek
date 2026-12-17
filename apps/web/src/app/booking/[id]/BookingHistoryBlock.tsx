@@ -6,10 +6,17 @@ import { formatVisitWhen } from '@shared-client/visitFormat';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
+type Translate = (key: string, fallback?: string) => string;
+
+/** «Айгуль, мастер»; a client, the system and a deleted account have no name. */
+function authorLabel({ actor_role, actor_name }: Pick<BookingHistoryEventDto, 'actor_role' | 'actor_name'>, t: Translate): string {
+    const role = t(`booking.history.actor.${actor_role}`);
+    return actor_name ? `${actor_name}, ${role}` : role;
+}
+
 /** One event as two lines: what happened, then who, how and why. */
-function eventNote(event: BookingHistoryEventDto, t: (key: string, fallback?: string) => string): string {
-    const role = t(`booking.history.actor.${event.actor_role}`);
-    const who = event.actor_name ? `${event.actor_name}, ${role}` : role;
+function eventNote(event: BookingHistoryEventDto, t: Translate): string {
+    const who = authorLabel(event, t);
     const via = bookingEventVia(event);
     const reason = bookingEventReason(event);
     const reasonText = reason?.kind === 'text' ? reason.text
@@ -24,6 +31,9 @@ function eventNote(event: BookingHistoryEventDto, t: (key: string, fallback?: st
 export function BookingHistoryBlock({ history, timeZone }: { history: BookingHistoryDto; timeZone: string }) {
     const { t, locale } = useLanguage();
     const when = (iso: string) => formatVisitWhen(iso, null, locale, timeZone);
+    // Null for a booking made before the author was written down: only the time is said then.
+    const author = history.created_by;
+    const authorVia = author ? bookingEventVia(author) : null;
     // A move by the business may change the time and the master at once.
     const changes = (event: BookingHistoryEventDto): string[] => [
         event.kind === 'moved' && event.old_start_at && event.new_start_at ? `${when(event.old_start_at)} → ${when(event.new_start_at)}` : '',
@@ -35,6 +45,11 @@ export function BookingHistoryBlock({ history, timeZone }: { history: BookingHis
             <ol className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                 <li className="px-4 py-3">
                     <p className="text-[15px] text-[var(--text-primary)]">{t('booking.history.created', 'Запись создана')}</p>
+                    {author ? (
+                        <p className="break-words text-sm text-[var(--text-secondary)]" data-testid="booking-history-author">
+                            {[authorLabel(author, t), authorVia ? t(`booking.history.via.${authorVia}`) : null].filter(Boolean).join(' · ')}
+                        </p>
+                    ) : null}
                     <p className="text-sm text-[var(--text-secondary)]">{when(history.created_at)}</p>
                 </li>
                 {history.events.map((event) => {

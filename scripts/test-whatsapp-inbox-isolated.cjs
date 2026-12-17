@@ -279,6 +279,10 @@ const expectFailure = (statement, pattern) => {
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
+    // Last: nothing is booked after it.
+    installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
+    installLiveFunction(sql, 'public.create_internal_booking_request(uuid,jsonb,uuid)');
     await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
     } });

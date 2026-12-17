@@ -321,6 +321,10 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
+    // Last: nothing is booked after it.
+    installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
+    installLiveFunction(sql, 'public.create_internal_booking_request(uuid,jsonb,uuid)');
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {

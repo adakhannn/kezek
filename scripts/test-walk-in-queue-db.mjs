@@ -552,6 +552,8 @@ async function main() {
         sql(liveFunctionSql('public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)'));
         // And the reminders that wait on a closed day of the master (20261231280000).
         sql(liveFunctionSql('public.enqueue_booking_reminders(integer)'));
+        // And the ticket whose booking names who added it (20261231290000).
+        sql(liveFunctionSql('public.walk_in_join(uuid,jsonb,uuid,text)'));
         // Likewise the event types and the single claim of later migrations (20261231200000): the suites after this one use them.
         sql(liveFunctionSql('public.claim_booking_notification(uuid,integer)'));
         // And the shift rule that «Финансы» off leaves out (20261231250000).

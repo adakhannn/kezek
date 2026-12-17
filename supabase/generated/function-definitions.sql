@@ -540,6 +540,21 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_created_event(uuid,uuid,text,boolean)
+CREATE OR REPLACE FUNCTION private.booking_created_event(p_booking_id uuid, p_actor uuid, p_via text, p_by_client boolean)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    insert into public.booking_events (biz_id, booking_id, kind, actor_id, actor_role, via, old_status, new_status, notification_revision)
+    select b.biz_id, b.id, 'created', (select u.id from auth.users u where u.id = p_actor),
+           case when p_by_client then 'client' else private.booking_actor_role(p_actor, b.biz_id, b.branch_id, null) end,
+           p_via, b.status::text, b.status::text, b.notification_revision
+      from public.bookings b where b.id = p_booking_id;
+$function$
+;
+
 -- signature: private.booking_event_after_move(uuid,text,text,bigint)
 CREATE OR REPLACE FUNCTION private.booking_event_after_move(p_booking_id uuid, p_kind text, p_role text, p_revision bigint)
  RETURNS boolean
@@ -7356,6 +7371,10 @@ begin
     v_mine := v_request.id is not null and v_request.requested_by is not distinct from p_actor_id;
     v_may_cancel := v_open and (v_team or private.booking_master_may_cancel(p_actor_id, v_booking.biz_id, v_booking.staff_id));
     return jsonb_build_object('created_at', v_booking.created_at, 'created_via', v_booking.created_via,
+        -- 20261231290000: apart from the events, so an installed app never meets a kind it does not know. Null: not known.
+        'created_by', (select jsonb_build_object('actor_role', c.actor_role, 'via', c.via,
+                'actor_name', case when c.actor_role <> 'client' then private.booking_actor_name(c.actor_id, c.biz_id) end)
+            from public.booking_events c where c.booking_id = p_booking_id and c.kind = 'created' order by c.created_at, c.id limit 1),
         'request', case when v_request.id is not null then jsonb_build_object('id', v_request.id, 'at', v_request.created_at,
             'staff_name', private.booking_actor_name(v_request.requested_by, v_booking.biz_id), 'mine', v_mine,
             'reason_code', v_request.reason_code, 'reason_text', v_request.reason_text) end,
@@ -7372,7 +7391,7 @@ begin
                        'old_start_at', e.old_start_at, 'new_start_at', e.new_start_at,
                        'old_staff_name', (select s.full_name from public.staff s where s.id = e.old_staff_id),
                        'new_staff_name', (select s.full_name from public.staff s where s.id = e.new_staff_id)) order by e.created_at, e.id)
-              from (select * from public.booking_events x where x.booking_id = p_booking_id order by x.created_at desc, x.id limit 100) e), '[]'::jsonb));
+              from (select * from public.booking_events x where x.booking_id = p_booking_id and x.kind <> 'created' order by x.created_at desc, x.id limit 100) e), '[]'::jsonb));
 end;
 $function$
 ;
@@ -12198,6 +12217,8 @@ begin
     end if;
   end if;
   perform public._confirm_created_booking(v_booking_id, v_user_id);
+  -- 20261231290000: who booked. The caller is the client here, with an account or without one.
+  perform private.booking_created_event(v_booking_id, v_user_id, 'client', true);
   perform public.enqueue_booking_notification(v_booking_id, 'confirm');
   v_response := jsonb_build_object('booking_id', v_booking_id, 'confirmed', true);
   update public.booking_creation_requests set booking_id = v_booking_id, response = v_response
@@ -12265,6 +12286,8 @@ begin
     v_booking:=public.create_internal_complex_booking(v_biz,v_branch,v_staff,v_start,v_services,v_client,
       v_payload->>'client_name',v_payload->>'client_phone',v_payload->>'client_email');
   end if;
+  -- 20261231290000: who of the team booked.
+  perform private.booking_created_event(v_booking,p_actor_id,'cabinet',false);
   v_response:=jsonb_build_object('booking_id',v_booking,'confirmed',true);
   update public.booking_creation_requests set booking_id=v_booking,response=v_response where request_id=p_request_id;
   return v_response;
@@ -23256,6 +23279,8 @@ begin
     exception when unique_violation then
         raise exception using errcode = 'P0001', message = 'WALK_IN_ALREADY_QUEUED';
     end;
+    -- 20261231290000: who joined or was added, by whom.
+    perform private.booking_created_event(v_booking, p_actor, 'queue', v_as = 'client');
     if v_as = 'client' then
         perform private.walk_in_enqueue(v_booking, 'queue_joined');
     end if;

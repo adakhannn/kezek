@@ -95,6 +95,21 @@ test('«Не смогу принять»: another master first, the ready-made r
     expect(postBookingMove).toHaveBeenCalledWith('b-1', { start_at: at('06:00'), staff_id: 's-2', reason_code: 'master_unavailable', cancel_request_id: 'r-1' });
 });
 
+test('the history says who booked and from where, and nothing about it for a booking made before', () => {
+    const show = (created_by: unknown) => render(<BookingHistoryBlock timeZone="UTC" history={{ created_at: at('01:00'), events: [], created_by } as never} />).unmount;
+    let close = show({ actor_role: 'master', actor_name: 'Айгуль', via: 'cabinet' });
+    expect(screen.getByTestId('booking-history-author').textContent).toBe('Айгуль, мастер');
+    close();
+    close = show({ actor_role: 'client', actor_name: null, via: 'queue' });
+    expect(screen.getByTestId('booking-history-author').textContent).toBe('клиент · живая очередь');
+    close();
+    for (const unknown of [null, undefined]) {
+        close = show(unknown);
+        expect(screen.queryByTestId('booking-history-author')).toBeNull();
+        close();
+    }
+});
+
 test('the history shows both the time and the master, the reason and who told the client', () => {
     const event = { id: 'e', at: at('01:00'), status_from: null, status_to: null, actor_role: 'manager', actor_name: 'Бек', source: 'app', reason_text: null } as const;
     render(<BookingHistoryBlock timeZone="UTC" history={{ created_at: at('01:00'), events: [

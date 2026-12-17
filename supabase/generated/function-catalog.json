@@ -548,6 +548,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_created_event(uuid,uuid,text,boolean)": {
+      "arguments": "p_booking_id uuid, p_actor uuid, p_via text, p_by_client boolean",
+      "body": "1d2a1568a47ef569d7d1355036236acd",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.booking_event_after_move(uuid,text,text,bigint)": {
       "arguments": "p_booking_id uuid, p_kind text, p_role text, p_revision bigint",
       "body": "b50162421931d58057efdc09adb32b35",
@@ -4993,7 +5013,7 @@
     },
     "public.booking_history(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_actor_id uuid",
-      "body": "c239a871066de8c034ac7ec02c124437",
+      "body": "435099106e2d98a82aa0f872f4139731",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6709,7 +6729,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "5bdbf27bcc17e7eddc1e3d4fc413e5b5",
+      "body": "4a94f62b5187d52e1b1231da124e421f",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -6751,7 +6771,7 @@
     },
     "public.create_internal_booking_request(uuid,jsonb,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_actor_id uuid",
-      "body": "9cf48425378b139ec2b021e96a616c08",
+      "body": "0a63c048dd86d2e1808d774ed7282d31",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -11626,7 +11646,7 @@
     },
     "public.walk_in_join(uuid,jsonb,uuid,text)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_actor uuid, p_origin text",
-      "body": "399ca02232dc80420b26a318a9974c97",
+      "body": "44041d844e57c4bca7bc75f70261b482",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
