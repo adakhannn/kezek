@@ -32,7 +32,7 @@ describe('businessMemberRolePolicy', () => {
 
         it('lets every manager level assign lower roles', () => {
             for (const actor of ['super_admin', 'owner', 'admin'] as const) {
-                expect(canAssignBusinessRole(actor, 'manager')).toBe(true);
+                expect(canAssignBusinessRole(actor, 'manager')).toBe(actor !== 'admin');
                 expect(canAssignBusinessRole(actor, 'staff')).toBe(true);
                 expect(canAssignBusinessRole(actor, 'client')).toBe(true);
             }
@@ -46,13 +46,15 @@ describe('businessMemberRolePolicy', () => {
             expect(canChangeBusinessMember('admin', ['owner'])).toBe(false);
         });
 
-        it('protects admins from other admins', () => {
+        it('protects admins and managers from admins', () => {
+            expect(canChangeBusinessMember('owner', ['manager'])).toBe(true);
+            expect(canChangeBusinessMember('admin', ['manager', 'staff'])).toBe(false);
             expect(canChangeBusinessMember('owner', ['admin'])).toBe(true);
             expect(canChangeBusinessMember('admin', ['admin'])).toBe(false);
         });
 
         it('allows changing lower members', () => {
-            expect(canChangeBusinessMember('admin', ['manager', 'staff'])).toBe(true);
+            expect(canChangeBusinessMember('admin', ['staff'])).toBe(true);
             expect(canChangeBusinessMember('admin', [])).toBe(true);
         });
     });

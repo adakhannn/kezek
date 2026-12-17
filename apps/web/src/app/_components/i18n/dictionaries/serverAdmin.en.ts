@@ -22,6 +22,7 @@ export const serverAdminEn = {
     'server.admin.staffApplicationByOwner': 'A staff application is accepted by the business owner, who must choose a branch.',
     'server.admin.roleKeyInvalid': 'Invalid role key',
     'server.admin.systemRoleDelete': 'A system role cannot be deleted',
+    'server.admin.roleNotGranted': 'The Administrator and Manager roles are no longer granted',
     'server.admin.roleInUse': 'Cannot delete: the role is in use. Remove it from user_roles first.',
     'server.admin.userContactRequired': 'An email or phone number is required',
     'server.admin.emailInvalid': 'Invalid email',

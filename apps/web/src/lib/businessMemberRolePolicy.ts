@@ -8,10 +8,11 @@ import { logError } from '@/lib/log';
  *
  * - super_admin (global) may manage every business role, including `owner`.
  * - owner may manage admin, manager, staff and client, but not `owner`.
- * - admin may manage manager, staff and client only.
+ * - admin may manage staff and client only.
  *
  * A member who holds `owner` can be changed only by a super admin; a member who
- * holds `admin` can be changed only by an owner or a super admin.
+ * holds `admin` or `manager` can be changed only by an owner or a super admin.
+ * `admin` and `manager` are only removed: no new ones are given (businessMemberRoleKeys.ts).
  */
 export const BUSINESS_MEMBER_ROLE_KEYS = ['owner', 'admin', 'manager', 'staff', 'client'] as const;
 
@@ -22,7 +23,7 @@ export type BusinessMemberActorLevel = 'super_admin' | 'owner' | 'admin';
 const ASSIGNABLE_BY: Record<BusinessMemberActorLevel, ReadonlySet<BusinessMemberRoleKey>> = {
     super_admin: new Set(BUSINESS_MEMBER_ROLE_KEYS),
     owner: new Set<BusinessMemberRoleKey>(['admin', 'manager', 'staff', 'client']),
-    admin: new Set<BusinessMemberRoleKey>(['manager', 'staff', 'client']),
+    admin: new Set<BusinessMemberRoleKey>(['staff', 'client']),
 };
 
 export function parseBusinessMemberRoleKey(value: unknown): BusinessMemberRoleKey | null {
@@ -32,6 +33,7 @@ export function parseBusinessMemberRoleKey(value: unknown): BusinessMemberRoleKe
         : null;
 }
 
+/** Whether `actor` stands above `role`. A grant also needs isGrantableBusinessRole. */
 export function canAssignBusinessRole(
     actor: BusinessMemberActorLevel,
     role: BusinessMemberRoleKey,
@@ -46,7 +48,7 @@ export function canChangeBusinessMember(
 ): boolean {
     if (actor === 'super_admin') return true;
     if (targetRoleKeys.includes('owner')) return false;
-    if (targetRoleKeys.includes('admin')) return actor === 'owner';
+    if (targetRoleKeys.includes('admin') || targetRoleKeys.includes('manager')) return actor === 'owner';
     return true;
 }
 

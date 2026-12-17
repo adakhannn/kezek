@@ -102,7 +102,10 @@ let created=false;
   for(const id of [owner,manager,stranger]) assert.equal(await caller(id,'select is_super_admin()'),'f');
   await sql(`insert into user_roles values('${stranger}','${roleSuper}','${otherBiz}')`);
   assert.equal(await caller(stranger,'select is_super_admin()'),'f','Tenant super_admin is not global');
-  for(const id of [owner,manager,platform,legacy,oldGlobal]) {
+  // 20261231270000: only the owner and the platform give and take a branch; a manager no longer does.
+  for(const name of ['grant_branch_admin','revoke_branch_admin']) await installLiveFunction(sql,`public.${name}(uuid,uuid)`);
+  for(const name of ['grant_branch_admin','revoke_branch_admin']) await assert.rejects(caller(manager,`select ${name}('${branch}','${target}')`),/BRANCH_ADMIN_FORBIDDEN/);
+  for(const id of [owner,platform,legacy,oldGlobal]) {
    await caller(id,`select grant_branch_admin('${branch}','${target}'); select grant_branch_admin('${branch}','${target}');`);
    assert.equal(await sql(`select count(*) from branch_admins where branch_id='${branch}' and user_id='${target}'`),'1');
    await caller(id,`select revoke_branch_admin('${branch}','${target}');`);

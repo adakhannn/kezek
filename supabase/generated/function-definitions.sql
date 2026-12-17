@@ -3788,6 +3788,57 @@ end;
 $function$
 ;
 
+-- signature: private.staff_removal_guard()
+CREATE OR REPLACE FUNCTION private.staff_removal_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if (exists (select 1 from public.businesses b where b.id = old.biz_id and b.owner_id = old.user_id)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = old.user_id and ur.biz_id = old.biz_id and r.key in ('owner', 'admin', 'manager'))
+        or exists (select 1 from public.branch_admins ba join public.branches b on b.id = ba.branch_id
+                    where ba.user_id = old.user_id and b.biz_id = old.biz_id))
+       and not (public.is_super_admin()
+        or exists (select 1 from public.businesses b where b.id = old.biz_id and b.owner_id = auth.uid())
+        or public.has_role('owner', old.biz_id)) then
+        raise exception using errcode = '42501', message = 'STAFF_REMOVAL_OWNER_ONLY';
+    end if;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.staff_rights_follow_card()
+CREATE OR REPLACE FUNCTION private.staff_rights_follow_card()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if old.user_id is null or not coalesce(old.is_active, false) then
+        return null;
+    end if;
+    if tg_op = 'UPDATE' and new.user_id is not distinct from old.user_id
+       and new.biz_id is not distinct from old.biz_id and coalesce(new.is_active, false) then
+        return null;
+    end if;
+    delete from public.branch_admins ba using public.branches b
+     where b.id = ba.branch_id and b.biz_id = old.biz_id and ba.user_id = old.user_id;
+    delete from public.user_roles ur using public.roles r
+     where r.id = ur.role_id and ur.user_id = old.user_id and ur.biz_id = old.biz_id
+       and (r.key = 'staff' or r.key in ('admin', 'manager')
+            and not exists (select 1 from public.businesses b where b.id = old.biz_id and b.owner_id = old.user_id)
+            and not exists (select 1 from public.user_roles o join public.roles k on k.id = o.role_id
+                             where o.user_id = old.user_id and o.biz_id = old.biz_id and k.key = 'owner'));
+    return null;
+end;
+$function$
+;
+
 -- signature: private.super_admin_ids()
 CREATE OR REPLACE FUNCTION private.super_admin_ids()
  RETURNS SETOF uuid
@@ -15051,8 +15102,7 @@ declare v_biz uuid; v_actor uuid:=auth.uid();
 begin
  select biz_id into v_biz from public.branches where id=p_branch_id for update;
  if v_biz is null or p_user_id is null or v_actor is null or not (
-  public.is_super_admin() or public.has_role('owner',v_biz) or public.has_role('admin',v_biz)
-  or public.has_role('manager',v_biz)
+  public.is_super_admin() or public.has_role('owner',v_biz)
   or exists(select 1 from public.businesses where id=v_biz and owner_id=v_actor)
  ) then raise exception using errcode='42501',message='BRANCH_ADMIN_FORBIDDEN'; end if;
  insert into public.branch_admins(branch_id,user_id) values(p_branch_id,p_user_id)
@@ -19653,8 +19703,7 @@ declare v_biz uuid; v_actor uuid:=auth.uid();
 begin
  select biz_id into v_biz from public.branches where id=p_branch_id for update;
  if v_biz is null or p_user_id is null or v_actor is null or not (
-  public.is_super_admin() or public.has_role('owner',v_biz) or public.has_role('admin',v_biz)
-  or public.has_role('manager',v_biz)
+  public.is_super_admin() or public.has_role('owner',v_biz)
   or exists(select 1 from public.businesses where id=v_biz and owner_id=v_actor)
  ) then raise exception using errcode='42501',message='BRANCH_ADMIN_FORBIDDEN'; end if;
  delete from public.branch_admins where branch_id=p_branch_id and user_id=p_user_id;

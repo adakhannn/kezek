@@ -1,6 +1,8 @@
 import { POST } from '@/app/api/staff/[id]/delete/route';
 import {
     createMockRequest,
+    createTableMock,
+    expectBusinessScoped,
     expectErrorResponse,
     expectSuccessResponse,
 } from '../testHelpers';
@@ -26,13 +28,13 @@ describe('/api/staff/[id]/delete', () => {
     const bizId = 'biz-uuid';
     const request = () => createMockRequest(`http://localhost/api/staff/${staffId}/delete`, { method: 'POST' });
     const context = { params: Promise.resolve({ id: staffId }) };
-    let admin: { rpc: jest.Mock; from: jest.Mock };
+    let admin: ReturnType<typeof createTableMock>;
 
     beforeEach(() => {
         jest.clearAllMocks();
         delete process.env.SCHEDULE_V2_ENABLED;
-        admin = { rpc: jest.fn(), from: jest.fn() };
-        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId });
+        admin = createTableMock({ staff: { data: { user_id: null, is_active: true } } });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId, userId: 'actor', supabase: { rpc: jest.fn() } });
         (getRouteParamUuid as jest.Mock).mockResolvedValue(staffId);
         (getServiceClient as jest.Mock).mockReturnValue(admin);
     });
@@ -51,7 +53,8 @@ describe('/api/staff/[id]/delete', () => {
 
         expect(response.status).toBe(409);
         expect(body.message).toContain('увольте');
-        expect(admin.from).not.toHaveBeenCalled();
+        expect(admin.queries.map((query) => query.table)).toEqual(['staff']);
+        expectBusinessScoped(admin, 'staff', bizId);
     });
 
     test('deletes a staff member without history through one database command', async () => {
@@ -59,6 +62,7 @@ describe('/api/staff/[id]/delete', () => {
 
         await expectSuccessResponse(await POST(request(), context), 200);
         expect(admin.rpc).toHaveBeenCalledWith('delete_staff_without_history', { p_biz_id: bizId, p_staff_id: staffId });
-        expect(admin.from).not.toHaveBeenCalled();
+        expect(admin.queries.map((query) => query.table)).toEqual(['staff']);
+        expectBusinessScoped(admin, 'staff', bizId);
     });
 });

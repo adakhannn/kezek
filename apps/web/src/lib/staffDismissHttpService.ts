@@ -8,11 +8,12 @@ import { getServiceClient } from '@/lib/supabaseService';
 
 export async function runStaffDismissHttp(context: unknown): Promise<NextResponse> {
     const staffId = await getRouteParamRequired(context, 'id');
-    const { bizId } = await getBizContextForManagers();
+    const { bizId, userId, supabase } = await getBizContextForManagers();
     const admin = getServiceClient();
     const result = await runStaffDismiss({
         admin,
         bizId,
+        actor: { userId, supabase },
         staffId,
     });
 

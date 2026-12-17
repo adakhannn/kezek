@@ -7,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { GRANTABLE_BUSINESS_ROLE_KEYS } from '@/lib/businessMemberRoleKeys';
 
 type MemberRow = {
     user_id: string;
@@ -175,7 +176,7 @@ export default function MembersClient({
         <div className="space-y-4">
             {items.map((m) => {
                 const canAdd = (role: RoleKey) => !m.roles.includes(role);
-                const availableRoles = (['owner', 'admin', 'manager', 'staff', 'client'] as RoleKey[]).filter((r) => canAdd(r));
+                const availableRoles = GRANTABLE_BUSINESS_ROLE_KEYS.filter((r) => canAdd(r));
                 const isLoading = actionLoading?.startsWith(`${m.user_id}-`) ?? false;
 
                 return (

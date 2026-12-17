@@ -38,6 +38,7 @@ describe('staffUpdateByIdService', () => {
             staffId: 'staff-id',
             bizId: 'biz-id',
             userId: 'user-id',
+            actor: { userId: 'user-id', supabase: { rpc: jest.fn() } as never },
             body: {
                 full_name: 'Updated Name',
                 branch_id: 'branch-a',
@@ -91,6 +92,7 @@ describe('staffUpdateByIdService', () => {
             staffId: 'staff-id',
             bizId: 'biz-id',
             userId: 'user-id',
+            actor: { userId: 'user-id', supabase: { rpc: jest.fn() } as never },
             body: {
                 full_name: 'Updated Name',
                 branch_id: 'branch-a',
@@ -158,6 +160,7 @@ describe('staffUpdateByIdService', () => {
             staffId: 'staff-id',
             bizId: 'biz-id',
             userId: 'user-id',
+            actor: { userId: 'user-id', supabase: { rpc: jest.fn() } as never },
             body: {
                 full_name: 'Updated Name',
                 branch_id: 'branch-b',

@@ -32,6 +32,7 @@ describe('staffUpdateByIdHttpService', () => {
         (getBizContextForManagers as jest.Mock).mockResolvedValue({
             bizId: 'biz-1',
             userId: 'manager-1',
+            supabase: { rpc: jest.fn() },
         });
         (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn() });
     });
@@ -61,6 +62,7 @@ describe('staffUpdateByIdHttpService', () => {
             staffId: 'staff-1',
             bizId: 'biz-1',
             userId: 'manager-1',
+            actor: { userId: 'manager-1', supabase: expect.any(Object) },
             body: {
                 full_name: 'Test',
                 branch_id: 'branch-1',

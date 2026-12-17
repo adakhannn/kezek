@@ -1,4 +1,6 @@
-import type { DbRpcClient } from '@/lib/supabaseTypes';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { checkStaffRemoval, type StaffRemovalActor } from '@/lib/staffRemovalPolicy';
 
 type StaffDeleteResult =
     | {
@@ -18,16 +20,33 @@ export const STAFF_HAS_HISTORY_MESSAGE =
  * Permanent deletion of a staff member who has no history (for example, one created by
  * mistake). The database command checks and deletes in one transaction; a master with
  * bookings, shifts, published schedules or finance operations is dismissed instead (API-05).
+ * An active card of a person with rights over the business: only the owner deletes it (checkStaffRemoval).
  */
 export async function runStaffDeleteService({
     admin,
     bizId,
+    actor,
     staffId,
 }: {
-    admin: DbRpcClient;
+    admin: SupabaseClient;
     bizId: string;
+    actor: StaffRemovalActor;
     staffId: string;
 }): Promise<StaffDeleteResult> {
+    const { data: card, error: cardError } = await admin
+        .from('staff')
+        .select('user_id, is_active')
+        .eq('id', staffId)
+        .eq('biz_id', bizId)
+        .maybeSingle();
+    if (cardError) {
+        return { ok: false, error: 'internal', message: 'Не удалось удалить сотрудника', status: 500 };
+    }
+    if (card?.is_active) {
+        const removal = await checkStaffRemoval({ admin, bizId, actor, targetUserId: card.user_id });
+        if (!removal.ok) return removal;
+    }
+
     const { error } = await admin.rpc('delete_staff_without_history', { p_biz_id: bizId, p_staff_id: staffId });
     if (!error) {
         return { ok: true };

@@ -2,11 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
-import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
+import { checkStaffRemoval, type StaffRemovalActor, type StaffRemovalFailure } from '@/lib/staffRemovalPolicy';
 
 type StaffDismissInput = {
     admin: SupabaseClient;
     bizId: string;
+    actor: StaffRemovalActor;
     staffId: string;
 };
 
@@ -15,7 +16,7 @@ type StaffDismissFailure = {
     status: 400 | 404 | 409 | 500;
     error: 'validation' | 'not_found' | 'conflict' | 'internal';
     message: string;
-};
+} | StaffRemovalFailure;
 
 type StaffDismissSuccess = {
     ok: true;
@@ -31,9 +32,17 @@ type StaffDismissRecord = {
     full_name: string;
 };
 
+/**
+ * «Уволить». The rights of an administrator go together with the card, and only the owner may take them
+ * (checkStaffRemoval). The owner role and businesses.owner_id are never touched: an owner may dismiss their own
+ * master card and stays the owner. The trigger staff_rights_follow_card (20261231270000) takes branch_admins and
+ * the roles with the card, whatever closes it: the card form and the deletion do the same as this command. The
+ * roles are still removed here by name, so that a failure is told before the card changes.
+ */
 export async function runStaffDismiss({
     admin,
     bizId,
+    actor,
     staffId,
 }: StaffDismissInput): Promise<StaffDismissResult> {
     const staffCheck = await checkResourceBelongsToBiz<StaffDismissRecord>(
@@ -52,6 +61,10 @@ export async function runStaffDismiss({
             message: 'Сотрудник не найден',
         };
     }
+
+    const userId = staffCheck.data.user_id;
+    const removal = await checkStaffRemoval({ admin, bizId, actor, targetUserId: userId });
+    if (!removal.ok) return removal;
 
     const nowIso = new Date().toISOString();
     const { count, error: bookingsError } = await admin
@@ -80,6 +93,12 @@ export async function runStaffDismiss({
         };
     }
 
+    // Before the card: if this fails, nothing has changed and the owner repeats the dismissal.
+    if (userId && !removal.targetIsOwner) {
+        const taken = await removeRoles(admin, userId, bizId, ['admin', 'manager']);
+        if (!taken.ok) return taken;
+    }
+
     const { error: deactivateError } = await admin
         .from('staff')
         .update({ is_active: false })
@@ -95,54 +114,57 @@ export async function runStaffDismiss({
         };
     }
 
-    if (staffCheck.data.user_id) {
-        const demoteResult = await demoteUserToClient(staffCheck.data.user_id, bizId);
-        if (!demoteResult.ok) {
-            return demoteResult;
-        }
+    if (userId) {
+        const removed = await removeRoles(admin, userId, bizId, ['staff']);
+        if (!removed.ok) return removed;
+        if (!removal.targetIsOwner) await ensureClientRole(admin, userId, bizId);
     }
 
     return { ok: true };
 }
 
-async function demoteUserToClient(userId: string, bizId: string): Promise<StaffDismissResult> {
-    const svc = createSupabaseAdminClient();
-
-    const { data: roleClient, error: roleError } = await svc
-        .from('roles')
-        .select('id')
-        .eq('key', 'client')
-        .maybeSingle();
-
-    if (roleError || !roleClient?.id) {
+/** Named roles only: a role this command does not know about, the owner's first of all, stays. */
+async function removeRoles(
+    admin: SupabaseClient,
+    userId: string,
+    bizId: string,
+    keys: Array<'admin' | 'manager' | 'staff'>,
+): Promise<StaffDismissResult> {
+    const { data: roles, error: rolesError } = await admin.from('roles').select('id').in('key', keys);
+    if (rolesError || !roles || roles.length !== keys.length) {
         return {
             ok: false,
             status: 500,
             error: 'internal',
-            message: 'Роль client не найдена',
+            message: rolesError
+                ? reportDatabaseError('StaffDismiss', rolesError, DATABASE_FAILURE_MESSAGES.load)
+                : DATABASE_FAILURE_MESSAGES.load,
         };
     }
 
-    const { error: deleteError } = await svc
+    const { error } = await admin
         .from('user_roles')
         .delete()
         .eq('user_id', userId)
         .eq('biz_id', bizId)
-        .neq('role_id', roleClient.id);
-
-    if (deleteError) {
+        .in('role_id', roles.map((role: { id: string }) => role.id));
+    if (error) {
         return {
             ok: false,
             status: 400,
             error: 'validation',
-            message: reportDatabaseError('StaffDismiss', deleteError, DATABASE_FAILURE_MESSAGES.delete),
+            message: reportDatabaseError('StaffDismiss', error, DATABASE_FAILURE_MESSAGES.delete),
         };
     }
+    return { ok: true };
+}
 
-    await svc.from('user_roles').upsert(
-        { user_id: userId, biz_id: bizId, role_id: roleClient.id },
+/** The person stays a client of the business, as before; the dismissal is complete without it. */
+async function ensureClientRole(admin: SupabaseClient, userId: string, bizId: string): Promise<void> {
+    const { data: role } = await admin.from('roles').select('id').eq('key', 'client').maybeSingle();
+    if (!role?.id) return;
+    await admin.from('user_roles').upsert(
+        { user_id: userId, biz_id: bizId, role_id: role.id },
         { onConflict: 'user_id,role_id,biz_key' },
     );
-
-    return { ok: true };
 }

@@ -23,7 +23,7 @@ export async function runStaffUpdateByIdHttp(
     context: unknown,
 ): Promise<NextResponse> {
     const staffId = await getRouteParamUuid(context, 'id');
-    const { bizId, userId } = await getBizContextForManagers();
+    const { bizId, userId, supabase } = await getBizContextForManagers();
     const admin = getServiceClient();
 
     let body: Body;
@@ -39,6 +39,7 @@ export async function runStaffUpdateByIdHttp(
         staffId,
         bizId,
         userId,
+        actor: { userId, supabase },
         body,
     });
 

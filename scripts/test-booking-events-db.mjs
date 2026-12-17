@@ -1,7 +1,8 @@
 // Booking history, cancellation and move rules on the full migration chain (docs/BOOKING_CANCELLATION.md): runs
 // scripts/booking-events-checks.sql, scripts/booking-cancel-requests-checks.sql, scripts/booking-move-checks.sql and
 // scripts/sql/probe-schedule-conflict-lists.sql (which bookings stopped a schedule change, and who may see them) and
-// scripts/sql/probe-guest-booking-language.sql (the language a guest booked in), each in a
+// scripts/sql/probe-guest-booking-language.sql (the language a guest booked in) and
+// scripts/sql/probe-management-rights.sql (who holds and takes the rights of an administrator), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -22,11 +23,12 @@ if (!container) {
 const [command, prefix] = container
     ? ['docker', ['exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', container, 'psql', '-U', 'postgres', '-d', 'postgres']]
     : ['psql', [`--dbname=${target}`]];
-// Each file creates its own synthetic business: they run apart, and all roll back. The last four open and roll back
+// Each file creates its own synthetic business: they run apart, and all roll back. The last five open and roll back
 // their own transactions (they are the prod probes as they stand).
 for (const [file, ownTransaction] of [
     ['booking-events-checks.sql', false], ['booking-cancel-requests-checks.sql', true], ['booking-move-checks.sql', true],
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
+    ['sql/probe-management-rights.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

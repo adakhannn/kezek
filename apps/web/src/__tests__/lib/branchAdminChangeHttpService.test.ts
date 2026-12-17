@@ -50,6 +50,12 @@ test.each([
     expect((await runBranchAdminChangeHttp(request(), { params: { id: branchId } }, 'remove')).status).toBe(status);
     expect(rpc).not.toHaveBeenCalled();
 });
+test('a manager is told that only the owner appoints', async () => {
+    rpc.mockResolvedValue({ error: { code: '42501', message: 'BRANCH_ADMIN_FORBIDDEN' } });
+    const result = await runBranchAdminChangeHttp(request(), { params: { id: branchId } }, 'add');
+    expect(result.status).toBe(403);
+    expect(await result.json()).toMatchObject({ error: 'forbidden', message: 'Назначать и снимать администратора филиала может только владелец бизнеса' });
+});
 test.each([['42501', 403], ['23503', 400], ['XX000', 500]])('SQL failure %s is not success', async (code, status) => {
     rpc.mockResolvedValue({ error: { code, message: 'database detail' } });
     const result = await runBranchAdminChangeHttp(request(), { params: { id: branchId } }, 'add');

@@ -9,6 +9,8 @@ jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseAdminClient: jest.fn(),
 }));
 
+import { createTableMock } from '../testHelpers';
+
 import { POST as demote } from '@/app/admin/api/businesses/[id]/members/demote/route';
 import { POST as grant } from '@/app/admin/api/businesses/[id]/members/grant/route';
 import { POST as revoke } from '@/app/admin/api/businesses/[id]/members/revoke/route';
@@ -64,6 +66,40 @@ const expected: Array<[Scenario, number, string]> = [
     ['admin-error', 503, 'service_unavailable'],
     ['not-a-manager', 403, 'forbidden'],
 ];
+
+describe('retired roles', () => {
+    function superAdmin() {
+        const { client } = setup('not-a-manager');
+        client.rpc.mockImplementation(async (fn: string) => ({ data: fn === 'is_super_admin', error: null }));
+        const privileged = createTableMock({
+            user_roles: { data: [{ role_id: 'role-manager' }] },
+            roles: (query) => ({ data: query.calls.some(([method]) => method === 'in') ? [{ id: 'role-manager', key: 'manager' }] : { id: 'role-manager' } }),
+        });
+        jest.mocked(createSupabaseAdminClient).mockReturnValue(privileged as never);
+        return { privileged };
+    }
+    const call = (handler: (req: Request, context: unknown) => Promise<Response>, role_key: string) => handler(
+        new Request(`http://localhost/admin/api/businesses/${BIZ_ID}/members/x`, { method: 'POST', body: JSON.stringify({ user_id: USER_ID, role_key }) }),
+        { params: Promise.resolve({ id: BIZ_ID }) },
+    );
+
+    test.each(['admin', 'manager'])('%s: the platform admin gives no new one and still removes an existing one', async (role) => {
+        const { privileged } = superAdmin();
+        const granted = await call(grant, role);
+        expect(granted.status).toBe(403);
+        expect(await granted.json()).toEqual({ ok: false, error: 'forbidden_role' });
+        expect(privileged.queries).toEqual([]);
+
+        expect((await call(revoke, role)).status).toBe(200);
+        expect(privileged.queries.some((query) => query.table === 'user_roles' && query.calls.some(([method]) => method === 'delete'))).toBe(true);
+    });
+
+    test('staff is still given', async () => {
+        const { privileged } = superAdmin();
+        expect((await call(grant, 'staff')).status).toBe(200);
+        expect(privileged.queries.some((query) => query.calls.some(([method]) => method === 'insert'))).toBe(true);
+    });
+});
 
 describe.each(routes)('business member %s role gate', (_name, handler) => {
     beforeEach(() => {

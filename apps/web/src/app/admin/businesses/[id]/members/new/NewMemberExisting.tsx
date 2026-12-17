@@ -18,13 +18,12 @@ type UserMini = {
 type SearchResp = { ok: true; items: UserMini[] } | { ok: false; error: string };
 type MutResp = { ok: true } | { ok: false; error: string };
 
-const ELEVATED = ['owner', 'admin', 'manager', 'staff'] as const;
+// 'admin' and 'manager' are no longer given (src/lib/businessMemberRoleKeys.ts).
+const ELEVATED = ['owner', 'staff'] as const;
 type ElevatedRole = typeof ELEVATED[number];
 
 const ROLE_COLORS: Record<ElevatedRole, string> = {
     owner: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700',
-    admin: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-300 dark:border-red-700',
-    manager: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700',
     staff: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-300 dark:border-green-700',
 };
 
@@ -32,8 +31,6 @@ export default function NewMemberExisting({ baseURL, bizId }: { baseURL: string;
     const { t } = useLanguage();
     const ROLE_LABELS: Record<ElevatedRole, string> = {
         owner: t('admin.members.role.owner', 'Владелец'),
-        admin: t('admin.members.role.admin', 'Администратор'),
-        manager: t('admin.members.role.manager', 'Менеджер'),
         staff: t('admin.members.role.staff', 'Сотрудник'),
     };
     const api = useMemo(() => {

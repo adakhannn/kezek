@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
@@ -31,7 +32,8 @@ export async function runBranchAdminChangeHttp(req: Request, context: unknown, a
     const { error } = await caller.supabase.rpc(action === 'add' ? 'grant_branch_admin' : 'revoke_branch_admin', {
         p_branch_id: branchId!, p_user_id: validation.data.user_id,
     });
-    if (error?.code === '42501') return createErrorResponse('forbidden', 'Нет доступа к управлению филиалом', undefined, 403);
+    // Only the owner and the platform admin (20261231270000): the cabinet opens for a manager too.
+    if (error?.code === '42501') return createErrorResponse('forbidden', serverStaffRu['server.staff.branchAdminOwnerOnly'], undefined, 403);
     if (error?.code === '23503') return createErrorResponse('validation', 'Пользователь не найден', undefined, 400);
     if (error) return createErrorResponse('internal', 'Изменение прав не подтверждено', undefined, 500);
     return NextResponse.json({ ok: true });

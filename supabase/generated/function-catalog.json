@@ -2889,6 +2889,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.staff_removal_guard()": {
+      "arguments": "",
+      "body": "93bb228b0a9a1d23d079507c0efd9885",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.staff_rights_follow_card()": {
+      "arguments": "",
+      "body": "514b6d8be3f9bfd80e84aa6fbc4ee5e6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.super_admin_ids()": {
       "arguments": "",
       "body": "b1939ef8a19353c38d2bc19d6821aef8",
@@ -7745,7 +7785,7 @@
     },
     "public.grant_branch_admin(uuid,uuid)": {
       "arguments": "p_branch_id uuid, p_user_id uuid",
-      "body": "3c39d701a5703b49d73eb6ff35a0dd32",
+      "body": "92d8bc2eb3354a30040966cdf3810c0f",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10024,7 +10064,7 @@
     },
     "public.revoke_branch_admin(uuid,uuid)": {
       "arguments": "p_branch_id uuid, p_user_id uuid",
-      "body": "6311122640f539b81f71cb95f27c48a7",
+      "body": "4c9bc6f34d71e83b5a19529e21244486",
       "config": [
         "search_path=pg_catalog, public"
       ],

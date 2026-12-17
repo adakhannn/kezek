@@ -166,6 +166,8 @@ let created = false;
         await sql(read('20261120090000_staff_invitations.sql'));
         // ...and 20261124090000 keeps accept_staff_invitation as live (the invitation lifecycle fixes).
         await sql(read('20261124090000_staff_invitation_lifecycle.sql'));
+        // ...and 20261231270000 drops the policy that let a branch admin edit the cards of the branch.
+        await sql('drop policy manage_staff_by_branch on public.staff');
 
         // DB-01: only the service role writes suspensions; users still read their own.
         for (const role of ['anon', 'authenticated']) {
@@ -205,16 +207,16 @@ let created = false;
         await assert.rejects(touched('authenticated', manager, `insert into public.staff(biz_id, branch_id, full_name) values ('${biz}', '${branchB}', 'Cross')`), /STAFF_WRITE_FORBIDDEN/);
         await assert.rejects(touched('authenticated', manager, `delete from public.staff where id = '${staffA}'`), /permission denied/);
 
-        // Branch admins (no business role) edit names in their branch, not pay terms, and cannot create staff elsewhere.
+        // Branch admins (no business role) neither edit nor create cards.
         await assert.rejects(touched('authenticated', branchAdmin, `insert into public.staff(biz_id, branch_id, full_name) values ('${otherBiz}', '${branchA}', 'Ghost')`), /STAFF_WRITE_FORBIDDEN/);
-        assert.equal(await touched('authenticated', branchAdmin, `update public.staff set full_name = 'Aida B.' where id = '${staffA}'`), '1');
-        await assert.rejects(touched('authenticated', branchAdmin, `update public.staff set hourly_rate = 1 where id = '${staffA}'`), /STAFF_WRITE_FORBIDDEN/);
+        assert.equal(await touched('authenticated', branchAdmin, `update public.staff set full_name = 'Aida B.' where id = '${staffA}'`), '0');
+        assert.equal(await touched('authenticated', branchAdmin, `update public.staff set hourly_rate = 1 where id = '${staffA}'`), '0');
         await assert.rejects(touched('anon', stranger, `update public.staff set full_name = 'x'`), /permission denied/);
 
         // Checked SECURITY DEFINER commands and the service role are not restricted by the guard.
         await asRole('authenticated', stranger, `select public.fixture_definer_set_rate('${staffA}', 321)`);
         assert.equal(await touched('service_role', stranger, `update public.staff set rating_score = 4.5, biz_id = biz_id where id = '${staffA}'`), '1');
-        assert.equal(await sql(`select hourly_rate || '|' || rating_score || '|' || percent_master || '|' || full_name from public.staff where id = '${staffA}'`), '321|4.5|70|Aida B.');
+        assert.equal(await sql(`select hourly_rate || '|' || rating_score || '|' || percent_master || '|' || full_name from public.staff where id = '${staffA}'`), '321|4.5|70|Aida K.');
 
         // DB-04: businesses are written only by the service role.
         await assert.rejects(touched('authenticated', owner, `update public.businesses set is_approved = true where id = '${biz}'`), /permission denied/);

@@ -5,9 +5,11 @@ import crypto from 'crypto';
 
 import {NextResponse} from 'next/server';
 
+import { serverAdminRu } from '@/app/_components/i18n/dictionaries/serverAdmin.ru';
 import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { isGrantableBusinessRole } from '@/lib/businessMemberRoleKeys';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import {sendEmailPassword} from '@/lib/senders/email';
@@ -69,6 +71,10 @@ export const POST = withLocalizedMessages(async function POST(req: Request, cont
                 ok: false,
                 error: 'Нельзя назначать super_admin в этом эндпойнте'
             }, {status: 400});
+        }
+
+        if (!isGrantableBusinessRole(roleKey)) {
+            return NextResponse.json({ok: false, error: serverAdminRu['server.admin.roleNotGranted']}, {status: 400});
         }
 
         const admin = createSupabaseAdminClient();

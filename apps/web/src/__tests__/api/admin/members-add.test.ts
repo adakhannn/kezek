@@ -44,7 +44,7 @@ describe('POST /admin/api/businesses/[id]/members/add (ARCH-03)', () => {
     test('the account is found by a confirmed contact only, with one phone normalization', async () => {
         const { admin, upsert } = setup([{ id: 'confirmed-user' }]);
 
-        const response = await add({ email: 'Owner@Example.com', phone: '0555 12-34-56', role_key: 'manager' });
+        const response = await add({ email: 'Owner@Example.com', phone: '0555 12-34-56', role_key: 'staff' });
 
         expect(response.status).toBe(200);
         expect(admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_email: 'Owner@Example.com', p_phone_digits: '996555123456' });
@@ -52,10 +52,21 @@ describe('POST /admin/api/businesses/[id]/members/add (ARCH-03)', () => {
         expect(upsert).toHaveBeenCalledWith({ user_id: 'confirmed-user', role_id: 'role-manager', biz_id: BIZ }, { onConflict: 'user_id,role_id,biz_id' });
     });
 
+    test.each(['admin', 'manager'])('%s is no longer given: 400 before any account is created', async (role_key) => {
+        const { admin } = setup([]);
+
+        const response = await add({ email: 'new@example.com', role_key, sendTempPassword: true });
+
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ ok: false, error: 'Роли «Администратор» и «Менеджер» больше не выдаются' });
+        expect(admin.from).not.toHaveBeenCalled();
+        expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+    });
+
     test('an existing account keeps its password: no reset, nothing sent', async () => {
         const { admin } = setup([{ id: 'confirmed-user' }]);
 
-        const response = await add({ email: 'owner@example.com', role_key: 'manager', sendTempPassword: true });
+        const response = await add({ email: 'owner@example.com', role_key: 'staff', sendTempPassword: true });
         const body = await response.json();
 
         expect(body).toMatchObject({ ok: true, created_user: false, sent_temp_email: false, temp_password_skipped: 'existing_account' });
@@ -66,7 +77,7 @@ describe('POST /admin/api/businesses/[id]/members/add (ARCH-03)', () => {
     test('a new account gets its creation password once, at the normalized phone', async () => {
         const { admin } = setup([]);
 
-        const response = await add({ phone: '0555 12-34-56', role_key: 'manager', sendTempPassword: true });
+        const response = await add({ phone: '0555 12-34-56', role_key: 'staff', sendTempPassword: true });
         const body = await response.json();
 
         expect(body).toMatchObject({ ok: true, created_user: true, sent_temp_sms: true });

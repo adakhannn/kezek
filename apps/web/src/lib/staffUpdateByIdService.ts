@@ -4,6 +4,7 @@ import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage, reportDatabaseError } 
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logError } from '@/lib/log';
+import { checkStaffRemoval, type StaffRemovalActor, type StaffRemovalFailure } from '@/lib/staffRemovalPolicy';
 import { todayDateString } from '@/lib/time';
 
 type StaffUpdateByIdInput = {
@@ -11,6 +12,7 @@ type StaffUpdateByIdInput = {
     staffId: string;
     bizId: string;
     userId?: string;
+    actor: StaffRemovalActor;
     body: {
         full_name: string;
         email?: string | null;
@@ -29,7 +31,7 @@ type StaffUpdateByIdFailure = {
     error: 'validation' | 'forbidden' | 'internal';
     message: string;
     details?: undefined;
-} | StaffLimitFailure;
+} | StaffLimitFailure | StaffRemovalFailure;
 
 type StaffUpdateByIdSuccess = {
     ok: true;
@@ -47,6 +49,8 @@ type StaffRecord = {
     percent_master: number | null;
     percent_salon: number | null;
     hourly_rate: number | null;
+    user_id: string | null;
+    is_active: boolean | null;
 };
 
 export async function runStaffUpdateById({
@@ -54,6 +58,7 @@ export async function runStaffUpdateById({
     staffId,
     bizId,
     userId,
+    actor,
     body,
 }: StaffUpdateByIdInput): Promise<StaffUpdateByIdResult> {
     if (!staffId) {
@@ -91,7 +96,7 @@ export async function runStaffUpdateById({
         'staff',
         staffId,
         bizId,
-        'id, biz_id, branch_id, percent_master, percent_salon, hourly_rate',
+        'id, biz_id, branch_id, percent_master, percent_salon, hourly_rate, user_id, is_active',
     );
     if (staffCheck.error || !staffCheck.data) {
         return {
@@ -133,6 +138,12 @@ export async function runStaffUpdateById({
     }
 
     const staff = staffCheck.data;
+    // Unticking «Активен» closes the card like a dismissal does.
+    if (staff.is_active && !updateData.data.is_active) {
+        const removal = await checkStaffRemoval({ admin, bizId, actor, targetUserId: staff.user_id });
+        if (!removal.ok) return removal;
+    }
+
     const isBranchChanged = String(staff.branch_id) !== String(body.branch_id);
 
     const { error: updateError } = await admin

@@ -6,6 +6,7 @@ import {NextResponse} from 'next/server';
 
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { isGrantableBusinessRole } from '@/lib/businessMemberRoleKeys';
 import {
     canAssignBusinessRole,
     parseBusinessMemberRoleKey,
@@ -38,7 +39,7 @@ export async function POST(req: Request, context: unknown) {
         if (!isUuid(user_id)) return NextResponse.json({ok: false, error: 'bad user_id'}, {status: 400});
         const role_key = body?.role_key === undefined ? 'client' : parseBusinessMemberRoleKey(body.role_key);
         if (!role_key) return NextResponse.json({ok: false, error: 'bad role_key'}, {status: 400});
-        if (!canAssignBusinessRole(actor, role_key)) {
+        if (!canAssignBusinessRole(actor, role_key) || !isGrantableBusinessRole(role_key)) {
             return NextResponse.json({ok: false, error: 'forbidden_role'}, {status: 403});
         }
 

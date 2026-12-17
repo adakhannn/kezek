@@ -24,7 +24,7 @@ describe('staffDismissHttpService', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         (getRouteParamRequired as jest.Mock).mockResolvedValue('staff-id');
-        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: 'biz-id' });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: 'biz-id', userId: 'actor-id', supabase: { rpc: jest.fn() } });
         (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn() });
     });
 
@@ -37,6 +37,7 @@ describe('staffDismissHttpService', () => {
         expect(runStaffDismiss).toHaveBeenCalledWith({
             admin: expect.any(Object),
             bizId: 'biz-id',
+            actor: { userId: 'actor-id', supabase: expect.any(Object) },
             staffId: 'staff-id',
         });
         expect(response.status).toBe(200);

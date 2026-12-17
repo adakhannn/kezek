@@ -33,7 +33,7 @@ describe('staffDeleteHttpService', () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key';
     (getRouteParamUuid as jest.Mock).mockResolvedValue('staff-1');
-    (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: 'biz-1' });
+    (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: 'biz-1', userId: 'actor-1', supabase: { rpc: jest.fn() } });
     (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn() });
     (createClient as jest.Mock).mockReturnValue({ from: jest.fn() });
   });
@@ -47,6 +47,7 @@ describe('staffDeleteHttpService', () => {
     expect(runStaffDeleteService).toHaveBeenCalledWith(
       expect.objectContaining({
         bizId: 'biz-1',
+        actor: { userId: 'actor-1', supabase: expect.any(Object) },
         staffId: 'staff-1',
       }),
     );

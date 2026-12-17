@@ -1095,20 +1095,20 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Доступ/вход | Manager context; await params, UUID branch ID; strict JSON `{user_id: UUID}`, лишние поля и malformed JSON отклонены |
+| Доступ/вход | Manager context, но назначает только владелец (owner_id или роль owner) и супер-админ: это проверяет SQL; await params, UUID branch ID; strict JSON `{user_id: UUID}`, лишние поля и malformed JSON отклонены |
 | Успех | `{ok:true}` после checked `grant_branch_admin` через подтверждённую session; отдельного limiter нет |
-| Ошибки | 401 отсутствующая identity; 403 нет прав/чужой branch; 400 UUID/JSON/target FK; 503 ошибка проверки доступа/branch read; 500 неподтверждённый RPC outcome |
+| Ошибки | 401 отсутствующая identity; 403 нет прав (admin и manager тоже)/чужой branch; 400 UUID/JSON/target FK; 503 ошибка проверки доступа/branch read; 500 неподтверждённый RPC outcome |
 | Изоляция | Branch читается с id + выбранным bizId; SQL повторяет проверку actor и реального бизнеса под branch lock. Повторная выдача идемпотентна |
 
-Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/add/route.ts), [HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL ACL и guards](../../supabase/migrations/20261110132000_privileged_maintenance_acl.sql). Проверка локальная; remote migration не применена.
+Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/add/route.ts), [HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL: кто назначает](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql), [ACL таблиц](../../supabase/migrations/20261110132000_privileged_maintenance_acl.sql).
 
 ### POST `/dashboard/api/branches/[id]/admins/remove`
 
 <!-- api-contract: POST /dashboard/api/branches/[id]/admins/remove -->
 
-Тот же input, auth, scoped branch read и ошибки, что у add. Вызывает `revoke_branch_admin` под caller session; повторное снятие идемпотентно. Не меняет owner/global/business роли.
+Тот же input, auth, scoped branch read и ошибки, что у add. Вызывает `revoke_branch_admin` под caller session; повторное снятие идемпотентно. Не меняет owner/global/business роли. Назначение уходит и само, когда карточка сотрудника этого человека закрыта ([увольнение](STAFF_AND_FINANCE.md)).
 
-Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/remove/route.ts), [общий HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL](../../supabase/migrations/20261110132000_privileged_maintenance_acl.sql).
+Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/remove/route.ts), [общий HTTP service](../../apps/web/src/lib/branchAdminChangeHttpService.ts), [SQL](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql).
 
 ### POST `/dashboard/api/branches/[id]/admins/list`
 

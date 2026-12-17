@@ -22,6 +22,7 @@ export const serverAdminRu = {
     'server.admin.staffApplicationByOwner': 'Заявку сотрудника принимает владелец бизнеса с обязательным выбором филиала.',
     'server.admin.roleKeyInvalid': 'Некорректный ключ роли',
     'server.admin.systemRoleDelete': 'Системную роль удалять нельзя',
+    'server.admin.roleNotGranted': 'Роли «Администратор» и «Менеджер» больше не выдаются',
     'server.admin.roleInUse': 'Нельзя удалить: роль используется. Сначала уберите её из user_roles.',
     'server.admin.userContactRequired': 'Нужен email или телефон',
     'server.admin.emailInvalid': 'Некорректный email',
