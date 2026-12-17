@@ -274,6 +274,8 @@ const expectFailure = (statement, pattern) => {
     // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231280000: no reminder for a visit on a day its master does not work.
+    installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');

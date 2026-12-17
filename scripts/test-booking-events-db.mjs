@@ -58,15 +58,20 @@ const parallel = (sql) => new Promise((resolve) => {
     child.stdin.end(sql);
 });
 // Both connect first, start at one moment and hold their locks for a while: otherwise a slow start turns a race into a queue.
-const race = async (...commands) => {
+const race = (...commands) => raceAfter(commands.map(() => 0), ...commands);
+// With a delay in seconds for each: a command that starts while the first still holds its locks has to wait for its commit.
+const raceAfter = async (delays, ...commands) => {
     const start = once("select clock_timestamp() + interval '1.5 seconds'");
-    return Promise.all(commands.map((sql) => parallel(`select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp()))); begin; ${sql} select pg_sleep(0.2); commit;`)));
+    return Promise.all(commands.map((sql, index) => parallel(`select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp())) + ${delays[index]}); begin; ${sql} select pg_sleep(0.2); commit;`)));
 };
 const id = Object.fromEntries(['owner', 'client', 'master', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b'].map((name) => [name, randomUUID()]));
 const at = (time, day = 3) => `(((now() at time zone 'Asia/Bishkek')::date + ${day} + time '${time}') at time zone 'Asia/Bishkek')`;
 const booking = (key, staff, time, day = 3) => `insert into public.bookings (id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
     values ('${key}', '${id.biz}', '${id.branch}', '${id.service}', '${staff}', ${at(time, day)}, ${at(time, day)} + interval '30 minutes', 'confirmed', '${id.client}', 'Проверка');`;
 const move = (key, staff, time, request = randomUUID()) => `select public.move_booking_by_business('${request}', '${key}', '${id.biz}', '${id.owner}', '${staff}', ${at(time)}, 'mistake');`;
+const guestBooks = (time) => `select public.create_confirmed_booking('${randomUUID()}', jsonb_build_object('biz_id', '${id.biz}', 'branch_id', '${id.branch}', 'service_id', '${id.service}',
+    'staff_id', '${id.one}', 'start_at', ${at(time)}, 'client_name', 'Гость', 'client_phone', '+996555000123'), '${'a'.repeat(64)}', null);`;
+const outcomes = {};
 const asClient = (sql) => `select set_config('request.jwt.claims', '{"sub":"${id.client}","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '${id.client}', true);
     set local role authenticated; ${sql} reset role;`;
 const reset = () => once(`delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
@@ -124,14 +129,24 @@ try {
         ends('a move and an absence of the new master', await race(move(id.a, id.two, '15:00'),
             `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.two}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null);`),
         [/^ok \+ (?!ok).+ => two 15:00 confirmed 1 0 0$/, /^SCHEDULE_OUTSIDE_WORKING_HOURS \+ ok => one 10:00 confirmed 0 0 1$/]);
-        // «Закрыть и решить позже» while somebody books or moves onto that day: whoever was first stays, and everything that stayed
-        // is in the list of the manager. Nothing lands after the day is closed.
-        for (const [what, other] of [['a new booking', booking(randomUUID(), id.one, '15:00')], ['a move', move(id.b, id.one, '15:00')]]) {
+        // «Закрыть и решить позже» while somebody books, moves or confirms a hold on that day: whoever was first stays, and everything
+        // that stayed is in the list of the manager. Nothing lands after the day is closed.
+        const hold = randomUUID();
+        for (const [what, other, before = ''] of [
+            ['a new booking', booking(randomUUID(), id.one, '15:00')],
+            ['a guest on the public page', guestBooks('15:00')],
+            ['a move', move(id.b, id.one, '15:00')],
+            ['a hold being confirmed', `select public.confirm_booking('${hold}');`,
+                `${booking(hold, id.one, '15:00')} update public.bookings set status = 'hold', expires_at = now() + interval '5 minutes' where id = '${hold}';`],
+        ]) {
+            // Both orders, each time overlapping: the closing first in the first round, the other first in the second.
             reset();
-            const results = await race(`select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.one}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, false, true);`, other);
+            if (before) once(before);
+            const results = await raceAfter(round ? [0.1, 0] : [0, 0.1], `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.one}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, false, true);`, other);
             const left = once(`select count(*) || ' ' || (public.bookings_to_decide('${id.owner}', '${id.biz}') ->> 'total') from public.bookings b
                 where b.staff_id = '${id.one}' and b.status = 'confirmed' and (b.start_at at time zone 'Asia/Bishkek')::date = (now() at time zone 'Asia/Bishkek')::date + 3`);
             const stayed = results[1] === 'ok' ? '2 2' : '1 1';
+            outcomes[what] = [...(outcomes[what] ?? []), results[1] === 'ok' ? 'stays' : 'refused'];
             if (results[0] !== 'ok' || (results[1] !== 'ok' && !/SCHEDULE_OUTSIDE_WORKING_HOURS/.test(results[1])) || left !== stayed) {
                 throw new Error(`closing a day and ${what}: ${JSON.stringify(results)} ${left}`);
             }
@@ -147,4 +162,5 @@ try {
         delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}');
         delete from public.booking_creation_requests where booking_id in ('${id.a}', '${id.b}');`);
 }
+if (!process.exitCode) console.log(`Closing a day against ${Object.entries(outcomes).map(([what, seen]) => `${what}: ${seen.join(', ')}`).join('; ')}.`);
 if (!process.exitCode) console.log('Booking history, cancellation and move checks passed.');

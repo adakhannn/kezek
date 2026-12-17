@@ -71,7 +71,9 @@ assert.equal((await snapshot()).days[0].intervals.length,1);
 assert.deepEqual((await snapshot()).days[7].intervals,[]);
 // Branch replacement must be atomic and cannot strand confirmed bookings.
 const closedBranch=Array.from({length:7},(_,i)=>({day_of_week:i,intervals:[],breaks:[]}));
-await assert.rejects(db.query('select replace_branch_schedule($1,$2,$3,$4)',[biz,branch,owner,closedBranch]),blockedBy((await db.query('select id from bookings order by start_at,id')).rows));
+// The expected ids are read first: a refusal that arrives while its own matcher is still awaited is an unhandled rejection.
+const stranded=blockedBy((await db.query('select id from bookings order by start_at,id')).rows);
+await assert.rejects(db.query('select replace_branch_schedule($1,$2,$3,$4)',[biz,branch,owner,closedBranch]),stranded);
 assert.equal((await db.query('select intervals from branch_working_hours where branch_id=$1 limit 1',[branch])).rows[0].intervals[0].end,'20:00');
 // Duplicate attempts serialize and cannot create another booking in occupied time.
 await assert.rejects(db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
@@ -109,7 +111,8 @@ const legacyStaff=id(88);
 await db.query('insert into staff values($1,$2,$3,$4,true)',[legacyStaff,biz,branch,other]);
 await db.query(`insert into working_hours(staff_id,biz_id,day_of_week,intervals,breaks) select $1,$2,d,'[{"start":"09:00","end":"18:00"}]','[]' from generate_series(0,6) d`,[legacyStaff,biz]);
 await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',[legacyStaff,biz,branch,`${from}T09:00:00+06:00`,`${from}T10:00:00+06:00`,'confirmed']);
-await assert.rejects(transfer(legacyStaff,branch,branch2),blockedBy((await db.query('select id from bookings where staff_id=$1',[legacyStaff])).rows));
+const inherited=blockedBy((await db.query('select id from bookings where staff_id=$1',[legacyStaff])).rows);
+await assert.rejects(transfer(legacyStaff,branch,branch2),inherited);
 assert.equal((await db.query('select branch_id from staff where id=$1',[legacyStaff])).rows[0].branch_id,branch);
 assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[legacyStaff])).rows[0].n,0);
 assert.equal((await db.query('select count(*)::int n from staff_branch_assignments where staff_id=$1',[legacyStaff])).rows[0].n,0);

@@ -63,7 +63,16 @@ type BookingWalk = {
  * branch, «Выбрать время» opens the flow at «Время», the master sheet picks «E2E Мастер», then `day` is
  * chosen in the ribbon. Returns the first free time of that day (not clicked).
  */
-export async function walkPublicBookingToSlots(page: Page, { slug, day, services = ['Стрижка'] }: BookingWalk, texts = RUSSIAN_TEXTS) {
+export async function walkPublicBookingToSlots(page: Page, { slug, day, services }: BookingWalk, texts = RUSSIAN_TEXTS) {
+    await openPublicBookingTimes(page, { slug, services }, texts);
+    await pickStripDay(page, day);
+    const slot = page.getByTestId('time-slot').first();
+    await expect(slot).toBeVisible({ timeout: 30_000 });
+    return slot;
+}
+
+/** The steps before the day: «Время» with «E2E Мастер» chosen. */
+export async function openPublicBookingTimes(page: Page, { slug, services = ['Стрижка'] }: Omit<BookingWalk, 'day'>, texts = RUSSIAN_TEXTS): Promise<void> {
     // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
     await page.goto(`/b/${slug}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
     await expect(page.getByTestId('services-section')).toBeVisible({ timeout: 30_000 });
@@ -92,11 +101,6 @@ export async function walkPublicBookingToSlots(page: Page, { slug, day, services
     await page.getByTestId('master-card').filter({ hasText: 'E2E Мастер' }).click();
     await expect(page.getByTestId('booking-master-sheet')).toBeHidden({ timeout: 10_000 });
     await expect(masterChip).toContainText('E2E Мастер');
-
-    await pickStripDay(page, day);
-    const slot = page.getByTestId('time-slot').first();
-    await expect(slot).toBeVisible({ timeout: 30_000 });
-    return slot;
 }
 
 /** Chooses `slot` and opens «Проверка», the only confirmation of the flow. */

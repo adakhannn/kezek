@@ -108,7 +108,7 @@ export const BILLING_NOT_LAUNCHED_STUB = {
 export async function closeDayCommand() {
     const close = '20261231280000_close_day_with_bookings.sql';
     const text = await migration(close);
-    return `${part(text, close, 'drop function public.create_staff_absence(', '-- ---------------------------------------------------------------- 6.')}
+    return `${part(text, close, '\ndrop function public.create_staff_absence(', '-- ---------------------------------------------------------------- 6.')}
 alter table public.staff_time_off add constraint staff_time_off_open_bookings_absence check (not open_bookings_accepted or kind = 'absence');`;
 }
 

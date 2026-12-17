@@ -32,7 +32,7 @@ test('отсутствие при записях: список клиентов 
     await page.getByRole('button', { name: 'Подтвердить отсутствие' }).click();
 
     const list = page.getByTestId('schedule-conflicts');
-    await expect(list).toContainText('На эти даты уже есть записи клиентов');
+    await expect(list).toContainText('На эти даты есть записи клиентов');
     const booking = list.getByRole('link', { name: /16:00 · E2E Отмена/ });
     await expect(booking).toContainText('Стрижка');
     await expect(booking).toHaveAttribute('href', `/booking/${BOOKING}#move`);
