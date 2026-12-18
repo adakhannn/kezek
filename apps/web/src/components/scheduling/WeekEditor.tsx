@@ -1,9 +1,11 @@
 'use client';
 
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
+import { cycleDaysFrom, cycleForEditing, cyclePresetOf, cycleSaveFrom, cycleWorkCount, presetCycleDays, wholeCycle } from '@shared-client/scheduleCycle';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { CycleFields, cycleOutsideBranch, cycleTemplate, type CycleDraft } from './CycleFields';
 import { BranchHoursLink } from './DayEditDialog';
 import { DayHoursEditor } from './DayHoursEditor';
 import { ConflictList } from './ScheduleConflicts';
@@ -20,7 +22,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatBookingWeekday } from '@/lib/bookingCalendarDate';
-import { emptyWeek, validatePublishSchedule, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from '@/lib/scheduling/model';
+import { emptyWeek, validatePublishSchedule, type PlannedWeek, type PublishSchedule, type ScheduleSnapshot, type WeekPlan } from '@/lib/scheduling/model';
 
 const WEEKDAYS = ['1', '2', '3', '4', '5', '6', '7'];
 const chipClass = (active: boolean) => clsx(
@@ -30,8 +32,8 @@ const chipClass = (active: boolean) => clsx(
         : 'border-[var(--border-default)] text-[var(--text-secondary)]',
 );
 
-/** One week of the master; `from` is set for a planned one. */
-type Base = { days: WeekPlan; branchId: string; source: string; from?: string };
+/** One regular schedule of the master; `from` is set for a planned one, `cycle` for a shift cycle (then `days` is an empty week). */
+type Base = { days: WeekPlan; branchId: string; source: string; from?: string; cycle?: CycleDraft };
 type Loaded = { current: Base; planned: Base[] };
 
 /** The week that will be in force on `date`: the planned one with the latest start, else the current one. */
@@ -39,9 +41,25 @@ function weekOn(loaded: Loaded, date: string): Base {
     return loaded.planned.filter(week => week.from! <= date).pop() ?? loaded.current;
 }
 
+/** A regular schedule as read: a week, or a shift cycle shown from its first working day (20261231350000). */
+function readBase(value: { days: unknown; cycleLength?: number | null; cycleStart?: string | null; from?: string }, today: string):
+    Pick<Base, 'days' | 'cycle'> {
+    if (value.cycleLength) {
+        const days = wholeCycle(value.days, value.cycleLength);
+        const savedFrom = value.cycleStart ?? value.from;
+        if (!days || !savedFrom) throw new Error('week_incomplete');
+        return { days: emptyWeek(), cycle: { length: value.cycleLength, ...cycleForEditing(days, value.cycleLength, savedFrom, today) } };
+    }
+    // A partly read week must not be filled up with days off: saving it would wipe them (B-013).
+    const week = wholeWeek(value.days);
+    if (!week) throw new Error('week_incomplete');
+    return { days: week };
+}
+
 /**
- * The regular week: which days the master works and the hours, repeated every week from the
- * chosen date. Opens with the week in force (read only); weeks already saved for a later date are
+ * The regular schedule: «По дням недели» (which weekdays the master works and the hours, repeated
+ * every week from the chosen date) or «Сменный» (2/2, 3/3 or an own cycle of N days from its first
+ * day). Opens with the schedule in force (read only); ones already saved for a later date are
  * listed above it. Saving asks once, then publishes.
  */
 export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved }: {
@@ -56,6 +74,8 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [days, setDays] = useState<WeekPlan>(emptyWeek);
+    const [mode, setMode] = useState<'week' | 'cycle'>('week');
+    const [cycle, setCycle] = useState<CycleDraft | null>(null);
     const [branchId, setBranchId] = useState(homeBranchId);
     const [from, setFrom] = useState(snapshot.today);
     const [saving, setSaving] = useState(false);
@@ -76,22 +96,19 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         const requestId = ++sequence.current;
         setStatus('loading');
         try {
-            const response = await fetch(`${endpoint}?draftKind=week&draftDate=${encodeURIComponent(today)}`, { cache: 'no-store' });
+            // cycles=1: this form knows shift cycles (an older app is refused one).
+            const response = await fetch(`${endpoint}?draftKind=week&draftDate=${encodeURIComponent(today)}&cycles=1`, { cache: 'no-store' });
             const payload = await response.json();
             if (!response.ok || !payload.ok) throw new Error(payload.message);
             if (requestId !== sequence.current) return;
-            // A partly read week must not be filled up with days off: saving it would wipe them (B-013).
-            const week = wholeWeek(payload.data.days);
-            if (!week) throw new Error('week_incomplete');
             const knownBranch = (id: string | null) => (id && branches.some(b => b.id === id) ? id : homeBranchId);
-            const planned = ((payload.data.planned ?? []) as PlannedWeek[]).map(item => {
-                const plannedWeek = wholeWeek(item.days);
-                if (!plannedWeek) throw new Error('week_incomplete');
-                return { days: plannedWeek, branchId: knownBranch(item.branchId), source: 'week', from: item.from };
-            });
-            const next: Loaded = { current: { days: week, branchId: knownBranch(payload.data.branchId), source: payload.data.source }, planned };
+            const planned = ((payload.data.planned ?? []) as PlannedWeek[]).map(item =>
+                ({ ...readBase(item, today), branchId: knownBranch(item.branchId), source: 'week', from: item.from }));
+            const next: Loaded = { current: { ...readBase(payload.data, today), branchId: knownBranch(payload.data.branchId), source: payload.data.source }, planned };
             const shown = weekOn(next, fromRef.current);
-            setLoaded(next); setDays(shown.days); setBranchId(shown.branchId); setStatus('ready');
+            setLoaded(next); setDays(shown.days); setBranchId(shown.branchId); setCycle(shown.cycle ?? null); setMode(shown.cycle ? 'cycle' : 'week');
+            if (shown.cycle) { fromRef.current = cycleSaveFrom(shown.cycle.start, today); setFrom(fromRef.current); }
+            setStatus('ready');
         } catch {
             if (requestId === sequence.current) setStatus('error');
         }
@@ -106,7 +123,9 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     }, [branchId, loadBranchHours]);
 
     // Reload when the schedule changes elsewhere (a day saved, an absence) only if nothing is being edited.
-    const dirty = useMemo(() => Boolean(base) && (JSON.stringify(days) !== JSON.stringify(base?.days) || branchId !== base?.branchId), [base, days, branchId]);
+    const dirty = useMemo(() => Boolean(base) && (branchId !== base?.branchId || mode !== (base?.cycle ? 'cycle' : 'week')
+        || (mode === 'week' ? JSON.stringify(days) !== JSON.stringify(base?.days) : JSON.stringify(cycle) !== JSON.stringify(base?.cycle))),
+    [base, days, branchId, mode, cycle]);
     const dirtyRef = useRef(dirty);
     useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
     useEffect(() => { if (!dirtyRef.current) void load(); }, [load, snapshot.revision]);
@@ -116,14 +135,34 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         return name.charAt(0).toUpperCase() + name.slice(1);
     };
 
+    /** The form shows one regular schedule as it is. */
+    function show(week: Base) {
+        setDays(week.days); setBranchId(week.branchId); setCycle(week.cycle ?? null); setMode(week.cycle ? 'cycle' : 'week');
+        if (week.cycle) { fromRef.current = cycleSaveFrom(week.cycle.start, today); setFrom(fromRef.current); }
+    }
+
     /** Another start date shows the week in force on it, unless something is being edited. */
     function moveTo(date: string) {
         fromRef.current = date;
         setFrom(date); setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
-        if (loaded && !dirty) { const week = weekOn(loaded, date); setDays(week.days); setBranchId(week.branchId); }
+        if (loaded && !dirty) show(weekOn(loaded, date));
     }
 
-    function change(next: WeekPlan) { setDays(next); setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false); }
+    function clearMessages() { setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false); }
+
+    function change(next: WeekPlan) { setDays(next); clearMessages(); }
+
+    /** A cycle's first day decides the date it is saved from: that day, or today when it is past. */
+    function changeCycle(next: CycleDraft) {
+        setCycle(next); clearMessages();
+        fromRef.current = cycleSaveFrom(next.start, today); setFrom(fromRef.current);
+    }
+
+    function switchMode(next: 'week' | 'cycle') {
+        if (next === mode) return;
+        setMode(next); clearMessages();
+        if (next === 'cycle') changeCycle(cycle ?? { length: 4, start: from, days: presetCycleDays(2, 2, cycleTemplate(days)) });
+    }
 
     function toggleDay(key: string, works: boolean) {
         if (!works) { change({ ...days, [key]: { intervals: [], breaks: [] } }); return; }
@@ -148,13 +187,30 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         } catch { setError(t('scheduleForm.branchHoursLoadError')); }
     }
 
+    /** What «Сохранить» publishes: the week, or the cycle turned to start on the date it is saved from. */
+    function command(): PublishSchedule {
+        if (mode === 'cycle' && cycle) {
+            return { kind: 'week', from, branchId, expectedRevision: snapshot.revision,
+                days: cycleDaysFrom(cycle.days, cycle.length, cycle.start, from), cycleLength: cycle.length };
+        }
+        return { kind: 'week', from, branchId, expectedRevision: snapshot.revision, days };
+    }
+
     function requestSave() {
-        setError(''); setNotice(''); setConflicts(NO_SCHEDULE_CONFLICTS); setBranchProblem(false);
-        if (WEEKDAYS.some(key => !dayTimesFilled(days[key]))) { setError(t('scheduleForm.timesRequired')); return; }
+        clearMessages();
+        const edited = mode === 'cycle' && cycle ? Object.values(cycle.days) : WEEKDAYS.map(key => days[key]);
+        if (edited.some(day => !dayTimesFilled(day))) { setError(t('scheduleForm.timesRequired')); return; }
         if (!from || from < today) { setError(t('scheduleForm.pastError')); return; }
-        try { validatePublishSchedule({ kind: 'week', from, branchId, expectedRevision: snapshot.revision, days }); }
+        try { validatePublishSchedule(command()); }
         catch { setError(t('scheduling.invalid')); return; }
-        if (branchRows) {
+        if (branchRows && mode === 'cycle' && cycle) {
+            const outside = cycleOutsideBranch(branchRows, cycle);
+            if (outside.length) {
+                setBranchProblem(true);
+                setError(t('scheduleCycle.outsideDays').replace('{days}', outside.map(key => t('scheduleCycle.day').replace('{n}', key)).join(', ')));
+                return;
+            }
+        } else if (branchRows) {
             const closed = WEEKDAYS.filter(key => branchFit(branchRows, Number(key), days[key]) === 'closed');
             const outside = WEEKDAYS.filter(key => branchFit(branchRows, Number(key), days[key]) === 'outside');
             if (closed.length || outside.length) {
@@ -172,7 +228,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     async function save() {
         setSaving(true);
         try {
-            await postSchedule(endpoint, { kind: 'week', from, branchId, expectedRevision: snapshot.revision, days }, t('scheduleForm.saveError'));
+            await postSchedule(endpoint, command(), t('scheduleForm.saveError'));
             setConfirming(false);
             // Back to today's week, read again: the saved one is now either it or in the planned list.
             fromRef.current = today;
@@ -198,13 +254,23 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
     if (status === 'error' && !base) return <AlertBanner variant="danger" message={`${t('scheduleForm.weekLoadError')} ${t('scheduleForm.notLoadedHint')}`}
         action={<Button type="button" size="sm" variant="outline" onClick={() => void load()}>{t('scheduleForm.retry')}</Button>} />;
 
-    const lost = base ? lostWorkDays(base.days, days) : [];
-    const noWork = !hasWorkingDays(days);
+    const lost = base && !base.cycle && mode === 'week' ? lostWorkDays(base.days, days) : [];
+    const noWork = mode === 'cycle' && cycle ? cycleWorkCount(cycle.days, cycle.length) === 0 : !hasWorkingDays(days);
     const nextPlanned = loaded?.planned.find(week => week.from! > from);
     const overridden = nextPlanned ? t('scheduleForm.plannedOverrides').replaceAll('{date}', formatScheduleDate(nextPlanned.from!, locale, today)) : '';
+    const cycleSummary = (value: CycleDraft) => {
+        const preset = cyclePresetOf(value.days, value.length);
+        const hours = Object.values(value.days).find(day => day.intervals.length);
+        return [
+            preset === 'custom'
+                ? t('scheduleCycle.summaryCustom').replace('{work}', String(cycleWorkCount(value.days, value.length))).replace('{count}', String(value.length))
+                : t('scheduleCycle.summaryPreset').replace('{preset}', preset),
+            hours ? rangesLabel(hours.intervals) : '',
+        ].filter(Boolean).join(' ');
+    };
     const summary = (week: Base) => [
-        ...groupWeek(week.days).map(({ from: first, to: last, hours }) =>
-            `${formatIsoWeekdayShort(first, locale)}${first === last ? '' : `–${formatIsoWeekdayShort(last, locale)}`} ${hours || t('scheduling.off').toLowerCase()}`),
+        ...(week.cycle ? [cycleSummary(week.cycle)] : groupWeek(week.days).map(({ from: first, to: last, hours }) =>
+            `${formatIsoWeekdayShort(first, locale)}${first === last ? '' : `–${formatIsoWeekdayShort(last, locale)}`} ${hours || t('scheduling.off').toLowerCase()}`)),
         ...(week.branchId === homeBranchId ? [] : [branches.find(b => b.id === week.branchId)?.name ?? '']),
     ].filter(Boolean).join(' · ');
 
@@ -227,7 +293,14 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         </Card>}
         {base?.from && <AlertBanner variant="info" compact message={t('scheduleForm.plannedEditing').replace('{date}', formatScheduleDate(base.from, locale, today))} />}
         {dirty && overridden && <AlertBanner variant="warning" compact message={overridden} />}
-        <Card padding="none" className="divide-y divide-[var(--border-subtle)]">
+        <div role="radiogroup" aria-label={t('scheduleCycle.modeLabel')} className="flex flex-wrap gap-2">
+            {(['week', 'cycle'] as const).map(item => <button key={item} type="button" role="radio" aria-checked={mode === item} disabled={saving}
+                className={chipClass(mode === item)} onClick={() => switchMode(item)}>
+                {t(item === 'week' ? 'scheduleCycle.modeWeek' : 'scheduleCycle.modeCycle')}
+            </button>)}
+        </div>
+        {mode === 'cycle' && cycle && <CycleFields draft={cycle} today={today} disabled={saving} onChange={changeCycle} />}
+        {mode === 'week' && <Card padding="none" className="divide-y divide-[var(--border-subtle)]">
             {WEEKDAYS.map(key => {
                 const day = days[key];
                 const works = day.intervals.length > 0;
@@ -275,11 +348,11 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
                     </div>}
                 </div>;
             })}
-        </Card>
+        </Card>}
 
         <div className="grid gap-4 sm:grid-cols-2">
-            <Input type="date" label={t('scheduleForm.weekStart')} min={today} value={from} disabled={saving} required
-                onChange={e => moveTo(e.target.value)} />
+            {mode === 'week' && <Input type="date" label={t('scheduleForm.weekStart')} min={today} value={from} disabled={saving} required
+                onChange={e => moveTo(e.target.value)} />}
             {branches.length > 1 && <Select label={t('scheduleForm.branch')} value={branchId} disabled={saving}
                 onChange={e => { setBranchId(e.target.value); setError(''); }}>
                 {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -292,20 +365,23 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button type="button" disabled={saving || !dirty} onClick={requestSave}>{t('scheduleForm.saveWeek')}</Button>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => void fillFromBranch()}>{t('scheduleForm.fillFromBranch')}</Button>
+            {mode === 'week' && <Button type="button" variant="outline" disabled={saving} onClick={() => void fillFromBranch()}>{t('scheduleForm.fillFromBranch')}</Button>}
             {dirty && <>
-                <Button type="button" variant="ghost" disabled={saving} onClick={() => { if (base) { change(base.days); setBranchId(base.branchId); } }}>{t('scheduleForm.discard')}</Button>
+                <Button type="button" variant="ghost" disabled={saving} onClick={() => { if (base) { show(base); clearMessages(); } }}>{t('scheduleForm.discard')}</Button>
                 <span className="text-sm text-[var(--status-warning)]">{t('scheduleForm.unsaved')}</span>
             </>}
         </div>
 
         <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={() => void save()} isLoading={saving}
             confirmVariant={noWork || lost.length ? 'danger' : 'primary'}
-            title={t(noWork ? 'scheduleForm.weekEmptyTitle' : lost.length ? 'scheduleForm.weekLosesTitle' : 'scheduleForm.weekConfirmTitle')}
+            title={t(noWork ? 'scheduleForm.weekEmptyTitle' : lost.length ? 'scheduleForm.weekLosesTitle' : mode === 'cycle' ? 'scheduleCycle.confirmTitle' : 'scheduleForm.weekConfirmTitle')}
             message={<div className="type-body space-y-3 text-[var(--text-secondary)]">
                 {noWork && <p>{t('scheduleForm.weekEmptyText')}</p>}
                 {lost.length > 0 && <p className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.weekLosesText').replace('{days}', lost.map(weekdayName).join(', '))}</p>}
-                <p>{t('scheduleForm.weekConfirmText').replace('{date}', formatScheduleDay(from, locale))}</p>
+                {mode === 'cycle' && cycle
+                    ? <p>{t('scheduleCycle.confirmText').replace('{count}', String(cycle.length)).replace('{start}', formatScheduleDay(cycle.start, locale))
+                        .replace('{date}', formatScheduleDay(from, locale))}</p>
+                    : <p>{t('scheduleForm.weekConfirmText').replace('{date}', formatScheduleDay(from, locale))}</p>}
                 {overridden && <p>{overridden}</p>}
             </div>}
             confirmLabel={t('scheduleForm.saveWeek')} cancelLabel={t('scheduleForm.cancel')} />

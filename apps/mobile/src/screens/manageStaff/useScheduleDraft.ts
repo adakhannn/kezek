@@ -1,11 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { cycleForEditing, wholeCycle } from '@shared-client/scheduleCycle';
 
 import { fetchScheduleDraft } from './api';
-import { draftDays, sameDays } from './explicitSchedule';
+import { draftDays, emptyWeek, sameDays } from './explicitSchedule';
 import type { WeekPlan } from './types';
 
-/** What is in force on the server, the starting point of an edit; `from` is set for a planned week. */
-export type ScheduleBase = { days: WeekPlan; branchId: string; source: string; revision: number; dayOff?: boolean; from?: string };
+/** A shift cycle being edited: `start` is its day 1 (may be past), `days` are '1'..'length' (20261231350000). */
+export type CycleDraft = { length: number; start: string; days: WeekPlan };
+
+/**
+ * What is in force on the server, the starting point of an edit; `from` is set for a planned week,
+ * `cycle` for a shift cycle (then `days` is an empty week).
+ */
+export type ScheduleBase = { days: WeekPlan; branchId: string; source: string; revision: number; dayOff?: boolean; from?: string; cycle?: CycleDraft };
+
+/** A regular schedule as read: a week, or a cycle shown from its first working day; null when not read whole. */
+function readWeek(value: { days?: unknown; cycleLength?: number | null; cycleStart?: string | null; from?: string }, today: string):
+    Pick<ScheduleBase, 'days' | 'cycle'> | null {
+    if (value.cycleLength) {
+        const days = wholeCycle(value.days, value.cycleLength);
+        const savedFrom = value.cycleStart ?? value.from;
+        if (!days || !savedFrom) return null;
+        return { days: emptyWeek(), cycle: { length: value.cycleLength, ...cycleForEditing(days, value.cycleLength, savedFrom, today) } };
+    }
+    const days = draftDays(value as { days?: WeekPlan }, 'week');
+    return days ? { days } : null;
+}
 
 /** The week in force on `date`: the planned one with the latest start, else the current one. */
 function baseOn(current: ScheduleBase, planned: ScheduleBase[], date: string): ScheduleBase {
@@ -33,6 +53,8 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
     const [failure, setFailure] = useState<{ key: string; error: unknown } | null>(null);
     const [days, setDays] = useState<WeekPlan>({});
     const [branchId, setBranchId] = useState(homeBranchId);
+    const [mode, setMode] = useState<'week' | 'cycle'>('week');
+    const [cycle, setCycle] = useState<CycleDraft | null>(null);
     const sequence = useRef(0);
     const startRef = useRef(start);
     useEffect(() => { startRef.current = start; }, [start]);
@@ -46,17 +68,19 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
         setFailure(null);
         try {
             const draft = await fetchScheduleDraft(bizId, staffId, kind, date);
-            const read = draftDays(draft, kind);
+            const dayRead = kind === 'day' ? draftDays(draft, kind) : null;
+            const read: Pick<ScheduleBase, 'days' | 'cycle'> | null = kind === 'week' ? readWeek(draft, date) : dayRead && { days: dayRead };
             if (!read || !Number.isSafeInteger(draft.revision)) throw new Error('schedule_draft_failed');
             if (requestId !== sequence.current) return;
             const knownBranch = (id?: string | null) => (id && branchKey.split(',').includes(id) ? id : homeBranchId);
             const planned = (draft.planned ?? []).map((week): ScheduleBase => {
-                const plannedDays = draftDays(week, 'week');
-                if (!plannedDays) throw new Error('schedule_draft_failed');
-                return { days: plannedDays, branchId: knownBranch(week.branchId), source: 'week', revision: draft.revision, from: week.from };
+                const plannedWeek = readWeek(week, date);
+                if (!plannedWeek) throw new Error('schedule_draft_failed');
+                return { ...plannedWeek, branchId: knownBranch(week.branchId), source: 'week', revision: draft.revision, from: week.from };
             });
             const current: ScheduleBase = {
-                days: read,
+                days: read.days,
+                ...(read.cycle ? { cycle: read.cycle } : {}),
                 branchId: knownBranch(draft.branchId),
                 source: draft.source ?? '',
                 revision: draft.revision,
@@ -65,6 +89,8 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
             const shown = baseOn(current, planned, startRef.current);
             setDays(shown.days);
             setBranchId(shown.branchId);
+            setCycle(shown.cycle ?? null);
+            setMode(shown.cycle ? 'cycle' : 'week');
             setLoaded({ key: requestKey, current, planned });
         } catch (error) {
             if (requestId === sequence.current) setFailure({ key: requestKey, error });
@@ -75,14 +101,21 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
 
     const ready = loaded && loaded.key === key ? loaded : null;
     const base = ready ? baseOn(ready.current, ready.planned, start) : null;
-    const dirty = !!base && (branchId !== base.branchId || !sameDays(days, base.days));
+    const dirty = !!base && (branchId !== base.branchId || mode !== (base.cycle ? 'cycle' : 'week')
+        || (mode === 'week' ? !sameDays(days, base.days)
+            : !cycle || !base.cycle || cycle.length !== base.cycle.length || cycle.start !== base.cycle.start || !sameDays(cycle.days, base.cycle.days)));
+    /** The form shows one regular schedule as it is. */
+    const show = (week: ScheduleBase) => {
+        setDays(week.days);
+        setBranchId(week.branchId);
+        setCycle(week.cycle ?? null);
+        setMode(week.cycle ? 'cycle' : 'week');
+    };
     /** Call with the new start date: an untouched form shows the week in force on it, edits are kept. */
     const showWeekOn = (date: string) => {
         startRef.current = date;
         if (!ready || dirty) return;
-        const week = baseOn(ready.current, ready.planned, date);
-        setDays(week.days);
-        setBranchId(week.branchId);
+        show(baseOn(ready.current, ready.planned, date));
     };
     return {
         base,
@@ -92,6 +125,10 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
         setDays,
         branchId,
         setBranchId,
+        mode,
+        setMode,
+        cycle,
+        setCycle,
         dirty,
         showWeekOn,
         reload,

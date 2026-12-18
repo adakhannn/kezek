@@ -99,3 +99,53 @@ describe('what the schedule says about closed days and planned weeks (B-011)', (
         expect(calls).toEqual(expect.arrayContaining([['eq', 'staff_id', STAFF], ['eq', 'biz_id', 'biz-1'], ['eq', 'kind', 'week']]));
     });
 });
+
+describe('shift cycles (20261231350000)', () => {
+    const cycleDraft = { revision: 3, days: { 1: 'work', 2: 'off' }, branchId: 'b', source: 'week', cycleLength: 2, cycleStart: '2026-12-01' };
+    function client(versions: unknown[], rpcData: unknown) {
+        const mock = createTableMock({ businesses: { data: [{ tz: 'Asia/Bishkek' }] }, staff_schedule_versions: { data: versions } } as never);
+        const rpc = jest.fn().mockResolvedValue({ data: rpcData, error: null });
+        jest.mocked(getServiceClient).mockReturnValue({ from: (mock as unknown as { from: unknown }).from, rpc } as never);
+        return rpc;
+    }
+    beforeEach(() => jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'u', bizId: 'biz-1' } as never));
+
+    test('a form that knows cycles gets the cycle and planned cycles with their length', async () => {
+        client([{ effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'x', 2: 'y', 3: 'z' }, revision: 4, cycle_length: 3 }], cycleDraft);
+        const response = await scheduleHttp(new Request('http://localhost/x?draftKind=week&draftDate=2026-12-16&cycles=1'), STAFF);
+        expect(response.status).toBe(200);
+        expect((await response.json()).data).toEqual({ ...cycleDraft, planned: [{ from: '2027-02-01', branchId: 'b', days: { 1: 'x', 2: 'y', 3: 'z' }, cycleLength: 3 }] });
+    });
+
+    test('an older app is refused a cycle instead of reading its days as weekdays', async () => {
+        client([], cycleDraft);
+        let response = await scheduleHttp(new Request('http://localhost/x?draftKind=week&draftDate=2026-12-16'), STAFF);
+        expect(response.status).toBe(409);
+        expect((await response.json()).error).toBe('SCHEDULE_CYCLE_UNSUPPORTED');
+        // A week in force with a cycle planned later is refused too.
+        client([{ effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'x', 2: 'y' }, revision: 4, cycle_length: 2 }], { revision: 4, days: {}, branchId: 'b', source: 'week' });
+        response = await scheduleHttp(new Request('http://localhost/x?draftKind=week&draftDate=2026-12-16'), STAFF);
+        expect(response.status).toBe(409);
+    });
+
+    test('a cycle is published with its length, a week without the argument', async () => {
+        const branchId = '00000000-0000-4000-8000-000000000001';
+        const day = { intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }, off = { intervals: [], breaks: [] };
+        const rpc = client([], { ok: true, revision: 4 });
+        const post = (body: unknown) => scheduleHttp(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify(body) }), STAFF);
+        let response = await post({ kind: 'week', from: '2026-12-20', branchId, expectedRevision: 3, days: { 1: day, 2: day, 3: off, 4: off }, cycleLength: 4 });
+        expect(response.status).toBe(200);
+        expect(rpc).toHaveBeenLastCalledWith('publish_staff_schedule', expect.objectContaining({ p_cycle_length: 4, p_days: { 1: day, 2: day, 3: off, 4: off } }));
+        const week = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(k => [k, day]));
+        response = await post({ kind: 'week', from: '2026-12-20', branchId, expectedRevision: 3, days: week });
+        expect(response.status).toBe(200);
+        expect(rpc.mock.calls[rpc.mock.calls.length - 1][1]).not.toHaveProperty('p_cycle_length');
+        // Days that do not match the length, a length out of range, a cycle of one day: refused before the database.
+        for (const body of [
+            { kind: 'week', from: '2026-12-20', branchId, expectedRevision: 3, days: { 1: day, 2: day, 3: off }, cycleLength: 4 },
+            { kind: 'week', from: '2026-12-20', branchId, expectedRevision: 3, days: week, cycleLength: 29 },
+            { kind: 'day', from: '2026-12-20', branchId, expectedRevision: 3, days: { day }, cycleLength: 2 },
+        ]) expect((await post(body)).status).toBe(400);
+        expect(rpc).toHaveBeenCalledTimes(2);
+    });
+});

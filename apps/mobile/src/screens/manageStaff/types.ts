@@ -277,7 +277,8 @@ export type EffectiveDay = ScheduleDayPlan & {
     branch_closed_note?: string | null;
 };
 /** A regular week saved for a later date; it replaces the current one from `from` on. */
-export type PlannedWeek = { from: string; branchId: string; days: WeekPlan };
+/** `cycleLength`: a shift cycle, days '1'..cycleLength counted from `from`. */
+export type PlannedWeek = { from: string; branchId: string; days: WeekPlan; cycleLength?: number | null };
 export type ScheduleSnapshot = { revision: number; timezone: string; today: string; days: EffectiveDay[] };
 export type TimeOff = {
     id: string;

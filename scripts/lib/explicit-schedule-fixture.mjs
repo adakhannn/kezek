@@ -208,6 +208,9 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
     // 20261231340000: the last saved week wins (schedule_planned_day, the draft, the day return); a transfer moves the week.
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
+    // 20261231350000 + 20261231350100: shift cycles (cycle_length, the publication, the readers, the transfer).
+    await sql(await migration('20261231350000_schedule_cycles.sql'));
+    await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

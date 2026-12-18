@@ -626,9 +626,10 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 | --- | --- |
 | Доступ | Manager direct, staffId пути; сервис проверяет шаблон из 36 hex/hyphen символов, затем RPC |
 | Query: календарь | `from`, `to`: календарные YYYY-MM-DD; from по умолчанию сегодня в timezone бизнеса, to — from +13 дней |
-| Query: черновик | Наличие `draftKind` выбирает режим draft: `week`/`day` и обязательный `draftDate`; from/to этой веткой не используются |
+| Query: черновик | Наличие `draftKind` выбирает режим draft: `week`/`day` и обязательный `draftDate`; from/to этой веткой не используются. `cycles=1` — клиент понимает сменный график (сайт и приложение с шага 7) |
 | Успех | `data` — ScheduleSnapshot (`revision`, `timezone`, `today`, `days`) либо draft (`days`, `branchId`, `source`, `revision`) из RPC. Черновик недели дополняется `planned`: недели, сохранённые на даты после `draftDate`, по одной на дату начала (последняя ревизия), поля `from`, `branchId`, `days`. День с `source: absence` (и черновик такого дня) получает необязательное `time_off_kind`: `day_off` для выходного, `absence` для отпуска и прочего; поля нет, если `DAY_OFF_PICKS_ENABLED` выключен или вид не прочитался. День закрытого филиала: `intervals: []`, прежний `source` и необязательные `branch_closed: true`, `branch_closed_until`, `branch_closed_note`; черновик такого дня отдаёт часы под закрытием |
-| Ошибки | 503 выключено; SCHEDULE_NOT_FOUND →404, SCHEDULE_FORBIDDEN →403, SCHEDULE_STALE →409; прочие известные SCHEDULE-коды →400; неизвестные исключения — handleApiError |
+| Сменный график | С [20261231350000](../../supabase/migrations/20261231350000_schedule_cycles.sql): черновик недели, если действует цикл, — `days` с ключами `1…cycleLength` и поля `cycleLength` (2–28), `cycleStart` (дата, от которой считается день 1); запланированный цикл в `planned` несёт `cycleLength`, счёт от его `from`. Без `cycles=1` такой черновик (действующий или запланированный цикл) не отдаётся: 409 `SCHEDULE_CYCLE_UNSUPPORTED` с локализованным текстом «изменить на сайте или в новой версии приложения» |
+| Ошибки | 503 выключено; SCHEDULE_NOT_FOUND →404, SCHEDULE_FORBIDDEN →403, SCHEDULE_STALE →409, SCHEDULE_CYCLE_UNSUPPORTED →409; прочие известные SCHEDULE-коды →400; неизвестные исключения — handleApiError |
 
 SQL `read_staff_schedule` дополнительно проверяет порядок диапазона и разницу <=62 дня, связывает staff с biz. Draft читает исходный план, а не массив effective days. Источники: [route](../../apps/web/src/app/api/staff/[id]/schedule/route.ts), [HTTP/readSchedule](../../apps/web/src/lib/scheduling/server.ts), [ScheduleSnapshot](../../apps/web/src/lib/scheduling/model.ts), [RPC definitions](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
 
@@ -719,7 +720,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Manager direct; RPC получает actor=userId, bizId и staffId |
-| Публикация | `PublishSchedule`: kind week/day, from YYYY-MM-DD, branchId UUID, expectedRevision целое safe >=0, days. Для week ровно ключи 1–7; для day — day. Каждый день содержит только intervals/breaks, не более 8 диапазонов каждого вида, HH:mm, упорядочены без пересечений, breaks внутри рабочих intervals |
+| Публикация | `PublishSchedule`: kind week/day, from YYYY-MM-DD, branchId UUID, expectedRevision целое safe >=0, days. Для week ровно ключи 1–7; для day — day. Необязательный `cycleLength` (целое 2–28, только kind week) — сменный график: ровно ключи 1…cycleLength, день цикла = (дата − from) % cycleLength + 1; передаётся в RPC как `p_cycle_length`, без него вызов прежний. Каждый день содержит только intervals/breaks, не более 8 диапазонов каждого вида, HH:mm, упорядочены без пересечений, breaks внутри рабочих intervals |
 | Сброс дня | Тело с `action: reset-day`, from и expectedRevision; вызывает отдельный reset RPC |
 | Успех | `data` — успешный результат RPC, в определении publish: ok, revision, id |
 | Ошибки | 503 выключено; 400 SCHEDULE_INVALID/INVALID_BRANCH/OUTSIDE_BRANCH_HOURS/WEEK_REQUIRED; 403 SCHEDULE_FORBIDDEN; 404 SCHEDULE_NOT_FOUND; 409 SCHEDULE_STALE либо conflict со списком записей (ниже); другие исключения — handleApiError |

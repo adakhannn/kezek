@@ -45,6 +45,7 @@ import { ratingsKy } from './ratings.ky';
 import { receptionKy } from './reception.ky';
 import { reportsKy } from './reports.ky';
 import { returnRemindersKy } from './returnReminders.ky';
+import { scheduleCycleKy } from './scheduleCycle';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
 import { sectionsKy } from './sections.ky';
@@ -73,6 +74,7 @@ export const ky: Translations = Object.assign(
     staffKy,
     schedulingKy,
     scheduleFormKy,
+    scheduleCycleKy,
     teamScheduleKy,
     branchClosuresKy,
     servicesKy,

@@ -12,6 +12,9 @@
 //     (legacy masters keep their legacy day under an absence);
 //   - of the weeks that have started the last saved wins in both copies (20261231340000), a planned week from its date;
 //   - a closed branch (20261231310000) changes neither copy: the closure lies over the plan, in schedule_effective_day only;
+//   - shift cycles (20261231350100) in both copies alike: 2/2 over a month and across the 2098/2099 year boundary, 3/3 cut to the
+//     branch's hours of each date (a closed Sunday, a short Wednesday), a week and a cycle replacing each other by the last save,
+//     an absence and a closed branch over a cycle day;
 //   - unknown staff gives no row; the function is private (no EXECUTE for anon, authenticated, service_role)
 //     with a pinned search_path.
 import assert from 'node:assert/strict';
@@ -22,7 +25,8 @@ import { setupScheduleFixture, migration, id, biz, branch, branch2, staff, owner
 const branch3 = id(7), branch4 = id(8), biz2 = id(12), branch5 = id(16);
 const legacyStaff = id(10), hoursStaff = id(11), inactiveStaff = id(13), bareStaff = id(14), tzStaff = id(15);
 const lockStaffAfter = id(20), lockStaffBefore = id(21), orderStaff = id(22);
-const matrixStaff = [staff, legacyStaff, hoursStaff, inactiveStaff, bareStaff, tzStaff, orderStaff];
+const cycleStaff = id(23), clipStaff = id(24), mixStaff = id(25);
+const matrixStaff = [staff, legacyStaff, hoursStaff, inactiveStaff, bareStaff, tzStaff, orderStaff, cycleStaff, clipStaff, mixStaff];
 
 const hours = (start, end, breaks = []) => ({ intervals: [{ start, end }], breaks });
 const week = (days) => JSON.stringify(Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, days[i + 1] ?? hours('09:00', '18:00')])));
@@ -36,12 +40,17 @@ await withSchedulePostgres('kezek-schedule-planned-days', async (sql) => {
     await sql(perf.slice(start, end + 5) + '\nrevoke all on function private.schedule_planned_days(uuid[], date, date, boolean) from public, anon, authenticated, service_role;');
     // 20261231340000: of the weeks that have started the last saved wins, in both copies.
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
+    // 20261231350100: both copies count a shift cycle's days from its start.
+    await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
 
     // Seed with the guard triggers off (as postgres): legacy rules next to versions are not writable
     // through the guards any more, but production still holds such rows.
     const version = (who, where, kind, from, days, revision) =>
         `insert into staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by) values('${who}','${who === tzStaff ? biz2 : biz}','${where}','${kind}','${from}','${days}',${revision},'${owner}');`;
     const day = (value) => JSON.stringify({ day: value });
+    const off = { intervals: [], breaks: [] };
+    const cycle = (who, where, from, days, revision) =>
+        `insert into staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by,cycle_length) values('${who}','${biz}','${where}','week','${from}','${JSON.stringify(Object.fromEntries(days.map((d, i) => [i + 1, d])))}',${revision},'${owner}',${days.length});`;
     const rule = (who, where, kind, fields, intervals, extra = '') =>
         `insert into staff_schedule_rules(biz_id,staff_id,branch_id,kind,${Object.keys(fields).join(',')},intervals,breaks${extra ? ',priority,is_active' : ''}) values('${biz}','${who}','${where}','${kind}',${Object.values(fields).map((v) => `'${v}'`).join(',')},'${JSON.stringify(intervals.intervals)}','${JSON.stringify(intervals.breaks)}'${extra ? `,${extra}` : ''});`;
     await sql(`
@@ -114,6 +123,15 @@ insert into staff_time_off(biz_id,staff_id,date_from,date_to,created_by,cancelle
     ('${biz}','${inactiveStaff}','2099-01-05','2099-01-09','${owner}',null),
     ('${biz2}','${hoursStaff}','2099-01-27','2099-01-27','${owner}',null),
     ('${biz2}','${tzStaff}','2099-01-12','2099-01-12','${owner}',null);
+-- Shift cycles (20261231350000): 2/2 from 2098-12-27 over the new year; 3/3 in branch2 (closed on Sundays, 10:00-14:00 on Wednesdays);
+-- a week, then a cycle saved later from the 10th, then a week saved last from the 20th.
+insert into staff values ('${cycleStaff}','${biz}','${branch}',null,true), ('${clipStaff}','${biz}','${branch2}',null,true), ('${mixStaff}','${biz}','${branch}',null,true);
+${cycle(cycleStaff, branch, '2098-12-27', [hours('09:00', '18:00'), hours('09:00', '18:00'), off, off], 1)}
+${cycle(clipStaff, branch2, '2099-01-02', [hours('08:00', '20:00', [{ start: '15:00', end: '15:15' }]), hours('08:00', '20:00'), hours('08:00', '20:00'), off, off, off], 1)}
+${version(mixStaff, branch, 'week', '2099-01-01', week(Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, hours('10:00', '11:00')]))), 1)}
+${cycle(mixStaff, branch, '2099-01-10', [hours('09:00', '18:00'), off], 2)}
+${version(mixStaff, branch, 'week', '2099-01-20', week(Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, hours('12:00', '13:00')]))), 3)}
+insert into staff_time_off(biz_id,staff_id,date_from,date_to,created_by) values ('${biz}','${cycleStaff}','2099-01-04','2099-01-04','${owner}');
 set session_replication_role = origin;
 `);
 
@@ -146,13 +164,40 @@ select staff_id s, day d, planned::text planned from private.schedule_planned_da
     assert.equal(await plannedOf(orderStaff, '2099-01-19'), `${branch} [{"end": "16:00", "start": "14:00"}]`);
     assert.equal(await plannedOf(orderStaff, '2099-01-26'), `${branch2} [{"end": "10:00", "start": "09:00"}]`);
 
+    // Shift cycles. 2/2: every day from its start works exactly when (day - start) % 4 < 2, over the month and the year boundary.
+    assert.equal(await value(`select count(*) from set_ref_absent where s = '${cycleStaff}' and d >= '2098-12-27'
+        and (jsonb_array_length(planned::jsonb->'intervals') > 0) <> ((d - '2098-12-27'::date) % 4 < 2)`), '0');
+    assert.equal(await value(`select count(*) from set_ref_absent where s = '${cycleStaff}' and d >= '2098-12-27' and jsonb_array_length(planned::jsonb->'intervals') > 0`), '22');
+    assert.equal(await plannedOf(cycleStaff, '2098-12-31'), `${branch} [{"end": "18:00", "start": "09:00"}]`);
+    assert.equal(await plannedOf(cycleStaff, '2099-01-01'), `${branch} [{"end": "18:00", "start": "09:00"}]`);
+    assert.equal(await plannedOf(cycleStaff, '2099-01-02'), `${branch} []`);
+    assert.equal(await value(`select planned::jsonb->>'source' from set_ref_absent where s = '${cycleStaff}' and d = '2098-12-26'`), 'unconfigured');
+    // An absence on a cycle day: the plan keeps the hours, the day in force does not.
+    assert.equal(await plannedOf(cycleStaff, '2099-01-04'), `${branch} [{"end": "18:00", "start": "09:00"}]`);
+    assert.equal(await value(`select schedule_effective_day('${cycleStaff}', '2099-01-04')->>'source'`), 'absence');
+    // 3/3 in branch2, cut to the branch of each date: Wednesday 2099-01-07 (cycle day 6, off), Wednesday 2099-01-14 (day 1) 10:00-14:00
+    // with both breaks, Sunday 2099-01-04 (day 3) closed.
+    assert.equal(await plannedOf(clipStaff, '2099-01-02'), `${branch2} [{"end": "20:00", "start": "08:00"}]`);
+    assert.equal(await plannedOf(clipStaff, '2099-01-04'), `${branch2} []`);
+    assert.equal(await plannedOf(clipStaff, '2099-01-07'), `${branch2} []`);
+    assert.equal(await plannedOf(clipStaff, '2099-01-14'), `${branch2} [{"end": "14:00", "start": "10:00"}]`);
+    assert.equal(await value(`select planned::jsonb->>'breaks' from set_ref_absent where s = '${clipStaff}' and d = '2099-01-14'`),
+        '[{"end": "15:15", "start": "15:00"}, {"end": "12:15", "start": "12:00"}]');
+    // The last save wins between a week and a cycle.
+    assert.equal(await plannedOf(mixStaff, '2099-01-09'), `${branch} [{"end": "11:00", "start": "10:00"}]`);
+    assert.equal(await plannedOf(mixStaff, '2099-01-10'), `${branch} [{"end": "18:00", "start": "09:00"}]`);
+    assert.equal(await plannedOf(mixStaff, '2099-01-11'), `${branch} []`);
+    assert.equal(await plannedOf(mixStaff, '2099-01-18'), `${branch} [{"end": "18:00", "start": "09:00"}]`);
+    assert.equal(await plannedOf(mixStaff, '2099-01-20'), `${branch} [{"end": "13:00", "start": "12:00"}]`);
+    assert.equal(await plannedOf(mixStaff, '2099-01-21'), `${branch} [{"end": "13:00", "start": "12:00"}]`);
+
     // 2. Absences ignored: schedule_planned_day with no absence rows at all.
     await sql(`create table kept_time_off as select * from staff_time_off;
 set session_replication_role = replica; delete from staff_time_off; set session_replication_role = origin;
 ${reference('ref_free')}
 set session_replication_role = replica; insert into staff_time_off select * from kept_time_off; set session_replication_role = origin;
 ${setBased('ref_free', true)}`);
-    assert.equal(await value('select count(*) from staff_time_off'), '6');
+    assert.equal(await value('select count(*) from staff_time_off'), '7');
     const ignored = JSON.parse(await value(compare('ref_free')));
     assert.equal(ignored.total, matrixStaff.length * 45);
     assert.equal(ignored.differ, 0, `schedule_planned_days(ignore) differs from schedule_planned_day without absences: ${JSON.stringify(ignored.sample)}`);
@@ -169,6 +214,9 @@ ${reference('ref_closed')}${setBased('ref_closed', false)}`);
     assert.equal(JSON.parse(await value(compare('ref_closed'))).differ, 0);
     assert.equal(await value('select count(*) from ref_closed c join ref_absent a using (s, d) where c.planned is distinct from a.planned'), '0');
     assert.notEqual(await value(`select count(*) from ref_closed where schedule_effective_day(s, d) ? 'branch_closed'`), '0');
+    // A cycle's working day under the closure: closed in force, the plan kept.
+    assert.equal(await value(`select (schedule_effective_day('${cycleStaff}', '2099-01-05')->>'branch_closed') || ' ' || (schedule_effective_day('${cycleStaff}', '2099-01-05')->'intervals')
+        || ' ' || (select planned::jsonb->'intervals' from set_ref_closed where s = '${cycleStaff}' and d = '2099-01-05')`), 'true [] [{"end": "18:00", "start": "09:00"}]');
     await sql('delete from branch_closures; drop table ref_closed, set_ref_closed;');
 
     // 3. Private: no EXECUTE for the API roles, search_path pinned, not SECURITY DEFINER (called by the RPCs).

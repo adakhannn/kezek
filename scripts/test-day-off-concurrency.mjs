@@ -77,6 +77,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
     // 20261231340000: the second copy of the plan takes the last saved of the weeks that have started.
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
+    // 20261231350100: both copies count a shift cycle's days from its start.
+    await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
     // The test clock (the chain's private.day_off_now() is now()).
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values (null);

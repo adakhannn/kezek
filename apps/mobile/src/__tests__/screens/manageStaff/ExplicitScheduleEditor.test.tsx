@@ -177,6 +177,66 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         expect(await screen.findByText('График сохранён. Он начнёт действовать с 01.02.2027.')).toBeTruthy();
     });
 
+    describe('shift cycles (step 7)', () => {
+        const switchToCycle = async () => {
+            await openWeek();
+            fireEvent.press(screen.getByText('Сменный'));
+            await screen.findByTestId('cycle-preview');
+        };
+
+        test('2/2 from yesterday is saved from today with the same phase, after one question', async () => {
+            renderEditor();
+            await switchToCycle();
+            // The hours of the first working weekday, two days on and two off.
+            expect(within(screen.getByTestId('schedule-edit-1')).getByText('10:00')).toBeTruthy();
+            expect(within(screen.getByTestId('schedule-edit-3')).getByText('Выходной')).toBeTruthy();
+            expect(screen.queryByTestId('schedule-edit-5')).toBeNull();
+            fireEvent.press(within(screen.getByTestId('cycle-start')).getByLabelText('Назад'));
+            expect(await screen.findByText('Дни считаются от этой даты. Новый график начнёт действовать сегодня.')).toBeTruthy();
+            expect(screen.getByLabelText('16.12: работает')).toBeTruthy();
+            expect(screen.getByLabelText('17.12: выходной')).toBeTruthy();
+            fireEvent.press(screen.getByText('Сохранить график'));
+            await waitFor(() => expect(post).toHaveBeenCalledWith({
+                kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 4, cycleLength: 4,
+                days: { '1': hours, '2': off, '3': off, '4': hours },
+            }));
+            expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+                title: 'Сохранить сменный график?',
+                message: expect.stringContaining('Дней в цикле: 4. День 1 — 15.12.2026'),
+            }));
+        });
+
+        test('an own cycle grows a day at a time; the new day is a day off', async () => {
+            renderEditor();
+            await switchToCycle();
+            fireEvent.press(screen.getByText('Свой цикл'));
+            fireEvent.press(screen.getByLabelText('Больше дней в цикле'));
+            expect(within(await screen.findByTestId('schedule-edit-5')).getByText('Выходной')).toBeTruthy();
+            fireEvent.press(within(screen.getByTestId('cycle-start')).getByLabelText('Вперёд'));
+            fireEvent.press(screen.getByText('Сохранить график'));
+            await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({
+                from: '2026-12-17', cycleLength: 5, days: { '1': hours, '2': hours, '3': off, '4': off, '5': off },
+            })));
+        });
+
+        test('a cycle in force opens as a cycle (asked for with cycles=1); a planned one is summed up', async () => {
+            weekDraft = {
+                revision: 4, days: { '1': hours, '2': hours, '3': off, '4': off }, branchId: BRANCH, source: 'week', cycleLength: 4, cycleStart: '2026-12-15',
+                planned: [{ from: '2027-02-01', branchId: BRANCH, days: { '1': hours, '2': hours, '3': hours, '4': off, '5': off, '6': off }, cycleLength: 6 }],
+            };
+            renderEditor();
+            await screen.findByTestId('cycle-preview', undefined, { timeout: 5000 });
+            expect(api.mock.calls.some(([endpoint]) => endpoint.includes('draftKind=week') && endpoint.includes('cycles=1'))).toBe(true);
+            expect(within(screen.getByTestId('planned-week-2027-02-01')).getByText('Сменный 3/3 10:00–19:00')).toBeTruthy();
+            // Day 1 is the latest first working day not after today: the 15th.
+            expect(within(screen.getByTestId('cycle-start')).getByLabelText('15.12.2026')).toBeTruthy();
+            fireEvent.press(screen.getByText('Сохранить график'));
+            expect(post).not.toHaveBeenCalled();
+            fireEvent.press(screen.getByText('По дням недели'));
+            expect(await screen.findByTestId('schedule-edit-7')).toBeTruthy();
+        });
+    });
+
     test('a picked day off is a day off, a vacation is «Не работает»', async () => {
         const closed = (date: string, time_off_kind: string) => ({ date, branch_id: BRANCH, tz: 'Asia/Bishkek', source: 'absence', time_off_kind, ...off });
         const previous = api.getMockImplementation()!;

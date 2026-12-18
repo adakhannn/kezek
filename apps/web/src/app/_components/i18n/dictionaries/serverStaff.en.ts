@@ -146,6 +146,7 @@ export const serverStaffEn = {
     'server.staff.regularScheduleBookingConflict': 'The regular schedule conflicts with client bookings.',
     'server.staff.scheduleChangeBookingConflict': 'The change affects client bookings. First move or cancel the conflicting bookings.',
     'server.staff.scheduleSaveFailed': 'Could not load or save the schedule. The changes were not applied.',
+    'server.staff.scheduleCycleUnsupported': 'This master works in shifts. Change the schedule on the website or in the new version of the app.',
     'server.staff.noStaffManagementAccess': 'No access to manage this staff member.',
     'server.staff.methodNotSupported': 'Method not supported.',
     'server.staff.timeOffCheckData': 'Check the absence details.',

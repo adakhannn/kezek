@@ -3212,7 +3212,7 @@
     },
     "private.schedule_planned_days(uuid[],date,date,boolean)": {
       "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
-      "body": "44b5dcdb509bbf8508f02f0d8f188486",
+      "body": "8d0e50ea26de28e2f16642f9caa1ab4b",
       "config": [
         "jit=off",
         "search_path=pg_catalog, public"
@@ -9904,9 +9904,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)": {
-      "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb",
-      "body": "01394e5fce971bbf9f09754b98d84992",
+    "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)": {
+      "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb, p_cycle_length smallint DEFAULT NULL::smallint",
+      "body": "61fd1bda2830d18458a2ab627d3e3f8f",
       "config": [
         "search_path=public"
       ],
@@ -10226,7 +10226,7 @@
     },
     "public.read_staff_schedule_draft(uuid,uuid,date,text)": {
       "arguments": "p_staff uuid, p_biz uuid, p_day date, p_kind text",
-      "body": "f9ad7970a6339eb7eb0d064c77096255",
+      "body": "73cf436141b1a33affad9c0ab50d5cc5",
       "config": [
         "search_path=public"
       ],
@@ -11391,7 +11391,7 @@
     },
     "public.schedule_planned_day(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "199435df04ef783e7ae394955795e662",
+      "body": "28b2f801136d342f45c74d284c712725",
       "config": [
         "search_path=public"
       ],
@@ -12288,7 +12288,7 @@
     },
     "public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid",
-      "body": "b9ef1e8f15b406fdbac2169cda27ed68",
+      "body": "8c547c9585107c7d12e064602bd5517f",
       "config": [
         "search_path=public"
       ],

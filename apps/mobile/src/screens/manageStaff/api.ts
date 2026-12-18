@@ -217,7 +217,10 @@ export async function fetchScheduleSnapshot(bizId: string, staffId: string, from
     return unwrap(await request<ScheduleSnapshot>(bizId, `/api/staff/${id(staffId)}/schedule${query}`), 'schedule_load_failed');
 }
 
-/** `planned` comes with a week, `time_off_kind` with a closed day; an older server sends neither. */
+/**
+ * `planned` comes with a week, `time_off_kind` with a closed day; an older server sends neither.
+ * `cycleLength`/`cycleStart`: the schedule in force is a shift cycle, days '1'..cycleLength from cycleStart.
+ */
 export type ScheduleDraft = {
     revision: number;
     days: WeekPlan;
@@ -225,14 +228,17 @@ export type ScheduleDraft = {
     source?: string;
     planned?: PlannedWeek[];
     time_off_kind?: 'absence' | 'day_off';
+    cycleLength?: number | null;
+    cycleStart?: string | null;
 };
 
 export async function fetchScheduleDraft(bizId: string, staffId: string, kind: 'week' | 'day', date: string): Promise<ScheduleDraft> {
-    const params = new URLSearchParams({ draftKind: kind, draftDate: date });
+    // cycles=1: this version reads shift cycles; without it the server refuses a cycle (an older app would take its days for weekdays).
+    const params = new URLSearchParams({ draftKind: kind, draftDate: date, ...(kind === 'week' ? { cycles: '1' } : {}) });
     return unwrap(await request<ScheduleDraft>(bizId, `/api/staff/${id(staffId)}/schedule?${params.toString()}`), 'schedule_draft_failed');
 }
 
-export async function publishSchedule(bizId: string, staffId: string, body: { kind: 'week' | 'day'; from: string; branchId: string; expectedRevision: number; days: WeekPlan }): Promise<void> {
+export async function publishSchedule(bizId: string, staffId: string, body: { kind: 'week' | 'day'; from: string; branchId: string; expectedRevision: number; days: WeekPlan; cycleLength?: number }): Promise<void> {
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/schedule`, json(body)), 'schedule_publish_failed');
 }
 

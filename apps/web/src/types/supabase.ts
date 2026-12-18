@@ -6843,6 +6843,7 @@ export type Database = {
                     "branch_id": string;
                     "created_at": string;
                     "created_by": string;
+                    "cycle_length": number | null;
                     "days": NonNullable<Json>;
                     "effective_from": string;
                     "id": string;
@@ -6856,6 +6857,7 @@ export type Database = {
                     "branch_id": string;
                     "created_at"?: string;
                     "created_by": string;
+                    "cycle_length"?: number | null;
                     "days": NonNullable<Json>;
                     "effective_from": string;
                     "id"?: string;
@@ -6868,6 +6870,7 @@ export type Database = {
                     "branch_id"?: string;
                     "created_at"?: string;
                     "created_by"?: string;
+                    "cycle_length"?: number | null;
                     "days"?: NonNullable<Json>;
                     "effective_from"?: string;
                     "id"?: string;
@@ -12126,6 +12129,7 @@ export type Database = {
                     "p_actor": string;
                     "p_biz": string;
                     "p_branch": string;
+                    "p_cycle_length"?: number;
                     "p_days": Json;
                     "p_expected_revision": number;
                     "p_from": string;

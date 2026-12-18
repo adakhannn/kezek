@@ -5,6 +5,7 @@ import { explicitSchedulingEnabled } from './config';
 import { blockingFromResult, bookingConflictResponse } from './conflictBookings';
 import { validDate, validatePublishSchedule, winningWeeks, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
@@ -66,12 +67,16 @@ async function withTimeOffKinds(snapshot: ScheduleSnapshot, staffId: string, biz
  * 20261231340000). All weeks are read: one saved later with an earlier start overrides a planned one.
  */
 async function readPlannedWeeks(staffId: string, bizId: string, date: string): Promise<PlannedWeek[]> {
-    const { data, error } = await getServiceClient().from('staff_schedule_versions').select('effective_from,branch_id,days,revision')
+    const { data, error } = await getServiceClient().from('staff_schedule_versions').select('effective_from,branch_id,days,revision,cycle_length')
         .eq('staff_id', staffId).eq('biz_id', bizId).eq('kind', 'week')
         .order('revision', { ascending: false }).limit(500);
     if (error) throw error;
-    const rows = (data ?? []) as unknown as { effective_from: string; branch_id: string; days: WeekPlan; revision: number }[];
-    return winningWeeks(rows, date).planned.map((row) => ({ from: row.effective_from, branchId: row.branch_id, days: row.days }));
+    const rows = (data ?? []) as unknown as { effective_from: string; branch_id: string; days: WeekPlan; revision: number; cycle_length: number | null }[];
+    return winningWeeks(rows, date).planned.map((row) => ({
+        from: row.effective_from, branchId: row.branch_id, days: row.days,
+        // 20261231350000: a shift cycle, days '1'..'N' counted from `from`.
+        ...(row.cycle_length ? { cycleLength: row.cycle_length } : {}),
+    }));
 }
 
 export async function scheduleHttp(request: Request, staffId?: string) {
@@ -93,7 +98,15 @@ export async function scheduleHttp(request: Request, staffId?: string) {
                 });
                 if (error) throw error;
                 const draft = data as unknown as Record<string, unknown>;
-                if (kind === 'week') return createSuccessResponse({ ...draft, planned: await readPlannedWeeks(selectedStaff, context.bizId, date) });
+                if (kind === 'week') {
+                    const planned = await readPlannedWeeks(selectedStaff, context.bizId, date);
+                    // Forms that know shift cycles ask with cycles=1. An older app would read a cycle's days as weekdays and could
+                    // save them back as a week: it is told to use the website or the new version instead.
+                    if (params.get('cycles') !== '1' && (draft?.cycleLength || planned.some((week) => week.cycleLength))) {
+                        return createErrorResponse('SCHEDULE_CYCLE_UNSUPPORTED', serverStaffRu['server.staff.scheduleCycleUnsupported'], undefined, 409);
+                    }
+                    return createSuccessResponse({ ...draft, planned });
+                }
                 const kindOf = draft?.source === 'absence' ? await readTimeOffKinds(selectedStaff, context.bizId, date, date) : null;
                 return createSuccessResponse(kindOf ? { ...draft, time_off_kind: kindOf(date) } : draft);
             }
@@ -125,6 +138,8 @@ export async function scheduleHttp(request: Request, staffId?: string) {
             p_staff: staffId, p_biz: context.bizId, p_actor: context.userId,
             p_expected_revision: body.expectedRevision, p_kind: body.kind, p_from: body.from,
             p_branch: body.branchId, p_days: body.days,
+            // Sent only for a cycle: a week publishes through the same call as before 20261231350000.
+            ...(body.cycleLength !== undefined ? { p_cycle_length: body.cycleLength } : {}),
         });
         if (error) throw error;
         if (!(data as { ok?: boolean } | null)?.ok) return await bookingConflictResponse('conflict', 'Изменение затрагивает записи клиентов. Сначала перенесите или отмените конфликтующие записи.', { actorId: context.userId, bizId: context.bizId, blocking: blockingFromResult(data) });

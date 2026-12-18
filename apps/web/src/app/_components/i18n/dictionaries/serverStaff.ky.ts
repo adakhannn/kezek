@@ -146,6 +146,7 @@ export const serverStaffKy = {
     'server.staff.regularScheduleBookingConflict': 'Кадимки график кардарлардын жазылууларына каршы келет.',
     'server.staff.scheduleChangeBookingConflict': 'Өзгөртүү кардарлардын жазылууларына таасир этет. Адегенде каршы келген жазылууларды жылдырыңыз же жокко чыгарыңыз.',
     'server.staff.scheduleSaveFailed': 'Графикти жүктөө же сактоо мүмкүн болгон жок. Өзгөртүүлөр колдонулган жок.',
+    'server.staff.scheduleCycleUnsupported': 'Мастердин графиги сменалуу. Аны сайтта же колдонмонун жаңы версиясында өзгөртсө болот.',
     'server.staff.noStaffManagementAccess': 'Кызматкерди башкарууга уруксат жок.',
     'server.staff.methodNotSupported': 'Бул ыкма колдоого алынбайт.',
     'server.staff.timeOffCheckData': 'Жок болуунун маалыматтарын текшериңиз.',

@@ -182,6 +182,12 @@ describe('explicit schedule and absences (SCHEDULE_V2_ENABLED)', () => {
         expect(validPublishSchedule({ kind: 'week', from: '2030-01-07', branchId, expectedRevision: 3, days })).toBe(true);
         expect(validPublishSchedule({ kind: 'week', from: '2030-02-30', branchId, expectedRevision: 3, days })).toBe(false);
         expect(validPublishSchedule({ kind: 'day', from: '2030-01-07', branchId, expectedRevision: 3, days })).toBe(false);
+        // A shift cycle (step 7): days '1'..cycleLength, 2 to 28, for the regular schedule only.
+        const cycle = { '1': days['1'], '2': days['1'], '3': days['2'], '4': days['2'] };
+        expect(validPublishSchedule({ kind: 'week', from: '2030-01-07', branchId, expectedRevision: 3, days: cycle, cycleLength: 4 })).toBe(true);
+        expect(validPublishSchedule({ kind: 'week', from: '2030-01-07', branchId, expectedRevision: 3, days: cycle, cycleLength: 5 })).toBe(false);
+        expect(validPublishSchedule({ kind: 'week', from: '2030-01-07', branchId, expectedRevision: 3, days, cycleLength: 29 })).toBe(false);
+        expect(validPublishSchedule({ kind: 'day', from: '2030-01-07', branchId, expectedRevision: 3, days: { day: days['1'] }, cycleLength: 2 })).toBe(false);
         expect(validScheduleDay({ intervals: [{ start: '09:00', end: '12:00' }], breaks: [{ start: '12:30', end: '13:00' }] })).toBe(false);
         expect(validScheduleDay({ intervals: [{ start: '14:00', end: '18:00' }, { start: '09:00', end: '12:00' }], breaks: [] })).toBe(false);
     });

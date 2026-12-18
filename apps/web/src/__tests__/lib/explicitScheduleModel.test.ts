@@ -32,6 +32,18 @@ describe('explicit schedule contract', () => {
     test('invalid calendar dates are rejected', () => {
         expect(validDate('2026-02-30')).toBe(false); expect(validDate('2028-02-29')).toBe(true);
     });
+    test('a shift cycle has exactly its days 1..N, 2 to 28 of them, for the regular schedule only (20261231350000)', () => {
+        const day = { intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }, off = { intervals: [], breaks: [] };
+        const cycle = { ...command(), days: { 1: day, 2: day, 3: off, 4: off }, cycleLength: 4 };
+        expect(() => validatePublishSchedule(cycle)).not.toThrow();
+        expect(() => validatePublishSchedule({ ...cycle, cycleLength: 5 })).toThrow('SCHEDULE_INVALID');
+        expect(() => validatePublishSchedule({ ...cycle, days: { ...cycle.days, 5: off } })).toThrow('SCHEDULE_INVALID');
+        expect(() => validatePublishSchedule({ ...cycle, cycleLength: 1, days: { 1: day } })).toThrow('SCHEDULE_INVALID');
+        expect(() => validatePublishSchedule({ ...cycle, cycleLength: 2.5 })).toThrow('SCHEDULE_INVALID');
+        expect(() => validatePublishSchedule({ ...cycle, kind: 'day', days: { day }, cycleLength: 2 })).toThrow('SCHEDULE_INVALID');
+        const long = Object.fromEntries(Array.from({ length: 28 }, (_, i) => [String(i + 1), i % 2 ? off : day]));
+        expect(() => validatePublishSchedule({ ...cycle, days: long, cycleLength: 28 })).not.toThrow();
+    });
     test('day override and revision are validated', () => {
         const input = { ...command(), kind: 'day', days: { day: { intervals: [], breaks: [] } } };
         expect(() => validatePublishSchedule(input)).not.toThrow();

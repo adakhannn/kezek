@@ -146,6 +146,7 @@ export const serverStaffRu = {
     'server.staff.regularScheduleBookingConflict': 'Обычный график конфликтует с записями клиентов.',
     'server.staff.scheduleChangeBookingConflict': 'Изменение затрагивает записи клиентов. Сначала перенесите или отмените конфликтующие записи.',
     'server.staff.scheduleSaveFailed': 'Не удалось загрузить или сохранить расписание. Изменения не применены.',
+    'server.staff.scheduleCycleUnsupported': 'У мастера сменный график. Его можно изменить на сайте или в новой версии приложения.',
     'server.staff.noStaffManagementAccess': 'Нет доступа к управлению сотрудником.',
     'server.staff.methodNotSupported': 'Метод не поддерживается.',
     'server.staff.timeOffCheckData': 'Проверьте данные отсутствия.',

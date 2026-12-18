@@ -376,6 +376,80 @@ describe('owner schedule page', () => {
         expect(posts(fetchMock)).toEqual([]);
     });
 
+    describe('shift cycles (step 7)', () => {
+        const hours = (start: string, end: string) => ({ intervals: [{ start, end }], breaks: [] });
+        const off = { intervals: [], breaks: [] };
+        const fillDay = (n: number, start: string, end: string) => {
+            fireEvent.change(screen.getByLabelText(`День ${n}: Начало`), { target: { value: start } });
+            fireEvent.change(screen.getByLabelText(`День ${n}: Окончание`), { target: { value: end } });
+        };
+
+        test('2/2 from a past first day: saved from today with the same phase, once', async () => {
+            const fetchMock = mockApi();
+            renderEditor();
+            fireEvent.click(await screen.findByRole('radio', { name: 'Сменный' }));
+            expect(screen.getByRole('button', { name: '2/2' }).getAttribute('aria-pressed')).toBe('true');
+            fillDay(1, '10:00', '19:00');
+            fillDay(2, '10:00', '19:00');
+            // Day 1 was on Thursday the 3rd: today (Saturday the 5th) is day 3, a free day.
+            fireEvent.change(screen.getByLabelText('Первый рабочий день'), { target: { value: '2026-12-03' } });
+            expect(screen.getByText('Дни считаются от этой даты. Новый график начнёт действовать сегодня.')).not.toBeNull();
+            expect(screen.getByLabelText('Сб 5: выходной')).not.toBeNull();
+            expect(screen.getByLabelText('Пн 7: работает')).not.toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            const dialog = await screen.findByRole('dialog');
+            expect(within(dialog).getByText('Сохранить сменный график?')).not.toBeNull();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить график' }));
+            await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+            expect(posts(fetchMock)[0]).toEqual({ kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 3, cycleLength: 4,
+                days: { 1: off, 2: off, 3: hours('10:00', '19:00'), 4: hours('10:00', '19:00') } });
+        });
+
+        test('an own cycle of 5 days from a later date', async () => {
+            const fetchMock = mockApi();
+            renderEditor();
+            fireEvent.click(await screen.findByRole('radio', { name: 'Сменный' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Свой цикл' }));
+            fireEvent.change(screen.getByLabelText('Дней в цикле'), { target: { value: '5' } });
+            fillDay(1, '09:00', '18:00');
+            fillDay(2, '09:00', '18:00');
+            fireEvent.click(screen.getByLabelText('День 4: Рабочий день'));
+            fireEvent.change(screen.getByLabelText('Первый рабочий день'), { target: { value: '2026-12-10' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Сохранить график' }));
+            await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+            expect(posts(fetchMock)[0]).toEqual({ kind: 'week', from: '2026-12-10', branchId: BRANCH, expectedRevision: 3, cycleLength: 5,
+                days: { 1: hours('09:00', '18:00'), 2: hours('09:00', '18:00'), 3: off, 4: hours('09:00', '18:00'), 5: off } });
+        });
+
+        test('a cycle in force opens as it is, asked for with cycles=1, and is not saved again untouched', async () => {
+            const fetchMock = mockApi({ draft: { days: { 1: hours('10:00', '19:00'), 2: hours('10:00', '19:00'), 3: off, 4: off },
+                branchId: BRANCH, source: 'week', revision: 3, cycleLength: 4, cycleStart: '2026-12-01' } as never });
+            renderEditor();
+            expect((await screen.findByRole('radio', { name: 'Сменный' })).getAttribute('aria-checked')).toBe('true');
+            expect(fetchMock.mock.calls.some(([url]) => String(url).includes('draftKind=week') && String(url).includes('cycles=1'))).toBe(true);
+            expect(screen.getByRole('button', { name: '2/2' }).getAttribute('aria-pressed')).toBe('true');
+            expect((screen.getByLabelText('Первый рабочий день') as HTMLInputElement).value).toBe('2026-12-05');
+            expect((screen.getByRole('button', { name: 'Сохранить график' }) as HTMLButtonElement).disabled).toBe(true);
+            // Back to weekdays: an empty week, which asks before it is saved.
+            fireEvent.click(screen.getByRole('radio', { name: 'По дням недели' }));
+            expect(await screen.findByLabelText('Понедельник: Рабочий день')).not.toBeNull();
+            expect(posts(fetchMock)).toEqual([]);
+        });
+
+        test('hours outside the branch on every weekday are refused before sending', async () => {
+            const fetchMock = mockApi();
+            renderEditor();
+            fireEvent.click(await screen.findByRole('radio', { name: 'Сменный' }));
+            fillDay(1, '07:00', '15:00');
+            fillDay(2, '10:00', '15:00');
+            await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/branches/'))).toBe(true));
+            fireEvent.click(screen.getByRole('button', { name: 'Сохранить график' }));
+            await screen.findByText('Часы не помещаются в часы филиала ни в один день недели: День 1.');
+            expect(posts(fetchMock)).toEqual([]);
+        });
+    });
+
     test('a failed read offers a retry instead of an empty schedule', async () => {
         global.fetch = jest.fn().mockRejectedValue(new Error('Связь прервана'));
         renderEditor();

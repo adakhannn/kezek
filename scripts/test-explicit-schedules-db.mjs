@@ -133,8 +133,46 @@ assert.equal((await db.query('select count(*)::int n from staff_home_branch_chan
 assert.deepEqual(await liveIn(legacyStaff,branch),inherited);
 assert.equal((await db.query("select * from resolve_staff_day($1,'2020-01-01')",[legacyStaff])).rows[0].branch_id,branch);
 assert.equal((await db.query('select * from resolve_staff_day($1,$2)',[legacyStaff,from])).rows[0].branch_id,branch2);
+// Shift cycles (20261231350000, 20261231350100): a 2/2 drives the slots and the booking guard, from its own day 1.
+const cycleStaff=id(77), offDay={intervals:[],breaks:[]};
+await db.query('insert into staff values($1,$2,$3,$4,true)',[cycleStaff,biz,branch,other]);
+await db.query('insert into service_staff(service_id,staff_id) values($1,$2)',[id(9),cycleStaff]);
+const publishCycle=async(days,length,rev,date='2099-03-01')=>(await db.query('select publish_staff_schedule($1,$2,$3,$4,$5,$6,$7,$8,$9::smallint) as r',
+    [cycleStaff,biz,owner,rev,'week',date,branch,days,length])).rows[0].r;
+const twoTwo={1:day,2:day,3:offDay,4:offDay};
+await assert.rejects(publishCycle(twoTwo,5,0),/SCHEDULE_INVALID/);
+await assert.rejects(publishCycle({1:day},1,0),/SCHEDULE_INVALID/);
+await assert.rejects(publishCycle(Object.fromEntries(Array.from({length:29},(_,i)=>[i+1,day])),29,0),/SCHEDULE_INVALID/);
+await assert.rejects(publishCycle({...twoTwo,1:{intervals:[{start:'07:00',end:'09:00'}],breaks:[]}},4,0),/SCHEDULE_OUTSIDE_BRANCH_HOURS/);
+await assert.rejects(db.query('select publish_staff_schedule($1,$2,$3,0,$4,$5,$6,$7,4::smallint)',[cycleStaff,biz,owner,'day','2099-03-01',branch,{day}]),/SCHEDULE_INVALID/);
+assert.equal((await publishCycle(twoTwo,4,0)).revision,1);
+const dayOf=(n)=>new Date(Date.UTC(2099,2,1+n)).toISOString().slice(0,10);
+const cycleSlots=async(date)=>(await db.query('select * from get_free_slots_service_day_v2($1,$2,$3,200,15,$4)',[biz,id(9),date,cycleStaff])).rows.length;
+for(let n=0;n<12;n++) {
+    const slotsThatDay=await cycleSlots(dayOf(n));
+    if(n%4<2) assert.ok(slotsThatDay>0,`2/2 works on ${dayOf(n)}`); else assert.equal(slotsThatDay,0,`2/2 is off on ${dayOf(n)}`);
+}
+assert.equal((await db.query('select count(*)::int n from read_staff_work_locations($1,$2,$3) where staff_id=$4',[biz,dayOf(0),dayOf(7),cycleStaff])).rows[0].n,4);
+await assert.rejects(db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
+    [cycleStaff,biz,branch,`${dayOf(2)}T10:00:00+06:00`,`${dayOf(2)}T11:00:00+06:00`,'confirmed']),/SCHEDULE_OUTSIDE_WORKING_HOURS/);
+await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
+    [cycleStaff,biz,branch,`${dayOf(5)}T10:00:00+06:00`,`${dayOf(5)}T11:00:00+06:00`,'confirmed']);
+// 3/3 from the same day would turn day 5 off: refused with that visit, nothing saved.
+const refused=await publishCycle({1:day,2:day,3:day,4:offDay,5:offDay,6:offDay},6,1);
+assert.equal(refused.ok,false);
+assert.equal(refused.total,1);
+assert.equal((await db.query('select count(*)::int n from staff_schedule_versions where staff_id=$1',[cycleStaff])).rows[0].n,1);
+// The form gets the cycle and its day 1; a week saved later replaces it (the last save wins).
+const cycleDraft=(await db.query('select read_staff_schedule_draft($1,$2,$3,$4) as r',[cycleStaff,biz,dayOf(9),'week'])).rows[0].r;
+assert.equal(cycleDraft.cycleLength,4);
+assert.equal(cycleDraft.cycleStart,dayOf(0));
+assert.deepEqual(cycleDraft.days,twoTwo);
+assert.equal((await db.query('select publish_staff_schedule($1,$2,$3,1,$4,$5,$6,$7) as r',[cycleStaff,biz,owner,'week',dayOf(8),branch,week])).rows[0].r.revision,2);
+assert.ok(await cycleSlots(dayOf(10))>0,'the week saved after the cycle works every day');
+assert.equal(Object.hasOwn((await db.query('select read_staff_schedule_draft($1,$2,$3,$4) as r',[cycleStaff,biz,dayOf(9),'week'])).rows[0].r,'cycleLength'),false);
+assert.equal((await db.query('select read_staff_schedule_draft($1,$2,$3,$4) as r',[cycleStaff,biz,dayOf(7),'week'])).rows[0].r.cycleLength,4);
 for(const role of ['anon','authenticated']) {
-    assert.equal((await db.query(`select has_function_privilege($1,'public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)','execute') as allowed`,[role])).rows[0].allowed,false);
+    assert.equal((await db.query(`select has_function_privilege($1,'public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)','execute') as allowed`,[role])).rows[0].allowed,false);
     assert.equal((await db.query(`select has_function_privilege($1,'public.schedule_effective_day(uuid,date)','execute') as allowed`,[role])).rows[0].allowed,false);
 }
 await assertLiveFunctions(sql, { suite: 'test-explicit-schedules-db.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });

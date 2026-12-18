@@ -23,7 +23,7 @@ begin
        or has_function_privilege('authenticated', 'public.schedule_conflict_bookings(uuid,uuid,uuid[])', 'execute')
        or not has_function_privilege('service_role', 'public.schedule_conflict_bookings(uuid,uuid,uuid[])', 'execute')
        or has_function_privilege('authenticated', 'private.schedule_conflict_detail(uuid[])', 'execute')
-       or has_function_privilege('anon', 'public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)', 'execute')
+       or has_function_privilege('anon', 'public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)', 'execute')
        or has_function_privilege('authenticated', 'public.replace_branch_schedule(uuid,uuid,uuid,jsonb)', 'execute')
        or has_function_privilege('authenticated', 'public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)', 'execute')
        or not has_function_privilege('service_role', 'public.replace_branch_schedule(uuid,uuid,uuid,jsonb)', 'execute') then

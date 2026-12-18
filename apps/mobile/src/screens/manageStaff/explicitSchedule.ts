@@ -1,3 +1,5 @@
+import { isCycleLength } from '@shared-client/scheduleCycle';
+
 import type { BranchHoursWire } from './api';
 import type { ScheduleDayPlan, TimeOff, TimeRange, WeekPlan } from './types';
 
@@ -29,14 +31,17 @@ export function validScheduleDay(day: ScheduleDayPlan | undefined): boolean {
         && day.breaks.every((pause) => day.intervals.some((range) => pause.start >= range.start && pause.end <= range.end));
 }
 
-export type PublishBody = { kind: 'week' | 'day'; from: string; branchId: string; expectedRevision: number; days: WeekPlan };
+/** `cycleLength`: a shift cycle of the regular schedule, days '1'..cycleLength (2 to 28). */
+export type PublishBody = { kind: 'week' | 'day'; from: string; branchId: string; expectedRevision: number; days: WeekPlan; cycleLength?: number };
 
 export function validPublishSchedule(input: PublishBody): boolean {
     if (!input || !['week', 'day'].includes(input.kind) || !validDate(input.from)
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.branchId)
         || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0
         || !input.days || Array.isArray(input.days)) return false;
-    const keys = input.kind === 'week' ? ['1', '2', '3', '4', '5', '6', '7'] : ['day'];
+    const cycle = input.cycleLength !== undefined;
+    if (cycle && (input.kind !== 'week' || !isCycleLength(input.cycleLength))) return false;
+    const keys = input.kind === 'day' ? ['day'] : Array.from({ length: cycle ? input.cycleLength as number : 7 }, (_, i) => String(i + 1));
     if (Object.keys(input.days).length !== keys.length) return false;
     return keys.every((key) => {
         const day = input.days[key];

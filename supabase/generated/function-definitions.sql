@@ -3996,7 +3996,10 @@ AS $function$
                                   'intervals', '[]'::jsonb, 'breaks', '[]'::jsonb) as base,
                dv.found as dv_found, dv.days -> 'day' as dv_day, dv.branch_id as dv_branch,
                coalesce(dv.found and coalesce(dv.days -> 'day' ->> 'use_regular', 'false') = 'true', false) as regular_day,
-               wv.found as wv_found, wv.days -> (extract(isodow from sd.d)::int::text) as wv_day, wv.branch_id as wv_branch,
+               wv.found as wv_found, wv.branch_id as wv_branch,
+               -- 20261231350100: a shift cycle counts its days 1..N from effective_from, as schedule_planned_day.
+               wv.days -> (case when wv.cycle_length is null then extract(isodow from sd.d)::int
+                                else (sd.d - wv.effective_from) % wv.cycle_length + 1 end)::text as wv_day,
                exists (select 1 from public.staff_schedule_rules r where r.staff_id = sd.sid and r.is_active
                        and ((r.kind = 'date' and r.date_on = sd.d) or (r.kind = 'range' and sd.d between r.date_from and r.date_to))) as dr_rule,
                lg.legacy,
@@ -4017,7 +4020,7 @@ AS $function$
             order by v.revision desc limit 1
         ) dv on true
         left join lateral (
-            select true as found, v.days, v.branch_id from public.staff_schedule_versions v
+            select true as found, v.days, v.branch_id, v.effective_from, v.cycle_length from public.staff_schedule_versions v
             where v.staff_id = sd.sid and v.kind = 'week' and v.effective_from <= sd.d
             -- 20261231340000: the last saved of the weeks that have started, as schedule_planned_day.
             order by v.revision desc limit 1
@@ -18580,41 +18583,52 @@ AS $function$
 $function$
 ;
 
--- signature: public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)
-CREATE OR REPLACE FUNCTION public.publish_staff_schedule(p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb)
+-- signature: public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)
+CREATE OR REPLACE FUNCTION public.publish_staff_schedule(p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb, p_cycle_length smallint DEFAULT NULL::smallint)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; tz text; rev bigint; k text; conflicts jsonb; conflicts_total int; created_id uuid; weekday int;
+declare st record; tz text; rev bigint; k text; conflicts jsonb; conflicts_total int; created_id uuid; weekday int; size int;
 begin
-    if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
+    if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception using errcode='42501',message='SCHEDULE_FORBIDDEN'; end if;
     -- Serializes competing publications and booking writes for this employee.
     select * into st from public.staff where id=p_staff and biz_id=p_biz for update;
-    if not found or not st.is_active then raise exception 'SCHEDULE_NOT_FOUND'; end if;
+    if not found or not st.is_active then raise exception using errcode='P0002',message='SCHEDULE_NOT_FOUND'; end if;
     select coalesce(b.tz,'Asia/Bishkek') into tz from public.businesses b where b.id=p_biz;
     if p_from is null or p_from<(now() at time zone tz)::date or p_kind not in ('week','day')
-        or p_kind is null or p_days is null or jsonb_typeof(p_days)<>'object' then raise exception 'SCHEDULE_INVALID'; end if;
+        or p_kind is null or p_days is null or jsonb_typeof(p_days)<>'object'
+        -- 20261231350000: a shift cycle of 2..28 days, for the regular schedule only.
+        or (p_cycle_length is not null and (p_kind<>'week' or p_cycle_length not between 2 and 28))
+        then raise exception using errcode='22023',message='SCHEDULE_INVALID'; end if;
     if not exists(select 1 from public.branches where id=p_branch and biz_id=p_biz and is_active)
-        then raise exception 'SCHEDULE_INVALID_BRANCH'; end if;
+        then raise exception using errcode='22023',message='SCHEDULE_INVALID_BRANCH'; end if;
     select coalesce(max(revision),0) into rev from public.staff_schedule_versions where staff_id=p_staff;
-    if p_expected_revision is distinct from rev then raise exception 'SCHEDULE_STALE'; end if;
-    if (select count(*) from jsonb_object_keys(p_days))<>(case when p_kind='week' then 7 else 1 end)
-        then raise exception 'SCHEDULE_INVALID'; end if;
-    foreach k in array (case when p_kind='week' then array['1','2','3','4','5','6','7'] else array['day'] end) loop
+    if p_expected_revision is distinct from rev then raise exception using errcode='PT409',message='SCHEDULE_STALE'; end if;
+    size := case when p_kind='day' then 1 else coalesce(p_cycle_length,7) end;
+    if (select count(*) from jsonb_object_keys(p_days))<>size then raise exception using errcode='22023',message='SCHEDULE_INVALID'; end if;
+    foreach k in array (case when p_kind='week' then array(select n::text from generate_series(1,size) n) else array['day'] end) loop
         perform public.schedule_validate_day(p_days->k);
-        weekday := case when p_kind='day' then extract(dow from p_from)::int else k::int % 7 end;
-        if exists(select 1 from jsonb_array_elements(p_days->k->'intervals') work where not exists(
-            select 1 from public.branch_working_hours h cross join lateral jsonb_array_elements(h.intervals) bounds
-            where h.biz_id=p_biz and h.branch_id=p_branch and h.day_of_week=weekday
-                and bounds->>'start'<=work->>'start' and bounds->>'end'>=work->>'end'))
-        then raise exception 'SCHEDULE_OUTSIDE_BRANCH_HOURS'; end if;
+        if p_cycle_length is null then
+            weekday := case when p_kind='day' then extract(dow from p_from)::int else k::int % 7 end;
+            if exists(select 1 from jsonb_array_elements(p_days->k->'intervals') work where not exists(
+                select 1 from public.branch_working_hours h cross join lateral jsonb_array_elements(h.intervals) bounds
+                where h.biz_id=p_biz and h.branch_id=p_branch and h.day_of_week=weekday
+                    and bounds->>'start'<=work->>'start' and bounds->>'end'>=work->>'end'))
+            then raise exception using errcode='22023',message='SCHEDULE_OUTSIDE_BRANCH_HOURS'; end if;
+        -- A cycle day falls on any weekday: its hours must fit the branch on some weekday; on each date they are cut to that day.
+        elsif exists(select 1 from jsonb_array_elements(p_days->k->'intervals') work where not exists(
+                select 1 from public.branch_working_hours h cross join lateral jsonb_array_elements(h.intervals) bounds
+                where h.biz_id=p_biz and h.branch_id=p_branch
+                    and bounds->>'start'<=work->>'start' and bounds->>'end'>=work->>'end'))
+            then raise exception using errcode='22023',message='SCHEDULE_OUTSIDE_BRANCH_HOURS';
+        end if;
     end loop;
     -- Nested transaction: failed conflict preview rolls back the candidate version.
     begin
-        insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by)
-        values(p_staff,p_biz,p_branch,p_kind,p_from,p_days,rev+1,p_actor) returning id into created_id;
+        insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by,cycle_length)
+        values(p_staff,p_biz,p_branch,p_kind,p_from,p_days,rev+1,p_actor,p_cycle_length) returning id into created_id;
         select jsonb_agg(jsonb_build_object('id',c.id,'start_at',c.start_at,'end_at',c.end_at) order by c.start_at,c.id)
             filter (where c.n<=20), count(*) into conflicts, conflicts_total
         from (select b.id,b.start_at,b.end_at,row_number() over (order by b.start_at,b.id) n
@@ -19252,7 +19266,7 @@ CREATE OR REPLACE FUNCTION public.read_staff_schedule_draft(p_staff uuid, p_biz 
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; v record; result jsonb; days jsonb; branch uuid; source text := 'unconfigured';
+declare st record; v record; result jsonb; days jsonb; branch uuid; source text := 'unconfigured'; v_cycle smallint; v_start date;
 begin
     select * into st from public.staff where id=p_staff and biz_id=p_biz and is_active;
     if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
@@ -19269,7 +19283,8 @@ begin
         -- 20261231340000: the week in force on p_day is the last saved of those that have started.
         select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week'
             and effective_from<=p_day order by revision desc limit 1;
-        if found then days:=v.days; branch:=v.branch_id; source:='week';
+        -- 20261231350100: a shift cycle comes with its length and its day 1 (the form keeps the cycle's phase).
+        if found then days:=v.days; branch:=v.branch_id; source:='week'; v_cycle:=v.cycle_length; v_start:=v.effective_from;
         else
             select jsonb_object_agg(k::text,jsonb_build_object('intervals',coalesce(w.intervals,'[]'::jsonb),
                 'breaks',coalesce(w.breaks,'[]'::jsonb))) into days
@@ -19279,7 +19294,8 @@ begin
         end if;
     end if;
     return jsonb_build_object('days',days,'branchId',branch,'source',source,
-        'revision',(select coalesce(max(revision),0) from public.staff_schedule_versions where staff_id=p_staff));
+        'revision',(select coalesce(max(revision),0) from public.staff_schedule_versions where staff_id=p_staff))
+        || case when v_cycle is null then '{}'::jsonb else jsonb_build_object('cycleLength',v_cycle,'cycleStart',v_start) end;
 end;
 $function$
 ;
@@ -21726,7 +21742,9 @@ begin
     -- 20261231340000: of the weeks that have started, the last saved (highest revision) wins, not the latest start.
     select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by revision desc limit 1;
     if found then
-        return public.schedule_bound_to_branch(result||(v.days->extract(isodow from p_day)::int::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day);
+        -- 20261231350100: a shift cycle (cycle_length N) counts its days 1..N from effective_from, a week by ISO weekday.
+        return public.schedule_bound_to_branch(result||(v.days->(case when v.cycle_length is null then extract(isodow from p_day)::int
+            else (p_day-v.effective_from)%v.cycle_length+1 end)::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day);
     end if;
     select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
     if found then
@@ -23462,7 +23480,7 @@ CREATE OR REPLACE FUNCTION public.transfer_staff_home(p_staff uuid, p_biz uuid, 
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; today date; tz text; blocking uuid[]; in_force bigint; rev bigint; w record; moved int := 0;
+declare st record; today date; tz text; blocking uuid[]; in_force bigint; rev bigint; w record; moved int := 0; v_shift int;
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
     -- Same branch -> staff lock order as replacement of branch opening hours. NO KEY UPDATE: a booking
@@ -23495,9 +23513,21 @@ begin
     if exists(select 1 from public.staff_schedule_versions where staff_id=p_staff and kind='week' and branch_id<>p_target
             and (revision=in_force or (effective_from>today and revision>coalesce(in_force,0)))) then
         select coalesce(max(revision),0) into rev from public.staff_schedule_versions where staff_id=p_staff;
-        for w in select v.effective_from, v.days from public.staff_schedule_versions v where v.staff_id=p_staff and v.kind='week'
+        for w in select v.effective_from, v.days, v.cycle_length from public.staff_schedule_versions v where v.staff_id=p_staff and v.kind='week'
                 and (v.revision=in_force or (v.effective_from>today and v.revision>coalesce(in_force,0))) order by v.revision loop
             rev := rev+1;
+            -- 20261231350100: a shift cycle moves with its phase: saved from today, its days turn so that every date keeps its
+            -- day of the cycle. Its hours move as they are: a cycle day falls on any weekday, and on each date the day is cut to
+            -- the new branch's hours of that date when read (schedule_planned_day), as the publication of a cycle leaves it.
+            if w.cycle_length is not null then
+                v_shift := greatest(w.effective_from,today)-w.effective_from;
+                insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by,cycle_length)
+                select p_staff,p_biz,p_target,'week',greatest(w.effective_from,today),
+                       jsonb_object_agg(k::text,w.days->(((k-1+v_shift)%w.cycle_length)+1)::text order by k),rev,p_actor,w.cycle_length
+                from generate_series(1,w.cycle_length) k;
+                moved := moved+1;
+                continue;
+            end if;
             insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by)
             select p_staff,p_biz,p_target,'week',greatest(w.effective_from,today),
                    jsonb_object_agg(k::text,jsonb_build_object('intervals',i.list,'breaks',r.list) order by k),rev,p_actor

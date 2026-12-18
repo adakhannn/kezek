@@ -1,13 +1,17 @@
+import { isCycleLength } from '@shared-client/scheduleCycle';
+
 /** Public contract for the explicit scheduling model. Dates are business-local dates. */
 export type TimeRange = { start: string; end: string };
 export type ScheduleDay = { intervals: TimeRange[]; breaks: TimeRange[] };
-export type WeekPlan = Record<string, ScheduleDay>; // ISO weekday: Monday=1, Sunday=7
+export type WeekPlan = Record<string, ScheduleDay>; // ISO weekday: Monday=1, Sunday=7; of a shift cycle, its days 1..N
 export type PublishSchedule = {
     kind: 'week' | 'day';
     from: string;
     branchId: string;
     expectedRevision: number;
     days: WeekPlan;
+    /** A shift cycle of the regular schedule (20261231350000): 2..28 days, `days` keyed '1'..'N' with day 1 on `from`. */
+    cycleLength?: number;
 };
 export type EffectiveDay = ScheduleDay & {
     date: string;
@@ -25,7 +29,7 @@ export type EffectiveDay = ScheduleDay & {
     branch_closed_note?: string | null;
 };
 /** A regular week saved for a later date; it replaces the current one from `from` on. */
-export type PlannedWeek = { from: string; branchId: string; days: WeekPlan };
+export type PlannedWeek = { from: string; branchId: string; days: WeekPlan; cycleLength?: number | null };
 export type ScheduleSnapshot = {
     revision: number;
     timezone: string;
@@ -71,7 +75,8 @@ export function validatePublishSchedule(value: unknown): asserts value is Publis
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.branchId) ||
         !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0 ||
         !input.days || Array.isArray(input.days)) throw new Error('SCHEDULE_INVALID');
-    const keys = input.kind === 'week' ? ['1', '2', '3', '4', '5', '6', '7'] : ['day'];
+    if (input.cycleLength !== undefined && (input.kind !== 'week' || !isCycleLength(input.cycleLength))) throw new Error('SCHEDULE_INVALID');
+    const keys = input.kind === 'day' ? ['day'] : Array.from({ length: input.cycleLength ?? 7 }, (_, i) => String(i + 1));
     if (Object.keys(input.days).length !== keys.length) throw new Error('SCHEDULE_INVALID');
     for (const key of keys) {
         const day = input.days[key];

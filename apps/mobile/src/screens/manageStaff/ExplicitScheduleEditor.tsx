@@ -4,6 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { closedDayText } from '@shared-client/branchClosures';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
+import {
+    CYCLE_MAX_LENGTH, CYCLE_MIN_LENGTH, CYCLE_PRESETS, cycleDaysFrom, cyclePresetOf, cyclePreview, cycleSaveFrom, cycleWorkCount,
+    presetCycleDays, resizeCycle, type CyclePreset,
+} from '@shared-client/scheduleCycle';
 
 import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import SegmentedTabs from '../../components/SegmentedTabs';
@@ -35,7 +39,7 @@ import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictLis
 import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
 import { useCloseDays } from './useCloseDays';
-import { useScheduleDraft, type ScheduleBase } from './useScheduleDraft';
+import { useScheduleDraft, type CycleDraft, type ScheduleBase } from './useScheduleDraft';
 
 const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
     '1': 'manageStaff.staff.schedule.dayOfWeek.monday',
@@ -53,9 +57,20 @@ type Notice = { variant: 'success' | 'info' | 'danger'; message: string; stale?:
 
 const ranges = (items: TimeRange[]) => items.map((range) => `${range.start}–${range.end}`).join(', ');
 
+const CYCLE_PREVIEW_DAYS = 14;
+
+/** The hours a new cycle starts from: the first filled working day, else empty times to fill in. */
+function cycleTemplate(days: Record<string, ScheduleDayPlan>): ScheduleDayPlan {
+    const day = Object.keys(days).sort((a, b) => Number(a) - Number(b)).map((key) => days[key])
+        .find((value) => value.intervals.length && value.intervals.every((range) => range.start && range.end));
+    return day ? { intervals: day.intervals.map((range) => ({ ...range })), breaks: day.breaks.map((range) => ({ ...range })) }
+        : { intervals: [{ start: '', end: '' }], breaks: [] };
+}
+
 /**
  * The website's ScheduleEditor with explicit scheduling (SCHEDULE_V2_ENABLED): the published
- * schedule two weeks at a time, then the regular week or one day to change. The form opens with the
+ * schedule two weeks at a time, then the regular week or one day to change. The regular schedule is
+ * «По дням недели» or «Сменный» (2/2, 3/3, an own cycle from its first day). The form opens with the
  * schedule in force and cannot be saved until it is read; saving asks once and names the days that
  * stop being working days. "Reset day" returns a date to the regular week. The server validates and
  * checks bookings.
@@ -107,10 +122,52 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
         branchIds: branches.map((branch) => branch.id),
         homeBranchId,
     });
-    const { base, days, setDays, branchId, setBranchId } = draft;
+    const { base, days, setDays, branchId, setBranchId, mode, cycle } = draft;
+    const cycleMode = kind === 'week' && mode === 'cycle' && !!cycle;
+    // «Свой цикл» stays chosen even while its days happen to look like 2/2.
+    const [customChosen, setCustomChosen] = useState(false);
+    const preset: CyclePreset = cycle ? (customChosen ? 'custom' : cyclePresetOf(cycle.days, cycle.length)) : '2/2';
 
     const clearMessages = () => { setNotice(null); setConflicts(NO_SCHEDULE_CONFLICTS); };
-    const changeDay = (key: string, value: ScheduleDayPlan) => { setDays((current) => ({ ...current, [key]: value })); clearMessages(); };
+    const changeDay = (key: string, value: ScheduleDayPlan) => {
+        if (cycleMode) draft.setCycle((current) => (current ? { ...current, days: { ...current.days, [key]: value } } : current));
+        else setDays((current) => ({ ...current, [key]: value }));
+        clearMessages();
+    };
+    /** A cycle's first day decides the date it is saved from: that day, or today when it is past. */
+    const changeCycle = (next: CycleDraft) => {
+        draft.setCycle(next);
+        if (snapshot) setDraftFrom(cycleSaveFrom(next.start, snapshot.today));
+        clearMessages();
+    };
+    const switchMode = (next: 'week' | 'cycle') => {
+        if (saving || next === mode || !snapshot) return;
+        draft.setMode(next);
+        clearMessages();
+        if (next === 'cycle') changeCycle(cycle ?? { length: 4, start: draftFrom || snapshot.today, days: presetCycleDays(2, 2, cycleTemplate(days)) });
+        else setDraftFrom(snapshot.today);
+    };
+    const choosePreset = (next: CyclePreset) => {
+        if (!cycle) return;
+        setCustomChosen(next === 'custom');
+        if (next === 'custom') return;
+        const { work, off } = CYCLE_PRESETS[next];
+        changeCycle({ ...cycle, length: work + off, days: presetCycleDays(work, off, cycleTemplate(cycle.days)) });
+    };
+    const resize = (length: number) => {
+        if (cycle && length >= CYCLE_MIN_LENGTH && length <= CYCLE_MAX_LENGTH) changeCycle({ ...cycle, length, days: resizeCycle(cycle.days, length) });
+    };
+    const cycleDayName = (key: string) => t('manageStaff.scheduleCycle.day', { n: key });
+    const cycleSummary = (value: CycleDraft) => {
+        const kindOf = cyclePresetOf(value.days, value.length);
+        const hours = Object.values(value.days).find((day) => day.intervals.length);
+        return [
+            kindOf === 'custom'
+                ? t('manageStaff.scheduleCycle.summaryCustom', { work: cycleWorkCount(value.days, value.length), count: value.length })
+                : t('manageStaff.scheduleCycle.summaryPreset', { preset: kindOf }),
+            hours ? ranges(hours.intervals) : '',
+        ].filter(Boolean).join(' ');
+    };
     const moveTo = (date: string) => { setDraftFrom(date); if (kind === 'week') draft.showWeekOn(date); clearMessages(); };
     const nextPlanned = kind === 'week' ? draft.planned.find((week) => !!week.from && week.from > draftFrom) : undefined;
     const overridden = nextPlanned?.from ? t('manageStaff.scheduleForm.plannedOverrides', { date: dmy(nextPlanned.from) }) : '';
@@ -137,7 +194,21 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
         if (!base) return Promise.resolve(false);
         const confirmLabel = t(kind === 'week' ? 'manageStaff.scheduleForm.saveWeek' : 'manageStaff.scheduleForm.saveDay');
         const cancelLabel = t('manageStaff.common.cancel');
-        const lost = lostWorkDays(base.days, days);
+        if (cycleMode && cycle) {
+            const empty = cycleWorkCount(cycle.days, cycle.length) === 0;
+            return confirm({
+                title: t(empty ? 'manageStaff.scheduleForm.weekEmptyTitle' : 'manageStaff.scheduleCycle.confirmTitle'),
+                message: [
+                    empty ? t('manageStaff.scheduleForm.weekEmptyText') : '',
+                    t('manageStaff.scheduleCycle.confirmText', { count: cycle.length, start: dmy(cycle.start), date: dmy(draftFrom) }),
+                    overridden,
+                ].filter(Boolean).join('\n\n'),
+                confirmLabel,
+                cancelLabel,
+                variant: empty ? 'danger' : 'default',
+            });
+        }
+        const lost = base.cycle ? [] : lostWorkDays(base.days, days);
         if (kind === 'day') {
             if (!lost.length) return Promise.resolve(true);
             return confirm({
@@ -166,8 +237,10 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const save = async () => {
         if (!snapshot || !base) return;
         clearMessages();
-        const body = { kind, from: draftFrom, branchId, expectedRevision: base.revision, days };
-        if (Object.values(days).some((day) => [...day.intervals, ...day.breaks].some((range) => !range.start || !range.end))) {
+        const body = cycleMode && cycle
+            ? { kind, from: draftFrom, branchId, expectedRevision: base.revision, days: cycleDaysFrom(cycle.days, cycle.length, cycle.start, draftFrom), cycleLength: cycle.length }
+            : { kind, from: draftFrom, branchId, expectedRevision: base.revision, days };
+        if (Object.values(body.days).some((day) => [...day.intervals, ...day.breaks].some((range) => !range.start || !range.end))) {
             setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.timesRequired') });
             return;
         }
@@ -237,7 +310,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const branchName = (id: string | null) => branches.find((branch) => branch.id === id)?.name || t('manageStaff.scheduleForm.branchUnavailable');
     const allEmpty = snapshot?.days.every((day) => day.source === 'unconfigured');
     const weekSummary = (week: ScheduleBase) => [
-        ...groupWeek(week.days).map((group) => `${t(ISO_DAY_KEYS[group.from])}${group.from === group.to ? '' : `–${t(ISO_DAY_KEYS[group.to])}`} ${group.intervals.length ? ranges(group.intervals) : t('manageStaff.scheduling.off').toLowerCase()}`),
+        ...(week.cycle ? [cycleSummary(week.cycle)] : groupWeek(week.days).map((group) => `${t(ISO_DAY_KEYS[group.from])}${group.from === group.to ? '' : `–${t(ISO_DAY_KEYS[group.to])}`} ${group.intervals.length ? ranges(group.intervals) : t('manageStaff.scheduling.off').toLowerCase()}`)),
         ...(week.branchId === homeBranchId ? [] : [branchName(week.branchId)]),
     ].join(' · ');
     const firstDay = snapshot ? snapshot.days[0]?.date || snapshot.today : '';
@@ -372,7 +445,72 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                     ) : null}
                     {base?.from ? <FeedbackBanner variant="info" message={t('manageStaff.scheduleForm.plannedEditing', { date: dmy(base.from) })} compact /> : null}
                     <View style={ui.card}>
-                        {draftFrom ? (
+                        {kind === 'week' && base ? (
+                            <>
+                                <Text style={ui.label}>{t('manageStaff.scheduleCycle.modeLabel')}</Text>
+                                <SegmentedTabs
+                                    testID="schedule-mode"
+                                    tabs={(['week', 'cycle'] as const).map((value) => ({
+                                        key: value,
+                                        label: t(value === 'week' ? 'manageStaff.scheduleCycle.modeWeek' : 'manageStaff.scheduleCycle.modeCycle'),
+                                    }))}
+                                    value={mode}
+                                    onChange={switchMode}
+                                />
+                                <View style={ui.hairline} />
+                            </>
+                        ) : null}
+                        {cycleMode && cycle ? (
+                            <>
+                                <Text style={ui.label}>{t('manageStaff.scheduleCycle.presetLabel')}</Text>
+                                <OptionList
+                                    testID="cycle-preset"
+                                    options={[
+                                        { value: '2/2', label: '2/2', hint: t('manageStaff.scheduleCycle.preset22Hint') },
+                                        { value: '3/3', label: '3/3', hint: t('manageStaff.scheduleCycle.preset33Hint') },
+                                        { value: 'custom', label: t('manageStaff.scheduleCycle.presetCustom'), hint: t('manageStaff.scheduleCycle.presetCustomHint') },
+                                    ]}
+                                    value={preset}
+                                    onChange={choosePreset}
+                                    disabled={saving}
+                                />
+                                {preset === 'custom' ? (
+                                    <View style={styles.lengthRow}>
+                                        <Text style={[ui.text, styles.lengthLabel]}>{t('manageStaff.scheduleCycle.length')}</Text>
+                                        <Pressable
+                                            onPress={() => resize(cycle.length - 1)}
+                                            disabled={saving || cycle.length <= CYCLE_MIN_LENGTH}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t('manageStaff.scheduleCycle.fewer')}
+                                            style={({ pressed }) => [styles.pagerButton, pressed ? ui.pressed : null, cycle.length <= CYCLE_MIN_LENGTH ? ui.disabled : null]}
+                                        >
+                                            <Ionicons name="remove" size={20} color={colors.text.primary} />
+                                        </Pressable>
+                                        <Text style={styles.lengthValue} accessibilityLiveRegion="polite">{cycle.length}</Text>
+                                        <Pressable
+                                            onPress={() => resize(cycle.length + 1)}
+                                            disabled={saving || cycle.length >= CYCLE_MAX_LENGTH}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t('manageStaff.scheduleCycle.more')}
+                                            style={({ pressed }) => [styles.pagerButton, pressed ? ui.pressed : null, cycle.length >= CYCLE_MAX_LENGTH ? ui.disabled : null]}
+                                        >
+                                            <Ionicons name="add" size={20} color={colors.text.primary} />
+                                        </Pressable>
+                                    </View>
+                                ) : null}
+                                <View style={ui.hairline} />
+                                <View testID="cycle-start">
+                                    <DateStepper
+                                        label={t(cycle.days['1']?.intervals.length ? 'manageStaff.scheduleCycle.startWork' : 'manageStaff.scheduleCycle.startDay1')}
+                                        value={cycle.start}
+                                        onChange={(start) => changeCycle({ ...cycle, start })}
+                                        today={snapshot.today}
+                                        disabled={saving}
+                                    />
+                                </View>
+                                {cycle.start < snapshot.today ? <Text style={ui.muted}>{t('manageStaff.scheduleCycle.startPast')}</Text> : null}
+                            </>
+                        ) : draftFrom ? (
                             <DateStepper
                                 label={t(kind === 'week' ? 'manageStaff.scheduleForm.effectiveFrom' : 'manageStaff.scheduleForm.date')}
                                 value={draftFrom}
@@ -408,7 +546,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                             {base.source === 'absence' ? (
                                 <FeedbackBanner variant="warning" message={t(base.dayOff ? 'manageStaff.scheduleForm.dayOffWarning' : 'manageStaff.scheduleForm.absenceWarning')} compact />
                             ) : null}
-                            {kind === 'week' ? (
+                            {cycleMode ? null : kind === 'week' ? (
                                 <View style={styles.tools}>
                                     <Button
                                         title={t('manageStaff.scheduleForm.fillFromBranch')}
@@ -428,11 +566,11 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                     size="sm"
                                 />
                             )}
-                            {Object.entries(days).map(([key, day]) => (
+                            {Object.entries(cycleMode && cycle ? cycle.days : days).map(([key, day]) => (
                                 <View key={key} style={ui.card} testID={`schedule-edit-${key}`}>
                                     <View style={styles.dayHeader}>
                                         <Text style={styles.dayTitle}>
-                                            {key === 'day' ? t('manageStaff.scheduleForm.selectedDay') : t(ISO_DAY_KEYS[key])}
+                                            {key === 'day' ? t('manageStaff.scheduleForm.selectedDay') : cycleMode ? cycleDayName(key) : t(ISO_DAY_KEYS[key])}
                                         </Text>
                                         {!day.intervals.length ? <StatusPill label={t('manageStaff.scheduling.off')} tone="neutral" /> : null}
                                     </View>
@@ -442,6 +580,24 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                     ) : null}
                                 </View>
                             ))}
+                            {cycleMode && cycle ? (
+                                <View style={ui.card} testID="cycle-preview">
+                                    <Text style={ui.label}>{t('manageStaff.scheduleCycle.preview')}</Text>
+                                    <View style={styles.preview}>
+                                        {cyclePreview(cycle.days, cycle.length, cycle.start, draftFrom || snapshot.today, CYCLE_PREVIEW_DAYS).map((cell) => (
+                                            <View
+                                                key={cell.date}
+                                                accessible
+                                                accessibilityLabel={`${dmy(cell.date).slice(0, 5)}: ${t(cell.works ? 'manageStaff.scheduleCycle.previewWorks' : 'manageStaff.scheduleCycle.previewOff')}`}
+                                                style={[styles.previewCell, cell.works ? styles.previewWork : null]}
+                                            >
+                                                <Text style={[styles.previewText, cell.works ? styles.previewWorkText : null]}>{dmy(cell.date).slice(0, 2)}</Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                    <Text style={ui.muted}>{t('manageStaff.scheduleCycle.branchNote')}</Text>
+                                </View>
+                            ) : null}
                         </>
                     ) : null}
                     {draft.dirty && overridden ? <FeedbackBanner variant="warning" message={overridden} compact /> : null}
@@ -743,6 +899,22 @@ const styles = StyleSheet.create({
     secondary: { flex: 1 },
     primary: { flex: 2 },
     planned: { gap: space.xs, paddingVertical: space.md },
+    lengthRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    lengthLabel: { flex: 1 },
+    lengthValue: { ...typeScale.headline, color: colors.text.primary, minWidth: 32, textAlign: 'center' },
+    preview: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    previewCell: {
+        width: 40,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: radii.md,
+        borderWidth: 1,
+        borderColor: colors.border.subtle,
+    },
+    previewWork: { backgroundColor: colors.tone.accent.bg, borderColor: colors.tone.accent.fg },
+    previewText: { ...typeScale.callout, color: colors.text.muted },
+    previewWorkText: { color: colors.tone.accent.fg, fontWeight: '600' },
     plannedAction: { alignSelf: 'flex-start', marginTop: space.xs },
     absence: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
     absenceBody: { flex: 1, gap: space.xxs },
