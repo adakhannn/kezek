@@ -1,5 +1,6 @@
 -- Probe of step 8 of docs/design/SCHEDULE_SIMPLIFICATION.md: 20261231340000_schedule_last_save_wins (the last saved week wins; a
--- permanent transfer moves the week) and 20261231340100_end_absence_early («Выйти раньше»). For the live database after both files.
+-- permanent transfer moves the week) and 20261231340100_end_absence_early («Выйти раньше»), with
+-- 20261231340200 (its refusal is PT409). For the live database after the three files.
 -- Safe to run any time: short timeouts, only rows it creates itself (synthetic accounts, one business, two branches, three masters,
 -- one visit), always rolled back at the end; it locks no existing row and queues no message.
 -- Prints «PROBE OK …» as a notice and as the result row, or stops at the first failed check.
@@ -167,6 +168,13 @@ begin
        or public.schedule_effective_day(v_sick, v_today - 1) ->> 'source' <> 'absence' then raise exception 'PROBE: the days after the early end'; end if;
     v_text := pg_temp.refusal(format(c_end, v_owner, v_biz, v_sick, v_absence));
     if v_text <> 'ABSENCE_CHANGED' then raise exception 'PROBE: ended twice: %', v_text; end if;
+    -- 20261231340200: a business refusal, PT409; never 40001, which PostgREST retries without end.
+    begin
+        perform public.end_staff_absence_early(v_owner, v_biz, v_sick, v_absence);
+        v_text := 'none';
+    exception when others then v_text := sqlstate;
+    end;
+    if v_text <> 'PT409' then raise exception 'PROBE: the code of ended twice: %', v_text; end if;
     v_text := pg_temp.refusal(format(c_end, v_owner, v_biz, v_sick, v_rest));
     if v_text <> 'ABSENCE_OVER' then raise exception 'PROBE: the remainder ended again: %', v_text; end if;
     -- Starting today: cancelled whole. Starting later: that is «Отменить».

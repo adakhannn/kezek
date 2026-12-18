@@ -86,21 +86,20 @@ begin
         end if;
     end loop;
 
-    -- An absence, the hours of the branch, a transfer: the same message as before, ids in the DETAIL, no names.
+    -- An absence, the hours of the branch: the same message as before, ids in the DETAIL, no names.
     select jsonb_agg(jsonb_build_object('day_of_week', d, 'intervals', '[]'::jsonb, 'breaks', '[]'::jsonb)) into v_closed from generate_series(0, 6) d;
-    foreach v_case in array array['absence', 'absence command', 'branch', 'transfer'] loop
+    foreach v_case in array array['absence', 'absence command', 'branch'] loop
         v_message := null; v_detail := null;
         begin
             case v_case
                 when 'absence' then insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, created_by) values (v_biz, v_staff, v_day, v_day, v_owner);
                 when 'absence command' then perform public.create_staff_absence(v_owner, v_biz, v_staff, v_day, v_day + 3, 'probe', false);
-                when 'branch' then perform public.replace_branch_schedule(v_biz, v_branch, v_owner, v_closed);
-                else perform public.transfer_staff_home(v_legacy, v_biz, v_owner, v_branch, v_branch2);
+                else perform public.replace_branch_schedule(v_biz, v_branch, v_owner, v_closed);
             end case;
         exception when raise_exception then get stacked diagnostics v_message = message_text, v_detail = pg_exception_detail;
         end;
-        if v_message is distinct from 'SCHEDULE_BOOKING_CONFLICT' or v_detail::jsonb ->> 'total' is distinct from (case v_case when 'transfer' then '1' else '23' end)
-           or (v_detail::jsonb -> 'ids' ->> 0)::uuid is distinct from (case v_case when 'transfer' then v_legacy_booking else v_ids[1] end)
+        if v_message is distinct from 'SCHEDULE_BOOKING_CONFLICT' or v_detail::jsonb ->> 'total' is distinct from '23'
+           or (v_detail::jsonb -> 'ids' ->> 0)::uuid is distinct from v_ids[1]
            or jsonb_array_length(v_detail::jsonb -> 'ids') > 20 or v_detail like '%Probe%' then
             raise exception 'PROBE: % refusal % %', v_case, v_message, v_detail;
         end if;
@@ -109,6 +108,14 @@ begin
        or exists (select 1 from public.staff_time_off where staff_id = v_staff) or (select branch_id from public.staff where id = v_legacy) <> v_branch
        or exists (select 1 from public.branch_working_hours where branch_id = v_branch and intervals <> v_open) then
         raise exception 'PROBE: a refused change was saved';
+    end if;
+    -- A transfer is no longer refused by bookings (20261231340000): it goes through and names the bookings it leaves
+    -- uncovered in its answer, in the shape of the DETAIL above (the count and the first ids, no names).
+    v_json := public.transfer_staff_home(v_legacy, v_biz, v_owner, v_branch, v_branch2);
+    if v_json ->> 'note' is distinct from 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED'
+       or v_json -> 'left_bookings' is distinct from jsonb_build_object('total', 1, 'ids', jsonb_build_array(v_legacy_booking))
+       or v_json::text like '%Probe%' or (select branch_id from public.staff where id = v_legacy) is distinct from v_branch2 then
+        raise exception 'PROBE: transfer answer %', v_json;
     end if;
 
     -- The rows of the list, and who gets them.
@@ -132,7 +139,7 @@ begin
         raise exception 'PROBE: a client is shown to someone who may not open the booking';
     end if;
 
-    raise notice 'PROBE OK: grants, day, week, absence, branch hours and transfer name the bookings (first 20 and the count), nothing saved, only who may open a booking sees it';
+    raise notice 'PROBE OK: grants, day, week, absence, branch hours and transfer name the bookings (first 20 and the count), nothing refused is saved, only who may open a booking sees it';
     -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.
     perform pg_advisory_lock(20261231, pg_backend_pid());
 end;

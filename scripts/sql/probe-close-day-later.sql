@@ -163,8 +163,18 @@ begin
     if v_json ->> 'total' is distinct from '2' then raise exception 'PROBE: the plan under the absence lost its visits %', v_json; end if;
     perform public.replace_branch_schedule(v_biz, v_branch, v_owner,
         (select jsonb_agg(jsonb_build_object('day_of_week', d, 'intervals', v_open, 'breaks', '[]'::jsonb)) from generate_series(0, 6) d));
-    v_text := pg_temp.refusal(format('select public.transfer_staff_home(%L, %L, %L, %L, %L)', v_legacy, v_biz, v_owner, v_branch, v_branch2));
-    if v_text <> 'SCHEDULE_BOOKING_CONFLICT' then raise exception 'PROBE: a transfer away from the visits: %', v_text; end if;
+    -- A transfer away from the visits is no longer refused (20261231340000): it names them in its answer. Undone at once, so the
+    -- rest of the probe sees the master where he was.
+    begin
+        v_json := public.transfer_staff_home(v_legacy, v_biz, v_owner, v_branch, v_branch2);
+        raise exception using errcode = 'PRBUN', message = v_json::text;
+    exception when sqlstate 'PRBUN' then v_json := sqlerrm::jsonb;
+    end;
+    if v_json ->> 'note' is distinct from 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED'
+       or v_json -> 'left_bookings' is distinct from jsonb_build_object('total', 2, 'ids', jsonb_build_array(v_old, v_hold))
+       or (select branch_id from public.staff where id = v_legacy) is distinct from v_branch then
+        raise exception 'PROBE: a transfer away from the visits: %', v_json;
+    end if;
 
     -- 7. Decided one by one: moved, cancelled, the rest by opening the days again.
     perform public.move_booking_by_business(gen_random_uuid(), v_first, v_biz, v_owner, v_staff, (v_day + 3 + time '12:00') at time zone 'Asia/Bishkek', 'master_unavailable');

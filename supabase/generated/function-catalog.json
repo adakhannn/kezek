@@ -8064,7 +8064,7 @@
     },
     "public.end_staff_absence_early(uuid,uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_time_off uuid",
-      "body": "39af1a6fd37b42dfec6a9044431eb993",
+      "body": "76ff81e84d3de215f095e3e4dcfa0066",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

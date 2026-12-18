@@ -14442,7 +14442,8 @@ begin
     if not found then raise exception using errcode = 'P0002', message = 'SCHEDULE_NOT_FOUND'; end if;
     select * into v_row from public.staff_time_off where id = p_time_off and staff_id = p_staff and biz_id = p_biz for update;
     if not found then raise exception using errcode = 'P0002', message = 'ABSENCE_NOT_FOUND'; end if;
-    if v_row.cancelled_at is not null then raise exception using errcode = '40001', message = 'ABSENCE_CHANGED'; end if;
+    -- 20261231340200: PT409, never 40001 (PostgREST retries 40001 without end).
+    if v_row.cancelled_at is not null then raise exception using errcode = 'PT409', message = 'ABSENCE_CHANGED'; end if;
     if v_row.kind is distinct from 'absence' then raise exception using errcode = '22023', message = 'SCHEDULE_INVALID'; end if;
     v_today := (now() at time zone coalesce((select nullif(btrim(b.tz), '') from public.businesses b where b.id = p_biz), 'Asia/Bishkek'))::date;
     if v_row.date_to < v_today then raise exception using errcode = '22023', message = 'ABSENCE_OVER'; end if;

@@ -144,6 +144,13 @@ describe('PATCH endEarly («Выйти раньше», 20261231340100)', () => {
         expect((await response).status).toBe(status);
     });
 
+    test('ABSENCE_CHANGED with its PT409 code (20261231340200) answers 409 «уже изменено»', async () => {
+        const { response } = run(started, { data: null, error: { code: 'PT409', message: 'ABSENCE_CHANGED' } });
+        const answer = await response;
+        expect(answer.status).toBe(409);
+        expect((await answer.json()).message).toBe('Отсутствие уже изменено. Обновите страницу.');
+    });
+
     test('a started absence without endEarly is still not cancelled whole, and the answer names «Выйти раньше»', async () => {
         const { db, response } = run(started, { data: null, error: null }, { id: timeOffId });
         const answer = await response;
