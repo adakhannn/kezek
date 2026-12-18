@@ -7285,6 +7285,7 @@ export type Database = {
                     "created_by"?: string | null;
                     "date_from": string;
                     "date_to": string;
+                    "ended_early_from"?: string | null;
                     "id"?: string;
                     "kind"?: string;
                     "open_bookings_accepted"?: boolean;
@@ -7308,23 +7309,23 @@ export type Database = {
                 };
                 Relationships: [
                     {
-                        foreignKeyName: "staff_time_off_ended_early_from_fkey";
-                        columns: [
-                            "ended_early_from"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "staff_time_off";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    },
-                    {
                         foreignKeyName: "staff_time_off_biz_id_fkey";
                         columns: [
                             "biz_id"
                         ];
                         isOneToOne: false;
                         referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_time_off_ended_early_from_fkey";
+                        columns: [
+                            "ended_early_from"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_time_off";
                         referencedColumns: [
                             "id"
                         ];
