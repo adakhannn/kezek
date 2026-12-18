@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
+import { scheduleDayOffNotifications } from '@/lib/notifications/dayOffNotificationOutbox';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { blockingFromDetail, blockingFromError, bookingConflictResponse, readBlockingBookings } from '@/lib/scheduling/conflictBookings';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -72,6 +73,8 @@ export async function runStaffTransferHttp(
     }
     return createErrorResponse(code, RPC_ERRORS[code].message, undefined, RPC_ERRORS[code].status);
   }
+  // «График изменён» to the master when the week moved with him (20261231360000 queues it).
+  scheduleDayOffNotifications();
   const answer = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   const blocking = blockingFromDetail(answer.left_bookings);
   if (!blocking.total) return createSuccessResponse(answer);

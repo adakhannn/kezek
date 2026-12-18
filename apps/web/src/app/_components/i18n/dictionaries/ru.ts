@@ -55,6 +55,7 @@ import { staffRu } from './staff.ru';
 import { staffDaysOffRu } from './staffDaysOff.ru';
 import { suppliesRu } from './supplies.ru';
 import { teamScheduleRu } from './teamSchedule';
+import { timeOffRequestsRu } from './timeOffRequests';
 import { timeRangeRu } from './timeRange.ru';
 import { visitPackagesRu } from './visitPackages.ru';
 import { walkInQueueRu } from './walkInQueue.ru';
@@ -75,6 +76,7 @@ export const ru: Translations = Object.assign(
     schedulingRu,
     scheduleFormRu,
     scheduleCycleRu,
+    timeOffRequestsRu,
     teamScheduleRu,
     branchClosuresRu,
     servicesRu,

@@ -224,4 +224,13 @@ export const serverStaffEn = {
     'server.staff.closureUnavailable': 'Branches cannot be closed for dates yet: the service is being updated. Please try again later.',
     'server.staff.closureFailed': 'Could not save. No changes were made.',
     'server.staff.branchClosedToday': 'The branch is closed today. A shift cannot be opened.',
+    'server.staff.timeOffRequestInvalid': 'Check the dates: from today, at most 93 days in a row, a comment of up to 240 characters.',
+    'server.staff.timeOffRequestForbidden': 'You have no access to this request.',
+    'server.staff.timeOffRequestNotFound': 'Request not found. Refresh the page.',
+    'server.staff.timeOffRequestOverlap': 'You already have a request for these days. Wait for the answer or withdraw it.',
+    'server.staff.timeOffRequestAlreadyOff': 'You are already off on these days.',
+    'server.staff.timeOffRequestLimit': '10 of your requests are already waiting. Wait for the owner\'s answer.',
+    'server.staff.timeOffRequestDecided': 'This request has already been answered. Refresh the page.',
+    'server.staff.timeOffRequestPast': 'These days have passed. The request can only be declined.',
+    'server.staff.timeOffRequestFailed': 'Could not save. Try again.',
 } as const;

@@ -10,6 +10,7 @@ import { createErrorResponse, createSuccessResponse, featureDisabledResponse, ha
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { logError } from '@/lib/log';
+import { scheduleDayOffNotifications } from '@/lib/notifications/dayOffNotificationOutbox';
 import { getServiceClient } from '@/lib/supabaseService';
 
 const messages: Record<string, string> = {
@@ -131,6 +132,8 @@ export async function scheduleHttp(request: Request, staffId?: string) {
             });
             if (error) throw error;
             if (!(data as { ok?: boolean } | null)?.ok) return await bookingConflictResponse('conflict', 'Обычный график конфликтует с записями клиентов.', { actorId: context.userId, bizId: context.bizId, blocking: blockingFromResult(data) });
+            // «График изменён» to the master (20261231360000 queues it in the same transaction).
+            scheduleDayOffNotifications();
             return createSuccessResponse(data);
         }
         validatePublishSchedule(body);
@@ -143,6 +146,7 @@ export async function scheduleHttp(request: Request, staffId?: string) {
         });
         if (error) throw error;
         if (!(data as { ok?: boolean } | null)?.ok) return await bookingConflictResponse('conflict', 'Изменение затрагивает записи клиентов. Сначала перенесите или отмените конфликтующие записи.', { actorId: context.userId, bizId: context.bizId, blocking: blockingFromResult(data) });
+        scheduleDayOffNotifications();
         return createSuccessResponse(data);
     } catch (error) {
         const message = error instanceof Error ? error.message : (error as { message?: string })?.message || '';

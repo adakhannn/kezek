@@ -29,6 +29,7 @@
     "./scheduleConflicts": "./src/scheduleConflicts.ts",
     "./teamWeek": "./src/teamWeek.ts",
     "./scheduleCycle": "./src/scheduleCycle.ts",
+    "./timeOffRequests": "./src/timeOffRequests.ts",
     "./supabaseProxy": "./src/supabaseProxy.ts",
     "./generated-sdk": "./src/generated-sdk/index.ts"
   },

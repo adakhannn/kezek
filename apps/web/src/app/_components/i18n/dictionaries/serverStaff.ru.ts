@@ -224,4 +224,13 @@ export const serverStaffRu = {
     'server.staff.closureUnavailable': 'Закрыть филиал на даты пока нельзя: сервис обновляется. Попробуйте позже.',
     'server.staff.closureFailed': 'Не удалось сохранить. Изменения не применены.',
     'server.staff.branchClosedToday': 'Филиал сегодня закрыт. Открыть смену нельзя.',
+    'server.staff.timeOffRequestInvalid': 'Проверьте даты: с сегодняшнего дня, не больше 93 дней подряд, комментарий до 240 символов.',
+    'server.staff.timeOffRequestForbidden': 'Нет доступа к этой просьбе.',
+    'server.staff.timeOffRequestNotFound': 'Просьба не найдена. Обновите страницу.',
+    'server.staff.timeOffRequestOverlap': 'На эти дни уже есть ваша просьба. Дождитесь ответа или отзовите её.',
+    'server.staff.timeOffRequestAlreadyOff': 'В эти дни вы уже не работаете.',
+    'server.staff.timeOffRequestLimit': 'Ответа ждут уже 10 ваших просьб. Дождитесь ответа руководителя.',
+    'server.staff.timeOffRequestDecided': 'По этой просьбе уже ответили. Обновите страницу.',
+    'server.staff.timeOffRequestPast': 'Эти дни уже прошли. Просьбу можно только отклонить.',
+    'server.staff.timeOffRequestFailed': 'Не удалось сохранить. Попробуйте ещё раз.',
 } as const;

@@ -67,6 +67,12 @@ describe('links resolve to the public screens (C1)', () => {
         expect(routesOf(`manage-days-off/${id}`)?.[1]).toEqual({ name: 'ManageDaysOff', params: { bizId: id } });
     });
 
+    test('a request for time off opens «График» of the business (schedule step 9)', () => {
+        const id = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+        expect(routesOf(`manage-schedule/${id}`)?.[1]).toEqual({ name: 'ManageSchedule', params: { bizId: id } });
+        expect(routesOf('staff/schedule')?.[1]?.name).toBe('StaffSchedule');
+    });
+
     test('a business, its booking flow and a booking keep the home screen under them', () => {
         expect(routesOf('b/salon')).toEqual([
             { name: 'Main', params: undefined },

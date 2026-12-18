@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **388 route-файлов, 467 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **392 route-файлов, 472 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 960 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `4a952a33f5f34a7ee2670c7e96bb085deee480f0e85f0e6633f7487f36b6ce2c`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 967 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `465ddc21ac1f3cf33300ac291a7fd9cfa9b4ec0373e26ba2160b48d306c6012b`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -246,6 +246,8 @@
 | `/api/dashboard/reception/pins/[userId]` | DELETE | [route](../../apps/web/src/app/api/dashboard/reception/pins/[userId]/route.ts) | [runDeskPinResetHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reports` | GET | [route](../../apps/web/src/app/api/dashboard/reports/route.ts) | [runReportsHttp](../../apps/web/src/lib/reports/reportsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/return-reminders` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/return-reminders/route.ts) | [runDashboardReturnRemindersHttp](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/schedule/time-off-requests/[id]` | POST | [route](../../apps/web/src/app/api/dashboard/schedule/time-off-requests/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/schedule/time-off-requests` | GET | [route](../../apps/web/src/app/api/dashboard/schedule/time-off-requests/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/schedule/week` | GET | [route](../../apps/web/src/app/api/dashboard/schedule/week/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/sections` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/sections/route.ts) | [runSectionsReadHttp, runSectionsWriteHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services/[id]/return-reminder` | PUT | [route](../../apps/web/src/app/api/dashboard/services/[id]/return-reminder/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -379,6 +381,8 @@
 | `/api/staff/me/supplies/items` | POST | [route](../../apps/web/src/app/api/staff/me/supplies/items/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/supplies` | GET | [route](../../apps/web/src/app/api/staff/me/supplies/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/supplies/suggest` | GET | [route](../../apps/web/src/app/api/staff/me/supplies/suggest/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/time-off-requests/[id]/cancel` | POST | [route](../../apps/web/src/app/api/staff/me/time-off-requests/[id]/cancel/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/time-off-requests` | GET, POST | [route](../../apps/web/src/app/api/staff/me/time-off-requests/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/payouts` | GET | [route](../../apps/web/src/app/api/staff/payouts/route.ts) | [runMyPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/call/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |

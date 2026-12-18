@@ -240,6 +240,17 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(dayOff('weekly_summary', { bookingId: BOOKING_ID }))).toBe(`kezek://manage-days-off/${BOOKING_ID}`);
     });
 
+    test('a schedule push opens «Мой график» of the master, or «График» of the business for the owner (schedule step 9)', () => {
+        const STAFF_ID = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+        const schedule = (event: string, extra: Record<string, unknown> = {}) => response({ type: 'schedule', event, bizId: BOOKING_ID, ...extra });
+        for (const event of ['schedule_changed', 'time_off_request_approved', 'time_off_request_declined']) {
+            expect(bookingUrlFromNotification(schedule(event, { staffId: STAFF_ID }))).toBe('kezek://staff/schedule');
+        }
+        expect(bookingUrlFromNotification(schedule('time_off_requested', { requestId: STAFF_ID }))).toBe(`kezek://manage-schedule/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(schedule('schedule_changed', { staffId: '../cabinet' }))).toBe(`kezek://manage-schedule/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(response({ type: 'schedule', event: 'time_off_requested', bizId: 'x/../y' }))).toBeNull();
+    });
+
     test('a day-off push that arrives while the app is open refreshes the day-off screens; other pushes do not', () => {
         let received: ((notification: unknown) => void) | undefined;
         const remove = jest.fn();

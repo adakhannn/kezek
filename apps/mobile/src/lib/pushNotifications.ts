@@ -231,6 +231,16 @@ function dayOffUrl(bizId: string, staffId: unknown): string | null {
 }
 
 /**
+ * A schedule push ({ type: 'schedule', event, bizId, staffId?, requestId? }, schedule step 9). staffId is the recipient's own card:
+ * the owner changed his schedule, or answered his request for time off → «Мой график». Without it (time_off_requested, to the
+ * owner) «График» of that business, where the requests wait under «Нужно решить».
+ */
+function scheduleUrl(bizId: string, staffId: unknown): string | null {
+    if (typeof staffId === 'string' && UUID.test(staffId)) return 'kezek://staff/schedule';
+    return UUID.test(bizId) ? `kezek://manage-schedule/${bizId}` : null;
+}
+
+/**
  * A supplies push ({ type: 'supplies', event, bizId, branchId, staffId? }, supplies CONTRACT §5). staffId is the
  * recipient's own card for the master events (reminder_staff): «Закупки» as that card. Without it (items_out,
  * reminder_managers, overdue) the manager's «Закупки» of that business, on the branch named. The event itself is
@@ -245,7 +255,7 @@ function suppliesUrl(bizId: string, branchId: unknown, staffId: unknown): string
 }
 
 /**
- * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a review request ({ type: 'review_request', bookingId, token })
+ * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a schedule push «Мой график» or «График»; a review request ({ type: 'review_request', bookingId, token })
  * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
  * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business, the weekly owner digest
@@ -279,6 +289,7 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
     if (data?.type === 'weekly_digest') return UUID.test(bizId) ? `kezek://weekly-digest/${bizId}` : null;
     if (data?.type === 'day_off') return dayOffUrl(bizId, (data as { staffId?: unknown }).staffId);
+    if (data?.type === 'schedule') return scheduleUrl(bizId, (data as { staffId?: unknown }).staffId);
     if (data?.type === 'supplies') {
         const supplies = data as { branchId?: unknown; staffId?: unknown };
         return suppliesUrl(bizId, supplies.branchId, supplies.staffId);

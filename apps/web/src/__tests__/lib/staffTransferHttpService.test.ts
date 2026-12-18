@@ -16,6 +16,11 @@ jest.mock('@/lib/log', () => ({
   logError: jest.fn(),
 }));
 
+// «Ваш график изменён» (schedule step 9) is queued by the database; the route only wakes the sender.
+jest.mock('@/lib/notifications/dayOffNotificationOutbox', () => ({
+  scheduleDayOffNotifications: jest.fn(),
+}));
+
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';

@@ -38,6 +38,7 @@ import { sectionsRu } from './sections.ru';
 import { bookingHistoryRu } from './bookingHistory.ru';
 import { branchClosuresRu } from './branchClosures.ru';
 import { teamScheduleRu } from './teamSchedule.ru';
+import { timeOffRequestsRu } from './timeOffRequests.ru';
 
 export const ru = {
     ...authRu,
@@ -75,6 +76,7 @@ export const ru = {
     ...bookingHistoryRu,
     ...branchClosuresRu,
     ...teamScheduleRu,
+    ...timeOffRequestsRu,
     ...sectionsRu,
 } as const;
 

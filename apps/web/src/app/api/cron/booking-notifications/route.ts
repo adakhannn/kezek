@@ -12,6 +12,7 @@ import { runShiftNotificationWorker, type ShiftNotificationWorkerResult } from '
 import { enqueueSupplyReminders, runSupplyNotificationWorker, type SupplyNotificationWorkerResult } from '@/lib/notifications/supplyNotificationOutbox';
 import { receptionConfigured } from '@/lib/reception/config';
 import { runDeskNotices } from '@/lib/reception/ownerNotice';
+import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { getServiceClient } from '@/lib/supabaseService';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
@@ -62,14 +63,21 @@ function shiftSummary(result: ShiftNotificationWorkerResult) {
     return { claimed: result.claimed, sent: result.sent, retried: result.retried, failed: result.failed, errors: result.errors };
 }
 
+/**
+ * The day-off outbox also carries the schedule notices of step 9 (requests for time off, «Ваш график изменён»): its worker runs
+ * whenever either feature is on; the Sunday day-off summaries only with the day-off picks.
+ */
 async function runDayOffNotifications(): Promise<DayOffNotificationWorkerResult | null> {
-    if (!dayOffPicksEnabled()) return null;
+    const picks = dayOffPicksEnabled();
+    if (!picks && !explicitSchedulingEnabled()) return null;
     let summaries: Awaited<ReturnType<typeof enqueueDayOffWeeklySummaries>> = { queued: 0 };
-    try {
-        summaries = await enqueueDayOffWeeklySummaries(getServiceClient({ timeoutMs: 5000 }));
-    } catch (error) {
-        logError('BookingNotificationsCron', 'Day-off weekly summaries failed', error);
-        summaries = { queued: 0, error: true };
+    if (picks) {
+        try {
+            summaries = await enqueueDayOffWeeklySummaries(getServiceClient({ timeoutMs: 5000 }));
+        } catch (error) {
+            logError('BookingNotificationsCron', 'Day-off weekly summaries failed', error);
+            summaries = { queued: 0, error: true };
+        }
     }
     const result = await runDayOffNotificationWorker();
     return { ...result, summariesQueued: summaries.queued, errors: result.errors + (summaries.error ? 1 : 0) };

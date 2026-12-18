@@ -15,6 +15,7 @@ import {
     deliverDayOffNotification,
     enqueueDayOffWeeklySummaries,
     formatDayOffDate,
+    formatScheduleRange,
     formatWeekRange,
     isQuietHour,
     nextQuietEnd,
@@ -291,5 +292,41 @@ describe('worker', () => {
         scheduleDayOffNotifications();
         await new Promise((resolve) => setImmediate(resolve));
         expect(admin.rpc).toHaveBeenCalledWith('claim_day_off_notifications', { p_limit: 10, p_lease_seconds: 90, p_id: null });
+    });
+});
+
+describe('schedule notices (step 9)', () => {
+    test('the range: one day, a period, across months, open from a date', () => {
+        expect(formatScheduleRange('2026-12-20', '2026-12-20', 'ru')).toBe('20 декабря');
+        expect(formatScheduleRange('2026-12-20', '2026-12-25', 'ru')).toBe('20–25 декабря');
+        expect(formatScheduleRange('2026-12-30', '2027-01-02', 'en')).not.toContain('{');
+        expect(formatScheduleRange('2026-12-20', null, 'ru')).toBe('с 20 декабря');
+    });
+
+    test('schedule_changed: the master in his language, push type schedule with his card', async () => {
+        const admin = fakeAdmin(baseTables());
+        const result = await deliverDayOffNotification(admin as never, row('schedule_changed', { staffId: MASTER, from: '2026-12-20', to: null }, ['u-master']));
+        expect(result.outcome).toBe('sent');
+        const [push] = pushes();
+        expect(push.data).toEqual({ type: 'schedule', event: 'schedule_changed', bizId: BIZ, staffId: MASTER });
+        expect(push.title).not.toMatch(/server\.notifications/);
+    });
+
+    test('time_off_requested: the owner gets the master\'s name and the dates, no staff card in the data', async () => {
+        const admin = fakeAdmin(baseTables());
+        await deliverDayOffNotification(admin as never, row('time_off_requested', { requestId: 'req-1', staffId: MASTER, from: '2026-12-20', to: '2026-12-22' }, ['u-owner']));
+        const [push] = pushes();
+        expect(push.title).toBe('Time off request');
+        expect(push.body).toContain('Айбек');
+        expect(push.body).toContain('20');
+        expect(push.data).toEqual({ type: 'schedule', event: 'time_off_requested', bizId: BIZ, requestId: 'req-1' });
+    });
+
+    test('a declined request carries the owner\'s comment', async () => {
+        const admin = fakeAdmin(baseTables());
+        await deliverDayOffNotification(admin as never, row('time_off_request_declined', { requestId: 'req-1', staffId: MASTER, from: '2026-12-20', to: '2026-12-20', note: 'Много записей' }, ['u-master']));
+        const [push] = pushes();
+        expect(push.body).toContain('Много записей');
+        expect(push.data).toEqual({ type: 'schedule', event: 'time_off_request_declined', bizId: BIZ, staffId: MASTER, requestId: 'req-1' });
     });
 });

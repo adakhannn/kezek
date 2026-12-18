@@ -3941,6 +3941,44 @@ AS $function$
 $function$
 ;
 
+-- signature: private.schedule_change_notice(uuid,date,date,uuid)
+CREATE OR REPLACE FUNCTION private.schedule_change_notice(p_staff uuid, p_from date, p_to date, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_biz uuid; v_user uuid; v_active boolean; v_tz text; v_today date; v_from date; v_id uuid; v_payload jsonb;
+begin
+    if p_staff is null or p_from is null or p_actor is null or p_actor = private.day_off_system_actor() then return; end if;
+    -- An approved request announces itself (time_off_request_approved).
+    if coalesce(current_setting('kezek.time_off_request_staff', true), '') = p_staff::text then return; end if;
+    select s.biz_id, s.user_id, s.is_active, coalesce(b.tz, 'Asia/Bishkek') into v_biz, v_user, v_active, v_tz
+      from public.staff s join public.businesses b on b.id = s.biz_id where s.id = p_staff;
+    if not found or v_user is null or v_active is not true or v_user = p_actor then return; end if;
+    v_today := (private.day_off_now() at time zone v_tz)::date;
+    if p_to is not null and p_to < v_today then return; end if;
+    v_from := greatest(p_from, v_today);
+    select o.id, o.payload into v_id, v_payload from public.day_off_notification_outbox o
+     where o.event = 'schedule_changed' and o.status = 'pending' and o.attempts = 0 and o.biz_id = v_biz
+       and o.payload ->> 'staffId' = p_staff::text
+     order by o.created_at desc limit 1
+       for update skip locked;
+    if v_id is not null then
+        update public.day_off_notification_outbox set
+            payload = jsonb_build_object('staffId', p_staff,
+                'from', least((v_payload ->> 'from')::date, v_from),
+                'to', case when p_to is null or v_payload ->> 'to' is null then null else greatest((v_payload ->> 'to')::date, p_to) end),
+            updated_at = now()
+         where id = v_id;
+        return;
+    end if;
+    perform private.day_off_enqueue(v_biz, 'schedule_changed', null,
+        jsonb_build_object('staffId', p_staff, 'from', v_from, 'to', p_to), array[v_user], 'schedule_changed:' || gen_random_uuid());
+end;
+$function$
+;
+
 -- signature: private.schedule_conflict_detail(uuid[])
 CREATE OR REPLACE FUNCTION private.schedule_conflict_detail(p_ids uuid[])
  RETURNS text
@@ -3972,6 +4010,40 @@ begin
             where day + (w ->> 'start')::time <= a and day + (w ->> 'end')::time >= z)
         and not exists (select 1 from jsonb_array_elements(d -> 'breaks') w
             where tsrange(day + (w ->> 'start')::time, day + (w ->> 'end')::time, '[)') && tsrange(a, z, '[)')), false);
+end;
+$function$
+;
+
+-- signature: private.schedule_notice_on_time_off()
+CREATE OR REPLACE FUNCTION private.schedule_notice_on_time_off()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if new.kind is distinct from 'absence' then return null; end if;
+    if tg_op = 'INSERT' then
+        perform private.schedule_change_notice(new.staff_id, new.date_from, new.date_to, new.created_by);
+    elsif old.cancelled_at is null and new.cancelled_at is not null then
+        perform private.schedule_change_notice(new.staff_id, new.date_from, new.date_to, new.cancelled_by);
+    end if;
+    return null;
+end;
+$function$
+;
+
+-- signature: private.schedule_notice_on_version()
+CREATE OR REPLACE FUNCTION private.schedule_notice_on_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.schedule_change_notice(new.staff_id, new.effective_from,
+        case when new.kind = 'day' then new.effective_from end, new.created_by);
+    return null;
 end;
 $function$
 ;
@@ -10828,6 +10900,32 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_staff_time_off_request(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.cancel_staff_time_off_request(p_actor uuid, p_biz uuid, p_request uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_row public.staff_time_off_requests%rowtype;
+begin
+    if p_actor is null or p_biz is null or p_request is null then
+        raise exception using errcode = '22023', message = 'TIME_OFF_REQUEST_INVALID';
+    end if;
+    select * into v_row from public.staff_time_off_requests where id = p_request and biz_id = p_biz for update;
+    if not found then raise exception using errcode = 'P0002', message = 'TIME_OFF_REQUEST_NOT_FOUND'; end if;
+    if not exists (select 1 from public.staff s where s.id = v_row.staff_id and s.biz_id = p_biz and s.user_id = p_actor) then
+        raise exception using errcode = '42501', message = 'TIME_OFF_REQUEST_FORBIDDEN';
+    end if;
+    if v_row.status <> 'pending' then raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_DECIDED'; end if;
+    update public.staff_time_off_requests set status = 'cancelled', decided_by = p_actor, decided_at = now()
+     where id = p_request returning * into v_row;
+    return to_jsonb(v_row);
+end;
+$function$
+;
+
 -- signature: public.cancel_visit_package_sale(uuid,uuid,uuid,text,uuid,numeric)
 CREATE OR REPLACE FUNCTION public.cancel_visit_package_sale(p_biz_id uuid, p_actor_id uuid, p_package_id uuid, p_reason text, p_request_id uuid, p_expected_refund numeric DEFAULT NULL::numeric)
  RETURNS jsonb
@@ -13654,6 +13752,58 @@ begin
      where booking_id = p_booking_id and event_type = 'cancel_request' and status in ('pending', 'processing');
     perform private.booking_request_event(v_booking, 'cancel_declined', p_actor_id, null, null);
     return jsonb_build_object('ok', true, 'already', false, 'event_id', private.booking_request_notify(v_booking, 'cancel_request_declined'));
+end;
+$function$
+;
+
+-- signature: public.decide_staff_time_off_request(uuid,uuid,uuid,boolean,text,boolean,boolean)
+CREATE OR REPLACE FUNCTION public.decide_staff_time_off_request(p_actor uuid, p_biz uuid, p_request uuid, p_approve boolean, p_note text DEFAULT NULL::text, p_close_with_bookings boolean DEFAULT false, p_confirm_over_rule boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_row public.staff_time_off_requests%rowtype;
+    v_user uuid;
+    v_tz text;
+    v_today date;
+    v_note text := nullif(btrim(coalesce(p_note, '')), '');
+    v_absence jsonb;
+begin
+    if p_actor is null or p_biz is null or p_request is null or p_approve is null or length(coalesce(p_note, '')) > 240 then
+        raise exception using errcode = '22023', message = 'TIME_OFF_REQUEST_INVALID';
+    end if;
+    if not public.schedule_actor_can_manage(p_actor, p_biz) then
+        raise exception using errcode = '42501', message = 'TIME_OFF_REQUEST_FORBIDDEN';
+    end if;
+    -- The request row first: only these commands lock it; create_staff_absence then takes its own order (branch locks, staff).
+    select * into v_row from public.staff_time_off_requests where id = p_request and biz_id = p_biz for update;
+    if not found then raise exception using errcode = 'P0002', message = 'TIME_OFF_REQUEST_NOT_FOUND'; end if;
+    if v_row.status <> 'pending' then raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_DECIDED'; end if;
+    select s.user_id into v_user from public.staff s where s.id = v_row.staff_id;
+    if p_approve then
+        select coalesce(b.tz, 'Asia/Bishkek') into v_tz from public.businesses b where b.id = p_biz;
+        v_today := (private.day_off_now() at time zone coalesce(v_tz, 'Asia/Bishkek'))::date;
+        if v_row.date_to < v_today then raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_PAST'; end if;
+        perform set_config('kezek.time_off_request_staff', v_row.staff_id::text, true);
+        v_absence := public.create_staff_absence(p_actor, p_biz, v_row.staff_id, greatest(v_row.date_from, v_today), v_row.date_to,
+            v_row.comment, coalesce(p_confirm_over_rule, false), coalesce(p_close_with_bookings, false));
+        perform set_config('kezek.time_off_request_staff', '', true);
+        -- A refusal returned as data (the day-off group rule, the master's picked days): the request stays pending.
+        if not coalesce((v_absence ->> 'ok')::boolean, false) then return v_absence; end if;
+        update public.staff_time_off_requests set status = 'approved', decided_by = p_actor, decided_at = now(),
+               decision_note = v_note, time_off_id = (v_absence ->> 'id')::uuid
+         where id = p_request returning * into v_row;
+    else
+        update public.staff_time_off_requests set status = 'declined', decided_by = p_actor, decided_at = now(), decision_note = v_note
+         where id = p_request returning * into v_row;
+    end if;
+    perform private.day_off_enqueue(p_biz, case when p_approve then 'time_off_request_approved' else 'time_off_request_declined' end, null,
+        jsonb_build_object('requestId', v_row.id, 'staffId', v_row.staff_id, 'from', v_row.date_from, 'to', v_row.date_to, 'note', v_note),
+        array[v_user], 'time_off_request:' || v_row.id || ':' || v_row.status);
+    return jsonb_build_object('ok', true, 'request', to_jsonb(v_row), 'absence', v_absence);
 end;
 $function$
 ;
@@ -20520,6 +20670,58 @@ begin
     values (v_booking.biz_id, p_booking_id, p_actor_id, v_reason ->> 'code', v_reason ->> 'text') returning id into v_id;
     perform private.booking_request_event(v_booking, 'cancel_requested', p_actor_id, v_reason ->> 'code', v_reason ->> 'text');
     return jsonb_build_object('ok', true, 'already', false, 'request_id', v_id, 'event_id', private.booking_request_notify(v_booking, 'cancel_request'));
+end;
+$function$
+;
+
+-- signature: public.request_staff_time_off(uuid,uuid,uuid,date,date,text)
+CREATE OR REPLACE FUNCTION public.request_staff_time_off(p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_comment text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_staff public.staff%rowtype;
+    v_tz text;
+    v_today date;
+    v_comment text := nullif(btrim(coalesce(p_comment, '')), '');
+    v_row public.staff_time_off_requests%rowtype;
+begin
+    if p_actor is null or p_biz is null or p_staff is null or p_from is null or p_to is null or length(coalesce(p_comment, '')) > 240 then
+        raise exception using errcode = '22023', message = 'TIME_OFF_REQUEST_INVALID';
+    end if;
+    -- Serializes the requests of one master; NO KEY UPDATE does not wait for bookings (KEY SHARE).
+    select * into v_staff from public.staff where id = p_staff and biz_id = p_biz for no key update;
+    if not found or v_staff.is_active is not true then
+        raise exception using errcode = 'P0002', message = 'TIME_OFF_REQUEST_NOT_FOUND';
+    end if;
+    if v_staff.user_id is distinct from p_actor then
+        raise exception using errcode = '42501', message = 'TIME_OFF_REQUEST_FORBIDDEN';
+    end if;
+    select coalesce(b.tz, 'Asia/Bishkek') into v_tz from public.businesses b where b.id = p_biz;
+    v_today := (private.day_off_now() at time zone coalesce(v_tz, 'Asia/Bishkek'))::date;
+    if p_from < v_today or p_to < p_from or p_to - p_from > 92 or p_to > v_today + 366 then
+        raise exception using errcode = '22023', message = 'TIME_OFF_REQUEST_INVALID';
+    end if;
+    if exists (select 1 from public.staff_time_off_requests r where r.staff_id = p_staff and r.status = 'pending'
+               and r.date_to >= v_today and r.date_from <= p_to and r.date_to >= p_from) then
+        raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_OVERLAP';
+    end if;
+    if exists (select 1 from public.staff_time_off t where t.staff_id = p_staff and t.cancelled_at is null
+               and t.date_from <= p_to and t.date_to >= p_from) then
+        raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_ALREADY_OFF';
+    end if;
+    if (select count(*) from public.staff_time_off_requests r where r.staff_id = p_staff and r.status = 'pending' and r.date_to >= v_today) >= 10 then
+        raise exception using errcode = 'PT409', message = 'TIME_OFF_REQUEST_LIMIT';
+    end if;
+    insert into public.staff_time_off_requests (biz_id, staff_id, date_from, date_to, comment, created_by)
+    values (p_biz, p_staff, p_from, p_to, v_comment, p_actor) returning * into v_row;
+    perform private.day_off_enqueue(p_biz, 'time_off_requested', null,
+        jsonb_build_object('requestId', v_row.id, 'staffId', p_staff, 'from', p_from, 'to', p_to),
+        private.day_off_manager_ids(p_biz), 'time_off_requested:' || v_row.id);
+    return to_jsonb(v_row);
 end;
 $function$
 ;

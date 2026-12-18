@@ -224,4 +224,13 @@ export const serverStaffKy = {
     'server.staff.closureUnavailable': 'Филиалды күндөргө жабуу азырынча мүмкүн эмес: сервис жаңыланып жатат. Кийинчерээк аракет кылыңыз.',
     'server.staff.closureFailed': 'Сактоо мүмкүн болгон жок. Өзгөртүүлөр колдонулган жок.',
     'server.staff.branchClosedToday': 'Филиал бүгүн жабык. Смена ачууга болбойт.',
+    'server.staff.timeOffRequestInvalid': 'Даталарды текшериңиз: бүгүндөн баштап, катары менен 93 күндөн ашпасын, комментарий 240 белгиге чейин.',
+    'server.staff.timeOffRequestForbidden': 'Бул суроого кирүү укугу жок.',
+    'server.staff.timeOffRequestNotFound': 'Суроо табылган жок. Баракты жаңылаңыз.',
+    'server.staff.timeOffRequestOverlap': 'Бул күндөргө сиздин сурооңуз бар. Жоопту күтүңүз же аны кайтарып алыңыз.',
+    'server.staff.timeOffRequestAlreadyOff': 'Бул күндөрү сиз иштебейсиз.',
+    'server.staff.timeOffRequestLimit': 'Сиздин 10 сурооңуз жооп күтүп турат. Жетекчинин жообун күтүңүз.',
+    'server.staff.timeOffRequestDecided': 'Бул суроого жооп берилген. Баракты жаңылаңыз.',
+    'server.staff.timeOffRequestPast': 'Бул күндөр өтүп кетти. Суроону четке гана кагууга болот.',
+    'server.staff.timeOffRequestFailed': 'Сакталган жок. Кайра аракет кылыңыз.',
 } as const;

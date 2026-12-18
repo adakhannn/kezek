@@ -20,6 +20,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { isoWeekdayOfYmd } from '../utils/businessWeek';
 import { fetchStaffDaysOff, staffDaysOffKeys } from './staffDaysOff/api';
 import { isReadOnlyMode } from './staffDaysOff/dayOffCells';
+import StaffTimeOffRequestsSection from './staffSchedule/StaffTimeOffRequestsSection';
 import { useStaffScheduleData, type ScheduleDayView, type TimeRange } from './staffSchedule/useStaffScheduleData';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'StaffSchedule'>;
@@ -27,7 +28,7 @@ type Navigation = NativeStackNavigationProp<RootStackParamList, 'StaffSchedule'>
 const dmy = (ymd: string) => `${ymd.slice(8, 10)}.${ymd.slice(5, 7)}.${ymd.slice(0, 4)}`;
 const rangeText = (items: TimeRange[]) => items.map((item) => `${item.start}–${item.end}`).join(', ');
 
-/** The master's own working hours this week and next, read-only, like the website's /staff/schedule (S3). */
+/** The master's own working hours this week and next, read-only, like the website's /staff/schedule (S3), and «Попросить выходной» (step 9). */
 export default function StaffScheduleScreen() {
     const navigation = useNavigation<Navigation>();
     const { t, locale } = useLanguage();
@@ -149,6 +150,7 @@ export default function StaffScheduleScreen() {
                     />
                 </ListGroup>
             ) : null}
+            {staffId ? <StaffTimeOffRequestsSection staffId={staffId} /> : null}
             {/* No day has hours: two weeks of identical «График не задан» rows say nothing the empty state does not. */}
             {allUnconfigured ? (
                 <EmptyState

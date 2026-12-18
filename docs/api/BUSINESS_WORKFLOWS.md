@@ -676,6 +676,65 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 
 Источники: [route](../../apps/web/src/app/api/staff/me/time-off/route.ts).
 
+### Просьбы о выходном
+
+Шаг 9 [плана](../design/SCHEDULE_SIMPLIFICATION.md), миграция [20261231360000](../../supabase/migrations/20261231360000_staff_time_off_requests.sql): мастер просит дни, владелец согласует или отклоняет. Таблица `staff_time_off_requests` (мастер, с, по, комментарий, статус, кто и когда решил, ссылка на созданное отсутствие); писать в неё можно только функциями, читать — мастеру свои строки, владельцу строки бизнеса (RLS). Пока явная модель выключена (`SCHEDULE_V2_ENABLED`) — 503 до auth; база без миграции — 503 `unavailable`, сайт и приложение тогда прячут блок. Ответ строки: `{ id, staffId, staffName, from, to, comment, status, createdAt, decidedAt, note }`, `status` — `pending | approved | declined | cancelled | expired` (`expired` — просьба без ответа, чьи дни прошли; в базе она остаётся `pending`). Разбор ответа: [timeOffRequests](../../packages/shared-client/src/timeOffRequests.ts). Уведомления — через `day_off_notification_outbox`, как у выходных: push и Telegram, тихие часы 22:00–09:00; отправляются сразу после ответа маршрута.
+
+#### GET `/api/staff/me/time-off-requests`
+
+<!-- api-contract: GET /api/staff/me/time-off-requests -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Staff cookie сайта или Bearer приложения через [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts); карточка — заголовок `X-Kezek-Staff-Id`, как у `/api/staff/me/schedule` |
+| Успех | `data: { today, items }`: просьбы этой карточки — ждущие ответа и все за последние 30 дней, новые первыми, до 50. `staffName` пусто |
+| Ошибки | 503 выключено или нет миграции; ошибки staff-контекста; прочее — 500 без текста базы |
+
+#### POST `/api/staff/me/time-off-requests`
+
+<!-- api-contract: POST /api/staff/me/time-off-requests -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Как GET; лимит запросов `normal`. Body строго `{ from, to, comment? }`: YYYY-MM-DD, from не раньше сегодня бизнеса, to >= from, не больше 93 дней; `comment` до 240 символов (trim, пустой — null). Лишний ключ (например `staffId`) — 400 |
+| Успех | `data` — созданная просьба (`pending`). RPC `request_staff_time_off(p_actor = пользователь сессии, …)`: мастер просит только за свою карточку. Владельцу (и старой роли `admin`) уходит уведомление `time_off_requested` |
+| Ошибки | 400 validation; 403 `forbidden` — карточка не этого пользователя; 404 `not_found`; 409 `time_off_request_overlap` — на эти дни уже есть ждущая просьба; 409 `time_off_request_already_off` — в эти дни уже стоит отсутствие или выходной; 409 `time_off_request_limit` — 10 ждущих просьб; сообщения локализованы |
+
+#### POST `/api/staff/me/time-off-requests/[id]/cancel`
+
+<!-- api-contract: POST /api/staff/me/time-off-requests/[id]/cancel -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Как GET; `id` — UUID (иначе 404) |
+| Успех | `data` — просьба со статусом `cancelled` («Отозвать»). Уведомлений нет |
+| Ошибки | 403 чужая; 404 нет; 409 `time_off_request_decided` — владелец уже ответил |
+
+#### GET `/api/dashboard/schedule/time-off-requests`
+
+<!-- api-contract: GET /api/dashboard/schedule/time-off-requests -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | `getBizContextForManagers` (владелец, старая роль `admin`); другой бизнес в заголовке `X-Kezek-Biz-Id` — 409. [Администратор филиала](../ADMINISTRATOR.md) сюда не попадает |
+| Успех | `data: { today, items }`: ждущие ответа просьбы бизнеса, чей последний день не прошёл, по дате начала, до 100, с `staffName`. Сайт и приложение показывают их под «Нужно решить» в «Графике» |
+| Ошибки | 503; 401/403 доступ; прочее — 500 без текста базы |
+
+#### POST `/api/dashboard/schedule/time-off-requests/[id]`
+
+<!-- api-contract: POST /api/dashboard/schedule/time-off-requests/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Как GET; лимит `normal`. Body строго `{ decision: 'approve' \| 'decline', note?, closeWithBookings?, confirmOverRule? }`; `note` до 240 символов — комментарий мастеру; два флага значат только при `approve` |
+| Согласовать | RPC `decide_staff_time_off_request` вызывает `create_staff_absence` со всеми её проверками (записи клиентов, закрытия филиала, правило группы выходных, «последнее сохранение побеждает»); дни, уже прошедшие, отрезаются. Отказ оставляет просьбу ждущей и отдаётся как у `POST /api/staff/[id]/time-off`: 409 со [списком записей](#отказ-графика-из-за-записей) (повторить с `closeWithBookings: true` — «Закрыть и решить позже»), 409 `day_off_occupied` (повторить с `confirmOverRule: true`), 409 `day_off_overlap`, SCHEDULE_ABSENCE_OVERLAP |
+| Успех | `data: { request, openBookings }` — просьба `approved`/`declined` и сколько записей осталось решить. Мастеру уходит `time_off_request_approved`/`declined` (с комментарием); отдельного «график изменён» при согласовании нет |
+| Ошибки | 400 validation; 403 не владелец; 404 нет; 409 `time_off_request_decided` — уже решена или отозвана; 409 `time_off_request_past` — дни прошли |
+
+#### Уведомление «Ваш график изменён»
+
+Триггеры миграции на `staff_schedule_versions` (новая неделя, день, цикл, «Вернуть обычный график», перевод в другой филиал) и `staff_time_off` (отсутствие поставлено или снято, «Выйти раньше») ставят мастеру `schedule_changed` с датами изменения, если менял не он сам и не система и дни не прошли. Несколько изменений до отправки сливаются в одно. Выходные мастеров (`kind = day_off`) и закрытия филиала сюда не входят: у них свои уведомления или их нет. Источники: [handlers](../../apps/web/src/lib/scheduling/timeOffRequests.ts), [routes](../../apps/web/src/app/api/staff/me/time-off-requests/route.ts), [worker](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts).
+
 ### GET, POST `/api/staff/ranking-consent`
 
 <!-- api-contract: GET /api/staff/ranking-consent -->

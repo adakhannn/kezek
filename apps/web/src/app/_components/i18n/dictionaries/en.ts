@@ -55,6 +55,7 @@ import { staffEn } from './staff.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
 import { suppliesEn } from './supplies.en';
 import { teamScheduleEn } from './teamSchedule';
+import { timeOffRequestsEn } from './timeOffRequests';
 import { timeRangeEn } from './timeRange.en';
 import { visitPackagesEn } from './visitPackages.en';
 import { walkInQueueEn } from './walkInQueue.en';
@@ -75,6 +76,7 @@ export const en: Translations = Object.assign(
     schedulingEn,
     scheduleFormEn,
     scheduleCycleEn,
+    timeOffRequestsEn,
     teamScheduleEn,
     branchClosuresEn,
     servicesEn,

@@ -29,6 +29,7 @@ import { fetchTeamWeek } from '../manageStaff/api';
 import { staffErrorMessage } from '../manageStaff/errors';
 import { staffQueryKeys } from '../manageStaff/queryKeys';
 import { dmy } from '../manageStaff/ui';
+import TimeOffRequestsSection from './TimeOffRequestsSection';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageSchedule'>;
 
@@ -65,7 +66,7 @@ export function useCellStatus() {
 /**
  * «График» (the website's /dashboard/schedule, schedule step 5): «Нужно решить», the week of the team (a row per master, seven
  * narrow days), the day card on a tap, «Задать график» for a master without one, «Настройки выходных» when the picks are on and
- * «Закрыть филиал на даты». The master's name opens the master's schedule: the regular week and absences.
+ * «Закрыть филиал на даты». «Просьбы о выходном» stand under «Нужно решить» (step 9). The master's name opens the master's schedule: the regular week and absences.
  */
 export default function ManageScheduleScreen() {
     const navigation = useNavigation<Navigation>();
@@ -102,6 +103,7 @@ export default function ManageScheduleScreen() {
             <ScreenIntro>{t('teamSchedule.intro')}</ScreenIntro>
             {notice ? <FeedbackBanner variant="success" message={notice} compact onClose={() => setNotice('')} /> : null}
             <BookingsToDecideSection bizId={params.bizId} timezone={data?.timezone ?? params.tz} />
+            <TimeOffRequestsSection bizId={params.bizId} timezone={data?.timezone ?? params.tz} onApproved={() => void week.refetch()} onNotice={setNotice} />
             <WeekPager week={data ?? null} disabled={week.isFetching} onChange={setFrom} />
             {week.isLoading ? <SkeletonCard lines={5} /> : null}
             {!data && week.isError ? (

@@ -11,6 +11,7 @@ jest.mock('@/lib/dayOff/dayOffConfig', () => ({ dayOffPicksEnabled: jest.fn() })
 jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(), getStaffContextForRequest: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/notifications/dayOffNotificationOutbox', () => ({ scheduleDayOffNotifications: jest.fn() }));
 
 const STAFF = '00000000-0000-4000-8000-0000000000aa';
 

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DayEditDialog } from './DayEditDialog';
+import { TimeOffRequestsPanel } from './TimeOffRequestsPanel';
 import { formatIsoWeekdayShort, formatScheduleDate, formatScheduleDay, isoWeekday, rangesLabel } from './scheduleDays';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -60,7 +61,7 @@ function useTeamWeek() {
 /**
  * «График» (docs/design/SCHEDULE_SIMPLIFICATION.md, screen 1): the red «Нужно решить» block, the week of the team (a row per
  * master, seven days that fit 375 px), the day card on a tap, «Задать график» for a master without one, «Настройки выходных» when
- * the picks are on, and «Закрыть филиал на даты». The master's name opens the master's page: the regular schedule and absences.
+ * the picks are on, and «Закрыть филиал на даты». «Просьбы о выходном» of the masters stand right under «Нужно решить» (step 9). The master's name opens the master's page: the regular schedule and absences.
  */
 export default function TeamSchedule({ bizId }: { bizId: string }) {
     const { t, locale } = useLanguage();
@@ -87,6 +88,7 @@ export default function TeamSchedule({ bizId }: { bizId: string }) {
 
     return <div className="space-y-6">
         <BookingsToDecideList list={toDecide} timeZone={week?.timezone} />
+        <TimeOffRequestsPanel timezone={week?.timezone} onChanged={() => void load()} notify={(message) => toast.showSuccess(message)} />
 
         <section className="space-y-3" aria-labelledby="team-week-title">
             <h2 id="team-week-title" className="sr-only">{t('teamSchedule.title')}</h2>

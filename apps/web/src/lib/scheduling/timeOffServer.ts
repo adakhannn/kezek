@@ -100,6 +100,8 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
                     ...(closeWithBookings ? { p_close_with_bookings: true } : {}),
                 }, { scope: 'StaffTimeOff', timeZone: async () => zone, absence: { actorId: context.userId, bizId: context.bizId } }, mapAbsenceResult);
                 if (!result.ok) return result.response;
+                // «График изменён» to the master (queued by the trigger of 20261231360000).
+                scheduleDayOffNotifications();
                 return createSuccessResponse(result.data);
             }
             const { data, error } = await service.from('staff_time_off').insert({
@@ -110,6 +112,7 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
                 return await bookingConflictResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, { actorId: context.userId, bizId: context.bizId, blocking: blockingFromError(error) });
             }
             if (error) throw error;
+            scheduleDayOffNotifications();
             return createSuccessResponse({ ...withTimeOffKind(data as Record<string, unknown>), overRuleDays: [] });
         }
 
@@ -141,6 +144,7 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
                 .select(columns).maybeSingle();
             if (error) throw error;
             if (!data) return createErrorResponse('conflict', 'Отсутствие уже изменено. Обновите страницу.', undefined, 409);
+            scheduleDayOffNotifications();
             return createSuccessResponse(withTimeOffKind(data as unknown as Record<string, unknown>));
         }
         return createErrorResponse('invalid', 'Метод не поддерживается.', undefined, 405);
@@ -162,7 +166,7 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
 /**
  * «Выйти раньше»: end_staff_absence_early (20261231340100) cancels the absence and makes it again through yesterday. The answer is
  * the rest (`ended_early: true`), or the cancelled row when the absence began today, plus `works_from`. A refusal of the
- * database (rights, a changed or finished absence) reaches the catch of staffTimeOffHttp. Nothing is sent to anybody.
+ * database (rights, a changed or finished absence) reaches the catch of staffTimeOffHttp. The master gets «График изменён» (20261231360000).
  */
 async function endAbsenceEarly(service: Service, context: { userId: string; bizId: string }, staffId: string, timeOffId: string) {
     const { data, error } = await service.rpc('end_staff_absence_early', { p_actor: context.userId, p_biz: context.bizId, p_staff: staffId, p_time_off: timeOffId });
@@ -170,6 +174,7 @@ async function endAbsenceEarly(service: Service, context: { userId: string; bizI
         return await bookingConflictResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, { actorId: context.userId, bizId: context.bizId, blocking: blockingFromError(error) });
     }
     if (error) throw error;
+    scheduleDayOffNotifications();
     const result = (data ?? {}) as { works_from?: string; remainder?: Record<string, unknown> | null };
     if (result.remainder) return createSuccessResponse({ ...withTimeOffKind(result.remainder), ended_early: true, works_from: result.works_from ?? null });
     const { data: row, error: rowError } = await service.from('staff_time_off').select(ITEM_COLUMNS)

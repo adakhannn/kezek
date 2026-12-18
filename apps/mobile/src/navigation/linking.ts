@@ -98,6 +98,14 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     staffId: (staffId: string) => staffId,
                 },
             },
+            // Schedule pushes to the owner ({ type: 'schedule', event: 'time_off_requested', bizId }, step 9): «График» of that
+            // business, where the request waits; the screen and its API check that the viewer manages it.
+            ManageSchedule: {
+                path: 'manage-schedule/:bizId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                },
+            },
             ManageDaysOff: {
                 path: 'manage-days-off/:bizId',
                 parse: {

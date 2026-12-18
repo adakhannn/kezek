@@ -34,6 +34,7 @@ import { sectionsKy } from './sections.ky';
 import { bookingHistoryKy } from './bookingHistory.ky';
 import { branchClosuresKy } from './branchClosures.ky';
 import { teamScheduleKy } from './teamSchedule.ky';
+import { timeOffRequestsKy } from './timeOffRequests.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -72,5 +73,6 @@ export const ky: Dictionary = {
     ...bookingHistoryKy,
     ...branchClosuresKy,
     ...teamScheduleKy,
+    ...timeOffRequestsKy,
     ...sectionsKy,
 };

@@ -7346,6 +7346,89 @@ export type Database = {
                     }
                 ];
             };
+            "staff_time_off_requests": {
+                Row: {
+                    "biz_id": string;
+                    "comment": string | null;
+                    "created_at": string;
+                    "created_by": string;
+                    "date_from": string;
+                    "date_to": string;
+                    "decided_at": string | null;
+                    "decided_by": string | null;
+                    "decision_note": string | null;
+                    "id": string;
+                    "staff_id": string;
+                    "status": string;
+                    "time_off_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "comment"?: string | null;
+                    "created_at"?: string;
+                    "created_by": string;
+                    "date_from": string;
+                    "date_to": string;
+                    "decided_at"?: string | null;
+                    "decided_by"?: string | null;
+                    "decision_note"?: string | null;
+                    "id"?: string;
+                    "staff_id": string;
+                    "status"?: string;
+                    "time_off_id"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "comment"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string;
+                    "date_from"?: string;
+                    "date_to"?: string;
+                    "decided_at"?: string | null;
+                    "decided_by"?: string | null;
+                    "decision_note"?: string | null;
+                    "id"?: string;
+                    "staff_id"?: string;
+                    "status"?: string;
+                    "time_off_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_time_off_requests_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_time_off_requests_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_time_off_requests_time_off_id_fkey";
+                        columns: [
+                            "time_off_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_time_off";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "super_admins_legacy": {
                 Row: {
                     "user_id": string;
@@ -10408,6 +10491,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_staff_time_off_request": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_request": string;
+                };
+                Returns: Json;
+            };
             "cancel_visit_package_sale": {
                 Args: {
                     "p_actor_id": string;
@@ -10934,6 +11025,18 @@ export type Database = {
                     "p_reason_code"?: string;
                     "p_reason_text"?: string;
                     "p_request_id": string;
+                };
+                Returns: Json;
+            };
+            "decide_staff_time_off_request": {
+                Args: {
+                    "p_actor": string;
+                    "p_approve": boolean;
+                    "p_biz": string;
+                    "p_close_with_bookings"?: boolean;
+                    "p_confirm_over_rule"?: boolean;
+                    "p_note"?: string;
+                    "p_request": string;
                 };
                 Returns: Json;
             };
@@ -12523,6 +12626,17 @@ export type Database = {
                     "p_booking_id": string;
                     "p_reason_code": string;
                     "p_reason_text"?: string;
+                };
+                Returns: Json;
+            };
+            "request_staff_time_off": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_comment": string;
+                    "p_from": string;
+                    "p_staff": string;
+                    "p_to": string;
                 };
                 Returns: Json;
             };

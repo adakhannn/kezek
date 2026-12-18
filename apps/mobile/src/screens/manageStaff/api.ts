@@ -1,5 +1,6 @@
 import { readScheduleConflicts, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
 import { readTeamWeek, type TeamWeek } from '@shared-client/teamWeek';
+import { readTimeOffRequestList, type TimeOffRequestList } from '@shared-client/timeOffRequests';
 
 import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
@@ -282,4 +283,23 @@ export async function cancelTimeOff(bizId: string, staffId: string, timeOffId: s
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: timeOffId }),
     }), 'time_off_save_failed');
+}
+
+/** «Просьбы о выходном» of the business (schedule step 9); null while the server has no such feature (503) or answers otherwise. */
+export async function fetchTimeOffRequests(bizId: string): Promise<TimeOffRequestList | null> {
+    try {
+        // An answer this build cannot read (an older or newer server) hides the block rather than showing an error.
+        return readTimeOffRequestList(unwrap(await request<unknown>(bizId, '/api/dashboard/schedule/time-off-requests'), 'time_off_requests_failed'));
+    } catch (error) {
+        if ((error as { status?: unknown } | null)?.status === 503) return null;
+        throw error;
+    }
+}
+
+/** Approve or decline a request; returns the bookings an approval left to decide («Закрыть и решить позже»). */
+export async function decideTimeOffRequest(bizId: string, requestId: string, body: {
+    decision: 'approve' | 'decline'; note?: string; closeWithBookings?: true; confirmOverRule?: true;
+}): Promise<number> {
+    const saved = unwrap(await request<{ openBookings?: number } | null>(bizId, `/api/dashboard/schedule/time-off-requests/${id(requestId)}`, json(body)), 'time_off_request_failed');
+    return saved?.openBookings ?? 0;
 }

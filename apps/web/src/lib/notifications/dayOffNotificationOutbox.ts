@@ -8,8 +8,13 @@
  * and Telegram when linked, verified and enabled; no e-mail, no WhatsApp. Each recipient gets the text
  * once (sent_user_ids), in their own profiles.preferred_locale. A row that comes due inside the quiet
  * hours (local [22:00, 09:00), e.g. a retry) is put back to 09:00 local without sending.
+ *
+ * The same outbox carries the schedule notices of step 9 (20261231360000; push { type: 'schedule', event, bizId, staffId? }):
+ * time_off_requested to the owner, time_off_request_approved / _declined and schedule_changed to the master. Their payload has
+ * from / to (to null = «с {date}»), staffId and, for an answer, the owner's note.
  */
 import type { DayOffPushData, DayOffPushEvent, DayOffTeamBoard } from '@shared-client/dayOff';
+import type { SchedulePushData, SchedulePushEvent } from '@shared-client/timeOffRequests';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
@@ -31,7 +36,7 @@ export type DayOffOutboxRow = {
     id: string;
     biz_id: string;
     claim_id: string | null;
-    event: DayOffPushEvent;
+    event: DayOffPushEvent | SchedulePushEvent;
     payload: Record<string, unknown> | null;
     recipient_user_ids: string[];
     sent_user_ids: string[];
@@ -73,6 +78,17 @@ const TEXT_KEYS: Record<Exclude<DayOffPushEvent, 'weekly_summary'>, { title: Not
     frozen_week_changed: { title: 'server.notifications.dayOff.frozenTitle', body: 'server.notifications.dayOff.frozenBody' },
 };
 
+const SCHEDULE_TEXT_KEYS: Record<SchedulePushEvent, { title: NotificationTextKey; body: NotificationTextKey }> = {
+    time_off_requested: { title: 'server.notifications.schedule.requestedTitle', body: 'server.notifications.schedule.requestedBody' },
+    time_off_request_approved: { title: 'server.notifications.schedule.approvedTitle', body: 'server.notifications.schedule.approvedBody' },
+    time_off_request_declined: { title: 'server.notifications.schedule.declinedTitle', body: 'server.notifications.schedule.declinedBody' },
+    schedule_changed: { title: 'server.notifications.schedule.changedTitle', body: 'server.notifications.schedule.changedBody' },
+};
+
+function isScheduleEvent(event: string): event is SchedulePushEvent {
+    return event in SCHEDULE_TEXT_KEYS;
+}
+
 // ---------------------------------------------------------------- texts
 
 function calendarDate(day: string): Date {
@@ -93,6 +109,17 @@ function dayMonth(day: string, locale: NotificationLocale): string {
     const date = calendarDate(day);
     if (locale === 'ky') return `${date.getUTCDate()}-${KY_MONTHS[date.getUTCMonth()]}`;
     return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(date);
+}
+
+/** «20 декабря», «20–25 декабря», «29 декабря – 4 января», «с 20 декабря» (to null: from that day on). */
+export function formatScheduleRange(from: string, to: string | null, locale: NotificationLocale): string {
+    if (!to) return notificationText(locale, 'server.notifications.schedule.rangeFrom', { date: dayMonth(from, locale) });
+    if (from === to) return dayMonth(from, locale);
+    const start = calendarDate(from);
+    if (start.getUTCFullYear() === calendarDate(to).getUTCFullYear() && start.getUTCMonth() === calendarDate(to).getUTCMonth()) {
+        return `${start.getUTCDate()}–${dayMonth(to, locale)}`;
+    }
+    return `${dayMonth(from, locale)} – ${dayMonth(to, locale)}`;
 }
 
 /** «15–21 декабря», «29 декабря – 4 января» (the week Monday..Sunday). */
@@ -224,12 +251,32 @@ async function readSummaryBoard(admin: Client, row: DayOffOutboxRow, actors: str
     return null;
 }
 
-type Message = { title: string; body: string; data: DayOffPushData };
+type Message = { title: string; body: string; data: DayOffPushData | SchedulePushData };
+
+/** A schedule notice (step 9): the owner gets the request (opens «График»), the master the answer or the change (his schedule). */
+function buildScheduleMessage(row: DayOffOutboxRow, event: SchedulePushEvent, recipient: Recipient, subject: { name: string } | null): Message | null {
+    const from = payloadString(row, 'from');
+    if (!from) return null;
+    const keys = SCHEDULE_TEXT_KEYS[event];
+    const range = formatScheduleRange(from, payloadString(row, 'to'), recipient.locale);
+    let body = notificationText(recipient.locale, keys.body, { range, name: subject?.name ?? '' });
+    const note = payloadString(row, 'note');
+    if (note && (event === 'time_off_request_approved' || event === 'time_off_request_declined')) {
+        body = `${body} ${notificationText(recipient.locale, 'server.notifications.schedule.note', { note })}`;
+    }
+    const requestId = payloadString(row, 'requestId') ?? undefined;
+    const staffId = payloadString(row, 'staffId') ?? undefined;
+    const data: SchedulePushData = event === 'time_off_requested'
+        ? { type: 'schedule', event, bizId: row.biz_id, ...(requestId ? { requestId } : {}) }
+        : { type: 'schedule', event, bizId: row.biz_id, ...(staffId ? { staffId } : {}), ...(requestId ? { requestId } : {}) };
+    return { title: notificationText(recipient.locale, keys.title), body, data };
+}
 
 /** What one recipient gets; null = nothing to send to them (e.g. no longer a master of the business). */
 function buildMessage(
     row: DayOffOutboxRow, recipient: Recipient, context: { subject: { name: string; userId: string | null } | null; ownCard: string | null; board: DayOffTeamBoard | null },
 ): Message | null {
+    if (isScheduleEvent(row.event)) return buildScheduleMessage(row, row.event, recipient, context.subject);
     const day = payloadString(row, 'day');
     if (row.event === 'weekly_summary') {
         if (!context.board) return null;
