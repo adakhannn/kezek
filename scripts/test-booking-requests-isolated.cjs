@@ -331,7 +331,7 @@ const expectFailure = (statement, pattern) => {
     const owner=id(20),manager=id(21),foreignManager=id(22),worker=id(23),branchAdmin=id(24),platformAdmin=id(25),biz2=id(26),branch2=id(27);
     sql(`update businesses set owner_id='${owner}' where id='${biz}';
       insert into businesses(id) values('${biz2}'); insert into branches(id,biz_id) values('${branch2}','${biz}');
-      insert into roles values('${id(30)}','manager','business'),('${id(31)}','super_admin','platform');
+      insert into roles values('${id(30)}','admin','business'),('${id(31)}','super_admin','platform');
       insert into user_roles values('${manager}','${biz}','${id(30)}'),('${foreignManager}','${biz2}','${id(30)}');
       insert into branch_admins values('${branch}','${branchAdmin}');
       insert into user_global_roles values('${platformAdmin}','${id(31)}');

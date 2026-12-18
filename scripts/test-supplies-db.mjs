@@ -62,6 +62,8 @@ alter table staff_branch_assignments add constraint staff_branch_assignments_sta
     await sql('create table if not exists user_global_roles(user_id uuid, role_id uuid); create table if not exists super_admins_legacy(user_id uuid); alter table roles add column if not exists scope text;');
     await sql(liveFunctionSql('public.finance_is_platform_admin(uuid)'));
     await sql(await migration('20261231180000_business_sections.sql'));
+    // 20261231330000: the sections of a member without the retired role manager.
+    await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
     // 20261231210000 redefined it last (packages and promotions, tested in their own suites).
     await sql(liveFunctionSql('public.set_business_section(uuid,text,boolean,uuid)'));
     await sql(`create table private.test_clock(t timestamptz);
@@ -77,8 +79,8 @@ insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values
     ('${MC}','${biz}','${B2}','${U.MC}',true,'Чынара'), ('${MX}','${biz}','${B1}','${U.MX}',false,'Уволен');
 insert into staff_branch_assignments(biz_id,staff_id,branch_id,valid_from,valid_to) values
     ('${biz}','${MB}','${B1}','2099-03-01','2099-03-31'), ('${biz}','${MC}','${B1}','2099-02-01','2099-02-28');
-insert into roles(key) values ('owner'), ('manager'), ('admin'), ('client'), ('super_admin');
-insert into user_roles(user_id,biz_id,role_id) select '${ADMIN}','${biz}',id from roles where key = 'manager';
+insert into roles(key) values ('owner'), ('admin'), ('client'), ('super_admin');
+insert into user_roles(user_id,biz_id,role_id) select '${ADMIN}','${biz}',id from roles where key = 'admin';
 insert into profiles(id, full_name, phone) values ('${owner}', 'Владелец', '${PHONE}'), ('${ADMIN}', 'Админ', '${PHONE}'),
     ('${U.MA}', 'Айбек П.', '${PHONE}');
 insert into auth.users(id, email, phone) values ('${owner}', '${EMAIL}', '${PHONE}');

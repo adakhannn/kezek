@@ -14,7 +14,7 @@ export const serverClientsEn: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.noteConflict': 'The note has changed, refresh it.',
     'server.clients.noteFailed': 'Could not save the note. Please try again.',
     'server.clients.pinnedInvalid': 'Send 1 to 200 bookings.',
-    'server.clients.mergeForbidden': 'Only the owner, an administrator or a manager can merge cards.',
+    'server.clients.mergeForbidden': 'Only the owner can merge cards.',
     'server.clients.mergeInvalid': 'These cards cannot be merged.',
     'server.clients.mergeFailed': 'Could not merge the cards. Please try again.',
     'server.clients.unmergeFailed': 'Could not unmerge the cards. Please try again.',

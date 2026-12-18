@@ -180,7 +180,7 @@ describe('«Итоги недели» screen', () => {
 
         mockDigest(() => { throw new ApiError('Forbidden', 403, { ok: false, error: 'forbidden' }); });
         wrap(<ManageWeeklyDigestScreen />);
-        expect(await screen.findByText('Итоги недели видят владелец и управляющие бизнеса.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Итоги недели видит владелец бизнеса.', undefined, { timeout: 5000 })).toBeTruthy();
     });
 
     test('lapsed regulars and the load per master not in the plan: upsell lines naming the plan; next week totals stay', async () => {

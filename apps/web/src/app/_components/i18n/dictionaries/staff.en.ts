@@ -308,7 +308,7 @@ export const staffEn = {
     'staff.schedule.dayOfWeek.wednesday': 'Wed',
     'staff.schedule.dayOff': 'Day off',
     'staff.schedule.default': 'default',
-    'staff.schedule.defaultScheduleHint': 'A day without a saved schedule is not set: there are no bookings on it until a manager sets the hours',
+    'staff.schedule.defaultScheduleHint': 'A day without a saved schedule is not set: there are no bookings on it until the owner sets the hours',
     'staff.schedule.error': 'Error:',
     'staff.schedule.error.branches': 'Error loading branches:',
     'staff.schedule.homeBranch': 'home',

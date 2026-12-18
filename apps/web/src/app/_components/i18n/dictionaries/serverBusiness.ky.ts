@@ -47,7 +47,6 @@ export const serverBusinessKy = {
     'server.business.roleNotConfigured': 'Бул роль системада али жөндөлө элек.',
     'server.business.alreadyHasOwnerRole': 'Сизде бул бизнесте «Ээси» ролу бар.',
     'server.business.alreadyHasAdminRole': 'Сизде бул бизнесте «Администратор» ролу бар.',
-    'server.business.alreadyHasManagerRole': 'Сизде бул бизнесте «Менеджер» ролу бар.',
     'server.business.alreadyHasStaffRole': 'Сизде бул бизнесте «Кызматкер» ролу бар.',
 
     // Staff applications in the owner workspace (/dashboard/api/role-applications, staffApplicationApprovalService.ts)

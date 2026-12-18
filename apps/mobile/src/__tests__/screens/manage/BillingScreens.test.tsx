@@ -99,8 +99,8 @@ beforeEach(() => {
 });
 
 describe('«Тариф» in the business menu', () => {
-    test('owner, admin and manager see it', () => {
-        for (const role of ['owner', 'admin', 'manager'] as const) {
+    test('owner and admin see it', () => {
+        for (const role of ['owner', 'admin'] as const) {
             expect(manageMenuFor(role).find((item) => item.key === 'billing')).toMatchObject({ route: 'ManageBilling', label: 'billing.menu' });
         }
     });

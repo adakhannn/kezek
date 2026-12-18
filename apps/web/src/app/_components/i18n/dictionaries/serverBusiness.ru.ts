@@ -47,7 +47,6 @@ export const serverBusinessRu = {
     'server.business.roleNotConfigured': 'Эта роль ещё не настроена в системе.',
     'server.business.alreadyHasOwnerRole': 'У вас уже есть роль «Владелец» в этом бизнесе.',
     'server.business.alreadyHasAdminRole': 'У вас уже есть роль «Администратор» в этом бизнесе.',
-    'server.business.alreadyHasManagerRole': 'У вас уже есть роль «Менеджер» в этом бизнесе.',
     'server.business.alreadyHasStaffRole': 'У вас уже есть роль «Сотрудник» в этом бизнесе.',
 
     // Staff applications in the owner workspace (/dashboard/api/role-applications, staffApplicationApprovalService.ts)

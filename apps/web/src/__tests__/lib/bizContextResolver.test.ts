@@ -214,7 +214,7 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
                     { biz_id: 'biz-zzz', role_id: 'r1' },
                     { biz_id: 'biz-aaa', role_id: 'r1' },
                 ]);
-            if (table === 'roles') return makeThenable([{ id: 'r1', key: 'manager' }]);
+            if (table === 'roles') return makeThenable([{ id: 'r1', key: 'admin' }]);
             return mockAdmin;
         });
         (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });

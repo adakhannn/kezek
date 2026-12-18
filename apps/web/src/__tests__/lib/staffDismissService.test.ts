@@ -9,7 +9,7 @@ import { runStaffUpdateById } from '@/lib/staffUpdateByIdService';
  */
 type Row = Record<string, unknown>;
 
-const ROLES = ['owner', 'admin', 'manager', 'staff', 'client'];
+const ROLES = ['owner', 'admin', 'staff', 'client'];
 const role = (user_id: string, biz_id: string, key: string): Row => ({ user_id, biz_id, role_id: `role-${key}` });
 
 function database() {
@@ -17,13 +17,13 @@ function database() {
         businesses: [{ id: 'biz', owner_id: 'owner' }, { id: 'other', owner_id: 'other-owner' }],
         branches: [{ id: 'branch', biz_id: 'biz', is_active: true }, { id: 'other-branch', biz_id: 'other', is_active: true }],
         roles: ROLES.map((key) => ({ id: `role-${key}`, key })),
-        staff: ['owner', 'admin', 'manager', 'desk', 'master'].map((id) => ({
+        staff: ['owner', 'admin', 'admin2', 'desk', 'master'].map((id) => ({
             id: `${id}-card`, biz_id: 'biz', branch_id: 'branch', user_id: id, is_active: true, full_name: id,
             percent_master: 60, percent_salon: 40, hourly_rate: null,
         })),
         user_roles: [
-            role('owner', 'biz', 'owner'), role('co-owner', 'biz', 'owner'), role('admin', 'biz', 'admin'), role('manager', 'biz', 'manager'),
-            ...['owner', 'admin', 'manager', 'desk', 'master'].map((id) => role(id, 'biz', 'staff')),
+            role('owner', 'biz', 'owner'), role('co-owner', 'biz', 'owner'), role('admin', 'biz', 'admin'), role('admin2', 'biz', 'admin'),
+            ...['owner', 'admin', 'admin2', 'desk', 'master'].map((id) => role(id, 'biz', 'staff')),
             role('master', 'other', 'staff'), role('admin', 'other', 'admin'), role('owner', 'other', 'staff'),
         ],
         branch_admins: [{ branch_id: 'branch', user_id: 'desk', biz: 'biz' }, { branch_id: 'other-branch', user_id: 'master', biz: 'other' }],
@@ -102,9 +102,9 @@ describe('staff dismissal', () => {
         expect(db.tables.businesses[0].owner_id).toBe('owner');
     });
 
-    test('a manager dismisses an ordinary master; another business is untouched', async () => {
+    test('a second admin dismisses an ordinary master; another business is untouched', async () => {
         const db = database();
-        await expect(dismiss(db, actor('manager'), 'master')).resolves.toEqual({ ok: true });
+        await expect(dismiss(db, actor('admin2'), 'master')).resolves.toEqual({ ok: true });
         expect(db.active('master')).toBe(false);
         expect(db.keys('master')).toEqual(['client']);
         expect(db.keys('master', 'other')).toEqual(['staff']);
@@ -120,9 +120,9 @@ describe('staff dismissal', () => {
 
     test.each([
         ['dismiss', dismiss], ['switch off in the form', switchOff], ['delete', remove],
-    ] as const)('%s: a manager and an admin cannot remove a person with rights', async (_name, command) => {
-        for (const who of ['manager', 'admin']) {
-            for (const target of ['owner', 'admin', 'manager', 'desk']) {
+    ] as const)('%s: an admin cannot remove a person with rights, a second admin included', async (_name, command) => {
+        for (const who of ['admin2', 'admin']) {
+            for (const target of ['owner', 'admin', 'admin2', 'desk']) {
                 const db = database();
                 await expect(command(db, actor(who), target)).resolves.toMatchObject({ ok: false, status: 403, error: 'forbidden' });
                 expect(db.active(target)).toBe(true);
@@ -132,8 +132,8 @@ describe('staff dismissal', () => {
         }
     });
 
-    test('the owner switches off and deletes the card of an administrator; a manager does so with a master', async () => {
-        for (const [who, target] of [['owner', 'admin'], ['manager', 'master']]) {
+    test('the owner switches off and deletes the card of an administrator; an admin does so with a master', async () => {
+        for (const [who, target] of [['owner', 'admin'], ['admin2', 'master']]) {
             const off = database();
             await expect(switchOff(off, actor(who), target)).resolves.toMatchObject({ ok: true });
             expect(off.active(target)).toBe(false);
@@ -147,10 +147,10 @@ describe('staff dismissal', () => {
         for (const table of ['businesses', 'user_roles', 'branch_admins']) {
             const db = database();
             db.failing.add(`${table}:select`);
-            await expect(dismiss(db, actor('manager'), 'master')).resolves.toMatchObject({ ok: false, status: 503 });
+            await expect(dismiss(db, actor('admin2'), 'master')).resolves.toMatchObject({ ok: false, status: 503 });
             expect(db.active('master')).toBe(true);
         }
-        await expect(dismiss(database(), actor('manager', 'error'), 'admin')).resolves.toMatchObject({ ok: false, status: 503 });
+        await expect(dismiss(database(), actor('admin2', 'error'), 'admin')).resolves.toMatchObject({ ok: false, status: 503 });
     });
 
     test('a failed removal of the administrator role leaves the card active, so the owner can repeat it', async () => {

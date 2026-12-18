@@ -17,7 +17,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -656,6 +656,8 @@ async function stepThree({ sql, as, page, R }) {
         await sql(read('20261228100000_business_client_notes.sql'));
         await sql(read('20261228105900_client_erasure_shift_triggers.sql'));
         await sql(read('20261228110000_business_client_merge.sql'));
+        // 20261231330000: the team rules without the retired role manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);
@@ -698,13 +700,13 @@ async function stepThree({ sql, as, page, R }) {
         booking({ biz: bizB, branch: branchB, service: serviceB, staff: staffB, name: 'Айгерим', phone: '+996555123456', status: 'paid', day: -1 });
 
         const q = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
-        await sql(`insert into public.roles values ('${R.manager}', 'manager', 'business'), ('${R.admin}', 'admin', 'business'),
+        await sql(`insert into public.roles values ('${R.admin}', 'admin', 'business'),
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.businesses values ('${bizA}', '${owner}', 'Asia/Bishkek'), ('${bizB}', '${managerB}', null);
             insert into public.branches values ('${branchA}', '${bizA}', 'Центр'), ('${branchB}', '${bizB}', 'B');
-            insert into public.user_roles values ('${admin}', '${R.admin}', '${bizA}'), ('${manager}', '${R.manager}', '${bizA}'),
+            insert into public.user_roles values ('${admin}', '${R.admin}', '${bizA}'), ('${manager}', '${R.admin}', '${bizA}'),
                 ('${master}', '${R.staff}', '${bizA}'), ('${teamClient}', '${R.staff}', '${bizA}'),
-                ('${managerB}', '${R.manager}', '${bizB}'), ('${stranger}', '${R.client}', '${bizA}');
+                ('${managerB}', '${R.admin}', '${bizB}'), ('${stranger}', '${R.client}', '${bizA}');
             insert into public.user_global_roles values ('${superAdmin}', '${R.superAdmin}');
             insert into auth.users values
                 ('${confirmed}', '996700111222', now(), 'zhyldyz@example.test', now(), null),

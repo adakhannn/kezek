@@ -6,7 +6,7 @@ begin;
 set local lock_timeout = '800ms';
 set local statement_timeout = '30s';
 create temporary table t_ids (name text primary key, id uuid not null default gen_random_uuid()) on commit drop;
-insert into t_ids (name) select unnest(array['owner', 'admin', 'manager', 'branchadmin', 'otheradmin', 'master', 'master2', 'master3', 'other', 'client', 'stranger',
+insert into t_ids (name) select unnest(array['owner', 'admin', 'admin2', 'branchadmin', 'otheradmin', 'master', 'master2', 'master3', 'other', 'client', 'stranger',
     'biz', 'biz2', 'branch', 'branch2', 'staff', 'staff2', 'staff3', 'staff4', 'service', 'service2', 'plan', 'package', 'promo']);
 create function pg_temp.i(p_name text) returns uuid language sql stable as $$ select id from pg_temp.t_ids where name = p_name $$;
 -- A business-local time: p_day days from today at p_time.
@@ -65,13 +65,13 @@ create function pg_temp.told(p_booking uuid, p_who text, p_status text) returns 
 create function pg_temp.starts(p_booking uuid, p_day integer, p_staff text, p_from text default '00:00', p_to text default '24:00') returns text language sql stable as $$
     select coalesce((select string_agg(to_char(x::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), ' ' order by x::timestamptz) from jsonb_array_elements_text(m -> 'starts') x
             where (x::timestamptz at time zone 'Asia/Bishkek')::time >= p_from::time and (x::timestamptz at time zone 'Asia/Bishkek')::time < p_to::time), '-')
-      from jsonb_array_elements(public.booking_move_options(p_booking, pg_temp.i('manager'), (now() at time zone 'Asia/Bishkek')::date + p_day) -> 'staff') m
+      from jsonb_array_elements(public.booking_move_options(p_booking, pg_temp.i('admin2'), (now() at time zone 'Asia/Bishkek')::date + p_day) -> 'staff') m
      where (m ->> 'id')::uuid = pg_temp.i(p_staff) $$;
 create function pg_temp.can_move(p_booking uuid, p_who text) returns text language sql stable as $$
     select public.booking_history(p_booking, pg_temp.i(p_who)) -> 'actions' ->> 'can_move' $$;
 
 insert into auth.users (id, email) select id, name || '-' || left(id::text, 8) || '@booking-move.kezek.test' from t_ids
- where name in ('owner', 'admin', 'manager', 'branchadmin', 'otheradmin', 'master', 'master2', 'master3', 'other', 'client', 'stranger');
+ where name in ('owner', 'admin', 'admin2', 'branchadmin', 'otheradmin', 'master', 'master2', 'master3', 'other', 'client', 'stranger');
 insert into public.businesses (id, name, slug, tz, owner_id, is_approved, branch_limit)
 values (pg_temp.i('biz'), 'Move check', 'move-check-' || left(pg_temp.i('biz')::text, 8), 'Asia/Bishkek', pg_temp.i('owner'), false, 2),
        (pg_temp.i('biz2'), 'Move check 2', 'move-check-' || left(pg_temp.i('biz2')::text, 8), 'Asia/Bishkek', pg_temp.i('other'), false, 1);
@@ -81,7 +81,7 @@ select b.id, p.code, 'trialing', now() + interval '1 day' from public.businesses
  where b.id in (pg_temp.i('biz'), pg_temp.i('biz2')) and p.code = 'salon'
 on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
 insert into public.branches (id, biz_id, name, is_active) values (pg_temp.i('branch'), pg_temp.i('biz'), 'Центр', true), (pg_temp.i('branch2'), pg_temp.i('biz'), 'Юг', true);
-insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i(k.key), pg_temp.i('biz'), k.id from public.roles k where k.key in ('manager', 'admin');
+insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i(x.name), pg_temp.i('biz'), k.id from public.roles k cross join (values ('admin'), ('admin2')) x(name) where k.key = 'admin';
 insert into public.branch_admins (branch_id, user_id) values (pg_temp.i('branch'), pg_temp.i('branchadmin')), (pg_temp.i('branch2'), pg_temp.i('otheradmin'));
 -- staff3 does not do the service; staff4 works in the other branch.
 insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id)
@@ -108,28 +108,28 @@ begin
     end loop;
     perform pg_temp.as_user(null, format('select public.set_booking_cancel_by(%L, %L, %L)', pg_temp.i('biz'), pg_temp.i('owner'), 'masters'));
     perform pg_temp.same('a master who may cancel does not move', pg_temp.move(b, 'master', 'staff', pg_temp.at(3, '11:00')) || pg_temp.can_move(b, 'master'), 'BOOKING_FORBIDDENfalse');
-    foreach v_who in array array['owner', 'admin', 'manager', 'branchadmin'] loop
+    foreach v_who in array array['owner', 'admin', 'admin2', 'branchadmin'] loop
         perform pg_temp.same('the button of ' || v_who, pg_temp.can_move(b, v_who), 'true');
     end loop;
     perform pg_temp.same('another business', pg_temp.as_user(null, format('select public.move_booking_by_business(%L, %L, %L, %L, %L, %L, %L)', gen_random_uuid(), b, pg_temp.i('biz2'), pg_temp.i('other'), pg_temp.i('staff'), pg_temp.at(3, '11:00'), 'mistake')), 'BOOKING_NOT_FOUND');
-    perform pg_temp.same('no reason', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '11:00'), null), 'BOOKING_REASON_INVALID');
-    perform pg_temp.same('a short text', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '11:00'), 'other', ' 1 '), 'BOOKING_REASON_INVALID');
-    perform pg_temp.same('nothing changes', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '10:00')), 'RESCHEDULE_SAME_TIME');
-    perform pg_temp.same('the past', pg_temp.move(b, 'manager', 'staff', pg_temp.at(-1, '11:00')), 'SLOT_IN_PAST');
-    perform pg_temp.same('too far', pg_temp.move(b, 'manager', 'staff', pg_temp.at(400, '11:00')), 'BOOKING_TOO_FAR_AHEAD');
-    perform pg_temp.same('before work', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '09:30')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
-    perform pg_temp.same('past the end of the day', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '17:45')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
-    perform pg_temp.same('into the break', pg_temp.move(b, 'manager', 'staff', pg_temp.at(3, '12:45')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
-    perform pg_temp.same('a master without the service', pg_temp.move(b, 'manager', 'staff3', pg_temp.at(3, '11:00')), 'STAFF_DOES_NOT_PERFORM_SERVICE');
-    perform pg_temp.same('a master of another branch', pg_temp.move(b, 'manager', 'staff4', pg_temp.at(3, '11:00')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
+    perform pg_temp.same('no reason', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '11:00'), null), 'BOOKING_REASON_INVALID');
+    perform pg_temp.same('a short text', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '11:00'), 'other', ' 1 '), 'BOOKING_REASON_INVALID');
+    perform pg_temp.same('nothing changes', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '10:00')), 'RESCHEDULE_SAME_TIME');
+    perform pg_temp.same('the past', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(-1, '11:00')), 'SLOT_IN_PAST');
+    perform pg_temp.same('too far', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(400, '11:00')), 'BOOKING_TOO_FAR_AHEAD');
+    perform pg_temp.same('before work', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '09:30')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
+    perform pg_temp.same('past the end of the day', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '17:45')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
+    perform pg_temp.same('into the break', pg_temp.move(b, 'admin2', 'staff', pg_temp.at(3, '12:45')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
+    perform pg_temp.same('a master without the service', pg_temp.move(b, 'admin2', 'staff3', pg_temp.at(3, '11:00')), 'STAFF_DOES_NOT_PERFORM_SERVICE');
+    perform pg_temp.same('a master of another branch', pg_temp.move(b, 'admin2', 'staff4', pg_temp.at(3, '11:00')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
     insert into public.staff_time_off (staff_id, biz_id, date_from, date_to) values (pg_temp.i('staff2'), pg_temp.i('biz'), (pg_temp.at(5, '00:00') at time zone 'Asia/Bishkek')::date, (pg_temp.at(5, '00:00') at time zone 'Asia/Bishkek')::date);
-    perform pg_temp.same('a day off', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(5, '11:00')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
+    perform pg_temp.same('a day off', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(5, '11:00')), 'SCHEDULE_OUTSIDE_WORKING_HOURS');
     update public.staff set is_active = false where id = pg_temp.i('staff2');
-    perform pg_temp.same('a dismissed master', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(3, '11:00')), 'staff not found or inactive');
+    perform pg_temp.same('a dismissed master', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(3, '11:00')), 'staff not found or inactive');
     update public.staff set is_active = true where id = pg_temp.i('staff2');
     perform pg_temp.book(pg_temp.at(3, '15:00'), 'staff2');
-    perform pg_temp.same('a taken time', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(3, '14:45')), 'time slot is already booked');
-    perform pg_temp.same('nobody to write to', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(3, '11:00'), p_reachable => false), 'BOOKING_MOVE_CLIENT_UNREACHABLE');
+    perform pg_temp.same('a taken time', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(3, '14:45')), 'time slot is already booked');
+    perform pg_temp.same('nobody to write to', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(3, '11:00'), p_reachable => false), 'BOOKING_MOVE_CLIENT_UNREACHABLE');
     perform pg_temp.same('still where it was', concat_ws(' ', pg_temp.place(b), pg_temp.ev(b), (select notification_revision - v_revision from public.bookings where id = b)), 'staff 10:00-10:30 0');
 
     update public.bookings set promotion_applied = '{"discount_percent":10}' where id = b;
@@ -145,19 +145,19 @@ do $$
 declare b uuid; n jsonb; v_key uuid := gen_random_uuid(); v_event uuid; v_plain uuid;
 begin
     b := pg_temp.book(pg_temp.at(4, '10:00'), 'staff', pg_temp.i('client'), p_minutes => 45);
-    perform pg_temp.same('moved', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(4, '11:15'), 'other', E'  Замена\n мастера ', p_key => v_key), '');
+    perform pg_temp.same('moved', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(4, '11:15'), 'other', E'  Замена\n мастера ', p_key => v_key), '');
     perform pg_temp.same('the length stays', pg_temp.place(b), 'staff2 11:15-12:00');
-    perform pg_temp.same('a repeat', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(4, '11:15'), 'other', E'Замена мастера', p_key => v_key), '');
-    perform pg_temp.same('the key for another time', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(4, '16:00'), 'other', 'Замена мастера', p_key => v_key), 'BOOKING_REQUEST_CONFLICT');
+    perform pg_temp.same('a repeat', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(4, '11:15'), 'other', E'Замена мастера', p_key => v_key), '');
+    perform pg_temp.same('the key for another time', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(4, '16:00'), 'other', 'Замена мастера', p_key => v_key), 'BOOKING_REQUEST_CONFLICT');
     perform pg_temp.same('the key of another person', pg_temp.move(b, 'owner', 'staff2', pg_temp.at(4, '11:15'), 'other', 'Замена мастера', p_key => v_key), 'BOOKING_REQUEST_CONFLICT');
-    perform pg_temp.same('one line', pg_temp.ev(b), 'moved/manager/cabinet/other/Замена мастера/f');
+    perform pg_temp.same('one line', pg_temp.ev(b), 'moved/admin/cabinet/other/Замена мастера/f');
     perform pg_temp.same('the old message is over, one new', pg_temp.mail(b), 'confirm:pending confirm:pending');
     perform pg_temp.same('the author is not left for the next command', coalesce(current_setting('kezek.booking_actor', true), '') || coalesce(current_setting('kezek.booking_reason', true), ''), '');
     n := public.booking_move_notice(b);
     perform pg_temp.same('the notice', concat_ws(' ', to_char((n ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), to_char((n ->> 'start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'),
-        n ->> 'old_staff_name', n ->> 'new_staff_name', n ->> 'staff_changed', n ->> 'reason_code', n ->> 'reason_text', n ->> 'actor_role'), '10:00 11:15 Айгуль Бермет true other Замена мастера manager');
+        n ->> 'old_staff_name', n ->> 'new_staff_name', n ->> 'staff_changed', n ->> 'reason_code', n ->> 'reason_text', n ->> 'actor_role'), '10:00 11:15 Айгуль Бермет true other Замена мастера admin');
     perform pg_temp.same('the old master', n -> 'old_master' ->> 'user_id', pg_temp.i('master')::text);
-    perform pg_temp.same('the managers', (select string_agg(t.name, ' ' order by t.name) from jsonb_array_elements_text(n -> 'manager_ids') x join t_ids t on t.id = x::uuid), 'admin branchadmin manager owner');
+    perform pg_temp.same('the managers', (select string_agg(t.name, ' ' order by t.name) from jsonb_array_elements_text(n -> 'manager_ids') x join t_ids t on t.id = x::uuid), 'admin admin2 branchadmin owner');
     select o.id into v_event from public.booking_notification_outbox o join public.bookings k on k.id = o.booking_id and k.notification_revision = o.booking_revision where o.booking_id = b;
     perform pg_temp.same('sent at once', (public.claim_booking_notification(v_event, 90) ->> 'event_type'), 'confirm');
     v_plain := pg_temp.book(pg_temp.at(4, '17:00'));
@@ -172,13 +172,13 @@ begin
     perform pg_temp.same('nothing changed for the client', public.booking_move_notice(b)::text, null);
     -- The client heard this one, on their own phone: the next starts from it.
     insert into public.push_tokens (user_id, token, platform) values (pg_temp.i('client'), 'ExponentPushToken[client' || left(b::text, 8) || ']', 'android'),
-        (pg_temp.i('manager'), 'ExponentPushToken[manager' || left(b::text, 8) || ']', 'android');
+        (pg_temp.i('admin2'), 'ExponentPushToken[admin2' || left(b::text, 8) || ']', 'android');
     perform pg_temp.told(b, 'client', 'sent');
     perform pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '11:00'), 'mistake');
     n := public.booking_move_notice(b);
     perform pg_temp.same('from the place told', to_char((n ->> 'old_start_at')::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI') || (n ->> 'staff_changed'), '10:00false');
-    -- The next message reached only the manager, the client's failed: they still know 10:00.
-    perform pg_temp.told(b, 'manager', 'sent');
+    -- The next message reached only admin2, the client's failed: they still know 10:00.
+    perform pg_temp.told(b, 'admin2', 'sent');
     perform pg_temp.told(b, 'client', 'failed');
     update public.booking_notification_outbox set status = 'failed' where booking_id = b;
     perform pg_temp.move(b, 'owner', 'staff', pg_temp.at(4, '11:30'), 'mistake');
@@ -287,11 +287,11 @@ begin
     b := pg_temp.book(pg_temp.at(11, '10:00'));
     perform public.request_booking_cancel(b, pg_temp.i('master'), 'other', 'Семейные дела');
     select id into r from public.booking_cancel_requests where booking_id = b;
-    perform pg_temp.same('a wrong request', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(11, '10:00'), p_request => gen_random_uuid()), 'CANCEL_REQUEST_CLOSED');
-    perform pg_temp.same('given to another master', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(11, '10:00'), p_request => r), '');
-    perform pg_temp.same('the request', (select concat_ws('/', status, decided_by = pg_temp.i('manager')) from public.booking_cancel_requests where id = r), 'closed/t');
+    perform pg_temp.same('a wrong request', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(11, '10:00'), p_request => gen_random_uuid()), 'CANCEL_REQUEST_CLOSED');
+    perform pg_temp.same('given to another master', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(11, '10:00'), p_request => r), '');
+    perform pg_temp.same('the request', (select concat_ws('/', status, decided_by = pg_temp.i('admin2')) from public.booking_cancel_requests where id = r), 'closed/t');
     perform pg_temp.same('the master''s words are not the client''s reason', (public.booking_move_notice(b) ->> 'reason_code') || coalesce(public.booking_move_notice(b) ->> 'reason_text', ''), 'master_unavailable');
-    perform pg_temp.same('a second manager', pg_temp.move(b, 'owner', 'staff', pg_temp.at(11, '12:00'), p_request => r), 'CANCEL_REQUEST_CLOSED');
+    perform pg_temp.same('a second person of the business', pg_temp.move(b, 'owner', 'staff', pg_temp.at(11, '12:00'), p_request => r), 'CANCEL_REQUEST_CLOSED');
     select id into o from public.booking_notification_outbox where booking_id = b and event_type = 'cancel_request';
     perform pg_temp.same('its message has nothing to say', public.booking_cancel_request_notice(o)::text, null);
     perform pg_temp.same('the new master may ask', pg_temp.as_user(null, format('select public.request_booking_cancel(%L, %L, %L)', b, pg_temp.i('master2'), 'master_unavailable')), '');
@@ -325,9 +325,9 @@ begin
     perform public.set_business_section(pg_temp.i('biz'), 'finance', false, pg_temp.i('owner'));
     v_before := pg_temp.money();
     b := pg_temp.book(pg_temp.at(12, '15:00'), 'staff', pg_temp.i('client'));
-    perform pg_temp.same('finance off: another master and time', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(12, '16:00')), '');
+    perform pg_temp.same('finance off: another master and time', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(12, '16:00')), '');
     perform pg_temp.same('finance off: the place', pg_temp.place(b), 'staff2 16:00-16:30');
-    perform pg_temp.same('finance off: a discount still guards the client', pg_temp.move(b, 'manager', 'staff2', pg_temp.at(13, '16:00')), 'BOOKING_MOVE_PRICE_RISES');
+    perform pg_temp.same('finance off: a discount still guards the client', pg_temp.move(b, 'admin2', 'staff2', pg_temp.at(13, '16:00')), 'BOOKING_MOVE_PRICE_RISES');
     perform pg_temp.same('finance off: no money is written', pg_temp.money(), v_before);
     update public.bookings set start_at = now() - interval '2 minutes', end_at = now() + interval '28 minutes' where id = b;
     perform pg_temp.same('not the old master', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('master'))), 'BOOKING_FORBIDDEN');

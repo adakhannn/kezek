@@ -66,7 +66,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.digest.title': 'Weekly summary',
     'reports.digest.intro': 'Week of {range}',
     'reports.digest.loadError': 'Could not load the weekly summary',
-    'reports.digest.forbidden': 'The weekly summary is for the business owner and managers.',
+    'reports.digest.forbidden': 'The weekly summary is for the business owner.',
     'reports.digest.empty.title': 'Your first summary arrives on Monday morning.',
     'reports.digest.empty.message': 'Meanwhile, you can open reports for any period.',
     'reports.digest.money': 'Money',

@@ -4,7 +4,7 @@ import type { manageSuppliesRu } from './manageSupplies.ru';
 
 export const manageSuppliesEn: Record<keyof typeof manageSuppliesRu, string> = {
     'manageSupplies.title': 'Supplies',
-    'manageSupplies.forbidden': 'Supplies are for the business owner and managers',
+    'manageSupplies.forbidden': 'Supplies are for the business owner',
     'manageSupplies.branchClosed': '{name} (closed)',
     'manageSupplies.status.open': 'Collecting the list',
     'manageSupplies.status.shopping': 'Purchase in progress',
@@ -13,7 +13,7 @@ export const manageSuppliesEn: Record<keyof typeof manageSuppliesRu, string> = {
     'manageSupplies.editRound': 'Date and note',
     'manageSupplies.roundTitle': 'Date and note',
     'manageSupplies.plannedDate': 'Purchase date',
-    'manageSupplies.plannedDateHint': 'Staff and managers get a reminder at 18:00 the day before.',
+    'manageSupplies.plannedDateHint': 'Staff and the owner get a reminder at 18:00 the day before.',
     'manageSupplies.note': 'Note',
     'manageSupplies.notePlaceholder': 'For example, stop by the Kelechek market',
     'manageSupplies.save': 'Save',

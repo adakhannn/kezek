@@ -20,7 +20,6 @@ export const managerKy: Record<keyof typeof managerRu, string> = {
     'manager.feed.allBookings': 'Бардык жазылуулар',
     'manager.role.owner': 'Ээси',
     'manager.role.admin': 'Администратор',
-    'manager.role.manager': 'Менеджер',
     'manager.action.confirm': 'Ырастоо',
     'manager.action.cancel': 'Жокко чыгаруу',
     'manager.action.attended': 'Келди',

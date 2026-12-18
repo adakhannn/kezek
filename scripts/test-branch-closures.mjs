@@ -31,8 +31,8 @@ update branches set name = case id when '${branch}' then 'Centre' else 'South' e
 insert into businesses values ('${biz2}', '${owner2}', 'America/New_York');
 insert into branches values ('${branch5}', '${biz2}', true, 'Far'), ('${shut}', '${biz}', false, 'Gone');
 insert into staff values ('${legacy}', '${biz}', '${branch}', null, true);
-insert into roles(key) values ('manager'), ('staff');
-insert into user_roles(user_id, biz_id, role_id) select '${manager}', '${biz}', id from roles where key = 'manager';
+insert into roles(key) values ('admin'), ('staff');
+insert into user_roles(user_id, biz_id, role_id) select '${manager}', '${biz}', id from roles where key = 'admin';
 insert into user_roles(user_id, biz_id, role_id) select '${other}', '${biz}', id from roles where key = 'staff';
 insert into working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select '${biz}', '${legacy}', d, '[{"start":"08:00","end":"20:00"}]', '[]' from generate_series(0, 6) d;`);
     // Days counted from today in the zone of the business; the master works in the centre, and in the south on day 4.

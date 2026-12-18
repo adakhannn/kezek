@@ -190,7 +190,7 @@ async function checkManagerRoleAccess({
         if (!roleRow || typeof roleRow !== 'object' || !('roles' in roleRow)) return false;
         const role = roleRow.roles;
         if (!role || typeof role !== 'object' || !('key' in role)) return false;
-        return typeof role.key === 'string' && ['owner', 'admin', 'manager'].includes(role.key);
+        return typeof role.key === 'string' && ['owner', 'admin'].includes(role.key);
     });
 }
 

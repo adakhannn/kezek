@@ -22,7 +22,7 @@ export const serverAdminKy = {
     'server.admin.staffApplicationByOwner': 'Кызматкердин арызын бизнестин ээси филиалды сөзсүз тандап кабыл алат.',
     'server.admin.roleKeyInvalid': 'Ролдун ачкычы туура эмес',
     'server.admin.systemRoleDelete': 'Системалык ролду өчүрүүгө болбойт',
-    'server.admin.roleNotGranted': '«Администратор» жана «Менеджер» ролдору мындан ары берилбейт',
+    'server.admin.roleNotGranted': 'Бул роль мындан ары берилбейт',
     'server.admin.roleInUse': 'Өчүрүүгө болбойт: роль колдонулууда. Адегенде аны user_roles ичинен алып салыңыз.',
     'server.admin.userContactRequired': 'Email же телефон керек',
     'server.admin.emailInvalid': 'Email туура эмес',

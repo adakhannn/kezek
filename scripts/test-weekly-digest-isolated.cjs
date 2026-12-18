@@ -139,7 +139,7 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
                 ('${biz.utc}', '${owners.utc}', 'UTC', 'Salon UTC', true),
                 ('${biz.draft}', '${owners.draft}', 'Asia/Bishkek', 'Salon Draft', false),
                 ('${biz.orphan}', null, 'Asia/Bishkek', 'Salon Orphan', true);
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}'), ('${master}', '${R.staff}', '${biz.a}'),
                 ('${client}', '${R.client}', '${biz.a}');

@@ -20,7 +20,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationWhereObjectsExist, assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -80,7 +80,7 @@ create table public.visit_package_plans(id uuid primary key default gen_random_u
 create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid not null references public.bookings(id), client_id uuid not null,
     rating smallint not null check (rating between 1 and 5), created_at timestamptz not null default now());
 create table public.roles(id uuid primary key default gen_random_uuid(), key text not null unique);
-insert into public.roles(key) values ('owner'), ('admin'), ('manager'), ('staff'), ('client'), ('super_admin');
+insert into public.roles(key) values ('owner'), ('admin'), ('staff'), ('client'), ('super_admin');
 create table public.user_roles(user_id uuid not null, biz_id uuid, role_id uuid not null references public.roles(id));
 create table public.staff_shifts(id uuid primary key default gen_random_uuid(), staff_id uuid not null, shift_date date not null, late_minutes integer not null default 0);
 create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), booking_id uuid, service_amount numeric);
@@ -369,7 +369,7 @@ let created = false;
             ('${id(31001)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(24101)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31002)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9003)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31003)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9100)}', ${inPrevMonth(20)} - interval '1 hour', 'paid');
-            insert into public.user_roles(user_id, biz_id, role_id) select '${id(9100)}', '${id(3)}', id from public.roles where key = 'manager';
+            insert into public.user_roles(user_id, biz_id, role_id) select '${id(9100)}', '${id(3)}', id from public.roles where key = 'admin';
             -- A real client with a client role row of the business (desk bookings, an ex-master): still counted.
             insert into public.user_roles(user_id, biz_id, role_id) select '${id(24201)}', '${id(3)}', id from public.roles where key = 'client';
             insert into public.reviews(booking_id, client_id, rating, created_at) values
@@ -482,6 +482,8 @@ let created = false;
         await installLiveFunction(sql, 'public.normalize_booking_phone(text)');
         await installLiveFunction(sql, 'public.reviews_set_client_id()');
         await sql(guestMigration);
+        // 20261231330000: the team rules without the retired role manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         const groupReviews = () => sql(`select reviews_count from public.staff_ranking_groups where period_kind = 'month' and period_start = ${prevMonth} and city = 'osh'`);
         const reviewsBefore = Number(await groupReviews());
         const publicBefore = Number(await sql(`select review_count from public.staff where id = '${id(42)}'`));
@@ -518,6 +520,8 @@ let created = false;
         await sql(rankingMigration);
         await sql(returningMigration);
         await sql(guestMigration);
+        // 20261231330000: the team rules without the retired role manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         assert.equal(await state(), before);
 
         await assertLiveFunctions(sql, { suite: 'test-ratings-v2-isolated.cjs' });

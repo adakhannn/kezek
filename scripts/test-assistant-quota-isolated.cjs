@@ -129,7 +129,7 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
 
         // ---------------------------------------------------------------- fixture
         await sql(`${Object.entries(biz).map(([key, value]) => `insert into public.businesses values ('${value}', '${owners[key]}', '${key === 'utc' ? 'UTC' : TZ}', 'Salon ${key}');`).join('\n')}
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.data}'), ('${masterUser}', '${R.staff}', '${biz.data}'),
                 ('${clientUser}', '${R.client}', '${biz.data}');

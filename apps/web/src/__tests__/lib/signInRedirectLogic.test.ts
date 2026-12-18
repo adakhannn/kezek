@@ -83,9 +83,15 @@ describe('signInRedirectLogic', () => {
     });
     test('uses role fallback when no direct ownership or staff record exists', async () => {
         const deps = createDeps({
-            fetchMyRoles: jest.fn().mockResolvedValue(['manager']),
+            fetchMyRoles: jest.fn().mockResolvedValue(['admin']),
         });
         await expect(decideSignInRedirect(deps, '/', 'user-1')).resolves.toBe('/dashboard');
+    });
+    test('the retired role manager opens no business cabinet', async () => {
+        const deps = createDeps({
+            fetchMyRoles: jest.fn().mockResolvedValue(['manager']),
+        });
+        await expect(decideSignInRedirect(deps, '/custom', 'user-1')).resolves.toBe('/custom');
     });
     test('returns provided fallback when no rule matches', async () => {
         const deps = createDeps();

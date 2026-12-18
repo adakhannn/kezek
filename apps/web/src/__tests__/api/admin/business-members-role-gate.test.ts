@@ -72,8 +72,8 @@ describe('retired roles', () => {
         const { client } = setup('not-a-manager');
         client.rpc.mockImplementation(async (fn: string) => ({ data: fn === 'is_super_admin', error: null }));
         const privileged = createTableMock({
-            user_roles: { data: [{ role_id: 'role-manager' }] },
-            roles: (query) => ({ data: query.calls.some(([method]) => method === 'in') ? [{ id: 'role-manager', key: 'manager' }] : { id: 'role-manager' } }),
+            user_roles: { data: [{ role_id: 'role-admin' }] },
+            roles: (query) => ({ data: query.calls.some(([method]) => method === 'in') ? [{ id: 'role-admin', key: 'admin' }] : { id: 'role-admin' } }),
         });
         jest.mocked(createSupabaseAdminClient).mockReturnValue(privileged as never);
         return { privileged };
@@ -83,7 +83,17 @@ describe('retired roles', () => {
         { params: Promise.resolve({ id: BIZ_ID }) },
     );
 
-    test.each(['admin', 'manager'])('%s: the platform admin gives no new one and still removes an existing one', async (role) => {
+    test('manager is not a role any more (20261231330100): neither given nor named', async () => {
+        const { privileged } = superAdmin();
+        for (const handler of [grant, revoke]) {
+            const response = await call(handler, 'manager');
+            expect(response.status).toBe(400);
+            expect(await response.json()).toEqual({ ok: false, error: 'bad role_key' });
+        }
+        expect(privileged.queries).toEqual([]);
+    });
+
+    test.each(['admin'])('%s: the platform admin gives no new one and still removes an existing one', async (role) => {
         const { privileged } = superAdmin();
         const granted = await call(grant, role);
         expect(granted.status).toBe(403);

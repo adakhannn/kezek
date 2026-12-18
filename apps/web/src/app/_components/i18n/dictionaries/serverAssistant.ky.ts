@@ -3,7 +3,7 @@ import type { serverAssistantRu } from './serverAssistant.ru';
 // Kyrgyz server messages of the AI assistant («Жардамчы»); see serverAssistant.ru.ts.
 export const serverAssistantKy: Record<keyof typeof serverAssistantRu, string> = {
     'server.assistant.unavailable': 'Жардамчы азырынча жеткиликсиз.',
-    'server.assistant.forbidden': 'Жардамчы бизнестин ээсине, администраторуна жана менеджерине жеткиликтүү.',
+    'server.assistant.forbidden': 'Жардамчы бизнестин ээсине жеткиликтүү.',
     'server.assistant.invalidRequest': 'Суроону окуу мүмкүн болгон жок. Баракты жаңылап, кайра сураңыз.',
     'server.assistant.questionTooLong': 'Суроо өтө узун: 1000 белгиден ашпашы керек.',
     'server.assistant.rateLimited': 'Суроолор өтө тез-тез жөнөтүлүүдө. Бир мүнөт күтүңүз.',

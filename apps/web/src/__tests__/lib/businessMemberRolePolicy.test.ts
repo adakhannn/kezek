@@ -12,6 +12,8 @@ describe('businessMemberRolePolicy', () => {
             expect(parseBusinessMemberRoleKey('owner')).toBe('owner');
             expect(parseBusinessMemberRoleKey('staff')).toBe('staff');
             expect(parseBusinessMemberRoleKey('super_admin')).toBeNull();
+            // The role manager is retired (20261231330100): the key is unknown.
+            expect(parseBusinessMemberRoleKey('manager')).toBeNull();
             expect(parseBusinessMemberRoleKey('OWNER')).toBeNull();
             expect(parseBusinessMemberRoleKey(1)).toBeNull();
             expect(parseBusinessMemberRoleKey(undefined)).toBeNull();
@@ -32,7 +34,6 @@ describe('businessMemberRolePolicy', () => {
 
         it('lets every manager level assign lower roles', () => {
             for (const actor of ['super_admin', 'owner', 'admin'] as const) {
-                expect(canAssignBusinessRole(actor, 'manager')).toBe(actor !== 'admin');
                 expect(canAssignBusinessRole(actor, 'staff')).toBe(true);
                 expect(canAssignBusinessRole(actor, 'client')).toBe(true);
             }
@@ -46,9 +47,7 @@ describe('businessMemberRolePolicy', () => {
             expect(canChangeBusinessMember('admin', ['owner'])).toBe(false);
         });
 
-        it('protects admins and managers from admins', () => {
-            expect(canChangeBusinessMember('owner', ['manager'])).toBe(true);
-            expect(canChangeBusinessMember('admin', ['manager', 'staff'])).toBe(false);
+        it('protects admins from admins', () => {
             expect(canChangeBusinessMember('owner', ['admin'])).toBe(true);
             expect(canChangeBusinessMember('admin', ['admin'])).toBe(false);
         });

@@ -30,7 +30,7 @@
 | Manager wrapper | `withManagerContext`: тот же resolver; `NOT_AUTHENTICATED` преобразуется в 401, прочие `BizAccessError` — в 403 |
 | Manager + staff | `withManagerAndStaffContext`: manager wrapper, UUID пути и проверка staff.biz_id; отсутствие/ошибка чтения/другой бизнес возвращают 404 |
 
-Resolver управления учитывает owner/admin/manager, super_admin с выбранным бизнесом и owner_id fallback; это не обещание одинакового допуска для всех маршрутов: отдельные сервисы выполняют дополнительные проверки. Получение staff-контекста также пытается добавить отсутствующую роль staff, поэтому даже GET может иметь такой побочный эффект. Источники: [authBiz](../../apps/web/src/lib/authBiz.ts), [staffRoleSync](../../apps/web/src/lib/staffRoleSync.ts), [requestAuthContext](../../apps/web/src/lib/requestAuthContext.ts), [bizContextResolver](../../apps/web/src/lib/bizContextResolver.ts), [manager wrapper](../../apps/web/src/lib/withManagerContext.ts), [manager + staff](../../apps/web/src/lib/withManagerAndStaffContext.ts).
+Resolver управления учитывает owner/admin, super_admin с выбранным бизнесом и owner_id fallback; это не обещание одинакового допуска для всех маршрутов: отдельные сервисы выполняют дополнительные проверки. Получение staff-контекста также пытается добавить отсутствующую роль staff, поэтому даже GET может иметь такой побочный эффект. Источники: [authBiz](../../apps/web/src/lib/authBiz.ts), [staffRoleSync](../../apps/web/src/lib/staffRoleSync.ts), [requestAuthContext](../../apps/web/src/lib/requestAuthContext.ts), [bizContextResolver](../../apps/web/src/lib/bizContextResolver.ts), [manager wrapper](../../apps/web/src/lib/withManagerContext.ts), [manager + staff](../../apps/web/src/lib/withManagerAndStaffContext.ts).
 
 **Карточка сотрудника (ARCH-02).** Человек может быть активным мастером в нескольких бизнесах — одна карточка staff на бизнес. Запрос действует ровно от одной: явная карточка (заголовок `X-Kezek-Staff-Id` или id в пути статистики; оба сразу должны совпасть) обязана быть активной карточкой вызывающего и никогда не подменяется; без неё — запомненная веб-кабинетом ([POST /api/me/current-staff](BUSINESS_WORKFLOWS.md#post-apimecurrent-staff), только cookie-сессия), иначе единственная. Ответы: несколько карточек без выбора — `400 / validation`, `details: { code: "STAFF_SELECTION_REQUIRED", options: [{ staffId, bizId }] }` (400, а не 409: mobile откладывает каждый 409 на ручной разбор); нет активной карточки — `403 / forbidden`, `details.code = NO_STAFF_RECORD`; чужая, неактивная или некорректная явная карточка — `403`, `NO_STAFF_ACCESS`; сбой чтения карточек — 500. Сотрудник с одной карточкой и запросы без заголовка (старые сборки mobile) работают как раньше. Веб-кабинет и mobile отправляют карточку на экране с каждым staff-запросом. Источники: [staffRoleSync](../../apps/web/src/lib/staffRoleSync.ts), [правило выбора](../../packages/core-domain/src/staff/selection.ts).
 
@@ -243,7 +243,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 | Часть | Контракт |
 | --- | --- |
-| Доступ | Manager direct; дополнительная проверка роли owner/admin/manager в текущем бизнесе |
+| Доступ | Manager direct; дополнительная проверка роли owner/admin в текущем бизнесе |
 | Limiter | `normal` |
 | Body | `full_name`, `branch_id`, `is_active`; необязательные `email`, `phone` |
 | Успех | `data`: `id`, `schedule_initialized`, `schedule_days_created`, `schedule_error` |
@@ -265,7 +265,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | Limiter | Нет в route |
 | Body | `full_name`, `branch_id`, `is_active`; необязательные `email`, `phone`, `percent_master`, `percent_salon`, `hourly_rate` |
 | Успех | `data: { transferred: boolean }`; строка staff в ответ не включается |
-| Ошибки | 400 validation при неверном JSON/имени/филиале/сумме процентов; 403 forbidden при недоступном сотруднике; `is_active: false` у активной карточки: если у человека есть права над бизнесом (owner, admin, manager или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)), иначе 403 forbidden с текстом, 503 service_unavailable, если права не удалось прочитать; ошибки записей — 400 internal; исключения — по общей обёртке |
+| Ошибки | 400 validation при неверном JSON/имени/филиале/сумме процентов; 403 forbidden при недоступном сотруднике; `is_active: false` у активной карточки: если у человека есть права над бизнесом (owner, admin или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)), иначе 403 forbidden с текстом, 503 service_unavailable, если права не удалось прочитать; ошибки записей — 400 internal; исключения — по общей обёртке |
 
 Проверки и преобразования не являются строгой schema:
 
@@ -288,13 +288,13 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 | Часть | Контракт |
 | --- | --- |
-| Доступ | Manager direct; UUID `id`; сотрудник ищется в бизнесе менеджера; активную карточку, если у человека есть права над бизнесом (owner, admin, manager или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)) |
+| Доступ | Manager direct; UUID `id`; сотрудник ищется в бизнесе владельца; активную карточку, если у человека есть права над бизнесом (owner, admin или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)) |
 | Вход | Только путь; body/query не читаются |
 | Limiter | Нет в route |
 | Успех | Только `{"ok":true}`; поля `deleted` нет |
 | Ошибки | 404 not_found — сотрудника нет в этом бизнесе (`STAFF_NOT_FOUND`); 409 conflict — у сотрудника есть история (`STAFF_HAS_HISTORY`), сообщение советует уволить его; 403 forbidden — удалить этого человека может только владелец; 503 service_unavailable — права не прочитаны; 500 internal без текста БД при прочих ошибках; исключения — по общей обёртке |
 
-Удаление выполняет `delete_staff_without_history` (только service role) одной транзакцией и только для сотрудника без истории: без броней в любом статусе и времени, смен, опубликованных графиков (`staff_schedule_versions`), смен домашнего филиала и финансовых операций. Иначе ничего не меняется. Команда удаляет назначения филиалов (без внешнего ключа) и строку staff; часы, связи с услугами, правила, отпуска, дневные метрики и аудит настроек удаляются каскадом. У связанного пользователя снимаются роли staff, admin и manager и назначения администратором филиалов этого бизнеса (у владельца — только staff). Роль client добавляется, если аккаунту можно назначать роли (не заблокирован, нет незавершённой команды жизненного цикла). Режим расписания (`SCHEDULE_V2_ENABLED`) на правило не влияет (ENG-69).
+Удаление выполняет `delete_staff_without_history` (только service role) одной транзакцией и только для сотрудника без истории: без броней в любом статусе и времени, смен, опубликованных графиков (`staff_schedule_versions`), смен домашнего филиала и финансовых операций. Иначе ничего не меняется. Команда удаляет назначения филиалов (без внешнего ключа) и строку staff; часы, связи с услугами, правила, отпуска, дневные метрики и аудит настроек удаляются каскадом. У связанного пользователя снимаются роли staff и admin и назначения администратором филиалов этого бизнеса (у владельца — только staff). Роль client добавляется, если аккаунту можно назначать роли (не заблокирован, нет незавершённой команды жизненного цикла). Режим расписания (`SCHEDULE_V2_ENABLED`) на правило не влияет (ENG-69).
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/delete/route.ts), [HTTP](../../apps/web/src/lib/staffDeleteHttpService.ts), [service](../../apps/web/src/lib/staffDeleteService.ts).
 
@@ -324,11 +324,11 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | Вход | Body/query не читаются |
 | Limiter | Нет в route |
 | Успех | Только `{"ok":true}` |
-| Ошибки | 404 not_found при недоступном staff; 403 forbidden — если у человека есть права над бизнесом (owner, admin, manager или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)); 503 service_unavailable, если права не удалось прочитать; 409 conflict при будущих неотменённых bookings; 400 validation при ошибках чтения/деактивации/удаления ролей; 500 internal, если не прочитаны роли; исключения — по общей обёртке |
+| Ошибки | 404 not_found при недоступном staff; 403 forbidden — если у человека есть права над бизнесом (owner, admin или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)); 503 service_unavailable, если права не удалось прочитать; 409 conflict при будущих неотменённых bookings; 400 validation при ошибках чтения/деактивации/удаления ролей; 500 internal, если не прочитаны роли; исключения — по общей обёртке |
 
-Проверка будущих записей использует `start_at > now` и `status != cancelled`. Затем у связанного user снимаются роли admin и manager этого бизнеса (ошибка здесь ничего не меняет, увольнение повторяют), ставится `is_active: false`, снимается роль staff и добавляется client; результат последнего upsert не проверяется. Роль owner и `businesses.owner_id` не трогаются никогда: владелец, уволивший свою карточку мастера, остаётся владельцем.
+Проверка будущих записей использует `start_at > now` и `status != cancelled`. Затем у связанного user снимаются роль admin этого бизнеса (ошибка здесь ничего не меняет, увольнение повторяют), ставится `is_active: false`, снимается роль staff и добавляется client; результат последнего upsert не проверяется. Роль owner и `businesses.owner_id` не трогаются никогда: владелец, уволивший свою карточку мастера, остаётся владельцем.
 
-Вместе с карточкой база сама убирает назначения администратором филиалов и роли staff, admin и manager, а у владельца только staff (триггер `staff_rights_follow_card`, [20261231270000](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql)): при увольнении, выключении в форме, отвязке аккаунта, удалении и прямом запросе. Другие бизнесы человека не затрагиваются, `/restore` снятые права не возвращает. Увольнение не удаляет строку staff, поэтому восстановление использует `/restore`.
+Вместе с карточкой база сама убирает назначения администратором филиалов и роли staff и admin, а у владельца только staff (триггер `staff_rights_follow_card`, [20261231270000](../../supabase/migrations/20261231270000_management_rights_follow_owner.sql)): при увольнении, выключении в форме, отвязке аккаунта, удалении и прямом запросе. Другие бизнесы человека не затрагиваются, `/restore` снятые права не возвращает. Увольнение не удаляет строку staff, поэтому восстановление использует `/restore`.
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/dismiss/route.ts), [HTTP](../../apps/web/src/lib/staffDismissHttpService.ts), [service](../../apps/web/src/lib/staffDismissService.ts).
 
@@ -442,7 +442,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/staff -->
 
-`data`: `rows` (`id`, `full_name`, `is_active`, `branch_id`, `avatar_url`, `branches.name`; сессия менеджера, RLS, по имени), `pendingInvitationStaffIds` (service client, фильтр `biz_id`, статус `pending`; сбой этого чтения только логируется и даёт пустой список), `staffApplications` (`null` — не владелец; `{ pending: null }` — счётчик недоступен) и `business` (`name`, `city`). Ошибка чтения staff — 500 `internal` «Не удалось загрузить данные сотрудника», а не пустая команда (FE-08).
+`data`: `rows` (`id`, `full_name`, `is_active`, `branch_id`, `avatar_url`, `branches.name`; сессия владельца, RLS, по имени), `pendingInvitationStaffIds` (service client, фильтр `biz_id`, статус `pending`; сбой этого чтения только логируется и даёт пустой список), `staffApplications` (`null` — не владелец; `{ pending: null }` — счётчик недоступен) и `business` (`name`, `city`). Ошибка чтения staff — 500 `internal` «Не удалось загрузить данные сотрудника», а не пустая команда (FE-08).
 
 #### GET `/api/dashboard/staff/[id]`
 
@@ -544,7 +544,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/finance/lines -->
 
-Все строки смен бизнеса за период, для CSV (с 2026-12-16). Доступ — Manager wrapper, но SQL `export_shift_lines` пускает только **владельца** бизнеса (owner_id или роль owner) и супер-админа; менеджер получает 403. Query — строгая `shiftLinesQuerySchema`:
+Все строки смен бизнеса за период, для CSV (с 2026-12-16). Доступ — Manager wrapper, но SQL `export_shift_lines` пускает только **владельца** бизнеса (owner_id или роль owner) и супер-админа; роль admin получает 403. Query — строгая `shiftLinesQuerySchema`:
 
 | Поле | Допустимое значение |
 | --- | --- |
@@ -559,7 +559,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/finance/packages -->
 
-Пакеты визитов как предоплата за период (с 2026-12-19, [FINANCE_RULES «Пакеты визитов»](../FINANCE_RULES.md)). Доступ — Manager wrapper (владелец, админ или менеджер текущего бизнеса); SQL `read_visit_package_finance` проверяет актора ещё раз. Query — строгая `visitPackageFinanceQuerySchema`: обязательные `dateFrom`, `dateTo` (не больше 366 дней), необязательный `branchId` филиала текущего бизнеса (фильтрует по филиалу продажи).
+Пакеты визитов как предоплата за период (с 2026-12-19, [FINANCE_RULES «Пакеты визитов»](../FINANCE_RULES.md)). Доступ — Manager wrapper (владелец или админ текущего бизнеса); SQL `read_visit_package_finance` проверяет актора ещё раз. Query — строгая `visitPackageFinanceQuerySchema`: обязательные `dateFrom`, `dateTo` (не больше 366 дней), необязательный `branchId` филиала текущего бизнеса (фильтрует по филиалу продажи).
 
 Успех — `data`: `{ dateFrom, dateTo, branchId, asOf, sales: { count, total, cash, card, transfer }, advanceRemaining, advancePackages, expiredUnused, salesList: [{ id, soldAt, clientName, planName, salePrice, paymentMethod, branchId, visitsTotal, remainingVisits, validUntil, soldByName, cancelledAt, refundAmount }], refunds: { count, total, cash, card, transfer }, refundsList: [{ id, cancelledAt, soldAt, clientName, planName, salePrice, refundAmount, paymentMethod, branchId, reason, cancelledByName }], uses: [{ id, packageId, bookingId, usedAt, clientName, planName, visitAmount, prepaid, revertedAt, revertReason, revertedByName, packageCancelled, packageCancelledAt }] }` (`packageCancelled` / `packageCancelledAt` — продажа пакета отменена, когда; такое списание не отменяется, кнопки нет; с 2026-12-27). `sales` — «Продажи пакетов» с ценой по бизнес-дате продажи (не оборот услуг, отменённые остаются); `refunds`/`refundsList` — возвраты по продажам, отменённым в периоде (по дате отмены, с 2026-12-27); отменённая к `asOf` продажа аванса не даёт; `planName` — название, под которым пакет продан; `advanceRemaining` — «Аванс по пакетам (остаток)» на дату `asOf` (= `dateTo`, но не позже сегодня, с 2026-12-20, [SQL](../../supabase/migrations/20261220090100_finance_review_reports.sql)): цена продажи пакетов, проданных к этой дате и действующих на неё, минус стоимость визитов, списанных к ней и не отменённых к ней; `expiredUnused` — то же у пакетов, срок которых истёк к `asOf`. Период — не больше 366 дней (SQL отказывает при большем). Визит пакета с ценой стоит `salePrice / visitsTotal` (до тыйына, половина вверх; последний визит берёт остаток), в смене это оборот строки со способом оплаты «пакет» без скидки, мастер получает свой процент от него. `uses` — списания периода по дате списания (до 500), включая скидочные карты (`prepaid: false`, `visitAmount` — цена визита после скидки) и отменённые. Удалённая запись оставляет `bookingId = null`, удалённый аккаунт — имя клиента на момент продажи.
 
@@ -569,7 +569,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: POST /api/dashboard/visit-packages/uses/[id]/revert -->
 
-Отменяет ошибочное списание визита с пакета (с 2026-12-19). Доступ — Manager wrapper, limiter `normal`; SQL `revert_visit_package_use` пускает владельца, админа и менеджера бизнеса пакета. Путь — UUID записи списания (`uses[].id` из отчёта выше). Body — строгий `{ reason }`, строка 3–500 символов после обрезки пробелов.
+Отменяет ошибочное списание визита с пакета (с 2026-12-19). Доступ — Manager wrapper, limiter `normal`; SQL `revert_visit_package_use` пускает владельца и админа бизнеса пакета. Путь — UUID записи списания (`uses[].id` из отчёта выше). Body — строгий `{ reason }`, строка 3–500 символов после обрезки пробелов.
 
 Эффект: визит возвращается в пакет (`remainingVisits + 1`, не больше числа визитов пакета), у записи списания сохраняются время, кто отменил и причина — запись не удаляется и не даёт снова автоматически списать визит за эту же запись; у записи клиента снимается применённый пакет (и акция, данная вместе с ним на непокрытые услуги), строка открытой смены сразу возвращается к цене до льготы и остаётся обычной строкой. С 2026-12-27 (S6) ничего не списывается автоматически с другого пакета: повторное списание — только когда строку сохраняют с выбранным пакетом (`packageId` в позиции `POST /api/staff/shift/items`). Повторная отмена возвращает `alreadyReverted: true` без изменений. Визит, уже учтённый в закрытой смене, не отменяется.
 
@@ -579,7 +579,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/finance/payouts -->
 
-Выплаты мастерам по всему бизнесу за период (с 2026-12-18, [FINANCE_RULES «Выплаты мастерам»](../FINANCE_RULES.md)). Доступ — Manager wrapper (владелец, админ или менеджер текущего бизнеса, Bearer или cookie); SQL проверяет актора ещё раз. Query — строгая `businessPayoutsQuerySchema` (как у `/lines`): обязательные `dateFrom`, `dateTo` (`YYYY-MM-DD`, не больше 366 дней), необязательный `branchId` филиала текущего бизнеса.
+Выплаты мастерам по всему бизнесу за период (с 2026-12-18, [FINANCE_RULES «Выплаты мастерам»](../FINANCE_RULES.md)). Доступ — Manager wrapper (владелец или админ текущего бизнеса, Bearer или cookie); SQL проверяет актора ещё раз. Query — строгая `businessPayoutsQuerySchema` (как у `/lines`): обязательные `dateFrom`, `dateTo` (`YYYY-MM-DD`, не больше 366 дней), необязательный `branchId` филиала текущего бизнеса.
 
 Успех — `data`: `{ dateFrom, dateTo, branchId, staff: [{ staffId, staffName, isActive, masterShare, tips, tipsCash, accrued, paid, toPay, outstanding, openShifts }] }` по имени мастера; уволенный мастер без денег за период и без остатка не показывается. `accrued = masterShare + tips` закрытых смен с `shift_date` в периоде, где `tips` — чаевые картой и переводом (с 2026-12-20; наличные чаевые мастер получает сразу, они приходят отдельно в `tipsCash` и не начисляются, [SQL](../../supabase/migrations/20261220090100_finance_review_reports.sql)); фильтр филиала относит смену к филиалу смены, а если он не указан — к филиалу мастера; `paid` — сумма записей (выплаты, авансы, корректировки со знаком) с бизнес-датой `paid_at` в периоде; `toPay = accrued - paid` за период; `outstanding` — всё начисленное минус всё выплаченное по конец периода (сайт и приложение показывают его как «К выплате»). Фильтр филиала сужает смены и выплаты периода, `outstanding` остаётся общим остатком мастера. `openShifts` — открытые смены периода (их заработок ещё не начислен).
 
@@ -599,7 +599,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: POST /api/dashboard/staff/[id]/payouts -->
 
-Записывает выплату, аванс или корректировку мастеру (с 2026-12-18). Журнал только дополняется: записи нельзя изменить или удалить (триггер `PAYOUT_APPEND_ONLY` для любой роли), ошибку исправляют новой корректировкой. Доступ — Manager wrapper, limiter `normal`; SQL `record_staff_payout` пускает владельца, админа и менеджера бизнеса (`finance_can_manage_business`). Заголовок `Idempotency-Key` (UUID, необязательный): повтор с тем же ключом возвращает уже созданную запись с `replayed: true`; тот же ключ с другим мастером, видом, суммой, способом или причиной (а если они переданы — с другой датой `paidAt` или филиалом) — 409; одновременные повторы с одним ключом создают одну запись (с 2026-12-20, [SQL](../../supabase/migrations/20261220090000_finance_review_fixes.sql)).
+Записывает выплату, аванс или корректировку мастеру (с 2026-12-18). Журнал только дополняется: записи нельзя изменить или удалить (триггер `PAYOUT_APPEND_ONLY` для любой роли), ошибку исправляют новой корректировкой. Доступ — Manager wrapper, limiter `normal`; SQL `record_staff_payout` пускает владельца и админа бизнеса (`finance_can_manage_business`). Заголовок `Idempotency-Key` (UUID, необязательный): повтор с тем же ключом возвращает уже созданную запись с `replayed: true`; тот же ключ с другим мастером, видом, суммой, способом или причиной (а если они переданы — с другой датой `paidAt` или филиалом) — 409; одновременные повторы с одним ключом создают одну запись (с 2026-12-20, [SQL](../../supabase/migrations/20261220090000_finance_review_fixes.sql)).
 
 Body — строгая `recordStaffPayoutSchema`:
 
@@ -642,7 +642,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Ветка доступа | Поведение |
 | --- | --- |
-| Заголовок начинается с `Bearer ` | Если вызывающий — владелец, админ или менеджер текущего бизнеса (manager context) и мастер из пути принадлежит этому бизнесу — ветка менеджера, как для cookie (приложение владельца, с 2026-12-07). Иначе staff request; UUID пути обязан совпасть со staffId пользователя, иначе 403 forbidden. Staff дополнительно читается с фильтром бизнеса; ошибка/отсутствие — 404 |
+| Заголовок начинается с `Bearer ` | Если вызывающий — владелец или админ текущего бизнеса (manager context) и мастер из пути принадлежит этому бизнесу — ветка владельца, как для cookie (приложение владельца, с 2026-12-07). Иначе staff request; UUID пути обязан совпасть со staffId пользователя, иначе 403 forbidden. Staff дополнительно читается с фильтром бизнеса; ошибка/отсутствие — 404 |
 | Без такого заголовка | Manager + staff; 401/403 от manager wrapper и 404 при недоступном staff |
 
 | Query | Фактическая обработка |
@@ -665,7 +665,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 ## Акции филиала
 
-Правила пакета исправлений акций (решения от 10.12.2026, [миграция](../../supabase/migrations/20261226090400_promotions_fix_pack.sql)). Общий контекст пяти операций — Manager wrapper (владелец, админ или менеджер текущего бизнеса; Bearer или cookie), limiter `normal` у каждой. UUID пути проходят `getRouteParamUuid`. Тело читается после авторизации; неверный JSON — 400 validation «Проверьте данные акции» с `details: { field: "body", code: "invalid" }`.
+Правила пакета исправлений акций (решения от 10.12.2026, [миграция](../../supabase/migrations/20261226090400_promotions_fix_pack.sql)). Общий контекст пяти операций — Manager wrapper (владелец или админ текущего бизнеса; Bearer или cookie), limiter `normal` у каждой. UUID пути проходят `getRouteParamUuid`. Тело читается после авторизации; неверный JSON — 400 validation «Проверьте данные акции» с `details: { field: "body", code: "invalid" }`.
 
 Поддерживаются только `free_after_n_visits` («каждый N-й визит в этом филиале — бесплатно») и `first_visit_discount` («скидка на первый визит в салон»). `birthday_discount`, `referral_free`, `referral_discount_50` остаются в enum для старых строк, но создать или изменить такую акцию нельзя — 400 «Этот тип акции пока недоступен», `details: { field: "promotion_type", code: "promotion_type_unavailable" }`; разрешено только выключить (`{ "is_active": false }`) или удалить. База их не применяет и клиентам не показывает. Список типов и проверка — `@shared-client/promotions` (общий для сайта и приложения).
 
@@ -762,11 +762,11 @@ Body — строгая `recordStaffPayoutSchema`:
 
 <!-- api-contract: POST /api/dashboard/bookings/[id]/promotion/revert -->
 
-Отменяет ошибочно применённую акцию к записи (с 2026-12-10). Доступ — Manager wrapper, limiter `normal`; SQL `revert_promotion_use` (только service role) ещё раз проверяет, что актор — владелец, админ или менеджер бизнеса записи. Путь — UUID записи (`bookings.id`). Body — `{ reason }`, строка 3–500 символов после обрезки пробелов.
+Отменяет ошибочно применённую акцию к записи (с 2026-12-10). Доступ — Manager wrapper, limiter `normal`; SQL `revert_promotion_use` (только service role) ещё раз проверяет, что актор — владелец или админ бизнеса записи. Путь — UUID записи (`bookings.id`). Body — `{ reason }`, строка 3–500 символов после обрезки пробелов.
 
 Эффект: снимок акции с записи снимается, строка использования удаляется (копия снимка, кто и почему — в `promotion_use_reverts`); если визит есть в открытой смене, строке возвращается сумма до скидки, скидка строки обнуляется, итоги смены и доля мастера пересчитываются. Запись остаётся «Выполнено», акция к ней повторно не применяется. Визит в закрытой смене не трогается — сначала переоткройте смену.
 
-Успех — `data`: `{ bookingId, restoredAmount, shiftId }` (`shiftId` null, если строки смены нет). Ошибки: 400 «Укажите причину отмены акции — не короче 3 символов.» (`details.code: promotion_revert_reason_required`); 400 «Визит уже учтён в закрытой смене — сначала переоткройте смену.» (`promotion_revert_shift_closed`); 404 «К этой записи не применена акция» (`promotion_not_applied`, также для записи другого бизнеса); 403 «Отменять акции могут владелец и менеджеры бизнеса»; 409 «Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.» (`details.code: promotion_revert_retry`: взаимная блокировка или ожидание блокировки с сохранением или закрытием той же смены, ничего не изменено, запрос можно повторить); 429 limiter; 500 «Не удалось отменить акцию». Отмена берёт блокировки в порядке сохранения и закрытия смены: мастер, смена, запись ([миграция 20261226090500](../../supabase/migrations/20261226090500_promotions_review_fixes.sql)). Источники: [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts), [service](../../apps/web/src/lib/promotionRevertService.ts), [SQL](../../supabase/migrations/20261226090400_promotions_fix_pack.sql).
+Успех — `data`: `{ bookingId, restoredAmount, shiftId }` (`shiftId` null, если строки смены нет). Ошибки: 400 «Укажите причину отмены акции — не короче 3 символов.» (`details.code: promotion_revert_reason_required`); 400 «Визит уже учтён в закрытой смене — сначала переоткройте смену.» (`promotion_revert_shift_closed`); 404 «К этой записи не применена акция» (`promotion_not_applied`, также для записи другого бизнеса); 403 «Отменять акции может только владелец бизнеса»; 409 «Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.» (`details.code: promotion_revert_retry`: взаимная блокировка или ожидание блокировки с сохранением или закрытием той же смены, ничего не изменено, запрос можно повторить); 429 limiter; 500 «Не удалось отменить акцию». Отмена берёт блокировки в порядке сохранения и закрытия смены: мастер, смена, запись ([миграция 20261226090500](../../supabase/migrations/20261226090500_promotions_review_fixes.sql)). Источники: [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts), [service](../../apps/web/src/lib/promotionRevertService.ts), [SQL](../../supabase/migrations/20261226090400_promotions_fix_pack.sql).
 
 ## Управление сменами из дашборда
 

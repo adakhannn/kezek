@@ -59,7 +59,7 @@ export function CancelReasonDialog({ open, onClose, onSubmit, title, submitLabel
             onClose={() => { if (!busy) onClose(); }}
             title={heading}
             description={request
-                ? t('booking.cancelRequest.askHint', 'Причину увидят владелец и менеджеры: они решат, что делать. До их ответа запись остаётся, клиент ничего не узнает.')
+                ? t('booking.cancelRequest.askHint', 'Причину увидят владелец и администраторы: они решат, что делать. До их ответа запись остаётся, клиент ничего не узнает.')
                 : t('booking.cancelReason.hint', 'Клиент увидит причину и ссылку, чтобы записаться снова.')}
             size="sm"
             variant="sheet"

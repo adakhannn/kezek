@@ -20,7 +20,6 @@ export const managerEn: Record<keyof typeof managerRu, string> = {
     'manager.feed.allBookings': 'All bookings',
     'manager.role.owner': 'Owner',
     'manager.role.admin': 'Administrator',
-    'manager.role.manager': 'Manager',
     'manager.action.confirm': 'Confirm',
     'manager.action.cancel': 'Cancel',
     'manager.action.attended': 'Attended',

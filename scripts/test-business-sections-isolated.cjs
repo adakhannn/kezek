@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const migration = ['20261231180000_business_sections.sql', '20261231210000_sections_packages_promotions.sql', '20261231250000_sections_finance.sql']
     .map((name) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', name), 'utf8').replace(/\r/g, '')).join('\n');
@@ -86,15 +86,17 @@ let created = false;
         await sql(`set check_function_bodies = off;\n${['public.finance_is_platform_admin(uuid)', 'public.enqueue_supply_reminders(integer)',
             'public.can_use_promotion(uuid,uuid,uuid,uuid)'].map(liveFunctionSql).join('\n')}`);
         await sql(`set check_function_bodies = off;\n${migration}`);
+        // 20261231330000: the sections of a member without the retired role manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         // 20261231300000 lets an administrator mark a visit; that rule is in scripts/sql/probe-administrators.sql.
         await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)')}`);
         await sql(`insert into auth.users(id) values ${Object.values(who).map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${biz.a}', '${who.owner}', 'A'), ('${biz.b}', '${who.ownerB}', 'B');
             insert into public.branches values ('${branch.a}', '${biz.a}'), ('${branch.b}', '${biz.b}');
             insert into public.branch_admins values ('${who.branchAdmin}', '${branch.a}');
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.admin}', 'admin', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.admin}', 'admin', 'business'),
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
-            insert into public.user_roles values ('${who.coOwner}', '${R.owner}', '${biz.a}'), ('${who.manager}', '${R.manager}', '${biz.a}'),
+            insert into public.user_roles values ('${who.coOwner}', '${R.owner}', '${biz.a}'), ('${who.manager}', '${R.admin}', '${biz.a}'),
                 ('${who.admin}', '${R.admin}', '${biz.a}'), ('${who.client}', '${R.client}', '${biz.a}');
             insert into public.user_global_roles values ('${who.platform}', '${R.superAdmin}');
             insert into public.staff values ('${card.master}', '${biz.a}', '${who.master}', true), ('${card.fired}', '${biz.a}', '${who.fired}', false);`);

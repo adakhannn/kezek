@@ -47,7 +47,6 @@ export const serverBusinessEn = {
     'server.business.roleNotConfigured': 'This role is not set up in the system yet.',
     'server.business.alreadyHasOwnerRole': 'You already have the “Owner” role in this business.',
     'server.business.alreadyHasAdminRole': 'You already have the “Administrator” role in this business.',
-    'server.business.alreadyHasManagerRole': 'You already have the “Manager” role in this business.',
     'server.business.alreadyHasStaffRole': 'You already have the “Employee” role in this business.',
 
     // Staff applications in the owner workspace (/dashboard/api/role-applications, staffApplicationApprovalService.ts)

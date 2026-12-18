@@ -11,7 +11,7 @@ set local idle_in_transaction_session_timeout = '30s';
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_manager uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_desk uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_desk uuid := gen_random_uuid();
     v_master uuid := gen_random_uuid(); v_client uuid := gen_random_uuid(); v_other_owner uuid := gen_random_uuid();
     v_biz uuid := gen_random_uuid(); v_other_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid(); v_other_branch uuid := gen_random_uuid();
     v_owner_card uuid := gen_random_uuid(); v_admin_card uuid := gen_random_uuid(); v_desk_card uuid := gen_random_uuid(); v_master_card uuid := gen_random_uuid(); v_other_card uuid := gen_random_uuid();
@@ -46,7 +46,7 @@ begin
         raise exception 'PROBE: the triggers of staff differ';
     end if;
 
-    foreach v_user in array array[v_owner, v_manager, v_admin, v_desk, v_master, v_client, v_other_owner] loop
+    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_desk, v_master, v_client, v_other_owner] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit) values
@@ -59,7 +59,7 @@ begin
     insert into public.branches(id, biz_id, name, is_active) values
         (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true), (v_other_branch, v_other_biz, 'Probe other', true);
     insert into public.user_roles(user_id, biz_id, role_id)
-        select x.user_id, x.biz_id, r.id from (values (v_owner, v_biz, 'owner'), (v_manager, v_biz, 'manager'), (v_manager, v_other_biz, 'manager'), (v_admin, v_biz, 'admin'),
+        select x.user_id, x.biz_id, r.id from (values (v_owner, v_biz, 'owner'), (v_role_admin, v_biz, 'admin'), (v_role_admin, v_other_biz, 'admin'), (v_admin, v_biz, 'admin'),
             (v_other_owner, v_other_biz, 'owner')) x(user_id, biz_id, key) join public.roles r on r.key = x.key
         on conflict do nothing;
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
@@ -85,7 +85,7 @@ begin
     foreach v_case in array array['manager grants', 'manager revokes', 'manager removes the branch admin', 'manager removes the admin',
         'manager removes the owner card', 'manager moves the admin card', 'manager inserts a branch', 'owner inserts a branch', 'admin grants', 'other owner grants'] loop
         continue when to_regprocedure('public.grant_branch_admin(uuid,uuid)') is null and (v_case like '%grants' or v_case = 'manager revokes');
-        v_user := case when v_case like 'manager%' then v_manager when v_case like 'admin%' then v_admin when v_case like 'owner%' then v_owner else v_other_owner end;
+        v_user := case when v_case like 'manager%' then v_role_admin when v_case like 'admin%' then v_admin when v_case like 'owner%' then v_owner else v_other_owner end;
         perform set_config('request.jwt.claims', jsonb_build_object('sub', v_user, 'role', 'authenticated')::text, true),
                 set_config('request.jwt.claim.sub', v_user::text, true);
         v_message := null;
@@ -173,10 +173,10 @@ begin
        or exists (select 1 from public.user_roles u join public.roles r on r.id = u.role_id where u.user_id = v_admin and u.biz_id = v_biz and r.key <> 'client') then
         raise exception 'PROBE: a deleted card left rights';
     end if;
-    insert into public.staff(biz_id, branch_id, full_name, user_id, is_active) values (v_biz, v_branch, 'Probe Manager', v_manager, true);
-    update public.staff set is_active = false where biz_id = v_biz and user_id = v_manager;
-    if exists (select 1 from public.user_roles where user_id = v_manager and biz_id = v_biz)
-       or not exists (select 1 from public.user_roles where user_id = v_manager and biz_id = v_other_biz) then
+    insert into public.staff(biz_id, branch_id, full_name, user_id, is_active) values (v_biz, v_branch, 'Probe Manager', v_role_admin, true);
+    update public.staff set is_active = false where biz_id = v_biz and user_id = v_role_admin;
+    if exists (select 1 from public.user_roles where user_id = v_role_admin and biz_id = v_biz)
+       or not exists (select 1 from public.user_roles where user_id = v_role_admin and biz_id = v_other_biz) then
         raise exception 'PROBE: the card form left the role manager or took it in the other business';
     end if;
 

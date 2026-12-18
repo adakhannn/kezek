@@ -107,10 +107,10 @@ describe('client card data (client card step 1)', () => {
     });
 
     test('«Клиенты» is in the business menu of every managing role, after bookings', () => {
-        for (const role of ['owner', 'admin', 'manager'] as const) {
+        for (const role of ['owner', 'admin'] as const) {
             const keys = manageMenuFor(role).map((item) => item.key);
             expect(keys.indexOf('clients')).toBe(keys.indexOf('bookings') + 1);
         }
-        expect(manageMenuFor('manager').find((item) => item.key === 'clients')).toMatchObject({ route: 'ManageClients', label: 'clientCard.menu' });
+        expect(manageMenuFor('admin').find((item) => item.key === 'clients')).toMatchObject({ route: 'ManageClients', label: 'clientCard.menu' });
     });
 });

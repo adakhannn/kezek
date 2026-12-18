@@ -73,6 +73,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await sql(await closeDayCommand());
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    // 20261231330000: who decides days off, without the retired role manager.
+    await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
     // The test clock (the chain's private.day_off_now() is now()).
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values (null);

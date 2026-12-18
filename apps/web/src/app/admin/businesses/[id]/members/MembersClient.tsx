@@ -20,12 +20,11 @@ type MemberRow = {
 type ListResp = { ok: true; items: MemberRow[] } | { ok: false; error: string };
 type MutResp = { ok: true } | { ok: false; error: string };
 
-export type RoleKey = 'owner' | 'admin' | 'manager' | 'staff' | 'client';
+export type RoleKey = 'owner' | 'admin' | 'staff' | 'client';
 
 const ROLE_COLORS: Record<RoleKey, { bg: string; text: string; border: string }> = {
     owner: { bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-700 dark:text-purple-300', border: 'border-purple-300 dark:border-purple-700' },
     admin: { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-300', border: 'border-red-300 dark:border-red-700' },
-    manager: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-300 dark:border-blue-700' },
     staff: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-300', border: 'border-green-300 dark:border-green-700' },
     client: { bg: 'bg-gray-100 dark:bg-gray-800', text: 'text-gray-700 dark:text-gray-300', border: 'border-gray-300 dark:border-gray-700' },
 };
@@ -41,7 +40,6 @@ export default function MembersClient({
     const ROLE_LABELS: Record<RoleKey, string> = {
         owner: t('admin.members.role.owner', 'Владелец'),
         admin: t('admin.members.role.admin', 'Администратор'),
-        manager: t('admin.members.role.manager', 'Менеджер'),
         staff: t('admin.members.role.staff', 'Сотрудник'),
         client: t('admin.members.role.client', 'Клиент'),
     };

@@ -19,7 +19,7 @@ type UserRole = {
 const NO_ROLE: UserRole = { isOwner: false, isBusinessManager: false, isStaff: false, isSuperAdmin: false };
 
 /** user_roles keys that open the business dashboard (MANAGER_ROLE_KEYS on the website). */
-const MANAGER_ROLE_KEYS = new Set(['owner', 'admin', 'manager']);
+const MANAGER_ROLE_KEYS = new Set(['owner', 'admin']);
 
 async function hasManagerRole(userId: string): Promise<boolean> {
     const { data: rows, error } = await supabase

@@ -78,7 +78,7 @@ beforeEach(() => {
 describe('business tab menu', () => {
     test('staff management is open to every managing role, like /dashboard/staff', () => {
         expect(MANAGE_MENU.find((item) => item.key === 'staff')).toMatchObject({ route: 'ManageStaff' });
-        for (const role of ['owner', 'admin', 'manager'] as const) {
+        for (const role of ['owner', 'admin'] as const) {
             expect(manageMenuFor(role).map((item) => item.key)).toContain('staff');
         }
     });

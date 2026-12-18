@@ -5,7 +5,11 @@ import {
 } from '@/lib/businessRoleApplicationService';
 
 describe('businessRoleApplicationService role policy', () => {
-    test.each(['admin', 'manager'] as const)('rejects new %s applications', async (requestedRole) => {
+    test.each([
+        ['admin', 'unsupported_role', 'Сейчас можно отправить заявку только на роль владельца или сотрудника.'],
+        // The role manager is retired (20261231330100): the key is not a role at all.
+        ['manager', 'invalid_input', 'Выберите бизнес и роль.'],
+    ] as const)('rejects new %s applications', async (requestedRole, code, message) => {
         const admin = { from: jest.fn() };
 
         const result = await submitBusinessRoleApplication({
@@ -13,7 +17,7 @@ describe('businessRoleApplicationService role policy', () => {
             user: { id: 'user-1' },
             input: {
                 biz_id: '00000000-0000-4000-8000-000000000001',
-                requested_role: requestedRole,
+                requested_role: requestedRole as never,
                 message: 'test',
             },
         });
@@ -21,8 +25,8 @@ describe('businessRoleApplicationService role policy', () => {
         expect(result).toEqual({
             ok: false,
             status: 400,
-            code: 'unsupported_role',
-            message: 'Сейчас можно отправить заявку только на роль владельца или сотрудника.',
+            code,
+            message,
         });
         expect(admin.from).not.toHaveBeenCalled();
     });
@@ -93,7 +97,7 @@ describe('businessRoleApplicationService role policy', () => {
             user: { id: 'user-1', email: 'owner@example.com' },
             input: {
                 biz_id: '00000000-0000-4000-8000-000000000001',
-                requested_role: requestedRole,
+                requested_role: requestedRole as never,
                 message: requestedRole === 'owner' ? 'Я владелец и могу подтвердить бизнес.' : '',
                 evidence_links: { instagram: 'https://instagram.com/test-business' },
             },

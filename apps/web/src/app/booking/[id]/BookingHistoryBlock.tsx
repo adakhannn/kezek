@@ -1,6 +1,6 @@
 'use client';
 
-import { bookingEventReason, bookingEventVia } from '@shared-client/bookingHistory';
+import { bookingActorRole, bookingEventReason, bookingEventVia } from '@shared-client/bookingHistory';
 import type { BookingHistoryDto, BookingHistoryEventDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 
@@ -10,7 +10,7 @@ type Translate = (key: string, fallback?: string) => string;
 
 /** «Айгуль, мастер»; a client, the system and a deleted account have no name. */
 function authorLabel({ actor_role, actor_name }: Pick<BookingHistoryEventDto, 'actor_role' | 'actor_name'>, t: Translate): string {
-    const role = t(`booking.history.actor.${actor_role}`);
+    const role = t(`booking.history.actor.${bookingActorRole(actor_role)}`);
     return actor_name ? `${actor_name}, ${role}` : role;
 }
 

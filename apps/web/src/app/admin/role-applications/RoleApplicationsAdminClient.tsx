@@ -50,7 +50,6 @@ const statusLabelKeys: Record<StatusFilter, I18nKey> = {
 const roleLabelKeys: Record<BusinessRoleKey, I18nKey> = {
     owner: 'admin.roleApplications.role.owner',
     admin: 'admin.roleApplications.role.admin',
-    manager: 'admin.roleApplications.role.manager',
     staff: 'admin.roleApplications.role.staff',
 };
 
@@ -173,7 +172,7 @@ export function RoleApplicationsAdminClient() {
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 <span className="rounded-full bg-[var(--surface-emphasis)] px-3 py-1 text-xs font-medium">
-                                    {t(roleLabelKeys[application.requested_role])}
+                                    {roleLabelKeys[application.requested_role] ? t(roleLabelKeys[application.requested_role]) : application.requested_role}
                                 </span>
                                 <ApplicationReviewStatus status={application.status} t={t} />
                             </div>

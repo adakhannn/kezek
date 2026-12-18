@@ -88,7 +88,7 @@ describe('useUserRole', () => {
         expect(result.current).toMatchObject({ isOwner: true, isBusinessManager: true, isStaff: false, isSuperAdmin: false });
     });
 
-    test.each([['admin', 2], ['manager', 3], ['owner', 1]])('a user_roles %s of a business is a business manager (O3/B10)', async (_key, roleId) => {
+    test.each([['admin', 2], ['owner', 1]])('a user_roles %s of a business is a business manager (O3/B10)', async (_key, roleId) => {
         mockTables({ roleRows: [{ biz_id: 'biz-1', role_id: roleId }], roleKeys: KEYS });
         const { result } = mountHook();
 
@@ -97,6 +97,14 @@ describe('useUserRole', () => {
         const rolesQuery = from.mock.results[from.mock.calls.findIndex(([table]) => table === 'user_roles')].value;
         expect(rolesQuery.eq).toHaveBeenCalledWith('user_id', 'user-1');
         expect(rolesQuery.not).toHaveBeenCalledWith('biz_id', 'is', null);
+    });
+
+    test('the retired role manager opens no Business tab (20261231330100)', async () => {
+        mockTables({ roleRows: [{ biz_id: 'biz-1', role_id: 3 }], roleKeys: KEYS });
+        const { result } = mountHook();
+
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(result.current).toMatchObject({ isOwner: false, isBusinessManager: false });
     });
 
     test('a staff role alone opens no Business tab', async () => {

@@ -1,8 +1,8 @@
 /**
  * E2E: кто может уволить и что уходит вместе с карточкой (docs/api/STAFF_AND_FINANCE.md, dismiss).
- * - менеджер не может уволить, выключить или удалить администратора филиала и владельца;
+ * - держатель старой роли admin не может уволить, выключить или удалить администратора филиала и владельца;
  * - владелец увольняет свою карточку мастера и по-прежнему видит записи;
- * - владелец увольняет менеджера: кабинет для него закрывается.
+ * - владелец увольняет держателя роли admin: кабинет для него закрывается.
  *
  * Свой салон на каждый запуск: права общих аккаунтов не меняются.
  */
@@ -15,7 +15,7 @@ import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('staff-dismissal.spec.ts', ['E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
 
-const PEOPLE = ['owner', 'manager', 'desk'] as const;
+const PEOPLE = ['owner', 'bizadmin', 'desk'] as const;
 type Person = typeof PEOPLE[number];
 
 async function createSalon() {
@@ -38,7 +38,7 @@ async function createSalon() {
     const { data: roles, error } = await admin.from('roles').select('id, key');
     if (error) throw new Error(`E2E roles: ${error.message}`);
     const roleId = (key: string) => roles.find((role) => role.key === key)?.id as string;
-    for (const person of ['owner', 'manager'] as const) await insert('user_roles', { user_id: users[person].id, biz_id: biz, role_id: roleId(person) });
+    for (const person of ['owner', 'bizadmin'] as const) await insert('user_roles', { user_id: users[person].id, biz_id: biz, role_id: roleId(person === 'bizadmin' ? 'admin' : person) });
     const branch = await insert('branches', { biz_id: biz, name: 'E2E Филиал', address: 'Бишкек, ул. Тестовая, 3', is_active: true });
     const service = await insert('services', { biz_id: biz, branch_id: branch, name_ru: 'Стрижка', duration_min: 30, price_from: 500, price_to: 500, active: true });
     for (const person of PEOPLE) {
@@ -73,13 +73,13 @@ async function pageOf(browser: Browser, email: string): Promise<Page> {
 test('увольнение: права уходят с карточкой, владелец остаётся владельцем', async ({ browser }) => {
     test.setTimeout(240_000);
     const { branch, users, rights } = await createSalon();
-    const manager = await pageOf(browser, users.manager.email);
+    const roleAdminPage = await pageOf(browser, users.bizadmin.email);
     const owner = await pageOf(browser, users.owner.email);
 
-    await test.step('менеджеру отказ, ничего не меняется', async () => {
+    await test.step('роли admin отказ, ничего не меняется', async () => {
         for (const person of ['owner', 'desk'] as const) {
             for (const [action, data] of [['dismiss', {}], ['delete', {}], ['update', { full_name: 'E2E', branch_id: branch, is_active: false }]] as const) {
-                const response = await manager.request.post(`/api/staff/${users[person].card}/${action}`, { data });
+                const response = await roleAdminPage.request.post(`/api/staff/${users[person].card}/${action}`, { data });
                 expect(response.status(), `${action} ${person}`).toBe(403);
                 expect((await response.json()).message).toContain('только владелец');
             }
@@ -95,12 +95,12 @@ test('увольнение: права уходят с карточкой, вл�
         await expect(owner.getByText('E2E Клиент увольнения').first()).toBeVisible({ timeout: 30_000 });
     });
 
-    await test.step('владелец выключает администратора филиала в форме и увольняет менеджера', async () => {
+    await test.step('владелец выключает администратора филиала в форме и увольняет держателя роли admin', async () => {
         const off = await owner.request.post(`/api/staff/${users.desk.card}/update`, { data: { full_name: 'E2E desk', branch_id: branch, is_active: false } });
         expect(off.status()).toBe(200);
         expect(await rights('desk')).toEqual({ keys: [], branches: 0 });
-        expect((await owner.request.post(`/api/staff/${users.manager.card}/dismiss`)).status()).toBe(200);
-        expect(await rights('manager')).toEqual({ keys: ['client'], branches: 0 });
-        expect((await manager.request.post(`/api/staff/${users.desk.card}/restore`)).status()).toBe(403);
+        expect((await owner.request.post(`/api/staff/${users.bizadmin.card}/dismiss`)).status()).toBe(200);
+        expect(await rights('bizadmin')).toEqual({ keys: ['client'], branches: 0 });
+        expect((await roleAdminPage.request.post(`/api/staff/${users.desk.card}/restore`)).status()).toBe(403);
     });
 });

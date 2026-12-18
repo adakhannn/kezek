@@ -417,7 +417,8 @@ describe('business management screens', () => {
 
         // The history tells who and why, the oldest first.
         expect(screen.getByText('История записи')).toBeTruthy();
-        expect(screen.getByText('Айгуль, менеджер · Записали по ошибке')).toBeTruthy();
+        // An event written before the role manager was retired reads as the administrator.
+        expect(screen.getByText('Айгуль, администратор · Записали по ошибке')).toBeTruthy();
         expect(screen.getByText('владелец')).toBeTruthy();
     });
 

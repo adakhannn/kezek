@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -148,6 +148,8 @@ let created = false;
         // 20261212090000: a guest review (no account) has its phone as the author; only the server writes it.
         await installLiveFunction(sql, 'public.normalize_booking_phone(text)');
         await sql(read('20261212090000_guest_reviews.sql'));
+        // 20261231330000: the retired role manager leaves the team rules (the suite has none of that role).
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, rating) values ('${guestPaid}', 5)`), /reviews_author_check/);
         await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '0555123456', 5)`), /reviews_author_check/);
         assert.equal(await asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '+996555123456', 5)

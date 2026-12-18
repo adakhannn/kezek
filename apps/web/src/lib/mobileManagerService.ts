@@ -19,7 +19,7 @@ export type ManagedBusinessDto = {
     address: string | null;
     phones: string[] | null;
     tz: string;
-    role: 'owner' | 'admin' | 'manager';
+    role: 'owner' | 'admin';
 };
 
 type ServiceNames = { name_ru: string | null; name_ky: string | null; name_en: string | null };
@@ -82,7 +82,7 @@ export async function listManagedBusinesses({ admin, userId }: { admin: DbTableC
         ok: true,
         data: (data ?? []).map((row: { id: string; name: string; slug: string | null; address: string | null; phones: string[] | null; tz: string | null }) => ({
             id: row.id, name: row.name, slug: row.slug ?? null, address: row.address ?? null, phones: row.phones ?? null,
-            tz: resolveBusinessTimeZone(row.tz), role: roles.get(row.id) ?? 'manager',
+            tz: resolveBusinessTimeZone(row.tz), role: roles.get(row.id) ?? 'admin',
         })),
     };
 }

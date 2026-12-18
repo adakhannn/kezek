@@ -19,7 +19,7 @@ function setup(accounts: Array<{ id: string }>) {
     const admin = {
         rpc: jest.fn().mockResolvedValue({ data: accounts, error: null }),
         from: jest.fn((table: string) => (table === 'roles'
-            ? { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: 'role-manager' }, error: null }) }) }) }
+            ? { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: 'role-owner' }, error: null }) }) }) }
             : { upsert })),
         auth: {
             admin: {
@@ -49,7 +49,7 @@ describe('POST /admin/api/businesses/[id]/members/add (ARCH-03)', () => {
         expect(response.status).toBe(200);
         expect(admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', { p_email: 'Owner@Example.com', p_phone_digits: '996555123456' });
         expect(admin.auth.admin.listUsers).not.toHaveBeenCalled();
-        expect(upsert).toHaveBeenCalledWith({ user_id: 'confirmed-user', role_id: 'role-manager', biz_id: BIZ }, { onConflict: 'user_id,role_id,biz_id' });
+        expect(upsert).toHaveBeenCalledWith({ user_id: 'confirmed-user', role_id: 'role-owner', biz_id: BIZ }, { onConflict: 'user_id,role_id,biz_id' });
     });
 
     test.each(['admin', 'manager'])('%s is no longer given: 400 before any account is created', async (role_key) => {
@@ -58,7 +58,7 @@ describe('POST /admin/api/businesses/[id]/members/add (ARCH-03)', () => {
         const response = await add({ email: 'new@example.com', role_key, sendTempPassword: true });
 
         expect(response.status).toBe(400);
-        expect(await response.json()).toMatchObject({ ok: false, error: 'Роли «Администратор» и «Менеджер» больше не выдаются' });
+        expect(await response.json()).toMatchObject({ ok: false, error: 'Эта роль больше не выдаётся' });
         expect(admin.from).not.toHaveBeenCalled();
         expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
     });

@@ -39,7 +39,7 @@ export interface ShiftDataServiceOptions {
     staffId: string;
     bizId: string;
     targetDate?: Date | string;
-    useServiceClient?: boolean; // Для обхода RLS при просмотре менеджером
+    useServiceClient?: boolean; // Для обхода RLS при просмотре владельцем
 }
 
 export interface ShiftDataServiceResult {

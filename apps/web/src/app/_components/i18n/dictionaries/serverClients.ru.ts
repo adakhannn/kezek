@@ -14,7 +14,7 @@ export const serverClientsRu = {
     'server.clients.noteConflict': 'Заметка изменилась, обновите.',
     'server.clients.noteFailed': 'Не удалось сохранить заметку. Попробуйте ещё раз.',
     'server.clients.pinnedInvalid': 'Передайте от 1 до 200 записей.',
-    'server.clients.mergeForbidden': 'Склеивать карточки могут владелец, администратор и менеджер.',
+    'server.clients.mergeForbidden': 'Склеивать карточки может только владелец.',
     'server.clients.mergeInvalid': 'Эти карточки нельзя склеить.',
     'server.clients.mergeFailed': 'Не удалось склеить карточки. Попробуйте ещё раз.',
     'server.clients.unmergeFailed': 'Не удалось разъединить карточки. Попробуйте ещё раз.',

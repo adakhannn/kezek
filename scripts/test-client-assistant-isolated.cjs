@@ -143,7 +143,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin, client3, client4].map((u) => `('${u}')`).join(', ')};
             ${Object.keys(biz).map((k) => `insert into public.businesses(id, owner_id, tz, name) values ('${biz[k]}', '${owners[k]}', 'Asia/Bishkek', 'Salon ${k}');`).join('\n')}
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}'), ('${master}', '${R.staff}', '${biz.a}'),
                 ('${client}', '${R.client}', '${biz.a}');

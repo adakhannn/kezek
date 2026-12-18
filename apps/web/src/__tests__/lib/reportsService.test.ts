@@ -61,7 +61,7 @@ describe('readBusinessReports', () => {
     test.each([
         ['REPORTS_RANGE_INVALID', '22023', 400, 'Выберите период не длиннее 366 дней, начало не позже окончания.'],
         ['REPORTS_SCOPE_INVALID', '22023', 400, 'Филиал или мастер не найден в вашем бизнесе.'],
-        ['REPORTS_FORBIDDEN', '42501', 403, 'Отчёты доступны владельцу, администратору и менеджеру бизнеса.'],
+        ['REPORTS_FORBIDDEN', '42501', 403, 'Отчёты доступны владельцу бизнеса.'],
         ['relation "x" does not exist', 'XX000', 500, 'Не удалось построить отчёт. Попробуйте ещё раз.'],
         ['permission denied for function business_reports', '42501', 500, 'Не удалось построить отчёт. Попробуйте ещё раз.'],
     ])('%s -> %i without database text', async (message, code, status, text) => {

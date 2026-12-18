@@ -171,16 +171,16 @@ describe('authContext', () => {
             ]);
         });
 
-        it('includes manager businesses from user_roles and roles lookup', async () => {
+        it('includes admin businesses from user_roles and roles lookup', async () => {
             const supabase = createSupabaseMock({
-                roleKeys: ['manager'],
+                roleKeys: ['admin'],
                 userRolesRows: [
-                    { biz_id: 'biz-3', role_id: 'role-manager' },
+                    { biz_id: 'biz-3', role_id: 'role-admin' },
                     { biz_id: 'biz-4', role_id: 'role-staff' },
-                    { biz_id: 'biz-3', role_id: 'role-manager' },
+                    { biz_id: 'biz-3', role_id: 'role-admin' },
                 ],
                 roles: [
-                    { id: 'role-manager', key: 'manager' },
+                    { id: 'role-admin', key: 'admin' },
                     { id: 'role-staff', key: 'staff' },
                 ],
             });
@@ -188,7 +188,7 @@ describe('authContext', () => {
             const profile = await getUserRoleProfile(supabase as never);
 
             expect(profile?.hasManagerRoles).toBe(true);
-            expect(profile?.businesses).toEqual([{ id: 'biz-3', role: 'manager' }]);
+            expect(profile?.businesses).toEqual([{ id: 'biz-3', role: 'admin' }]);
         });
 
         it('an administrator of a branch gets the administrator cabinet and no business dashboard', async () => {
@@ -227,9 +227,9 @@ describe('authContext', () => {
         it('does not grant the business dashboard to a super admin', async () => {
             const supabase = createSupabaseMock({
                 isSuperAdmin: true,
-                roleKeys: ['manager'],
-                userRolesRows: [{ biz_id: 'biz-5', role_id: 'role-manager' }],
-                roles: [{ id: 'role-manager', key: 'manager' }],
+                roleKeys: ['admin'],
+                userRolesRows: [{ biz_id: 'biz-5', role_id: 'role-admin' }],
+                roles: [{ id: 'role-admin', key: 'admin' }],
             });
 
             const profile = await getUserRoleProfile(supabase as never);
@@ -259,7 +259,7 @@ describe('authContext', () => {
             expect(resolveDefaultDashboard(profile)).toEqual({ path: '/dashboard' });
         });
 
-        it('returns /dashboard when user has manager roles (admin/manager only)', () => {
+        it('returns /dashboard when user has manager roles (admin only)', () => {
             const profile = makeProfile({ hasManagerRoles: true, hasOwnerBiz: false });
             expect(resolveDefaultDashboard(profile)).toEqual({ path: '/dashboard' });
         });

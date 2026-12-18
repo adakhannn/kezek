@@ -108,10 +108,11 @@ revoke insert, update, delete on table public.staff from anon;
 
 insert into auth.users values ('${MANAGER}'), ('${INVITEE}'), ('${SECOND}'), ('${THIRD}'), ('${LINKER}'), ('${APPLICANT}'),
     ('${NEWCOMER}'), ('${DISMISSED}'), ('${LATER}');
-insert into public.roles(key, scope) values ('owner', 'business'), ('admin', 'business'), ('manager', 'business'), ('staff', 'business'), ('super_admin', 'platform');
+insert into public.roles(key, scope) values ('owner', 'business'), ('admin', 'business'), ('staff', 'business'), ('super_admin', 'platform');
 insert into public.businesses values ('${BIZ}', 'Salon', null), ('${OTHER_BIZ}', 'Other', null);
 insert into public.branches(id, biz_id, name) values ('${BRANCH}', '${BIZ}', 'Center'), ('${OTHER_BRANCH}', '${OTHER_BIZ}', 'Far');
-insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}'::uuid, '${BIZ}'::uuid, id from public.roles where key = 'manager';
+insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}'::uuid, '${BIZ}'::uuid, id from public.roles where key = 'admin';
+-- MANAGER holds the business-wide role admin: the role manager is retired (20261231330100).
 insert into public.staff(id, biz_id, branch_id, full_name) values
     ('${CARD}', '${BIZ}', '${BRANCH}', 'Invited'), ('${CARD_DECLINED}', '${BIZ}', '${BRANCH}', 'Declined'),
     ('${CARD_STALE}', '${BIZ}', '${BRANCH}', 'Stale'), ('${CARD_EXTRA}', '${BIZ}', '${BRANCH}', 'Extra');

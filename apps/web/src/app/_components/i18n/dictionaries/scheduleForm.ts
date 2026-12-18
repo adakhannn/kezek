@@ -246,7 +246,7 @@ export const scheduleFormEn = {
     'scheduleForm.loadError': "Could not load schedule.",
     'scheduleForm.retry': "Retry",
     'scheduleForm.emptyTitle': "Schedule not set",
-    'scheduleForm.emptyHint': "Your manager will assign working hours. Client bookings are unavailable until then.",
+    'scheduleForm.emptyHint': "The owner will assign working hours. Client bookings are unavailable until then.",
     'scheduleForm.absence': "Absence",
     'scheduleForm.branchUnavailable': "Branch unavailable",
     'scheduleForm.branch': "Branch",

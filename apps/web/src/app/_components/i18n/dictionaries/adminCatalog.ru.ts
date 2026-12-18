@@ -27,7 +27,6 @@ export const adminCatalogRu = {
     'admin.membersPage.backToMembers': 'К участникам',
     'admin.members.role.owner': 'Владелец',
     'admin.members.role.admin': 'Администратор',
-    'admin.members.role.manager': 'Менеджер',
     'admin.members.role.staff': 'Сотрудник',
     'admin.members.role.client': 'Клиент',
     'admin.members.loading': 'Загрузка участников...',

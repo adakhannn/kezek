@@ -66,7 +66,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.digest.title': 'Жуманын жыйынтыгы',
     'reports.digest.intro': 'Жума: {range}',
     'reports.digest.loadError': 'Жуманын жыйынтыгы жүктөлгөн жок',
-    'reports.digest.forbidden': 'Жуманын жыйынтыгын бизнестин ээси жана менеджерлери көрөт.',
+    'reports.digest.forbidden': 'Жуманын жыйынтыгын бизнестин ээси көрөт.',
     'reports.digest.empty.title': 'Биринчи жыйынтык дүйшөмбү күнү эртең менен келет.',
     'reports.digest.empty.message': 'Азырынча каалаган мезгилдин отчётторун ачсаңыз болот.',
     'reports.digest.money': 'Акча',

@@ -3,7 +3,7 @@ import type { serverAssistantRu } from './serverAssistant.ru';
 // English server messages of the AI assistant; see serverAssistant.ru.ts.
 export const serverAssistantEn: Record<keyof typeof serverAssistantRu, string> = {
     'server.assistant.unavailable': 'The assistant is not available yet.',
-    'server.assistant.forbidden': 'The assistant is available to the owner, admins and managers of the business.',
+    'server.assistant.forbidden': 'The assistant is available to the business owner.',
     'server.assistant.invalidRequest': 'Could not read the question. Reload the page and ask again.',
     'server.assistant.questionTooLong': 'The question is too long: at most 1000 characters.',
     'server.assistant.rateLimited': 'Too many questions in a row. Please wait a minute.',

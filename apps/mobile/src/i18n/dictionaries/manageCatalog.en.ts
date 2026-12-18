@@ -183,7 +183,7 @@ export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.business.timeZoneSettings.futureBookings': 'The time zone cannot be changed while there are upcoming bookings. Move or cancel them and try again.',
     'catalog.business.timeZoneSettings.heading': 'Time zone',
     'catalog.business.shiftLocation.heading': 'Open shifts near the branch',
-    'catalog.business.shiftLocation.description': 'A master opens the shift only near the branch they work at today, by the phone location. A manager can open a shift for a master without the check. Branches without a map point are not checked.',
+    'catalog.business.shiftLocation.description': 'A master opens the shift only near the branch they work at today, by the phone location. The owner can open a shift for a master without the check. Branches without a map point are not checked.',
     'catalog.business.shiftLocation.radius': 'up to {value} m',
     'catalog.business.shiftLocation.off': 'Do not check',
     'catalog.business.shiftLocation.hint': 'The phone GPS accuracy is allowed for (up to 150 m).',

@@ -68,7 +68,7 @@ export const reportsRu = {
     'reports.digest.title': 'Итоги недели',
     'reports.digest.intro': 'Неделя {range}',
     'reports.digest.loadError': 'Не удалось загрузить итоги недели',
-    'reports.digest.forbidden': 'Итоги недели видят владелец и управляющие бизнеса.',
+    'reports.digest.forbidden': 'Итоги недели видит владелец бизнеса.',
     'reports.digest.empty.title': 'Первые итоги придут в понедельник утром.',
     'reports.digest.empty.message': 'А пока можно открыть отчёты за любой период.',
     'reports.digest.money': 'Деньги',

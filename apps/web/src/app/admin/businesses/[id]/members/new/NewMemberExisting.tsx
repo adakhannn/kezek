@@ -18,7 +18,7 @@ type UserMini = {
 type SearchResp = { ok: true; items: UserMini[] } | { ok: false; error: string };
 type MutResp = { ok: true } | { ok: false; error: string };
 
-// 'admin' and 'manager' are no longer given (src/lib/businessMemberRoleKeys.ts).
+// 'admin' is no longer given (src/lib/businessMemberRoleKeys.ts).
 const ELEVATED = ['owner', 'staff'] as const;
 type ElevatedRole = typeof ELEVATED[number];
 

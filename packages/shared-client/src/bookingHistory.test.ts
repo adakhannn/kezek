@@ -1,4 +1,4 @@
-import { bookingEventReason, bookingEventVia, bookingMoveNeedsCall, moveReason } from './bookingHistory';
+import { bookingActorRole, bookingEventReason, bookingEventVia, bookingMoveNeedsCall, moveReason } from './bookingHistory';
 
 const event = { kind: 'cancelled', actor_role: 'manager', via: 'cabinet', reason_code: null, reason_text: null } as const;
 
@@ -8,6 +8,11 @@ describe('booking history lines', () => {
         expect(bookingEventReason({ ...event, reason_code: 'other', reason_text: 'Отключили воду' })).toEqual({ kind: 'text', text: 'Отключили воду' });
         expect(bookingEventReason({ ...event, reason_code: 'other' })).toEqual({ kind: 'not_stated' });
         expect(bookingEventReason(event)).toEqual({ kind: 'not_stated' });
+    });
+
+    test('an event of the retired role manager reads as the administrator; other roles stay', () => {
+        expect(bookingActorRole('manager')).toBe('admin');
+        for (const role of ['owner', 'admin', 'branch_admin', 'master', 'client', 'platform', 'system'] as const) expect(bookingActorRole(role)).toBe(role);
     });
 
     test('nobody is asked for a reason where none is given', () => {

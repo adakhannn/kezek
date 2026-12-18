@@ -197,7 +197,7 @@ describe('delivery', () => {
         const byToken = Object.fromEntries(pushes().map((push) => [push.to, push]));
         expect(byToken['ExponentPushToken[master-aaaaaaaa]'].data).toEqual({ type: 'day_off', event: 'frozen_week_changed', bizId: BIZ, staffId: MASTER, day: '2026-12-10' });
         expect(byToken['ExponentPushToken[owner-aaaaaaaaa]'].data).toEqual({ type: 'day_off', event: 'frozen_week_changed', bizId: BIZ, day: '2026-12-10' });
-        expect(byToken['ExponentPushToken[owner-aaaaaaaaa]'].body).toMatch(/^A manager changed days off in the current week: Айбек — Thu,? 10 December\.$/);
+        expect(byToken['ExponentPushToken[owner-aaaaaaaaa]'].body).toMatch(/^The owner changed days off in the current week: Айбек — Thu,? 10 December\.$/);
     });
 
     test('weekly_summary: read the board as a manager, no staffId and no day in the data', async () => {

@@ -1,7 +1,8 @@
 /**
  * Who reaches /api/branches/closures, with the real rule of the managers' cabinet (getBizContextForManagers). An administrator holds a row of
  * branch_admins and nothing else: the schedule is closed to them (docs/ADMINISTRATOR.md), also when their last business is chosen. The database
- * would answer every command here, so only the route can refuse; it refuses them too (scripts/sql/probe-branch-closures.sql).
+ * would answer every command here, so only the route can refuse; it refuses them too (scripts/sql/probe-branch-closures.sql). The retired key
+ * manager (20261231330100) opens nothing: a row with it is refused like a stranger.
  */
 jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -47,9 +48,9 @@ beforeEach(() => {
         roles: ROLES,
         businesses: [{ id: BIZ, owner_id: 'owner', slug: 'salon', name: 'Салон' }],
         branch_admins: [{ user_id: 'administrator', branch_id: BRANCH }, { user_id: 'administrator-master', branch_id: BRANCH }],
-        user_roles: [['manager', 'manager'], ['administrator-master', 'staff'], ['master', 'staff'], ['client', 'client']]
+        user_roles: [['role-admin', 'admin'], ['manager', 'manager'], ['administrator-master', 'staff'], ['master', 'staff'], ['client', 'client']]
             .map(([user_id, key]) => ({ user_id, biz_id: BIZ, role_id: `role-${key}` })),
-        user_current_business: ['owner', 'manager', 'administrator', 'administrator-master', 'master', 'client', 'stranger'].map((user_id) => ({ user_id, biz_id: BIZ })),
+        user_current_business: ['owner', 'role-admin', 'manager', 'administrator', 'administrator-master', 'master', 'client', 'stranger'].map((user_id) => ({ user_id, biz_id: BIZ })),
     };
     const client = { from, rpc, auth: { getUser: async () => ({ data: { user: user ? { id: user } : null }, error: null }) } };
     jest.mocked(getServiceClient).mockReturnValue(client as never);
@@ -65,13 +66,13 @@ const CALLS: Array<[string, () => Promise<Response>]> = [
 ];
 
 describe.each(CALLS)('%s', (_name, run) => {
-    test.each(['owner', 'manager'])('%s', async (who) => {
+    test.each(['owner', 'role-admin'])('%s', async (who) => {
         user = who;
         expect((await run()).status).toBe(200);
         expect(commands).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ p_actor: who, p_biz: BIZ }));
     });
 
-    test.each([['administrator', 403], ['administrator-master', 403], ['master', 403], ['client', 403], ['stranger', 403], [null, 401]])('%s is refused', async (who, status) => {
+    test.each([['manager', 403], ['administrator', 403], ['administrator-master', 403], ['master', 403], ['client', 403], ['stranger', 403], [null, 401]])('%s is refused', async (who, status) => {
         user = who;
         expect((await run()).status).toBe(status);
         expect(commands).not.toHaveBeenCalled();

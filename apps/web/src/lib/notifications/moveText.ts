@@ -1,4 +1,4 @@
-import type { CancellationParts } from './cancellationText';
+import { retiredRoleAsAdmin, type CancellationParts } from './cancellationText';
 import { formatNotificationDateTime, notificationText, type NotificationLocale, type NotificationTextKey } from './notificationText';
 
 import type { BookingMove } from '@/lib/bookingHistoryService';
@@ -29,7 +29,7 @@ export function moveParts(move: BookingMove, timezone: string, locale: Notificat
         return { title: text(asked ? 'server.notifications.titleMoveAsked' : time ? 'server.notifications.titleMoveClient' : 'server.notifications.titleMoveClientMaster'), lines, bookAgainUrl: null };
     }
 
-    const role = text(`server.notifications.cancelActor.${move.actorRole}`);
+    const role = text(`server.notifications.cancelActor.${retiredRoleAsAdmin(move.actorRole)}`);
     lines.push({ label: text('server.notifications.moveWho'), text: move.actorName ? text('server.notifications.cancelActor.named', { name: move.actorName, role }) : role });
     lines.push({ label: text('server.notifications.cancelReason'), text: reason ?? text('server.notifications.cancelNotStated') });
     if (move.clientTold && audience === 'manager') lines.push({ label: null, text: text('server.notifications.moveClientTold') });

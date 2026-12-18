@@ -10,7 +10,7 @@ set local idle_in_transaction_session_timeout = '30s';
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_manager uuid := gen_random_uuid(); v_desk uuid := gen_random_uuid(); v_master uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_desk uuid := gen_random_uuid(); v_master uuid := gen_random_uuid();
     v_client uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid(); v_user uuid;
     v_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_staff uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
     v_old uuid := gen_random_uuid(); v_booking uuid; v_request uuid; v_tz text; v_day date; v_payload jsonb; v_result jsonb; v_history jsonb; v_case record; v_message text;
@@ -31,7 +31,7 @@ begin
     -- A time zone where it is the middle of the day now: the live queue needs some day left.
     select z into v_tz from unnest(array['Asia/Bishkek', 'UTC', 'America/New_York', 'Pacific/Auckland']) with ordinality x(z, n)
      where extract(hour from now() at time zone z) between 6 and 18 order by n limit 1;
-    foreach v_user in array array[v_owner, v_manager, v_desk, v_master, v_client, v_stranger] loop
+    foreach v_user in array array[v_owner, v_role_admin, v_desk, v_master, v_client, v_stranger] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.profiles(id, full_name) values (v_client, 'Probe Client'), (v_desk, 'Probe Desk')
@@ -39,7 +39,7 @@ begin
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz) values (v_biz, v_owner, 'Probe author', 'probe-' || left(v_biz::text, 13), true, v_tz);
     update public.businesses set walk_in_queue_mode = 'clients', walk_in_requires_shift = false, walk_in_join_radius_m = null where id = v_biz;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_manager, v_biz, r.id from public.roles r where r.key = 'manager';
+    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, r.id from public.roles r where r.key = 'admin';
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_desk);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values (v_staff, v_biz, v_branch, 'Probe Master', v_master, true);
     insert into public.services(id, biz_id, branch_id, name_ru, duration_min, price_from, price_to, active) values (v_cut, v_biz, v_branch, 'Стрижка', 15, 100, 100, true);
@@ -52,7 +52,7 @@ begin
     -- Everyone who can make a booking, each way: who the history names. A repeat of the request writes nothing more.
     for v_case in select * from (values
         ('guest', null::uuid, 1, 'client', 'client', null), ('client', v_client, 2, 'client', 'client', null),
-        ('internal', v_owner, 3, 'owner', 'cabinet', null), ('internal', v_manager, 4, 'manager', 'cabinet', null),
+        ('internal', v_owner, 3, 'owner', 'cabinet', null), ('internal', v_role_admin, 4, 'admin', 'cabinet', null),
         ('internal', v_desk, 5, 'branch_admin', 'cabinet', 'Probe Desk'), ('internal', v_master, 6, 'master', 'cabinet', 'Probe Master'),
         ('client_web', v_client, 7, 'client', 'queue', null), ('reception', v_desk, 8, 'branch_admin', 'queue', 'Probe Desk'),
         ('staff', v_master, 9, 'master', 'queue', 'Probe Master')) c(way, actor, n, role, via, name) loop
@@ -70,7 +70,7 @@ begin
         v_booking := coalesce(v_result ->> 'booking_id', v_result -> 'entry' ->> 'booking_id')::uuid;
         v_history := public.booking_history(v_booking, v_owner);
         if v_history -> 'created_by' is distinct from jsonb_build_object('actor_role', v_case.role, 'via', v_case.via, 'actor_name', v_case.name)
-            and not (v_case.role in ('owner', 'manager') and v_history -> 'created_by' ->> 'actor_role' = v_case.role and v_history -> 'created_by' ->> 'via' = v_case.via) then
+            and not (v_case.role in ('owner', 'admin') and v_history -> 'created_by' ->> 'actor_role' = v_case.role and v_history -> 'created_by' ->> 'via' = v_case.via) then
             raise exception 'PROBE: % by % is remembered as %', v_case.way, v_case.role, v_history -> 'created_by';
         end if;
         if v_history -> 'events' <> '[]'::jsonb then raise exception 'PROBE: the list got something an installed app may not know: %', v_history -> 'events'; end if;
@@ -82,7 +82,7 @@ begin
     -- A booking of before this file has no author; a later change does not give it one.
     insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id)
         values (v_old, v_biz, v_branch, v_cut, v_staff, (v_day + 3 + time '10:00') at time zone v_tz, (v_day + 3 + time '10:15') at time zone v_tz, 'confirmed', v_client);
-    perform public.cancel_booking_by_business(v_old, v_biz, v_manager, 'mistake', null);
+    perform public.cancel_booking_by_business(v_old, v_biz, v_role_admin, 'mistake', null);
     v_history := public.booking_history(v_old, v_master);
     if v_history -> 'created_by' <> 'null'::jsonb or jsonb_array_length(v_history -> 'events') <> 1 or v_history -> 'events' -> 0 ->> 'kind' <> 'cancelled' then
         raise exception 'PROBE: an old booking has another history: %', v_history;

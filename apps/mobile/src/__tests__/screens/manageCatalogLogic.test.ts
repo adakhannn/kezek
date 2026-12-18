@@ -52,7 +52,7 @@ const apiError = (status: number, body: Record<string, unknown>) =>
 describe('manage menu (website /dashboard roles)', () => {
     test('services and branches for every managing role, settings for the owner only', () => {
         expect(manageMenuFor('owner').map((item) => item.key)).toEqual(expect.arrayContaining(['services', 'branches', 'settings']));
-        for (const role of ['admin', 'manager'] as const) {
+        for (const role of ['admin'] as const) {
             const keys = manageMenuFor(role).map((item) => item.key);
             expect(keys).toEqual(expect.arrayContaining(['services', 'branches']));
             expect(keys).not.toContain('settings');

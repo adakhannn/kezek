@@ -351,7 +351,8 @@ describe('a cancellation by the business (docs/BOOKING_CANCELLATION.md)', () => 
         }
         expect(bodyFor(plan, 'push', 'token-client')).toContain('Причина: Мастер не сможет принять');
         for (const message of [bodyFor(plan, 'email', ['office@example.invalid']), bodyFor(plan, 'telegram', 2), bodyFor(plan, 'telegram', 3), bodyFor(plan, 'push', 'token-owner-user')]) {
-            expect(message).toContain('Айгуль, менеджер');
+            // An event written before the role manager was retired reads as the administrator.
+            expect(message).toContain('Айгуль, администратор');
             expect(message).toContain('Мастер не сможет принять');
             expect(message).not.toContain('/b/salon');
         }

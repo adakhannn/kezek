@@ -56,7 +56,7 @@ export const legalEn = {
     'legal.privacy.s5.title': '5. Disclosure of data to third parties',
     'legal.privacy.s5.p1': 'We do not sell personal data or share it for advertising. Data is shared only with those needed for your booking and for running the Service, and when the law requires it.',
     'legal.privacy.s5.p2': 'Recipients of data:',
-    'legal.privacy.s5.i1': 'The business you book with: the owner, managers and your staff member see the booking — name, phone, e-mail, services, time, status and review. Branch administrators see the name, services, time, status and the last digits of the phone; they open full numbers one at a time, and each is noted in the business log. A staff member who has opened the salon’s shared computer with their PIN sees the same data under the same rules',
+    'legal.privacy.s5.i1': 'The business you book with: the owner and your staff member see the booking — name, phone, e-mail, services, time, status and review. Branch administrators see the name, services, time, status and the last digits of the phone; they open full numbers one at a time, and each is noted in the business log. A staff member who has opened the salon’s shared computer with their PIN sees the same data under the same rules',
     'legal.privacy.s5.i2': 'Services that work for Kezek on our behalf — listed in section 6; Google, Yandex, Apple, Telegram and WhatsApp when you sign in, only what you allowed them to share',
     'legal.privacy.s5.i3': 'Government authorities, only on a lawful request',
     'legal.privacy.processors.title': '6. Services that process data on our behalf',

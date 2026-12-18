@@ -46,7 +46,7 @@ export function CancelReasonFields({ label, code, text, onCode, onText, disabled
                     />
                     <p id={`${id}-hint`} className="type-caption text-[var(--text-muted)]">
                         {request
-                            ? t('booking.cancelRequest.askOtherHint', 'Текст увидят владелец и менеджеры. Не пишите о здоровье и личных делах. От 5 до 200 символов.')
+                            ? t('booking.cancelRequest.askOtherHint', 'Текст увидят владелец и администраторы. Не пишите о здоровье и личных делах. От 5 до 200 символов.')
                             : t('booking.cancelReason.otherHint', 'Клиент увидит этот текст. Не пишите о здоровье и личных делах. От 5 до 200 символов.')}
                     </p>
                 </div>

@@ -241,10 +241,10 @@ cross join generate_series(0, 6) as d
 where st.id in ('${IDS.staff}', '${IDS.staffMulti}')
   and not exists (select 1 from public.working_hours w where w.staff_id = st.id and w.day_of_week = d);
 
--- Roles: owner of the business, the multi-role account is also its manager (and a staff card above).
+-- Roles: owner of the business, the multi-role account also holds the old business-wide role admin (and a staff card above).
 insert into public.user_roles (user_id, biz_id, role_id)
 select x.user_id, '${IDS.business}'::uuid, r.id
-from (values ('${u.owner}'::uuid, 'owner'), ('${u.multiRole}'::uuid, 'manager')) as x(user_id, role_key)
+from (values ('${u.owner}'::uuid, 'owner'), ('${u.multiRole}'::uuid, 'admin')) as x(user_id, role_key)
 join public.roles r on r.key = x.role_key
 on conflict (user_id, role_id, biz_key) do nothing;
 

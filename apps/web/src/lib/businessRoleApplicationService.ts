@@ -1,6 +1,6 @@
 import { isUuid } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
-export type BusinessRoleKey = 'owner' | 'admin' | 'manager' | 'staff';
+export type BusinessRoleKey = 'owner' | 'admin' | 'staff';
 export type BusinessRoleApplicationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 // A whole message per role, not a label inserted into one: the API answers in the language of the
@@ -8,11 +8,10 @@ export type BusinessRoleApplicationStatus = 'pending' | 'approved' | 'rejected' 
 const ALREADY_HAS_ROLE_MESSAGES: Record<BusinessRoleKey, string> = {
     owner: 'У вас уже есть роль «Владелец» в этом бизнесе.',
     admin: 'У вас уже есть роль «Администратор» в этом бизнесе.',
-    manager: 'У вас уже есть роль «Менеджер» в этом бизнесе.',
     staff: 'У вас уже есть роль «Сотрудник» в этом бизнесе.',
 };
 
-export const BUSINESS_ROLE_OPTIONS: BusinessRoleKey[] = ['owner', 'admin', 'manager', 'staff'];
+export const BUSINESS_ROLE_OPTIONS: BusinessRoleKey[] = ['owner', 'admin', 'staff'];
 export const SUBMITTABLE_BUSINESS_ROLE_OPTIONS: BusinessRoleKey[] = ['owner', 'staff'];
 
 type DbClient = {

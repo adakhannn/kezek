@@ -33,6 +33,14 @@ export function bookingEventReason(
     return team && event.via !== 'queue' ? { kind: 'not_stated' } : null;
 }
 
+/**
+ * The word for who did it. The role manager was retired on 18 December 2026 (20261231330100); an event written before keeps
+ * 'manager' and is told as the business-wide role it was, «администратор».
+ */
+export function bookingActorRole(role: BookingHistoryEventDto['actor_role']): Exclude<BookingHistoryEventDto['actor_role'], 'manager'> {
+    return role === 'manager' ? 'admin' : role;
+}
+
 /** The reason of a move as its client reads it; null when there is none to tell, or the client asked for it. */
 export function moveReason(move: { reason_code: BookingCancelReasonCode | null; reason_text: string | null }):
     { kind: 'text'; text: string } | { kind: 'code'; code: BookingCancelReasonCode } | null {

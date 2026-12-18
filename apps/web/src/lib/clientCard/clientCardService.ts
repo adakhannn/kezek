@@ -25,7 +25,7 @@ export type ClientCardFailure = { ok: false; status: 400 | 403 | 404 | 500; erro
 export type ClientCardResult<T> = { ok: true; data: T } | ClientCardFailure;
 
 /** The opener's role in the business, for the client_card_opened analytics event (staff: a master, step 2). */
-export type ClientCardViewerRole = 'owner' | 'admin' | 'manager' | 'platform_admin' | 'staff';
+export type ClientCardViewerRole = 'owner' | 'admin' | 'platform_admin' | 'staff';
 
 function failure(scope: string, error: RpcError): ClientCardFailure {
     const text = `${error?.message ?? ''}`;
@@ -81,7 +81,7 @@ export async function readClientCard(
 }
 
 /**
- * The caller's role in the business, for client_card_opened: the owner, an admin or manager role, else the platform
+ * The caller's role in the business, for client_card_opened: the owner or an admin role, else the platform
  * admin (the RPC has already let the caller in). Null when the roles cannot be read: no event, the card still opens.
  */
 export async function readViewerRole(admin: DbTableClient, userId: string, bizId: string): Promise<ClientCardViewerRole | null> {

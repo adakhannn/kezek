@@ -421,7 +421,7 @@ AS $function$
         when exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor) then 'owner'
         else coalesce(
             (select r.key from public.user_roles u join public.roles r on r.id = u.role_id
-              where u.user_id = p_actor and u.biz_id = p_biz and r.key in ('owner', 'admin', 'manager')
+              where u.user_id = p_actor and u.biz_id = p_biz and r.key in ('owner', 'admin')
               order by case r.key when 'owner' then 1 when 'admin' then 2 else 3 end limit 1),
             case when exists (select 1 from public.branch_admins a where a.branch_id = p_branch and a.user_id = p_actor) then 'branch_admin'
                  when exists (select 1 from public.staff s where s.biz_id = p_biz and s.user_id = p_actor) then 'master'
@@ -1685,7 +1685,7 @@ begin
             select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
             union
             select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
-             where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
+             where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'staff')
         )
         select 1 from team t where o_account is not null and t.id = o_account
         union all
@@ -2011,7 +2011,7 @@ AS $function$
     from (select b.owner_id as u from public.businesses b where b.id = p_biz
           union all
           select ur.user_id from public.user_roles ur join public.roles r on r.id = ur.role_id
-          where ur.biz_id = p_biz and r.key in ('owner', 'admin', 'manager')) x
+          where ur.biz_id = p_biz and r.key in ('owner', 'admin')) x
 $function$
 ;
 
@@ -2924,7 +2924,7 @@ AS $function$
                 or exists (select 1 from public.staff s where s.biz_id = p_biz_id and s.user_id = p_client_id)
                 or exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
                             where ur.biz_id = p_biz_id and ur.user_id = p_client_id
-                              and ro.key in ('owner', 'admin', 'manager', 'staff'))))
+                              and ro.key in ('owner', 'admin', 'staff'))))
         or private.is_business_team_phone(p_biz_id, p_phone);
 $function$
 ;
@@ -2943,7 +2943,7 @@ AS $function$
                      from (select z.owner_id as id from public.businesses z where z.id = p_biz_id
                            union select s.user_id from public.staff s where s.biz_id = p_biz_id
                            union select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
-                                  where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')) team
+                                  where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'staff')) team
                      join public.profiles p on p.id = team.id
                     where public.normalize_booking_phone(p.phone) = p_phone));
 $function$
@@ -3460,7 +3460,7 @@ AS $function$
         select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
         union
         select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
-         where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
+         where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'staff')
     ), team_phones as (
         select x.phone
           from (select public.normalize_booking_phone(s.phone) as phone from public.staff s where s.biz_id = p_biz_id
@@ -4221,7 +4221,7 @@ AS $function$
 begin
     if (exists (select 1 from public.businesses b where b.id = old.biz_id and b.owner_id = old.user_id)
         or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
-                    where ur.user_id = old.user_id and ur.biz_id = old.biz_id and r.key in ('owner', 'admin', 'manager'))
+                    where ur.user_id = old.user_id and ur.biz_id = old.biz_id and r.key in ('owner', 'admin'))
         or exists (select 1 from public.branch_admins ba join public.branches b on b.id = ba.branch_id
                     where ba.user_id = old.user_id and b.biz_id = old.biz_id))
        and not (public.is_super_admin()
@@ -4258,7 +4258,7 @@ begin
      where b.id = ba.branch_id and b.biz_id = old.biz_id and ba.user_id = old.user_id;
     delete from public.user_roles ur using public.roles r
      where r.id = ur.role_id and ur.user_id = old.user_id and ur.biz_id = old.biz_id
-       and (r.key = 'staff' or r.key in ('admin', 'manager')
+       and (r.key = 'staff' or r.key = 'admin'
             and not exists (select 1 from public.businesses b where b.id = old.biz_id and b.owner_id = old.user_id)
             and not exists (select 1 from public.user_roles o join public.roles k on k.id = o.role_id
                              where o.user_id = old.user_id and o.biz_id = old.biz_id and k.key = 'owner'));
@@ -7770,7 +7770,7 @@ AS $function$
             else coalesce((select jsonb_agg(distinct p.id) from (
                 select z.owner_id as id from public.businesses z where z.id = r.biz_id
                 union all select u.user_id from public.user_roles u join public.roles k on k.id = u.role_id
-                    where u.biz_id = r.biz_id and k.key in ('owner', 'admin', 'manager')
+                    where u.biz_id = r.biz_id and k.key in ('owner', 'admin')
                 union all select a.user_id from public.branch_admins a where a.branch_id = b.branch_id) p
                 where p.id is not null and p.id is distinct from r.requested_by), '[]'::jsonb) end)
       from public.booking_notification_outbox o
@@ -7947,7 +7947,7 @@ begin
         'manager_ids', coalesce((select jsonb_agg(distinct p.id) from (
             select z.owner_id as id from public.businesses z where z.id = v_booking.biz_id
             union all select u.user_id from public.user_roles u join public.roles k on k.id = u.role_id
-                where u.biz_id = v_booking.biz_id and k.key in ('owner', 'admin', 'manager')
+                where u.biz_id = v_booking.biz_id and k.key in ('owner', 'admin')
             union all select a.user_id from public.branch_admins a where a.branch_id = v_booking.branch_id) p where p.id is not null), '[]'::jsonb));
 end;
 $function$
@@ -9286,13 +9286,13 @@ begin
           left join phone_owner po on x.client_id is null and x.root_account is null and po.phone = x.guest_phone
     ), team_ids as (
         -- private.is_business_team_member (20261212090000) as two sets, evaluated once per call:
-        -- the owner, staff cards and owner/admin/manager/staff roles, and their phones.
+        -- the owner, staff cards and owner/admin/staff roles, and their phones.
         select z.owner_id as id from public.businesses z where z.id = p_biz_id and z.owner_id is not null
         union
         select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
         union
         select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
-         where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
+         where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'staff')
     ), team_phones as (
         select x.phone
           from (select public.normalize_booking_phone(s.phone) as phone from public.staff s where s.biz_id = p_biz_id
@@ -10044,7 +10044,7 @@ begin
     if not v_edit
        and not exists (select 1 from public.staff st where st.biz_id = v_biz and st.user_id = p_actor and st.is_active)
        and not exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
-                        where ur.user_id = p_actor and ur.biz_id = v_biz and r.key in ('owner', 'admin', 'manager'))
+                        where ur.user_id = p_actor and ur.biz_id = v_biz and r.key in ('owner', 'admin'))
        and not exists (select 1 from public.branch_admins ba join public.branches b on b.id = ba.branch_id
                         where ba.user_id = p_actor and b.biz_id = v_biz) then
         raise exception using errcode = '42501', message = 'SECTION_FORBIDDEN';
@@ -12408,7 +12408,7 @@ begin
            -- is a real client whose review counts.
            and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
                             where ur.biz_id = z.id and ur.user_id = r.client_id
-                              and ro.key in ('owner', 'admin', 'manager', 'staff'))
+                              and ro.key in ('owner', 'admin', 'staff'))
            -- A guest review from a team phone does not count either.
            and (r.client_id is not null or not private.is_business_team_phone(z.id, r.guest_phone))
            -- A guest review counts only for a booking the guest made online (not a phone typed at the desk).
@@ -12440,7 +12440,7 @@ begin
          where p.n >= v_min
     ), period_clients as (
         -- Paid visits in the period of every master with counted reviews; the business's own team (owner,
-        -- masters, owner/admin/manager/staff roles) is left out as for reviews. Identity: client_id, as the
+        -- masters, owner/admin/staff roles) is left out as for reviews. Identity: client_id, as the
         -- loyalty part of the work index (guests without an account are not counted).
         select b.staff_id, b.client_id, min(b.start_at) as first_visit, count(*)::integer as visits
           from public.bookings b
@@ -12453,7 +12453,7 @@ begin
            and not exists (select 1 from public.staff s2 where s2.biz_id = z.id and s2.user_id = b.client_id)
            and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
                             where ur.biz_id = z.id and ur.user_id = b.client_id
-                              and ro.key in ('owner', 'admin', 'manager', 'staff'))
+                              and ro.key in ('owner', 'admin', 'staff'))
          group by b.staff_id, b.client_id
     ), master_returning as (
         -- A client returns: two or more paid visits in the period, or a paid visit with the same master in
@@ -15248,7 +15248,7 @@ AS $function$
     select p_actor_id is not null and (
         exists(select 1 from public.businesses b where b.id=p_biz_id and b.owner_id=p_actor_id)
         or exists(select 1 from public.user_roles u join public.roles r on r.id=u.role_id
-            where u.user_id=p_actor_id and u.biz_id=p_biz_id and r.key in ('owner','admin','manager'))
+            where u.user_id=p_actor_id and u.biz_id=p_biz_id and r.key in ('owner','admin'))
         or public.finance_is_platform_admin(p_actor_id)
     );
 $function$
@@ -21547,7 +21547,7 @@ AS $function$
     select p_actor is not null and (
         exists(select 1 from public.businesses where id=p_biz and owner_id=p_actor)
         or exists(select 1 from public.user_roles ur join public.roles r on r.id=ur.role_id
-                  where ur.user_id=p_actor and (r.key='super_admin' or (ur.biz_id=p_biz and r.key in ('owner','admin','manager'))))
+                  where ur.user_id=p_actor and (r.key='super_admin' or (ur.biz_id=p_biz and r.key in ('owner','admin'))))
     );
 $function$
 ;

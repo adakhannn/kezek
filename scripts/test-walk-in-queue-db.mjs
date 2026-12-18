@@ -99,7 +99,7 @@ async function main() {
     const B1 = id('biz1');
     const B2 = id('biz2');
     const [A, BR2, OTHER] = [id('branchA'), id('branchB'), id('branchOther')];
-    const users = ['owner1', 'owner2', 'manager1', 'master1', 'master2', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
+    const users = ['owner1', 'owner2', 'admin1', 'master1', 'master2', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
     const masters = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
     // Confirmed phones of the accounts the desk links (20261214090000: an account only by its typed contact or a past booking).
     const phoneBase = String(parseInt(tag.slice(0, 6), 16) % 1_000_000).padStart(6, '0');
@@ -119,7 +119,7 @@ async function main() {
                 (${lit(A)}, ${lit(B1)}, 'Центр', true, st_setsrid(st_makepoint(72.7985, 40.5283), 4326)::geography),
                 (${lit(BR2)}, ${lit(B1)}, 'Второй', true, null),
                 (${lit(OTHER)}, ${lit(B2)}, 'Чужой', true, null);
-            insert into public.user_roles(user_id, biz_id, role_id) select ${lit(id('manager1'))}, ${lit(B1)}, r.id from public.roles r where r.key = 'manager';
+            insert into public.user_roles(user_id, biz_id, role_id) select ${lit(id('admin1'))}, ${lit(B1)}, r.id from public.roles r where r.key = 'admin';
             insert into public.staff(id, biz_id, branch_id, full_name, is_active, user_id, created_at) values
                 ${masters.map((m, i) => `(${lit(id(m))}, ${lit(B1)}, ${lit(m === 'm7' ? BR2 : A)}, 'Мастер ${m}', true, ${m === 'm1' ? lit(id('master1')) : m === 'm2' ? lit(id('master2')) : 'null'}, now() - interval '${10 - i} days')`).join(',\n')},
                 (${lit(id('x1'))}, ${lit(B2)}, ${lit(OTHER)}, 'Чужой мастер', true, null, now());
@@ -187,7 +187,7 @@ async function main() {
                     date_trunc('minute', now()) + interval '90 minutes', 'confirmed', 'web', 'Онлайн') returning id;`);
         const onlineStart = booking(online).start_at;
         const before = Date.now();
-        const e1 = join(actors.manager1, 'reception', reception(M.m1, [S30], { client_name: 'Бакыт', client_phone: '0555 11 22 33' }));
+        const e1 = join(actors.admin1, 'reception', reception(M.m1, [S30], { client_name: 'Бакыт', client_phone: '0555 11 22 33' }));
         assert.equal(e1.replayed, false);
         assert.equal(e1.entry.status, 'waiting');
         assert.equal(e1.entry.position, 1);
@@ -219,7 +219,7 @@ async function main() {
         const again = join(actors.owner1, 'reception', reception(M.m2, [S30]), key);
         assert.equal(again.replayed, true);
         assert.equal(again.entry.id, first.entry.id);
-        failure(`set role service_role; select public.walk_in_join(${lit(key)}, ${json(reception(M.m2, [S30]))}, ${lit(actors.manager1)}, 'reception');`, /WALK_IN_REQUEST_CONFLICT/);
+        failure(`set role service_role; select public.walk_in_join(${lit(key)}, ${json(reception(M.m2, [S30]))}, ${lit(actors.admin1)}, 'reception');`, /WALK_IN_REQUEST_CONFLICT/);
         // The same key with another request (another service) is refused, not answered with the first ticket.
         failure(`set role service_role; select public.walk_in_join(${lit(key)}, ${json(reception(M.m2, [S15]))}, ${lit(actors.owner1)}, 'reception');`, /WALK_IN_REQUEST_CONFLICT/);
         act(first.entry.id, 'remove', actors.owner1, 'reception');
@@ -264,7 +264,7 @@ async function main() {
         assert.equal(afterPull[2], ms(booking(e2.entry.booking_id).end_at), 'in queue order');
         assert.ok(afterPull.every((value, i) => value <= beforePull[i]), 'never later');
         assert.equal(events(e2.entry.booking_id), 'queue_next', '«Вы следующий» once to the first waiting account');
-        act(e3.entry.id, 'skip', actors.manager1, 'reception');
+        act(e3.entry.id, 'skip', actors.admin1, 'reception');
         assert.equal(events(e2.entry.booking_id), 'queue_next', 'not twice');
         // A move of the booking (a new revision) carries the pending queue message with it.
         sql(`update public.bookings set end_at = end_at - interval '1 minute' where id = ${lit(e2.entry.booking_id)};`);
@@ -349,7 +349,7 @@ async function main() {
         assert.equal(mine.entry.client_name, undefined, 'the client view has no names');
         assert.equal(mine.entry.staff.name, 'Мастер m4');
         assert.equal(mine.entry.people_ahead, 0);
-        assert.equal(events(mine.entry.booking_id), 'queue_joined', 'the master and managers hear about it');
+        assert.equal(events(mine.entry.booking_id), 'queue_joined', 'the master and the owner hear about it');
         joinFails(actors.c1, 'client_app', own(M.m5), /WALK_IN_ALREADY_QUEUED/);
         assert.equal(preview(B1, A, M.m5, [S30], actors.c1, 'client_app').reason, 'already_queued');
         actFails(mine.entry.id, 'leave', actors.c2, 'client', /WALK_IN_NOT_FOUND/);
@@ -436,7 +436,7 @@ async function main() {
         joinFails(actors.owner2, 'reception', { biz_id: B2, branch_id: A, staff_id: M.m1, service_ids: [S30] }, /WALK_IN_NOT_FOUND/);
         setBiz(B2, `walk_in_queue_mode = 'staff'`);
         joinFails(actors.owner2, 'reception', { biz_id: B2, branch_id: OTHER, staff_id: M.m1, service_ids: [id('sx')] }, /WALK_IN_STAFF_UNAVAILABLE/);
-        const desk = serviceJson(`select public.walk_in_staff_queue(${lit(B1)}, ${lit(A)}, null, ${lit(actors.manager1)}, 'reception');`);
+        const desk = serviceJson(`select public.walk_in_staff_queue(${lit(B1)}, ${lit(A)}, null, ${lit(actors.admin1)}, 'reception');`);
         assert.equal(desk.settings.mode, 'staff');
         assert.ok(desk.staff.some(s => s.staff_id === M.m1 && s.entries.some(e => e.id === e2.entry.id && e.client_id === actors.c2)));
         assert.ok(!JSON.stringify(desk).includes(id('x1')), 'no other business');
@@ -468,7 +468,7 @@ async function main() {
             select pg_sleep(1.5); commit;`);
         await new Promise(resolve => setTimeout(resolve, 500));
         const [slowOut, fastOut, sameOut] = await Promise.all([slow,
-            asyncSql(`set role service_role; select public.walk_in_join(${lit(randomUUID())}, ${json(reception(M.m2, [S30]))}, ${lit(actors.manager1)}, 'reception');`),
+            asyncSql(`set role service_role; select public.walk_in_join(${lit(randomUUID())}, ${json(reception(M.m2, [S30]))}, ${lit(actors.admin1)}, 'reception');`),
             asyncSql(`set role service_role; select public.walk_in_join(${lit(raceKey)}, ${json(reception(M.m2, [S30]))}, ${lit(actors.owner1)}, 'reception');`)]);
         const raceA = JSON.parse(slowOut.split('\n').find(line => line.startsWith('{')));
         const raceB = JSON.parse(fastOut);

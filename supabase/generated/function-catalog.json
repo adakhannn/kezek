@@ -432,7 +432,7 @@
     },
     "private.booking_actor_role(uuid,uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_branch uuid, p_client uuid",
-      "body": "b0270b333e87d2fa745e6bfde140e6b8",
+      "body": "d4fd6a9437cf07104443d3056e49b9dc",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1512,7 +1512,7 @@
     },
     "private.client_card_resolve(uuid,text)": {
       "arguments": "p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[]",
-      "body": "53d8f3d7b540d7458c494187a4318f59",
+      "body": "7eeb6158cdb548598f88e5aeae9253db",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1832,7 +1832,7 @@
     },
     "private.day_off_manager_ids(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "26427b83104a1a87cd78a067f740f168",
+      "body": "b238c0df8ad2dc24c0eb6fa993ce364c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2572,7 +2572,7 @@
     },
     "private.is_business_team_member(uuid,uuid,text)": {
       "arguments": "p_biz_id uuid, p_client_id uuid, p_phone text",
-      "body": "38056bec03218524d6137025de3a5eaa",
+      "body": "58be55119eef8194b46a51065e488c2d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2592,7 +2592,7 @@
     },
     "private.is_business_team_phone(uuid,text)": {
       "arguments": "p_biz_id uuid, p_phone text",
-      "body": "8934a7ffebe4178044b81e4144a21328",
+      "body": "6a74626618fe95b217252b6cc2011a77",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2892,7 +2892,7 @@
     },
     "private.report_client_keys(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "c00fe715fa8c699c3e739c49fbf01fe5",
+      "body": "68b5acf36fb711e31d5f3e3ed13d02b7",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3373,7 +3373,7 @@
     },
     "private.staff_removal_guard()": {
       "arguments": "",
-      "body": "93bb228b0a9a1d23d079507c0efd9885",
+      "body": "13fe09c5f200b488a3f81bb0fec74fd8",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3393,7 +3393,7 @@
     },
     "private.staff_rights_follow_card()": {
       "arguments": "",
-      "body": "dba72fe7a144bd8c29f36658df4ffbaa",
+      "body": "5139e95fb9b1583ca900f0b528b678ac",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5435,7 +5435,7 @@
     },
     "public.booking_cancel_request_notice(uuid)": {
       "arguments": "p_event_id uuid",
-      "body": "90fb247aecc897bedfd542f4e0de5a19",
+      "body": "1750c2e324b580a6ce24a88d550bf4b0",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5555,7 +5555,7 @@
     },
     "public.booking_move_notice(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "9ad112daf796c385be798f9442147d8d",
+      "body": "84f261761e865d1e13b2da89b411d52a",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5995,7 +5995,7 @@
     },
     "public.business_clients_page(uuid,text,text,integer,integer)": {
       "arguments": "p_biz_id uuid, p_search text DEFAULT NULL::text, p_sort text DEFAULT 'lastVisit'::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0",
-      "body": "bf14bf38186e14a17d14091ba6f584a9",
+      "body": "edb482bf6715f804de0369ca08219976",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6155,7 +6155,7 @@
     },
     "public.business_sections_for_member(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "a9a76b53a69a51c1e1640c31ce425351",
+      "body": "19781245fc401a4ea8c7fd51d4709cb0",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7190,7 +7190,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "2e998d7638d52238d11933c3a6acd295",
+      "body": "4e139887f7b695d8cc0212c76d2c784d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8430,7 +8430,7 @@
     },
     "public.finance_can_manage_business(uuid,uuid)": {
       "arguments": "p_actor_id uuid, p_biz_id uuid",
-      "body": "16af9b06848170b5ebb9bd89afcfc669",
+      "body": "5213e0bd4741d2272980f0fbfd79be7b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11270,7 +11270,7 @@
     },
     "public.schedule_actor_can_manage(uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid",
-      "body": "bc9e07955872609930bf015e299795f0",
+      "body": "99c45e2850cd753f208d78ab20553fef",
       "config": [
         "search_path=public"
       ],

@@ -241,8 +241,8 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
             ) : null}
             <p className="text-sm text-[var(--text-secondary)]" data-testid="admin-booking-cancel-by">
                 {detail.business.booking_cancel_by === 'masters'
-                    ? t('admin.businessDetail.cancelByMasters', 'Записи отменяют владелец, менеджеры и сами мастера.')
-                    : t('admin.businessDetail.cancelByManagers', 'Записи отменяют владелец и менеджеры; мастер отправляет запрос.')}
+                    ? t('admin.businessDetail.cancelByMasters', 'Записи отменяют владелец, администраторы и сами мастера.')
+                    : t('admin.businessDetail.cancelByManagers', 'Записи отменяют владелец и администраторы; мастер отправляет запрос.')}
             </p>
 
             <Card variant="outlined" padding="lg">

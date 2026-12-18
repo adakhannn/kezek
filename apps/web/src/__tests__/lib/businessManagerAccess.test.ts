@@ -29,7 +29,7 @@ function fakeAdmin(results: Record<string, Result>) {
 const ROLES = { data: [{ id: 1, key: 'owner' }, { id: 2, key: 'admin' }, { id: 3, key: 'manager' }, { id: 4, key: 'staff' }, { id: 5, key: 'client' }], error: null };
 
 describe('listManagedBusinessRoles (O3/B10)', () => {
-    test('owned businesses and owner/admin/manager roles count; staff and client roles do not', async () => {
+    test('owned businesses and owner/admin roles count; staff, client and the retired manager roles do not', async () => {
         const { admin, calls } = fakeAdmin({
             businesses: { data: [{ id: 'biz-owned' }], error: null },
             user_roles: { data: [
@@ -40,7 +40,7 @@ describe('listManagedBusinessRoles (O3/B10)', () => {
             roles: ROLES,
         });
         const roles = await listManagedBusinessRoles(admin, 'user-1');
-        expect([...roles]).toEqual([['biz-owned', 'owner'], ['biz-admin', 'admin'], ['biz-manager', 'manager']]);
+        expect([...roles]).toEqual([['biz-owned', 'owner'], ['biz-admin', 'admin']]);
         expect(calls.find(call => call.table === 'businesses')!.filters).toContainEqual(['eq', 'owner_id', 'user-1']);
         expect(calls.find(call => call.table === 'user_roles')!.filters).toContainEqual(['eq', 'user_id', 'user-1']);
     });
@@ -61,7 +61,7 @@ describe('listManagedBusinessRoles (O3/B10)', () => {
 });
 
 describe('listBusinessManagerUserIds (O2)', () => {
-    test('the owner plus every owner/admin/manager account of the business, once each', async () => {
+    test('the owner plus every owner/admin account of the business, once each; a leftover manager row counts for nothing', async () => {
         const { admin, calls } = fakeAdmin({
             user_roles: { data: [
                 { user_id: 'owner-user', role_id: 1 }, { user_id: 'admin-user', role_id: 2 },
@@ -69,7 +69,7 @@ describe('listBusinessManagerUserIds (O2)', () => {
             ], error: null },
             roles: ROLES,
         });
-        await expect(listBusinessManagerUserIds(admin, 'biz-1', 'owner-user')).resolves.toEqual(['owner-user', 'admin-user', 'manager-user']);
+        await expect(listBusinessManagerUserIds(admin, 'biz-1', 'owner-user')).resolves.toEqual(['owner-user', 'admin-user']);
         expect(calls.find(call => call.table === 'user_roles')!.filters).toContainEqual(['eq', 'biz_id', 'biz-1']);
     });
 
@@ -80,14 +80,14 @@ describe('listBusinessManagerUserIds (O2)', () => {
 });
 
 describe('listManagerPushRecipients (O2)', () => {
-    test('each manager with the language of their profile; unknown or missing profile is Russian', async () => {
+    test('the owner and each admin with the language of their profile; unknown or missing profile is Russian', async () => {
         const { admin } = fakeAdmin({
-            user_roles: { data: [{ user_id: 'manager-user', role_id: 3 }, { user_id: 'admin-user', role_id: 2 }], error: null },
+            user_roles: { data: [{ user_id: 'manager-user', role_id: 3 }, { user_id: 'admin-user', role_id: 2 }, { user_id: 'admin-2', role_id: 2 }], error: null },
             roles: ROLES,
-            profiles: { data: [{ id: 'owner-user', preferred_locale: 'ky' }, { id: 'manager-user', preferred_locale: 'xx' }], error: null },
+            profiles: { data: [{ id: 'owner-user', preferred_locale: 'ky' }, { id: 'admin-user', preferred_locale: 'xx' }], error: null },
         });
         await expect(listManagerPushRecipients(admin, 'biz-1', 'owner-user')).resolves.toEqual([
-            { userId: 'owner-user', locale: 'ky' }, { userId: 'manager-user', locale: 'ru' }, { userId: 'admin-user', locale: 'ru' },
+            { userId: 'owner-user', locale: 'ky' }, { userId: 'admin-user', locale: 'ru' }, { userId: 'admin-2', locale: 'ru' },
         ]);
     });
 

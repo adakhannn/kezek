@@ -164,7 +164,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
                 ('${biz.a}', '${owners.a}', 'Asia/Bishkek', 'Тестовый бизнес 1', 'test-1', true),
                 ('${biz.b}', '${owners.b}', 'Asia/Bishkek', 'Салон 100% красоты', 'test-2', true),
                 ('${biz.hidden}', '${owners.hidden}', 'Asia/Bishkek', 'Тестовый скрытый', 'test-3', false);
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
                 ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}');
             insert into public.user_global_roles values ('${platformAdmin}', '${R.superAdmin}');`);

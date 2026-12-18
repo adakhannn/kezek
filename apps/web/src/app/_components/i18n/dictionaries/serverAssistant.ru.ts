@@ -3,7 +3,7 @@
 // picked by the request locale in src/lib/assistant/assistantMessages.ts. Not part of the client bundle.
 export const serverAssistantRu = {
     'server.assistant.unavailable': 'Помощник пока недоступен.',
-    'server.assistant.forbidden': 'Помощник доступен владельцу, администратору и менеджеру бизнеса.',
+    'server.assistant.forbidden': 'Помощник доступен владельцу бизнеса.',
     'server.assistant.invalidRequest': 'Не удалось прочитать вопрос. Обновите страницу и спросите ещё раз.',
     'server.assistant.questionTooLong': 'Вопрос слишком длинный: не больше 1000 символов.',
     'server.assistant.rateLimited': 'Слишком много вопросов подряд. Подождите минуту.',

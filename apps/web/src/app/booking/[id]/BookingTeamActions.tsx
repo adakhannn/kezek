@@ -115,7 +115,7 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
                     <h2 className="kz-type-title text-[var(--text-primary)]">{t('booking.cancelRequest.sentTitle', 'Вы сообщили, что не сможете принять')}</h2>
                     {reasonLine}
                     <p className="text-sm text-[var(--text-secondary)]">
-                        {t('booking.cancelRequest.sentHint', 'Владелец и менеджеры получили сообщение. До их ответа запись остаётся, клиент ничего не знает.')}
+                        {t('booking.cancelRequest.sentHint', 'Владелец и администраторы получили сообщение. До их ответа запись остаётся, клиент ничего не знает.')}
                     </p>
                     <button
                         type="button"

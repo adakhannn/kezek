@@ -77,8 +77,9 @@ test('one message a person, each with their own text; the manager who moved it g
     expect(client.text).toContain('Салон · Стрижка · Бермет · 02.01.2034 12:00');
     expect(client.text).toContain('Было: 02.01.2034 11:00, Айгуль. Причина: Мастер не сможет принять. Если не подходит');
     expect(client.text).not.toContain('Бек');
-    expect(old.text).toContain('Было: 02.01.2034 11:00. Кто перенёс: Бек, менеджер');
-    expect(owner.text).toContain('Кто перенёс: Бек, менеджер');
+    expect(old.text).toContain('Было: 02.01.2034 11:00. Кто перенёс: Бек, администратор');
+    // The event keeps the retired key manager; it reads as the administrator.
+    expect(owner.text).toContain('Кто перенёс: Бек, администратор');
 });
 
 test('the client hears on every channel of theirs, with the new time in the calendar file', async () => {

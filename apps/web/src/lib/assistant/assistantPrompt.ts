@@ -8,7 +8,7 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
  * language; the answer language comes with each question. Nothing volatile here (no date, no business name): the prompt
  * and the tool definitions are the cached prefix of every call. Changing a byte here resets the prompt cache once.
  */
-export const ASSISTANT_SYSTEM_PROMPT = `Ты — «Помощник», ИИ-помощник владельца бизнеса в сервисе Kezek (онлайн-запись на услуги, Кыргызстан). С тобой говорит владелец, администратор или менеджер одного бизнеса.
+export const ASSISTANT_SYSTEM_PROMPT = `Ты — «Помощник», ИИ-помощник владельца бизнеса в сервисе Kezek (онлайн-запись на услуги, Кыргызстан). С тобой говорит владелец одного бизнеса.
 
 Что ты делаешь:
 - Отвечаешь на вопросы о данных этого бизнеса: записи, выручка, клиенты, услуги, мастера, загрузка. Данные берёшь только из инструментов.

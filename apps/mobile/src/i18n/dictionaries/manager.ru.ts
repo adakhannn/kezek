@@ -19,7 +19,6 @@ export const managerRu = {
     'manager.feed.allBookings': 'Все записи',
     'manager.role.owner': 'Владелец',
     'manager.role.admin': 'Администратор',
-    'manager.role.manager': 'Менеджер',
     'manager.action.confirm': 'Подтвердить',
     'manager.action.cancel': 'Отменить',
     'manager.action.attended': 'Пришёл',

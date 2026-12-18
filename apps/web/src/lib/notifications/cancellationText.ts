@@ -3,6 +3,10 @@ import type { CancelRequestEventType } from './types';
 
 import type { BookingCancellation } from '@/lib/bookingHistoryService';
 
+/** An event written before the role manager was retired (20261231330100) is told as the business-wide role it was. */
+export const retiredRoleAsAdmin = <Role extends string>(role: Role): Exclude<Role, 'manager'> | 'admin' =>
+    (role === 'manager' ? 'admin' : role as Exclude<Role, 'manager'>);
+
 /** Who reads the message: the client learns the reason and where to book again, the team also who cancelled. */
 export type MessageAudience = 'client' | 'team';
 
@@ -39,7 +43,7 @@ export function cancellationParts(
         };
     }
 
-    const role = text(`server.notifications.cancelActor.${by === 'client' && via === 'whatsapp' ? 'client_whatsapp' : actorRole}`);
+    const role = text(`server.notifications.cancelActor.${by === 'client' && via === 'whatsapp' ? 'client_whatsapp' : retiredRoleAsAdmin(actorRole)}`);
     const named = by === 'business' && actorName;
     return {
         title: null,

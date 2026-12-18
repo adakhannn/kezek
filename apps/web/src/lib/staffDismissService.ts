@@ -95,7 +95,7 @@ export async function runStaffDismiss({
 
     // Before the card: if this fails, nothing has changed and the owner repeats the dismissal.
     if (userId && !removal.targetIsOwner) {
-        const taken = await removeRoles(admin, userId, bizId, ['admin', 'manager']);
+        const taken = await removeRoles(admin, userId, bizId, ['admin']);
         if (!taken.ok) return taken;
     }
 
@@ -128,7 +128,7 @@ async function removeRoles(
     admin: SupabaseClient,
     userId: string,
     bizId: string,
-    keys: Array<'admin' | 'manager' | 'staff'>,
+    keys: Array<'admin' | 'staff'>,
 ): Promise<StaffDismissResult> {
     const { data: roles, error: rolesError } = await admin.from('roles').select('id').in('key', keys);
     if (rolesError || !roles || roles.length !== keys.length) {

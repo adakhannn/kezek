@@ -21,7 +21,7 @@ end $$;
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_manager uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_admin2 uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_admin2 uuid := gen_random_uuid();
     v_master uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid(); v_user uuid;
     v_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid();
     v_staff uuid := gen_random_uuid(); v_legacy uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
@@ -47,7 +47,7 @@ begin
         raise exception 'PROBE: grants differ';
     end if;
 
-    foreach v_user in array array[v_owner, v_manager, v_admin, v_admin2, v_master, v_stranger] loop
+    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_admin2, v_master, v_stranger] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit)
@@ -57,7 +57,7 @@ begin
         select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_manager, v_biz, id from public.roles where key = 'manager';
+    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, id from public.roles where key = 'admin';
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_admin), (v_branch2, v_admin2);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_legacy, v_biz, v_branch, 'Probe Legacy', null, true);
@@ -97,7 +97,7 @@ begin
     if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '0' then raise exception 'PROBE: a list before any day is closed'; end if;
 
     -- 2. A manager closes three days of one master and a day of the other: the visits stay as they were, no message is queued.
-    v_json := public.create_staff_absence(v_manager, v_biz, v_staff, v_day, v_day + 2, 'probe', false, true);
+    v_json := public.create_staff_absence(v_role_admin, v_biz, v_staff, v_day, v_day + 2, 'probe', false, true);
     if v_json ->> 'ok' is distinct from 'true' or v_json ->> 'open_bookings' is distinct from '3' then raise exception 'PROBE: closing the days %', v_json; end if;
     v_absence := (v_json ->> 'id')::uuid;
     v_json := public.create_staff_absence(v_owner, v_biz, v_legacy, v_day, v_day, null, false, true);
@@ -134,7 +134,7 @@ begin
        or v_json::text like '%996555%' or v_json::text like '%' || v_later || '%' or v_json::text like '%' || v_hold || '%' then
         raise exception 'PROBE: the list %', left(v_json::text, 900);
     end if;
-    if public.bookings_to_decide(v_manager, v_biz) ->> 'total' <> '4' or public.bookings_to_decide(v_admin, v_biz) ->> 'total' <> '4' then
+    if public.bookings_to_decide(v_role_admin, v_biz) ->> 'total' <> '4' or public.bookings_to_decide(v_admin, v_biz) ->> 'total' <> '4' then
         raise exception 'PROBE: a manager or the branch admin does not see the list';
     end if;
     if public.bookings_to_decide(v_owner, v_biz, v_staff) ->> 'total' <> '3' or public.bookings_to_decide(v_owner, v_biz, v_legacy) ->> 'total' <> '1' then

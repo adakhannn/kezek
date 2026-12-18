@@ -50,7 +50,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth, public to anon, authenticated, service_role;
 create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
 create table public.roles(id uuid primary key default gen_random_uuid(), key text not null unique);
-insert into public.roles(key) values ('owner'), ('admin'), ('manager'), ('staff'), ('client');
+insert into public.roles(key) values ('owner'), ('admin'), ('staff'), ('client');
 create table public.user_roles(user_id uuid not null, biz_id uuid, role_id uuid not null references public.roles(id));
 create table public.profiles(id uuid primary key, phone text);
 create table public.businesses(id uuid primary key, name text not null, tz text not null default 'Asia/Bishkek', owner_id uuid);
@@ -105,11 +105,13 @@ grant select, insert, update on public.reviews to authenticated;
         sql(migration('20261212090100_review_requests.sql'));
         // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
         applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+        // 20261231330000: the team rules without the retired role manager.
+        applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
 
         sql(`insert into auth.users(id) values ('${OWNER1}'), ('${OWNER2}'), ('${MASTER_USER}'), ('${MANAGER}');
             insert into public.businesses(id, name, tz, owner_id) values ('${B1}', 'Barber <Osh>', 'Asia/Bishkek', '${OWNER1}'), ('${B2}', 'Second', 'Europe/Moscow', '${OWNER2}');
             insert into public.profiles(id, phone) values ('${OWNER1}', '0555 90-09-01'), ('${MANAGER}', '+996 555 900 903');
-            insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}', '${B1}', id from public.roles where key = 'manager';`);
+            insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}', '${B1}', id from public.roles where key = 'admin';`);
         for (const biz of [B1, B2]) {
             places[biz] = { branch: randomUUID(), staff: randomUUID(), service: randomUUID() };
             sql(`insert into public.branches(id, biz_id, name) values ('${places[biz].branch}', '${biz}', 'Центр');
@@ -497,6 +499,8 @@ grant select, insert, update on public.reviews to authenticated;
         sql(migration('20261212090000_guest_reviews.sql'));
         sql(migration('20261212090100_review_requests.sql'));
         applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+        // 20261231330000: the team rules without the retired role manager.
+        applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         assert.equal(state(), before);
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
         assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');

@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationWhereObjectsExist, liveFunctionSql } = require('./live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, liveFunctionSql } = require('./live-schema.cjs');
 
 export const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 export const biz = id(1), branch = id(2), staff = id(3), owner = id(4), other = id(5), branch2 = id(6);
@@ -204,6 +204,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     await sql(liveFunctionSql('private.tenant_reference_guard()'));
     await sql(part(closuresText, closures, 'create table public.branch_closures (', 'CREATE OR REPLACE FUNCTION public.enqueue_booking_reminders('));
     await sql(part(closuresText, closures, 'create function public.close_branches(', '\ncommit;'));
+    // 20261231330000: the retired role manager leaves schedule_actor_can_manage (the fixture has nobody with it).
+    await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

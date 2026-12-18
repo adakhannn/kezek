@@ -305,6 +305,7 @@ export type BookingHistoryEventDto = {
     kind: 'confirmed' | 'restored' | 'attended' | 'no_show' | 'cancelled' | 'moved' | 'staff_changed'
         | 'cancel_requested' | 'cancel_declined' | 'cancel_withdrawn';
     at: string;
+    /** 'manager' only in events written before the role was retired (bookingActorRole). */
     actor_role: 'client' | 'owner' | 'admin' | 'manager' | 'branch_admin' | 'master' | 'platform' | 'system';
     /** The team member's name; null for a client, the system and a deleted account. */
     actor_name: string | null;

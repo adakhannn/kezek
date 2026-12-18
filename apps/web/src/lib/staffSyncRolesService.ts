@@ -40,7 +40,7 @@ export async function runStaffSyncRoles({
         const roleObj = (row as { roles?: { key?: unknown } | null }).roles;
         if (!roleObj || typeof roleObj !== 'object' || !('key' in roleObj)) return false;
         const key = roleObj.key;
-        return typeof key === 'string' && ['owner', 'admin', 'manager'].includes(key);
+        return typeof key === 'string' && ['owner', 'admin'].includes(key);
     });
 
     if (!hasAccess) {

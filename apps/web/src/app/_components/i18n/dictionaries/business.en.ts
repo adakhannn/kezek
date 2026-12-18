@@ -159,7 +159,7 @@ export const businessEn = {
     'business.contactSettings.networkError': 'Could not reach the server',
     'business.timeZoneSettings.heading': 'Time zone',
     'business.shiftLocation.heading': 'Open shifts near the branch',
-    'business.shiftLocation.description': 'A master opens the shift in the app or on the site only near the branch they work at today, by the phone location. A manager can open a shift for a master from the dashboard without the check. Branches without a map point are not checked.',
+    'business.shiftLocation.description': 'A master opens the shift in the app or on the site only near the branch they work at today, by the phone location. The owner can open a shift for a master from the dashboard without the check. Branches without a map point are not checked.',
     'business.shiftLocation.label': 'Distance to the branch',
     'business.shiftLocation.hint': 'The phone GPS accuracy is allowed for (up to 150 m).',
     'business.shiftLocation.radius': 'up to {value} m',

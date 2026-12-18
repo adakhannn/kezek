@@ -79,7 +79,7 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.finance.consumablesRevenue': 'Materials',
     'manageStaff.finance.empty.description': 'The figures appear once the master closes their first shift.',
     'manageStaff.finance.empty.title': 'No data yet',
-    'manageStaff.finance.error.hintAccess': 'Refresh the screen. If it happens again, check that you are signed in as the owner or a manager of this business.',
+    'manageStaff.finance.error.hintAccess': 'Refresh the screen. If it happens again, check that you are signed in as the owner of this business.',
     'manageStaff.finance.error.hintRetry': 'Tap "Try again" or pick another period.',
     'manageStaff.finance.error.title': 'Couldn\'t load the master\'s finances',
     'manageStaff.finance.filters.dateLabel': 'Reference date',

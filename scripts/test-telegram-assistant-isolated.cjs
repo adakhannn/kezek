@@ -185,7 +185,7 @@ const whatsAppAnswers = async (n) => {
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values
                 ('${biz.a}', '${owners.a}', 'Asia/Bishkek', 'Тестовый бизнес 1', 'test-1', true), ('${biz.b}', '${owners.b}', 'Asia/Bishkek', 'Тестовый бизнес 2', 'test-2', true);
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */, ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}');
             update public.billing_settings set client_assistant_prelaunch_quota = 100, whatsapp_assistant_enabled = true;`);
         for (const b of ['a', 'b']) await svc(`select public.whatsapp_assistant_set_enabled('${biz[b]}', '${owners[b]}', true);`);

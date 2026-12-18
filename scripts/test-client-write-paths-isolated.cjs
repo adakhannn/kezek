@@ -136,11 +136,12 @@ let created = false;
 
             insert into auth.users(id, email, email_confirmed_at) select id, id || '@unit.test', now() from unnest(array[
                 '${owner}', '${manager}', '${staffUser}', '${stranger}', '${branchAdmin}', '${otherOwner}']::uuid[]) id;
-            insert into public.roles(key) values ('owner'), ('admin'), ('manager'), ('staff'), ('super_admin');
+            insert into public.roles(key) values ('owner'), ('admin'), ('staff'), ('super_admin');
             insert into public.businesses(id, name, owner_id, categories) values
                 ('${biz}', 'Salon', '${owner}', array['barber', 'spa']), ('${otherBiz}', 'Other', '${otherOwner}', array['barber', 'spa', 'nails']);
             insert into public.branches values ('${branchA}', '${biz}', 'A'), ('${branchB}', '${otherBiz}', 'B');
-            insert into public.user_roles(user_id, biz_id, role_id) select '${manager}'::uuid, '${biz}'::uuid, id from public.roles where key = 'manager';
+            insert into public.user_roles(user_id, biz_id, role_id) select '${manager}'::uuid, '${biz}'::uuid, id from public.roles where key = 'admin';
+            -- The "manager" here holds the business-wide role admin: the role manager is retired (20261231330100).
             insert into public.user_roles(user_id, biz_id, role_id) select '${owner}'::uuid, '${biz}'::uuid, id from public.roles where key = 'owner';
             insert into public.branch_admins values ('${branchA}', '${branchAdmin}');
             insert into public.staff(id, biz_id, branch_id, full_name, user_id, percent_master, percent_salon, hourly_rate)

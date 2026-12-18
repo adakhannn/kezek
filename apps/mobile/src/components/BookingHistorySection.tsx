@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { bookingEventReason, bookingEventVia } from '@shared-client/bookingHistory';
+import { bookingActorRole, bookingEventReason, bookingEventVia } from '@shared-client/bookingHistory';
 import type { BookingHistoryDto, BookingHistoryEventDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 
@@ -35,7 +35,7 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
         (event.kind === 'moved' || event.kind === 'staff_changed') && event.new_staff_name ? [event.old_staff_name, event.new_staff_name].filter(Boolean).join(' → ') : '',
     ].filter(Boolean);
     const note = (event: BookingHistoryEventDto): string => {
-        const role = t(`bookingHistory.actor.${event.actor_role}`);
+        const role = t(`bookingHistory.actor.${bookingActorRole(event.actor_role)}`);
         const via = bookingEventVia(event);
         const reason = bookingEventReason(event);
         const reasonText = reason?.kind === 'text' ? reason.text

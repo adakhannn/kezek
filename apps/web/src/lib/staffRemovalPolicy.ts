@@ -7,8 +7,8 @@ import { logError } from '@/lib/log';
 
 /**
  * Who may dismiss, switch off or delete a staff card whose person also holds rights over the business
- * (owner, admin, manager or a branch in branch_admins): only the owner and the platform admin. Without it a
- * manager took the administrator's rights by dismissing the card, past canChangeBusinessMember.
+ * (owner, admin or a branch in branch_admins): only the owner and the platform admin. Without it a holder of
+ * the admin role took an administrator's rights by dismissing the card, past canChangeBusinessMember.
  * A direct database request is held by the same rule in the trigger staff_removal_guard (20261231270000).
  */
 export type StaffRemovalActor = {
@@ -27,7 +27,7 @@ export type StaffRemovalFailure = {
 
 export type StaffRemovalDecision = { ok: true; targetIsOwner: boolean } | StaffRemovalFailure;
 
-const PROTECTED_ROLES = ['owner', 'admin', 'manager'];
+const PROTECTED_ROLES = ['owner', 'admin'];
 
 const unavailable = (): StaffRemovalFailure => ({
     ok: false, status: 503, error: 'service_unavailable', message: serverStaffRu['server.staff.accessCheckUnavailable'],

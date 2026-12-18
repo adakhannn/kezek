@@ -101,7 +101,7 @@ describe('/api/staff/[id]/dismiss', () => {
         expectBusinessScoped(admin, 'user_roles', bizId);
         const deleted = admin.queries.filter((query) => query.calls.some(([method]) => method === 'delete'))
             .map((query) => query.calls.find(([method]) => method === 'in')?.[2]);
-        expect(deleted).toEqual([['role-admin', 'role-manager'], ['role-staff']]);
+        expect(deleted).toEqual([['role-admin'], ['role-staff']]);
         expect(admin.queries.find((query) => query.calls.some(([method]) => method === 'upsert'))?.calls)
             .toContainEqual(['upsert', { user_id: userId, biz_id: bizId, role_id: 'role-client' }, { onConflict: 'user_id,role_id,biz_key' }]);
     });

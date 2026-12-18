@@ -7,7 +7,7 @@ export type Business = {
     phones: string[] | null;
     /** businesses.tz, already checked by the server; absent in older answers. */
     tz?: string;
-    role?: 'owner' | 'admin' | 'manager';
+    role?: 'owner' | 'admin';
 };
 
 export type ManagerBookingsScope = 'today' | 'upcoming';

@@ -159,6 +159,8 @@ export async function setupFinanceFixture(sql) {
  // 20261231320000: so does whoever has the reception desk open (test-booking-events-db.mjs and the probe open one; here nobody does).
  await sql(deskAccessSql());
  await sql(await migrationPart('20261231320000_reception_desk.sql','CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(','-- ---------------------------------------------------------------- 4.'));
+ // 20261231330000: the role manager is retired; the functions the fixture holds lose the key (nothing else changes).
+ await applyMigrationFunctionsWhereExist(sql,'20261231330000_retire_manager_role_rights.sql');
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

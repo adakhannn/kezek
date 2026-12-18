@@ -99,7 +99,7 @@ test.describe('«Не смогу принять»', () => {
             await master.context().close();
         } finally {
             await page.reload();
-            await setting.getByRole('radio', { name: /Владелец, администраторы и менеджеры/ }).check();
+            await setting.getByRole('radio', { name: /Владелец и администраторы/ }).check();
             await expect(setting).toContainText('Сохранено.', { timeout: 20_000 });
         }
     });

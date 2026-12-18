@@ -37,7 +37,7 @@ export const dashboardDaysOffEn = {
     'manageDaysOff.branchClosed': 'Branch closed',
     'manageDaysOff.free': 'Nobody is off',
     'manageDaysOff.kind.picked': 'Picked',
-    'manageDaysOff.kind.assigned': 'Set by a manager',
+    'manageDaysOff.kind.assigned': 'Set by the owner',
     'manageDaysOff.kind.absence': 'Not working',
     'manageDaysOff.kind.fixed': 'Regular day off',
     'manageDaysOff.mode': 'Mode',

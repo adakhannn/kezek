@@ -23,7 +23,8 @@ export const POST = withLocalizedMessages(async function POST(req: Request) {
         const name = (body.name ?? '').trim();
         const description = (body.description ?? null) || null;
 
-        if (!/^[a-z0-9_-]{2,32}$/.test(key)) {
+        // 'manager' was retired on 18 December 2026; the database refuses it too (roles_key_not_manager).
+        if (!/^[a-z0-9_-]{2,32}$/.test(key) || key === 'manager') {
             return NextResponse.json({ ok:false, error:'Некорректный ключ роли' }, { status: 400 });
         }
         if (!name) {

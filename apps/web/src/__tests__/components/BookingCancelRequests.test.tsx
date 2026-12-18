@@ -177,7 +177,7 @@ describe('the setting', () => {
         // Read and saved for the business on screen (409 when another one is open by now).
         expect(fetchMock.mock.calls.map(([, init]) => [init.method ?? 'GET', init.headers['x-kezek-biz-id']])).toEqual([['GET', 'biz-1'], ['PUT', 'biz-1']]);
         answer({ message: 'Кто отменяет записи клиентов, решает только владелец.' }, false);
-        fireEvent.click(screen.getByRole('radio', { name: /Владелец, администраторы/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /Владелец и администраторы/ }));
         expect(await screen.findByText(/решает только владелец/)).toBeTruthy();
         expect(masters().checked).toBe(true);
     });

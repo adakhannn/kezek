@@ -9,7 +9,7 @@ export const serverSectionsEn = {
     'server.sections.offFinancePackage': 'Finance is off, so a prepaid package cannot be sold. The owner can switch it on in Settings → Sections.',
     'server.sections.financeOpen': 'Finance cannot be switched off yet: there is an open shift, money owed to a master, or a prepaid package with unused visits.',
     'server.sections.attendanceNeedsShift': 'Finance is on again. Finish the visit in the shift.',
-    'server.sections.attendanceBeforeFinanceOff': 'This visit was before finance was switched off. A manager marks it.',
+    'server.sections.attendanceBeforeFinanceOff': 'This visit was before finance was switched off. The owner marks it.',
     'server.sections.ownerOnly': 'Only the business owner can turn sections on and off.',
     'server.sections.forbidden': 'You do not work in this business.',
     'server.sections.invalid': 'There is no such section. Refresh the page.',

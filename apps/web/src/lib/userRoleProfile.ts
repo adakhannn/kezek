@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export const MANAGER_ROLE_KEYS = new Set(['owner', 'admin', 'manager']);
+export const MANAGER_ROLE_KEYS = new Set(['owner', 'admin']);
 const STAFF_ROLE_KEY = 'staff';
 
-export type ManagerRoleKey = 'owner' | 'admin' | 'manager';
+export type ManagerRoleKey = 'owner' | 'admin';
 
 export type BusinessWithRole = { id: string; role: ManagerRoleKey };
 

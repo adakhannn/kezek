@@ -16,7 +16,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -129,6 +129,8 @@ end;
         ].map(liveFunctionSql).join('\n'));
         await sql(Object.keys(WRITERS).map(writerStubSql).join('\n'));
         await sql(read('20261229100000_business_reports.sql'));
+        // 20261231330000: the team rules without the retired role manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
 
         const T = await sql(`select (now() at time zone '${TZ}')::date`);
         const day = (k) => {
@@ -141,7 +143,7 @@ end;
         // ---------------------------------------------------------------- fixture
         await sql(`insert into public.businesses values ('${bizA}', '${owner}', '${TZ}'), ('${bizB}', '${ownerB}', '${TZ}');
             insert into public.branches values ('${branchA1}', '${bizA}', 'Центр'), ('${branchA2}', '${bizA}', 'Юг'), ('${branchB}', '${bizB}', 'B');
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business');
             insert into public.user_roles values ('${manager}', '${R.manager}', '${bizA}'), ('${masterUser}', '${R.staff}', '${bizA}'),
                 ('${ownerB}', '${R.owner}', '${bizB}'), ('${stranger}', '${R.client}', '${bizA}');

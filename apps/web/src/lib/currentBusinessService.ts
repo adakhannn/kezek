@@ -3,7 +3,7 @@ import { BusinessAccessReadError, managerAccessToBusiness } from './businessMana
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import type { DbAuthClient, DbTableClient } from '@/lib/supabaseTypes';
 
-const ALLOWED_ROLE_KEYS = new Set(['owner', 'admin', 'manager']);
+const ALLOWED_ROLE_KEYS = new Set(['owner', 'admin']);
 
 const readFailure = (details: unknown): Failure => ({
     ok: false,

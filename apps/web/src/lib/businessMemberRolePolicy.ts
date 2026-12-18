@@ -7,14 +7,15 @@ import { logError } from '@/lib/log';
  * Role hierarchy for business membership mutations (grant / revoke / invite / demote).
  *
  * - super_admin (global) may manage every business role, including `owner`.
- * - owner may manage admin, manager, staff and client, but not `owner`.
+ * - owner may manage admin, staff and client, but not `owner`.
  * - admin may manage staff and client only.
  *
  * A member who holds `owner` can be changed only by a super admin; a member who
- * holds `admin` or `manager` can be changed only by an owner or a super admin.
- * `admin` and `manager` are only removed: no new ones are given (businessMemberRoleKeys.ts).
+ * holds `admin` can be changed only by an owner or a super admin.
+ * `admin` is only removed: no new ones are given (businessMemberRoleKeys.ts). `manager` is not a role any more
+ * (20261231330100): a request that names it is refused as an unknown role.
  */
-export const BUSINESS_MEMBER_ROLE_KEYS = ['owner', 'admin', 'manager', 'staff', 'client'] as const;
+export const BUSINESS_MEMBER_ROLE_KEYS = ['owner', 'admin', 'staff', 'client'] as const;
 
 export type BusinessMemberRoleKey = (typeof BUSINESS_MEMBER_ROLE_KEYS)[number];
 
@@ -22,7 +23,7 @@ export type BusinessMemberActorLevel = 'super_admin' | 'owner' | 'admin';
 
 const ASSIGNABLE_BY: Record<BusinessMemberActorLevel, ReadonlySet<BusinessMemberRoleKey>> = {
     super_admin: new Set(BUSINESS_MEMBER_ROLE_KEYS),
-    owner: new Set<BusinessMemberRoleKey>(['admin', 'manager', 'staff', 'client']),
+    owner: new Set<BusinessMemberRoleKey>(['admin', 'staff', 'client']),
     admin: new Set<BusinessMemberRoleKey>(['staff', 'client']),
 };
 
@@ -48,7 +49,7 @@ export function canChangeBusinessMember(
 ): boolean {
     if (actor === 'super_admin') return true;
     if (targetRoleKeys.includes('owner')) return false;
-    if (targetRoleKeys.includes('admin') || targetRoleKeys.includes('manager')) return actor === 'owner';
+    if (targetRoleKeys.includes('admin')) return actor === 'owner';
     return true;
 }
 
