@@ -79,12 +79,16 @@ describe('what the schedule says about closed days and planned weeks (B-011)', (
         expect(await readDays()).toEqual(snapshot.days);
     });
 
-    test('a week draft carries the planned weeks, the last saved one for each date', async () => {
+    test('a week draft carries the planned weeks that take over: the last save wins (20261231340000)', async () => {
         jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'u', bizId: 'biz-1' } as never);
         const mock = client({ staff_schedule_versions: { data: [
             { effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'new' }, revision: 5 },
             { effective_from: '2027-02-01', branch_id: 'b', days: { 1: 'old' }, revision: 4 },
-            { effective_from: '2027-03-01', branch_id: 'c', days: { 1: 'march' }, revision: 3 },
+            { effective_from: '2027-03-01', branch_id: 'c', days: { 1: 'march' }, revision: 6 },
+            // Saved before the February week, which starts earlier: never in force.
+            { effective_from: '2027-04-01', branch_id: 'c', days: { 1: 'april' }, revision: 3 },
+            // The week in force today.
+            { effective_from: '2026-11-01', branch_id: 'b', days: { 1: 'now' }, revision: 2 },
         ] } }, { revision: 5, days: {}, branchId: 'b', source: 'week' });
         const response = await scheduleHttp(new Request('http://localhost/x?draftKind=week&draftDate=2026-12-16'), STAFF);
         expect((await response.json()).data).toEqual({
@@ -92,6 +96,6 @@ describe('what the schedule says about closed days and planned weeks (B-011)', (
             planned: [{ from: '2027-02-01', branchId: 'b', days: { 1: 'new' } }, { from: '2027-03-01', branchId: 'c', days: { 1: 'march' } }],
         });
         const calls = (mock as unknown as { queries: { table: string; calls: unknown[][] }[] }).queries.find(query => query.table === 'staff_schedule_versions')!.calls;
-        expect(calls).toEqual(expect.arrayContaining([['eq', 'staff_id', STAFF], ['eq', 'biz_id', 'biz-1'], ['eq', 'kind', 'week'], ['gt', 'effective_from', '2026-12-16']]));
+        expect(calls).toEqual(expect.arrayContaining([['eq', 'staff_id', STAFF], ['eq', 'biz_id', 'biz-1'], ['eq', 'kind', 'week']]));
     });
 });

@@ -286,4 +286,8 @@ export type TimeOff = {
     reason: string | null;
     created_at: string | null;
     cancelled_at: string | null;
+    /** 'day_off': a day the master picked; an older server does not send it. */
+    kind?: 'absence' | 'day_off';
+    /** The rest of an absence that «Выйти раньше» ended yesterday (its cancelled original is not listed). */
+    ended_early?: boolean;
 };

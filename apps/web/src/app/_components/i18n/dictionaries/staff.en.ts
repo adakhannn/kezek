@@ -406,6 +406,7 @@ export const staffEn = {
     'staff.transfer.cancel': 'Cancel',
     'staff.transfer.current': 'Current branch:',
     'staff.transfer.errors.selectBranch': 'Select branch',
+    'staff.transfer.leftBookings': 'Transfer done. These bookings stayed at the old branch outside the schedule: move them or keep them as they are.',
     'staff.transfer.note': 'The transfer takes effect immediately. Future bookings stay as they are: reschedule them separately if needed.',
     'staff.transfer.processing': 'Transferring…',
     'staff.transfer.submit': 'Confirm transfer',

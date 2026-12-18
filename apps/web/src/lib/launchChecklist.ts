@@ -2,6 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import { logError } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
+import { winningWeeks } from '@/lib/scheduling/model';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
@@ -138,19 +139,22 @@ const weekHasHours = (days: unknown): boolean =>
 
 /**
  * Staff whose week in force or a planned week has working hours. A week without a single hour is not
- * a schedule: nobody can book (B-013). The week in force is the latest start not after `today`; of
- * two weeks with one start the last revision wins, as schedule_planned_day decides.
+ * a schedule: nobody can book (B-013). Which weeks win is decided as schedule_planned_day does
+ * (winningWeeks: of the weeks that have started the last saved, 20261231340000).
  */
 export function staffWithWorkingWeek(rows: WeekRow[], today: string): Set<string> {
-    const winners = new Map<string, WeekRow>();
+    const byStaff = new Map<string, Array<{ effective_from: string; revision: number; days: unknown }>>();
     for (const row of rows) {
-        const start = row.effective_from ?? '';
-        const key = `${row.staff_id}:${start > today ? start : 'now'}`;
-        const best = winners.get(key);
-        const bestStart = best?.effective_from ?? '';
-        if (!best || start > bestStart || (start === bestStart && (row.revision ?? 0) > (best.revision ?? 0))) winners.set(key, row);
+        const list = byStaff.get(row.staff_id) ?? [];
+        list.push({ effective_from: row.effective_from ?? '', revision: row.revision ?? 0, days: row.days });
+        byStaff.set(row.staff_id, list);
     }
-    return new Set([...winners.values()].filter((row) => weekHasHours(row.days)).map((row) => row.staff_id));
+    const scheduled = new Set<string>();
+    for (const [staffId, weeks] of byStaff) {
+        const { current, planned } = winningWeeks(weeks, today);
+        if ([current, ...planned].some((week) => week && weekHasHours(week.days))) scheduled.add(staffId);
+    }
+    return scheduled;
 }
 
 type ReadResult<T> = { data: T[] | null; error: unknown };

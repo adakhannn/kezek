@@ -22,6 +22,7 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
 import {
     cancelTimeOff,
+    endTimeOffEarly,
     fetchBranchSchedule,
     fetchScheduleSnapshot,
     fetchTimeOff,
@@ -29,7 +30,7 @@ import {
     resetScheduleDay,
 } from './api';
 import { staffErrorMessage } from './errors';
-import { groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
+import { canEndTimeOffEarly, groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
 import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
@@ -595,6 +596,28 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
         } finally { inFlight.current = false; setBusy(false); }
     };
 
+    /** «Выйти раньше»: the absence ends yesterday, the master works from today. */
+    const endEarly = async (item: TimeOff) => {
+        if (inFlight.current) return;
+        const accepted = await confirm({
+            title: t('manageStaff.scheduleForm.absenceEndEarly'),
+            message: `${dmy(item.date_from)} — ${dmy(item.date_to)}. ${t('manageStaff.scheduleForm.absenceEndEarlyReview')}`,
+            confirmLabel: t('manageStaff.scheduleForm.absenceEndEarlyConfirm'),
+            cancelLabel: t('manageStaff.scheduleForm.absenceBack'),
+        });
+        if (!accepted) return;
+        inFlight.current = true; setBusy(true); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS);
+        try {
+            await endTimeOffEarly(bizId, staffId, item.id);
+            setNotice(t('manageStaff.scheduleForm.absenceEndedEarly'));
+            refreshBookingsToDecide(queryClient);
+            await Promise.all([load(), onChanged()]);
+        } catch (cause) {
+            setConflicts(scheduleConflictsOf(cause));
+            setError(staffErrorMessage(cause, t('manageStaff.scheduleForm.absenceSaveError'), t));
+        } finally { inFlight.current = false; setBusy(false); }
+    };
+
     return (
         <Section title={t('manageStaff.scheduleForm.absenceTitle')} caption={t('manageStaff.scheduleForm.absenceHint')}>
             <View style={ui.card}>
@@ -641,8 +664,9 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                                     {item.reason ? <Text style={ui.muted}>{item.reason}</Text> : null}
                                 </View>
                                 <Badge
-                                    label={t(item.cancelled_at ? 'manageStaff.scheduleForm.absenceCancelledState' : 'manageStaff.scheduleForm.absenceActive')}
-                                    tone={item.cancelled_at ? 'muted' : 'warning'}
+                                    label={t(item.cancelled_at ? 'manageStaff.scheduleForm.absenceCancelledState'
+                                        : item.ended_early ? 'manageStaff.scheduleForm.absenceEndedEarlyState' : 'manageStaff.scheduleForm.absenceActive')}
+                                    tone={item.cancelled_at || item.ended_early ? 'muted' : 'warning'}
                                 />
                             </View>
                             {!item.cancelled_at && item.date_from >= today ? (
@@ -654,6 +678,17 @@ function TimeOffEditor({ bizId, staffId, timezone, onChanged }: { bizId: string;
                                     size="sm"
                                     textStyle={styles.dangerText}
                                     style={styles.absenceCancel}
+                                />
+                            ) : null}
+                            {canEndTimeOffEarly(item, today) ? (
+                                <Button
+                                    title={t('manageStaff.scheduleForm.absenceEndEarly')}
+                                    onPress={() => void endEarly(item)}
+                                    disabled={busy}
+                                    variant="ghost"
+                                    size="sm"
+                                    style={styles.absenceCancel}
+                                    testID="absence-end-early"
                                 />
                             ) : null}
                         </View>

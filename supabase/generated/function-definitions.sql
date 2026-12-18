@@ -4019,7 +4019,8 @@ AS $function$
         left join lateral (
             select true as found, v.days, v.branch_id from public.staff_schedule_versions v
             where v.staff_id = sd.sid and v.kind = 'week' and v.effective_from <= sd.d
-            order by v.effective_from desc, v.revision desc limit 1
+            -- 20261231340000: the last saved of the weeks that have started, as schedule_planned_day.
+            order by v.revision desc limit 1
         ) wv on true
         -- resolve_staff_day_legacy(staff, day) as jsonb {branch_id, tz, intervals, breaks}, null when it returns no row.
         left join lateral (
@@ -14417,6 +14418,50 @@ end;
 $function$
 ;
 
+-- signature: public.end_staff_absence_early(uuid,uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.end_staff_absence_early(p_actor uuid, p_biz uuid, p_staff uuid, p_time_off uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_row public.staff_time_off%rowtype;
+    v_rest public.staff_time_off%rowtype;
+    v_today date;
+begin
+    if p_actor is null or p_biz is null or p_staff is null or p_time_off is null then
+        raise exception using errcode = '22023', message = 'SCHEDULE_INVALID';
+    end if;
+    if not public.schedule_actor_can_manage(p_actor, p_biz) then
+        raise exception using errcode = '42501', message = 'SCHEDULE_FORBIDDEN';
+    end if;
+    -- The lock order of every absence and booking command: the master's row first.
+    perform 1 from public.staff where id = p_staff and biz_id = p_biz and is_active for update;
+    if not found then raise exception using errcode = 'P0002', message = 'SCHEDULE_NOT_FOUND'; end if;
+    select * into v_row from public.staff_time_off where id = p_time_off and staff_id = p_staff and biz_id = p_biz for update;
+    if not found then raise exception using errcode = 'P0002', message = 'ABSENCE_NOT_FOUND'; end if;
+    if v_row.cancelled_at is not null then raise exception using errcode = '40001', message = 'ABSENCE_CHANGED'; end if;
+    if v_row.kind is distinct from 'absence' then raise exception using errcode = '22023', message = 'SCHEDULE_INVALID'; end if;
+    v_today := (now() at time zone coalesce((select nullif(btrim(b.tz), '') from public.businesses b where b.id = p_biz), 'Asia/Bishkek'))::date;
+    if v_row.date_to < v_today then raise exception using errcode = '22023', message = 'ABSENCE_OVER'; end if;
+    if v_row.date_from > v_today then raise exception using errcode = '22023', message = 'SCHEDULE_INVALID'; end if;
+
+    update public.staff_time_off set cancelled_at = now(), cancelled_by = p_actor where id = v_row.id;
+    if v_row.date_from < v_today then
+        insert into public.staff_time_off (biz_id, staff_id, date_from, date_to, reason, kind, created_by, open_bookings_accepted, ended_early_from)
+        values (p_biz, p_staff, v_row.date_from, v_today - 1, v_row.reason, 'absence', p_actor, v_row.open_bookings_accepted, v_row.id)
+        returning * into v_rest;
+    end if;
+    return jsonb_build_object('ok', true, 'works_from', v_today, 'cancelled_id', v_row.id,
+        'remainder', case when v_rest.id is null then null else jsonb_build_object('id', v_rest.id, 'date_from', v_rest.date_from,
+            'date_to', v_rest.date_to, 'reason', v_rest.reason, 'kind', v_rest.kind, 'created_at', v_rest.created_at,
+            'cancelled_at', v_rest.cancelled_at) end);
+end;
+$function$
+;
+
 -- signature: public.enforce_business_branch_limit()
 CREATE OR REPLACE FUNCTION public.enforce_business_branch_limit()
  RETURNS trigger
@@ -19220,8 +19265,9 @@ begin
         days := jsonb_build_object('day',jsonb_build_object('intervals',result->'intervals','breaks',result->'breaks'));
         source := result->>'source';
     else
+        -- 20261231340000: the week in force on p_day is the last saved of those that have started.
         select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week'
-            and effective_from<=p_day order by effective_from desc,revision desc limit 1;
+            and effective_from<=p_day order by revision desc limit 1;
         if found then days:=v.days; branch:=v.branch_id; source:='week';
         else
             select jsonb_object_agg(k::text,jsonb_build_object('intervals',coalesce(w.intervals,'[]'::jsonb),
@@ -20619,7 +20665,7 @@ begin
  if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
  select branch_id into target_branch from public.staff_schedule_versions
  where staff_id=p_staff and kind='week' and effective_from<=p_day
- order by effective_from desc,revision desc limit 1;
+ order by revision desc limit 1; -- 20261231340000: the week in force, the last saved of those started
  if not found then raise exception 'SCHEDULE_WEEK_REQUIRED'; end if;
  return public.publish_staff_schedule(p_staff,p_biz,p_actor,p_expected_revision,'day',p_day,target_branch,
    '{"day":{"intervals":[],"breaks":[],"use_regular":true}}'::jsonb);
@@ -21676,7 +21722,8 @@ begin
         select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
         if found then return result||to_jsonb(legacy)||jsonb_build_object('source','legacy'); end if;
     end if;
-    select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by effective_from desc,revision desc limit 1;
+    -- 20261231340000: of the weeks that have started, the last saved (highest revision) wins, not the latest start.
+    select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by revision desc limit 1;
     if found then
         return public.schedule_bound_to_branch(result||(v.days->extract(isodow from p_day)::int::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day);
     end if;
@@ -23414,7 +23461,7 @@ CREATE OR REPLACE FUNCTION public.transfer_staff_home(p_staff uuid, p_biz uuid, 
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; today date; tz text; blocking uuid[];
+declare st record; today date; tz text; blocking uuid[]; in_force bigint; rev bigint; w record; moved int := 0;
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
     -- Same branch -> staff lock order as replacement of branch opening hours. NO KEY UPDATE: a booking
@@ -23438,14 +23485,45 @@ begin
     insert into public.staff_home_branch_changes(staff_id,biz_id,from_branch_id,to_branch_id,effective_on,created_by)
         values(p_staff,p_biz,st.branch_id,p_target,today,p_actor);
     update public.staff set branch_id=p_target where id=p_staff;
-    -- Published plans keep their branch; legacy inherited hours may change location.
-    -- A conflicting future reservation aborts membership, assignments and audit together.
+    -- 20261231340000: the regular week moves with the master. The week in force today and every week planned later and saved
+    -- after it are saved again in the new branch, in the order they were saved: the week in force from today, a planned one
+    -- from its own start, each cut to the new branch's opening hours (breaks to what is left). The order of revisions keeps
+    -- which week wins on which day. Weeks that can never win again and single days (kind 'day') stay as they are.
+    select revision into in_force from public.staff_schedule_versions
+        where staff_id=p_staff and kind='week' and effective_from<=today order by revision desc limit 1;
+    if exists(select 1 from public.staff_schedule_versions where staff_id=p_staff and kind='week' and branch_id<>p_target
+            and (revision=in_force or (effective_from>today and revision>coalesce(in_force,0)))) then
+        select coalesce(max(revision),0) into rev from public.staff_schedule_versions where staff_id=p_staff;
+        for w in select v.effective_from, v.days from public.staff_schedule_versions v where v.staff_id=p_staff and v.kind='week'
+                and (v.revision=in_force or (v.effective_from>today and v.revision>coalesce(in_force,0))) order by v.revision loop
+            rev := rev+1;
+            insert into public.staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by)
+            select p_staff,p_biz,p_target,'week',greatest(w.effective_from,today),
+                   jsonb_object_agg(k::text,jsonb_build_object('intervals',i.list,'breaks',r.list) order by k),rev,p_actor
+            from generate_series(1,7) k
+            left join public.branch_working_hours h on h.biz_id=p_biz and h.branch_id=p_target and h.day_of_week=k%7
+            cross join lateral (
+                select coalesce(jsonb_agg(jsonb_build_object('start',x.a,'end',x.z) order by x.a),'[]'::jsonb) as list
+                from (select greatest(s->>'start',o->>'start') a,least(s->>'end',o->>'end') z
+                      from jsonb_array_elements(coalesce(w.days->(k::text)->'intervals','[]'::jsonb)) s
+                      cross join jsonb_array_elements(coalesce(h.intervals,'[]'::jsonb)) o
+                      where greatest(s->>'start',o->>'start')<least(s->>'end',o->>'end')) x) i
+            cross join lateral (
+                select coalesce(jsonb_agg(jsonb_build_object('start',x.a,'end',x.z) order by x.a),'[]'::jsonb) as list
+                from (select greatest(p->>'start',o->>'start') a,least(p->>'end',o->>'end') z
+                      from jsonb_array_elements(coalesce(w.days->(k::text)->'breaks','[]'::jsonb)) p
+                      cross join jsonb_array_elements(i.list) o
+                      where greatest(p->>'start',o->>'start')<least(p->>'end',o->>'end')) x) r;
+            moved := moved+1;
+        end loop;
+    end if;
+    -- Bookings stay where they were made. The ones the new plan no longer covers (in the old branch, as a rule) do not stop the
+    -- transfer: they are named in the answer, as the refusals of 20261231240000 name theirs, for the manager to move or keep.
     select array_agg(b.id order by b.start_at,b.id) into blocking from public.bookings b where b.staff_id=p_staff and b.end_at>now()
         and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
         and not private.schedule_keeps_booking(p_staff,b.branch_id,b.start_at,b.end_at);
-    if blocking is not null then
-        raise exception 'SCHEDULE_BOOKING_CONFLICT' using detail=private.schedule_conflict_detail(blocking); end if;
-    return jsonb_build_object('note','HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED');
+    return jsonb_build_object('note','HOME_BRANCH_CHANGED_SCHEDULE_MOVED','moved_weeks',moved,
+        'left_bookings',case when blocking is null then null else private.schedule_conflict_detail(blocking)::jsonb end);
 end;
 $function$
 ;

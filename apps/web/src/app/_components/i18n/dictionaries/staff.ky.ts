@@ -396,6 +396,7 @@ export const staffKy = {
     'staff.transfer.cancel': 'Жокко чыгаруу',
     'staff.transfer.current': 'Учурдагы филиал:',
     'staff.transfer.errors.selectBranch': 'Филиалды тандаңыз',
+    'staff.transfer.leftBookings': 'Которуу аткарылды. Бул жазылуулар эски филиалда графиктен тышкары калды: аларды жылдырыңыз же ушундай калтырыңыз.',
     'staff.transfer.note': 'Которуу дароо ишке ашат. Келечектеги жазылуулар өзгөрбөйт: керек болсо, аларды өзүнчө жылдырыңыз.',
     'staff.transfer.processing': 'Которуп жатабыз…',
     'staff.transfer.submit': 'Которууну ырасталоо',

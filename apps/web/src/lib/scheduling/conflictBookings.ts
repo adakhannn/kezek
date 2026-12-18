@@ -61,6 +61,16 @@ export function blockingFromError(error: unknown): Blocking {
 }
 
 /**
+ * {"total": n, "ids": [...]} given as a value: transfer_staff_home answers the bookings it left outside the moved week so
+ * (left_bookings, 20261231340000). Null or another value: none.
+ */
+export function blockingFromDetail(value: unknown): Blocking {
+    const detail = record(value);
+    const ids = (Array.isArray(detail?.ids) ? detail.ids : []).filter((id): id is string => typeof id === 'string').slice(0, CONFLICT_LIST_LIMIT);
+    return { ids, total: count(detail?.total, ids.length), known: [] };
+}
+
+/**
  * The client, time, services and master of the blocking bookings, only those `actorId` may open
  * (schedule_conflict_bookings decides it in the database). A failed read never hides the refusal: the
  * answer then has the times it already knows, or the count alone. Nobody's name goes to the log.

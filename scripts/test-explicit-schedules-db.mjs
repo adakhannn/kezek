@@ -99,25 +99,38 @@ await assert.rejects(guestHold(from,'10:00'),/already booked|SCHEDULE_SLOT_TAKEN
 await assert.rejects(guestHold('2099-01-07','09:00',branch2,id(9)),/service not found or inactive/);
 await guestHold('2099-01-07','09:00',branch2);
 await assert.rejects(guestHold('2099-01-07','15:00',branch),/SCHEDULE_OUTSIDE_WORKING_HOURS/);
-// Transfers preserve explicit plans and reject stale membership and unauthorized actors.
-const transfer = async (s,expected,target,actor=owner) => db.query('select transfer_staff_home($1,$2,$3,$4,$5)',[s,biz,actor,expected,target]);
+// Transfers move the regular weeks to the new branch (20261231340000) and reject stale membership and unauthorized actors.
+const transfer = async (s,expected,target,actor=owner) => (await db.query('select transfer_staff_home($1,$2,$3,$4,$5) as r',[s,biz,actor,expected,target])).rows[0].r;
 await assert.rejects(transfer(staff,branch,branch2,other),/SCHEDULE_FORBIDDEN/);
-await transfer(staff,branch,branch2);
+const liveIn = async (who,where) => (await db.query(`select id from bookings where staff_id=$1 and branch_id=$2 and end_at>now()
+    and (status in ('confirmed','paid') or (status='hold' and expires_at>now())) order by start_at,id`,[who,where])).rows.map(r=>r.id);
+const leftBehind=await liveIn(staff,branch);
+const oldWeeks=(await db.query("select count(*)::int n from staff_schedule_versions where staff_id=$1 and kind='week'",[staff])).rows[0].n;
+const moved=await transfer(staff,branch,branch2);
+assert.equal(moved.note,'HOME_BRANCH_CHANGED_SCHEDULE_MOVED');
+// Every week is planned (2099) and saved after none in force: all of them are saved again in branch2, the old rows stay.
+assert.equal(moved.moved_weeks,oldWeeks);
+assert.equal((await db.query("select count(*)::int n from staff_schedule_versions where staff_id=$1 and kind='week' and branch_id=$2",[staff,branch])).rows[0].n,oldWeeks);
+// The bookings in the old branch stay and are named; nothing refuses the transfer any more.
+assert.ok(leftBehind.length>0);
+assert.deepEqual(moved.left_bookings,{total:leftBehind.length,ids:leftBehind});
+assert.deepEqual(await liveIn(staff,branch),leftBehind);
 await assert.rejects(db.query('update staff set branch_id=$1 where id=$2',[branch,staff]),/SCHEDULE_USE_TRANSFER_COMMAND/);
-assert.equal((await snapshot()).days[0].branch_id,branch);
+assert.equal((await snapshot()).days[0].branch_id,branch2);
+assert.deepEqual((await snapshot()).days[0].intervals,[{start:'09:00',end:'18:00'}]);
 await assert.rejects(transfer(staff,branch,branch2),/SCHEDULE_STALE/);
-// Legacy inherited hours: conflicts roll back EVERY table, and history remains in the original branch.
+// Legacy inherited hours follow the home branch; a booking they no longer cover is listed and kept, the transfer goes through.
 const legacyStaff=id(88);
 await db.query('insert into staff values($1,$2,$3,$4,true)',[legacyStaff,biz,branch,other]);
 await db.query(`insert into working_hours(staff_id,biz_id,day_of_week,intervals,breaks) select $1,$2,d,'[{"start":"09:00","end":"18:00"}]','[]' from generate_series(0,6) d`,[legacyStaff,biz]);
 await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',[legacyStaff,biz,branch,`${from}T09:00:00+06:00`,`${from}T10:00:00+06:00`,'confirmed']);
-const inherited=blockedBy((await db.query('select id from bookings where staff_id=$1',[legacyStaff])).rows);
-await assert.rejects(transfer(legacyStaff,branch,branch2),inherited);
-assert.equal((await db.query('select branch_id from staff where id=$1',[legacyStaff])).rows[0].branch_id,branch);
-assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[legacyStaff])).rows[0].n,0);
-assert.equal((await db.query('select count(*)::int n from staff_branch_assignments where staff_id=$1',[legacyStaff])).rows[0].n,0);
-await db.query("update bookings set status='cancelled' where staff_id=$1",[legacyStaff]);
-await transfer(legacyStaff,branch,branch2);
+const inherited=await liveIn(legacyStaff,branch);
+const legacyMoved=await transfer(legacyStaff,branch,branch2);
+assert.equal(legacyMoved.moved_weeks,0);
+assert.deepEqual(legacyMoved.left_bookings,{total:1,ids:inherited});
+assert.equal((await db.query('select branch_id from staff where id=$1',[legacyStaff])).rows[0].branch_id,branch2);
+assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[legacyStaff])).rows[0].n,1);
+assert.deepEqual(await liveIn(legacyStaff,branch),inherited);
 assert.equal((await db.query("select * from resolve_staff_day($1,'2020-01-01')",[legacyStaff])).rows[0].branch_id,branch);
 assert.equal((await db.query('select * from resolve_staff_day($1,$2)',[legacyStaff,from])).rows[0].branch_id,branch2);
 for(const role of ['anon','authenticated']) {

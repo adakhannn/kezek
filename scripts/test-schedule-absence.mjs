@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
 import { rowsClient, withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
-import { setupScheduleFixture, staff, biz, branch, owner } from './lib/explicit-schedule-fixture.mjs';
+import { migration, setupScheduleFixture, staff, biz, branch, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
 await withSchedulePostgres('kezek-schedule-absence', async (sql) => {
 const db = rowsClient(sql);
@@ -36,6 +36,32 @@ await assert.rejects(open('2099-01-05 15:00+06'),/SCHEDULE_OUTSIDE_WORKING_HOURS
 // The visit left there may end earlier, not later.
 await db.query("update bookings set end_at='2099-01-05 09:40+06' where staff_id=$1",[staff]);
 await assert.rejects(db.query("update bookings set end_at='2099-01-05 10:00+06' where staff_id=$1",[staff]),/SCHEDULE_OUTSIDE_WORKING_HOURS/);
+// 20261231340100: «Выйти раньше». The kind column comes from the day-off migration (20261224090000), which this fixture does not build.
+await sql(`alter table public.staff_time_off add column kind text not null default 'absence';
+${await migration('20261231340100_end_absence_early.sql')}`);
+const today = (await db.query("select (now() at time zone 'Asia/Bishkek')::date::text d")).rows[0].d;
+const shift = async (n) => (await db.query('select ($1::date + $2::int)::text d',[today,n])).rows[0].d;
+const endEarly = (who, id) => db.query('select end_staff_absence_early($1,$2,$3,$4) r',[who,biz,staff,id]);
+const sick = (await db.query('insert into staff_time_off(staff_id,biz_id,date_from,date_to,reason,created_by) values($1,$2,$3,$4,$5,$6) returning id',
+    [staff,biz,await shift(-3),await shift(5),'sick',owner])).rows[0].id;
+await assert.rejects(endEarly(other, sick),/SCHEDULE_FORBIDDEN/); // the master
+await assert.rejects(endEarly(null, sick),/SCHEDULE_INVALID/);
+const ended = (await endEarly(owner, sick)).rows[0].r;
+assert.equal(ended.works_from, today);
+assert.deepEqual([ended.remainder.date_from, ended.remainder.date_to, ended.remainder.reason], [await shift(-3), await shift(-1), 'sick']);
+assert.equal((await db.query('select ended_early_from from staff_time_off where id=$1',[ended.remainder.id])).rows[0].ended_early_from, sick);
+assert.notEqual((await db.query('select cancelled_at from staff_time_off where id=$1',[sick])).rows[0].cancelled_at, null);
+assert.notEqual((await absence(today)).rows[0].d.source,'absence');
+assert.equal((await absence(await shift(-1))).rows[0].d.source,'absence');
+await assert.rejects(endEarly(owner, sick),/ABSENCE_CHANGED/);
+await assert.rejects(endEarly(owner, ended.remainder.id),/ABSENCE_OVER/);
+const fromToday = (await db.query('insert into staff_time_off(staff_id,biz_id,date_from,date_to,created_by) values($1,$2,$3,$3,$4) returning id',[staff,biz,today,owner])).rows[0].id;
+assert.equal((await endEarly(owner, fromToday)).rows[0].r.remainder, null);
+const later = (await db.query('insert into staff_time_off(staff_id,biz_id,date_from,date_to,created_by) values($1,$2,$3,$3,$4) returning id',[staff,biz,await shift(2),owner])).rows[0].id;
+await assert.rejects(endEarly(owner, later),/SCHEDULE_INVALID/);
+for (const role of ['anon','authenticated','service_role']) {
+    assert.equal((await db.query("select has_function_privilege($1,'public.end_staff_absence_early(uuid,uuid,uuid,uuid)','execute') ok",[role])).rows[0].ok, role === 'service_role');
+}
 await assertLiveFunctions(sql, { suite: 'test-schedule-absence.mjs' });
 });
-console.log('PASS: absence overrides schedule, overlap and booking conflict blocked, immutable cancellation restores schedule, history kept');
+console.log('PASS: absence overrides schedule, overlap and booking conflict blocked, immutable cancellation restores schedule, history kept, an absence ends early');

@@ -33,6 +33,21 @@ export type ScheduleSnapshot = {
     days: EffectiveDay[];
 };
 
+/**
+ * Which regular weeks win, as schedule_planned_day decides since 20261231340000: of the weeks that have started the last
+ * saved (highest revision) is in force. `current` is the week in force on `today`; `planned` are the weeks that start
+ * later and take over on their date, the soonest first. A planned week is overridden from the start when a week saved
+ * after it starts on or before its date.
+ */
+export function winningWeeks<T extends { effective_from: string; revision: number }>(rows: T[], today: string): { current: T | null; planned: T[] } {
+    const wins = (row: T) => rows.every((other) => other === row || other.effective_from > row.effective_from || other.revision < row.revision);
+    const started = rows.filter((row) => row.effective_from <= today);
+    const current = started.reduce<T | null>((best, row) => (!best || row.revision > best.revision ? row : best), null);
+    const planned = rows.filter((row) => row.effective_from > today && wins(row))
+        .sort((a, b) => a.effective_from.localeCompare(b.effective_from));
+    return { current, planned };
+}
+
 export function validDate(value: string): boolean {
     return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
         Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;

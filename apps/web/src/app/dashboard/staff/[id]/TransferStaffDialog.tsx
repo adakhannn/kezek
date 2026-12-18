@@ -30,6 +30,8 @@ export default function TransferStaffDialog({
     const [loading, setLoading] = useState(false);
     const [err, setErr] = useState<string | null>(null);
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
+    // The transfer went through and left bookings outside the moved week (20261231340000): they are listed, the dialog stays.
+    const [left, setLeft] = useState(false);
 
     const otherBranches = branches.filter((branch) => branch.id !== currentBranchId);
     const currentBranch = branches.find((branch) => branch.id === currentBranchId);
@@ -59,6 +61,14 @@ export default function TransferStaffDialog({
                 return;
             }
 
+            const leftBehind = readScheduleConflicts(json.data);
+            if (leftBehind.total) {
+                setConflicts(leftBehind);
+                setLeft(true);
+                setLoading(false);
+                router.refresh();
+                return;
+            }
             setOpen(false);
             router.refresh();
         } catch (error: unknown) {
@@ -83,6 +93,7 @@ export default function TransferStaffDialog({
                     setTarget('');
                     setErr(null);
                     setConflicts(NO_SCHEDULE_CONFLICTS);
+                    setLeft(false);
                 }}
             >
                 {t('staff.transfer.button', 'Перевести сотрудника')}
@@ -106,7 +117,7 @@ export default function TransferStaffDialog({
                         <Button
                             type="button"
                             onClick={submit}
-                            disabled={loading || !target}
+                            disabled={loading || !target || left}
                             isLoading={loading}
                             leadingIcon={
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -165,7 +176,7 @@ export default function TransferStaffDialog({
                     />
 
                     {err && !conflicts.total ? <AlertBanner variant="danger" message={err} /> : null}
-                    <ConflictList conflicts={conflicts} message={err ?? undefined} />
+                    <ConflictList conflicts={conflicts} message={left ? t('staff.transfer.leftBookings') : err ?? undefined} />
                 </div>
             </Dialog>
         </div>

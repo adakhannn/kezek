@@ -3212,7 +3212,7 @@
     },
     "private.schedule_planned_days(uuid[],date,date,boolean)": {
       "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
-      "body": "3615ef5d1dd09888a5b7d8329d6e55cc",
+      "body": "44b5dcdb509bbf8508f02f0d8f188486",
       "config": [
         "jit=off",
         "search_path=pg_catalog, public"
@@ -8062,6 +8062,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.end_staff_absence_early(uuid,uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_time_off uuid",
+      "body": "39af1a6fd37b42dfec6a9044431eb993",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.enforce_business_branch_limit()": {
       "arguments": "",
       "body": "936a5eb2e565ffb3c2576a3d3230b715",
@@ -10205,7 +10226,7 @@
     },
     "public.read_staff_schedule_draft(uuid,uuid,date,text)": {
       "arguments": "p_staff uuid, p_biz uuid, p_day date, p_kind text",
-      "body": "6900cfbf2f515c729af426a16faa7f61",
+      "body": "f9ad7970a6339eb7eb0d064c77096255",
       "config": [
         "search_path=public"
       ],
@@ -10892,7 +10913,7 @@
     },
     "public.reset_staff_schedule_day(uuid,uuid,uuid,bigint,date)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_day date",
-      "body": "804a69da3499a37a34ba249c30d986cd",
+      "body": "4351f12c97c323590c09a858a043aea4",
       "config": [
         "search_path=public"
       ],
@@ -11370,7 +11391,7 @@
     },
     "public.schedule_planned_day(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "4a77915c2a5651fc85327fdb0d086fba",
+      "body": "199435df04ef783e7ae394955795e662",
       "config": [
         "search_path=public"
       ],
@@ -12267,7 +12288,7 @@
     },
     "public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid",
-      "body": "22e7f09fb76a73aad5027ffd6e4d7330",
+      "body": "b9ef1e8f15b406fdbac2169cda27ed68",
       "config": [
         "search_path=public"
       ],

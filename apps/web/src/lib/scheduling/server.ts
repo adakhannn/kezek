@@ -3,7 +3,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import { explicitSchedulingEnabled } from './config';
 import { blockingFromResult, bookingConflictResponse } from './conflictBookings';
-import { validDate, validatePublishSchedule, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
+import { validDate, validatePublishSchedule, winningWeeks, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
@@ -61,17 +61,17 @@ async function withTimeOffKinds(snapshot: ScheduleSnapshot, staffId: string, biz
     return { ...snapshot, days: snapshot.days.map(day => day.source === 'absence' ? { ...day, time_off_kind: kindOf(day.date) } : day) };
 }
 
-/** Regular weeks that start after `date`, the soonest first; of two with one start the last saved wins. */
+/**
+ * Regular weeks that start after `date` and take over on their date, the soonest first (winningWeeks: the last save wins,
+ * 20261231340000). All weeks are read: one saved later with an earlier start overrides a planned one.
+ */
 async function readPlannedWeeks(staffId: string, bizId: string, date: string): Promise<PlannedWeek[]> {
     const { data, error } = await getServiceClient().from('staff_schedule_versions').select('effective_from,branch_id,days,revision')
-        .eq('staff_id', staffId).eq('biz_id', bizId).eq('kind', 'week').gt('effective_from', date)
-        .order('effective_from', { ascending: true }).order('revision', { ascending: false });
+        .eq('staff_id', staffId).eq('biz_id', bizId).eq('kind', 'week')
+        .order('revision', { ascending: false }).limit(500);
     if (error) throw error;
-    const planned: PlannedWeek[] = [];
-    for (const row of (data ?? []) as unknown as { effective_from: string; branch_id: string; days: WeekPlan }[]) {
-        if (planned[planned.length - 1]?.from !== row.effective_from) planned.push({ from: row.effective_from, branchId: row.branch_id, days: row.days });
-    }
-    return planned;
+    const rows = (data ?? []) as unknown as { effective_from: string; branch_id: string; days: WeekPlan; revision: number }[];
+    return winningWeeks(rows, date).planned.map((row) => ({ from: row.effective_from, branchId: row.branch_id, days: row.days }));
 }
 
 export async function scheduleHttp(request: Request, staffId?: string) {

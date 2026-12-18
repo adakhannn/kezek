@@ -1,6 +1,7 @@
 import { createTranslate } from '../../../i18n/translate';
 import { isReadableServerMessage, staffErrorMessage } from '../../../screens/manageStaff/errors';
 import {
+    canEndTimeOffEarly,
     draftDays,
     emptyWeek,
     hasWorkingDays,
@@ -214,6 +215,15 @@ describe('explicit schedule and absences (SCHEDULE_V2_ENABLED)', () => {
         expect(validTimeOff('2030-01-06', '2030-01-07', '2030-01-07')).toBe(false);
         expect(validTimeOff('2030-01-08', '2030-01-07', '2030-01-07')).toBe(false);
         expect(validTimeOff('2030-01-07', '2031-01-08', '2030-01-07')).toBe(false);
+    });
+
+    test('«Выйти раньше» is for an absence that began before today and is not over, as on the site', () => {
+        const sick = { id: 'a', date_from: '2030-01-03', date_to: '2030-01-10', reason: null, created_at: null, cancelled_at: null };
+        expect(canEndTimeOffEarly(sick, '2030-01-07')).toBe(true);
+        expect(canEndTimeOffEarly(sick, '2030-01-03')).toBe(false);
+        expect(canEndTimeOffEarly(sick, '2030-01-11')).toBe(false);
+        expect(canEndTimeOffEarly({ ...sick, cancelled_at: 'x' }, '2030-01-07')).toBe(false);
+        expect(canEndTimeOffEarly({ ...sick, kind: 'day_off' }, '2030-01-07')).toBe(false);
     });
 });
 

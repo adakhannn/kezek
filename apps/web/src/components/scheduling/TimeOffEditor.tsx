@@ -13,7 +13,11 @@ import { Button } from '@/components/ui/Button';
 import { occupantLabel, type DayOffT } from '@/lib/dayOff/dayOffView';
 
 // kind: 'day_off' is a day a master picked (or a manager set) through the day-off picks; older answers have no kind.
-type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null; kind?: 'absence' | 'day_off' };
+// ended_early: the rest of an absence that «Выйти раньше» ended yesterday (its cancelled original is not listed).
+type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null; kind?: 'absence' | 'day_off'; ended_early?: boolean };
+
+/** «Выйти раньше» is offered for an absence that began before today and is not over: «Отменить» covers one starting today or later. */
+export const canEndEarly = (item: TimeOff, today: string) => !item.cancelled_at && item.kind !== 'day_off' && item.date_from < today && item.date_to >= today;
 type OccupiedDay = { date: string; occupants: DayOffOccupant[] };
 
 export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffId: string; timezone?: string; onChanged: () => Promise<unknown> }) {
@@ -27,6 +31,7 @@ export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffI
     const [reason, setReason] = useState('');
     const [review, setReview] = useState(false);
     const [cancelId, setCancelId] = useState<string | null>(null);
+    const [endId, setEndId] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
@@ -93,6 +98,23 @@ export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffI
         finally { inFlight.current = false; setBusy(false); }
     }
 
+    /** «Выйти раньше»: the absence ends yesterday, the master works from today (PATCH {id, endEarly}). */
+    async function endEarly() {
+        if (!endId || inFlight.current) return;
+        inFlight.current = true; setBusy(true); setError(''); setConflicts(NO_SCHEDULE_CONFLICTS);
+        try {
+            const response = await fetch(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: endId, endEarly: true }) });
+            const payload = await response.json();
+            if (response.status === 409) setConflicts(readScheduleConflicts(payload));
+            if (!response.ok || !payload.ok) throw new Error(payload.message || t('scheduleForm.absenceSaveError'));
+            setEndId(null); setNotice(t('scheduleForm.absenceEndedEarly'));
+            refreshBookingsToDecide();
+            await Promise.all([load(), onChanged()]);
+        } catch (cause) { setError(cause instanceof Error ? cause.message : t('scheduleForm.absenceSaveError')); }
+        finally { inFlight.current = false; setBusy(false); }
+    }
+
     return <section className="space-y-4">
         <h3 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceTitle')}</h3>
         <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceHint')}</p>
@@ -116,11 +138,15 @@ export default function TimeOffEditor({ staffId, timezone, onChanged }: { staffI
         {notice && <p role="status" className="text-emerald-400">{notice}</p>}
         <h4 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceHistory')}</h4>
         {items.length === 0 ? <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceEmpty')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="rounded-xl border border-slate-500/30 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span>{day(item.date_from)} — {day(item.date_to)} <span className="ml-1 rounded-md bg-slate-500/15 px-2 py-0.5 text-xs" data-kind={item.kind ?? 'absence'}>{item.kind === 'day_off' ? t('scheduleForm.kindDayOff') : t('scheduleForm.absence')}</span></span><span className="text-sm text-[var(--text-muted)]">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : t('scheduleForm.absenceActive')}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span>{day(item.date_from)} — {day(item.date_to)} <span className="ml-1 rounded-md bg-slate-500/15 px-2 py-0.5 text-xs" data-kind={item.kind ?? 'absence'}>{item.kind === 'day_off' ? t('scheduleForm.kindDayOff') : t('scheduleForm.absence')}</span></span><span className="text-sm text-[var(--text-muted)]">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : item.ended_early ? t('scheduleForm.absenceEndedEarlyState') : t('scheduleForm.absenceActive')}</span></div>
             {item.reason && <p className="text-sm text-[var(--text-muted)]">{item.reason}</p>}
             {!item.cancelled_at && item.date_from >= today && <div className="mt-2">
                 {cancelId === item.id ? <div className="space-x-3"><span>{t('scheduleForm.absenceCancelReview')}</span><button type="button" disabled={busy} className="text-rose-400 underline" onClick={() => void cancel()}>{t('scheduleForm.absenceCancelConfirm')}</button><button type="button" disabled={busy} className="underline" onClick={() => setCancelId(null)}>{t('scheduleForm.absenceBack')}</button></div>
                     : <button type="button" disabled={busy} className="text-indigo-400 underline" onClick={() => setCancelId(item.id)}>{t('scheduleForm.absenceCancel')}</button>}
+            </div>}
+            {canEndEarly(item, today) && <div className="mt-2" data-testid="absence-end-early">
+                {endId === item.id ? <div className="space-x-3"><span>{t('scheduleForm.absenceEndEarlyReview')}</span><button type="button" disabled={busy} className="text-indigo-400 underline" onClick={() => void endEarly()}>{t('scheduleForm.absenceEndEarlyConfirm')}</button><button type="button" disabled={busy} className="underline" onClick={() => setEndId(null)}>{t('scheduleForm.absenceBack')}</button></div>
+                    : <button type="button" disabled={busy} className="text-indigo-400 underline" onClick={() => setEndId(item.id)}>{t('scheduleForm.absenceEndEarly')}</button>}
             </div>}
         </li>)}</ul>}
     </section>;

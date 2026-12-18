@@ -7269,6 +7269,7 @@ export type Database = {
                     "created_by": string | null;
                     "date_from": string;
                     "date_to": string;
+                    "ended_early_from": string | null;
                     "id": string;
                     "kind": string;
                     "open_bookings_accepted": boolean;
@@ -7298,6 +7299,7 @@ export type Database = {
                     "created_by"?: string | null;
                     "date_from"?: string;
                     "date_to"?: string;
+                    "ended_early_from"?: string | null;
                     "id"?: string;
                     "kind"?: string;
                     "open_bookings_accepted"?: boolean;
@@ -7305,6 +7307,17 @@ export type Database = {
                     "staff_id"?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "staff_time_off_ended_early_from_fkey";
+                        columns: [
+                            "ended_early_from"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_time_off";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
                     {
                         foreignKeyName: "staff_time_off_biz_id_fkey";
                         columns: [
@@ -11143,6 +11156,15 @@ export type Database = {
             "enablelongtransactions": {
                 Args: Record<PropertyKey, never>;
                 Returns: string;
+            };
+            "end_staff_absence_early": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff": string;
+                    "p_time_off": string;
+                };
+                Returns: Json;
             };
             "enqueue_booking_notification": {
                 Args: {

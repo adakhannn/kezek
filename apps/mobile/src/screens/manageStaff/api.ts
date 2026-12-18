@@ -1,3 +1,5 @@
+import { readScheduleConflicts, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
+
 import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import type {
@@ -98,11 +100,16 @@ export async function updateStaff(bizId: string, body: StaffUpdateBody): Promise
     unwrap(await request<unknown>(bizId, `/api/staff/${id(body.id)}/update`, json(body)), 'staff_update_failed');
 }
 
-export async function transferStaff(bizId: string, staffId: string, targetBranchId: string, expectedBranchId: string): Promise<void> {
-    unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/transfer`, json({
+/**
+ * The week moves with the master (20261231340000); the bookings it no longer covers stay in the old branch and come back
+ * as {details, total}, read here into the list of a refusal. An older server answers without them: nothing is listed.
+ */
+export async function transferStaff(bizId: string, staffId: string, targetBranchId: string, expectedBranchId: string): Promise<ScheduleConflicts> {
+    const answer = unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/transfer`, json({
         target_branch_id: targetBranchId,
         expected_branch_id: expectedBranchId,
     })), 'staff_transfer_failed');
+    return readScheduleConflicts(answer);
 }
 
 export async function searchUsers(bizId: string, q: string): Promise<FoundUser[]> {
@@ -243,6 +250,15 @@ export type TimeOffInput = { from: string; to: string; reason: string };
 export async function createTimeOff(bizId: string, staffId: string, input: TimeOffInput & { confirmOverRule?: true; closeWithBookings?: true }): Promise<number> {
     const saved = unwrap(await request<{ openBookings?: number } | null>(bizId, `/api/staff/${id(staffId)}/time-off`, json(input)), 'time_off_save_failed');
     return saved?.openBookings ?? 0;
+}
+
+/** «Выйти раньше»: an absence that has started ends yesterday, the master works from today (the site's TimeOffEditor). */
+export async function endTimeOffEarly(bizId: string, staffId: string, timeOffId: string): Promise<void> {
+    unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/time-off`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: timeOffId, endEarly: true }),
+    }), 'time_off_save_failed');
 }
 
 export async function cancelTimeOff(bizId: string, staffId: string, timeOffId: string): Promise<void> {

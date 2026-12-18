@@ -141,6 +141,10 @@ describe('staffWithWorkingWeek', () => {
         expect(ids([week('st1', '2026-11-01', 1, false), week('st1', '2027-02-01', 2)])).toEqual(['st1']);
         // The planned week was emptied later for the same date.
         expect(ids([week('st1', '2027-02-01', 2), week('st1', '2027-02-01', 3, false)])).toEqual([]);
+        // The last save wins (20261231340000): an empty week saved later from today overrides the working week planned before.
+        expect(ids([week('st1', '2027-02-01', 1), week('st1', '2026-11-29', 2, false)])).toEqual([]);
+        // A working week saved later with an earlier start is in force, though an older week starts later.
+        expect(ids([week('st1', '2026-11-20', 1, false), week('st1', '2026-11-01', 2)])).toEqual(['st1']);
     });
 });
 

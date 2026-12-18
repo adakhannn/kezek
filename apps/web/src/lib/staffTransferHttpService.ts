@@ -4,7 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
-import { blockingFromError, bookingConflictResponse } from '@/lib/scheduling/conflictBookings';
+import { blockingFromDetail, blockingFromError, bookingConflictResponse, readBlockingBookings } from '@/lib/scheduling/conflictBookings';
 import { getServiceClient } from '@/lib/supabaseService';
 
 type Body = {
@@ -27,8 +27,10 @@ const RPC_ERRORS: Record<string, { message: string; status: number }> = {
 /**
  * Moves a staff member to another home branch with one atomic command (ARCH-07). transfer_staff_home
  * locks the branch and the staff row, checks the expected current branch, rewrites the assignments,
- * records the change and refuses a transfer that would leave future bookings outside the schedule, in
- * one transaction. The old step-by-step path closed the current assignment and inserted the new one
+ * records the change and, since 20261231340000, saves the regular week again in the new branch (from today, cut to its
+ * hours), in one transaction. Bookings stay where they were made: the ones the moved week no longer covers come back
+ * as `details` and `total` of the answer (the shape of a refusal's list), for the manager to move them. A database
+ * before 20261231340000 refuses such a transfer with SCHEDULE_BOOKING_CONFLICT instead (the 409 below). The old step-by-step path closed the current assignment and inserted the new one
  * before it changed staff.branch_id, which the database allows only inside that command
  * (guard_staff_home_change), so it failed after its first writes and left the assignments moved.
  */
@@ -70,5 +72,9 @@ export async function runStaffTransferHttp(
     }
     return createErrorResponse(code, RPC_ERRORS[code].message, undefined, RPC_ERRORS[code].status);
   }
-  return createSuccessResponse(data);
+  const answer = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const blocking = blockingFromDetail(answer.left_bookings);
+  if (!blocking.total) return createSuccessResponse(answer);
+  const { details, total } = await readBlockingBookings({ actorId: userId, bizId, blocking });
+  return createSuccessResponse({ ...answer, details: details ?? [], total: total ?? blocking.total });
 }

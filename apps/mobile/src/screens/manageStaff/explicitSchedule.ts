@@ -1,5 +1,5 @@
 import type { BranchHoursWire } from './api';
-import type { ScheduleDayPlan, TimeRange, WeekPlan } from './types';
+import type { ScheduleDayPlan, TimeOff, TimeRange, WeekPlan } from './types';
 
 /**
  * The explicit scheduling model (SCHEDULE_V2_ENABLED): the checks of
@@ -126,6 +126,11 @@ export function shiftYmd(ymd: string, days: number): string {
     const date = new Date(`${ymd}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() + days);
     return date.toISOString().slice(0, 10);
+}
+
+/** «Выйти раньше» is offered for an absence that began before today and is not over; «Отменить» covers one from today on. */
+export function canEndTimeOffEarly(item: TimeOff, today: string): boolean {
+    return !item.cancelled_at && item.kind !== 'day_off' && item.date_from < today && item.date_to >= today;
 }
 
 /** The TimeOffEditor's rule: from today or later, to on or after from, at most 365 days. */

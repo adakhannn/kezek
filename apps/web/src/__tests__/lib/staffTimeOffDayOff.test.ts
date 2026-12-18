@@ -31,7 +31,7 @@ function client(results: Record<string, Result[]>, rpcResult: Result = { data: n
     const from = jest.fn((table: string) => {
         const answer = results[table]?.shift() ?? { data: null, error: null };
         const chain: Record<string, jest.Mock> = {};
-        for (const name of ['select', 'eq', 'is', 'order', 'limit', 'insert', 'update']) chain[name] = jest.fn().mockReturnValue(chain);
+        for (const name of ['select', 'eq', 'is', 'in', 'order', 'limit', 'insert', 'update']) chain[name] = jest.fn().mockReturnValue(chain);
         chain.maybeSingle = jest.fn().mockResolvedValue(answer);
         chain.single = jest.fn().mockResolvedValue(answer);
         (chain as unknown as { then: unknown }).then = (resolve: (value: unknown) => unknown) => Promise.resolve(answer).then(resolve);
@@ -73,6 +73,83 @@ describe('GET', () => {
         const body = await (await staffTimeOffHttp(request('GET'), staffId)).json();
         expect(body.data.items).toEqual([{ ...item, kind: 'absence' }]);
         expect(db.chains.staff_time_off[0].select).toHaveBeenCalledWith('id,date_from,date_to,reason,created_at,cancelled_at');
+    });
+});
+
+describe('GET after «Выйти раньше» (20261231340100)', () => {
+    test('the cancelled original is left out and its rest is marked', async () => {
+        const restId = '66666666-6666-4666-8666-666666666666';
+        const original = { ...item, date_to: '2099-01-20', cancelled_at: 'then', kind: 'absence' };
+        const rest = { ...item, id: restId, date_to: '2099-01-12', kind: 'absence' };
+        const db = client({ staff: [staffRow], businesses: [businessRow], staff_time_off: [
+            { data: [rest, original], error: null }, { data: [{ id: restId, ended_early_from: timeOffId }], error: null },
+        ] });
+        jest.mocked(getServiceClient).mockReturnValue(db as never);
+        const body = await (await staffTimeOffHttp(request('GET'), staffId)).json();
+        expect(body.data.items).toEqual([{ ...rest, ended_early: true }]);
+        expect(db.chains.staff_time_off[1].in).toHaveBeenCalledWith('ended_early_from', [timeOffId]);
+        expect(db.chains.staff_time_off[1].eq).toHaveBeenCalledWith('biz_id', bizId);
+    });
+
+    test('a database without the column answers the list as it is', async () => {
+        const cancelled = { ...item, cancelled_at: 'then', kind: 'absence' };
+        const db = client({ staff: [staffRow], businesses: [businessRow], staff_time_off: [
+            { data: [cancelled], error: null }, { data: null, error: { message: 'column staff_time_off.ended_early_from does not exist' } },
+        ] });
+        jest.mocked(getServiceClient).mockReturnValue(db as never);
+        expect((await (await staffTimeOffHttp(request('GET'), staffId)).json()).data.items).toEqual([cancelled]);
+    });
+});
+
+describe('PATCH endEarly («Выйти раньше», 20261231340100)', () => {
+    const started = { id: timeOffId, date_from: '2000-01-01', cancelled_at: null, kind: 'absence' };
+    const run = (row: Record<string, unknown>, rpcResult: Result, body: Record<string, unknown> = { id: timeOffId, endEarly: true }) => {
+        const db = client({ staff: [staffRow], businesses: [businessRow], staff_time_off: [{ data: row, error: null }, { data: { ...item, cancelled_at: 'now' }, error: null }] }, rpcResult);
+        jest.mocked(getServiceClient).mockReturnValue(db as never);
+        return { db, response: staffTimeOffHttp(request('PATCH', body), staffId) };
+    };
+
+    test('goes through end_staff_absence_early with the session actor and answers the rest', async () => {
+        const { db, response } = run(started, { data: { ok: true, works_from: '2026-12-18', cancelled_id: timeOffId,
+            remainder: { id: 'rest', date_from: '2000-01-01', date_to: '2026-12-17', reason: 'Больничный', kind: 'absence', created_at: 'c', cancelled_at: null } }, error: null });
+        const answer = await response;
+        expect(answer.status).toBe(200);
+        expect(db.rpc).toHaveBeenCalledWith('end_staff_absence_early', { p_actor: actorId, p_biz: bizId, p_staff: staffId, p_time_off: timeOffId });
+        expect((await answer.json()).data).toEqual({ id: 'rest', date_from: '2000-01-01', date_to: '2026-12-17', reason: 'Больничный', kind: 'absence',
+            created_at: 'c', cancelled_at: null, ended_early: true, works_from: '2026-12-18' });
+        expect(db.chains.staff_time_off.some((chain) => chain.update.mock.calls.length > 0)).toBe(false);
+    });
+
+    test('an absence that began today comes back cancelled', async () => {
+        const { response } = run(started, { data: { ok: true, works_from: '2026-12-18', cancelled_id: timeOffId, remainder: null }, error: null });
+        expect((await (await response).json()).data).toMatchObject({ id: timeOffId, cancelled_at: 'now', works_from: '2026-12-18' });
+    });
+
+    test('a future absence, a picked day off and a non-boolean flag are refused before the database', async () => {
+        for (const [row, body] of [
+            [{ ...started, date_from: '2099-01-10' }, { id: timeOffId, endEarly: true }],
+            [{ ...started, kind: 'day_off' }, { id: timeOffId, endEarly: true }],
+            [started, { id: timeOffId, endEarly: 'yes' }],
+        ] as const) {
+            const { db, response } = run(row, { data: null, error: null }, body);
+            expect((await response).status).toBe(400);
+            expect(db.rpc).not.toHaveBeenCalled();
+        }
+    });
+
+    test.each([
+        ['ABSENCE_OVER', 400], ['ABSENCE_CHANGED', 409], ['ABSENCE_NOT_FOUND', 409], ['SCHEDULE_FORBIDDEN', 403],
+    ])('%s of the database answers %i', async (code, status) => {
+        const { response } = run(started, { data: null, error: { message: code } });
+        expect((await response).status).toBe(status);
+    });
+
+    test('a started absence without endEarly is still not cancelled whole, and the answer names «Выйти раньше»', async () => {
+        const { db, response } = run(started, { data: null, error: null }, { id: timeOffId });
+        const answer = await response;
+        expect(answer.status).toBe(400);
+        expect((await answer.json()).message).toContain('Выйти раньше');
+        expect(db.rpc).not.toHaveBeenCalled();
     });
 });
 

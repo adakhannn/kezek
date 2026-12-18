@@ -77,6 +77,27 @@ describe('staffTransferHttpService', () => {
     expect((await response.json()).error).toBe(code);
   });
 
+  test('the moved week names the bookings it left in the old branch, as a refusal lists them (20261231340000)', async () => {
+    const booking = '00000000-0000-0000-0000-0000000000b1';
+    rpc.mockImplementation(async (name: string) => name === 'transfer_staff_home'
+      ? { data: { note: 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED', moved_weeks: 2, left_bookings: { total: 3, ids: [booking] } }, error: null }
+      : { data: [{ id: booking, start_at: '2099-01-05T04:00:00Z', end_at: '2099-01-05T05:00:00Z', timezone: 'Asia/Bishkek',
+          client_name: 'Айгуль', staff_name: 'Мастер', services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }] }], error: null });
+    const response = await transfer({ target_branch_id: target, expected_branch_id: previous });
+    expect(response.status).toBe(200);
+    const data = (await response.json()).data;
+    expect(data).toMatchObject({ note: 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED', moved_weeks: 2, total: 3 });
+    expect(data.details).toEqual([expect.objectContaining({ id: booking, client_name: 'Айгуль' })]);
+    expect(rpc).toHaveBeenCalledWith('schedule_conflict_bookings', { p_actor: 'verified-actor', p_biz: 'biz-1', p_ids: [booking] });
+  });
+
+  test('a transfer that left nothing behind reads no names', async () => {
+    rpc.mockResolvedValue({ data: { note: 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED', moved_weeks: 1, left_bookings: null }, error: null });
+    const response = await transfer({ target_branch_id: target, expected_branch_id: previous });
+    expect((await response.json()).data).toEqual({ note: 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED', moved_weeks: 1, left_bookings: null });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   test('an unknown command failure is a 500 saying nothing changed', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'deadlock detected' } });
     const response = await transfer({ target_branch_id: target, expected_branch_id: previous });

@@ -10,18 +10,19 @@
 //   - ignore_absence = false returns, as text, exactly schedule_planned_day for every (master, day);
 //   - ignore_absence = true returns exactly what schedule_planned_day returns with no absence rows at all
 //     (legacy masters keep their legacy day under an absence);
+//   - of the weeks that have started the last saved wins in both copies (20261231340000), a planned week from its date;
 //   - a closed branch (20261231310000) changes neither copy: the closure lies over the plan, in schedule_effective_day only;
 //   - unknown staff gives no row; the function is private (no EXECUTE for anon, authenticated, service_role)
 //     with a pinned search_path.
 import assert from 'node:assert/strict';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { setupScheduleFixture, migration, id, biz, branch, branch2, staff, owner } from './lib/explicit-schedule-fixture.mjs';
 
 const branch3 = id(7), branch4 = id(8), biz2 = id(12), branch5 = id(16);
 const legacyStaff = id(10), hoursStaff = id(11), inactiveStaff = id(13), bareStaff = id(14), tzStaff = id(15);
-const lockStaffAfter = id(20), lockStaffBefore = id(21);
-const matrixStaff = [staff, legacyStaff, hoursStaff, inactiveStaff, bareStaff, tzStaff];
+const lockStaffAfter = id(20), lockStaffBefore = id(21), orderStaff = id(22);
+const matrixStaff = [staff, legacyStaff, hoursStaff, inactiveStaff, bareStaff, tzStaff, orderStaff];
 
 const hours = (start, end, breaks = []) => ({ intervals: [{ start, end }], breaks });
 const week = (days) => JSON.stringify(Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, days[i + 1] ?? hours('09:00', '18:00')])));
@@ -33,6 +34,8 @@ await withSchedulePostgres('kezek-schedule-planned-days', async (sql) => {
     const end = perf.indexOf('\n$$;\n', start);
     assert.ok(start > 0 && end > start, 'the migration defines private.schedule_planned_days');
     await sql(perf.slice(start, end + 5) + '\nrevoke all on function private.schedule_planned_days(uuid[], date, date, boolean) from public, anon, authenticated, service_role;');
+    // 20261231340000: of the weeks that have started the last saved wins, in both copies.
+    await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
 
     // Seed with the guard triggers off (as postgres): legacy rules next to versions are not writable
     // through the guards any more, but production still holds such rows.
@@ -54,7 +57,8 @@ update branch_working_hours set intervals='[{"start":"10:00","end":"14:00"}]', b
 insert into staff values ('${legacyStaff}','${biz}','${branch}',null,true), ('${hoursStaff}','${biz}','${branch}',null,true),
     ('${inactiveStaff}','${biz}','${branch}',null,false), ('${bareStaff}','${biz}','${branch2}',null,true),
     ('${tzStaff}','${biz2}','${branch5}',null,true),
-    ('${lockStaffAfter}','${biz}','${branch}',null,true), ('${lockStaffBefore}','${biz}','${branch}',null,true);
+    ('${lockStaffAfter}','${biz}','${branch}',null,true), ('${lockStaffBefore}','${biz}','${branch}',null,true),
+    ('${orderStaff}','${biz}','${branch}',null,true);
 -- Versions: two week templates from the same day (the higher revision wins), a later one in another
 -- branch, one in the inactive branch; day exceptions (another branch, use_regular, off, two revisions).
 ${version(staff, branch, 'week', '2099-01-01', week({ 1: hours('09:00', '18:00', [{ start: '13:00', end: '14:00' }]), 6: { intervals: [], breaks: [] }, 7: hours('07:00', '22:00') }), 1)}
@@ -69,6 +73,12 @@ ${version(staff, branch2, 'day', '2099-01-09', day(hours('12:00', '16:00')), 9)}
 ${version(staff, branch2, 'day', '2098-12-30', day(hours('09:00', '11:00')), 10)}
 ${version(inactiveStaff, branch, 'week', '2099-01-01', week({}), 1)}
 ${version(tzStaff, branch5, 'week', '2099-01-01', week({}), 1)}
+-- 20261231340000, the last save wins: saved first from the 12th (never in force: the week saved next starts earlier), then from the
+-- 1st, then planned from the 25th in another branch (in force from its date), then a single day inside the planned week.
+${version(orderStaff, branch, 'week', '2099-01-12', week({ 1: hours('10:00', '11:00') }), 1)}
+${version(orderStaff, branch, 'week', '2099-01-01', week({ 1: hours('14:00', '16:00') }), 2)}
+${version(orderStaff, branch2, 'week', '2099-01-25', week({ 1: hours('09:00', '10:00') }), 3)}
+${version(orderStaff, branch, 'day', '2099-01-27', day({ intervals: [], breaks: [], use_regular: true }), 4)}
 -- Legacy rules beside versions: a date rule on the use_regular day and on a plain day, a range.
 ${rule(staff, branch2, 'date', { date_on: '2099-01-07' }, hours('06:00', '07:00'))}
 ${rule(staff, branch2, 'date', { date_on: '2099-01-10' }, hours('06:00', '08:00'))}
@@ -130,6 +140,11 @@ select staff_id s, day d, planned::text planned from private.schedule_planned_da
     assert.equal(await value(`select count(*) from set_ref_absent`), String(matrixStaff.length * 45), 'unknown staff gives no row');
     const sources = JSON.parse(await value(`select jsonb_object_agg(src, n)::text from (select planned::jsonb->>'source' src, count(*) n from set_ref_absent group by 1) x`));
     for (const source of ['unconfigured', 'day', 'legacy', 'week']) assert.ok(sources[source] > 0, `the matrix covers ${source}: ${JSON.stringify(sources)}`);
+
+    // The order of weeks (20261231340000): Monday the 19th is in the week saved second (the first starts later but was saved earlier), Monday the 26th in the week planned last.
+    const plannedOf = (who, day) => value(`select (planned::jsonb->>'branch_id') || ' ' || (planned::jsonb->'intervals') from set_ref_absent where s = '${who}' and d = '${day}'`);
+    assert.equal(await plannedOf(orderStaff, '2099-01-19'), `${branch} [{"end": "16:00", "start": "14:00"}]`);
+    assert.equal(await plannedOf(orderStaff, '2099-01-26'), `${branch2} [{"end": "10:00", "start": "09:00"}]`);
 
     // 2. Absences ignored: schedule_planned_day with no absence rows at all.
     await sql(`create table kept_time_off as select * from staff_time_off;

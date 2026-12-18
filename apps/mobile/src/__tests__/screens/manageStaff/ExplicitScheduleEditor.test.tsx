@@ -251,15 +251,15 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
     const refuse = (details: object) => () => { throw Object.assign(new Error('m'), { status: 409, details: { ok: false, message: 'm', ...details } }); };
     const booked = { error: 'conflict', total: 1, details: [{ id: 'b-2', start_at: '2026-12-16T05:00:00Z', timezone: 'Asia/Bishkek', client_name: 'Айгуль', services: [] }] };
 
-    test('several days: the screen says before the confirmation that a started absence cannot be opened', async () => {
+    test('several days: the screen says before the confirmation how a started absence ends early', async () => {
         renderEditor();
         await openWeek();
         fireEvent.press(screen.getByText('Проверить отсутствие'));
         expect(await screen.findByText(/мы сначала покажем их/)).toBeTruthy();
-        expect(screen.queryByText(/не позже его первого дня/)).toBeNull();
+        expect(screen.queryByText(/до его первого дня включительно/)).toBeNull();
         fireEvent.press(screen.getAllByLabelText('Вперёд').at(-1)!);
         fireEvent.press(await screen.findByText('Проверить отсутствие'));
-        expect(await screen.findByText(/не позже его первого дня/)).toBeTruthy();
+        expect(await screen.findByText(/до его первого дня включительно/)).toBeTruthy();
     });
 
     test('days with bookings can be closed at once and decided later', async () => {
@@ -321,5 +321,33 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         fireEvent.press(screen.getByText('Сохранить график'));
         expect(await screen.findByText(/21\.12\.2026 11:00/)).toBeTruthy();
         expect(screen.queryByText(/abcdef12/)).toBeNull();
+    });
+});
+
+describe('«Выйти раньше» (20261231340100)', () => {
+    test('a started absence ends early after one confirmation; the rest is marked', async () => {
+        const sick = { id: 'sick', date_from: '2026-12-14', date_to: '2026-12-20', reason: 'больничный', created_at: null, cancelled_at: null, kind: 'absence' };
+        let items: unknown[] = [sick];
+        const patches: unknown[] = [];
+        const previous = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => {
+            if (!endpoint.includes('/time-off')) return previous(endpoint, options);
+            if (options?.method === 'PATCH') {
+                patches.push(JSON.parse(String(options.body)));
+                items = [{ ...sick, date_to: '2026-12-15', ended_early: true }];
+                return { ok: true, data: { ok: true } };
+            }
+            return { ok: true, data: { today: TODAY, items } };
+        });
+        renderEditor();
+        fireEvent.press(await screen.findByTestId('absence-end-early', undefined, { timeout: 5000 }));
+        expect(screen.queryByText('Отменить отсутствие')).toBeNull();
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Выйти раньше', confirmLabel: 'Да, выходит сегодня', message: expect.stringContaining('отсутствие закончится вчера'),
+        })));
+        expect(await screen.findByText('Мастер работает с сегодняшнего дня. Запись открыта.')).toBeTruthy();
+        expect(patches).toEqual([{ id: 'sick', endEarly: true }]);
+        expect(await screen.findByText('Закончено раньше')).toBeTruthy();
+        expect(screen.queryByTestId('absence-end-early')).toBeNull();
     });
 });

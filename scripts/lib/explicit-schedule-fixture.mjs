@@ -206,6 +206,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     await sql(part(closuresText, closures, 'create function public.close_branches(', '\ncommit;'));
     // 20261231330000: the retired role manager leaves schedule_actor_can_manage (the fixture has nobody with it).
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+    // 20261231340000: the last saved week wins (schedule_planned_day, the draft, the day return); a transfer moves the week.
+    await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

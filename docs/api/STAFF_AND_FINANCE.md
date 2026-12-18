@@ -336,7 +336,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 <!-- api-contract: POST /api/staff/[id]/transfer -->
 
-Доступ — Manager direct, limiter — `normal`. Тело JSON; неверный JSON даёт 400 validation. UUID пути, `target_branch_id` и **`expected_branch_id`** обязательны при любом значении [explicit scheduling](../../apps/web/src/lib/scheduling/config.ts): перевод всегда выполняет одна команда `transfer_staff_home` (ARCH-07). `copy_schedule` не используется. Успех: `data` передаётся непосредственно из RPC; определение возвращает `note: HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED`.
+Доступ — Manager direct, limiter — `normal`. Тело JSON; неверный JSON даёт 400 validation. UUID пути, `target_branch_id` и **`expected_branch_id`** обязательны при любом значении [explicit scheduling](../../apps/web/src/lib/scheduling/config.ts): перевод всегда выполняет одна команда `transfer_staff_home` (ARCH-07). `copy_schedule` не используется. Успех: `data` — ответ RPC: `note: HOME_BRANCH_CHANGED_SCHEDULE_MOVED`, `moved_weeks` (сколько недель сохранено заново в новом филиале), `left_bookings` (`{total, ids}` или null). Если остались записи вне перенесённой недели, к ответу добавляются `details` и `total` в форме [общего списка записей](BUSINESS_WORKFLOWS.md#отказ-графика-из-за-записей) (имена только тех записей, что может открыть руководитель). База до [20261231340000](../../supabase/migrations/20261231340000_schedule_last_save_wins.sql) отвечает `note: HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED` и вместо списка отказывает 409 `SCHEDULE_BOOKING_CONFLICT`.
 
 Коды RPC отображаются следующим образом:
 
@@ -350,9 +350,9 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 `SCHEDULE_BOOKING_CONFLICT`: Список записей (`details`) и `total` — [общий отказ по записям](BUSINESS_WORKFLOWS.md#отказ-графика-из-за-записей).
 
-Команда блокирует целевой филиал и staff, проверяет ожидаемый основной филиал, будущие назначения и совместимость бронирований; изменение членства, назначения и аудит выполняются внутри неё. Опубликованные планы сохраняют свой филиал. Прежняя ветка без explicit scheduling меняла назначения и `staff.branch_id` отдельными запросами; БД разрешает менять `staff.branch_id` только внутри команды (`guard_staff_home_change`), поэтому та ветка падала уже после смены назначений. Она удалена вместе с `copy_schedule`. Все режимы также допускают 429 и ошибки общей внешней обёртки.
+Команда блокирует целевой филиал и staff, проверяет ожидаемый основной филиал и будущие назначения; изменение членства, назначения и аудит выполняются внутри неё. С 20261231340000 обычная неделя переезжает: действующая сегодня и каждая запланированная, сохранённая позже неё, сохраняются заново в новом филиале (действующая — с сегодня, запланированная — со своей даты), каждый день обрезается по часам нового филиала (перерывы — по оставшемуся времени), день, когда филиал закрыт, становится выходным. Отдельные дни (`kind = 'day'`) остаются в своём филиале. Записи не трогаются и перевод не останавливают: те, что новый график больше не покрывает, перечисляются в ответе. Такая запись остаётся действительной (её можно завершить, отметить, отменить или перенести на покрытое время), но «В ожидании» вне графика подтвердить нельзя. Прежняя ветка без explicit scheduling меняла назначения и `staff.branch_id` отдельными запросами; БД разрешает менять `staff.branch_id` только внутри команды (`guard_staff_home_change`), поэтому та ветка падала уже после смены назначений. Она удалена вместе с `copy_schedule`. Все режимы также допускают 429 и ошибки общей внешней обёртки.
 
-Источники: [route](../../apps/web/src/app/api/staff/[id]/transfer/route.ts), [HTTP и таблица RPC-ошибок](../../apps/web/src/lib/staffTransferHttpService.ts), [SQL-определение](../../supabase/migrations_archive/20260918133000_atomic_staff_home_transfer.sql).
+Источники: [route](../../apps/web/src/app/api/staff/[id]/transfer/route.ts), [HTTP и таблица RPC-ошибок](../../apps/web/src/lib/staffTransferHttpService.ts), [SQL-определение](../../supabase/migrations/20261231340000_schedule_last_save_wins.sql).
 
 ### POST `/api/staff/create-from-user`
 

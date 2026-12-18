@@ -248,6 +248,8 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
+    // The transfer went through and left bookings outside the moved week: they are listed, the panel stays open.
+    const [left, setLeft] = useState(false);
     const others = branches.filter((branch) => branch.id !== currentBranchId);
     const current = branches.find((branch) => branch.id === currentBranchId);
 
@@ -257,9 +259,9 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
         setError(null);
         setConflicts(NO_SCHEDULE_CONFLICTS);
         try {
-            await transferStaff(bizId, staffId, target, currentBranchId);
-            setOpen(false);
+            const leftBehind = await transferStaff(bizId, staffId, target, currentBranchId);
             showToast(t('manageStaff.transferDone'), 'success');
+            if (leftBehind.total) { setConflicts(leftBehind); setLeft(true); } else setOpen(false);
             await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(bizId) });
         } catch (cause) {
             setConflicts(scheduleConflictsOf(cause));
@@ -273,7 +275,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
         return (
             <Button
                 title={t('manageStaff.staff.transfer.button')}
-                onPress={() => { setOpen(true); setTarget(''); setError(null); setConflicts(NO_SCHEDULE_CONFLICTS); }}
+                onPress={() => { setOpen(true); setTarget(''); setError(null); setConflicts(NO_SCHEDULE_CONFLICTS); setLeft(false); }}
                 variant="outline"
                 leadingIcon={<Ionicons name="swap-horizontal" size={18} color={colors.text.primary} />}
                 fullWidth
@@ -299,10 +301,11 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
                 compact
             />
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
+            {left ? <FeedbackBanner variant="warning" message={t('manageStaff.transferLeftBookings')} compact /> : null}
             <ScheduleConflictList bizId={bizId} conflicts={conflicts} />
             <View style={styles.actions}>
                 <Button title={t('manageStaff.staff.transfer.cancel')} onPress={() => setOpen(false)} variant="ghost" disabled={loading} style={styles.secondary} />
-                <Button title={t('manageStaff.staff.transfer.submit')} onPress={() => void submit()} loading={loading} disabled={!target} style={styles.primary} />
+                <Button title={t('manageStaff.staff.transfer.submit')} onPress={() => void submit()} loading={loading} disabled={!target || left} style={styles.primary} />
             </View>
         </Card>
     );

@@ -53,3 +53,14 @@ test('a transfer stopped by bookings lists them; only a count when the names are
     fireEvent.press(screen.getByText('Подтвердить перевод'));
     expect(await screen.findByText('Всего таких записей: 4.')).toBeTruthy();
 });
+
+test('a transfer that moved the week lists the bookings left in the old branch and stays open (20261231340000)', async () => {
+    api.mockResolvedValueOnce({ ok: true, data: { note: 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED', moved_weeks: 1, details: [booking], total: 1 } });
+    wrap(<StaffTransferPanel bizId="biz-1" staffId="s-1" currentBranchId="a" branches={[{ id: 'a', name: 'Центр' }, { id: 'b', name: 'Юг' }]} explicitScheduling />);
+    fireEvent.press(screen.getByText('Перевести сотрудника'));
+    fireEvent.press(screen.getByText('Юг'));
+    fireEvent.press(screen.getByText('Подтвердить перевод'));
+    expect(await screen.findByText(/Эти записи остались в старом филиале/)).toBeTruthy();
+    fireEvent.press(await screen.findByText('21.12.2026 11:00 · Айгуль'));
+    expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', opened);
+});

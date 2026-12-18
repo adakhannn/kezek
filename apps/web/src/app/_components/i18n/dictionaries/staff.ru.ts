@@ -393,6 +393,7 @@ export const staffRu = {
     'staff.transfer.cancel': 'Отменить',
     'staff.transfer.current': 'Текущий филиал:',
     'staff.transfer.errors.selectBranch': 'Выберите филиал',
+    'staff.transfer.leftBookings': 'Перевод выполнен. Эти записи остались в старом филиале вне графика: перенесите их или оставьте как есть.',
     'staff.transfer.note': 'Перевод выполняется сразу. Будущие записи остаются без изменений: при необходимости перенесите их отдельно.',
     'staff.transfer.processing': 'Перевожу…',
     'staff.transfer.submit': 'Подтвердить перевод',
