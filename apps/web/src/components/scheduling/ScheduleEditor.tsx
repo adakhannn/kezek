@@ -49,7 +49,7 @@ export default function ScheduleEditor({ staffId, branches, homeBranchId }: {
                     onClick={() => weekRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{t('scheduleForm.setWeekAction')}</Button>} />}
         </section>
 
-        <section ref={weekRef} className="scroll-mt-24 space-y-3">
+        <section ref={weekRef} id="week" className="scroll-mt-24 space-y-3">
             <SectionHeader title={t('scheduleForm.weekTitle')} description={t('scheduleForm.weekHint')} />
             {snapshot
                 ? <WeekEditor endpoint={endpoint} snapshot={snapshot} branches={branches} homeBranchId={homeBranchId} onSaved={saved} />
@@ -67,7 +67,7 @@ export default function ScheduleEditor({ staffId, branches, homeBranchId }: {
             </div>
         </details>
 
-        {editing && snapshot && <DayEditDialog day={editing} endpoint={endpoint} timeOffEndpoint={`/api/staff/${staffId}/time-off`} revision={snapshot.revision} timezone={snapshot.timezone}
+        {editing && snapshot && <DayEditDialog day={editing} endpoint={endpoint} timeOffEndpoint={`/api/staff/${staffId}/time-off`} revision={snapshot.revision} timezone={snapshot.timezone} today={snapshot.today}
             branches={branches} homeBranchId={homeBranchId} onClose={() => setEditing(null)} onSaved={saved} />}
         <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
     </div>;

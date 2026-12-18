@@ -77,6 +77,16 @@ export function MobileSidebar({ bizId, sections, canEditSections = false }: { bi
                 ),
             },
             {
+                // «График» of the team (schedule step 5): the week, the day card, closed branch dates.
+                href: '/dashboard/schedule',
+                label: t('teamSchedule.nav'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                ),
+            },
+            {
                 href: '/dashboard/finance',
                 section: 'finance',
                 label: t('dashboard.nav.finance', 'Финансы'),

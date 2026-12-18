@@ -46,6 +46,7 @@ test.describe('Phone layout of the cabinets', () => {
             '/dashboard/bookings',
             '/dashboard/clients',
             '/dashboard/staff',
+            '/dashboard/schedule',
             `/dashboard/staff/${staffId}/schedule`,
             `/dashboard/staff/${staffId}/finance`,
             '/dashboard/services',

@@ -18,7 +18,7 @@ export default async function TeamDaysOffPage() {
     return (
         <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 lg:px-8 lg:py-8">
             <div className="space-y-2">
-                <Link href="/dashboard/staff" className="text-sm font-semibold text-[var(--accent-text)]">← {t('staff.title', 'Сотрудники')}</Link>
+                <Link href="/dashboard/schedule" className="text-sm font-semibold text-[var(--accent-text)]">← {t('teamSchedule.title')}</Link>
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('manageDaysOff.title')}</h1>
                 <p className="text-sm text-[var(--text-secondary)]">{t('manageDaysOff.subtitle')}</p>
             </div>

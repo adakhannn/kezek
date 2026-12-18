@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { BranchClosuresPanel } from './BranchClosuresPanel';
 
 import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -242,7 +241,12 @@ export default function BranchesListClient({
                     </table>
                 </div>
             </div>
-            <BranchClosuresPanel branches={branches.filter((branch) => branch.is_active).map((branch) => ({ id: branch.id, name: formatText(branch.name) }))} />
+            {/* «Закрыть филиал на даты» moved to the team «График» (schedule step 5); this is the way there. */}
+            <Link href="/dashboard/schedule#closures" data-testid="branch-closures-link"
+                className="flex min-h-14 flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-sm text-[var(--text-secondary)]">{t('teamSchedule.closuresMoved')}</span>
+                <span className="shrink-0 font-semibold text-[var(--accent-text)]">{t('teamSchedule.openSchedule')} →</span>
+            </Link>
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </div>
         </>

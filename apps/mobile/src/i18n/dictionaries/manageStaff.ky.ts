@@ -151,7 +151,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.nav.financeStats': 'Каржы статистикасы',
     'manageStaff.nav.list': 'Кызматкерлер',
     'manageStaff.nav.new': 'Кызматкер кошуу',
-    'manageStaff.nav.schedule': 'Иш графиги',
+    'manageStaff.nav.schedule': 'График',
     'manageStaff.nav.slots': 'Бош убакыттар',
     'manageStaff.noBranches': 'Бизнесте азырынча филиал жок',
     'manageStaff.opensWebsite': 'Сайтта ачылат',

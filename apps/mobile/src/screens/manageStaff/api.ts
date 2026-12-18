@@ -1,4 +1,5 @@
 import { readScheduleConflicts, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
+import { readTeamWeek, type TeamWeek } from '@shared-client/teamWeek';
 
 import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
@@ -203,6 +204,14 @@ export async function fetchFinanceAuditLog(bizId: string, staffId: string): Prom
 }
 
 /** Explicit scheduling (SCHEDULE_V2_ENABLED): the website's ScheduleEditor and TimeOffEditor. */
+/** «График» of the team (GET /api/dashboard/schedule/week): the week of `from` (its Monday), or this week. */
+export async function fetchTeamWeek(bizId: string, from: string | null): Promise<TeamWeek> {
+    const query = from ? `?from=${encodeURIComponent(from)}` : '';
+    const week = readTeamWeek(unwrap(await request<unknown>(bizId, `/api/dashboard/schedule/week${query}`), 'team_week_failed'));
+    if (!week) throw new StaffCommandError('team_week_failed');
+    return week;
+}
+
 export async function fetchScheduleSnapshot(bizId: string, staffId: string, from: string | null): Promise<ScheduleSnapshot> {
     const query = from ? `?from=${encodeURIComponent(from)}` : '';
     return unwrap(await request<ScheduleSnapshot>(bizId, `/api/staff/${id(staffId)}/schedule${query}`), 'schedule_load_failed');

@@ -156,6 +156,13 @@ export type RootStackParamList = {
      * W−1..W+1, conflicts, modes and quotas, settings. kezek://manage-days-off/<bizId> of a manager push.
      */
     ManageDaysOff: ManageRouteParams;
+    /**
+     * «График» (schedule step 5, the website's /dashboard/schedule): the week of the team, «Нужно решить», closing a
+     * branch for dates. notice: what the day card saved, shown once on return.
+     */
+    ManageSchedule: ManageRouteParams & { notice?: string };
+    /** The day card of «График»: one date of one master (works, does not work, back to the regular week). */
+    ManageScheduleDay: ManageStaffRouteParams & { date: string; branchId?: string };
     /** The day-off log of one week (weekStart: a Monday; absent = the server's default, next week). */
     ManageDaysOffLog: ManageRouteParams & { weekStart?: string };
     /**

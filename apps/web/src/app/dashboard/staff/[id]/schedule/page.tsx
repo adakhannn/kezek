@@ -44,7 +44,6 @@ export default async function StaffSchedulePage({
     return (
         <main className="mx-auto max-w-6xl px-3 sm:px-4 lg:px-6 xl:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
             <StaffSchedulePageClient
-                staffId={staff.id}
                 staffName={staff.full_name}
                 bizName={bizName}
                 bizCity={bizCity}

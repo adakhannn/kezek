@@ -632,6 +632,22 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 
 SQL `read_staff_schedule` дополнительно проверяет порядок диапазона и разницу <=62 дня, связывает staff с biz. Draft читает исходный план, а не массив effective days. Источники: [route](../../apps/web/src/app/api/staff/[id]/schedule/route.ts), [HTTP/readSchedule](../../apps/web/src/lib/scheduling/server.ts), [ScheduleSnapshot](../../apps/web/src/lib/scheduling/model.ts), [RPC definitions](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
 
+### GET `/api/dashboard/schedule/week`
+
+<!-- api-contract: GET /api/dashboard/schedule/week -->
+
+«График» команды (шаг 5 [плана](../design/SCHEDULE_SIMPLIFICATION.md)): неделя всех активных мастеров, одна на сайте (`/dashboard/schedule`) и в приложении.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | `getBizContextForManagers`: cookie сайта или Bearer приложения, текущий бизнес; владелец (и старая роль `admin`). [Администратор филиала](../ADMINISTRATOR.md) сюда не попадает: график ему закрыт. Пока модель выключена — 503 до auth |
+| Query | `from` — любая дата YYYY-MM-DD недели; ответ начинается с её понедельника. Без `from` — текущая неделя в часовом поясе бизнеса. Неверная дата — 400 validation |
+| Успех | `data: { today, timezone, from, to, dates[7], branches[{id,name}], staff[], daysOffSettings }`. `staff[]` — активные мастера по имени (до 200): `id`, `name`, `branchId` (основной филиал), `revision` (для `expectedRevision` при правке дня), `scheduleSet`, `days[7]`. Дни — те же объекты, что в `GET /api/staff/[id]/schedule` (`source`, `intervals`, `breaks`, `branch_id`, необязательные `time_off_kind` и `branch_closed*`). `scheduleSet: false` — у мастера нет обычного графика с часами ни действующего, ни запланированного (пустая неделя тоже «не задан»), и он не на старых правилах. `daysOffSettings` — на сервере включены выходные мастеров (`DAY_OFF_PICKS_ENABLED`): под неделей ссылка «Настройки выходных» |
+| Ошибки | 503 выключено; 401/403 доступ; 400 validation; прочее — 500 без текста базы |
+| Эффекты | Только чтение: `read_staff_schedule` по каждому мастеру (по 8 параллельно), один запрос недель `staff_schedule_versions` и один — видов отсутствий. Миграции не нужно. Правка дня идёт прежними маршрутами: `POST /api/staff/[id]/schedule` (часы, «Вернуть обычный график») и `/api/staff/[id]/time-off` («Не работает», отмена, «Выйти раньше») |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/schedule/week/route.ts), [service](../../apps/web/src/lib/scheduling/teamWeek.ts), [чтение ответа](../../packages/shared-client/src/teamWeek.ts).
+
 ### GET `/api/staff/me/schedule`
 
 <!-- api-contract: GET /api/staff/me/schedule -->

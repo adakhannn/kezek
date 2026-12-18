@@ -42,6 +42,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices' },
     // /dashboard/staff: every managing role (getBizContextForManagers).
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },
+    // /dashboard/schedule «График» (schedule step 5): the same people as «Сотрудники»; the server answers 503 while the model is off.
+    { key: 'schedule', icon: 'time', label: 'teamSchedule.menu', route: 'ManageSchedule' },
     // /dashboard/supplies «Закупки»: every managing role; hidden while the server does not have it (useSuppliesEntry).
     { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies', section: 'supplies' },
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches' },

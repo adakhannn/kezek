@@ -349,7 +349,7 @@ export const staffKy = {
     'staff.schedule.tab.transfers': 'Убактылуу которуулар',
     'staff.schedule.temporary': 'Убактылуу филиал',
     'staff.schedule.temporaryTransfer': 'Убактылуу которуу',
-    'staff.schedule.managerTitle': 'Иш графиги',
+    'staff.schedule.managerTitle': 'График',
     'staff.schedule.title': 'Менин графигим',
     'staff.schedule.today': 'Бүгүн',
     'staff.schedule.transferHint': 'Кызматкер бул күнү "{branch}" филиалына убактылуу которулат',

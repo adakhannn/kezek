@@ -1,6 +1,6 @@
 'use client';
 
-import { conflictServiceNames, type BookingToDecide } from '@shared-client/scheduleConflicts';
+import { conflictServiceNames, type BookingToDecide, type BookingsToDecide } from '@shared-client/scheduleConflicts';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 
@@ -16,8 +16,12 @@ const ACTION = 'inline-flex min-h-11 items-center rounded-[var(--radius-control)
  * decide. Each row opens the booking, the move or the cancellation there.
  */
 export function BookingsToDecidePanel({ bizId, staffId, timeZone = 'Asia/Bishkek' }: { bizId: string; staffId?: string; timeZone?: string }) {
+    return <BookingsToDecideList list={useBookingsToDecide(bizId, staffId)} staffId={staffId} timeZone={timeZone} />;
+}
+
+/** The red block of a list read elsewhere: «График» reads it once for the block and the outlined cells. */
+export function BookingsToDecideList({ list: { bookings, total }, staffId, timeZone = 'Asia/Bishkek' }: { list: BookingsToDecide; staffId?: string; timeZone?: string }) {
     const { t, locale } = useLanguage();
-    const { bookings, total } = useBookingsToDecide(bizId, staffId);
     if (total === 0) return null;
 
     const note = (booking: BookingToDecide) => [

@@ -7,7 +7,7 @@ import { transliterate } from '@shared-client/i18n';
 import Button from '../../../components/ui/Button';
 import EmptyState from '../../../components/ui/EmptyState';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
-import ListRow from '../../../components/ui/ListRow';
+import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
 import { colors } from '../../../constants/colors';
@@ -17,7 +17,6 @@ import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
 import { favoritesKeys, fetchBusinessFavoriteStats, retryFavoritesRead } from '../../favorites/favoritesApi';
 import { branchPlanLimitText } from '../billing/billingData';
-import BranchClosuresSection from './BranchClosuresSection';
 import { branchBookingUrl } from './branchForm';
 import { catalogApi, catalogKeys } from './catalogApi';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
@@ -150,11 +149,16 @@ export default function BranchesScreen({ navigation, route }: Props) {
                                 ))}
                             </View>
                         )}
-                        <BranchClosuresSection
-                            bizId={bizId}
-                            timezone={tz}
-                            branches={data.branches.filter((branch) => branch.is_active).map((branch) => ({ id: branch.id, name: text(branch.name) }))}
-                        />
+                        {/* Closing a branch for dates moved to «График» (schedule step 5), beside the masters it affects. */}
+                        <ListGroup>
+                            <ListRow
+                                icon="lock-closed-outline"
+                                title={t('branchClosures.title')}
+                                subtitle={t('teamSchedule.closuresMoved')}
+                                onPress={() => navigation.navigate('ManageSchedule', { bizId, bizName, tz })}
+                                testID="branch-closures-link"
+                            />
+                        </ListGroup>
                     </Screen>
                 );
             }}

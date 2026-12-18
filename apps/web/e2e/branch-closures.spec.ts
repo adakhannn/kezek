@@ -39,7 +39,7 @@ test('закрыть филиал при записях, увидеть это �
         return answer.data.businesses[0].branches[0];
     };
 
-    await page.goto('/dashboard/branches');
+    await page.goto('/dashboard/schedule');
     await openLeftovers();
     const before = await day(TO);
     expect(before.freeCount).toBeGreaterThan(0);
@@ -73,7 +73,7 @@ test('закрыть филиал при записях, увидеть это �
         await page.goto('/dashboard');
         await expect(page.getByTestId('booking-to-decide').filter({ hasText: 'E2E Отмена' })).toBeVisible({ timeout: 30_000 });
 
-        await page.goto('/dashboard/branches');
+        await page.goto('/dashboard/schedule');
         const item = page.getByTestId('branch-closure').filter({ hasText: NOTE });
         await item.getByRole('button', { name: 'Открыть', exact: true }).click();
         await item.getByRole('button', { name: 'Да, открыть' }).click();

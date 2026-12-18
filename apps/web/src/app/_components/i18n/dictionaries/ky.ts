@@ -53,6 +53,7 @@ import { servicesKy } from './services.ky';
 import { staffKy } from './staff.ky';
 import { staffDaysOffKy } from './staffDaysOff.ky';
 import { suppliesKy } from './supplies.ky';
+import { teamScheduleKy } from './teamSchedule';
 import { timeRangeKy } from './timeRange.ky';
 import { visitPackagesKy } from './visitPackages.ky';
 import { walkInQueueKy } from './walkInQueue.ky';
@@ -72,6 +73,7 @@ export const ky: Translations = Object.assign(
     staffKy,
     schedulingKy,
     scheduleFormKy,
+    teamScheduleKy,
     branchClosuresKy,
     servicesKy,
     branchesKy,

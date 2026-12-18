@@ -151,7 +151,7 @@ export default function StaffDetailPageClient({
                                 href={`/dashboard/staff/${staff.id}/schedule`}
                                 className="type-label inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white transition hover:bg-white/20"
                             >
-                                {t('staff.detail.nav.schedule', 'Расписание')}
+                                {t('staff.detail.nav.schedule', 'График')}
                             </Link>
                             <Link
                                 href={`/dashboard/staff/${staff.id}/slots`}
@@ -353,7 +353,7 @@ export default function StaffDetailPageClient({
                 <p className="type-caption text-[var(--text-muted)]">
                     {t('staff.detail.transfer.note', 'Временные переводы между филиалами задаются в разделе')}{' '}
                     <Link href={`/dashboard/staff/${staff.id}/schedule`} className="font-medium text-[var(--accent-primary)] hover:underline">
-                        {t('staff.detail.transfer.scheduleLink', '«Расписание»')}
+                        {t('staff.detail.transfer.scheduleLink', '«График»')}
                     </Link>
                     .
                 </p>

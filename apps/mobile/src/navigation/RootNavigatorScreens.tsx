@@ -59,6 +59,8 @@ import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
 import ManageDaysOffLogScreen from '../screens/manageDaysOff/ManageDaysOffLogScreen';
 import ManageDaysOffScreen from '../screens/manageDaysOff/ManageDaysOffScreen';
+import ManageScheduleDayScreen from '../screens/manageSchedule/ManageScheduleDayScreen';
+import ManageScheduleScreen from '../screens/manageSchedule/ManageScheduleScreen';
 import { ManageSuppliesHistoryScreen, ManageSuppliesRoundScreen } from '../screens/manageSupplies/ManageSuppliesHistoryScreen';
 import ManageSuppliesScreen from '../screens/manageSupplies/ManageSuppliesScreen';
 import ManageCashReportScreen from '../screens/manage/finance/ManageCashReportScreen';
@@ -226,6 +228,9 @@ const MANAGE_OPS_SCREENS = [
     // «Выходные команды» (day-off CONTRACT §4): the server checks the manager role; the board answers 503 while the feature is off.
     { name: 'ManageDaysOff', component: withSessionGate(ManageDaysOffScreen, 'workspace'), title: 'manageDaysOff.title' },
     { name: 'ManageDaysOffLog', component: withSessionGate(ManageDaysOffLogScreen, 'workspace'), title: 'manageDaysOff.log' },
+    // «График» (schedule step 5): the server checks the role on every read and write; 503 while the model is off.
+    { name: 'ManageSchedule', component: withSessionGate(ManageScheduleScreen, 'workspace'), title: 'teamSchedule.title' },
+    { name: 'ManageScheduleDay', component: withSessionGate(ManageScheduleDayScreen, 'workspace'), title: 'teamSchedule.dayTitle' },
     // «Закупки» (supplies CONTRACT §3): the server checks the manager role; every route answers 503 while the feature is off.
     { name: 'ManageSupplies', component: withSessionGate(withManageSection(ManageSuppliesScreen, 'supplies'), 'workspace'), title: 'manageSupplies.title' },
     { name: 'ManageSuppliesHistory', component: withSessionGate(withManageSection(ManageSuppliesHistoryScreen, 'supplies'), 'workspace'), title: 'manageSupplies.history' },

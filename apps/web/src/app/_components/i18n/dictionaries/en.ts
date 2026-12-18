@@ -53,6 +53,7 @@ import { servicesEn } from './services.en';
 import { staffEn } from './staff.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
 import { suppliesEn } from './supplies.en';
+import { teamScheduleEn } from './teamSchedule';
 import { timeRangeEn } from './timeRange.en';
 import { visitPackagesEn } from './visitPackages.en';
 import { walkInQueueEn } from './walkInQueue.en';
@@ -72,6 +73,7 @@ export const en: Translations = Object.assign(
     staffEn,
     schedulingEn,
     scheduleFormEn,
+    teamScheduleEn,
     branchClosuresEn,
     servicesEn,
     branchesEn,

@@ -278,22 +278,14 @@ describe('ManageDaysOffLogScreen', () => {
 describe('the staff list entry', () => {
     const LIST = { ok: true, data: { rows: [], pendingInvitationStaffIds: [], staffApplications: null, business: { name: 'Low Fade', city: null } } };
 
-    test('«Выходные команды» with the conflict count opens the board', async () => {
-        mockApi((endpoint) => (endpoint === '/api/dashboard/staff' ? LIST
-            : { ok: true, data: teamBoard({ conflicts: [{ date: dayOf(W1, 3), groupKey: 'br-1,br-2', occupants: [] }] }) }));
-        renderScreen(<ManageStaffListScreen />);
-        const entry = await screen.findByTestId('manage-staff-days-off', {}, { timeout: 5000 });
-        expect(within(entry).getByText('Мастера выбирают сами')).toBeTruthy();
-        expect(within(entry).getByText('1')).toBeTruthy();
-        fireEvent.press(entry);
-        expect(mockNavigate).toHaveBeenCalledWith('ManageDaysOff', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
-    });
-
-    test('a server without the feature (503) hides the entry', async () => {
+    test('«График» replaces «Выходные команды» in the list: it opens the team week, where the day-off settings are', async () => {
         mockApi((endpoint) => (endpoint === '/api/dashboard/staff' ? LIST : httpError(503, 'service_unavailable')));
         renderScreen(<ManageStaffListScreen />);
-        expect(await screen.findByText('Low Fade', {}, { timeout: 5000 })).toBeTruthy();
-        await waitFor(() => expect(calls.some((call) => call.endpoint === '/api/dashboard/days-off')).toBe(true));
+        const entry = await screen.findByTestId('manage-staff-schedule', {}, { timeout: 5000 });
+        expect(within(entry).getByText('График')).toBeTruthy();
         expect(screen.queryByTestId('manage-staff-days-off')).toBeNull();
+        expect(calls.some((call) => call.endpoint === '/api/dashboard/days-off')).toBe(false);
+        fireEvent.press(entry);
+        expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
     });
 });

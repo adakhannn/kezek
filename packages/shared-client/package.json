@@ -27,6 +27,7 @@
     "./visitFormat": "./src/visitFormat.ts",
     "./bookingHistory": "./src/bookingHistory.ts",
     "./scheduleConflicts": "./src/scheduleConflicts.ts",
+    "./teamWeek": "./src/teamWeek.ts",
     "./supabaseProxy": "./src/supabaseProxy.ts",
     "./generated-sdk": "./src/generated-sdk/index.ts"
   },

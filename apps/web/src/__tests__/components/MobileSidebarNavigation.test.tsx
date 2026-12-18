@@ -63,7 +63,7 @@ describe('«Закупки» entries', () => {
 
 describe('sections the owner switched off (docs/BUSINESS_SECTIONS.md)', () => {
     const hrefs = (container: HTMLElement) => new Set([...container.querySelectorAll('a[href^="/dashboard"]')].map((link) => link.getAttribute('href')));
-    const ALWAYS = ['', '/bookings', '/clients', '/staff', '/role-applications', '/services', '/branches', '/settings', '/billing'].map((path) => `/dashboard${path}`);
+    const ALWAYS = ['', '/bookings', '/clients', '/staff', '/schedule', '/role-applications', '/services', '/branches', '/settings', '/billing'].map((path) => `/dashboard${path}`);
 
     it('every menu item is either always there or belongs to a section', () => {
         const everything = render(<MobileSidebar bizId="business-one" sections={ALL_ON} />);

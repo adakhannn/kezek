@@ -472,7 +472,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     );
 }
 
-function RangesEditor({ label, ranges: items, onChange, disabled }: {
+/** Working hours or breaks of one day: time pairs, removed one by one, up to eight. Also the day card of «График». */
+export function RangesEditor({ label, ranges: items, onChange, disabled }: {
     label: string;
     ranges: TimeRange[];
     onChange: (ranges: TimeRange[]) => void;

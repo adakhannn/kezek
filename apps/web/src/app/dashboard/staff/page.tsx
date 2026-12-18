@@ -4,8 +4,8 @@ import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { loadOwnerAdministrators } from '@/lib/administrator/ownerBlock';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
-import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { loadDeskOverview } from '@/lib/reception/pageData';
+import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 
 
 export const runtime = 'nodejs';
@@ -43,7 +43,7 @@ export default async function Page({
             showDismissed={showDismissed}
             bizName={bizName}
             bizCity={bizCity}
-            daysOffEnabled={dayOffPicksEnabled()}
+            scheduleEnabled={explicitSchedulingEnabled()}
             administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
             reception={reception && { view: reception, timeZone: business?.tz ?? 'Asia/Bishkek' }}
         />

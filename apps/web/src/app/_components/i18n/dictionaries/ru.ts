@@ -53,6 +53,7 @@ import { servicesRu } from './services.ru';
 import { staffRu } from './staff.ru';
 import { staffDaysOffRu } from './staffDaysOff.ru';
 import { suppliesRu } from './supplies.ru';
+import { teamScheduleRu } from './teamSchedule';
 import { timeRangeRu } from './timeRange.ru';
 import { visitPackagesRu } from './visitPackages.ru';
 import { walkInQueueRu } from './walkInQueue.ru';
@@ -72,6 +73,7 @@ export const ru: Translations = Object.assign(
     staffRu,
     schedulingRu,
     scheduleFormRu,
+    teamScheduleRu,
     branchClosuresRu,
     servicesRu,
     branchesRu,
