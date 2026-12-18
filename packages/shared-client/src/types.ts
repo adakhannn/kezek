@@ -458,5 +458,10 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     cancellation?: BookingCancellationDto | null;
     /** Set while the booking is where the business moved it; the client only. Absent from older servers. */
     move?: BookingMoveDto | null;
+    /**
+     * The client's confirmed visit ahead lies on a day closed under it (master absent or branch closed, «Закрыть и решить
+     * позже»): show «Салон уточняет время», not «Подтверждено». Absent for other viewers, statuses and older servers.
+     */
+    day_closed?: boolean;
 };
 

@@ -112,6 +112,8 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.branch': 'Branch',
     'cabinet.details.priceRange': '{from}–{to} som',
     'cabinet.details.priceFrom': 'from {from} som',
+    'cabinet.details.dayClosed.status': 'The salon is confirming the time',
+    'cabinet.details.dayClosed.hint': 'The salon needs to confirm the time of your visit. To avoid waiting, call or message the salon.',
     'cabinet.details.priceTo': 'up to {to} som',
     'cabinet.details.repeat': 'Book again',
     'cabinet.details.cancel': 'Cancel booking',

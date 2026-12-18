@@ -357,6 +357,7 @@ export const staffEn = {
     'staff.schedule.tab.transfers': 'Temporary transfers',
     'staff.schedule.temporary': 'Temporary branch',
     'staff.schedule.temporaryTransfer': 'Temporary transfer to branch',
+    'staff.schedule.managerTitle': 'Schedule',
     'staff.schedule.title': 'My Schedule',
     'staff.schedule.today': 'Today',
     'staff.schedule.transferHint': 'Staff member will be temporarily transferred to branch "{branch}" for this day',

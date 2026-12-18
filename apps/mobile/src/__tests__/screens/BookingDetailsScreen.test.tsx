@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import BookingDetailsScreen from '../../screens/BookingDetailsScreen';
@@ -90,6 +90,26 @@ describe('BookingDetailsScreen', () => {
 
     afterEach(() => {
         mockedApiRequest.mockReset();
+    });
+
+    test('a day closed under the visit reads «Салон уточняет время», not «Подтверждено» («Закрыть и решить позже»)', async () => {
+        mockedApiRequest.mockResolvedValue({
+            ok: true,
+            data: {
+                id: 'test-booking-id', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', status: 'confirmed', day_closed: true,
+                service: { name_ru: 'Тестовая услуга', duration_min: 60, price_from: 1000, price_to: 1500 },
+                staff: { full_name: 'Тестовый мастер' },
+                business: { name: 'Тестовый бизнес', slug: 'test-business', phones: ['+996555000111'] },
+                branch: { name: 'Главный филиал', address: 'Some street' },
+            },
+        } as never);
+
+        renderWithProviders(<BookingDetailsScreen />);
+
+        const hero = await screen.findByTestId('booking-details-hero');
+        expect(within(hero).getByText('Салон уточняет время')).toBeTruthy();
+        expect(within(hero).queryByText('Подтверждено')).toBeNull();
+        expect(screen.getByTestId('booking-details-day-closed')).toBeTruthy();
     });
 
     test('renders booking details content', async () => {

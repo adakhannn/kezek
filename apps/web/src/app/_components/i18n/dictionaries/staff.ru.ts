@@ -344,6 +344,7 @@ export const staffRu = {
     'staff.schedule.tab.transfers': 'Временные переводы',
     'staff.schedule.temporary': 'Временный филиал',
     'staff.schedule.temporaryTransfer': 'Временный перевод в филиал',
+    'staff.schedule.managerTitle': 'Расписание',
     'staff.schedule.title': 'Расписание',
     'staff.schedule.today': 'Сегодня',
     'staff.schedule.transferHint': 'Сотрудник будет временно переведен в филиал "{branch}" на этот день',

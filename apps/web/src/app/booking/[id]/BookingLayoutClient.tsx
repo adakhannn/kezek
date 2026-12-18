@@ -80,6 +80,11 @@ type BookingLayoutProps = {
     history?: BookingHistoryDto | null;
     /** The business moved the booking: where it was and why; for its client and the guest with the link. */
     move?: BookingMoveDto | null;
+    /**
+     * The confirmed visit's day was closed under it (the master is absent or the branch closed, «Закрыть и решить позже»):
+     * «Салон уточняет время» instead of «Подтверждено», without the reason. Client and guest only.
+     */
+    dayClosed?: boolean;
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
@@ -150,6 +155,7 @@ export default function BookingLayoutClient({
     cancellation = null,
     history = null,
     move = null,
+    dayClosed = false,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -171,7 +177,8 @@ export default function BookingLayoutClient({
     const day = formatDateInTz(startAt, tz);
     const date = dayName(day, flowLocale);
     const time = endAt ? `${toLabel(startAt, tz)}–${toLabel(endAt, tz)}` : toLabel(startAt, tz);
-    const statusKey = status === 'no_show' ? 'noShow' : status;
+    const waitsForSalon = dayClosed && status === 'confirmed' && viewer !== 'staff';
+    const statusKey = waitsForSalon ? 'dayClosed' : status === 'no_show' ? 'noShow' : status;
     const master = locale === 'en' && masterName ? transliterate(masterName) : masterName;
     const hasMaster = !!master && master !== '—';
 
@@ -274,7 +281,7 @@ export default function BookingLayoutClient({
     const movedWhy = move ? moveReason(move) : null;
     const track = [
         { key: 'pending', label: t('booking.visit.track.pending', 'В ожидании'), done: true },
-        { key: 'confirmed', label: t('booking.visit.track.confirmed', 'Подтверждено'), done: status === 'confirmed' || status === 'paid' },
+        { key: 'confirmed', label: t('booking.visit.track.confirmed', 'Подтверждено'), done: (status === 'confirmed' && !waitsForSalon) || status === 'paid' },
         { key: 'completed', label: t('booking.visit.track.completed', 'Выполнено'), done: status === 'paid' },
     ];
     const currentStep = track.filter((step) => step.done).length - 1;
@@ -323,13 +330,18 @@ export default function BookingLayoutClient({
                             {t('booking.title')}
                         </h1>
                         <section className="space-y-2" data-testid="booking-hero" aria-label={t('booking.title')}>
-                            <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
+                            <StatusChip status={waitsForSalon ? 'hold' : status} label={t(`booking.status.${statusKey}`, status)} />
                             <p className="kz-type-display text-[var(--text-primary)]" data-testid="booking-hero-date">{date}</p>
                             <p className="kz-type-time text-[var(--text-primary)]" data-testid="booking-hero-time">{time}</p>
                             {serviceNames.length > 0 ? (
                                 <p className="kz-type-body-medium line-clamp-2 text-[var(--text-primary)]" data-testid="booking-hero-services">{serviceNames.join(', ')}</p>
                             ) : null}
                             {meta ? <p className="kz-type-body kz-tabular text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
+                            {waitsForSalon ? (
+                                <p className="kz-type-body text-[var(--text-secondary)]" data-testid="booking-day-closed">
+                                    {t('booking.visit.dayClosedHint')}
+                                </p>
+                            ) : null}
                         </section>
                     </>
                 )}

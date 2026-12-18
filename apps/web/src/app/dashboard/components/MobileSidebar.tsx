@@ -56,7 +56,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false }: { bi
                 ),
             },
             {
-                // Client card step 1: the business's clients and their cards (owners, admins, managers).
+                // Client card step 1: the business's clients and their cards (owners and admins).
                 href: '/dashboard/clients',
                 label: t('clients.nav', 'Клиенты'),
                 icon: (
@@ -165,7 +165,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false }: { bi
                 ),
             },
             {
-                // Owners and managers only: masters never reach the business dashboard.
+                // The owner's side only: masters never reach the business dashboard.
                 href: '/dashboard/billing',
                 label: t('dashboard.nav.billing', 'Тариф и оплата'),
                 icon: (

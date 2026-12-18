@@ -16,6 +16,7 @@ import type {
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import type { RebookPreset, RebookVisit } from '@/lib/rebookPreset';
+import { canWaitForDecision } from '@/lib/scheduling/bookingDayClosed';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 type BookingListService = {
@@ -493,6 +494,7 @@ export async function getMobileBookingDetails({
     resolveRebook,
     readCancellation,
     readMove,
+    readDayClosed,
 }: {
     client: MobileBookingsClient;
     userId: string;
@@ -506,6 +508,8 @@ export async function getMobileBookingDetails({
     readCancellation?: (bookingId: string) => Promise<BookingCancellationDto | null>;
     /** Adds `move` to the client's own confirmed booking: the business moved it here. */
     readMove?: (bookingId: string) => Promise<BookingMoveDto | null>;
+    /** Adds `day_closed` to the client's own confirmed visit ahead: its day was closed under it («Закрыть и решить позже»). */
+    readDayClosed?: (bookingId: string) => Promise<boolean>;
 }): Promise<{ ok: true; data: ClientBookingDetailsDto } | ServiceFailure> {
     const { data, error } = await client
         .from('bookings')
@@ -582,6 +586,8 @@ export async function getMobileBookingDetails({
     const cancellation = readCancellation && row.status === 'cancelled' ? { cancellation: await readCancellation(String(row.id)) } : {};
     const move = readMove && isClient && row.status === 'confirmed' ? { move: await readMove(String(row.id)) } : {};
     const rebook = resolveRebook ? { rebook: toRebookDto(rebookPresets?.get(String(row.id))) } : {};
+    const dayClosed = readDayClosed && isClient && canWaitForDecision(row.status, String(row.start_at), now)
+        ? { day_closed: await readDayClosed(String(row.id)) } : {};
 
     return {
         ok: true,
@@ -591,6 +597,7 @@ export async function getMobileBookingDetails({
             end_at: String(row.end_at),
             status: row.status,
             viewer_role: viewerRole,
+            ...dayClosed,
             ...(row.biz_id ? { biz_id: row.biz_id } : {}),
             ...(row.branch_id ? { branch_id: row.branch_id } : {}),
             ...(row.staff_id ? { staff_id: row.staff_id } : {}),

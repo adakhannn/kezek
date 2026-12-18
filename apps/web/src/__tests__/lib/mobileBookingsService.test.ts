@@ -246,6 +246,26 @@ describe('mobileBookingsService', () => {
         expect(one.ok && one.data.service_ids).toEqual(['svc-b']);
     });
 
+    describe('a day closed under the visit («Закрыть и решить позже»)', () => {
+        const ahead = { ...baseDetailsRow, start_at: '2026-03-29T10:00:00Z', end_at: '2026-03-29T11:00:00Z' };
+
+        test('the client’s confirmed visit ahead says day_closed', async () => {
+            const readDayClosed = jest.fn().mockResolvedValue(true);
+            const result = await getMobileBookingDetails({ client: detailsClient(ahead).client, userId: 'user-1', bookingId: 'booking-1', now: NOW, readDayClosed });
+            expect(readDayClosed).toHaveBeenCalledWith('booking-1');
+            expect(result.ok && result.data.day_closed).toBe(true);
+        });
+
+        test('not read for a visit that started, another status or the team', async () => {
+            const readDayClosed = jest.fn().mockResolvedValue(true);
+            const started = await getMobileBookingDetails({ client: detailsClient(baseDetailsRow).client, userId: 'user-1', bookingId: 'booking-1', now: NOW, readDayClosed });
+            const pending = await getMobileBookingDetails({ client: detailsClient({ ...ahead, status: 'hold' }).client, userId: 'user-1', bookingId: 'booking-1', now: NOW, readDayClosed });
+            const master = await getMobileBookingDetails({ client: detailsClient(ahead).client, userId: 'master-user', bookingId: 'booking-1', now: NOW, readDayClosed });
+            for (const result of [started, pending, master]) expect(result.ok && 'day_closed' in result.data).toBe(false);
+            expect(readDayClosed).not.toHaveBeenCalled();
+        });
+    });
+
     describe('who reads the details (B1)', () => {
         test('the booking’s own active master gets the staff view: client name, no review, no client actions', async () => {
             const { client } = detailsClient({ ...baseDetailsRow, status: 'paid', reviews: { id: 'r-1', rating: 2, comment: 'private' } });

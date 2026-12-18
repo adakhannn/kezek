@@ -32,7 +32,8 @@ type Props = {
 /**
  * The bookings that stopped a schedule change, under the server's refusal: date and time, the client, the
  * service; a tap opens the booking with the move (the website's ConflictList). A long list shows the first bookings and
- * the full count. `withStaff`: the change concerns several masters, so each row names its own.
+ * the full count. `withStaff`: the change concerns several masters, so each row names its own. «Закрыть и решить позже»
+ * stands above the list, so a phone shows it without scrolling past twenty bookings (schedule step 6).
  */
 export default function ScheduleConflictList(props: Props) {
     return props.conflicts.total ? <Conflicts {...props} /> : null;
@@ -43,6 +44,12 @@ function Conflicts({ bizId, conflicts: { bookings, total }, timezone, withStaff 
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     return (
         <View style={styles.root} testID="schedule-conflicts">
+            {onCloseLater ? (
+                <>
+                    <Button title={t('manageStaff.scheduleForm.closeLater')} onPress={onCloseLater} disabled={busy} loading={busy} variant="outline" fullWidth testID="schedule-close-later" />
+                    <Text style={styles.more}>{t('manageStaff.scheduleForm.closeLaterHint')}</Text>
+                </>
+            ) : null}
             {bookings.length > 0 ? (
                 <Text style={styles.more}>{t('manageStaff.scheduleForm.conflictMove')}</Text>
             ) : null}
@@ -69,12 +76,6 @@ function Conflicts({ bizId, conflicts: { bookings, total }, timezone, withStaff 
                 <Text style={styles.more}>
                     {t(bookings.length ? 'manageStaff.scheduleForm.conflictMore' : 'manageStaff.scheduleForm.conflictTotal', { shown: bookings.length, total })}
                 </Text>
-            ) : null}
-            {onCloseLater ? (
-                <>
-                    <Button title={t('manageStaff.scheduleForm.closeLater')} onPress={onCloseLater} disabled={busy} loading={busy} variant="outline" fullWidth testID="schedule-close-later" />
-                    <Text style={styles.more}>{t('manageStaff.scheduleForm.closeLaterHint')}</Text>
-                </>
             ) : null}
         </View>
     );

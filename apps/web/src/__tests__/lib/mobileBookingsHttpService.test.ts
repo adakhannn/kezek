@@ -99,6 +99,7 @@ describe('mobileBookingsHttpService', () => {
             bookingId: 'booking-1',
             readCancellation: expect.any(Function),
             readMove: expect.any(Function),
+            readDayClosed: expect.any(Function),
             isBusinessManager: expect.any(Function),
             resolveRebook: expect.any(Function),
         });

@@ -116,6 +116,8 @@ export const cabinetRu = {
     'cabinet.details.branch': 'Филиал',
     'cabinet.details.priceRange': '{from}–{to} сом',
     'cabinet.details.priceFrom': 'от {from} сом',
+    'cabinet.details.dayClosed.status': 'Салон уточняет время',
+    'cabinet.details.dayClosed.hint': 'Салону нужно уточнить время визита. Чтобы не ждать, позвоните или напишите салону.',
     'cabinet.details.priceTo': 'до {to} сом',
     'cabinet.details.repeat': 'Повторить запись',
     'cabinet.details.cancel': 'Отменить запись',

@@ -203,7 +203,7 @@ export const manageStaffRu = {
     'manageStaff.scheduleForm.conflictOpen': 'Открыть запись',
     'manageStaff.scheduleForm.closeLater': 'Закрыть и решить позже',
     'manageStaff.scheduleForm.closeLaterTitle': 'На эти даты есть записи клиентов. Решите по ним сейчас или закройте дни и решите позже:',
-    'manageStaff.scheduleForm.closeLaterHint': 'Новых записей на эти даты не будет. Записи выше останутся, но клиенты сами ничего не узнают: мы не пришлём им ни сообщения, ни напоминания о визите. Позвоните им либо перенесите или отмените записи в блоке «Нужно решить».',
+    'manageStaff.scheduleForm.closeLaterHint': 'Новых записей на эти даты не будет. Записи из списка останутся, но клиенты сами ничего не узнают: мы не пришлём им ни сообщения, ни напоминания о визите. Позвоните им либо перенесите или отмените записи в блоке «Нужно решить».',
     'manageStaff.scheduleForm.closedLater': 'Запись закрыта. Осталось решить по записям: {count}. Они в блоке «Нужно решить».',
     'manageStaff.scheduleForm.overRuleConfirm': 'Назначить сверх правила',
     'manageStaff.scheduleForm.absenceWarning': 'В этот день мастер не работает. Часы начнут действовать, если отменить отсутствие или нажать «Выйти раньше».',

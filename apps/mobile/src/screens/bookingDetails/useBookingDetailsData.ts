@@ -140,8 +140,8 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
     const canReschedule = !!ownActions?.canReschedule && !!rescheduleTarget;
     const canReview = clientActionsAllowed && (!!booking?.can_review || (!!booking?.review && booking.status === 'paid'));
     const timelineSteps = useMemo(
-        () => buildTimelineSteps(booking?.status ?? 'created', !!booking?.promotion),
-        [booking?.status, booking?.promotion],
+        () => buildTimelineSteps(booking?.status ?? 'created', !!booking?.promotion, booking?.day_closed === true),
+        [booking?.status, booking?.promotion, booking?.day_closed],
     );
     const loadError = bookingQuery.error;
     const failure: BookingDetailsFailure | null = booking

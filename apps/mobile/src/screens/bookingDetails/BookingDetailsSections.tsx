@@ -136,6 +136,8 @@ export function BookingDetailsSections({
     const dateLine = formatBookingWhen(businessTodayYmd(tz, new Date(booking.start_at)), null, tz, locale);
     const timeLine = `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`;
     const trackEnd = trackEndOf(booking.status);
+    // «Закрыть и решить позже»: the client's confirmed visit lies on a day closed under it; the reason is not shown.
+    const waitsForSalon = !isStaffView && booking.status === 'confirmed' && booking.day_closed === true;
     // The salon cancelled: the client learns it and why (docs/BOOKING_CANCELLATION.md); the team reads the history.
     const salonCancelled = trackEnd === 'cancelled' && !isStaffView && booking.cancellation?.by === 'business' ? booking.cancellation : null;
     const cancelReason = !salonCancelled?.reason_code || salonCancelled.reason_code === 'client_asked' ? null
@@ -164,14 +166,15 @@ export function BookingDetailsSections({
 
             <View style={styles.hero} testID="booking-details-hero">
                 <StatusPill
-                    label={getStatusText(booking.status, locale)}
-                    tone={bookingStatusTone(booking.status)}
+                    label={waitsForSalon ? t('cabinet.details.dayClosed.status') : getStatusText(booking.status, locale)}
+                    tone={bookingStatusTone(waitsForSalon ? 'hold' : booking.status)}
                     style={styles.heroPill}
                 />
                 <Text style={styles.date} accessibilityRole="header">{dateLine}</Text>
                 <Text style={styles.time}>{timeLine}</Text>
                 <Text style={styles.serviceName} numberOfLines={2}>{servicesTitle}</Text>
                 {heroMeta ? <Text style={styles.heroMeta}>{heroMeta}</Text> : null}
+                {waitsForSalon ? <Text style={styles.heroMeta} testID="booking-details-day-closed">{t('cabinet.details.dayClosed.hint')}</Text> : null}
             </View>
 
             {showDirections || showContacts ? (

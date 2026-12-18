@@ -112,6 +112,8 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.branch': 'Филиал',
     'cabinet.details.priceRange': '{from}–{to} сом',
     'cabinet.details.priceFrom': '{from} сомдон баштап',
+    'cabinet.details.dayClosed.status': 'Салон убакытты тактап жатат',
+    'cabinet.details.dayClosed.hint': 'Салон визиттин убактысын тактоосу керек. Күтпөө үчүн салонго чалыңыз же жазыңыз.',
     'cabinet.details.priceTo': '{to} сомго чейин',
     'cabinet.details.repeat': 'Кайра жазылуу',
     'cabinet.details.cancel': 'Жазылууну жокко чыгаруу',

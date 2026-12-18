@@ -20,13 +20,14 @@ export type TimelineStep = {
  * B6: the "promo applied" step was always shown and never done. It is shown only for a booking
  * with a promotion, done once the visit is paid (when the discount is charged), as on the web card.
  */
-export function buildTimelineSteps(status: string, promotionApplied = false): TimelineStep[] {
+export function buildTimelineSteps(status: string, promotionApplied = false, dayClosed = false): TimelineStep[] {
     const steps: TimelineStep[] = [
         { key: 'pending', labelKey: 'cabinet.details.timeline.pending', done: true },
         {
             key: 'confirmed',
             labelKey: 'cabinet.details.timeline.confirmed',
-            done: status === 'confirmed' || status === 'paid',
+            // «Закрыть и решить позже»: the day was closed under the visit, so it is not shown as confirmed.
+            done: (status === 'confirmed' && !dayClosed) || status === 'paid',
         },
         {
             key: 'completed',

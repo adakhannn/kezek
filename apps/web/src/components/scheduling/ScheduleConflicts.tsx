@@ -2,6 +2,7 @@
 
 import { conflictServiceNames, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
@@ -13,7 +14,8 @@ import { formatLocalizedDate } from '@/lib/kyDateFormat';
  * the booking, where a manager gets the move («#move», BookingTeamActions) at once. The link opens a new tab, so the change on
  * this page is not lost. A long list shows its
  * first bookings and the full count. `message` is the server's refusal; without it, the common title.
- * `onCloseLater` offers the second way, «Закрыть и решить позже»: only where days are being closed.
+ * `onCloseLater` offers the second way, «Закрыть и решить позже»: only where days are being closed. It stands right under
+ * the title, above the list, and scrolls into view, so a phone shows it without scrolling past twenty bookings.
  */
 export function ConflictList({ conflicts: { bookings, total }, timezone = 'Asia/Bishkek', message, withStaff = false, onCloseLater, busy = false }: {
     conflicts: ScheduleConflicts;
@@ -26,9 +28,19 @@ export function ConflictList({ conflicts: { bookings, total }, timezone = 'Asia/
     busy?: boolean;
 }) {
     const { t, locale } = useLanguage();
+    const closeLaterRef = useRef<HTMLDivElement>(null);
+    const offersCloseLater = Boolean(total && onCloseLater);
+    // On a phone the refusal lands under the form: bring the second way into view (schedule step 6).
+    useEffect(() => {
+        if (offersCloseLater) closeLaterRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }, [offersCloseLater]);
     if (!total) return null;
     return <div className="space-y-2" data-testid="schedule-conflicts">
         <AlertBanner variant="danger" compact message={onCloseLater ? t('scheduleForm.closeLaterTitle') : message || t('scheduleForm.conflictTitle')} />
+        {onCloseLater && <div ref={closeLaterRef} className="space-y-2">
+            <Button type="button" variant="outline" disabled={busy} isLoading={busy} onClick={onCloseLater}>{t('scheduleForm.closeLater')}</Button>
+            <p className="text-sm text-[var(--text-secondary)]">{t('scheduleForm.closeLaterHint')}</p>
+        </div>}
         {bookings.length > 0 && <p className="text-sm text-[var(--text-secondary)]">{t('scheduleForm.conflictMove')}</p>}
         {bookings.length > 0 && <ul className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
             {bookings.map(booking => {
@@ -57,9 +69,5 @@ export function ConflictList({ conflicts: { bookings, total }, timezone = 'Asia/
             {t(bookings.length ? 'scheduleForm.conflictMore' : 'scheduleForm.conflictTotal')
                 .replace('{shown}', String(bookings.length)).replace('{total}', String(total))}
         </p>}
-        {onCloseLater && <div className="space-y-2 pt-1">
-            <Button type="button" variant="outline" disabled={busy} isLoading={busy} onClick={onCloseLater}>{t('scheduleForm.closeLater')}</Button>
-            <p className="text-sm text-[var(--text-secondary)]">{t('scheduleForm.closeLaterHint')}</p>
-        </div>}
     </div>;
 }

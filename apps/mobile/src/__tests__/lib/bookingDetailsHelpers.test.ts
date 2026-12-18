@@ -55,6 +55,11 @@ describe('timeline (B6)', () => {
         expect(buildTimelineSteps('cancelled', true).some((step) => step.key === 'promo')).toBe(false);
     });
 
+    test('a day closed under a confirmed visit does not show it as confirmed («Закрыть и решить позже»)', () => {
+        expect(buildTimelineSteps('confirmed', false, true).find((step) => step.key === 'confirmed')).toMatchObject({ done: false });
+        expect(buildTimelineSteps('confirmed', false, false).find((step) => step.key === 'confirmed')).toMatchObject({ done: true });
+    });
+
     test('a cancelled or no-show booking leaves the track for one line (client design §4.5)', () => {
         expect(trackEndOf('cancelled')).toBe('cancelled');
         expect(trackEndOf('no_show')).toBe('no_show');

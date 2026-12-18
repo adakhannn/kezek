@@ -29,14 +29,15 @@ export type ManageMenuItem = {
 };
 
 /**
- * The business management sections of the Business tab, in the website dashboard's order
- * (/dashboard/*). Each section adds its own entry here and registers its screens in
- * navigation/RootNavigatorScreens.tsx.
+ * The business management sections of the Business tab, one per website dashboard section (/dashboard/*).
+ * The order is not the website menu's (MobileSidebar.tsx): the two differ, and which one wins is still the
+ * owner's decision, so neither is reordered yet. Each section adds its own entry here and registers its
+ * screens in navigation/RootNavigatorScreens.tsx.
  */
 export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'overview', icon: 'speedometer', label: 'ops.menu.overview', route: 'ManageOverview' },
     { key: 'bookings', icon: 'calendar', label: 'ops.menu.bookings', route: 'ManageBookings' },
-    // /dashboard/clients «Клиенты» (client card step 1): owner, admin and manager; masters get no entry.
+    // /dashboard/clients «Клиенты» (client card step 1): owner and admin; masters get no entry.
     { key: 'clients', icon: 'people-circle', label: 'clientCard.menu', route: 'ManageClients' },
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices' },
     // /dashboard/staff: every managing role (getBizContextForManagers).
@@ -50,7 +51,7 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'assistant', icon: 'chatbubbles', label: 'assistant.nav', route: 'ManageAssistant', section: 'assistant' },
     { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages', section: 'visit_packages' },
     { key: 'roleApplications', icon: 'person-add', label: 'ops.menu.roleApplications', route: 'ManageRoleApplications' },
-    // /dashboard/billing: owner, admin and manager see the plan; only the owner changes it (the server decides).
+    // /dashboard/billing: owner and admin see the plan; only the owner changes it (the server decides).
     { key: 'billing', icon: 'card', label: 'billing.menu', route: 'ManageBilling' },
     // /dashboard/settings: the owner (or a super admin) only.
     { key: 'settings', icon: 'settings', label: 'catalog.dashboard.nav.settings', route: 'ManageSettings', roles: ['owner'] },

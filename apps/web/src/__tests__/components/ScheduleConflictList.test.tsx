@@ -49,6 +49,18 @@ describe('ConflictList', () => {
         rerender(<ConflictList conflicts={readScheduleConflicts({ message: 'm' })} />);
         expect(container.textContent).toBe('');
     });
+
+    test('«Закрыть и решить позже» stands above a long list and scrolls into view (375 px)', () => {
+        const scrollIntoView = jest.fn();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        const many = Array.from({ length: 20 }, (_, index) => ({ ...booking, id: `b${index}` }));
+        render(<ConflictList conflicts={readScheduleConflicts({ details: many, total: 20 })} onCloseLater={jest.fn()} />);
+        const button = screen.getByRole('button', { name: scheduleFormRu['scheduleForm.closeLater'] });
+        const firstLink = screen.getAllByRole('link')[0];
+        expect(button.compareDocumentPosition(firstLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
 });
 
 describe('every refused change shows the list', () => {

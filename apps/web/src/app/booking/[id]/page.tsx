@@ -9,6 +9,7 @@ import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { holdsBookingBranch } from '@/lib/administrator/branchHeld';
 import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
 import { logError } from '@/lib/log';
+import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -140,7 +141,7 @@ export default async function BookingPage({
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
     const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
-    const [cancellation, history, move] = await Promise.all([
+    const [cancellation, history, move, dayClosed] = await Promise.all([
         viewer === 'client' && data.status === 'cancelled'
             ? optional('Failed to load the cancellation', id, async () => publicCancellation(await readBookingCancellation(getServiceClient(), id)))
             : null,
@@ -149,6 +150,10 @@ export default async function BookingPage({
             : null,
         viewer === 'client' && data.status === 'confirmed'
             ? optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
+            : null,
+        // «Закрыть и решить позже»: the client is not told «Подтверждено» for a day the master or the branch does not work.
+        viewer === 'client' && canWaitForDecision(data.status, data.start_at)
+            ? optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
             : null,
     ]);
 
@@ -178,6 +183,7 @@ export default async function BookingPage({
                 cancellation={cancellation}
                 history={history}
                 move={move}
+                dayClosed={dayClosed === true}
             />
     );
 }
@@ -212,6 +218,9 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     const move = row.status === 'confirmed'
         ? await optional('Failed to load the move', id, async () => publicMove(await readBookingMove(getServiceClient(), id)))
         : null;
+    const dayClosed = canWaitForDecision(row.status, row.start_at)
+        ? await optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
+        : null;
 
     return (
             <BookingLayoutClient
@@ -228,6 +237,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
                 cancellation={publicCancellation(cancelled)}
                 salonSlug={cancelled?.bizSlug ?? null}
                 move={move}
+                dayClosed={dayClosed === true}
             />
     );
 }

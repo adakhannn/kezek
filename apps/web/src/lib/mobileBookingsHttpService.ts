@@ -14,6 +14,7 @@ import {
 } from '@/lib/mobileBookingsService';
 import { resolveRebookPresets } from '@/lib/rebookCandidates';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { createSupabaseAdminClient, createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 /**
@@ -95,6 +96,14 @@ export async function runGetMobileBookingDetailsHttp(
             } catch (error) {
                 reportDatabaseError('MobileBookingMove', error);
                 return null;
+            }
+        },
+        readDayClosed: async (id) => {
+            try {
+                return await readBookingDayClosed(createSupabaseAdminClient(), id);
+            } catch (error) {
+                reportDatabaseError('MobileBookingDayClosed', error);
+                return false;
             }
         },
     });

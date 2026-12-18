@@ -38,7 +38,7 @@ export default function StaffSchedulePageClient({
                             </Link>
                             <div className="min-w-0">
                                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">
-                                    {t('staff.schedule.title', 'Расписание')}
+                                    {t('staff.schedule.managerTitle', 'Расписание')}
                                 </h1>
                                 <p className="text-xs sm:text-sm lg:text-base text-indigo-100/90 mt-0.5 sm:mt-1 break-words sm:truncate">
                                     {staffName}
