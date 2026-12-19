@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **392 route-файлов, 472 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **393 route-файлов, 474 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 967 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `465ddc21ac1f3cf33300ac291a7fd9cfa9b4ec0373e26ba2160b48d306c6012b`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 969 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `885ad0f7e8d9f5cd2293a579755c115aed1e852b86922a7971f2aac056d6b3b7`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -85,6 +85,7 @@
 | `/admin/api/roles/create` | POST | [route](../../apps/web/src/app/admin/api/roles/create/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/roles/list` | GET, POST | [route](../../apps/web/src/app/admin/api/roles/list/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/system-health` | GET | [route](../../apps/web/src/app/admin/api/system-health/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
+| `/admin/api/telegram/webhook` | GET, POST | [route](../../apps/web/src/app/admin/api/telegram/webhook/route.ts) | [runTelegramWebhookConnectHttp, runTelegramWebhookStatusHttp](../../apps/web/src/lib/telegramWebhookAdminService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/users/[id]/delete` | POST, DELETE | [route](../../apps/web/src/app/admin/api/users/[id]/delete/route.ts) | [runUserLifecycleHttp](../../apps/web/src/lib/userLifecycleHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/users/[id]/detail` | GET | [route](../../apps/web/src/app/admin/api/users/[id]/detail/route.ts) | [runAdminUserDetailHttp](../../apps/web/src/lib/adminPanelHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/users/[id]/send-magic-link` | POST | [route](../../apps/web/src/app/admin/api/users/[id]/send-magic-link/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |

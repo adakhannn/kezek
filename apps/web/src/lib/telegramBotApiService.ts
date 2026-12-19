@@ -32,9 +32,10 @@ function getBotToken() {
     return process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
 }
 
-async function callTelegramApi<TResponse>(
+export async function callTelegramApi<TResponse>(
     method: string,
     payload: Record<string, unknown>,
+    timeoutMs?: number,
 ): Promise<TResponse> {
     const token = getBotToken();
     if (!token) {
@@ -48,6 +49,7 @@ async function callTelegramApi<TResponse>(
             'Content-Type': 'application/json',
         },
         body: JSON.stringify(payload),
+        ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
     });
 
     const text = await response.text().catch(() => '');

@@ -8,6 +8,7 @@ import { AdminFormSection } from '../../_components/AdminFormSection';
 
 import { AdminPlansEditor, microToUsd, usdToMicro } from './AdminPlansEditor';
 import { AdminPromoCodes } from './AdminPromoCodes';
+import { AdminTelegramBot } from './AdminTelegramBot';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
@@ -350,6 +351,7 @@ export function AdminBillingSettingsClient() {
                 <div className="flex justify-end"><Button type="submit" isLoading={saving}>{t('adminBilling.settings.save', 'Сохранить настройки')}</Button></div>
             </form>
 
+            <AdminTelegramBot />
             <AdminPlansEditor onSaved={setFlash} />
             <AdminPromoCodes onSaved={setFlash} />
 
