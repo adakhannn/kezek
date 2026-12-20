@@ -59,6 +59,12 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 
 При отсутствии service key ответ — `{ ok: true, data: { skipped: true } }`; запись не выполняется. Тот же ответ без записи (молча, [telemetryIngest](../../apps/web/src/lib/telemetryIngest.ts)): событие с source public для бизнеса, который не существует или не одобрен (`businesses.is_approved`, проверка кешируется на минуту), и повтор того же события — тот же (session_id, event_type, biz_id, booking_id) в течение 10 минут через общий Redis; повтор считается после проверок доступа, так что отклонённое событие не скрывает следующее настоящее. Без Redis в production — 503. При успешном insert в funnel_events — `{ ok: true }`; отказ БД (ограничение, чужой филиал/услуга/мастер — `TENANT_REFERENCE_MISMATCH`) — validation/400, прочая ошибка — internal/500, текст БД в ответ не попадает. created_at ставит БД. Миграция `20261118220000_analytics_ingest_guards.sql` снимает клиентские права на таблицу, ограничивает размер metadata и проверяет принадлежность ссылок бизнесу события.
 
+## Проверка доступности
+
+<!-- api-contract: GET /api/health -->
+
+`GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности (Sentry Uptime): раньше он открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
+
 ## Frontend metrics
 
 <!-- api-contract: POST /api/metrics/frontend -->
