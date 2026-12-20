@@ -53,13 +53,16 @@ export async function fetchHomeChatStatus(): Promise<boolean> {
     }
 }
 
+/** previous: what became of «the same place as last time»; null when the person did not ask for it. */
+export type HomeChatAnswer = { places: HomeChatPlace[]; previous: 'found' | 'none' | 'sign_in' | null };
+
 /** The businesses that fit the person's own words. Throws ApiError with the server's reason. */
-export async function findHomeChatPlaces(text: string): Promise<HomeChatPlace[]> {
-    const json = await apiRequest<{ businesses?: HomeChatPlace[] }>('/api/public/assistant/find', {
+export async function findHomeChatPlaces(text: string): Promise<HomeChatAnswer> {
+    const json = await apiRequest<{ businesses?: HomeChatPlace[]; previous?: HomeChatAnswer['previous'] }>('/api/public/assistant/find', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
     });
     if (!Array.isArray(json?.businesses)) throw new Error('HOME_CHAT_INVALID_ANSWER');
-    return json.businesses;
+    return { places: json.businesses, previous: json.previous ?? null };
 }
 
 export function streamClientChat(

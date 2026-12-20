@@ -59,3 +59,14 @@ test('says when nothing fits and shows the reason of a refusal', async () => {
     await ask('стрижка');
     expect(await screen.findByText('Подождите')).toBeTruthy();
 });
+
+test('«the same place as last time»: says whether it was found', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true }));
+    render(<HomeBookingChat />);
+    const businesses = [{ slug: 'barber', name: 'Барбер', address: 'Ош' }];
+    for (const [previous, text] of [['found', 'Вы там уже были:'], ['sign_in', /Войдите, и мы найдём/], ['none', /Прошлых записей/]] as const) {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, businesses, previous }));
+        await ask('как в прошлый раз');
+        expect(await screen.findByText(text)).toBeTruthy();
+    }
+});

@@ -15,12 +15,14 @@ jest.mock('@/lib/rateLimit', () => ({
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
     RateLimitConfigs: { publicRead: {} },
 }));
+jest.mock('@/lib/requestAuthContext', () => ({ resolveOptionalRequestUser: jest.fn(async () => null) }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 const { loadBookableBusinessIds } = jest.requireMock('@/lib/publicCatalog');
+const { resolveOptionalRequestUser } = jest.requireMock('@/lib/requestAuthContext');
 const { createAssistantClient } = jest.requireMock('@/lib/assistant/assistantClient');
 const { checkRateLimit, checkVerifiedUserRateLimits } = jest.requireMock('@/lib/rateLimit');
 
@@ -33,10 +35,10 @@ const BUSINESSES = [
 const create = jest.fn();
 const answer = (text: string, stop_reason = 'end_turn') => ({ model: 'claude-opus-5-5', stop_reason, content: [{ type: 'text', text }], usage: {} });
 
-function database(businesses: unknown[] = BUSINESSES, error: unknown = null) {
+function database(businesses: unknown[] = BUSINESSES, error: unknown = null, bookings: unknown[] = []) {
     const filters: unknown[][] = [];
     const tables: Record<string, unknown[]> = {
-        businesses,
+        businesses, bookings,
         branches: [{ biz_id: 'a', address: 'Ош, Ленина 1' }, { biz_id: 'b', address: 'Бишкек, Чуй 5' }],
         services: [{ biz_id: 'a', name_ru: 'Стрижка' }, { biz_id: 'b', name_ru: 'Массаж спины' }],
     };
@@ -60,7 +62,7 @@ beforeEach(() => {
     checkRateLimit.mockResolvedValue({ success: true });
     checkVerifiedUserRateLimits.mockResolvedValue({ success: true });
     createAssistantClient.mockReturnValue({ beta: { messages: { create } } });
-    create.mockReset().mockResolvedValue(answer('{"businesses":[1]}'));
+    create.mockReset().mockResolvedValue(answer('{"businesses":[1],"previous":false}'));
 });
 afterAll(() => { process.env = ENV; });
 
@@ -79,7 +81,7 @@ test('the home field shows only when a business can be booked by chat; a failure
 });
 
 test('the model sees only open businesses and its numbers become places, in its order', async () => {
-    create.mockResolvedValue(answer('{"businesses":[2,1,2,9,0,-1]}'));
+    create.mockResolvedValue(answer('{"businesses":[2,1,2,9,0,-1],"previous":false}'));
     const response = await post({ text: ' хочу подстричься завтра ' });
     expect(response.status).toBe(200);
     expect((await response.json()).businesses).toEqual([
@@ -94,7 +96,7 @@ test('the model sees only open businesses and its numbers become places, in its 
 });
 
 test('nothing fits and a refused message are an empty list; a broken answer is an error', async () => {
-    create.mockResolvedValueOnce(answer('{"businesses":[]}'));
+    create.mockResolvedValueOnce(answer('{"businesses":[],"previous":false}'));
     expect((await (await post({ text: 'погода?' })).json()).businesses).toEqual([]);
     create.mockResolvedValueOnce(answer('', 'refusal'));
     expect((await (await post({ text: 'x' })).json()).businesses).toEqual([]);
@@ -124,4 +126,24 @@ test('the address limits and the daily ceiling stop the paid call, also when the
     expect(create).not.toHaveBeenCalled();
     await post({ text: 'x' });
     expect(checkVerifiedUserRateLimits).toHaveBeenLastCalledWith(expect.anything(), '/api/public/assistant/find', 'kezek-home', [{ maxRequests: 200, windowMs: 86_400_000 }]);
+});
+
+test('«the same place as last time» is looked up in the own bookings here, and the model never sees them', async () => {
+    const both = '{"businesses":[1,2],"previous":true}';
+    create.mockResolvedValue(answer(both));
+    expect(await (await post({ text: 'туда же, куда в прошлый раз' })).json()).toMatchObject({ previous: 'sign_in', businesses: [{ slug: 'barber' }, { slug: 'massage' }] });
+
+    resolveOptionalRequestUser.mockResolvedValue({ id: 'client-1' });
+    const filters = database(BUSINESSES, null, [{ biz_id: 'b' }, { biz_id: 'b' }]);
+    const found = await (await post({ text: 'туда же, куда в прошлый раз' })).json();
+    expect(found).toMatchObject({ previous: 'found' });
+    expect(found.businesses.map((item: { slug: string }) => item.slug)).toEqual(['massage']);
+    expect(filters).toEqual(expect.arrayContaining([['bookings', 'eq', 'client_id', 'client-1'], ['bookings', 'in', 'biz_id', ['a', 'b']]]));
+    expect(JSON.stringify(create.mock.calls)).not.toContain('client-1');
+
+    database();
+    expect((await (await post({ text: 'как в прошлый раз' })).json()).previous).toBe('none');
+    create.mockResolvedValue(answer('{"businesses":[1],"previous":false}'));
+    expect((await (await post({ text: 'стрижка' })).json()).previous).toBeNull();
+    resolveOptionalRequestUser.mockResolvedValue(null);
 });

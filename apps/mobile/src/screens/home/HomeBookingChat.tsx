@@ -10,9 +10,12 @@ import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { getErrorMessage } from '../../lib/errors';
-import { CLIENT_CHAT_LIMITS, fetchHomeChatStatus, findHomeChatPlaces, type HomeChatPlace } from '../business/chat/clientChatApi';
+import { CLIENT_CHAT_LIMITS, fetchHomeChatStatus, findHomeChatPlaces, type HomeChatAnswer, type HomeChatPlace } from '../business/chat/clientChatApi';
 
-type Result = { kind: 'places'; places: HomeChatPlace[]; text: string } | { kind: 'error'; message: string };
+const FOUND_KEYS = {
+    found: 'clientChat.home.previous.found', none: 'clientChat.home.previous.none', sign_in: 'clientChat.home.previous.signIn',
+} as const;
+type Result = ({ kind: 'places'; text: string } & HomeChatAnswer) | { kind: 'error'; message: string };
 
 /**
  * «Напишите, куда и когда хотите записаться» (docs/assistant/ASSISTANT.md §v6), the website's HomeBookingChat: the
@@ -34,7 +37,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
         setBusy(true);
         setResult(null);
         try {
-            setResult({ kind: 'places', places: await findHomeChatPlaces(text), text });
+            setResult({ kind: 'places', ...await findHomeChatPlaces(text), text });
         } catch (error) {
             setResult({ kind: 'error', message: getErrorMessage(error, t('clientChat.home.error'), t) });
         } finally {
@@ -71,7 +74,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
             ) : null}
             {result?.kind === 'places' && result.places.length > 0 ? (
                 <View accessibilityLiveRegion="polite">
-                    <Text style={styles.caption}>{t('clientChat.home.found')}</Text>
+                    <Text style={styles.caption}>{t(result.previous ? FOUND_KEYS[result.previous] : 'clientChat.home.found')}</Text>
                     {result.places.map((place) => (
                         <MotionPressable
                             key={place.slug}

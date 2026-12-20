@@ -11,7 +11,11 @@ import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { saveHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 
 type Place = { slug: string; name: string; address: string | null };
-type Result = { kind: 'places'; places: Place[]; text: string } | { kind: 'error'; message: string };
+/** «The same place as last time»: the answer's `previous`. */
+const FOUND_KEYS: Record<string, string> = {
+    found: 'clientChat.home.previous.found', none: 'clientChat.home.previous.none', sign_in: 'clientChat.home.previous.signIn',
+};
+type Result = { kind: 'places'; places: Place[]; text: string; previous: string | null } | { kind: 'error'; message: string };
 
 /**
  * «Напишите, куда и когда хотите записаться» (docs/assistant/ASSISTANT.md §v6): the visitor's own words find the
@@ -51,9 +55,9 @@ export function HomeBookingChat() {
             const response = await fetch('/api/public/assistant/find', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
             });
-            const json = (await response.json().catch(() => null)) as { businesses?: Place[]; message?: string } | null;
+            const json = (await response.json().catch(() => null)) as { businesses?: Place[]; previous?: string | null; message?: string } | null;
             setResult(response.ok && Array.isArray(json?.businesses)
-                ? { kind: 'places', places: json.businesses, text }
+                ? { kind: 'places', places: json.businesses, text, previous: json.previous ?? null }
                 : { kind: 'error', message: json?.message || t('clientChat.home.error') });
         } catch {
             setResult({ kind: 'error', message: t('clientChat.home.error') });
@@ -98,7 +102,7 @@ export function HomeBookingChat() {
                 ) : null}
                 {result?.kind === 'places' && result.places.length > 0 ? (
                     <>
-                        <p className="kz-type-caption mt-3 font-semibold text-[var(--text-secondary)]">{t('clientChat.home.found')}</p>
+                        <p className="kz-type-caption mt-3 font-semibold text-[var(--text-secondary)]">{t(FOUND_KEYS[result.previous ?? ''] ?? 'clientChat.home.found')}</p>
                         <ul className="mt-1 divide-y divide-[var(--border-subtle)]">
                             {result.places.map((place) => (
                                 <li key={place.slug}>

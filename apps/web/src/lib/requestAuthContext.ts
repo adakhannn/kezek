@@ -75,7 +75,7 @@ export async function resolveRequestAuthContext(
 export async function resolveOptionalRequestUser(req: Request): Promise<User | null> {
     try {
         const header = req.headers.get('Authorization') ?? '';
-        if (/^Bearer [^.s]+.[^.s]+.[^.s]+$/.test(header)) {
+        if (/^Bearer [^.\s]+\.[^.\s]+\.[^.\s]+$/.test(header)) {
             const supabase = createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
                 global: { headers: { Authorization: header } },
                 auth: { persistSession: false, autoRefreshToken: false },
