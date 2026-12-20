@@ -101,3 +101,22 @@ test('own-shift requests carry the card on screen; manager mode does not; the tr
     await manager.result.current.save([item], version);
     expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty('x-kezek-staff-id');
 });
+
+test('a master opens the shift without a position; it is read and sent only when the business asks for it', async () => {
+    const getCurrentPosition = jest.fn((done: PositionCallback) => done({ coords: { latitude: 40.5, longitude: 72.8, accuracy: 20 } } as GeolocationPosition));
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    const opened = { ok: true, status: 200, json: async () => ({ ok: true, data: {} }) };
+    const mockFetch = jest.fn().mockResolvedValue(opened);
+    global.fetch = mockFetch;
+    const { result } = renderHook(() => useFinanceMutations({ date: null }));
+    await result.current.open('2026-11-10');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][1].body).toBeUndefined();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+
+    mockFetch.mockClear();
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ ok: false, error: 'location_required', message: 'Where are you?' }) });
+    await result.current.open('2026-11-10');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ lat: 40.5, lon: 72.8, accuracy: 20 });
+});

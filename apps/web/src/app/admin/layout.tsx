@@ -72,7 +72,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                                     {t('admin.shell.denied.toCabinet', 'Перейти в личный кабинет')}
                                 </Link>
                                 <Link
-                                    href="/auth/sign-in"
+                                    href="/auth/sign-in?switch=1&redirect=%2Fadmin"
                                     className="inline-flex items-center justify-center rounded-2xl border border-slate-600 bg-slate-900 px-5 py-3 text-sm font-bold text-slate-100 transition hover:border-slate-400 hover:bg-slate-800"
                                 >
                                     {t('admin.shell.denied.otherAccount', 'Войти под другим аккаунтом')}

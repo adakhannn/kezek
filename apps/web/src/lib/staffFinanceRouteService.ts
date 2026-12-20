@@ -58,7 +58,8 @@ export async function runStaffFinanceRoute(req: Request): Promise<StaffFinanceRo
     let bizId: string;
     let supabase: SupabaseClient;
     const useServiceClient = true;
-    let userId: string | undefined;
+    // Only for the metric: it is read next to the shift, not before it.
+    let userIdRead: Promise<string | undefined> = Promise.resolve(undefined);
 
     if (staffIdParam) {
         const context = await getBizContextForManagers();
@@ -127,19 +128,13 @@ export async function runStaffFinanceRoute(req: Request): Promise<StaffFinanceRo
         supabase = context.supabase;
         staffId = context.staffId;
         bizId = context.bizId;
-        const {
-            data: { user },
-        } = await supabase.auth.getUser();
-        userId = user?.id;
+        userIdRead = supabase.auth.getUser().then(({ data }) => data.user?.id, () => undefined);
     }
 
-    const result = await getShiftData({
-        supabase,
-        staffId,
-        bizId,
-        targetDate,
-        useServiceClient,
-    });
+    const [result, userId] = await Promise.all([
+        getShiftData({ supabase, staffId, bizId, targetDate, useServiceClient }),
+        userIdRead,
+    ]);
 
     return {
         ok: true,

@@ -116,10 +116,9 @@ export async function fetchFinanceData(
     const query = params.toString();
     const apiUrl = '/api/staff/finance' + (query ? '?' + query : '');
 
-    // Жесткий таймаут для запроса финансов, чтобы не ждать по 15–20 секунд.
-    // Если сервер зависает или долго отвечает, прерываем запрос и показываем
-    // понятную ошибку пользователю.
-    const timeoutMs = 8000;
+    // Ограничение ожидания: на проде загрузка смены занимает до 4 с на сервере, а на слабом интернете
+    // мастера ещё дольше, поэтому 8 с обрывали запрос, который успел бы ответить (B-024).
+    const timeoutMs = 15_000;
     const controller = new AbortController();
 
     // Пробрасываем внешний signal (от React Query) в наш AbortController

@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 
 import ShiftQuickScreen from '../../screens/ShiftQuickScreen';
+import { readShiftPosition } from '../../lib/shiftPosition';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { getOfflineQueue } from '../../screens/shiftQuick/offlineStorage';
@@ -118,6 +119,7 @@ describe('ShiftQuickScreen', () => {
 
     afterEach(() => {
         mockedApiRequest.mockReset();
+        jest.mocked(readShiftPosition).mockClear();
         mockedSupabase.from.mockReset();
         (SecureStore.getItemAsync as jest.Mock).mockReset();
         (SecureStore.setItemAsync as jest.Mock).mockReset();
@@ -140,8 +142,28 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.openShift));
 
         await waitFor(() => {
+            expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', { method: 'POST', headers: staffHeader });
+        });
+        // A position is slow and most businesses do not need it.
+        expect(readShiftPosition).not.toHaveBeenCalled();
+    });
+
+    test('reads the position only when the business asks for it, then opens the shift with it', async () => {
+        const base = mockedApiRequest.getMockImplementation()!;
+        mockedApiRequest.mockImplementation(async (endpoint: string, options) => {
+            if (endpoint === '/api/staff/shift/open' && !options?.body) {
+                throw Object.assign(new Error('location'), { status: 400, code: 'location_required', details: { error: 'location_required' } });
+            }
+            return base(endpoint, options);
+        });
+        renderWithProviders(<ShiftQuickScreen />);
+
+        fireEvent.press(await screen.findByText(TEXT.openShift));
+
+        await waitFor(() => {
             expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', { method: 'POST', headers: staffHeader, body: JSON.stringify(POSITION) });
         });
+        expect(readShiftPosition).toHaveBeenCalledTimes(1);
     });
 
     test('renders active shift add-client form and saves items', async () => {
@@ -440,7 +462,6 @@ describe('ShiftQuickScreen', () => {
             expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', {
                 method: 'POST',
                 headers: { 'x-kezek-staff-id': 'staff-2' },
-                body: JSON.stringify(POSITION),
             });
         });
         expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/finance', { headers: { 'x-kezek-staff-id': 'staff-2' } });

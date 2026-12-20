@@ -22,7 +22,7 @@ async function command<T>(t: Translate, url: string, body?: unknown, headers: Re
     let json;
     try { json = await response.json(); }
     catch { throw new FinanceWriteError(t('staff.finance.write.noResponse', 'Ответ сервера не получен. Проверьте смену перед следующей записью.'), response.ok ? 0 : response.status); }
-    if (!response.ok || !json.ok) throw new FinanceWriteError(json.message || t('staff.finance.write.unconfirmed', 'Не удалось подтвердить финансовую операцию.'), response.status);
+    if (!response.ok || !json.ok) throw new FinanceWriteError(json.message || t('staff.finance.write.unconfirmed', 'Не удалось подтвердить финансовую операцию.'), response.status, json.error);
     return json.data as T;
 }
 /**
@@ -73,8 +73,19 @@ export function useFinanceMutations({ staffId, date }: { staffId?: string; date:
                 queryClient.setQueryData(queryKey, payload);
                 return { shift: payload.today.shift, items: payload.today.items, calendarDate: payload.calendar?.date ?? payload.today.shift?.shift_date };
             },
-            // A manager opening a master's shift is not located; a master's own shift sends the position.
-            open: async (selectedDate) => command(tRef.current, endpoint('open', selectedDate ?? dateStr), staffId ? undefined : await browserPosition(), headers),
+            // A fresh position is slow, so it is read only when the business asks for it (shifts opened near the
+            // branch): that refusal comes before anything is written. A manager opening a master's shift is not located.
+            open: async (selectedDate) => {
+                const url = endpoint('open', selectedDate ?? dateStr);
+                try {
+                    return await command(tRef.current, url, undefined, headers);
+                } catch (error) {
+                    if (staffId || !(error instanceof FinanceWriteError) || error.code !== 'location_required') throw error;
+                    const position = await browserPosition();
+                    if (!position) throw error;
+                    return command(tRef.current, url, position, headers);
+                }
+            },
             save: async (items, version) => {
                 const receipt = await command<FinanceSaveReceipt>(tRef.current, '/api/staff/shift/items', {
                     items: wireItems(items), staffId, shiftDate: version.calendarDate ?? dateStr,

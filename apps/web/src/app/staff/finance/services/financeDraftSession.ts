@@ -11,7 +11,7 @@ export type FinanceTransport = {
     close: (items: ShiftItem[], version: FinanceVersion) => Promise<Shift>;
 };
 export class FinanceWriteError extends Error {
-    constructor(message: string, public readonly status = 0) { super(message); }
+    constructor(message: string, public readonly status = 0, public readonly code?: string) { super(message); }
 }
 type DraftState = FinanceLedgerSnapshot & {
     savedItems: ShiftItem[];

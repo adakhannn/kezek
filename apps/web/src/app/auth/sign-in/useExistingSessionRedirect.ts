@@ -8,15 +8,27 @@ import { supabase } from '@/lib/supabaseClient';
 type UseExistingSessionRedirectOptions = {
     redirectParam: string;
     decideAndGo: (fallback: string) => Promise<void>;
+    /** «Войти под другим аккаунтом» (?switch=1): the account signed in now stays here, only another one is let through. */
+    switchAccount?: boolean;
 };
 
 export function useExistingSessionRedirect({
     redirectParam,
     decideAndGo,
+    switchAccount = false,
 }: UseExistingSessionRedirectOptions) {
     useEffect(() => {
         let active = true;
         let redirectStarted = false;
+        // undefined = not known yet; while switching, the first user seen is the one to leave.
+        let presentUserId: string | null | undefined;
+        const onUser = (userId: string | null) => {
+            if (switchAccount && presentUserId === undefined) {
+                presentUserId = userId;
+                return;
+            }
+            if (userId && !(switchAccount && userId === presentUserId)) redirectOnce();
+        };
         const redirectOnce = () => {
             if (!active || redirectStarted) return;
             // The initial lookup and auth notification can describe the same
@@ -28,14 +40,14 @@ export function useExistingSessionRedirect({
             });
         };
         supabase.auth.getUser().then(({ data }) => {
-            if (data.user) redirectOnce();
+            onUser(data.user?.id ?? null);
         });
         const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
-            if (session?.user) redirectOnce();
+            onUser(session?.user?.id ?? null);
         });
         return () => {
             active = false;
             sub.subscription.unsubscribe();
         };
-    }, [decideAndGo, redirectParam]);
+    }, [decideAndGo, redirectParam, switchAccount]);
 }

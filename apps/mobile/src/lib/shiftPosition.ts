@@ -7,7 +7,7 @@ import { getApiErrorCode } from './errors';
  * The phone's position for opening a shift (20261208090000): a business can let masters open the day's
  * shift only near their branch. A fresh fix is taken (a last-known position may be from home); without
  * location services, permission or a fix within the timeout the shift is opened without a position and
- * the server answers whether the business needs one.
+ * the server answers whether the business needs one. Read only after the server asked for it: a fix is slow.
  */
 export type ShiftPosition = { lat: number; lon: number; accuracy: number | null };
 

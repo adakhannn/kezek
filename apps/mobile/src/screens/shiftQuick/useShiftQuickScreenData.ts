@@ -16,6 +16,7 @@ import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { getApiErrorCode, getErrorMessage } from '../../lib/errors';
 import { readShiftPosition, shiftLocationMessage } from '../../lib/shiftPosition';
+import type { ShiftPosition } from '../../lib/shiftPosition';
 import { isBookingRowLockedError } from '../../lib/shiftLine';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { getOfflineQueue, getShiftCache, ownsOperation, saveOfflineQueue, saveShiftCache } from './offlineStorage';
@@ -76,7 +77,9 @@ export function useShiftQuickScreenData() {
         }
     }, [assertOwner, t]);
     const financeQuery = useQuery({
-        queryKey, queryFn: () => loadFinance(true), enabled: !!owner, retry: 1, staleTime: 5000,
+        queryKey, queryFn: () => loadFinance(true), enabled: !!owner, retry: 1,
+        // Every save puts the confirmed rows here itself; returning to the screen need not load the day again at once.
+        staleTime: 30_000,
     });
     const readQueue = useCallback(async () => {
         try {
@@ -224,13 +227,22 @@ export function useShiftQuickScreenData() {
             if ((await readQueue()).length) throw new Error(t('staff.shiftQuick.checkQueueFirst'));
             await queryClient.cancelQueries({ queryKey });
             // Opening has no revision precondition; never automatically replay an unknown outcome.
-            // The phone's position goes along: a business can allow opening only near the branch.
-            const position = await readShiftPosition();
-            const response = await apiRequest<{ ok: boolean }>('/api/staff/shift/open', {
+            const open = (position?: ShiftPosition) => apiRequest<{ ok: boolean }>('/api/staff/shift/open', {
                 method: 'POST',
                 headers: { [STAFF_ID_HEADER]: currentOwner.staffId },
                 ...(position ? { body: JSON.stringify(position) } : {}),
             });
+            // A fresh position takes up to 15 s, and only a business that opens shifts near the branch needs it.
+            // Such a business refuses the first request before anything is written, then the position goes along.
+            let response: { ok: boolean };
+            try {
+                response = await open();
+            } catch (error) {
+                if (getApiErrorCode(error) !== 'location_required') throw error;
+                const position = await readShiftPosition();
+                if (!position) throw error;
+                response = await open(position);
+            }
             if (!response.ok) throw new Error(t('staff.shiftQuick.openError'));
             const data = await loadFinance(false);
             queryClient.setQueryData(queryKey, data);

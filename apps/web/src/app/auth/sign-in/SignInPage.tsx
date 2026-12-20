@@ -35,7 +35,7 @@ export default function SignInPage() {
 
     const { decideAndGo } = useSignInRedirectDecision({ router });
 
-    useExistingSessionRedirect({ redirectParam, decideAndGo });
+    useExistingSessionRedirect({ redirectParam, decideAndGo, switchAccount: sp.get('switch') === '1' });
 
     const {
         handleTelegramError,

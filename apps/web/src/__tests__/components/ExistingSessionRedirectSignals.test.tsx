@@ -62,6 +62,25 @@ describe('existing-session redirect signals', () => {
         expect(decideAndGo).not.toHaveBeenCalled();
     });
 
+    it('«another account» keeps the present account on the form and lets a different one through', async () => {
+        const decideAndGo = jest.fn().mockResolvedValue(undefined);
+        renderHook(() => useExistingSessionRedirect({ redirectParam: '/admin', decideAndGo, switchAccount: true }));
+        await act(async () => { listener('INITIAL_SESSION', session); listener('SIGNED_IN', session); listener('TOKEN_REFRESHED', session); });
+        expect(decideAndGo).not.toHaveBeenCalled();
+        await act(async () => { listener('SIGNED_IN', { user: { id: 'unit-other-user' } } as Parameters<AuthListener>[1]); });
+        expect(decideAndGo).toHaveBeenCalledWith('/admin');
+    });
+
+    it('«another account» opened by a guest signs in as usual', async () => {
+        jest.mocked(supabase.auth.getUser).mockResolvedValue({ data: { user: null }, error: null } as UserResult);
+        const decideAndGo = jest.fn().mockResolvedValue(undefined);
+        renderHook(() => useExistingSessionRedirect({ redirectParam: '/admin', decideAndGo, switchAccount: true }));
+        await act(async () => { listener('INITIAL_SESSION', null); });
+        expect(decideAndGo).not.toHaveBeenCalled();
+        await act(async () => { listener('SIGNED_IN', session); });
+        expect(decideAndGo).toHaveBeenCalledTimes(1);
+    });
+
     it('allows a later auth signal to retry a rejected decision', async () => {
         const decideAndGo = jest.fn()
             .mockRejectedValueOnce(new Error('unit-decision-failure'))
