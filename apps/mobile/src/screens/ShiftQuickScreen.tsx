@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -22,8 +22,8 @@ import { useStaffServices } from './staff/useStaffServices';
 import { applyServiceSelection, bookingPicks, localizedServiceName, selectedServiceIds } from './shiftQuick/addClientPicks';
 import { ShiftQuickSections } from './shiftQuick/ShiftQuickSections';
 import { useShiftQuickScreenData } from './shiftQuick/useShiftQuickScreenData';
-import { captureShiftLedger, createShiftClientId, isShiftLedgerSnapshot } from './shiftQuick/commandProtocol';
-import type { ShiftItem, ShiftLedgerSnapshot } from './shiftQuick/types';
+import { captureShiftLedger, createShiftClientId, followOwnSaves, isShiftLedgerSnapshot, ShiftCommandInReviewError } from './shiftQuick/commandProtocol';
+import type { ShiftClientDraft, ShiftItem, ShiftLedgerSnapshot } from './shiftQuick/types';
 
 type ShiftQuickNavigationProp = NativeStackNavigationProp<RootStackParamList, 'ShiftQuick'>;
 
@@ -47,6 +47,10 @@ export default function ShiftQuickScreen() {
     const [addClientError, setAddClientError] = useState<string | null>(null);
     // The booking the new row comes from (quick pick); the row is then saved linked to it.
     const [linkedBookingId, setLinkedBookingId] = useState<string | null>(null);
+    // New clients sent and not answered yet, or refused: the form is free for the next one meanwhile.
+    const [drafts, setDrafts] = useState<ShiftClientDraft[]>([]);
+    const formOpen = useRef(false);
+    formOpen.current = showAddClient;
     const { confirm } = useConfirm();
     const { showToast } = useToast();
 
@@ -60,7 +64,7 @@ export default function ShiftQuickScreen() {
         refreshing,
         isProcessingQueue,
         pendingQueueCount,
-        reviewOperation, reviewItems, queueError, canRestoreDraft, reloadForReview, discardReviewedQueue,
+        reviewOperation, reviewItems, queueError, canRestoreDraft, reloadForReview, discardReviewedQueue, ownSaves,
         metrics,
         openShiftMutation,
         closeShiftMutation,
@@ -98,8 +102,8 @@ export default function ShiftQuickScreen() {
         [services, locale],
     );
     const picks = useMemo(
-        () => bookingPicks(financeData?.bookings, financeData?.today.items ?? [], services, locale, staffInfo?.business?.tz ?? null, t('staff.client')),
-        [financeData, services, locale, staffInfo?.business?.tz, t],
+        () => bookingPicks(financeData?.bookings, [...(financeData?.today.items ?? []), ...drafts.map(draft => draft.item)], services, locale, staffInfo?.business?.tz ?? null, t('staff.client')),
+        [financeData, drafts, services, locale, staffInfo?.business?.tz, t],
     );
 
     const resetAddClientForm = () => {
@@ -127,6 +131,25 @@ export default function ShiftQuickScreen() {
             setDraftClientId(createShiftClientId());
             setShowAddClient(true);
         } catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.refreshShift'), t), 'error'); }
+    };
+
+    const dropDraft = (clientId: string) => setDrafts(list => list.filter(draft => draft.clientId !== clientId));
+    /** The refused client back in the form, as typed, on the revision it was sent with. */
+    const reopenDraft = (draft: ShiftClientDraft, message: string) => {
+        const { item } = draft;
+        resetAddClientForm();
+        dropDraft(draft.clientId);
+        setEditorBase(draft.base);
+        setDraftClientId(draft.clientId);
+        setNewClientName(item.clientName);
+        setNewServiceName(item.serviceName);
+        setNewServiceAmount(item.serviceAmount ? String(item.serviceAmount) : '');
+        setNewConsumablesAmount(item.consumablesAmount ? String(item.consumablesAmount) : '');
+        setNewPaymentMethod(linePaymentMethod(item.paymentMethod));
+        setNewTipAmount(item.tipAmount ? String(item.tipAmount) : '');
+        setLinkedBookingId(item.bookingId ?? null);
+        setAddClientError(message);
+        setShowAddClient(true);
     };
 
     const startEditClient = (item: ShiftItem, itemIndex: number) => {
@@ -302,6 +325,26 @@ export default function ShiftQuickScreen() {
             return;
         }
 
+        if (draftClientId && !replacesQueuedAt) {
+            const draft: ShiftClientDraft = { clientId: draftClientId, base: followOwnSaves(editorBase, ownSaves.current), item, state: 'saving' };
+            setDrafts(list => [...list, draft]);
+            resetAddClientForm();
+            addClientMutation.mutate({ base: draft.base, item }, {
+                onSuccess: (result) => {
+                    dropDraft(draft.clientId);
+                    showToast(t(result.queued ? 'staff.shiftQuick.addQueued' : 'staff.shiftQuick.addSuccess'), result.queued ? 'warning' : 'success');
+                },
+                onError: (mutationError) => {
+                    const message = getErrorMessage(mutationError, t('staff.shiftQuick.addError'), t);
+                    // The review card already holds this client and says what to do.
+                    if (mutationError instanceof ShiftCommandInReviewError) { dropDraft(draft.clientId); showToast(message, 'error'); return; }
+                    if (!formOpen.current) { reopenDraft(draft, message); return; }
+                    setDrafts(list => list.map(entry => entry.clientId === draft.clientId ? { ...entry, state: 'failed', error: message } : entry));
+                },
+            });
+            return;
+        }
+
         addClientMutation.mutate(
             { base: editorBase, item, replacesQueuedAt },
             {
@@ -396,6 +439,10 @@ export default function ShiftQuickScreen() {
             onRestoreDraft={canRestoreDraft ? () => void restoreDraft() : undefined}
             onDiscardDraft={reviewOperation ? () => void discardDraft() : undefined}
             commandsBlocked={isProcessingQueue || pendingQueueCount > 0 || !!queueError}
+            addBlocked={pendingQueueCount > 0 || !!queueError || (isProcessingQueue && !drafts.some(draft => draft.state === 'saving'))}
+            typingFree={editingItemIndex == null && !replacesQueuedAt}
+            drafts={drafts}
+            onReopenDraft={(draft) => reopenDraft(draft, draft.error ?? t('staff.shiftQuick.addError'))}
             savingBlocked={isProcessingQueue || !!queueError || (pendingQueueCount > 0 && !replacesQueuedAt)}
             isOpening={openShiftMutation.isPending}
             isClosing={closeShiftMutation.isPending}

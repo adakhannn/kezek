@@ -9,6 +9,21 @@ const russian: Translate = createTranslate('ru');
 
 export class UnconfirmedShiftCommandError extends Error {}
 
+/** The command was not accepted and now waits on this phone for the person's review. */
+export class ShiftCommandInReviewError extends Error {}
+
+/**
+ * A new-client form opened while this phone's previous save was on its way holds the revision from before it. Each step
+ * of `ownSaves` (revision sent → ledger the server answered) is this phone's own confirmed save, so the form moves along
+ * with it; a change made anywhere else is never in the map and still ends as a revision conflict.
+ */
+export function followOwnSaves(base: ShiftLedgerSnapshot, ownSaves: ReadonlyMap<number, ShiftLedgerSnapshot>): ShiftLedgerSnapshot {
+    let current = base;
+    for (let next = ownSaves.get(current.expectedRevision); next && next.expectedShiftId === current.expectedShiftId
+        && next.expectedRevision > current.expectedRevision; next = ownSaves.get(current.expectedRevision)) current = next;
+    return current;
+}
+
 export function createShiftClientId(): string {
     const bytes = getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

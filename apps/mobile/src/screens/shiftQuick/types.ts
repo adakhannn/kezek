@@ -98,6 +98,8 @@ export type ShiftItemEdit = {
     itemId?: string;
     replacesQueuedAt?: string;
 };
+/** A new client sent to the server: shown in the list at once, kept as typed when the server refuses it. */
+export type ShiftClientDraft = { clientId: string; base: ShiftLedgerSnapshot; item: ShiftItemInput; state: 'saving' | 'failed'; error?: string };
 export type SavedShiftLedger = { shiftId: string; revision: number; items: ShiftItem[] };
 
 export type ShiftQuickMetrics = {

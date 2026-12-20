@@ -288,7 +288,9 @@ test('explicit review reloads fresh data and requires a new Save before replacin
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Kept draft');
     fireEvent.press(screen.getByText('Сохранить'));
     expect(await screen.findByText('Проверьте смену')).toBeTruthy();
-    expect(screen.getByPlaceholderText('Имя клиента').props.editable).toBe(false);
+    // The review card holds the client; the form does not repeat it.
+    expect(screen.getByText(/Kept draft/)).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Имя клиента')).toBeNull();
     server = finance(8, [{ ...item, id: 'remote', clientName: 'Remote client' }]);
     fireEvent.press(screen.getByText('Обновить смену'));
     await screen.findByText('Remote client');
@@ -486,4 +488,82 @@ test('after closing, the master still sees the summary of the shift with the sto
     expect(screen.getByText('Оборот')).toBeTruthy();
     expect(screen.getByText('Рабочий день завершён. Итоги — ниже.')).toBeTruthy();
     expect(screen.queryByText('Закрыть смену')).toBeNull();
+});
+
+describe('the next client can be typed while the previous one is being saved (B-024)', () => {
+    const openForm = async () => fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
+    const typeName = async (name: string) => fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), name);
+    /** The first save waits for `first`; later ones are answered at once. */
+    const holdFirstSave = () => {
+        const first = deferred<unknown>();
+        let saves = 0;
+        api.mockImplementation(async (path, options) => {
+            if (path === '/api/staff/finance') return { ok: true, data: server };
+            saves += 1;
+            return saves === 1 ? first.promise : response(JSON.parse(String(options?.body)));
+        });
+        return first;
+    };
+
+    test('the second client goes on top of the first one, with the revision the server answered', async () => {
+        const first = holdFirstSave();
+        const { wrapper } = createWrapper();
+        render(<ShiftQuickScreen />, { wrapper });
+        await openForm();
+        await typeName('First');
+        fireEvent.press(screen.getByText('Сохранить'));
+        expect(await screen.findByTestId('shift-quick-draft-saving')).toBeTruthy();
+        await waitFor(() => expect(payloads()).toHaveLength(1));
+
+        await openForm();
+        await typeName('Second');
+        expect(screen.getByPlaceholderText('Имя клиента').props.editable).toBe(true);
+        fireEvent(screen.getByPlaceholderText('Имя клиента'), 'submitEditing');
+        expect(payloads()).toHaveLength(1);
+
+        await act(async () => { first.resolve(response(payloads()[0])); });
+        await waitFor(() => expect(screen.queryByTestId('shift-quick-draft-saving')).toBeNull());
+        expect(screen.getByPlaceholderText('Имя клиента').props.value).toBe('Second');
+        fireEvent.press(screen.getByText('Сохранить'));
+        await waitFor(() => expect(payloads()).toHaveLength(2));
+        expect(payloads()[1].expectedRevision).toBe(4);
+        expect(payloads()[1].items.map(entry => entry.clientName)).toEqual(['First', 'Second']);
+    });
+
+    test('a refused client comes back into the form as typed; with the form taken it waits in the list', async () => {
+        const first = holdFirstSave();
+        const { wrapper } = createWrapper();
+        render(<ShiftQuickScreen />, { wrapper });
+        await openForm();
+        await typeName('First');
+        fireEvent.press(screen.getByText('Сохранить'));
+        await waitFor(() => expect(payloads()).toHaveLength(1));
+        await openForm();
+        await typeName('Second');
+        await act(async () => { first.reject(new ApiError('Bad amount', 400, { error: 'validation', message: 'Bad amount' })); });
+        expect(await screen.findByTestId('shift-quick-draft-failed')).toBeTruthy();
+        expect(screen.getByPlaceholderText('Имя клиента').props.value).toBe('Second');
+        fireEvent.press(screen.getByText('Отмена'));
+        fireEvent.press(screen.getByText('Исправить'));
+        expect(screen.getByPlaceholderText('Имя клиента').props.value).toBe('First');
+        fireEvent.press(screen.getByText('Сохранить'));
+        await waitFor(() => expect(payloads()).toHaveLength(2));
+        expect(payloads()[1].items[0].clientId).toBe(payloads()[0].items[0].clientId);
+        expect(payloads()[1].expectedRevision).toBe(3);
+    });
+
+    test('a conflict leaves the client in the review card only', async () => {
+        const { wrapper } = createWrapper();
+        render(<ShiftQuickScreen />, { wrapper });
+        await openForm();
+        await typeName('First');
+        api.mockImplementation(async path => {
+            if (path === '/api/staff/finance') return { ok: true, data: server };
+            throw conflict();
+        });
+        fireEvent.press(screen.getByText('Сохранить'));
+        await waitFor(async () => expect((await getOfflineQueue())[0]?.state).toBe('review'));
+        await waitFor(() => expect(screen.queryByTestId(/shift-quick-draft-/)).toBeNull());
+        expect(screen.queryByPlaceholderText('Имя клиента')).toBeNull();
+    });
 });

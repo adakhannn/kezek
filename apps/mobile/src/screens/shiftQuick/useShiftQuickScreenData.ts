@@ -21,7 +21,7 @@ import { isBookingRowLockedError } from '../../lib/shiftLine';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { getOfflineQueue, getShiftCache, ownsOperation, saveOfflineQueue, saveShiftCache } from './offlineStorage';
 import type { ShiftOfflineOperation, ShiftOwner } from './offlineStorage';
-import { applySavedLedger, closeShiftLedger, editShiftLedger, errorStatus, isShiftLedgerSnapshot, readSavedLedger, removeShiftItem, UnconfirmedShiftCommandError } from './commandProtocol';
+import { applySavedLedger, closeShiftLedger, editShiftLedger, errorStatus, isShiftLedgerSnapshot, readSavedLedger, removeShiftItem, serializeShiftItems, ShiftCommandInReviewError, UnconfirmedShiftCommandError } from './commandProtocol';
 import type { FinanceData, ShiftItemEdit, ShiftLedgerSnapshot, ShiftQuickMetrics } from './types';
 
 /** Commands replayed from the queue: all save the ledger with its revision, or close it. */
@@ -45,6 +45,8 @@ export function useShiftQuickScreenData() {
     const [queueError, setQueueError] = useState<string | null>(null);
     // Replay and interactive commands share a lock, including synchronous double taps.
     const lock = useRef(false);
+    // This phone's confirmed saves since the screen opened (followOwnSaves).
+    const ownSaves = useRef(new Map<number, ShiftLedgerSnapshot>());
     // Every /api/staff/* request names the staff card it acts as (ARCH-02).
     const currentStaff = useCurrentStaff();
     const staffInfo: StaffInfo | null = currentStaff.staffInfo;
@@ -107,6 +109,7 @@ export function useShiftQuickScreenData() {
     const acceptSave = useCallback(async (response: unknown, payload: ShiftLedgerSnapshot) => {
         const saved = readSavedLedger(response, payload, t);
         const currentOwner = assertOwner();
+        ownSaves.current.set(payload.expectedRevision, { expectedShiftId: saved.shiftId, expectedRevision: saved.revision, items: serializeShiftItems(saved.items) });
         await queryClient.cancelQueries({ queryKey });
         const current = queryClient.getQueryData<FinanceData>(queryKey);
         if (current?.today.shift?.id === saved.shiftId && current.today.shift.ledger_revision <= saved.revision) {
@@ -215,7 +218,7 @@ export function useShiftQuickScreenData() {
             if (isBookingRowLockedError(error)) throw new Error(t('finance.bookingRowLocked'));
             const review = status === 409 || error instanceof UnconfirmedShiftCommandError;
             await persistQueue([{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewReason(error) : undefined }]);
-            if (review) throw new Error(reviewReason(error));
+            if (review) throw new ShiftCommandInReviewError(reviewReason(error));
             return { queued: true };
         }
         if (replacing) await persistQueue([]);
@@ -291,7 +294,7 @@ export function useShiftQuickScreenData() {
         refreshing, isProcessingQueue: busy, pendingQueueCount: queue.length, reviewOperation, reviewItems,
         queueError, canRestoreDraft: queue.length === 1 && !!owner && !!reviewOperation?.edit
             && ownsOperation(reviewOperation, owner) && isShiftLedgerSnapshot(reviewOperation.data),
-        reloadForReview, discardReviewedQueue, metrics, openShiftMutation, closeShiftMutation,
+        reloadForReview, discardReviewedQueue, ownSaves, metrics, openShiftMutation, closeShiftMutation,
         addClientMutation, updateClientMutation, deleteClientMutation, onRefresh };
 }
 

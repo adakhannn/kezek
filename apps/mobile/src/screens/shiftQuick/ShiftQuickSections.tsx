@@ -31,7 +31,7 @@ import { shiftLineNotes, type ManualPaymentMethod, type ShiftPaymentMethod } fro
 import { formatDate, formatHours, formatPrice, formatTime } from '../../utils/format';
 import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
 import { pinnedText, type PinnedByBooking } from '../manage/clients/clientNotes';
-import type { FinanceData, ShiftItem, ShiftQuickMetrics } from './types';
+import type { FinanceData, ShiftClientDraft, ShiftItem, ShiftQuickMetrics } from './types';
 
 type AddClientFormState = {
     showAddClient: boolean;
@@ -76,6 +76,12 @@ type ShiftQuickSectionsProps = {
     pendingQueueCount: number;
     commandsBlocked?: boolean;
     savingBlocked?: boolean;
+    /** The form cannot be opened; a client being saved does not block the next one. */
+    addBlocked?: boolean;
+    /** A new client can be typed while the previous one is being saved. */
+    typingFree?: boolean;
+    drafts?: ShiftClientDraft[];
+    onReopenDraft?: (draft: ShiftClientDraft) => void;
     reviewMessage?: string;
     reviewItems?: ShiftItem[];
     onRestoreDraft?: () => void;
@@ -116,7 +122,7 @@ export function ShiftQuickSections({
     refreshing,
     isProcessingQueue,
     pendingQueueCount,
-    commandsBlocked, savingBlocked, reviewMessage, reviewItems, onRestoreDraft, onDiscardDraft,
+    commandsBlocked, savingBlocked, addBlocked = commandsBlocked, typingFree = false, drafts = [], onReopenDraft, reviewMessage, reviewItems, onRestoreDraft, onDiscardDraft,
     isOpening,
     isClosing,
     isAddingClient,
@@ -142,14 +148,17 @@ export function ShiftQuickSections({
     const workedHours = isOpen ? financeData.currentHoursWorked ?? null : shift?.hours_worked ?? null;
     const shiftMeta = getShiftStatusMeta(isOpen, !!shift, t);
     const isEditingClient = addClientForm.editingItemIndex != null;
-    const formLocked = !!savingBlocked || isAddingClient;
+    const sendLocked = !!savingBlocked || isAddingClient;
+    const formLocked = sendLocked && !typingFree;
+    // Once the server's row is in the list, it replaces the draft.
+    const openDrafts = drafts.filter(draft => !items.some(item => item.id === draft.clientId));
     const scrollRef = useRef<ScrollView>(null);
     const serviceInputRef = useRef<TextInput>(null);
     const amountInputRef = useRef<TextInput>(null);
     const consumablesInputRef = useRef<TextInput>(null);
     const tipInputRef = useRef<TextInput>(null);
     const bookingRow = !!addClientForm.editingBookingRow;
-    const canSubmit = !formLocked && (bookingRow || !!addClientForm.newClientName.trim());
+    const canSubmit = !sendLocked && (bookingRow || !!addClientForm.newClientName.trim());
     const revealActiveField = () => {
         requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     };
@@ -341,7 +350,7 @@ export function ShiftQuickSections({
                 !addClientForm.showAddClient ? (
                     <Button
                         title={t('staff.shiftQuick.addClient')}
-                        disabled={commandsBlocked}
+                        disabled={addBlocked}
                         onPress={() => addClientActions.setShowAddClient(true)}
                         size="lg"
                         fullWidth
@@ -481,6 +490,24 @@ export function ShiftQuickSections({
                 )
             ) : null}
 
+            {openDrafts.length > 0 ? (
+                <Section title={t('staff.shiftQuick.draftsTitle')}>
+                    <ListGroup>
+                        {openDrafts.map(draft => (
+                            <View key={draft.clientId} style={styles.draft} testID={`shift-quick-draft-${draft.state}`}>
+                                <Text style={styles.reviewTitle}>{[draft.item.clientName, draft.item.serviceName, money(draft.item.serviceAmount)].filter(Boolean).join(' · ')}</Text>
+                                <Text style={draft.state === 'failed' ? styles.draftFailed : styles.reviewLine} accessibilityLiveRegion="polite">
+                                    {draft.state === 'failed' ? draft.error : t('staff.shiftQuick.draftSaving')}
+                                </Text>
+                                {draft.state === 'failed' && onReopenDraft ? (
+                                    <Button title={t('staff.shiftQuick.draftFix')} variant="outline" onPress={() => onReopenDraft(draft)} disabled={addClientForm.showAddClient} fullWidth />
+                                ) : null}
+                            </View>
+                        ))}
+                    </ListGroup>
+                </Section>
+            ) : null}
+
             {items.length > 0 ? (
                 <Section title={t('staff.shiftQuick.clientsCount', { count: items.length })}>
                     <ListGroup>
@@ -502,7 +529,7 @@ export function ShiftQuickSections({
                 </Section>
             ) : null}
 
-            {isOpen && items.length === 0 && !addClientForm.showAddClient ? (
+            {isOpen && items.length === 0 && openDrafts.length === 0 && !addClientForm.showAddClient ? (
                 <EmptyState
                     compact
                     icon="people-outline"
@@ -537,7 +564,7 @@ export function ShiftQuickSections({
                         <Button title={t('staff.shiftQuick.discardDraft')} variant="ghost" onPress={onDiscardDraft} disabled={isProcessingQueue} fullWidth textStyle={styles.dangerText} />
                     ) : null}
                 </Card>
-            ) : pendingQueueCount > 0 || isProcessingQueue ? (
+            ) : pendingQueueCount > 0 || (isProcessingQueue && openDrafts.length === 0) ? (
                 <OfflineBanner
                     compact
                     title={
@@ -560,7 +587,7 @@ export function ShiftQuickSections({
                     <Button
                         title={t('staff.shiftQuick.closeShift')}
                         onPress={onCloseShift}
-                        disabled={commandsBlocked || isClosing || addClientForm.showAddClient}
+                        disabled={commandsBlocked || isClosing || addClientForm.showAddClient || drafts.length > 0}
                         loading={isClosing}
                         variant="danger"
                         fullWidth
@@ -770,6 +797,8 @@ const styles = StyleSheet.create({
     review: { gap: space.md },
     reviewDraft: { gap: space.xs },
     reviewTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
+    draft: { padding: space.md, gap: space.xs },
+    draftFailed: { ...typeScale.caption, color: colors.tone.danger.fg },
     reviewLine: { ...typeScale.caption, color: colors.text.secondary },
     danger: {
         paddingTop: space.lg,
