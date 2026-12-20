@@ -34,6 +34,15 @@ export function createHandlerDeps(): HandlerDeps {
         readHours: (bizId, branchIds) => readBranchWeekHours(bizId, branchIds, admin),
         readClosures: (branchIds, from) => readClosuresAhead(admin, branchIds, from),
         findOwner: (phone) => findUniqueWhatsAppOwnerByPhone(admin, phone),
+        rememberLocale: async (accountId, locale) => {
+            // A language somebody picked stays; a failure here must not cost the booking.
+            try {
+                const { error } = await admin.from('profiles').update({ preferred_locale: locale }).eq('id', accountId).is('preferred_locale', null);
+                if (error) logError('BookingChat', 'The language was not saved', { code: error.code });
+            } catch (error) {
+                logError('BookingChat', 'The language was not saved', { name: error instanceof Error ? error.name : typeof error });
+            }
+        },
         modelEnabled: clientAssistantEnabled,
         model: clientAssistantModel(),
         createClient: createAssistantClient,

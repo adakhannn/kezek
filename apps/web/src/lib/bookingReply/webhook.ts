@@ -35,13 +35,14 @@ export async function handleBookingReplyUpdate(update: BookingReplyUpdate): Prom
     await answerTelegramCallbackQuery({ callbackQueryId: callback.id });
     if (!from || !press || !Number.isSafeInteger(from.id) || message?.chat?.type !== 'private' || chatId !== from.id) return true;
 
-    let locale = localeOf(from.language_code) ?? 'ru';
+    let locale = press.locale ?? localeOf(from.language_code) ?? 'ru';
     let reply: StepReply;
     try {
         const admin = getServiceClient();
         const { data, error } = await admin.from('profiles').select('id,preferred_locale').eq('telegram_id', from.id).eq('telegram_verified', true).maybeSingle();
         if (error) throw error;
-        locale = localeOf(data?.preferred_locale) ?? locale;
+        // A button from the booking chat keeps the language of that conversation; a reminder's has none: the profile's.
+        locale = press.locale ?? localeOf(data?.preferred_locale) ?? locale;
         // Without a linked account: the bookings made in this very chat.
         const guestHash = data ? null : telegramSenderHash(from.id);
         const person = data ? { accountId: data.id } : guestHash ? { guestHash } : null;

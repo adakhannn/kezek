@@ -67,6 +67,8 @@ export type ChatDeps = {
     readClosures?: (branchIds: string[], from: string) => Promise<ClosuresByBranch>;
     /** The one account that owns the sender by verified data, or null. */
     findOwner: (sender: string) => Promise<string | null>;
+    /** Saves the language of the conversation for an account that has none, so that its notifications come in it. */
+    rememberLocale?: (accountId: string, locale: ReportsLocale) => Promise<void>;
     modelEnabled: () => boolean;
     model: string;
     createClient: () => Parameters<typeof runAssistantLoop>[0]['client'];
@@ -876,6 +878,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
             await release();
             return DONE([say(tr('bookingFailed', { link }))], 'owner_changed');
         }
+        await deps.rememberLocale?.(claim.clientId, locale);
         // A server-built request: no funnel session header, so booking_success is not recorded twice.
         result = await deps.bookSignedIn(new Request(`${deps.origin}/api/quick-hold`, { method: 'POST' }),
             { actorId: claim.clientId, identity: { requestId: scope.draftId } }, input);

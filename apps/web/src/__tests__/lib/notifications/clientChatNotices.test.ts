@@ -102,6 +102,14 @@ describe('a conversation held in Telegram', () => {
         expect(marked).toEqual([7, 8]);
     });
 
+    test('in the language of that conversation', async () => {
+        process.env.WHATSAPP_ASSISTANT_HASH_SECRET = 'x'.repeat(40);
+        ROWS.whatsapp_assistant_contacts = { locale: 'en' };
+        await run();
+        delete ROWS.whatsapp_assistant_contacts;
+        expect((deliveries().at(-1)?.payload as { text: string }).text).not.toContain('завершили разговор');
+    });
+
     test('a failure goes on later from the first one not sent; a blocked bot ends the conversation', async () => {
         jest.mocked(sendOutboxDelivery).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ProviderDeliveryError('down', 'retry' as never));
         expect(await run()).toMatchObject({ retried: 1 });

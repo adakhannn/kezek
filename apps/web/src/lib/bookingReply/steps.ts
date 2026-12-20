@@ -53,7 +53,7 @@ function refused({ booking, locale }: Pick<Context, 'booking' | 'locale'>, key: 
     return { text: [bookingReplyText(locale, key), phone ? bookingReplyText(locale, 'phone', { phone }) : null].filter(Boolean).join('\n'), keyboard: [], outcome: key };
 }
 
-const keepRow = ({ booking, locale }: Context): InlineButton[] => [{ text: bookingReplyText(locale, 'button.keep'), callback_data: bookingButtonData('k', booking.id) }];
+const keepRow = ({ booking, locale }: Context): InlineButton[] => [{ text: bookingReplyText(locale, 'button.keep'), callback_data: bookingButtonData('k', booking.id, null, locale) }];
 
 async function days(ctx: Context, offset: number): Promise<StepReply> {
     const { booking, locale, today } = ctx;
@@ -74,8 +74,8 @@ async function days(ctx: Context, offset: number): Promise<StepReply> {
     return {
         text: `${describeBooking(booking, locale)}\n\n${bookingReplyText(locale, open.length > 0 ? 'day' : more ? 'noDays' : 'noMoreDays')}`,
         keyboard: [
-            ...chunk(open.map((day) => ({ text: dayName(day, locale), callback_data: bookingButtonData('d', booking.id, digits(day)) })), 2),
-            ...(more ? [[{ text: bookingReplyText(locale, 'button.moreDays'), callback_data: bookingButtonData('m', booking.id, next) }]] : []),
+            ...chunk(open.map((day) => ({ text: dayName(day, locale), callback_data: bookingButtonData('d', booking.id, digits(day), locale) })), 2),
+            ...(more ? [[{ text: bookingReplyText(locale, 'button.moreDays'), callback_data: bookingButtonData('m', booking.id, next, locale) }]] : []),
             keepRow(ctx),
         ],
         outcome: open.length > 0 ? 'days' : 'no_days',
@@ -97,11 +97,11 @@ function readable(slots: RescheduleSlot[]): RescheduleSlot[] {
 async function times(ctx: Context, day: string, taken = false): Promise<StepReply> {
     const { booking, locale, tz } = ctx;
     const slots = readable(await loadSlots(ctx, day));
-    const back: InlineButton[] = [{ text: bookingReplyText(locale, 'button.otherDay'), callback_data: bookingButtonData('m', booking.id, 0) }];
+    const back: InlineButton[] = [{ text: bookingReplyText(locale, 'button.otherDay'), callback_data: bookingButtonData('m', booking.id, 0, locale) }];
     const head = taken ? `${bookingReplyText(locale, 'taken')}\n\n` : '';
     const buttons = slots.map(({ start_at: start }) => {
         const { time } = localParts(start, tz);
-        return { text: time, callback_data: bookingButtonData('t', booking.id, digits(day) + digits(time)) };
+        return { text: time, callback_data: bookingButtonData('t', booking.id, digits(day) + digits(time), locale) };
     });
     return {
         text: head + bookingReplyText(locale, slots.length > 0 ? 'time' : 'dayFull', { day: dayName(day, locale) }),
@@ -128,8 +128,8 @@ async function moveTo(ctx: Context, step: 't' | 'p', day: string, stamp: string)
         return {
             text: `${describeBooking(booking, locale)}\n\n${bookingReplyText(locale, 'askMove', { from: startText(booking.start_at, tz, locale), to: startText(slot.start_at, tz, locale) })}`,
             keyboard: [
-                [{ text: bookingReplyText(locale, 'button.yesMove'), callback_data: bookingButtonData('p', booking.id, stamp) }],
-                [{ text: bookingReplyText(locale, 'button.otherTime'), callback_data: bookingButtonData('d', booking.id, digits(day)) }],
+                [{ text: bookingReplyText(locale, 'button.yesMove'), callback_data: bookingButtonData('p', booking.id, stamp, locale) }],
+                [{ text: bookingReplyText(locale, 'button.otherTime'), callback_data: bookingButtonData('d', booking.id, digits(day), locale) }],
                 keepRow(ctx),
             ],
             outcome: 'ask_move',
@@ -140,7 +140,7 @@ async function moveTo(ctx: Context, step: 't' | 'p', day: string, stamp: string)
         ? await rescheduleBooking(deps.admin, { requestId: randomUUID() }, move, owner.accountId)
         : await moveGuestBooking(deps.admin, { requestId: randomUUID() }, move, owner.guestHash);
     if (!(result instanceof Response)) return moved({ ...booking, start_at: result.startAt, end_at: result.endAt });
-    if (result.status === 503) return { text: bookingReplyText(locale, 'failed'), keyboard: [[{ text: bookingReplyText(locale, 'button.yesMove'), callback_data: bookingButtonData('p', booking.id, stamp) }], keepRow(ctx)], outcome: 'failed' };
+    if (result.status === 503) return { text: bookingReplyText(locale, 'failed'), keyboard: [[{ text: bookingReplyText(locale, 'button.yesMove'), callback_data: bookingButtonData('p', booking.id, stamp, locale) }], keepRow(ctx)], outcome: 'failed' };
     const { error } = await result.clone().json().catch(() => ({})) as { error?: string };
     if (error === 'booking_slot_unavailable' || error === 'validation') return times(ctx, day, true);
     return refused(ctx, error === 'booking_already_started' ? 'started' : 'notPossible');
@@ -176,8 +176,8 @@ export async function runBookingStep(deps: StepDeps, owner: BookingOwner | null,
         case 'c': return {
             text: `${bookingReplyText(locale, 'askCancel')}\n\n${describeBooking(booking, locale)}`,
             keyboard: [
-                [{ text: bookingReplyText(locale, 'button.yesCancel'), callback_data: bookingButtonData('y', booking.id) }],
-                ...(canMove(booking) ? [[{ text: bookingReplyText(locale, 'button.move'), callback_data: bookingButtonData('m', booking.id, 0) }]] : []),
+                [{ text: bookingReplyText(locale, 'button.yesCancel'), callback_data: bookingButtonData('y', booking.id, null, locale) }],
+                ...(canMove(booking) ? [[{ text: bookingReplyText(locale, 'button.move'), callback_data: bookingButtonData('m', booking.id, 0, locale) }]] : []),
                 keepRow(ctx),
             ],
             outcome: 'ask_cancel',

@@ -47,14 +47,15 @@ function setup(row: Partial<ReplyBooking> | null = {}, made: string[] = [ID]) {
     const run = (step: BookingStep, arg: string | null = null, owner: Parameters<typeof runBookingStep>[1] = { accountId: ACCOUNT }) => runBookingStep(deps, owner, { step, bookingId: ID, arg }, 'ru');
     return { run, rpc, slots, filters };
 }
-const datas = (reply: { keyboard: Array<Array<{ callback_data: string }>> }) => reply.keyboard.flat().map((item) => item.callback_data.replace(/^kb2:(.):[0-9a-f]{32}/, '$1'));
+const datas = (reply: { keyboard: Array<Array<{ callback_data: string }>> }) => reply.keyboard.flat().map((item) => item.callback_data.replace(/^kb2:(.):[0-9a-f]{32}/, '$1').replace(/:ru$/, ''));
 
 beforeEach(() => jest.clearAllMocks());
 
 test('a button carries the booking in Telegram\'s 64 bytes and is read back', () => {
-    const data = bookingButtonData('p', ID, '202612241000');
+    const data = bookingButtonData('p', ID, '202612241000', 'ky');
     expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
-    expect(parseBookingButton(data)).toEqual({ step: 'p', bookingId: ID, arg: '202612241000' });
+    expect(parseBookingButton(data)).toEqual({ step: 'p', bookingId: ID, arg: '202612241000', locale: 'ky' });
+    expect(parseBookingButton(bookingButtonData('c', ID))).toEqual({ step: 'c', bookingId: ID, arg: null, locale: null });
     for (const bad of ['kb2:z:' + ID, 'kb2:c:123', 'kb1:c:' + ID, `${data}99999`]) expect(parseBookingButton(bad)).toBeNull();
     expect(reminderKeyboard(ID, true, 'ru').inline_keyboard.flat().map((item) => item.text)).toEqual(['Перенести', 'Отменить запись']);
     expect(reminderKeyboard(ID, false, 'ky').inline_keyboard).toHaveLength(1);
@@ -198,6 +199,14 @@ describe('the webhook', () => {
         jest.mocked(editTelegramBotMessageText).mockRejectedValueOnce(new Error('message to edit not found'));
         await handleBookingReplyUpdate(press(bookingButtonData('k', ID)));
         expect(sendTelegramBotMessage).toHaveBeenCalledTimes(1);
+    });
+
+    test('a button of the booking chat is answered in the language of that chat, and so is the next one', async () => {
+        tables({ id: ACCOUNT, preferred_locale: 'ru' });
+        await handleBookingReplyUpdate(press(bookingButtonData('c', ID, null, 'ky')));
+        const { text, replyMarkup } = jest.mocked(sendTelegramBotMessage).mock.calls[0][0] as { text: string; replyMarkup: { inline_keyboard: Array<Array<{ callback_data: string }>> } };
+        expect(text).not.toContain('Отменить');
+        expect(replyMarkup.inline_keyboard.flat().every((item) => item.callback_data.endsWith(':ky'))).toBe(true);
     });
 
     test('a guest cancels what they booked in this chat', async () => {

@@ -80,8 +80,8 @@ export function bookingRows(bookings: ReplyBooking[], locale: ReportsLocale): Ch
     return bookings.flatMap((booking) => {
         const when = startText(booking.start_at, zoneOf(booking), locale);
         return [
-            ...(canMove(booking) ? [[{ title: bookingReplyText(locale, one ? 'button.move' : 'button.moveOne', { when }), data: bookingButtonData('m', booking.id) }]] : []),
-            [{ title: bookingReplyText(locale, one ? 'button.cancel' : 'button.cancelOne', { when }), data: bookingButtonData('c', booking.id) }],
+            ...(canMove(booking) ? [[{ title: bookingReplyText(locale, one ? 'button.move' : 'button.moveOne', { when }), data: bookingButtonData('m', booking.id, null, locale) }]] : []),
+            [{ title: bookingReplyText(locale, one ? 'button.cancel' : 'button.cancelOne', { when }), data: bookingButtonData('c', booking.id, null, locale) }],
         ];
     });
 }

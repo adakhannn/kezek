@@ -16,7 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { after } from 'next/server';
 
 import { isQuietHour, nextQuietEnd } from './dayOffNotificationOutbox';
-import { notificationText, type NotificationLocale } from './notificationText';
+import { notificationLocale, notificationText, type NotificationLocale } from './notificationText';
 import { sendOutboxDelivery } from './outboxTransport';
 import { ProviderDeliveryError, type StoredDelivery } from './outboxTypes';
 import { readContacts } from './teamDeliveries';
@@ -31,6 +31,7 @@ import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient } from '@/lib/supabaseTypes';
+import { telegramSenderHash } from '@/lib/telegramAssistant/config';
 
 type NoticeRow = {
     id: string;
@@ -140,6 +141,13 @@ async function deliver(admin: SupabaseClient, row: NoticeRow, business: Business
     return refused ? { outcome: 'failed', sent, error: 'provider_refused' } : { outcome: 'skipped', sent, error: 'no_channel' };
 }
 
+/** The language of the conversation in Telegram, else of the profile. A reading that fails must not hold the answers. */
+async function conversationLocale(admin: SupabaseClient, telegramId: number, preferred: string | null): Promise<NotificationLocale> {
+    const hash = telegramSenderHash(telegramId);
+    const { data } = hash ? await admin.from('whatsapp_assistant_contacts').select('locale').eq('phone_hash', hash).maybeSingle() : { data: null };
+    return notificationLocale((data as { locale?: string } | null)?.locale ?? preferred);
+}
+
 type Unsent = { ended: boolean; messages: Array<{ id: number; text: string }> };
 
 /** The answers of a conversation held in Telegram. Null = it is not one, or the Telegram is gone: an ordinary notice then. */
@@ -156,7 +164,7 @@ async function deliverToTelegram(admin: SupabaseClient, row: NoticeRow, business
     if (failed) throw new Error('telegram_contact_read_failed');
     const person = profile as { telegram_id: number | null; telegram_verified: boolean | null; preferred_locale: string | null } | null;
     if (!person?.telegram_id || !person.telegram_verified) return null;
-    const locale: NotificationLocale = person.preferred_locale === 'ky' || person.preferred_locale === 'en' ? person.preferred_locale : 'ru';
+    const locale = await conversationLocale(admin, Number(person.telegram_id), person.preferred_locale);
     const parts = [
         ...unsent.messages.map((message) => ({ id: message.id, text: `${notificationText(locale, 'server.notifications.clientChat.telegramAnswer', { business: business.name })}\n${message.text}` })),
         ...(unsent.ended ? [{ id: null, text: notificationText(locale, 'server.notifications.clientChat.telegramEnded', { business: business.name }) }] : []),

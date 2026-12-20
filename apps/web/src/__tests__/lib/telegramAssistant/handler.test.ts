@@ -375,6 +375,14 @@ describe('booking', () => {
         expect(deps.bookSignedIn).not.toHaveBeenCalled();
     });
 
+    test('the language of the conversation is saved for the account that books', async () => {
+        const rememberLocale = jest.fn(async () => undefined);
+        const { run, store } = setup(bound, { findOwner: jest.fn(async () => ACCOUNT), rememberLocale });
+        store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+        await run(press(`kb1:c:${DRAFT}`));
+        expect(rememberLocale).toHaveBeenCalledWith(ACCOUNT, 'ru');
+    });
+
     test('a busy, expired, cancelled or foreign draft and an unknown button book nothing', async () => {
         for (const outcome of ['busy', 'expired', 'cancelled', 'not_found', 'disabled']) {
             const { run, deps, store } = setup();
