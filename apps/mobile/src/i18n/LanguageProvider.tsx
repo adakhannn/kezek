@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { AppState } from 'react-native';
 
+import { queryClient } from '../lib/queryClient';
 import { supabase } from '../lib/supabase';
 import { DEFAULT_LOCALE, setRequestLocale, type Locale } from './locale';
 import {
@@ -200,6 +201,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         // Signed in, the profile gets it now; signed out, at the next sign-in.
         void sendChoice();
     }, [apply, sendChoice, setChoice]);
+
+    // Server texts (service names, messages, reports) come in the request language: after a switch
+    // every query reads again instead of showing the old language for up to five minutes (M13).
+    const shownLocaleRef = useRef<Locale>(DEFAULT_LOCALE);
+    useEffect(() => {
+        if (shownLocaleRef.current === locale) return;
+        shownLocaleRef.current = locale;
+        void queryClient.invalidateQueries();
+    }, [locale]);
 
     const value = useMemo<LanguageContextValue>(
         () => ({ locale, setLocale, t: createTranslate(locale), ready }),

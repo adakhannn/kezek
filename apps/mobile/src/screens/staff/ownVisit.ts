@@ -9,6 +9,7 @@ import { getErrorMessage } from '../../lib/errors';
 import { localizedClientName } from '../../utils/clientName';
 import { bizHeaders } from '../manage/assistant/assistantApi';
 import type { UpcomingBooking } from './types';
+import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 
 /** A visit that has begun, not before the day «Финансы» were switched off (that day has sums), and that nobody finished yet. */
 export function canMarkOwnVisit(booking: UpcomingBooking, since: string | null | undefined, now: number = Date.now()): boolean {
@@ -42,8 +43,7 @@ export function useOwnVisit(bizId: string | null | undefined) {
         } finally {
             setMarkingId(null);
             // In both cases the list shows what is stored: the visit may have been finished or moved meanwhile.
-            void queryClient.invalidateQueries({ queryKey: ['staff-bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['booking', booking.id] });
+            void invalidateBookingEverywhere(queryClient);
             void queryClient.invalidateQueries({ queryKey: ['business-sections'] });
         }
     };

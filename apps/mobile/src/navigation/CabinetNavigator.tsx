@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { screenErrorLayout } from '../components/ScreenErrorBoundary';
 import { useLanguage } from '../i18n';
 import CabinetScreen from '../screens/CabinetScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -20,7 +21,7 @@ export function CabinetNavigator() {
     const { t } = useLanguage();
 
     return (
-        <CabinetStack.Navigator screenOptions={cabinetStackScreenOptions}>
+        <CabinetStack.Navigator screenOptions={cabinetStackScreenOptions} screenLayout={screenErrorLayout}>
             <CabinetStack.Screen
                 name="CabinetMain"
                 component={GuardedCabinetScreen}

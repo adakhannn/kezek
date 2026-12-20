@@ -5,6 +5,7 @@ import type { BookingCancelReasonCode, BookingCancelRequestRowDto } from '@share
 
 import type { Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
+import { invalidateBookingEverywhere } from '../lib/bookingQueryKeys';
 
 /*
  * «Не смогу принять» (docs/BOOKING_CANCELLATION.md), as on the website: the master asks or takes it back, a manager
@@ -48,11 +49,8 @@ export function useOpenCancelRequests(bizId: string | null | undefined): Booking
 }
 
 /** Every screen that shows the booking or its request reads it again. */
-export function refreshAfterCancelRequest(queryClient: QueryClient, bookingId: string): void {
-    for (const queryKey of [
-        ['booking-history', bookingId], ['booking', bookingId], ['cancel-requests'], ['bookings-to-decide'], ['staff-bookings'],
-        ['manage-booking-details'], ['manage-bookings-list'], ['manage-calendar-day'], ['manager-bookings'],
-    ]) void queryClient.invalidateQueries({ queryKey });
+export function refreshAfterCancelRequest(queryClient: QueryClient, _bookingId?: string): void {
+    void invalidateBookingEverywhere(queryClient);
 }
 
 /** The reason of a request in the reader's language; the master's own words when they typed them. */

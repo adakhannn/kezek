@@ -12,6 +12,7 @@ import { logError } from '../../lib/log';
 import { supabase } from '../../lib/supabase';
 import { BookingDetailsLoadError, loadBookingDetails, type BookingDetailsFailure } from './bookingDetailsLoad';
 import { buildTimelineSteps } from './types';
+import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 import { canCancel as canCancelBooking, clientBookingActions, type BookingStatus } from '@core-domain/booking';
 
 type Options = {
@@ -71,8 +72,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
                     })) }
                     : old,
             );
-            queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
-            queryClient.invalidateQueries({ queryKey: ['bookings'] });
+            void invalidateBookingEverywhere(queryClient);
             showToast(t('cabinet.details.cancelled'), 'success');
             onCancelled?.();
         },
@@ -93,10 +93,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
             return rescheduleBookingRequest(userId, bookingId, startAt);
         },
         onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
-            void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['slots'] });
-            void queryClient.invalidateQueries({ queryKey: ['reschedule-slots'] });
+            void invalidateBookingEverywhere(queryClient);
             showToast(t('cabinet.details.rescheduled'), 'success');
             onRescheduled?.();
         },

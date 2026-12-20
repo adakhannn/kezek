@@ -41,6 +41,7 @@ import {
 import { fetchBookingOptions, fetchDashboardBooking } from './bookingsData';
 import { bookingClientLabel, bookingServiceNames } from './bookingsQuery';
 import { useStaffNamesakeNotes } from './staffNames';
+import { invalidateBookingEverywhere } from '../../../lib/bookingQueryKeys';
 
 const ACTION_ICON: Record<ManagerBookingAction, keyof typeof Ionicons.glyphMap> = {
     confirm: 'checkmark-circle-outline',
@@ -87,16 +88,7 @@ export default function ManageBookingDetailsScreen() {
         mutationFn: ({ kind, reason }: { kind: ManagerBookingAction; reason?: CancelReason }) => runManagerBookingAction(bookingId, kind, reason),
         onSuccess: (_result, { kind }) => showToast(t(MANAGER_ACTION_DONE[kind]), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.bookings.actions.error'), t), 'error'),
-        onSettled: () => {
-            void queryClient.invalidateQueries({ queryKey: ['manage-booking-details'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
-            void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['cancel-requests'] });
-            void queryClient.invalidateQueries({ queryKey: ['bookings-to-decide'] });
-            void queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
-            void queryClient.invalidateQueries({ queryKey: bookingHistoryKey(bookingId) });
-        },
+        onSettled: () => invalidateBookingEverywhere(queryClient),
     });
 
     if (booking.isLoading) return <ScreenSkeleton testID="manage-booking-details-loading" />;

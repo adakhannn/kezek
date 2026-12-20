@@ -35,6 +35,7 @@ import { Field, LoadError, ui } from '../opsKit/ui';
 import BookingRowActions, { MANAGER_ACTION_DONE } from './BookingRowActions';
 import { TimeBox } from './BookingsCalendarTab';
 import { fetchBookingsPage, fetchCurrentStaffId, type BranchOption } from './bookingsData';
+import { invalidateBookingEverywhere } from '../../../lib/bookingQueryKeys';
 import {
     bookingClientLabel,
     bookingStatusLabelKey,
@@ -132,15 +133,8 @@ export default function BookingsListTab({
             runManagerBookingAction(bookingId, kind, reason),
         onSuccess: (_result, variables) => showToast(t(MANAGER_ACTION_DONE[variables.kind]), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.bookings.actions.error'), t), 'error'),
-        onSettled: () => {
-            void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
-            void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-booking-details'] });
-            // «Пришёл» can take a visit from the client's package.
-            void queryClient.invalidateQueries({ queryKey: ['manage-visit-sold'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-packages-finance'] });
-        },
+        // Every list reads again, including the package figures «Пришёл» can change.
+        onSettled: () => invalidateBookingEverywhere(queryClient),
     });
 
     const choose = <T,>(setter: (value: T) => void) => (value: T) => {

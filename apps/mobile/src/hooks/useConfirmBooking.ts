@@ -8,6 +8,7 @@ import { useLanguage, type Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from '../lib/bookingRequest';
 import { supabase } from '../lib/supabase';
+import { invalidateBookingEverywhere } from '../lib/bookingQueryKeys';
 import type { BookingRequestPayload } from '../screens/booking/bookingSelection';
 
 /** One service as service_id, several as services[] (C3, same body as the website). */
@@ -74,11 +75,9 @@ export function useConfirmBooking(options: UseConfirmBookingOptions = {}) {
     const mutation = useMutation({
         mutationFn: (params: ConfirmBookingParams) => createBooking(params, t),
         onSuccess: (data) => {
-            // The cabinet lists (staleTime 5 min) and the slot grid must show the new booking at
-            // once, as cancellation already does (MOB-04).
-            void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['slots'] });
-            void queryClient.invalidateQueries({ queryKey: ['client-day-bookings'] });
+            // Home «Следующий визит», the cabinet lists (staleTime 5 min) and the slot grid must
+            // show the new booking at once, as cancellation already does (MOB-04, M1).
+            void invalidateBookingEverywhere(queryClient);
             onSuccess?.(data.booking_id);
         },
         onError: (error: Error) => {

@@ -27,6 +27,7 @@ import AddToQueueSheet, { ANY_MASTER, type SheetOption } from './AddToQueueSheet
 import { addToQueue, queueVisible, type QueueBoard } from './queueApi';
 import QueueStaffCard from './QueueStaffCard';
 import { useQueueActions } from './useQueueActions';
+import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 
 /** The react-query key of a branch's reception board. */
 export const receptionQueueKey = (branchId: string) => ['reception-queue', branchId] as const;
@@ -60,11 +61,7 @@ export default function ReceptionQueueView({
     const { now } = useNow(15_000);
     const [adding, setAdding] = useState(false);
     // A command moves, shortens or cancels the ticket's booking: the calendar and the list read again too.
-    const refresh = () => {
-        void queryClient.invalidateQueries({ queryKey: receptionQueueKey(branchId) });
-        void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
-        void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
-    };
+    const refresh = () => { void invalidateBookingEverywhere(queryClient); };
     const actions = useQueueActions({ actor: { kind: 'reception' }, timezone, onChanged: refresh });
     const openCard = (key: string, bookingId?: string) => openClientCardOf(navigation, { bizId, key }, { tz: timezone, bookingId });
 

@@ -303,4 +303,29 @@ describe('a tapped notification opens the booking', () => {
         unsubscribe();
         expect(remove).toHaveBeenCalled();
     });
+
+    test('a handled notification is forgotten, so the next start does not open it again (audit M15)', async () => {
+        const clear = jest.mocked(Notifications.clearLastNotificationResponse);
+        clear.mockClear();
+        {
+            jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response({ bookingId: BOOKING_ID }));
+            await expect(initialNotificationUrl()).resolves.toBe(`kezek://booking/${BOOKING_ID}`);
+            expect(clear).toHaveBeenCalledTimes(1);
+
+            // Nothing opened the app: nothing to forget.
+            jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(null);
+            await expect(initialNotificationUrl()).resolves.toBeNull();
+            expect(clear).toHaveBeenCalledTimes(1);
+
+            let onTap: (value: unknown) => void = () => undefined;
+            jest.mocked(Notifications.addNotificationResponseReceivedListener).mockImplementationOnce(callback => {
+                onTap = callback as never;
+                return { remove: jest.fn() } as never;
+            });
+            const unsubscribe = subscribeToNotificationTaps(jest.fn());
+            onTap(response({ bookingId: BOOKING_ID }));
+            expect(clear).toHaveBeenCalledTimes(2);
+            unsubscribe();
+        }
+    });
 });

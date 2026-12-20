@@ -27,6 +27,7 @@ import { formatTime } from '../utils/format';
 import { formatStaffName, getServiceName } from '../utils/i18n';
 import { getValidationError } from '../utils/validation';
 import { useBookingStep4Dates } from './booking/useBookingStep4Dates';
+import { invalidateBookingEverywhere } from '../lib/bookingQueryKeys';
 import {
     bookableSlots,
     buildInternalBookingInput,
@@ -106,8 +107,7 @@ export default function StaffCreateBookingScreen() {
         })),
         onSuccess: (bookingId) => {
             showToast(t('parity.staffBooking.success', { id: bookingId.slice(0, 8) }), 'success');
-            void queryClient.invalidateQueries({ queryKey: ['staff-bookings'] });
-            void queryClient.invalidateQueries({ queryKey: ['staff-booking-slots'] });
+            void invalidateBookingEverywhere(queryClient);
             navigation.goBack();
         },
         onError: (error: unknown) => setFormError(getErrorMessage(error, t('parity.staffBooking.errors.generic'), t)),

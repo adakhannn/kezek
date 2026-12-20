@@ -19,10 +19,17 @@ export type NetworkStatus = {
  * Подписывается на изменения и возвращает актуальное состояние подключения.
  */
 export function useNetworkStatus(): NetworkStatus {
-    const networkState = useNetworkState();
-    const isConnected = networkState?.isConnected ?? false;
-    const isInternetReachable = networkState?.isInternetReachable ?? false;
-    const isOffline = !isConnected || !isInternetReachable;
+    return networkStatusFrom(useNetworkState());
+}
+
+/**
+ * Offline only when the phone says so (audit M4): an unknown state (`undefined`, `null` — before the
+ * first answer, behind some VPNs) counts as online, so it never blocks the booking button.
+ */
+export function networkStatusFrom(networkState: { isConnected?: boolean | null; isInternetReachable?: boolean | null } | null | undefined): NetworkStatus {
+    const isOffline = networkState?.isConnected === false || networkState?.isInternetReachable === false;
+    const isConnected = networkState?.isConnected !== false;
+    const isInternetReachable = networkState?.isInternetReachable !== false;
 
     return {
         isConnected,

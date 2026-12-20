@@ -8,6 +8,7 @@ import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness, resetCurrentBusiness } from '../manage/currentBusiness';
 import { fetchManagerBookingsPage, runManagerBookingAction, type ManagerBookingsPage } from './managerBookings';
 import type { Business, ManagerBookingAction, ManagerBookingsScope } from './types';
+import { bookingKeys, invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 
 /** The business the website's cabinet currently works with (user_current_business), or null. */
 export async function fetchServerCurrentBusinessId(): Promise<string | null> {
@@ -50,7 +51,7 @@ export function useDashboardScreenData() {
         ?? null;
     const bizId = business?.id ?? null;
 
-    const bookingsKey = ['manager-bookings', user?.id, bizId, scope];
+    const bookingsKey = bookingKeys.managerList(user?.id, bizId, scope);
     const bookingsQuery = useInfiniteQuery({
         queryKey: bookingsKey,
         queryFn: ({ pageParam }) => fetchManagerBookingsPage(bizId as string, scope, pageParam),
@@ -69,10 +70,7 @@ export function useDashboardScreenData() {
         mutationFn: ({ bookingId, action, reason }: { bookingId: string; action: ManagerBookingAction; reason?: CancelReason }) =>
             runManagerBookingAction(bookingId, action, reason),
         // Whatever the outcome, the list is read again: the booking may have changed elsewhere.
-        onSettled: () => {
-            refreshBookingsToDecide(queryClient);
-            return queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
-        },
+        onSettled: () => invalidateBookingEverywhere(queryClient),
     });
 
     const onRefresh = async () => {

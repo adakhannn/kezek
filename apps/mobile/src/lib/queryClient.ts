@@ -1,7 +1,25 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import * as Network from 'expo-network';
 import { getErrorMessage } from '../lib/errors';
 import { logError } from './log';
 import { shouldRetryQuery } from './retryPolicy';
+
+/**
+ * react-query learns the network state from expo-network (audit M5): without a connection queries
+ * pause instead of failing and retrying, and `refetchOnReconnect` fires when it comes back.
+ * Offline only on an explicit `false`, as useNetworkStatus decides (M4).
+ */
+export function connectOnlineManager(network: Pick<typeof Network, 'addNetworkStateListener'> = Network): void {
+    if (typeof network.addNetworkStateListener !== 'function') return;
+    onlineManager.setEventListener((setOnline) => {
+        const subscription = network.addNetworkStateListener((state) => {
+            setOnline(state.isConnected !== false && state.isInternetReachable !== false);
+        });
+        return () => subscription.remove();
+    });
+}
+
+connectOnlineManager();
 
 /**
  * Настроенный QueryClient с улучшенной обработкой ошибок

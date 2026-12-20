@@ -10,6 +10,7 @@ import { loadOfflineBookings, saveOfflineBookings, type OfflineBooking } from '.
 import { supabase } from '../../lib/supabase';
 import type { ClientBookingListItemDto, ClientBookingsPageDto } from '@shared-client/types';
 import { mapClientBookingListItemToBooking, type Booking } from './types';
+import { bookingKeys } from '../../lib/bookingQueryKeys';
 
 type ApiEnvelope<T> = {
     ok?: boolean;
@@ -143,7 +144,7 @@ export function useCabinetScreenData() {
     });
 
     const bookingsQuery = useInfiniteQuery({
-        queryKey: ['bookings', userId],
+        queryKey: bookingKeys.clientList(userId),
         initialPageParam: 0,
         queryFn: async ({ pageParam }): Promise<BookingsPage> => {
             if (!userId) {

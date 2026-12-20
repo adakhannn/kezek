@@ -4,6 +4,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { screenErrorLayout } from '../components/ScreenErrorBoundary';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { colors } from '../constants/colors';
 import { BookingProvider } from '../contexts/BookingContext';
@@ -55,7 +56,7 @@ export default function RootNavigator() {
                 {/* A heart tapped signed out is added once the sign-in completes (favorites CONTRACT §5A). */}
                 <PendingFavoriteSync userId={userId} />
                 <NavigationContainer linking={linking}>
-                    <Stack.Navigator screenOptions={rootStackScreenOptions}>
+                    <Stack.Navigator screenOptions={rootStackScreenOptions} screenLayout={screenErrorLayout}>
                         {AppStackScreens(Stack, t)}
                         {hasSession ? null : AuthStackScreen(Stack)}
                     </Stack.Navigator>

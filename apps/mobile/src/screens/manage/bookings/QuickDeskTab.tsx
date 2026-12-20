@@ -52,6 +52,7 @@ import {
     type ClientMode,
 } from './quickDesk';
 import { staffPickerLabel } from './staffNames';
+import { invalidateBookingEverywhere } from '../../../lib/bookingQueryKeys';
 import { usePlanFeatureGate } from '../billing/planErrors';
 
 const SEARCH_DELAY_MS = 500;
@@ -225,10 +226,7 @@ export default function QuickDeskTab({
             setStaffIdState('');
             setSlot('');
             setClientMode('none');
-            void queryClient.invalidateQueries({ queryKey: ['manage-desk-slots'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
-            void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
-            void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
+            void invalidateBookingEverywhere(queryClient);
         } catch (error) {
             showToast(getErrorMessage(error, t('ops.desk.errors.createFailed'), t), 'error');
         } finally {

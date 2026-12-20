@@ -6,6 +6,7 @@ import DashboardScreen from '../screens/DashboardScreen';
 import HomeScreen from '../screens/HomeScreen';
 import { HomeHeaderActions, HomeHeaderTitle } from '../screens/home/HomeHeaderBar';
 import StaffScreen from '../screens/StaffScreen';
+import { screenErrorLayout } from '../components/ScreenErrorBoundary';
 import { CabinetNavigator } from './CabinetNavigator';
 import {
     createNavigationHeaderTitle,
@@ -27,7 +28,7 @@ export default function MainNavigator() {
     const { t } = useLanguage();
 
     return (
-        <Tab.Navigator backBehavior="history" screenOptions={mainTabScreenOptions}>
+        <Tab.Navigator backBehavior="history" screenOptions={mainTabScreenOptions} screenLayout={screenErrorLayout}>
             <Tab.Screen
                 name="Home"
                 component={HomeScreen}

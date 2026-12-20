@@ -22,6 +22,7 @@ import AddToQueueSheet from './AddToQueueSheet';
 import { addToQueue, fetchStaffQueue, QUEUE_POLL_MS, queueVisible } from './queueApi';
 import QueueStaffCard from './QueueStaffCard';
 import { useQueueActions } from './useQueueActions';
+import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 
 /** The react-query key of a master's own queue. */
 export const staffQueueKey = (staffId: string) => ['staff-queue', staffId] as const;
@@ -55,10 +56,8 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
         refetchIntervalInBackground: false,
         retry: false,
     });
-    const refresh = () => {
-        void queryClient.invalidateQueries({ queryKey: staffQueueKey(staffInfo.id) });
-        void queryClient.invalidateQueries({ queryKey: ['staff-bookings'] });
-    };
+    // A queue command moves or cancels bookings: the queue and every booking list read again.
+    const refresh = () => { void invalidateBookingEverywhere(queryClient); };
     const actions = useQueueActions({ actor: { kind: 'staff', staffId: staffInfo.id }, timezone, onChanged: refresh });
 
     const data = board.data;

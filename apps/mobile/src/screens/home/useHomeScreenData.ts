@@ -23,6 +23,7 @@ import {
 } from './homeAvailability';
 import { pushRecentSearch, readRecentSearches, saveRecentSearches } from './recentSearches';
 import { useNearbyBranches } from './useNearbyBranches';
+import { bookingKeys } from '../../lib/bookingQueryKeys';
 
 const NETWORK_ERROR_RE = /network request failed|failed to fetch|network/i;
 /** Package S contract: the app keeps availability 60 s and refreshes on focus and pull-to-refresh. */
@@ -170,16 +171,28 @@ export function useHomeScreenData() {
         [availabilityKey],
     );
 
-    const businessIds = useMemo(() => businesses.map((business) => business.id).sort(), [businesses]);
-    const { data: branchAddresses } = useQuery({
-        queryKey: ['home-branch-addresses', businessIds],
-        queryFn: () => fetchBranchAddresses(businessIds),
-        enabled: businessIds.length > 0,
-        staleTime: 10 * 60_000,
+    // Branch addresses per loaded page (M12): the next page asks only for its own salons.
+    const addressQueries = useQueries({
+        queries: pageIds.filter((ids) => ids.length > 0).map((ids) => {
+            const sorted = [...ids].sort();
+            return {
+                queryKey: ['home-branch-addresses', sorted.join(',')],
+                queryFn: () => fetchBranchAddresses(sorted),
+                staleTime: 10 * 60_000,
+            };
+        }),
     });
+    const addressData = addressQueries.map((query) => query.data);
+    const addressKey = addressQueries.map((query) => query.dataUpdatedAt).join(',');
+    const branchAddresses = useMemo(
+        () => Object.assign({}, ...addressData.filter(Boolean)) as Record<string, string>,
+        // The data array is new every render; dataUpdatedAt says when an answer changed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [addressKey],
+    );
 
     const { data: bookings = [] } = useQuery<HomeBooking[]>({
-        queryKey: ['home-bookings', user?.id],
+        queryKey: bookingKeys.home(user?.id),
         enabled: !!user?.id,
         queryFn: async () => {
             if (!user?.id) return [];
@@ -294,7 +307,7 @@ export function useHomeScreenData() {
         businesses,
         sections,
         availabilityLoading,
-        branchAddresses: branchAddresses ?? {},
+        branchAddresses,
         nextVisit,
         recentPlaces,
         isBusinessesLoading: isBusinessesLoading || !audienceReady,

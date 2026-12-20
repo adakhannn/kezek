@@ -307,10 +307,28 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
     return data?.type === 'billing' && UUID.test(bizId) ? `kezek://billing/${bizId}` : null;
 }
 
-/** The notification that opened the app from a cold start, as a booking link. */
+/**
+ * Forgets the notification that was just handled (audit M15): otherwise the next start reads the
+ * same response again and opens its screen a second time.
+ */
+function forgetHandledNotification(): void {
+    try {
+        if (typeof Notifications.clearLastNotificationResponse === 'function') {
+            Notifications.clearLastNotificationResponse();
+        } else if (typeof Notifications.clearLastNotificationResponseAsync === 'function') {
+            void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+        }
+    } catch {
+        // Only a repeated opening is at stake; never break the navigation for it.
+    }
+}
+
+/** The notification that opened the app from a cold start, as a booking link. Handled once. */
 export async function initialNotificationUrl(): Promise<string | null> {
     try {
-        return bookingUrlFromNotification(await Notifications.getLastNotificationResponseAsync());
+        const response = await Notifications.getLastNotificationResponseAsync();
+        if (response) forgetHandledNotification();
+        return bookingUrlFromNotification(response);
     } catch {
         return null;
     }
@@ -319,6 +337,7 @@ export async function initialNotificationUrl(): Promise<string | null> {
 /** Taps on notifications while the app runs, as booking links. Returns the unsubscribe function. */
 export function subscribeToNotificationTaps(listener: (url: string) => void): () => void {
     const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+        forgetHandledNotification();
         const url = bookingUrlFromNotification(response);
         if (url) listener(url);
     });

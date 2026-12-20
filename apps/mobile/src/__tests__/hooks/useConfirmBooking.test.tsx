@@ -108,6 +108,8 @@ describe('useConfirmBooking', () => {
 
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['bookings'] });
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['slots'] });
+        // Home «Следующий визит» too (audit M1).
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: ['home-bookings'] });
     });
 
     test('fails instead of navigating when quick-hold response has no booking id', async () => {
