@@ -27,6 +27,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 }));
 jest.mock('next/link', () => ({
     __esModule: true,
+    useLinkStatus: () => ({ pending: false }),
     default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
 

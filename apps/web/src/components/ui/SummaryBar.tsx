@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { LinkPendingIndicator } from './LinkPendingIndicator';
 import { buttonStyles } from './buttonStyles';
 
 /**
@@ -78,6 +79,7 @@ export function SummaryBar({
     const button = action.href && !action.disabled ? (
         <Link href={action.href} className={buttonClass} data-testid={action.testId}>
             {action.label}
+            <LinkPendingIndicator />
         </Link>
     ) : (
         <button

@@ -7,6 +7,7 @@ import { type CSSProperties, useState } from 'react';
 
 import { RankingBadgeChip } from '@/components/ReviewRating';
 import { Dialog } from '@/components/ui/Dialog';
+import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -376,6 +377,7 @@ export function SelectionCard({
                     data-testid="choose-time-desktop"
                 >
                     {t('business.summary.chooseTime')}
+                    <LinkPendingIndicator />
                 </Link>
             ) : null}
         </section>
