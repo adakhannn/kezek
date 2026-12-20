@@ -1,0 +1,48 @@
+/**
+ * @jest-environment node
+ */
+import { NextRequest } from 'next/server';
+
+const getClaims = jest.fn();
+const createServerClient = jest.fn(() => ({ auth: { getClaims } }));
+
+jest.mock('@supabase/ssr', () => ({ createServerClient: (...args: unknown[]) => createServerClient(...(args as [])) }));
+jest.mock('@/lib/env', () => ({ getSupabaseUrl: () => 'https://x.supabase.co', getSupabaseAnonKey: () => 'anon' }));
+jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn(), logDebug: jest.fn() }));
+
+import { config, middleware } from '@/middleware';
+
+function matches(path: string): boolean {
+    return config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+}
+
+describe('middleware (audit A2: fewer paid runs)', () => {
+    beforeEach(() => {
+        getClaims.mockReset().mockResolvedValue({ data: null, error: null });
+        createServerClient.mockClear();
+    });
+
+    test('a visitor without a session gets the headers and no Supabase call', async () => {
+        const response = await middleware(new NextRequest('https://kezek.test/b/salon'));
+        expect(createServerClient).not.toHaveBeenCalled();
+        expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+    });
+
+    test('a signed-in visitor has the session checked with getClaims', async () => {
+        const req = new NextRequest('https://kezek.test/dashboard', {
+            headers: { cookie: 'sb-abc-auth-token=xyz' },
+        });
+        await middleware(req);
+        expect(createServerClient).toHaveBeenCalledTimes(1);
+        expect(getClaims).toHaveBeenCalledTimes(1);
+    });
+
+    test('pages run the middleware; API, proxy and static files do not', () => {
+        expect(matches('/')).toBe(true);
+        expect(matches('/b/salon')).toBe(true);
+        expect(matches('/auth/callback-mobile')).toBe(true);
+        for (const path of ['/api/health', '/sb/rest/v1/x', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon-192.png', '/fonts/a.woff2']) {
+            expect(matches(path)).toBe(false);
+        }
+    });
+});

@@ -101,6 +101,12 @@ async function handleRequest(req: NextRequest) {
     }
 
     let response = NextResponse.next({ request: req });
+
+    // A visitor without a session has nothing to refresh: no Supabase client, no Auth call (Vercel CPU, audit A2).
+    if (!req.cookies.getAll().some(({ name }) => isSupabaseAuthCookie(name))) {
+        return applySecurityHeaders(response);
+    }
+
     let supabase: ReturnType<typeof createServerClient>;
 
     try {
@@ -125,7 +131,9 @@ async function handleRequest(req: NextRequest) {
     }
 
     try {
-        const { error } = await supabase.auth.getUser();
+        // getClaims checks the JWT locally (asymmetric keys) and refreshes an expiring session into the
+        // cookies; pages that need a verified user still call getUser themselves.
+        const { error } = await supabase.auth.getClaims();
         if (error) {
             if (isInvalidRefreshTokenError(error)) {
                 response = clearInvalidSupabaseSession(req);
@@ -151,8 +159,10 @@ export const config = {
          * - _next/static (static files)
          * - _next/image (image optimization files)
          * - favicon.ico (favicon file)
-         * - public folder
+         * - api, sb (API routes and the Supabase proxy: they return early anyway, and every match is a
+         *   paid middleware run on Vercel — audit A2)
+         * - robots.txt, sitemap.xml, manifest.webmanifest and static files
          */
-        '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+        '/((?!_next/static|_next/image|api/|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|css|map)$).*)',
     ],
 };
