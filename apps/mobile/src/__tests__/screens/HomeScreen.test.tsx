@@ -339,7 +339,7 @@ describe('HomeScreen', () => {
         const base = mockedApiRequest.getMockImplementation()!;
         mockedApiRequest.mockImplementation(async (endpoint: string, init?: unknown) => {
             if (endpoint.startsWith('/public/specialties')) {
-                return { ok: true, data: [{ slug: 'hair', salonCount: 2 }, { slug: 'other', salonCount: 1 }, { slug: 'nails', salonCount: 0 }] };
+                return { ok: true, data: [{ slug: 'hair', salonCount: 2 }, { slug: 'brows_lashes', salonCount: 1 }, { slug: 'other', salonCount: 1 }, { slug: 'nails', salonCount: 0 }] };
             }
             return base(endpoint, init as never);
         });

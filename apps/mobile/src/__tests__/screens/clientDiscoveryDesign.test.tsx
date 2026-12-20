@@ -166,6 +166,14 @@ describe('service tiles', () => {
         expect(toJSON()).toBeNull();
     });
 
+    test('one tile filters nothing: no row, unless it is the chosen one (audit U24)', () => {
+        const one = [{ slug: 'hair' as const, salonCount: 3 }];
+        const { rerender, toJSON } = render(<ServiceTilesSection tiles={one} loading={false} value={null} onChange={jest.fn()} />);
+        expect(toJSON()).toBeNull();
+        rerender(<ServiceTilesSection tiles={one} loading={false} value="hair" onChange={jest.fn()} />);
+        expect(screen.getByTestId('home-tiles-hair')).toBeTruthy();
+    });
+
     test('Kyrgyz and English tile words follow the direction table', () => {
         const ky = createTranslate('ky');
         const en = createTranslate('en');

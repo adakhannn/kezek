@@ -42,7 +42,8 @@ export function ServiceTiles({
     const { t } = useLanguage();
     const translate = t as Translate;
     const tiles = slugs.filter((slug): slug is Exclude<SpecialtySlug, 'other'> => slug in ICONS);
-    if (tiles.length === 0) return null;
+    // One tile filters nothing (audit U24); a chosen one stays so it can be turned off.
+    if (tiles.length === 0 || (tiles.length === 1 && !selected)) return null;
 
     return (
         <div

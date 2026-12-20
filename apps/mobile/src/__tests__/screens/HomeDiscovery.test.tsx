@@ -300,7 +300,7 @@ describe('home of direction C', () => {
 
     test('a tile with no salons for the side: «Пока никто не предлагает эту услугу» and «Показать все»', async () => {
         setApi((endpoint) => {
-            if (endpoint.startsWith('/public/specialties')) return { ok: true, data: [{ slug: 'brows_lashes', salonCount: 1 }] };
+            if (endpoint.startsWith('/public/specialties')) return { ok: true, data: [{ slug: 'brows_lashes', salonCount: 1 }, { slug: 'hair', salonCount: 1 }] };
             if (endpoint.startsWith('/mobile/businesses?specialty=')) return [];
             return undefined;
         });

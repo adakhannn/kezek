@@ -55,7 +55,8 @@ export function ServiceTilesSection({ tiles, loading, value, onChange, testID = 
     const [width, setWidth] = useState(0);
     const tileWidth = width > 0 ? (width - GAP * (COLUMNS - 1)) / COLUMNS : undefined;
 
-    if (!loading && tiles.length === 0) return null;
+    // One tile filters nothing (audit U24); a chosen one stays so it can be turned off.
+    if (!loading && (tiles.length === 0 || (tiles.length === 1 && !value))) return null;
 
     return (
         <View
