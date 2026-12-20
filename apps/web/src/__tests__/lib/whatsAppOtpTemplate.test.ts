@@ -49,7 +49,7 @@ test('the chosen language when its code is set, else the single language of befo
 
 test.each([132001, 132015, 132016])('Meta has no usable translation (%s): the same code once more in the default language', async (code) => {
     jest.mocked(sendWhatsApp).mockRejectedValueOnce(new WhatsAppSendError('refused', code));
-    await expect(sendWhatsAppOtpTemplate(message('ky_KG'))).resolves.toBe('ru');
+    await expect(sendWhatsAppOtpTemplate(message('ky_KG'), 'login')).resolves.toBe('ru');
     expect(sent()).toEqual(['ky_KG', 'ru']);
     expect(jest.mocked(sendWhatsApp).mock.calls[1][0].template?.components).toEqual([{ type: 'body' }]);
 });
@@ -57,11 +57,11 @@ test.each([132001, 132015, 132016])('Meta has no usable translation (%s): the sa
 test('any other failure is not sent twice: the first message may have arrived', async () => {
     for (const error of [new WhatsAppSendError('limit', 130429), new WhatsAppSendError('no code', null), new Error('socket closed')]) {
         jest.mocked(sendWhatsApp).mockReset().mockRejectedValueOnce(error);
-        await expect(sendWhatsAppOtpTemplate(message('ky_KG'))).rejects.toBe(error);
+        await expect(sendWhatsAppOtpTemplate(message('ky_KG'), 'login')).rejects.toBe(error);
         expect(sendWhatsApp).toHaveBeenCalledTimes(1);
     }
     jest.mocked(sendWhatsApp).mockReset().mockRejectedValueOnce(new WhatsAppSendError('refused', 132001));
-    await expect(sendWhatsAppOtpTemplate(message('ru'))).rejects.toThrow('refused');
+    await expect(sendWhatsAppOtpTemplate(message('ru'), 'login')).rejects.toThrow('refused');
     expect(sendWhatsApp).toHaveBeenCalledTimes(1);
 });
 

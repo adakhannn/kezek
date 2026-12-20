@@ -65,7 +65,9 @@ test('signature and receiver failures happen before privileged client creation',
 });
 test('status-only callback does not create a command or turn ambiguous delivery into resend', async () => {
     const body = { object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: receiver }, statuses: [{ id: 'receipt', status: 'delivered' }] } }] }] };
-    expect((await POST(request(body))).status).toBe(200); expect(rpc).not.toHaveBeenCalled();
+    expect((await POST(request(body))).status).toBe(200);
+    // Only the delivery of a sign-in code is noted (B-019).
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['record_whatsapp_code_statuses']);
 });
 test('receiver configuration missing fails closed', async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
@@ -79,7 +81,7 @@ test('a failed delivery status marks the booking outbox receipt by provider id (
         { id: 'wamid.ok', status: 'delivered' },
     ] } }] }] };
     expect((await POST(request(body))).status).toBe(200);
-    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['record_booking_notification_provider_failures', 'record_whatsapp_code_statuses']);
     expect(rpc).toHaveBeenCalledWith('record_booking_notification_provider_failures', { p_failures: [
         { provider_id: 'wamid.failed', error_code: 'whatsapp_131047' }, { provider_id: 'wamid.unknown-code', error_code: 'whatsapp_failed' },
     ] });

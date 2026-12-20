@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 import type { InboxCommand, IncomingInboxMessage } from './types';
 
+import type { WhatsAppCodeStatus } from '@/lib/whatsAppCodeDelivery';
+
 export class InvalidWhatsAppPayload extends Error {}
 const object = (value: unknown): Record<string, unknown> => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InvalidWhatsAppPayload();
@@ -60,6 +62,24 @@ export function parseWhatsAppInboxBody(body: unknown, receiver: string): Incomin
         }
     }
     return messages;
+}
+
+/** Every «доставлено», «прочитано» and «не доставлено» of the callback; run after parseWhatsAppInboxBody, as below. */
+export function parseWhatsAppDeliveryStatuses(body: unknown, receiver: string): WhatsAppCodeStatus[] {
+    const failed = parseWhatsAppDeliveryFailures(body, receiver).map((failure) => ({ ...failure, status: 'failed' as const }));
+    const delivered: WhatsAppCodeStatus[] = [];
+    for (const entry of list(object(body).entry, 100)) {
+        for (const change of list(object(entry).changes, 100)) {
+            const value = object(object(change).value);
+            for (const raw of value.statuses === undefined ? [] : list(value.statuses, 100)) {
+                if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+                const { id, status } = raw as Record<string, unknown>;
+                if ((status !== 'delivered' && status !== 'read') || typeof id !== 'string' || !id || id.length > 512) continue;
+                if (delivered.length < 100) delivered.push({ provider_id: id, status: 'delivered', error_code: null });
+            }
+        }
+    }
+    return [...failed, ...delivered];
 }
 
 export type WhatsAppDeliveryFailure = { provider_id: string; error_code: string };

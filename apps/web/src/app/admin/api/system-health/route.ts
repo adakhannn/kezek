@@ -7,6 +7,7 @@ import { getIntegrationsStatus } from '@/lib/integrationsStatusService';
 import { logDebug, logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
+import { readLoginCodesHealth, type LoginCodesHealth } from '@/lib/whatsAppCodeDelivery';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -62,6 +63,8 @@ type SystemHealthResponse = {
             recentFailures: number;
         };
     };
+    /** The last WhatsApp sign-in codes and whether Meta delivered them (B-019); null = could not be read. */
+    loginCodes: LoginCodesHealth | null;
 };
 
 /**
@@ -173,7 +176,7 @@ export async function GET(_req: Request) {
 
         // Global provider credentials and reachability belong to the super-admin
         // operational surface. Business dashboards must not expose this state.
-        const providerHealth = await getIntegrationsStatus();
+        const [providerHealth, loginCodes] = await Promise.all([getIntegrationsStatus(), readLoginCodesHealth(admin)]);
 
         // Агрегируем метрики по всем endpoint за последний час
         const { data: allMetrics } = await admin
@@ -251,6 +254,7 @@ export async function GET(_req: Request) {
                     recentFailures: telegramRecentFailures ?? 0,
                 },
             },
+            loginCodes,
         };
 
         // Общий статус OK, если все компоненты в порядке
@@ -260,7 +264,8 @@ export async function GET(_req: Request) {
             result.apiMetrics.ok &&
             result.uiErrors.ok &&
             result.integrations.whatsapp.ok &&
-            result.integrations.telegram.ok;
+            result.integrations.telegram.ok &&
+            loginCodes?.ok !== false;
 
         logDebug('SystemHealth', 'Health check completed', {
             ok: result.ok,

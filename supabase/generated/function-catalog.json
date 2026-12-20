@@ -11147,6 +11147,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.record_whatsapp_code_send(text,text,text,text)": {
+      "arguments": "p_purpose text, p_phone_tail text, p_message_hash text, p_error_code text",
+      "body": "bc7a53c9be5a4a728a1ff3b64a887f81",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.record_whatsapp_code_statuses(jsonb)": {
+      "arguments": "p_statuses jsonb",
+      "body": "c11a19526f3cbfbd23488dae927915b5",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.record_whatsapp_inbox_reply(uuid,uuid,text)": {
       "arguments": "p_id uuid, p_token uuid, p_provider_id text",
       "body": "3288ec0c8160c6b9f6937193ffdd4cf1",

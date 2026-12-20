@@ -11,6 +11,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { formatDateTime } from '@/lib/dateFormat';
+import type { LoginCodesHealth } from '@/lib/whatsAppCodeDelivery';
 
 type SystemHealthData = {
     ok: boolean;
@@ -61,6 +62,7 @@ type SystemHealthData = {
             recentFailures: number;
         };
     };
+    loginCodes?: LoginCodesHealth | null;
 };
 
 type SystemHealthResponse = {
@@ -289,6 +291,8 @@ export default function SystemHealthClient() {
                         />
                     </div>
                 </Card>
+
+                <LoginCodesCard codes={data.loginCodes ?? null} now={Date.parse(data.timestamp)} formatDate={formatDate} />
             </div>
 
             <Card variant="outlined" padding="md" className="text-xs text-gray-600 dark:text-gray-400">
@@ -305,6 +309,58 @@ export default function SystemHealthClient() {
                 </p>
             </Card>
         </div>
+    );
+}
+
+/** What Meta's refusal means, for the codes seen with sign-in messages; any other is shown by its number. */
+const META_REASONS: Record<string, string> = {
+    whatsapp_131026: 'admin.systemHealth.codes.reason.undeliverable',
+    whatsapp_131049: 'admin.systemHealth.codes.reason.limited',
+    whatsapp_131042: 'admin.systemHealth.codes.reason.payment',
+    whatsapp_131031: 'admin.systemHealth.codes.reason.locked',
+    whatsapp_132001: 'admin.systemHealth.codes.reason.template',
+    whatsapp_190: 'admin.systemHealth.codes.reason.token',
+};
+
+/** Accepted and still silent after this long: Meta said nothing about the delivery. */
+const SILENT_AFTER_MS = 10 * 60_000;
+
+function LoginCodesCard({ codes, now, formatDate }: { codes: LoginCodesHealth | null; now: number; formatDate: (date: string | null) => string }) {
+    const { t } = useLanguage();
+    const word = (code: LoginCodesHealth['recent'][number]) => {
+        if (code.status === 'delivered') return t('admin.systemHealth.codes.delivered', 'Доставлен');
+        if (code.status === 'failed') return t('admin.systemHealth.codes.failed', 'Не доставлен');
+        return now - Date.parse(code.createdAt) > SILENT_AFTER_MS
+            ? t('admin.systemHealth.codes.silent', 'Нет ответа о доставке')
+            : t('admin.systemHealth.codes.accepted', 'Отправлен');
+    };
+    return (
+        <Card variant="elevated" padding="lg" className="md:col-span-2" data-testid="login-codes">
+            <SectionHeader
+                title={t('admin.systemHealth.codes.title', 'Коды входа в WhatsApp')}
+                action={codes && codes.recent.length > 0 ? <StatusChip status={codes.ok ? 'ok' : 'error'} label={codes.ok ? 'OK' : t('admin.systemHealth.problem', 'Проблема')} /> : null}
+                className="mb-4"
+            />
+            {!codes ? (
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('admin.systemHealth.codes.unavailable', 'Не удалось загрузить')}</p>
+            ) : codes.recent.length === 0 ? (
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('admin.systemHealth.codes.empty', 'За последние 30 дней кодов не отправляли')}</p>
+            ) : (
+                <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+                    {codes.recent.map((code) => (
+                        <li key={code.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
+                            <span className="text-gray-900 dark:text-gray-100">
+                                {formatDate(code.createdAt)} · …{code.phoneTail} · {code.purpose === 'profile' ? t('admin.systemHealth.codes.profile', 'номер в профиле') : t('admin.systemHealth.codes.login', 'вход')}
+                            </span>
+                            <span className={code.status === 'failed' ? 'text-red-700 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'}>
+                                {word(code)}
+                                {code.errorCode ? ` — ${META_REASONS[code.errorCode] ? `${t(META_REASONS[code.errorCode])} ` : ''}(${code.errorCode.replace('whatsapp_', 'Meta ')})` : ''}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
     );
 }
 

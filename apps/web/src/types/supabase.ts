@@ -9154,6 +9154,41 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "whatsapp_code_sends": {
+                Row: {
+                    "created_at": string;
+                    "error_code": string | null;
+                    "id": string;
+                    "message_hash": string | null;
+                    "phone_tail": string;
+                    "purpose": string;
+                    "status": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "message_hash"?: string | null;
+                    "phone_tail": string;
+                    "purpose": string;
+                    "status": string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "message_hash"?: string | null;
+                    "phone_tail"?: string;
+                    "purpose"?: string;
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                ];
+            };
             "whatsapp_inbox": {
                 Row: {
                     "attempts": number;
@@ -12848,6 +12883,21 @@ export type Database = {
                     "p_staff_id": string;
                 };
                 Returns: Json;
+            };
+            "record_whatsapp_code_send": {
+                Args: {
+                    "p_error_code": string;
+                    "p_message_hash": string;
+                    "p_phone_tail": string;
+                    "p_purpose": string;
+                };
+                Returns: undefined;
+            };
+            "record_whatsapp_code_statuses": {
+                Args: {
+                    "p_statuses": Json;
+                };
+                Returns: number;
             };
             "record_whatsapp_inbox_reply": {
                 Args: {

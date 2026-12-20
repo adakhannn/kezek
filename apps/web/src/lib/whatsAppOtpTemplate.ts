@@ -2,6 +2,7 @@ import { getWhatsAppAuthTemplateLanguage, getWhatsAppOtpTemplateTranslation } fr
 import { logWarn } from '@/lib/log';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
 import type { ServerLocale } from '@/lib/serverMessages';
+import { recordWhatsAppCodeSend, type WhatsAppCodePurpose } from '@/lib/whatsAppCodeDelivery';
 
 type WhatsAppMessage = Parameters<typeof sendWhatsApp>[0];
 type TemplateMessage = WhatsAppMessage & { template: NonNullable<WhatsAppMessage['template']> };
@@ -22,12 +23,23 @@ export function whatsAppOtpTemplateLanguage(locale: ServerLocale | null): string
 
 /**
  * Sends an OTP template message; when Meta has no usable translation in that language, once more in the default one. A
- * wrong language must never cost the person their sign-in. Returns the language the message went in.
+ * wrong language must never cost the person their sign-in. Returns the language the message went in. What Meta answered is
+ * kept for the super-admin (B-019).
  */
-export async function sendWhatsAppOtpTemplate(message: TemplateMessage): Promise<string> {
+export async function sendWhatsAppOtpTemplate(message: TemplateMessage, purpose: WhatsAppCodePurpose): Promise<string> {
     try {
-        await sendWhatsApp(message);
-        return message.template.language;
+        const { language, answer } = await sendInUsableLanguage(message);
+        await recordWhatsAppCodeSend({ purpose, phone: message.to, answer });
+        return language;
+    } catch (error) {
+        await recordWhatsAppCodeSend({ purpose, phone: message.to, error });
+        throw error;
+    }
+}
+
+async function sendInUsableLanguage(message: TemplateMessage): Promise<{ language: string; answer: unknown }> {
+    try {
+        return { answer: await sendWhatsApp(message), language: message.template.language };
     } catch (error) {
         const fallback = getWhatsAppAuthTemplateLanguage();
         const code = (error as { providerCode?: unknown } | null)?.providerCode;
@@ -35,7 +47,6 @@ export async function sendWhatsAppOtpTemplate(message: TemplateMessage): Promise
         logWarn('WhatsAppOtpTemplate', 'The OTP template translation is not usable; the default language is sent', {
             language: message.template.language, fallback, providerCode: code,
         });
-        await sendWhatsApp({ ...message, template: { ...message.template, language: fallback } });
-        return fallback;
+        return { answer: await sendWhatsApp({ ...message, template: { ...message.template, language: fallback } }), language: fallback };
     }
 }

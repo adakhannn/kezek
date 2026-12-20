@@ -34,7 +34,7 @@ export async function reserveProfileOtpSend({ phone, userId }: { phone: string; 
 
 /** The code in the chosen translation (requireTemplate: there is always a template). */
 async function sendProfileOtpMessage(message: Parameters<typeof sendWhatsApp>[0]): Promise<void> {
-    if (message.template) await sendWhatsAppOtpTemplate({ ...message, template: message.template });
+    if (message.template) await sendWhatsAppOtpTemplate({ ...message, template: message.template }, 'profile');
     else await sendWhatsApp(message);
 }
 

@@ -1,11 +1,12 @@
 import { getWhatsAppPhoneNumberId } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { createOutboxAdminClient } from '@/lib/notifications/outboxStore';
-import type { DbQueryClient } from '@/lib/supabaseTypes';
+import type { DbClient, DbQueryClient } from '@/lib/supabaseTypes';
+import { recordWhatsAppCodeStatuses } from '@/lib/whatsAppCodeDelivery';
 import { whatsAppAssistantReady } from '@/lib/whatsappAssistant/config';
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
 import { createWhatsAppAssistantStore } from '@/lib/whatsappAssistant/store';
-import { parseWhatsAppDeliveryFailures, parseWhatsAppInboxBody } from '@/lib/whatsappInbox/parse';
+import { parseWhatsAppDeliveryFailures, parseWhatsAppDeliveryStatuses, parseWhatsAppInboxBody } from '@/lib/whatsappInbox/parse';
 import { createWhatsAppInboxStore } from '@/lib/whatsappInbox/store';
 
 /**
@@ -20,7 +21,8 @@ export async function processWhatsAppWebhookBody(body: unknown): Promise<{ assis
     if (!/^\d{1,32}$/.test(receiver)) throw new Error('INBOX_RECEIVER_NOT_CONFIGURED');
     const messages = parseWhatsAppInboxBody(body, receiver);
     const failures = parseWhatsAppDeliveryFailures(body, receiver);
-    if (!messages.length && !failures.length) return { assistantTaken: 0 };
+    const statuses = parseWhatsAppDeliveryStatuses(body, receiver);
+    if (!messages.length && !statuses.length) return { assistantTaken: 0 };
     const admin = createOutboxAdminClient();
     let taken = new Set<string>();
     if (messages.length && whatsAppAssistantReady()) {
@@ -43,5 +45,6 @@ export async function processWhatsAppWebhookBody(body: unknown): Promise<{ assis
             });
         }
     }
+    await recordWhatsAppCodeStatuses(admin as unknown as Pick<DbClient, 'rpc'>, statuses);
     return { assistantTaken: taken.size };
 }

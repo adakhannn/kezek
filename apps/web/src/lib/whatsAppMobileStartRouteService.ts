@@ -276,7 +276,7 @@ export async function runWhatsAppMobileStartRoute({
                 language: templateLanguage,
                 components: templateComponents,
             },
-        });
+        }, 'login');
     } catch (error) {
         await admin
             .from('whatsapp_otp_codes')

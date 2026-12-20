@@ -20859,6 +20859,49 @@ end;
 $function$
 ;
 
+-- signature: public.record_whatsapp_code_send(text,text,text,text)
+CREATE OR REPLACE FUNCTION public.record_whatsapp_code_send(p_purpose text, p_phone_tail text, p_message_hash text, p_error_code text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+    delete from public.whatsapp_code_sends where created_at < now() - interval '30 days';
+    insert into public.whatsapp_code_sends (purpose, phone_tail, message_hash, status, error_code)
+    values (p_purpose, p_phone_tail, p_message_hash, case when p_error_code is null then 'accepted' else 'failed' end, p_error_code)
+    on conflict (message_hash) do nothing;
+$function$
+;
+
+-- signature: public.record_whatsapp_code_statuses(jsonb)
+CREATE OR REPLACE FUNCTION public.record_whatsapp_code_statuses(p_statuses jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+    v_changed integer;
+begin
+    if jsonb_typeof(p_statuses) is distinct from 'array' or jsonb_array_length(p_statuses) > 200 then
+        raise exception using errcode = '22023', message = 'INVALID_STATUSES';
+    end if;
+    with given as (
+        select distinct on (s.hash) s.hash, s.status, s.error_code
+        from jsonb_to_recordset(p_statuses) as s(hash text, status text, error_code text)
+        where s.status in ('delivered', 'failed')
+        order by s.hash, (s.status = 'delivered') desc
+    )
+    update public.whatsapp_code_sends c
+    set status = g.status, error_code = case when g.status = 'failed' then g.error_code end, updated_at = now()
+    from given g
+    where c.message_hash = g.hash and c.status <> 'delivered' and c.status <> g.status;
+    get diagnostics v_changed = row_count;
+    return v_changed;
+end;
+$function$
+;
+
 -- signature: public.record_whatsapp_inbox_reply(uuid,uuid,text)
 CREATE OR REPLACE FUNCTION public.record_whatsapp_inbox_reply(p_id uuid, p_token uuid, p_provider_id text)
  RETURNS void
