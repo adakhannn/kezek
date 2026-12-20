@@ -24,7 +24,7 @@
 
 | Роль | Действия |
 |------|----------|
-| **Владелец / Админ / Менеджер** | Создание типов пакетов (название, кол-во визитов, срок, скидка/фикс. цена, привязка к услуге/филиалу). Продажа пакета выбранному клиенту. Просмотр проданных пакетов и остатков. |
+| **Владелец** | Создание типов пакетов (название, кол-во визитов, срок, скидка/фикс. цена, привязка к услуге/филиалу). Продажа пакета выбранному клиенту. Просмотр проданных пакетов и остатков. |
 | **Клиент** | Просмотр своих активных пакетов и остатка визитов в личном кабинете. При записи и посещении — автоматическое списание визита при переводе брони в `paid`. |
 | **Сотрудник (мастер)** | Видит в контексте записи/смены, что у клиента есть пакет (опционально). Фактическое списание выполняет система при `mark-attendance` / закрытии смены. |
 
@@ -109,7 +109,7 @@
 | subscription_applied | jsonb | При применении пакета: plan_id, plan_name, remaining_after, final_amount и т.д. |
 
 **RLS:**
-- `visit_package_plans`: владелец/админ/менеджер по biz_id (как у branch_promotions); публичное чтение активных — опционально.
+- `visit_package_plans`: владелец по biz_id (как у branch_promotions); публичное чтение активных — опционально.
 - `client_visit_packages`: клиент видит только свои (client_id = auth.uid()); дашборд — SELECT по biz через join с visit_package_plans; INSERT только дашборд (через API с проверкой прав).
 - `client_visit_package_uses`: клиент — SELECT по своим пакетам; дашборд — SELECT по biz через пакет и план.
 
@@ -126,7 +126,7 @@
 | Статус | № | Задача | Детали |
 |--------|---|--------|--------|
 | [x] | 1.1 | Спроектировать и зафиксировать схему БД | Таблицы: типы пакетов (название, biz_id, кол-во визитов, срок_дней, тип_скидки, привязка к service_id/branch_id), экземпляры у клиентов (client_id, plan_id, остаток, valid_until, created_at), история использований (booking_id, client_subscription_id, used_at). Учесть индексы под выборку «активные пакеты клиента по филиалу/услуге». Схема зафиксирована в разделе 2.2 этого документа. |
-| [x] | 1.2 | Создать миграцию: таблица типов пакетов | Реализовано в `supabase/migrations_archive/20260305000000_create_visit_packages.sql`: `visit_package_plans` с полями id, biz_id, name_ru/name_ky/name_en, visit_count, validity_days, discount_type (enum percent \| fixed_price), discount_value, service_id, branch_ids (uuid[]), is_active, created_at, updated_at. RLS для владельцев/админов/менеджеров по biz_id. |
+| [x] | 1.2 | Создать миграцию: таблица типов пакетов | Реализовано в `supabase/migrations_archive/20260305000000_create_visit_packages.sql`: `visit_package_plans` с полями id, biz_id, name_ru/name_ky/name_en, visit_count, validity_days, discount_type (enum percent \| fixed_price), discount_value, service_id, branch_ids (uuid[]), is_active, created_at, updated_at. RLS для владельцев по biz_id. |
 | [x] | 1.3 | Создать миграцию: таблица проданных пакетов | В той же миграции: `client_visit_packages` (id, client_id, plan_id, remaining_visits, valid_until, purchased_at, created_at). RLS: клиент — только свои; дашборд — all по biz через plan. Индекс (client_id, valid_until). |
 | [x] | 1.4 | Создать миграцию: таблица использований | В той же миграции: `client_visit_package_uses` (id, client_visit_package_id, booking_id, used_at). UNIQUE(booking_id). RLS: клиент по своим пакетам, дашборд по biz. |
 | [x] | 1.5 | Добавить в bookings поле для пакета (опционально) | В той же миграции добавлено поле `subscription_applied` (jsonb) в `bookings`. Типы/интерфейсы в коде обновить при реализации API и UI (этапы 2–5). |
@@ -183,7 +183,7 @@
 |--------|---|--------|--------|
 | [x] | 6.1 | Unit/интеграционные тесты: логика пакетов | Реализовано: в `mark-attendance.test.ts` добавлен блок «Пакет визитов» — тесты ответа API при applied: true (subscription_applied, promotion_info.title), при applied: false (нет подходящего пакета), повторное списание (applied: false). В `__tests__/lib/visitPackageLogic.test.ts` — документация сценариев БД (один/несколько/ни одного/истёкший/нулевой остаток, успех списания, запрет повторного списания) для будущих интеграционных тестов с тестовой БД. |
 | [x] | 6.2 | API-тесты: планы и продажа | Реализовано: `__tests__/api/dashboard/visit-package-plans.test.ts` — GET список планов (успех, 401, 403), POST создание плана (успех, 400 при отсутствии name_ru, 400 при percent и value > 100), PATCH план (успех, 404 если план не найден, 400 при невалидном body). `__tests__/api/dashboard/visit-packages-sell-and-list.test.ts` — POST продажа пакета клиенту (успех, 404 план не найден, 400 план деактивирован, 400 невалидный plan_id, 401), GET список проданных (успех с client_name, пустой список при отсутствии планов, фильтр status=active, 403). Моки: getBizContextForManagers, createSupabaseAdminClient, getRouteParamUuid. |
-| [x] | 6.3 | E2E (опционально) | Реализовано: `e2e/visit-packages-flow.spec.ts`. Сценарий: авторизация менеджера → создание типа пакета (форма с data-testid) → QuickDesk: выбор клиента, «Продать пакет», выбор плана в модалке → создание бронирования → вкладка «Список», отметка «Пришел» → переход в «Проданные пакеты», проверка остатка по пакету (data-testid sold-packages-table, sold-package-row). Опциональный тест: при E2E_TEST_CLIENT_EMAIL — вход как клиент, проверка «Оплачено пакетом» и блока «Мои пакеты». Требует: PLAYWRIGHT_TEST_BASE_URL, тестовый бизнес; опционально E2E_TEST_CLIENT_SEARCH, E2E_TEST_CLIENT_EMAIL. |
+| [x] | 6.3 | E2E (опционально) | Реализовано: `e2e/visit-packages-flow.spec.ts`. Сценарий: авторизация владельца → создание типа пакета (форма с data-testid) → QuickDesk: выбор клиента, «Продать пакет», выбор плана в модалке → создание бронирования → вкладка «Список», отметка «Пришел» → переход в «Проданные пакеты», проверка остатка по пакету (data-testid sold-packages-table, sold-package-row). Опциональный тест: при E2E_TEST_CLIENT_EMAIL — вход как клиент, проверка «Оплачено пакетом» и блока «Мои пакеты». Требует: PLAYWRIGHT_TEST_BASE_URL, тестовый бизнес; опционально E2E_TEST_CLIENT_SEARCH, E2E_TEST_CLIENT_EMAIL. |
 | [x] | 6.4 | Обновить DOCUMENTS_OVERVIEW и глоссарий | Выполнено: в `DOCUMENTS_OVERVIEW.md` добавлен п. 2.1 со ссылкой на этот документ (`docs/SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md`). В `docs/GLOSSARY.md` добавлена секция «Пакеты визитов» с терминами: **пакет визитов** (visit package), **тип пакета** (visit package plan), **остаток визитов** (remaining visits). |
 
 ---
