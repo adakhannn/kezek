@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { RankingBadge } from '@shared-client/rankings';
+import { sameText } from '@shared-client/sameText';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -189,14 +190,16 @@ export function BranchRow({ business, branch, onOpenMap }: { business: BusinessP
     const routeLink = links.two_gis ?? links.google_maps ?? links.yandex_maps ?? null;
     const phone = resolvePublicContacts(business, branch).phone;
     const name = formatStaffName(branch.name, locale);
-    const address = shortAddress(branch.address);
+    // The address only when it says more than the name (audit U19).
+    const short = shortAddress(branch.address);
+    const address = sameText(short, name) ? null : short;
     return (
         <View style={styles.branchRow} testID={`business-branch-${branch.id}`}>
             <View style={styles.branchTop}>
                 <View
                     style={styles.flex}
                     accessible
-                    accessibilityLabel={[name, branch.address, reviewRatingA11yLabel(t, branch)].filter(Boolean).join(', ')}
+                    accessibilityLabel={[name, address, reviewRatingA11yLabel(t, branch)].filter(Boolean).join(', ')}
                 >
                     <Text style={styles.branchName} numberOfLines={2}>{name}</Text>
                     {address ? <Text style={styles.meta} numberOfLines={1}>{address}</Text> : null}

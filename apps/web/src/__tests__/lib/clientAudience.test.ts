@@ -113,3 +113,13 @@ describe('audienceSwitchUseful (audit U11)', () => {
         expect(audienceSwitchUseful(['women', 'men'], 'women')).toBe(true);
     });
 });
+
+describe('sameText (audit U19)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { sameText } = require('@shared-client/sameText') as typeof import('@shared-client/sameText');
+    test('a branch named by its address reads the same; a different address does not', () => {
+        expect(sameText('ул. Ленина, 5', 'Ул Ленина 5')).toBe(true);
+        expect(sameText('ул. Ленина, 5', 'Филиал 1')).toBe(false);
+        expect(sameText('', '')).toBe(false);
+    });
+});

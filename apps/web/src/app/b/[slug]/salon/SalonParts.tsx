@@ -1,6 +1,7 @@
 'use client';
 
 import { publicReviewRating } from '@shared-client/reviewRating';
+import { sameText } from '@shared-client/sameText';
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { type CSSProperties, useState } from 'react';
@@ -287,7 +288,8 @@ export function BranchList({
                     <li key={branch.id} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="branch-row">
                         <div className="min-w-0 flex-1">
                             <p className="kz-type-body-strong truncate text-[var(--text-primary)]">{name}</p>
-                            {branch.address ? (
+                            {/* The address only when it says more than the name (audit U19: «ул. Ленина 5» twice). */}
+                            {branch.address && !sameText(shortAddress(branch.address), name) ? (
                                 <p className="kz-type-caption truncate text-[var(--text-secondary)]" title={branch.address}>
                                     {shortAddress(branch.address)}
                                 </p>
