@@ -35,6 +35,17 @@ jobs:
       - name: Check active docs links
         run: pnpm check:docs-links
 
+      # Audit A9: a new migration sorts after every one already on the base (push: the previous tip; PR: main).
+      - name: Check migration order
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git fetch --quiet --depth=1 origin "$BASE_SHA"; then
+            pnpm check:migrations --base "$BASE_SHA"
+          else
+            echo "No base commit to compare with; skipped."
+          fi
+
       - name: Check i18n dictionaries (locale parity + undefined keys ratchet)
         run: pnpm check:i18n
 

@@ -120,6 +120,7 @@
     "check:function-catalog": "node scripts/generate-function-catalog.mjs --check",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:encoding": "node scripts/check-encoding.mjs",
+    "check:migrations": "node scripts/check-migration-order.mjs",
     "check:sql-functions": "node scripts/check-sql-functions.mjs",
     "check:silent-errors": "node scripts/check-silent-server-errors.mjs"
   },

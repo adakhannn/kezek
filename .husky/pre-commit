@@ -9,3 +9,4 @@ pnpm check:docs-links
 pnpm check:openapi
 pnpm check:i18n
 pnpm check:encoding
+pnpm check:migrations

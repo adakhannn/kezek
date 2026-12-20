@@ -111,6 +111,10 @@ In `apps/web`, routes should stay thin:
 
 Do not grow route handlers into large orchestration files.
 
+Migrations in `supabase/migrations` are applied by their 14-digit prefix. A new one must sort after every existing
+one (`pnpm check:migrations`, in the pre-commit hook and in CI; audit A9): prefixes already reach `20261231…`, so the
+next file continues the sequence (`2026123150…`) or starts with `2027…`. Applied migrations are never renamed.
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);
