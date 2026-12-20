@@ -82,6 +82,8 @@ export type SalonPageParams = {
     day?: string;
     staff?: string;
     service?: string[];
+    /** What the person wrote on Home: the booking chat goes on from it. */
+    ask?: string;
 };
 
 /** «Выбрать время»: the flow entry with the branch, the ticked services, the master and the panel day. */
@@ -96,7 +98,7 @@ export type ChooseTimePreset = { branch: string; service: string[]; staff?: stri
 export default function BusinessScreen() {
     const route = useRoute<BusinessRoute>();
     const navigation = useNavigation<RootNavigation>();
-    const { slug, previewName, branch, specialty, day, staff, service } = route.params ?? { slug: '' };
+    const { slug, previewName, branch, specialty, day, staff, service, ask } = route.params ?? { slug: '' };
     const { t } = useLanguage();
     const reduceMotion = useReducedMotion();
     const query = useBusinessPageData(slug);
@@ -183,7 +185,7 @@ export default function BusinessScreen() {
     return (
         <BusinessPageContent
             data={data}
-            params={{ branch, specialty, day, staff, service }}
+            params={{ branch, specialty, day, staff, service, ask }}
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
             rankingBadges={rankingBadges}
@@ -448,7 +450,7 @@ export function BusinessPageContent({
             });
         }
         // «Записаться в чате» (AI v3): renders nothing unless the salon turned it on; the normal flow is untouched.
-        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} style={styles.block} /> });
+        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} ask={params.ask} style={styles.block} /> });
         blocks.push({
             key: 'tabs',
             sticky: true,

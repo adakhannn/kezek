@@ -12,6 +12,7 @@ import {
     BookedDayNote,
     DaySwitchSection,
     DiscoveryEntries,
+    HomeBookingChat,
     HomeScreenHeader,
     HomeSectionTitle,
     NextVisitRow,
@@ -168,6 +169,11 @@ export default function HomeScreen() {
                 onChange={setSpecialty}
             />
             <DaySwitchSection day={day} today={today} onChange={setDay} />
+            {search ? null : (
+                <HomeBookingChat
+                    onOpenPlace={(place, text) => rootNavigation.navigate('Business', { slug: place.slug, previewName: place.name, ask: text })}
+                />
+            )}
         </View>
     );
 

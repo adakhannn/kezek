@@ -3,6 +3,8 @@ import type { serverClientAssistantRu } from './serverClientAssistant.ru';
 // English server messages of the client booking chat; see serverClientAssistant.ru.ts.
 export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantRu, string> = {
     'server.clientAssistant.unavailable': 'The chat is temporarily unavailable, please book the usual way.',
+    'server.clientAssistant.homeUnavailable': 'Finding a place by message is not available now. Choose one from the list.',
+    'server.clientAssistant.homeRateLimited': 'Too many messages in a row. Wait a little or choose a place from the list.',
     'server.clientAssistant.authRequired': 'Sign in to book in the chat.',
     'server.clientAssistant.salonNotFound': 'Business not found.',
     'server.clientAssistant.invalidRequest': 'The message could not be read. Refresh the page and write again.',

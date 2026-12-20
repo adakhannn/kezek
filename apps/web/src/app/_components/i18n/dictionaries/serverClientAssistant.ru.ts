@@ -3,6 +3,8 @@
 // picked by the request locale in src/lib/assistant/clientAssistantMessages.ts. Not part of the client bundle.
 export const serverClientAssistantRu = {
     'server.clientAssistant.unavailable': 'Чат временно недоступен, запишитесь обычным способом.',
+    'server.clientAssistant.homeUnavailable': 'Подбор места по сообщению сейчас недоступен. Выберите место в списке.',
+    'server.clientAssistant.homeRateLimited': 'Слишком много сообщений подряд. Подождите немного или выберите место в списке.',
     'server.clientAssistant.authRequired': 'Войдите, чтобы записаться в чате.',
     'server.clientAssistant.salonNotFound': 'Заведение не найдено.',
     'server.clientAssistant.invalidRequest': 'Не удалось прочитать сообщение. Обновите страницу и напишите ещё раз.',

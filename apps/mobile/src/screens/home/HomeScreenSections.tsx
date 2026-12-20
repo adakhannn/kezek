@@ -1,3 +1,4 @@
+export { HomeBookingChat } from './HomeBookingChat';
 export { HomeScreenHeader } from './HomeScreenHeader';
 export { NextVisitRow, RecentPlacesSection } from './BookingActivitySections';
 export { DiscoveryEntries, SalonListState } from './DiscoverySections';

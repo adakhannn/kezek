@@ -11,6 +11,7 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
+import { clearHomeChatHandoff, peekHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
@@ -169,6 +170,9 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const [failure, setFailure] = useState<Failure | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     const endRef = useRef<HTMLDivElement | null>(null);
+    const entryRef = useRef<HTMLDivElement | null>(null);
+    /** What the visitor wrote on the home page before choosing this business (§v6); a guest signs in first. */
+    const [handoff, setHandoff] = useState<string | null>(null);
     const base = `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
 
     useEffect(() => {
@@ -302,6 +306,23 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         }
     }, [base, busy, locale, messages, t]);
 
+    useEffect(() => {
+        if (!enabled) return;
+        const text = peekHomeChatHandoff(slug);
+        if (!text) return;
+        setHandoff(text);
+        if (signedIn && viewer) setOpen(true);
+        else entryRef.current?.scrollIntoView?.({ block: 'center' });
+    }, [enabled, signedIn, slug, viewer]);
+
+    // The chat of a request from the home page starts anew, with that request as the first message.
+    useEffect(() => {
+        if (!open || !handoff || !viewer) return;
+        clearHomeChatHandoff();
+        setHandoff(null);
+        void send(handoff);
+    }, [handoff, open, send, viewer]);
+
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
             ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
@@ -399,9 +420,14 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
 
     return (
         <>
-            <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry">
+            <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry" ref={entryRef}>
                 <p className="type-label text-[var(--text-primary)]">{heading.title}</p>
                 <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{heading.text}</p>
+                {enabled && !signedIn && handoff ? (
+                    <p className="kz-type-body mt-2 break-words text-[var(--text-primary)]" data-testid="client-chat-handoff">
+                        {t('clientChat.home.pending').replace('{text}', () => handoff)}
+                    </p>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
                     {!enabled ? null : signedIn ? (
                         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>

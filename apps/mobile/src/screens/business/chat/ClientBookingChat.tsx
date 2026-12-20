@@ -118,7 +118,12 @@ export function ClientDraftCardView({ draft, onConfirm, onChange, onOpen }: {
 }
 
 /** style: the salon page's block spacing, on the card itself, so a hidden chat leaves no gap. */
-export default function ClientBookingChat({ slug, style }: { slug: string; style?: StyleProp<ViewStyle> }) {
+export default function ClientBookingChat({ slug, ask, style }: {
+    slug: string;
+    /** What the person wrote on Home (§v6): sent once as the first message; a guest signs in first. */
+    ask?: string;
+    style?: StyleProp<ViewStyle>;
+}) {
     const { t, locale } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { session } = useNavigationSession();
@@ -134,6 +139,7 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
     const whatsappUrl = statusQuery.data?.whatsappUrl ?? null;
     const viewer = userId ? statusQuery.data?.viewer ?? null : null;
     const [open, setOpen] = useState(false);
+    const [pendingAsk, setPendingAsk] = useState(ask?.trim() || null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
@@ -240,6 +246,17 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
         }
     }, [locale, messages, slug, t]);
 
+    // A request from Home opens the chat by itself and starts it anew; the history effect above ran first.
+    useEffect(() => {
+        if (!enabled || !viewer || !pendingAsk) return;
+        if (!open) {
+            setOpen(true);
+            return;
+        }
+        setPendingAsk(null);
+        void send(pendingAsk);
+    }, [enabled, open, pendingAsk, send, viewer]);
+
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
             ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
@@ -321,6 +338,9 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
                         <Text style={styles.caption}>{t(enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</Text>
                     </View>
                 </View>
+                {enabled && !userId && pendingAsk ? (
+                    <Text style={styles.body} testID="client-chat-handoff">{t('clientChat.home.pending', { text: pendingAsk })}</Text>
+                ) : null}
                 {!enabled ? null : userId ? (
                     <Button title={t('clientChat.entry.open')} onPress={() => setOpen(true)} variant="outline" fullWidth testID="client-chat-open" />
                 ) : (

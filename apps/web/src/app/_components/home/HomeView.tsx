@@ -18,6 +18,7 @@ import { useLanguage } from '../i18n/LanguageProvider';
 
 import { AudienceDropdown, AudiencePrompt, useHomeAudience } from './AudienceMenu';
 import { DaySwitch } from './DaySwitch';
+import { HomeBookingChat } from './HomeBookingChat';
 import { SalonRow, SalonRowSkeleton } from './SalonRow';
 import { SearchDock, SearchFieldButton } from './SearchDock';
 import { SearchSheet } from './SearchSheet';
@@ -312,6 +313,7 @@ export function HomeView(props: HomeViewProps) {
                     <div className="space-y-6">
                         {/* «Избранное» (favorites CONTRACT §5A): signed-in clients with saved salons, not in search results. */}
                         {!q ? <FavoritesHomeBlock signedIn={signedIn} /> : null}
+                        {!q ? <HomeBookingChat /> : null}
                         {lists}
                     </div>
 

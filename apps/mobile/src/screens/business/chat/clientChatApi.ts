@@ -35,6 +35,26 @@ export async function fetchClientChatStatus(slug: string): Promise<ClientChatSta
     }
 }
 
+export type HomeChatPlace = { slug: string; name: string; address: string | null };
+
+/** «Напишите, куда и когда хотите записаться» on Home (docs/assistant/ASSISTANT.md §v6): is there a business to find. */
+export async function fetchHomeChatStatus(): Promise<boolean> {
+    try {
+        return (await apiRequest<{ enabled?: boolean }>('/api/public/assistant'))?.enabled === true;
+    } catch {
+        return false;
+    }
+}
+
+/** The businesses that fit the person's own words. Throws ApiError with the server's reason. */
+export async function findHomeChatPlaces(text: string): Promise<HomeChatPlace[]> {
+    const json = await apiRequest<{ businesses?: HomeChatPlace[] }>('/api/public/assistant/find', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
+    });
+    if (!Array.isArray(json?.businesses)) throw new Error('HOME_CHAT_INVALID_ANSWER');
+    return json.businesses;
+}
+
 export function streamClientChat(
     slug: string,
     body: { messages: { role: 'user' | 'assistant'; content: string }[]; locale: string },

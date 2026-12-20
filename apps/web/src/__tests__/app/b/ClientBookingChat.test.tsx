@@ -294,3 +294,22 @@ describe('«Записаться через WhatsApp»', () => {
         expect(container.innerHTML).toBe('');
     });
 });
+
+test('the words written on the home page open the chat and are sent once; a guest is asked to sign in first', async () => {
+    const { peekHomeChatHandoff, saveHomeChatHandoff } = jest.requireActual('@/lib/assistant/homeChatHandoff');
+    saveHomeChatHandoff('test-2', 'Стрижка завтра $& вечером');
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null }));
+    const guest = render(<ClientBookingChat slug="test-2" signedIn={false} />);
+    expect((await screen.findByTestId('client-chat-handoff')).textContent).toContain('«Стрижка завтра $& вечером»');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(peekHomeChatHandoff('test-2')).toBe('Стрижка завтра $& вечером');
+    guest.unmount();
+
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'delta', data: { text: 'Есть 18:00.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    expect(await screen.findByText('Есть 18:00.')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).messages).toEqual([{ role: 'user', content: 'Стрижка завтра $& вечером' }]);
+    expect(peekHomeChatHandoff('test-2')).toBeNull();
+});

@@ -3,6 +3,8 @@ import type { serverClientAssistantRu } from './serverClientAssistant.ru';
 // Kyrgyz server messages of the client booking chat; see serverClientAssistant.ru.ts.
 export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantRu, string> = {
     'server.clientAssistant.unavailable': 'Чат убактылуу иштебейт, кадимки жол менен жазылыңыз.',
+    'server.clientAssistant.homeUnavailable': 'Билдирүү боюнча жер тандоо азыр иштебейт. Тизмеден тандаңыз.',
+    'server.clientAssistant.homeRateLimited': 'Билдирүүлөр өтө көп болуп кетти. Бир аз күтүңүз же тизмеден тандаңыз.',
     'server.clientAssistant.authRequired': 'Чатта жазылуу үчүн кириңиз.',
     'server.clientAssistant.salonNotFound': 'Тейлөө жайы табылган жок.',
     'server.clientAssistant.invalidRequest': 'Билдирүүнү окуй алган жокпуз. Баракты жаңылап, кайра жазыңыз.',

@@ -70,10 +70,10 @@ function stream(frames: AssistantSseEvent[], result: SseResult = { kind: 'stream
 
 const session = { user: { id: 'client-1' } } as unknown as Session;
 
-const renderChat = (signedIn = true) => render(
+const renderChat = (signedIn = true, ask?: string) => render(
     <QueryClientProvider client={createTestQueryClient()}>
         <NavigationSessionProvider value={{ session: signedIn ? session : null, hasSession: signedIn }}>
-            <ClientBookingChat slug="salon" />
+            <ClientBookingChat slug="salon" ask={ask} />
         </NavigationSessionProvider>
     </QueryClientProvider>,
 );
@@ -288,4 +288,17 @@ describe('«Записаться в чате»', () => {
         expect(screen.getByText('Сейчас посмотрю')).toBeTruthy();
         await act(async () => finish({ kind: 'aborted' }));
     });
+});
+
+test('the words written on Home open the chat and are sent once; a guest is asked to sign in first', async () => {
+    const guest = renderChat(false, 'Стрижка завтра');
+    expect(await screen.findByText(/«Стрижка завтра»/)).toBeTruthy();
+    expect(sse).not.toHaveBeenCalled();
+    guest.unmount();
+
+    stream([{ event: 'delta', data: { text: 'Есть 18:00.' } }]);
+    renderChat(true, 'Стрижка завтра');
+    expect(await screen.findByText('Есть 18:00.')).toBeTruthy();
+    expect(sse).toHaveBeenCalledTimes(1);
+    expect(sse.mock.calls[0][0].body).toMatchObject({ messages: [{ role: 'user', content: 'Стрижка завтра' }] });
 });

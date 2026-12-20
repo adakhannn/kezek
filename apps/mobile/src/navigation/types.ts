@@ -17,7 +17,8 @@ export type RootStackParamList = {
      * specialty = the chosen tile (its service group first), day = the chosen home day (YYYY-MM-DD,
      * Asia/Bishkek). staff = a master filter, service = preticked services. Read by the M3 salon page.
      */
-    Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[] };
+    /** ask: what the person wrote on Home; the booking chat opens and goes on from it (docs/assistant/ASSISTANT.md §v6). */
+    Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[]; ask?: string };
     /**
      * The flow entry (direction C §4.3, /b/<slug>/booking). With services it replaces itself with «Время»
      * (BookingStep5Time); without services (old links, promotions, the map, «Лучшие мастера») it
