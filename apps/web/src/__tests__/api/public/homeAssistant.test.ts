@@ -141,6 +141,8 @@ test('«the same place as last time» is looked up in the own bookings here, and
     expect(filters).toEqual(expect.arrayContaining([['bookings', 'eq', 'client_id', 'client-1'], ['bookings', 'in', 'biz_id', ['a', 'b']]]));
     expect(JSON.stringify(create.mock.calls)).not.toContain('client-1');
 
+    create.mockResolvedValue(answer('{"previous":true,"businesses":[]}'));
+    expect((await (await post({ text: 'туда же' })).json()).businesses).toEqual(found.businesses);
     database();
     expect((await (await post({ text: 'как в прошлый раз' })).json()).previous).toBe('none');
     create.mockResolvedValue(answer('{"businesses":[1],"previous":false}'));
