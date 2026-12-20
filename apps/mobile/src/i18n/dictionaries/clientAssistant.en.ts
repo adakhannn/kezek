@@ -53,7 +53,7 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.slots.pick': 'Book me: {when}',
     'clientChat.signInContinue': 'Sign in and continue',
     'clientChat.bookUsual': 'Book the usual way',
-    'clientChat.draft.title': 'Your booking',
+    'clientChat.draft.title': 'New booking',
     'clientChat.draft.book': 'Book',
     'clientChat.draft.signInBook': 'Sign in and book',
     'clientChat.draft.signedIn': 'You are signed in. Check the booking and press “Book”.',

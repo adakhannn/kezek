@@ -51,7 +51,7 @@ export const clientAssistantRu = {
     'clientChat.slots.pick': 'Запишите меня: {when}',
     'clientChat.signInContinue': 'Войти и продолжить',
     'clientChat.bookUsual': 'Записаться обычным способом',
-    'clientChat.draft.title': 'Запись для вас',
+    'clientChat.draft.title': 'Новая запись',
     'clientChat.draft.book': 'Записаться',
     'clientChat.draft.signInBook': 'Войти и записаться',
     'clientChat.draft.signedIn': 'Вы вошли. Проверьте запись и нажмите «Записаться».',

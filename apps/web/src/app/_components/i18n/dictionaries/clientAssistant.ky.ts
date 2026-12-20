@@ -58,7 +58,7 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.slots.pick': 'Мени жазыңыз: {when}',
     'clientChat.signInContinue': 'Кирип, улантуу',
     'clientChat.bookUsual': 'Кадимки жол менен жазылуу',
-    'clientChat.draft.title': 'Сиз үчүн жазылуу',
+    'clientChat.draft.title': 'Жаңы жазылуу',
     'clientChat.draft.book': 'Жазылуу',
     'clientChat.draft.signInBook': 'Кирип, жазылуу',
     'clientChat.draft.signedIn': 'Сиз кирдиңиз. Жазылууну текшерип, «Жазылуу» баскычын басыңыз.',
