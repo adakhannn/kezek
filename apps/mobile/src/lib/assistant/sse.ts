@@ -25,11 +25,15 @@ export type DraftSummary = {
 
 export type DraftEvent = { draft_id: string; expires_at: string; summary: DraftSummary };
 
+export type SlotsEvent = { tz: string; starts: string[] };
+
 export type AssistantSseEvent =
     | { event: 'delta'; data: { text: string } }
     | { event: 'tool'; data: { name: string } }
     | { event: 'tool_result'; data: { name: string; ok: boolean; error?: string } }
     | { event: 'draft'; data: DraftEvent }
+    /** The client chat only: start times just found, shown as buttons under the answer. */
+    | { event: 'slots'; data: SlotsEvent }
     | { event: 'done'; data: { used?: number; quota?: number } }
     | { event: 'error'; data: { code: string; message: string } };
 

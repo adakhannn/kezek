@@ -295,6 +295,23 @@ describe('«Записаться через WhatsApp»', () => {
     });
 });
 
+test('found times are buttons under the last answer; a tap asks for that time, a draft card replaces them', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    const slots = sseFrame({ event: 'slots', data: { tz: 'Asia/Bishkek', starts: ['2026-12-21T04:00:00Z', '2026-12-21T05:30:00Z'] } });
+    fetchMock.mockResolvedValueOnce(sseResponse(slots + sseFrame({ event: 'delta', data: { text: 'Есть время завтра.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+    fireEvent.click(screen.getAllByTestId('client-chat-chip')[3]);
+    const buttons = await screen.findAllByTestId('client-chat-slot');
+    expect(buttons.map((button) => button.textContent)).toEqual([expect.stringMatching(/21 дек.*10:00$/), expect.stringMatching(/11:30$/)]);
+    fetchMock.mockResolvedValueOnce(sseResponse(slots + sseFrame({ event: 'delta', data: { text: 'Проверьте карточку.' } })
+        + sseFrame({ event: 'draft', data: { draft_id: 'd2', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY } }) + sseFrame({ event: 'done', data: {} } as never)));
+    fireEvent.click(buttons[0]);
+    expect(await screen.findByTestId('client-chat-draft')).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).messages.at(-1).content).toMatch(/^Запишите меня: .*10:00$/);
+    expect(screen.queryByTestId('client-chat-slot')).toBeNull();
+});
+
 test('the words written on the home page open the chat and are sent once; a guest is asked to sign in first', async () => {
     const { peekHomeChatHandoff, saveHomeChatHandoff } = jest.requireActual('@/lib/assistant/homeChatHandoff');
     saveHomeChatHandoff('test-2', 'Стрижка завтра $& вечером');

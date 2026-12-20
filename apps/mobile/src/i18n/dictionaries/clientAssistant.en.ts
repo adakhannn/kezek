@@ -44,6 +44,8 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.error.interrupted': 'The answer was interrupted. Please write again.',
     'clientChat.error.unavailable': 'The chat is temporarily unavailable, please book the usual way.',
     'clientChat.error.monthLimit': 'You have reached this month\'s message limit for this chat. Please book the usual way, it works as always.',
+    'clientChat.slots.label': 'Free times',
+    'clientChat.slots.pick': 'Book me: {when}',
     'clientChat.bookUsual': 'Book the usual way',
     'clientChat.draft.title': 'Your booking',
     'clientChat.draft.book': 'Book',

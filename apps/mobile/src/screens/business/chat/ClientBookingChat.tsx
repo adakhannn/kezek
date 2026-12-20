@@ -20,8 +20,8 @@ import {
     readChatHistory,
     writeChatHistory,
 } from '../../../lib/assistant/chatHistory';
-import { formatClientDraft } from '../../../lib/assistant/draftFormat';
-import type { DraftSummary } from '../../../lib/assistant/sse';
+import { formatClientDraft, formatSlot } from '../../../lib/assistant/draftFormat';
+import type { DraftSummary, SlotsEvent } from '../../../lib/assistant/sse';
 import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
@@ -42,7 +42,9 @@ import {
  */
 type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'expired' | 'cancelled' | 'error';
 export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent };
+/** Time buttons under the last answer. */
+const MAX_SLOT_BUTTONS = 6;
 type Failure = { message: string; question: string; unavailable: boolean };
 
 /** A draft another request is booking (409 client_assistant_draft_busy): asked again this many times, this far apart. */
@@ -195,7 +197,12 @@ export default function ClientBookingChat({ slug, ask, style }: {
         abortRef.current = controller;
         let answer = '';
         let drafts: ClientDraftCard[] = [];
-        const current = (): ChatMessage => ({ role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}) });
+        let slots = null as SlotsEvent | null;
+        const current = (): ChatMessage => ({
+            role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}),
+            // A prepared booking answers the question of time: no buttons next to its card.
+            ...(slots?.starts.length && !drafts.length ? { slots } : {}),
+        });
         let failed = null as { message: string; unavailable: boolean } | null;
         const result = await streamClientChat(slug, {
             messages: textOnly(sent).slice(-(CLIENT_CHAT_LIMITS.maxHistoryMessages + 1)),
@@ -210,6 +217,8 @@ export default function ClientBookingChat({ slug, ask, style }: {
                 } else if (frame.event === 'draft') {
                     drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                     setMessages([...sent, current()]);
+                } else if (frame.event === 'slots') {
+                    slots = frame.data;
                 } else if (frame.event === 'tool') {
                     setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
                 } else if (frame.event === 'error') {
@@ -257,6 +266,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
         void send(pendingAsk);
     }, [enabled, open, pendingAsk, send, viewer]);
 
+    const slotButtons = messages.at(-1)?.slots;
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
             ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
@@ -400,6 +410,15 @@ export default function ClientBookingChat({ slug, ask, style }: {
                                 </ChatMessageBubble>
                             ) : null
                         ))}
+                        {!busy && slotButtons ? (
+                            <View accessibilityLabel={t('clientChat.slots.label')}>
+                                <SuggestionChips
+                                    items={slotButtons.starts.slice(0, MAX_SLOT_BUTTONS).map((start) => formatSlot(start, slotButtons.tz, locale))}
+                                    onPick={(when) => void send(t('clientChat.slots.pick', { when }))}
+                                    testID="client-chat-slot"
+                                />
+                            </View>
+                        ) : null}
                         {status ? <ChatStatusLine text={status} testID="client-chat-status" /> : null}
                         {failure ? (
                             <View style={styles.failure} testID="client-chat-error">

@@ -302,3 +302,15 @@ test('the words written on Home open the chat and are sent once; a guest is aske
     expect(sse).toHaveBeenCalledTimes(1);
     expect(sse.mock.calls[0][0].body).toMatchObject({ messages: [{ role: 'user', content: 'Стрижка завтра' }] });
 });
+
+test('found times are buttons under the last answer; a tap asks for that time', async () => {
+    stream([{ event: 'slots', data: { tz: 'Asia/Bishkek', starts: ['2030-12-19T04:00:00Z'] } }, { event: 'delta', data: { text: 'Есть время.' } }]);
+    renderChat(true, 'Когда свободно?');
+    const slot = await screen.findByTestId('client-chat-slot-0');
+    stream([{ event: 'delta', data: { text: 'Готовлю.' } }]);
+    fireEvent.press(slot);
+    expect(await screen.findByText('Готовлю.')).toBeTruthy();
+    const body = sse.mock.calls[1][0].body as { messages: { content: string }[] };
+    expect(body.messages.at(-1)?.content).toMatch(/^Запишите меня: .*10:00$/);
+    expect(screen.queryByTestId('client-chat-slot-0')).toBeNull();
+});

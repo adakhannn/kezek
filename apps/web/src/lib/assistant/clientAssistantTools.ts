@@ -57,6 +57,8 @@ export type ClientToolContext = {
     /** Drafts proposed in this message (at most MAX_DRAFTS_PER_QUESTION), shared by parallel calls. */
     drafts: { count: number };
     onDraft: (draft: DraftEvent) => void;
+    /** The start times a search found (the site and app chat shows them as buttons); the messengers have their own. */
+    onSlots?: (starts: string[]) => void;
     now?: () => number;
     /** service_staff of the salon, read once per message. */
     links?: Promise<Array<{ service_id: string; staff_id: string }> | null>;
@@ -344,10 +346,11 @@ async function findSlots(ctx: ClientToolContext, input: z.infer<typeof INPUTS.fi
     if (!result.ok) return fail(result.error, ENGINE_HINTS[result.error] ?? result.hint);
     // Only masters the salon page shows (masters hidden from online booking are not offered here either).
     const shown = new Set(ctx.salon.staff.map((person) => person.id));
-    const value = result.value as { slots?: Array<{ staff: Array<{ id: string }> }> };
+    const value = result.value as { slots?: Array<{ start_at: string; staff: Array<{ id: string }> }> };
     const slots = (value.slots ?? [])
         .map((slot) => ({ ...slot, staff: slot.staff.filter((person) => shown.has(person.id)) }))
         .filter((slot) => slot.staff.length > 0);
+    ctx.onSlots?.([...new Set(slots.map((slot) => slot.start_at))]);
     return ok({ ...value, slots });
 }
 

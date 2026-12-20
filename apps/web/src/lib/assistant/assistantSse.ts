@@ -6,11 +6,15 @@ import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
  * `draft` {draft_id, expires_at, summary} (v2: a booking draft card), `done` {used, quota}, `error` {code, message}. One frame = `event: <name>\ndata: <json>\n\n`; JSON never contains a raw newline, so one data
  * line is enough.
  */
+export type SlotsEvent = { tz: string; starts: string[] };
+
 export type AssistantSseEvent =
     | { event: 'delta'; data: { text: string } }
     | { event: 'tool'; data: { name: string } }
     | { event: 'tool_result'; data: { name: string; ok: boolean; error?: string } }
     | { event: 'draft'; data: DraftEvent }
+    /** The client chat only: start times just found, shown as buttons under the answer. */
+    | { event: 'slots'; data: SlotsEvent }
     | { event: 'done'; data: { used: number; quota: number } }
     | { event: 'error'; data: { code: string; message: string } };
 

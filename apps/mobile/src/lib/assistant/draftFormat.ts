@@ -18,15 +18,23 @@ export function formatDraftWhen(summary: DraftSummary, locale: Locale): string {
         const start = new Date(summary.start_at);
         const end = new Date(summary.end_at);
         if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error('bad date');
-        const day = locale === 'ky'
-            ? formatKyDate(start, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
-            : locale === 'en'
-                ? formatInTimeZone(start, tz, 'EEE, MMM d', { locale: enUS })
-                : formatInTimeZone(start, tz, 'EEEEEE, d MMM', { locale: ru });
-        return `${day}, ${formatTime(start, tz)}–${formatTime(end, tz)}`;
+        return `${formatShortDay(start, tz, locale)}, ${formatTime(start, tz)}–${formatTime(end, tz)}`;
     } catch {
         return summary.start_at.slice(0, 16).replace('T', ' ');
     }
+}
+
+function formatShortDay(date: Date, tz: string, locale: Locale): string {
+    if (locale === 'ky') return formatKyDate(date, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz });
+    return locale === 'en'
+        ? formatInTimeZone(date, tz, 'EEE, MMM d', { locale: enUS })
+        : formatInTimeZone(date, tz, 'EEEEEE, d MMM', { locale: ru });
+}
+
+/** «пн, 21 дек., 10:00» in the business time zone: a time button of the booking chat and the words it sends. */
+export function formatSlot(start: string, tz: string, locale: Locale): string {
+    const date = new Date(start);
+    return Number.isNaN(date.getTime()) ? start.slice(0, 16).replace('T', ' ') : `${formatShortDay(date, tz, locale)}, ${formatTime(date, tz)}`;
 }
 
 function priceText(summary: DraftSummary, som: string): string {

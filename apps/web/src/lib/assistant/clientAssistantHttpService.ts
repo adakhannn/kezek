@@ -281,6 +281,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
 
     let locale: ReportsLocale;
     let emitDraft: (draft: DraftEvent) => void = () => undefined;
+    let emitSlots: (starts: string[]) => void = () => undefined;
     let toolContext: ClientToolContext;
     let tz: string;
     let today: string;
@@ -298,6 +299,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
             userId, locale, today, tz,
             drafts: { count: 0 },
             onDraft: (draft) => emitDraft(draft),
+            onSlots: (starts) => emitSlots(starts),
         };
     } catch (error) {
         await settle('failed', 'setup_failed', emptyOutcome(model));
@@ -321,6 +323,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
             const fail = (code: string, key: Parameters<typeof clientAssistantText>[1]) =>
                 emit({ event: 'error', data: { code, message: clientAssistantText(locale, key) } });
             emitDraft = (draft) => emit({ event: 'draft', data: draft });
+            emitSlots = (starts) => emit({ event: 'slots', data: { tz, starts } });
             const note = (outcome: LoopOutcome, key: 'server.clientAssistant.stream.refused' | 'server.clientAssistant.stream.tooBroad') =>
                 emit({ event: 'delta', data: { text: (outcome.textSent ? '\n\n' : '') + clientAssistantText(locale, key) } });
             try {

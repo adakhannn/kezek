@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
-import { parseSseFrames } from '@/lib/assistant/assistantSse';
+import { parseSseFrames, type SlotsEvent } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { clearHomeChatHandoff, peekHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
@@ -29,7 +29,9 @@ type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'exp
 const DRAFT_BUSY_RETRIES = 3;
 const DRAFT_BUSY_RETRY_MS = 1500;
 export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent };
+/** Time buttons under the last answer. */
+const MAX_SLOT_BUTTONS = 6;
 type Failure = { message: string; question: string; unavailable: boolean };
 
 const CHIPS = ['clientChat.chip.evening', 'clientChat.chip.price', 'clientChat.chip.mine', 'clientChat.chip.tomorrow'] as const;
@@ -62,6 +64,17 @@ export function formatClientDraft(summary: DraftSummary, locale: string, t: Tran
         : summary.price_from > 0 ? `${summary.price_from} ${som}` : '';
     return [summary.services.map((service) => service.name).join(' + '), summary.staff_name ?? '', summary.multi_branch ? summary.branch_name ?? '' : '', when, price]
         .filter(Boolean).join(' · ');
+}
+
+/** «пн, 21 дек., 10:00» in the business's time zone: the label of a time button and the words it sends. */
+function formatSlot(start: string, tz: string, locale: string): string {
+    try {
+        const date = new Date(start);
+        const day = formatLocalizedDate(date, locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+        return `${day}, ${new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)}`;
+    } catch {
+        return start.slice(0, 16).replace('T', ' ');
+    }
 }
 
 /** Only a wa.me link with the prefilled text is followed (never an arbitrary URL from the response). */
@@ -238,7 +251,12 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         abortRef.current = controller;
         let answer = '';
         let drafts: ClientDraftCard[] = [];
-        const current = (): ChatMessage => ({ role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}) });
+        let slots: SlotsEvent | null = null;
+        const current = (): ChatMessage => ({
+            role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}),
+            // A prepared booking answers the question of time: no buttons next to its card.
+            ...(slots?.starts.length && !drafts.length ? { slots } : {}),
+        });
         let failed: { message: string; unavailable: boolean } | null = null;
         try {
             const response = await fetch(`${base}/chat`, {
@@ -274,6 +292,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                         } else if (frame.event === 'draft') {
                             drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                             setMessages([...sent, current()]);
+                        } else if (frame.event === 'slots') {
+                            slots = frame.data;
                         } else if (frame.event === 'tool') {
                             setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
                         } else if (frame.event === 'done') {
@@ -413,6 +433,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     ));
 
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
+    const slotButtons = messages.at(-1)?.slots;
     const onSubmit = (event: FormEvent) => {
         event.preventDefault();
         void send(input);
@@ -518,6 +539,18 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             </div>
                         </div>
                     ))}
+                    {!busy && slotButtons ? (
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={t('clientChat.slots.label')} data-testid="client-chat-slots">
+                            {slotButtons.starts.slice(0, MAX_SLOT_BUTTONS).map((start) => {
+                                const when = formatSlot(start, slotButtons.tz, locale);
+                                return (
+                                    <Button key={start} size="sm" variant="outline" onClick={() => void send(fill(t('clientChat.slots.pick'), { when }))} data-testid="client-chat-slot">
+                                        {when}
+                                    </Button>
+                                );
+                            })}
+                        </div>
+                    ) : null}
                     {status ? <p className="kz-type-caption text-[var(--text-muted)]" role="status" data-testid="client-chat-status">{status}</p> : null}
                     {failure ? (
                         <div className="space-y-2" role="alert" data-testid="client-chat-error">
