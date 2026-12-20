@@ -66,7 +66,7 @@ type Actor = { userId: string; admin: ReturnType<typeof getServiceClient> };
 async function actorOf(req: Request, kind: keyof typeof BUDGET): Promise<Actor | NextResponse> {
     const auth = await resolveRequestAuthContext(req, 'ClientChat');
     if (auth instanceof Response) return auth as NextResponse;
-    const limit = await checkVerifiedUserRateLimits(req, `client-chat:${kind}`, auth.user.id, [{ maxRequests: BUDGET[kind], windowMs: MINUTE }]);
+    const limit = await checkVerifiedUserRateLimits(req, `/api/client-chats#${kind}`, auth.user.id, [{ maxRequests: BUDGET[kind], windowMs: MINUTE }]);
     if (!limit.success) {
         return limit.unavailable ? refuse('unavailable')
             : createErrorResponse('rate_limit', M['server.clientAssistant.staff.rateLimited'], { retryAfter: limit.retryAfter ?? 60 }, 429);

@@ -107,7 +107,7 @@ async function readJson(req: Request): Promise<unknown> {
  * Runs a command for the allowed roles under the per-principal limit. `allowed` lists the roles; the
  * owner-only message is used when a manager asks for an owner command.
  */
-async function command(req: Request, routeId: string, allowed: BillingRole[], action: (ctx: Context) => Promise<NextResponse>) {
+async function command(req: Request, routeId: `/${string}`, allowed: BillingRole[], action: (ctx: Context) => Promise<NextResponse>) {
     const ctx = await resolveContext();
     if (isResponse(ctx)) return ctx;
     // The page may show another business than the current one (another tab switched it): nothing is written then.

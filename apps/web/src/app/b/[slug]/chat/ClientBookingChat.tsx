@@ -270,6 +270,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const staff = useStaffChat({ base, active: open && Boolean(viewer) && (staffChat.enabled || staffChat.open), locale, failedText: t('clientChat.staff.failed') });
     const staffThread = staff.thread;
     const staffCount = staffThread?.messages.length ?? 0;
+    // The question about the call and its refusal open below the last answer.
+    useEffect(() => { if (calling) endRef.current?.scrollIntoView?.({ block: 'end' }); }, [calling, staff.error]);
     useEffect(() => { if (staffCount) endRef.current?.scrollIntoView?.({ block: 'end' }); }, [staffCount]);
 
     const send = useCallback(async (raw: string) => {

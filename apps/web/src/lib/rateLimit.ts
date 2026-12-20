@@ -247,7 +247,7 @@ export async function checkRateLimit(req: Request, config: RateLimitConfig, rout
 }
 
 /** Call only after authentication and tenant authorization; never pass decoded JWT claims. */
-export async function checkVerifiedPrincipalRateLimit(req: Request, routeId: string,
+export async function checkVerifiedPrincipalRateLimit(req: Request, routeId: `/${string}`,
     principal: { userId: string; bizId: string }, config: RateLimitConfig): Promise<RateLimitResult> {
     if (!principal.userId || !principal.bizId) return unavailable(config);
     try {
@@ -265,7 +265,7 @@ export async function checkVerifiedPrincipalRateLimit(req: Request, routeId: str
  * Budgets of one verified user across every business (the client booking chat: a minute and a day, docs/assistant/
  * ASSISTANT.md §v3), charged atomically: none is charged when one is exhausted. Call only after authentication.
  */
-export async function checkVerifiedUserRateLimits(req: Request, routeId: string, userId: string,
+export async function checkVerifiedUserRateLimits(req: Request, routeId: `/${string}`, userId: string,
     configs: RateLimitConfig[]): Promise<RateLimitResult> {
     if (!userId || configs.length === 0) return unavailable(configs[0] ?? { maxRequests: 1 });
     try {

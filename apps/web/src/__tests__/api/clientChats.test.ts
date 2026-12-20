@@ -92,6 +92,12 @@ describe.each(ROUTES)('%s', (_name, run, command, args, tellsTeam) => {
     });
 });
 
+test('the real limiter takes the names of the budgets', async () => {
+    jest.mocked(checkVerifiedUserRateLimits).mockImplementation(jest.requireActual('@/lib/rateLimit').checkVerifiedUserRateLimits);
+    expect((await own(get(), salon)).status).toBe(200);
+    expect((await reply(post({ text: 'Да' }), one)).status).toBe(200);
+});
+
 test('bad input never reaches the database', async () => {
     expect((await start(post({ text: ' ' }), salon)).status).toBe(400);
     expect((await reply(post({ text: 'x'.repeat(1001) }), one)).status).toBe(400);
