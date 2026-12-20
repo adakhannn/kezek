@@ -164,7 +164,9 @@ export async function getShiftData({
     
     const calendar = await readFinanceCalendar(client, bizId, staffId, targetDate);
     const { date: ymd, todayDate: today, dayStart: dateStart, dayEnd: dateEnd } = calendar;
-    const scheduledDay = explicitSchedulingEnabled() ? await readScheduledDay(staffId, bizId, ymd) : null;
+    // Read next to the shift, not before it. With the explicit schedule the three legacy day-off reads below are not needed.
+    const explicitSchedule = explicitSchedulingEnabled();
+    const scheduledDayRead = explicitSchedule ? readScheduledDay(staffId, bizId, ymd) : Promise.resolve(null);
     const dow = new Date(ymd + 'T12:00:00Z').getUTCDay();
 
     // Вспомогательная обёртка для замера времени выполнения отдельных частей
@@ -231,7 +233,7 @@ export async function getShiftData({
     ];
 
     // Добавляем проверку выходного дня и allShifts только если это сегодня (всё в одном батче)
-    const dayOffPromises = ymd === today ? [
+    const legacyDayOffPromises = ymd === today && !explicitSchedule ? [
         // 5. Проверяем staff_time_off
         measurePart('day_off_time_off', () =>
             client
@@ -267,13 +269,17 @@ export async function getShiftData({
                 .eq('day_of_week', dow)
                 .maybeSingle(),
         ),
-
-        // 8. allShifts для сегодня — в том же батче, без второго await
-        measurePart('all_shifts_today', async () => ({ data: await readStaffHistory(client, bizId, staffId), error: null })),
     ] : [];
 
-    const allPromises = [...basePromises, ...dayOffPromises];
-    const results = await Promise.all(allPromises);
+    const [results, dayOffReads, allShiftsToday, scheduledDay] = await Promise.all([
+        Promise.all(basePromises),
+        Promise.all(legacyDayOffPromises),
+        // 8. allShifts для сегодня — в том же батче, без второго await
+        ymd === today
+            ? measurePart('all_shifts_today', async () => ({ data: await readStaffHistory(client, bizId, staffId), error: null }))
+            : null,
+        scheduledDayRead,
+    ]);
 
     // Обрабатываем результаты с явной типизацией
     const staffDataResult = results[0] as { data: { percent_master: number | null; percent_salon: number | null; hourly_rate: number | null } | null; error: unknown };
@@ -292,8 +298,8 @@ export async function getShiftData({
     const servicesResult = results[3] as { data: Array<{
         services: { name_ru: string; name_ky?: string | null; name_en?: string | null } | { name_ru: string; name_ky?: string | null; name_en?: string | null }[] | null;
     }> | null; error: unknown };
-    const dayOffResults = results.slice(4) as Array<{ data: unknown; error: unknown }>;
-    const allShiftsFromBatch = ymd === today ? (dayOffResults[3] as AllShiftsResult) : null;
+    const dayOffResults = dayOffReads as Array<{ data: unknown; error: unknown }>;
+    const allShiftsFromBatch = ymd === today ? (allShiftsToday as AllShiftsResult) : null;
     
     const { data: staffData, error: staffError } = staffDataResult;
     if (staffError) {
