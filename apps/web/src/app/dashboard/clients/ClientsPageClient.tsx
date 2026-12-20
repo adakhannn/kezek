@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { ClientCardDialog } from './ClientCardDialog';
 import { fetchClientsPage, type ClientCardFetchError } from './clientCardApi';
 import { formatClientDay, formatClientMoney, formatVisitCount } from './clientCardFormat';
+import { clientsCsvRows, exportDay, loadClientsForExport } from './clientsExport';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CLIENT_SORTS, CLIENTS_PAGE_SIZE, isDeletedClientName, type ClientListItem, type ClientSort } from '@/lib/clientCard/clientCardTypes';
+import { downloadCsvRows } from '@/lib/csvDownload';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -37,6 +39,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
     const [loaded, setLoaded] = useState<{ request: string; error: ClientCardFetchError | null } | null>(null);
     const [data, setData] = useState<{ items: ClientListItem[]; total: number }>({ items: [], total: 0 });
     const [openKey, setOpenKey] = useState<string | null>(null);
+    const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
     const request = JSON.stringify([bizId, query, sort, page, attempt]);
 
     useEffect(() => {
@@ -65,6 +68,21 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
     const pages = Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE));
     const sortLabel = (value: ClientSort) => t(`clients.sort.${value}`, value);
 
+    // «Скачать CSV» (audit P14): the whole list of the current search and sort, not just this page.
+    async function exportClients() {
+        if (!bizId || exporting === 'busy') return;
+        setExporting('busy');
+        const all = await loadClientsForExport({ bizId, search: query, sort });
+        if (!all) {
+            setExporting('failed');
+            return;
+        }
+        const header = ['name', 'phone', 'email', 'firstVisit', 'lastVisit', 'visits', 'noShows', 'cancellations', 'spent', 'activePackages']
+            .map((column) => t(`clients.export.col.${column}`));
+        downloadCsvRows(`clients-${exportDay(new Date().toISOString(), tz)}.csv`, clientsCsvRows(all, header, tz));
+        setExporting('idle');
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -91,7 +109,13 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                         {CLIENT_SORTS.map((value) => <option key={value} value={value}>{sortLabel(value)}</option>)}
                     </select>
                 </div>
+                <Button type="button" variant="outline" onClick={() => void exportClients()} disabled={!bizId || exporting === 'busy' || total === 0}
+                    aria-busy={exporting === 'busy' || undefined} data-testid="clients-export">
+                    {t(exporting === 'busy' ? 'clients.export.busy' : 'clients.export.button')}
+                </Button>
             </div>
+
+            {exporting === 'failed' ? <p role="alert" className="type-caption text-[var(--status-danger)]">{t('clients.export.failed')}</p> : null}
 
             {loading && items.length === 0 && !error ? (
                 <div role="status" aria-label={t('clients.loading', 'Загрузка…')} data-testid="clients-skeleton" className="space-y-2">
