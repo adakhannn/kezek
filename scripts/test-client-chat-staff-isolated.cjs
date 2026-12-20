@@ -14,6 +14,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
+const { assertLiveFunctions } = require('./lib/live-schema.cjs');
 const { liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
@@ -218,6 +219,7 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
         await sql(`delete from auth.users where id in ('${client}', '${client2}');`);
         assert.equal(await sql(`select (select count(*) from public.client_chat_threads) + (select count(*) from public.client_chat_messages) + (select count(*) from public.client_chat_notices);`), '0', 'the account takes its conversations along');
         console.log('PASS sweep and account deletion');
+        await assertLiveFunctions(sql, { suite: 'test-client-chat-staff-isolated.cjs' });
         console.log('client chat staff: all checks passed');
     } finally {
         if (created) await docker(['rm', '--force', container]).catch(() => undefined);
