@@ -1,5 +1,6 @@
 import type { NextResponse } from 'next/server';
 
+import type { ChatClient } from '@/lib/assistant/clientAssistantQuotaService';
 import { isFinalBookingFailure } from '@/lib/bookingRequestService';
 import { logError } from '@/lib/log';
 import { createSignedInQuickHold, type QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
@@ -57,6 +58,17 @@ async function finish(admin: ClientDraftRpc, scope: Scope, bookingId: string | n
     if (error) logError('ClientAssistantDraft', 'client_assistant_finish_booking_draft failed', { code: error.code ?? null, booked: bookingId !== null });
 }
 
+/**
+ * A draft prepared before signing in becomes the client's own (20261231370000), once and only with the token of the tab
+ * that prepared it. Nothing to adopt is not an error: the claim that follows answers for the draft.
+ */
+export async function adoptGuestDraft(params: Scope & { admin: ClientDraftRpc; guestHash: string }): Promise<void> {
+    const { error } = await params.admin.rpc('client_assistant_adopt_guest_draft', {
+        p_id: params.draftId, p_biz: params.bizId, p_client: params.clientId, p_guest_hash: params.guestHash,
+    });
+    if (error) logError('ClientAssistantDraft', 'client_assistant_adopt_guest_draft failed', { code: error.code ?? null });
+}
+
 export async function confirmClientDraft(params: Scope & {
     admin: ClientDraftRpc;
     /** The confirm request: its funnel session header goes with booking_success, as on the booking page. */
@@ -104,12 +116,12 @@ export async function confirmClientDraft(params: Scope & {
     return { kind: 'confirmed', bookingId: result.bookingId, already: false };
 }
 
-export async function cancelClientDraft(params: Scope & { admin: ClientDraftRpc }): Promise<ClientCancelResult> {
-    const { data, error } = await params.admin.rpc('client_assistant_cancel_booking_draft', {
-        p_id: params.draftId, p_biz: params.bizId, p_client: params.clientId,
-    });
+export async function cancelClientDraft(params: Omit<Scope, 'clientId'> & { admin: ClientDraftRpc; client: ChatClient }): Promise<ClientCancelResult> {
+    const { data, error } = params.client.userId !== null
+        ? await params.admin.rpc('client_assistant_cancel_booking_draft', { p_id: params.draftId, p_biz: params.bizId, p_client: params.client.userId })
+        : await params.admin.rpc('client_assistant_cancel_guest_draft', { p_id: params.draftId, p_biz: params.bizId, p_guest_hash: params.client.guestHash });
     if (error) {
-        logError('ClientAssistantDraft', 'client_assistant_cancel_booking_draft failed', { code: error.code ?? null });
+        logError('ClientAssistantDraft', 'The booking draft could not be cancelled', { code: error.code ?? null });
         return { kind: 'unavailable' };
     }
     const outcome = data as { outcome?: string; booking_id?: unknown } | null;

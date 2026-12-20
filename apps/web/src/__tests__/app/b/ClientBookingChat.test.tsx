@@ -337,3 +337,57 @@ test('the words written on the home page open the chat and are sent once; a gues
     expect(JSON.parse(fetchMock.mock.calls[2][1].body).messages).toEqual([{ role: 'user', content: 'Стрижка завтра $& вечером' }]);
     expect(peekHomeChatHandoff('test-2')).toBeNull();
 });
+
+describe('a visitor without an account', () => {
+    const TOKEN = 'cd'.repeat(32);
+    const draftFrames = sseFrame({ event: 'delta', data: { text: 'Проверьте карточку.' } })
+        + sseFrame({ event: 'draft', data: { draft_id: 'd9', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY } }) + sseFrame({ event: 'done', data: {} } as never);
+
+    test('chats without signing in; «Войти и записаться» carries the card through the sign-in', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null, guest_token: TOKEN }));
+        const { unmount } = render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        fireEvent.click(await screen.findByTestId('client-chat-open'));
+        expect(screen.getAllByTestId('client-chat-chip').map((chip) => chip.textContent)).not.toContain('Мои записи');
+        fetchMock.mockResolvedValueOnce(sseResponse(draftFrames));
+        fireEvent.click(screen.getAllByTestId('client-chat-chip')[0]);
+        const link = await screen.findByTestId('client-chat-draft-sign-in');
+        expect(fetchMock.mock.calls[1][1].headers['X-Kezek-Chat-Guest']).toBe(TOKEN);
+        expect(link.textContent).toBe('Войти и записаться');
+        expect(link.getAttribute('href')).toBe(`/auth/sign-in?redirect=${encodeURIComponent('/b/test-2')}`);
+        expect(screen.queryByTestId('client-chat-draft-book')).toBeNull();
+        link.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(link);
+        unmount();
+
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER, guest_token: null }));
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        expect((await screen.findByTestId('client-chat-signed-in')).textContent).toContain('Вы вошли');
+        expect(window.sessionStorage.getItem('kezek.clientChat.guest.test-2')).toBeNull();
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-9' }));
+        fireEvent.click(screen.getByTestId('client-chat-draft-book'));
+        expect(await screen.findByTestId('client-chat-draft-booked')).toBeTruthy();
+        expect(fetchMock.mock.calls.at(-1)?.[1].headers).toEqual({ 'X-Funnel-Session': 'sess-1', 'X-Kezek-Chat-Guest': TOKEN });
+        expect(screen.queryByTestId('client-chat-signed-in')).toBeNull();
+    });
+
+    test('signing in some other way carries nothing over', async () => {
+        window.sessionStorage.setItem('kezek.clientChat.guest.test-2', JSON.stringify([{ role: 'user', content: 'чужое' }]));
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        fireEvent.click(await screen.findByTestId('client-chat-open'));
+        expect(screen.queryByText('чужое')).toBeNull();
+        expect(window.sessionStorage.getItem('kezek.clientChat.guest.test-2')).toBeNull();
+    });
+
+    test('out of guest messages: signing in goes on with the same words', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null, guest_token: TOKEN }));
+        render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        fireEvent.click(await screen.findByTestId('client-chat-open'));
+        fetchMock.mockResolvedValueOnce(json(429, { ok: false, error: 'client_assistant_guest_limit', message: 'Войдите, чтобы продолжить разговор в чате.' }));
+        fireEvent.click(screen.getAllByTestId('client-chat-chip')[0]);
+        const link = await screen.findByTestId('client-chat-limit-sign-in');
+        link.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(link);
+        expect(JSON.parse(window.sessionStorage.getItem('kezek.chatGuestResume') ?? '{}')).toMatchObject({ slug: 'test-2', question: 'Свободно сегодня вечером?' });
+    });
+});

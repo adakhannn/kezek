@@ -160,7 +160,7 @@ describe('«Записаться в чате»', () => {
 
         fireEvent.press(screen.getByText('Записаться'));
         expect(await screen.findByText('Вы записаны')).toBeTruthy();
-        expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/confirm', { method: 'POST', body: '{}' });
+        expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/confirm', { method: 'POST', headers: {}, body: '{}' });
         fireEvent.press(screen.getByText('Открыть запись'));
         expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', { id: 'bk-1' });
     });
@@ -182,7 +182,7 @@ describe('«Записаться в чате»', () => {
         fireEvent.press(change[0]);
         expect(await screen.findByText('Вы отказались от этой записи.')).toBeTruthy();
         expect(screen.getByTestId('client-chat-input').props.value).toBe('Подберите другое время вместо: Стрижка · Азамат · чт, 19 дек., 19:00–20:00 · 600 сом');
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/cancel', { method: 'POST', body: '{}' }));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/cancel', { method: 'POST', headers: {}, body: '{}' }));
 
         fireEvent.press(screen.getByText('Записаться'));
         expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
@@ -313,4 +313,33 @@ test('found times are buttons under the last answer; a tap asks for that time', 
     const body = sse.mock.calls[1][0].body as { messages: { content: string }[] };
     expect(body.messages.at(-1)?.content).toMatch(/^Запишите меня: .*10:00$/);
     expect(screen.queryByTestId('client-chat-slot-0')).toBeNull();
+});
+
+test('a visitor without an account chats; «Войти и записаться» keeps the card through the sign-in', async () => {
+    const token = 'ef'.repeat(32);
+    status = { ok: true, enabled: true, viewer: null, guest_token: token };
+    const client = createTestQueryClient();
+    const tree = (signedIn: boolean) => (
+        <QueryClientProvider client={client}>
+            <NavigationSessionProvider value={{ session: signedIn ? session : null, hasSession: signedIn }}>
+                <ClientBookingChat slug="salon" />
+            </NavigationSessionProvider>
+        </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    await openChat();
+    expect(screen.queryByText('Мои записи')).toBeNull();
+    stream([{ event: 'draft', data: { draft_id: 'd9', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY } }]);
+    fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+    fireEvent.press(await screen.findByText('Войти и записаться'));
+    expect(sse.mock.calls[0][0].headers).toEqual({ 'X-Kezek-Chat-Guest': token });
+    expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
+
+    status = { ok: true, enabled: true, viewer: VIEWER, guest_token: null };
+    drafts['/api/public/salons/salon/assistant/drafts/d9/confirm'] = { ok: true, booking_id: 'b-9' };
+    view.rerender(tree(true));
+    expect(await screen.findByTestId('client-chat-signed-in')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('client-chat-draft-book'));
+    expect(await screen.findByText('Вы записаны')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d9/confirm', expect.objectContaining({ headers: { 'X-Kezek-Chat-Guest': token } }));
 });

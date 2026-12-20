@@ -1250,6 +1250,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.client_assistant_guest_room(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "1cddd43e5584e10654552a692b00e6ad",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.client_assistant_manager_guard(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
       "body": "42c1e185f82981adebdd81cf2c821214",
@@ -6988,9 +7008,49 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.client_assistant_adopt_guest_draft(uuid,uuid,uuid,text)": {
+      "arguments": "p_id uuid, p_biz uuid, p_client uuid, p_guest_hash text",
+      "body": "04b42c0e33b769c3e0910203d0678e17",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.client_assistant_cancel_booking_draft(uuid,uuid,uuid)": {
       "arguments": "p_id uuid, p_biz uuid, p_client uuid",
       "body": "d64c3629082ecf2f429828a88052f2df",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_cancel_guest_draft(uuid,uuid,text)": {
+      "arguments": "p_id uuid, p_biz uuid, p_guest_hash text",
+      "body": "5127af3a5d09ac420ce0c12923252518",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7068,9 +7128,49 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.client_assistant_create_guest_draft(uuid,text,jsonb,jsonb)": {
+      "arguments": "p_biz uuid, p_guest_hash text, p_payload jsonb, p_summary jsonb",
+      "body": "6907dec4af3556470facad5e1e8771b6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.client_assistant_finish_booking_draft(uuid,uuid,uuid,uuid)": {
       "arguments": "p_id uuid, p_biz uuid, p_client uuid, p_booking_id uuid",
       "body": "608a2f41149ddaec2cd48d7e98f3dfb3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_reserve_guest_message(uuid,text)": {
+      "arguments": "p_biz uuid, p_guest_hash text",
+      "body": "89610a0870fca981431e5ef6aa13fc4c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7170,7 +7270,7 @@
     },
     "public.client_assistant_status(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "209e33d440b0bfb291482990f06536b6",
+      "body": "2692785bcb5da582e6ceaf114daf4f00",
       "config": [
         "search_path=pg_catalog, public"
       ],

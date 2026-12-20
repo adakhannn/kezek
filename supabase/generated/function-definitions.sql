@@ -1272,6 +1272,34 @@ end;
 $function$
 ;
 
+-- signature: private.client_assistant_guest_room(uuid)
+CREATE OR REPLACE FUNCTION private.client_assistant_guest_room(p_biz uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+    v_day integer;
+    v_month integer;
+    v_spent bigint;
+begin
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    select count(*) filter (where u.created_at > now() - interval '24 hours')::integer,
+           count(*) filter (where u.created_at >= v_state.month_start)::integer,
+           coalesce(sum(u.cost_micro_usd) filter (where u.created_at >= v_state.month_start), 0)::bigint
+      into v_day, v_month, v_spent
+      from public.client_assistant_usage u
+     where u.biz_id = p_biz and u.guest_hash is not null
+       and u.created_at >= least(v_state.month_start, now() - interval '24 hours');
+    return v_day < greatest(20, v_state.quota / 10)
+       and v_month < v_state.quota / 2
+       and v_spent < v_state.cost_cap / 2;
+end;
+$function$
+;
+
 -- signature: private.client_assistant_manager_guard(uuid,uuid)
 CREATE OR REPLACE FUNCTION private.client_assistant_manager_guard(p_biz uuid, p_actor uuid)
  RETURNS void
@@ -11748,6 +11776,30 @@ AS $function$
 $function$
 ;
 
+-- signature: public.client_assistant_adopt_guest_draft(uuid,uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.client_assistant_adopt_guest_draft(p_id uuid, p_biz uuid, p_client uuid, p_guest_hash text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.client_assistant_service_guard();
+    if p_id is null or p_biz is null or p_client is null or p_guest_hash is null
+       or not exists (select 1 from auth.users u where u.id = p_client) then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.assistant_booking_drafts
+       set actor_id = p_client
+     where id = p_id and biz_id = p_biz and kind = 'client' and actor_id is null and guest_hash = p_guest_hash;
+    get diagnostics v_count = row_count;
+    return v_count = 1;
+end;
+$function$
+;
+
 -- signature: public.client_assistant_cancel_booking_draft(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.client_assistant_cancel_booking_draft(p_id uuid, p_biz uuid, p_client uuid)
  RETURNS jsonb
@@ -11775,6 +11827,36 @@ begin
         return jsonb_build_object('outcome', 'busy');
     end if;
     if v_row.status in ('cancelled', 'expired') then
+        return jsonb_build_object('outcome', v_row.status);
+    end if;
+    update public.assistant_booking_drafts set status = 'cancelled', finished_at = now() where id = v_row.id;
+    return jsonb_build_object('outcome', 'cancelled');
+end;
+$function$
+;
+
+-- signature: public.client_assistant_cancel_guest_draft(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.client_assistant_cancel_guest_draft(p_id uuid, p_biz uuid, p_guest_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.client_assistant_service_guard();
+    if p_id is null or p_biz is null or p_guest_hash is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and kind = 'client' and actor_id is null and guest_hash = p_guest_hash
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    -- Without an owner a draft is never claimed: proposed, cancelled or expired only.
+    if v_row.status <> 'proposed' then
         return jsonb_build_object('outcome', v_row.status);
     end if;
     update public.assistant_booking_drafts set status = 'cancelled', finished_at = now() where id = v_row.id;
@@ -11894,6 +11976,33 @@ end;
 $function$
 ;
 
+-- signature: public.client_assistant_create_guest_draft(uuid,text,jsonb,jsonb)
+CREATE OR REPLACE FUNCTION public.client_assistant_create_guest_draft(p_biz uuid, p_guest_hash text, p_payload jsonb, p_summary jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_guest_hash is null or p_guest_hash !~ '^[0-9a-f]{64}$'
+       or p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8192
+       or p_summary is null or jsonb_typeof(p_summary) <> 'object' or octet_length(p_summary::text) > 8192 then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if not exists (select 1 from public.businesses b where b.id = p_biz and b.client_assistant_enabled) then
+        raise exception using errcode = '55000', message = 'CLIENT_ASSISTANT_DISABLED';
+    end if;
+    insert into public.assistant_booking_drafts (biz_id, actor_id, guest_hash, payload, summary, kind)
+    values (p_biz, null, p_guest_hash, p_payload, p_summary, 'client')
+    returning * into v_row;
+    return jsonb_build_object('id', v_row.id, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+
 -- signature: public.client_assistant_finish_booking_draft(uuid,uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.client_assistant_finish_booking_draft(p_id uuid, p_biz uuid, p_client uuid, p_booking_id uuid)
  RETURNS jsonb
@@ -11920,6 +12029,61 @@ begin
     get diagnostics v_count = row_count;
     return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
                                               else 'not_claimed' end);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_reserve_guest_message(uuid,text)
+CREATE OR REPLACE FUNCTION public.client_assistant_reserve_guest_message(p_biz uuid, p_guest_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    -- As client_assistant_reserve_message.
+    c_in_flight_micro_usd constant bigint := 300000;
+    c_salon_in_flight constant integer := 3;
+    c_guests_in_flight constant integer := 2;
+    c_guest_month constant integer := 10;
+    v_state record;
+    v_id uuid;
+    v_reason text;
+    v_salon_in_flight integer;
+    v_guests_in_flight integer;
+    v_guest_busy boolean;
+    v_guest_month integer;
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_guest_hash is null or p_guest_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_guest:' || p_guest_hash, 0));
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_quota:' || p_biz::text, 0));
+
+    update public.client_assistant_usage u
+       set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
+     where u.status = 'reserved' and u.created_at < now() - interval '10 minutes' and u.biz_id = p_biz;
+
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    select count(*)::integer, count(*) filter (where u.guest_hash is not null)::integer,
+           coalesce(bool_or(u.guest_hash = p_guest_hash), false)
+      into v_salon_in_flight, v_guests_in_flight, v_guest_busy
+      from public.client_assistant_usage u where u.biz_id = p_biz and u.status = 'reserved';
+    select count(*)::integer into v_guest_month
+      from public.client_assistant_usage u
+     where u.biz_id = p_biz and u.guest_hash = p_guest_hash and u.created_at >= v_state.month_start;
+    v_reason := case when not v_state.enabled then 'disabled'
+                     when v_guest_busy then 'client_busy'
+                     when v_state.used >= v_state.quota then 'quota'
+                     when v_state.spent + v_salon_in_flight * c_in_flight_micro_usd >= v_state.cost_cap then 'cost_cap'
+                     when v_guest_month >= c_guest_month or not private.client_assistant_guest_room(p_biz) then 'guest_limit'
+                     when v_salon_in_flight >= c_salon_in_flight or v_guests_in_flight >= c_guests_in_flight then 'salon_busy' end;
+    if v_reason is not null then
+        return jsonb_build_object('allowed', false, 'reason', v_reason);
+    end if;
+    insert into public.client_assistant_usage (biz_id, guest_hash) values (p_biz, p_guest_hash) returning id into v_id;
+    return jsonb_build_object('allowed', true, 'usage_id', v_id);
 end;
 $function$
 ;
@@ -12073,14 +12237,16 @@ CREATE OR REPLACE FUNCTION public.client_assistant_status(p_biz uuid)
 AS $function$
 declare
     v_state record;
+    v_available boolean;
 begin
     perform private.client_assistant_service_guard();
     if p_biz is null then
         raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
     end if;
     select * into v_state from private.client_assistant_quota_state(p_biz);
-    return jsonb_build_object('enabled', v_state.enabled,
-                              'available', v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap);
+    v_available := v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap;
+    return jsonb_build_object('enabled', v_state.enabled, 'available', v_available,
+                              'guest', v_available and private.client_assistant_guest_room(p_biz));
 end;
 $function$
 ;

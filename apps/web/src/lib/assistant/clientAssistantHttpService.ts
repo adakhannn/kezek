@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { after, type NextResponse } from 'next/server';
@@ -12,12 +12,12 @@ import { createAssistantClient } from '@/lib/assistant/assistantClient';
 import { errorCodeOf, isProviderCreditExhausted } from '@/lib/assistant/assistantHttpService';
 import { sseFrame, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS, clientAssistantEnabled, clientAssistantModel } from '@/lib/assistant/clientAssistantConfig';
-import { cancelClientDraft, confirmClientDraft, type ClientDraftRpc } from '@/lib/assistant/clientAssistantDraftService';
+import { adoptGuestDraft, cancelClientDraft, confirmClientDraft, type ClientDraftRpc } from '@/lib/assistant/clientAssistantDraftService';
 import { clientAssistantText, serverClientAssistantRu as M } from '@/lib/assistant/clientAssistantMessages';
 import { CLIENT_ASSISTANT_BOUND_MESSAGE, CLIENT_ASSISTANT_SYSTEM_PROMPT, clientAssistantContextMessage } from '@/lib/assistant/clientAssistantPrompt';
 import {
     readClientAssistantSettings, readClientAssistantStatus, reserveClientMessage, setClientAssistantEnabled, settleClientMessage,
-    type RefusalReason,
+    type ChatClient, type RefusalReason,
 } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
@@ -27,7 +27,7 @@ import type { ChatSettings } from '@/lib/bookingChat/settings';
 import { logError } from '@/lib/log';
 import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { readPublicBusinessPage, type PublicBusinessPageData } from '@/lib/publicBusinessPageData';
-import { checkVerifiedUserRateLimits } from '@/lib/rateLimit';
+import { checkRateLimit, checkVerifiedUserRateLimits } from '@/lib/rateLimit';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { resolveOptionalRequestUser, resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParam } from '@/lib/routeParams';
@@ -48,7 +48,8 @@ import { readWhatsAppSalonUrl, readWhatsAppSettings, setWhatsAppEnabled } from '
  *   POST /api/public/salons/[slug]/assistant/drafts/[id]/cancel        «Изменить»;
  *   GET/POST /api/dashboard/client-assistant                           the owner's toggle and counter.
  * The salon always comes from the page slug, resolved here; the client from the session (cookie or the app's Bearer
- * token). The model never supplies either.
+ * token), or, for a visitor without an account, from the X-Kezek-Chat-Guest token the status GET gave this tab: a guest
+ * chats and gets drafts, and only a signed-in client confirms one. The model never supplies either.
  */
 
 export const CLIENT_CHAT_ROUTE = '/api/public/salons/[slug]/assistant/chat';
@@ -57,6 +58,14 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The guest token of a tab or app run (64 hex characters from the status GET); a signed-in client sends it on confirm. */
+export const CHAT_GUEST_HEADER = 'x-kezek-chat-guest';
+
+function guestHashOf(req: Request): string | null {
+    const token = req.headers.get(CHAT_GUEST_HEADER);
+    return token && /^[0-9a-f]{64}$/.test(token) ? createHash('sha256').update(`kezek.clientChatGuest:${token}`, 'utf8').digest('hex') : null;
+}
 
 const isResponse = (value: unknown): value is NextResponse => value instanceof Response;
 const unavailable = () => featureDisabledResponse(M['server.clientAssistant.unavailable'], 'client_assistant_unavailable');
@@ -92,13 +101,14 @@ export function clientChatViewerKey(userId: string): string {
 }
 
 /**
- * GET /api/public/salons/[slug]/assistant → {enabled, viewer, whatsapp_url, telegram_url}. Never an error the page has to
+ * GET /api/public/salons/[slug]/assistant → {enabled, viewer, guest_token, whatsapp_url, telegram_url}. guest_token: a
+ * random key for a visitor without an account, null when signed in or when guests may not write (they sign in first). Never an error the page has to
  * handle: anything that goes wrong reads as enabled:false and no links, and the page shows exactly what it showed before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
  * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on;
  * telegram_url is the same for the Kezek bot (docs/assistant/TELEGRAM_ASSISTANT.md).
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, whatsapp_url: null, telegram_url: null });
+    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, guest_token: null, whatsapp_url: null, telegram_url: null });
     if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
     if (!slug) return off();
@@ -114,7 +124,9 @@ export async function runClientAssistantStatusHttp(req: Request, context: unknow
             readWhatsAppSalonUrl(admin, business.id, business.name, locale),
             readTelegramBusinessUrl(admin, business.id, business.name, locale),
         ]);
-        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, whatsapp_url: whatsappUrl, telegram_url: telegramUrl });
+        // A new key on every answer: the page keeps the first one it got. Nobody signed in and guests may write.
+        const guestToken = !user && status?.guest ? randomBytes(32).toString('hex') : null;
+        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, guest_token: guestToken, whatsapp_url: whatsappUrl, telegram_url: telegramUrl });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
         return off();
@@ -182,7 +194,7 @@ function keepAliveUntil(done: Promise<unknown>) {
 type ClientSseEvent = Exclude<AssistantSseEvent, { event: 'done' }> | { event: 'done'; data: Record<string, never> };
 const frameOf = (frame: ClientSseEvent) => sseFrame(frame as AssistantSseEvent);
 
-type SalonContext = { salon: PublicBusinessPageData; auth: { userId: string; db: ClientToolContext['db'] } };
+type SalonContext = { salon: PublicBusinessPageData; auth: { client: ChatClient; db: ClientToolContext['db'] } };
 
 /** The salon of the slug as its page shows it; 404 when there is none, 503 when it cannot take bookings or reads fail. */
 async function resolveSalon(context: unknown): Promise<PublicBusinessPageData | NextResponse> {
@@ -225,20 +237,29 @@ async function readBoundedJson(req: Request): Promise<{ ok: true; body: unknown 
 function refusalResponse(reason: RefusalReason): NextResponse {
     if (reason === 'client_busy') return createErrorResponse('client_assistant_busy', M['server.clientAssistant.busy'], { retryAfter: 10 }, 429);
     if (reason === 'salon_busy') return createErrorResponse('client_assistant_busy', M['server.clientAssistant.salonBusy'], { retryAfter: 30 }, 429);
+    if (reason === 'guest_limit') return createErrorResponse('client_assistant_guest_limit', M['server.clientAssistant.guestLimit'], undefined, 429);
     if (reason === 'client_month') return createErrorResponse('client_assistant_month_limit', M['server.clientAssistant.monthLimit'], undefined, 429);
     // Off, out of messages or out of money: one answer, no tariff words.
     return unavailable();
+}
+
+async function checkGuestAddress(req: Request) {
+    const minute = await checkRateLimit(req, { keyPrefix: 'guest-minute', maxRequests: CLIENT_ASSISTANT_LIMITS.guestPerAddressPerMinute, windowMs: MINUTE }, CLIENT_CHAT_ROUTE);
+    return minute.success
+        ? checkRateLimit(req, { keyPrefix: 'guest-day', maxRequests: CLIENT_ASSISTANT_LIMITS.guestPerAddressPerDay, windowMs: DAY }, CLIENT_CHAT_ROUTE)
+        : minute;
 }
 
 /** POST /api/public/salons/[slug]/assistant/chat {messages, locale?} → SSE delta / tool / draft / done / error. */
 export async function runClientAssistantChatHttp(req: Request, context: unknown): Promise<Response> {
     if (!clientAssistantEnabled()) return unavailable();
     const auth = await resolveRequestAuthContext(req, 'ClientAssistant');
-    if (auth instanceof Response) return authRequired();
-    const userId = auth.user.id;
+    const guestHash = guestHashOf(req);
+    if (auth instanceof Response && (auth.status !== 401 || !guestHash)) return authRequired();
+    const client: ChatClient = auth instanceof Response ? { userId: null, guestHash: guestHash as string } : { userId: auth.user.id, guestHash: null };
 
-    // Per client across every salon, before any salon read or body parse: 5 a minute and 20 a day.
-    const limit = await checkVerifiedUserRateLimits(req, CLIENT_CHAT_ROUTE, userId, [
+    // Before any salon read or body parse: a client across every salon, 5 a minute and 20 a day; guests by address.
+    const limit = client.userId === null ? await checkGuestAddress(req) : await checkVerifiedUserRateLimits(req, CLIENT_CHAT_ROUTE, client.userId, [
         { maxRequests: CLIENT_ASSISTANT_LIMITS.messagesPerMinute, windowMs: MINUTE },
         { maxRequests: CLIENT_ASSISTANT_LIMITS.messagesPerDay, windowMs: DAY },
     ]);
@@ -260,11 +281,13 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
 
     const salon = await resolveSalon(context);
     if (isResponse(salon)) return salon;
-    const ctx: SalonContext = { salon, auth: { userId, db: auth.supabase as unknown as ClientToolContext['db'] } };
+    // A guest has no session to read with: no tool uses it for them (my_bookings refuses first).
+    const db = auth instanceof Response ? createSupabaseAnonClient() : auth.supabase;
+    const ctx: SalonContext = { salon, auth: { client, db: db as unknown as ClientToolContext['db'] } };
     const bizId = salon.biz.id;
 
     const admin = getServiceClient();
-    const reserve = await reserveClientMessage(admin, bizId, userId);
+    const reserve = await reserveClientMessage(admin, bizId, client);
     if (reserve.kind === 'unavailable') return unavailable();
     if (reserve.kind === 'refused') return refusalResponse(reserve.reason);
     const usageId = reserve.usageId;
@@ -296,7 +319,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
             anon: createSupabaseAnonClient() as unknown as ClientToolContext['anon'],
             db: ctx.auth.db,
             admin: admin as unknown as ClientToolContext['admin'],
-            userId, locale, today, tz,
+            userId: ctx.auth.client.userId, guestHash: ctx.auth.client.guestHash, locale, today, tz,
             drafts: { count: 0 },
             onDraft: (draft) => emitDraft(draft),
             onSlots: (starts) => emitSlots(starts),
@@ -334,7 +357,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                         client: createAssistantClient(),
                         model,
                         messages: conversation.messages,
-                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale }),
+                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale, guest: ctx.auth.client.userId === null }),
                         executeTool: (name, input) => executeClientTool(toolContext, name, input),
                         tools: CLIENT_ASSISTANT_TOOLS,
                         system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
@@ -404,12 +427,15 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
 
 // ------------------------------------------------------------------------------------------------ drafts
 
-type DraftScope = { bizId: string; clientId: string; draftId: string; admin: ReturnType<typeof getServiceClient> };
+type DraftScope = { bizId: string; client: ChatClient; draftId: string; admin: ReturnType<typeof getServiceClient> };
 
-async function resolveDraftScope(req: Request, context: unknown): Promise<DraftScope | NextResponse> {
+/** guestAllowed: a visitor without an account may cancel their own draft; only a signed-in client confirms one. */
+async function resolveDraftScope(req: Request, context: unknown, guestAllowed: boolean): Promise<DraftScope | NextResponse> {
     if (!clientAssistantEnabled()) return unavailable();
     const auth = await resolveRequestAuthContext(req, 'ClientAssistantDraft');
-    if (auth instanceof Response) return authRequired();
+    const guestHash = guestHashOf(req);
+    if (auth instanceof Response && (!guestAllowed || auth.status !== 401 || !guestHash)) return authRequired();
+    const client: ChatClient = auth instanceof Response ? { userId: null, guestHash: guestHash as string } : { userId: auth.user.id, guestHash: null };
     const slug = await slugOf(context);
     if (!slug) return notFound();
     let bizId: string | null;
@@ -421,9 +447,10 @@ async function resolveDraftScope(req: Request, context: unknown): Promise<DraftS
     if (!bizId) return notFound();
     const draftId = await getRouteParam(context, 'id');
     if (!draftId || !UUID.test(draftId)) return createErrorResponse('client_assistant_draft_not_found', M['server.clientAssistant.draft.notFound'], undefined, 404);
-    const limit = await checkVerifiedUserRateLimits(req, CLIENT_DRAFTS_ROUTE, auth.user.id, [
-        { maxRequests: CLIENT_ASSISTANT_LIMITS.draftActionsPerMinute, windowMs: MINUTE },
-    ]);
+    const perMinute = { maxRequests: CLIENT_ASSISTANT_LIMITS.draftActionsPerMinute, windowMs: MINUTE };
+    const limit = client.userId === null
+        ? await checkRateLimit(req, { ...perMinute, keyPrefix: 'guest-minute' }, CLIENT_DRAFTS_ROUTE)
+        : await checkVerifiedUserRateLimits(req, CLIENT_DRAFTS_ROUTE, client.userId, [perMinute]);
     if (!limit.success) {
         if (limit.unavailable) return createErrorResponse('service_unavailable', M['server.clientAssistant.draft.unavailable'], undefined, 503);
         return createErrorResponse('rate_limit', M['server.clientAssistant.draft.rateLimited'], { retryAfter: limit.retryAfter ?? 60 }, 429);
@@ -432,15 +459,20 @@ async function resolveDraftScope(req: Request, context: unknown): Promise<DraftS
     // The salon turned the chat off: its open cards can no longer be booked from here (the normal flow stays).
     const status = await readClientAssistantStatus(admin, bizId);
     if (!status?.enabled) return unavailable();
-    return { bizId, clientId: auth.user.id, draftId, admin };
+    // Prepared before signing in, in this very tab: the draft becomes this client's own.
+    if (client.userId !== null && guestHash) {
+        await adoptGuestDraft({ admin: admin as unknown as ClientDraftRpc, bizId, clientId: client.userId, draftId, guestHash });
+    }
+    return { bizId, client, draftId, admin };
 }
 
 /** POST …/drafts/[id]/confirm → {ok, booking_id, already_confirmed}. Does not use the salon's message quota. */
 export async function runClientDraftConfirmHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const scope = await resolveDraftScope(req, context);
+    const scope = await resolveDraftScope(req, context, false);
     if (isResponse(scope)) return scope;
+    if (scope.client.userId === null) return authRequired();
     const result = await confirmClientDraft({
-        admin: scope.admin as unknown as ClientDraftRpc, req, bizId: scope.bizId, clientId: scope.clientId, draftId: scope.draftId,
+        admin: scope.admin as unknown as ClientDraftRpc, req, bizId: scope.bizId, clientId: scope.client.userId, draftId: scope.draftId,
     });
     switch (result.kind) {
         case 'confirmed':
@@ -464,9 +496,9 @@ export async function runClientDraftConfirmHttp(req: Request, context: unknown):
 
 /** POST …/drafts/[id]/cancel → {ok, status}. */
 export async function runClientDraftCancelHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const scope = await resolveDraftScope(req, context);
+    const scope = await resolveDraftScope(req, context, true);
     if (isResponse(scope)) return scope;
-    const result = await cancelClientDraft({ admin: scope.admin as unknown as ClientDraftRpc, bizId: scope.bizId, clientId: scope.clientId, draftId: scope.draftId });
+    const result = await cancelClientDraft({ admin: scope.admin as unknown as ClientDraftRpc, bizId: scope.bizId, client: scope.client, draftId: scope.draftId });
     switch (result.kind) {
         case 'cancelled':
         case 'expired':

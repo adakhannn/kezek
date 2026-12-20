@@ -13,6 +13,7 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.limiterUnavailable': 'Чаттагы билдирүүлөрдүн чегин текшере алган жокпуз. Кийинчерээк аракет кылыңыз.',
     'server.clientAssistant.busy': 'Чат мурунку билдирүүңүзгө али жооп берип жатат. Жоопту күтүп, кайра жазыңыз.',
     'server.clientAssistant.salonBusy': 'Жазылуу чаты азыр бош эмес. Бир мүнөттөн кийин аракет кылыңыз.',
+    'server.clientAssistant.guestLimit': 'Чатта сүйлөшүүнү улантуу үчүн кириңиз.',
     'server.clientAssistant.monthLimit': 'Бул айда бул чатка 30 билдирүү жаздыңыз. Кадимки жол менен жазылыңыз — ал мурункудай эле иштейт.',
     'server.clientAssistant.stream.failed': 'Жооп бере алган жокмун. Кайра жазып көрүңүз.',
     'server.clientAssistant.stream.interrupted': 'Жооп үзүлүп калды. Кайра жазыңыз.',

@@ -13,6 +13,7 @@
 //   * client drafts: only while the salon opted in; kind 'client'; another client, another business or an owner draft is
 //     not_found; claim once (busy), double confirm = same booking, slot taken releases, expiry, cancel, late takeover
 //     settled from the booking receipt; the global sweep of 20261231090000 covers client drafts.
+//   * guests (20261231370000): their own ceilings under the salon's, drafts adopted once by the token after signing in;
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -138,6 +139,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await sql(read('20261231100000_client_assistant.sql'));
         // 20261231110000 recreates the owner's settings card (required_plan, a 0 cost cap reads not_in_plan): the live one.
         await sql(liveFunctionSql('public.client_assistant_settings(uuid,uuid)'));
+        await sql(read('20261231370000_client_assistant_guests.sql'));
         // 20261231120000 (weekly digest) recreates assistant_lapsed_clients with the surname initial: the live one.
         await sql(liveFunctionSql('public.assistant_lapsed_clients(uuid,uuid,integer,integer)'));
 
@@ -156,7 +158,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal(await sql(`select relrowsecurity from pg_class where oid = 'public.client_assistant_usage'::regclass;`), 't', 'RLS on');
         const fns = await sql(`select string_agg(p.oid::regprocedure::text, '|' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname like 'client\\_assistant\\_%';`);
-        assert.equal(fns.split('|').length, 9, 'nine public functions');
+        assert.equal(fns.split('|').length, 13, 'thirteen public functions');
         for (const fn of fns.split('|')) {
             const access = await sql(`select has_function_privilege('anon', '${fn}', 'execute') || ',' || has_function_privilege('authenticated', '${fn}', 'execute')
                 || ',' || has_function_privilege('service_role', '${fn}', 'execute');`);
@@ -172,7 +174,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         console.log('PASS grants: ledger closed, service role only, definer functions with a pinned search_path');
 
         // ---------------------------------------------------------------- opt-in
-        assert.deepEqual(await status('a'), { enabled: false, available: false }, 'off by default');
+        assert.deepEqual(await status('a'), { enabled: false, available: false, guest: false }, 'off by default');
         assert.deepEqual(await reserve('a'), { allowed: false, reason: 'disabled' });
         await fails(`set role service_role; select public.client_assistant_create_booking_draft('${biz.a}', '${client}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`,
             /CLIENT_ASSISTANT_DISABLED/, 'no drafts while off');
@@ -185,7 +187,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal((await toggle('a', true)).enabled, true);
         assert.equal((await toggle('a', false, platformAdmin)).enabled, false, 'a platform admin may switch it');
         await toggle('a', true);
-        assert.deepEqual(await status('a'), { enabled: true, available: true });
+        assert.deepEqual(await status('a'), { enabled: true, available: true, guest: true });
         console.log('PASS opt-in: off by default, owner or platform admin only');
 
         // ---------------------------------------------------------------- prelaunch quota and ledger
@@ -212,7 +214,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal(hundredth.allowed, true, 'the 100th message');
         await settle(hundredth.usage_id, 'a', 'answered', 0);
         assert.deepEqual(await reserve('a'), { allowed: false, reason: 'quota' });
-        assert.deepEqual(await status('a'), { enabled: true, available: false }, 'exhausted: the page hides the chat');
+        assert.deepEqual(await status('a'), { enabled: true, available: false, guest: false }, 'exhausted: the page hides the chat');
         assert.equal((await settings('a')).exhausted_reason, 'quota');
         await sql(`update public.client_assistant_usage set created_at = now() - interval '40 days' where biz_id = '${biz.a}';`);
         assert.equal((await settings('a')).used, 0, 'last month does not count');
@@ -403,6 +405,63 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal((await row(stuck)).status, 'expired', 'no receipt: expired');
         assert.equal((await row(lapsed)).status, 'expired');
         console.log('PASS global sweep: client drafts too');
+
+        // ---------------------------------------------------------------- guests (20261231370000)
+        const guest = hash('guest-1');
+        const reserveGuest = (b, who = guest) => json(`select public.client_assistant_reserve_guest_message('${biz[b]}', '${who}');`);
+        const guestDraft = (who = guest) => json(`select public.client_assistant_create_guest_draft('${biz.b}', '${who}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`);
+        const adopt = (draft, who, token = guest, b = 'b') => svc(`select public.client_assistant_adopt_guest_draft('${draft}', '${biz[b]}', '${who}', '${token}');`);
+        const cancelGuest = (draft, token = guest) => json(`select public.client_assistant_cancel_guest_draft('${draft}', '${biz.b}', '${token}');`);
+        await sql(`delete from public.client_assistant_usage where biz_id in ('${biz.b}', '${biz.start}');`);
+        await toggle('b', true);
+        await sql(`update public.billing_settings set launched_at = null;`);
+        assert.equal((await status('b')).guest, true);
+        const g1 = await reserveGuest('b');
+        assert.equal(g1.allowed, true);
+        assert.deepEqual(await reserveGuest('b'), { allowed: false, reason: 'client_busy' });
+        assert.equal((await reserveGuest('b', hash('guest-2'))).allowed, true);
+        assert.deepEqual(await reserveGuest('b', hash('guest-3')), { allowed: false, reason: 'salon_busy' }, 'the third place in flight is for signed-in clients');
+        assert.equal((await reserve('b', client3)).allowed, true);
+        await sql(`delete from public.client_assistant_usage where biz_id = '${biz.b}';`);
+        const past = (count, who, age, cost = 0) => sql(`insert into public.client_assistant_usage(biz_id, guest_hash, status, created_at, cost_micro_usd)
+            select '${biz.b}', '${who}', case when n % 2 = 0 then 'failed' else 'answered' end, ${age}, ${cost} from generate_series(1, ${count}) n;`);
+        await past(10, guest, 'now()');
+        assert.deepEqual(await reserveGuest('b'), { allowed: false, reason: 'guest_limit' }, '10 messages of one guest, failed ones too');
+        assert.equal((await status('b')).guest, true);
+        await past(10, hash('guest-4'), 'now()');
+        const full = await status('b');
+        assert.deepEqual([full.available, full.guest], [true, false], '20 guest messages a day: guests sign in, clients go on');
+        assert.deepEqual(await reserveGuest('b', hash('guest-5')), { allowed: false, reason: 'guest_limit' });
+        assert.equal((await reserve('b', client3)).allowed, true, 'a signed-in client still writes');
+        await sql(`delete from public.client_assistant_usage where biz_id = '${biz.b}';`);
+        await past(1, hash('guest-6'), 'now()', 1500000);
+        assert.deepEqual(await reserveGuest('b'), { allowed: false, reason: 'guest_limit' }, 'half of the cost cap');
+        await sql(`delete from public.client_assistant_usage where biz_id = '${biz.b}';`);
+        console.log('PASS guests: own ceilings per guest, day, cost and in flight; signed-in clients unaffected');
+
+        const gd = (await guestDraft()).id;
+        assert.equal((await row(gd)).actor_id, null);
+        assert.deepEqual(await claim(gd, 'b', client3), { outcome: 'not_found' }, 'a guest draft cannot be claimed');
+        assert.equal(await adopt(gd, client3, hash('somebody else')), 'f', 'another token adopts nothing');
+        assert.equal(await adopt(gd, client3, guest, 'a'), 'f', 'another business adopts nothing');
+        assert.deepEqual(await cancelGuest(gd, hash('somebody else')), { outcome: 'not_found' });
+        assert.equal(await adopt(gd, client3), 't');
+        assert.equal(await adopt(gd, client4), 'f', 'adopted once');
+        assert.deepEqual(await claim(gd, 'b', client4), { outcome: 'not_found' });
+        assert.deepEqual(await cancelGuest(gd), { outcome: 'not_found' }, 'the token no longer reaches an adopted draft');
+        assert.equal((await claim(gd, 'b', client3)).outcome, 'claimed');
+        const gone = (await guestDraft()).id;
+        assert.deepEqual(await cancelGuest(gone), { outcome: 'cancelled' });
+        assert.equal(await adopt(gone, client3), 't');
+        assert.deepEqual(await claim(gone, 'b', client3), { outcome: 'cancelled' });
+        const late = (await guestDraft()).id;
+        await sql(`update public.assistant_booking_drafts set expires_at = now() - interval '1 minute' where id = '${late}';`);
+        await svc(`select public.assistant_sweep_booking_drafts(500);`);
+        assert.equal((await row(late)).status, 'expired', 'the global sweep covers guest drafts');
+        await fails(`insert into public.assistant_booking_drafts(biz_id, payload, summary) values ('${biz.b}', '{}', '{}');`, /owner_check/);
+        await fails(`set role authenticated; select public.client_assistant_adopt_guest_draft('${late}', '${biz.b}', '${client3}', '${guest}');`, /permission denied/);
+        await fails(`set role anon; select public.client_assistant_reserve_guest_message('${biz.b}', '${guest}');`, /permission denied/);
+        console.log('PASS guest drafts: adopted once, by the token only; cancel, expiry, no client grants');
 
         // ---------------------------------------------------------------- switched off: no new drafts
         await toggle('a', false);

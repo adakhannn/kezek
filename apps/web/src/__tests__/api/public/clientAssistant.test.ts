@@ -3,6 +3,8 @@
  * check, the client chat (SSE), confirm / cancel of a chat draft and the owner's settings. The salon always comes from
  * the slug on the server and the client from the session; the Anthropic SDK and the booking command are mocked.
  */
+import { createHash } from 'node:crypto';
+
 import { GET as statusGET } from '@/app/api/public/salons/[slug]/assistant/route';
 import { POST as chatPOST } from '@/app/api/public/salons/[slug]/assistant/chat/route';
 import { POST as confirmPOST } from '@/app/api/public/salons/[slug]/assistant/drafts/[id]/confirm/route';
@@ -23,6 +25,7 @@ jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jes
 jest.mock('@/lib/quickHoldHttpService', () => ({ createSignedInQuickHold: jest.fn() }));
 jest.mock('@/lib/bookingRequestService', () => ({ isFinalBookingFailure: jest.fn(() => false) }));
 jest.mock('@/lib/rateLimit', () => ({
+    checkRateLimit: jest.fn(),
     checkVerifiedUserRateLimits: jest.fn(),
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
     RateLimitConfigs: { publicRead: {}, normal: {} },
@@ -39,7 +42,7 @@ const { resolveRequestAuthContext, resolveOptionalRequestUser } = jest.requireMo
 const { readPublicBusinessPage } = jest.requireMock('@/lib/publicBusinessPageData');
 const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
 const { createSignedInQuickHold } = jest.requireMock('@/lib/quickHoldHttpService');
-const { checkVerifiedUserRateLimits } = jest.requireMock('@/lib/rateLimit');
+const { checkRateLimit, checkVerifiedUserRateLimits } = jest.requireMock('@/lib/rateLimit');
 const { createAssistantClient } = jest.requireMock('@/lib/assistant/assistantClient');
 
 const BIZ = '00000000-0000-4000-8000-00000000b122';
@@ -155,6 +158,7 @@ beforeEach(() => {
     readPublicBusinessPage.mockResolvedValue(salon());
     getServiceClient.mockReturnValue({ rpc, from: jest.fn() });
     checkVerifiedUserRateLimits.mockResolvedValue({ success: true });
+    checkRateLimit.mockResolvedValue({ success: true });
     createAssistantClient.mockReturnValue({ beta: { messages: { stream } } });
     rpcAnswers({
         client_assistant_status: { data: { enabled: true, available: true } },
@@ -172,7 +176,7 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
     test('on: enabled and the viewer key (a hash, never the user id), the business resolved from the slug', async () => {
         const response = await status();
         const body = await response.json();
-        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), whatsapp_url: null, telegram_url: null });
+        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), guest_token: null, whatsapp_url: null, telegram_url: null });
         expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
         expect(JSON.stringify(body)).not.toContain(CLIENT);
         expect(clientChatViewerKey('00000000-0000-4000-8000-0000000000e2')).not.toBe(body.viewer);
@@ -182,12 +186,12 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
 
     test('a guest sees the entry too (viewer null)', async () => {
         resolveOptionalRequestUser.mockResolvedValue(null);
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, whatsapp_url: null, telegram_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null });
     });
 
     test('deployment gate off: answered before the session is read', async () => {
         process.env.ASSISTANT_ENABLED = 'false';
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, whatsapp_url: null, telegram_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null });
         expect(resolveOptionalRequestUser).not.toHaveBeenCalled();
     });
 
@@ -659,5 +663,81 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         expect(rpc).not.toHaveBeenCalled();
         expect(isBusinessOwner).not.toHaveBeenCalled();
         expect((await settingsGET(settingsRequest({ 'x-kezek-biz-id': BIZ }))).status).toBe(200);
+    });
+});
+
+describe('a visitor without an account', () => {
+    const TOKEN = 'ab'.repeat(32);
+    const HASH = createHash('sha256').update(`kezek.clientChatGuest:${TOKEN}`, 'utf8').digest('hex');
+    const post = (path: string, headers: Record<string, string> = { 'x-kezek-chat-guest': TOKEN }, body?: unknown) =>
+        new Request(`http://localhost/api/public/salons/test-2/assistant/${path}`, { method: 'POST', headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const ask = (headers?: Record<string, string>) =>
+        chatPOST(post('chat', headers, { messages: [{ role: 'user', content: 'Запишите на завтра' }], locale: 'ru' }), ctx({ slug: 'test-2' }));
+
+    beforeEach(() => {
+        resolveRequestAuthContext.mockImplementation(async () => new Response(null, { status: 401 }));
+        resolveOptionalRequestUser.mockResolvedValue(null);
+        rpcAnswers({
+            client_assistant_status: { data: { enabled: true, available: true, guest: true } },
+            client_assistant_reserve_guest_message: { data: { allowed: true, usage_id: USAGE } },
+            client_assistant_settle_message: { data: true },
+            client_assistant_cancel_guest_draft: { data: { outcome: 'cancelled' } },
+            client_assistant_adopt_guest_draft: { data: true },
+            client_assistant_claim_booking_draft: { data: { outcome: 'confirmed', booking_id: BOOKING } },
+        });
+    });
+
+    test('the status gives a guest a key, a signed-in client none', async () => {
+        const read = async () => (await statusGET(new Request('http://localhost/api/public/salons/test-2/assistant'), ctx({ slug: 'test-2' }))).json();
+        const first = await read();
+        expect(first.guest_token).toMatch(/^[0-9a-f]{64}$/);
+        expect((await read()).guest_token).not.toBe(first.guest_token);
+        resolveOptionalRequestUser.mockResolvedValue({ id: CLIENT });
+        expect((await read()).guest_token).toBeNull();
+    });
+
+    test('chats under the hash of the key, limited by address; the model knows nobody is signed in', async () => {
+        replies([{ tool: 'my_bookings' }, { text: ['Есть время завтра.'] }]);
+        const response = await ask();
+        expect(response.status).toBe(200);
+        expect((await events(response)).map((f) => f.event)).toEqual(expect.arrayContaining(['delta', 'done']));
+        expect(rpc).toHaveBeenCalledWith('client_assistant_reserve_guest_message', { p_biz: BIZ, p_guest_hash: HASH });
+        expect(JSON.stringify(rpc.mock.calls)).not.toContain(TOKEN);
+        expect(checkRateLimit).toHaveBeenCalledTimes(2);
+        expect(checkVerifiedUserRateLimits).not.toHaveBeenCalled();
+        expect(JSON.stringify(sent[0].messages)).toContain('not signed in to Kezek');
+        expect(JSON.stringify(sent[1].messages)).toContain('not_signed_in');
+    });
+
+    test('no key, a malformed key or a failed session check: sign in, as before', async () => {
+        expect((await ask({})).status).toBe(401);
+        expect((await ask({ 'x-kezek-chat-guest': 'short' })).status).toBe(401);
+        resolveRequestAuthContext.mockImplementation(async () => new Response(null, { status: 503 }));
+        expect((await ask()).status).toBe(401);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test('limits: the address and the guests\' share of the salon', async () => {
+        rpcAnswers({ client_assistant_reserve_guest_message: { data: { allowed: false, reason: 'guest_limit' } } });
+        const full = await ask();
+        expect([full.status, (await full.json()).error]).toEqual([429, 'client_assistant_guest_limit']);
+        checkRateLimit.mockResolvedValue({ success: false, retryAfter: 30 });
+        expect((await (await ask()).json()).error).toBe('client_assistant_rate_limited');
+        expect(stream).not.toHaveBeenCalled();
+    });
+
+    test('cancels an own card, cannot book; after signing in the card is adopted, then booked', async () => {
+        const params = ctx({ slug: 'test-2', id: DRAFT });
+        expect((await cancelPOST(post(`drafts/${DRAFT}/cancel`), params)).status).toBe(200);
+        expect(rpc).toHaveBeenCalledWith('client_assistant_cancel_guest_draft', { p_id: DRAFT, p_biz: BIZ, p_guest_hash: HASH });
+        expect((await confirmPOST(post(`drafts/${DRAFT}/confirm`), params)).status).toBe(401);
+        expect(rpc).not.toHaveBeenCalledWith('client_assistant_claim_booking_draft', expect.anything());
+
+        resolveRequestAuthContext.mockResolvedValue({ user: { id: CLIENT }, supabase: {} });
+        const booked = await confirmPOST(post(`drafts/${DRAFT}/confirm`), params);
+        expect(await booked.json()).toMatchObject({ booking_id: BOOKING });
+        const names = rpc.mock.calls.map(([name]) => name);
+        expect(names.indexOf('client_assistant_adopt_guest_draft')).toBeLessThan(names.indexOf('client_assistant_claim_booking_draft'));
+        expect(rpc).toHaveBeenCalledWith('client_assistant_adopt_guest_draft', { p_id: DRAFT, p_biz: BIZ, p_client: CLIENT, p_guest_hash: HASH });
     });
 });

@@ -49,7 +49,10 @@ export type ClientToolContext = {
     db: Reader;
     /** Service client: only client_assistant_create_booking_draft (scoped by business and client in SQL). */
     admin: Rpc;
-    userId: string;
+    /** The signed-in client; null for a visitor without an account (guestHash) and a messenger's sender. */
+    userId: string | null;
+    /** Hash of the guest token: the draft belongs to it until the visitor signs in. */
+    guestHash?: string | null;
     locale: ReportsLocale;
     /** The salon's today, YYYY-MM-DD. */
     today: string;
@@ -325,7 +328,8 @@ function engineContext(ctx: ClientToolContext): EngineContext {
         // Public reads only: the anonymous client sees what the salon page shows (RLS), scoped by the salon id below.
         admin: ctx.anon as unknown as EngineAdmin,
         bizId: ctx.salon.biz.id,
-        actorId: ctx.userId,
+        // Only the owner assistant's own proposals use it.
+        actorId: ctx.userId ?? '',
         tz: ctx.tz,
         locale: ctx.locale,
         clientRefs: new Map(),
@@ -368,11 +372,14 @@ export const MY_BOOKINGS_COLUMNS = 'id,start_at,end_at,status,service:services(n
 
 /** The client's own upcoming bookings in this salon: the client's session (RLS) and client_id = the signed-in user. */
 async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
+    if (!ctx.messenger && !ctx.userId) {
+        return fail('not_signed_in', 'The client is not signed in, so their bookings are not known. Say that they are in the My bookings section after signing in.');
+    }
     const now = new Date((ctx.now ?? Date.now)()).toISOString();
     const { data, error } = ctx.messenger ? await ctx.messenger.readBookings() : await ctx.db.from('bookings')
         .select(MY_BOOKINGS_COLUMNS)
         .eq('biz_id', ctx.salon.biz.id)
-        .eq('client_id', ctx.userId)
+        .eq('client_id', ctx.userId as string)
         .in('status', ['hold', 'confirmed'])
         .gte('start_at', now)
         .order('start_at', { ascending: true })
@@ -505,10 +512,10 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
     if (ctx.messenger) {
         created = await ctx.messenger.saveDraft(payload, summary);
     } else {
-        const { data, error } = await ctx.admin.rpc('client_assistant_create_booking_draft', {
-            p_biz: ctx.salon.biz.id, p_client: ctx.userId, p_payload: payload, p_summary: summary,
-        });
-        if (error) logError('ClientAssistant', 'client_assistant_create_booking_draft failed', { code: error.code ?? null });
+        const { data, error } = ctx.userId
+            ? await ctx.admin.rpc('client_assistant_create_booking_draft', { p_biz: ctx.salon.biz.id, p_client: ctx.userId, p_payload: payload, p_summary: summary })
+            : await ctx.admin.rpc('client_assistant_create_guest_draft', { p_biz: ctx.salon.biz.id, p_guest_hash: ctx.guestHash, p_payload: payload, p_summary: summary });
+        if (error) logError('ClientAssistant', 'The booking draft could not be saved', { code: error.code ?? null });
         created = error ? null : data as { id?: unknown; expires_at?: unknown } | null;
     }
     if (typeof created?.id !== 'string' || typeof created.expires_at !== 'string') {

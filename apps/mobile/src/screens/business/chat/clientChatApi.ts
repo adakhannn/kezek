@@ -1,6 +1,7 @@
 import { ApiError } from '@shared-client/api';
 
 import { apiRequest } from '../../../lib/api';
+import { guestChatToken, keepGuestChatToken } from '../../../lib/assistant/chatHistory';
 import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
 
 /**
@@ -9,10 +10,16 @@ import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant
  */
 export const CLIENT_CHAT_LIMITS = { maxMessageChars: 500, maxHistoryMessages: 8, maxHistoryChars: 1000 } as const;
 
+/** The guest's key; after signing in it still goes with a card prepared before that. */
+function guestHeader(): Record<string, string> {
+    const token = guestChatToken();
+    return token ? { 'X-Kezek-Chat-Guest': token } : {};
+}
+
 const base = (slug: string) => `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
 
-/** whatsappUrl: «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), the salon's wa.me link or null. */
-export type ClientChatStatus = { enabled: boolean; viewer: string | null; whatsappUrl: string | null };
+/** guest: a visitor without an account may write (otherwise they sign in first); whatsappUrl: «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), the salon's wa.me link or null. */
+export type ClientChatStatus = { enabled: boolean; viewer: string | null; guest: boolean; whatsappUrl: string | null };
 
 /** Only a wa.me link with the prefilled text is opened (never an arbitrary URL from the response). */
 export function isWhatsAppUrl(value: unknown): value is string {
@@ -27,11 +34,11 @@ export const clientChatKeys = {
 /** GET …/assistant → {enabled, viewer, whatsapp_url}. Any failure reads as off: the salon page stays exactly as it was. */
 export async function fetchClientChatStatus(slug: string): Promise<ClientChatStatus> {
     try {
-        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null }>(base(slug));
+        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null }>(base(slug));
         const viewer = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
-        return { enabled: json?.enabled === true, viewer, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null };
+        return { enabled: json?.enabled === true, viewer, guest: !viewer && keepGuestChatToken(json?.guest_token) !== null, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null };
     } catch {
-        return { enabled: false, viewer: null, whatsappUrl: null };
+        return { enabled: false, viewer: null, guest: false, whatsappUrl: null };
     }
 }
 
@@ -60,7 +67,7 @@ export function streamClientChat(
     body: { messages: { role: 'user' | 'assistant'; content: string }[]; locale: string },
     handlers: Pick<SseRequest, 'onFrame' | 'signal'>,
 ): Promise<SseResult> {
-    return postSse({ path: `${base(slug)}/chat`, body, ...handlers });
+    return postSse({ path: `${base(slug)}/chat`, body, headers: guestHeader(), ...handlers });
 }
 
 export type ClientDraftAnswer = {
@@ -73,7 +80,7 @@ export type ClientDraftAnswer = {
 
 async function postDraft(path: string): Promise<ClientDraftAnswer> {
     try {
-        return await apiRequest<ClientDraftAnswer>(path, { method: 'POST', body: '{}' });
+        return await apiRequest<ClientDraftAnswer>(path, { method: 'POST', headers: guestHeader(), body: '{}' });
     } catch (error) {
         // A 4xx/5xx with a JSON body is an answer: its code decides the card.
         if (error instanceof ApiError && error.status && error.details && typeof error.details === 'object') {

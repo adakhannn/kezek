@@ -48,7 +48,26 @@ export function purgeOtherClientChatHistory(viewer: string | null): void {
     }
 }
 
+/** The history key of a visitor without an account, where a signed-in client has the hash of their id. */
+export const GUEST_VIEWER = 'guest';
+let guestToken: string | null = null;
+
+/**
+ * The key of a visitor without an account (from the client chat's status GET), the proof that a draft prepared before
+ * signing in is theirs. In memory only, the first one of this app run; gone with the histories.
+ */
+export function keepGuestChatToken(fresh: unknown): string | null {
+    if (typeof fresh !== 'string' || !/^[0-9a-f]{64}$/.test(fresh)) return null;
+    guestToken ??= fresh;
+    return guestToken;
+}
+
+export function guestChatToken(): string | null {
+    return guestToken;
+}
+
 export function clearChatHistories(): void {
     store.clear();
+    guestToken = null;
     generation += 1;
 }

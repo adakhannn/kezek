@@ -12,13 +12,14 @@ export type ClientReserveResult =
     /**
      * disabled: the salon turned the chat off; quota / cost_cap: nothing left this month (the client sees one message);
      * client_busy: this client's previous message is still being answered (any salon); salon_busy: 3 messages of the
-     * salon in flight; client_month: 30 messages of this client to this salon this month.
+     * salon in flight; client_month: 30 messages of this client to this salon this month; guest_limit: no messages left for
+     * a visitor without an account (their own, or all guests' share of this salon): signing in helps.
      */
     | { kind: 'refused'; reason: RefusalReason }
     | { kind: 'unavailable' };
 
-export type RefusalReason = 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month';
-const REASONS: readonly RefusalReason[] = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month'];
+export type RefusalReason = 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month' | 'guest_limit';
+const REASONS: readonly RefusalReason[] = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month', 'guest_limit'];
 
 export type ClientExhaustedReason = 'not_in_plan' | 'quota' | 'cost_cap';
 
@@ -41,8 +42,11 @@ const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(va
 const str = (value: unknown) => (typeof value === 'string' && value ? value : null);
 const isForbidden = (error: { message?: string } | null) => (error?.message ?? '').includes('CLIENT_ASSISTANT_FORBIDDEN');
 
-/** {enabled, available} of a salon; null when it could not be read (the page then shows no chat). */
-export async function readClientAssistantStatus(admin: DbRpcClient, bizId: string): Promise<{ enabled: boolean; available: boolean } | null> {
+/**
+ * {enabled, available, guest} of a salon (guest: may a visitor without an account write now; false on a database without
+ * 20261231370000, where the chat asks to sign in first); null when it could not be read (the page then shows no chat).
+ */
+export async function readClientAssistantStatus(admin: DbRpcClient, bizId: string): Promise<{ enabled: boolean; available: boolean; guest: boolean } | null> {
     try {
         const { data, error } = await admin.rpc('client_assistant_status', { p_biz: bizId });
         if (error) {
@@ -50,16 +54,21 @@ export async function readClientAssistantStatus(admin: DbRpcClient, bizId: strin
             return null;
         }
         const row = (data ?? {}) as Record<string, unknown>;
-        return { enabled: row.enabled === true, available: row.available === true };
+        return { enabled: row.enabled === true, available: row.available === true, guest: row.guest === true };
     } catch (error) {
         logError('ClientAssistantQuota', 'client_assistant_status threw', { name: error instanceof Error ? error.name : typeof error });
         return null;
     }
 }
 
-export async function reserveClientMessage(admin: DbRpcClient, bizId: string, clientId: string): Promise<ClientReserveResult> {
+/** Who writes to the chat: a signed-in client, or a visitor without an account (the hash of the token of their tab). */
+export type ChatClient = { userId: string; guestHash: null } | { userId: null; guestHash: string };
+
+export async function reserveClientMessage(admin: DbRpcClient, bizId: string, client: ChatClient): Promise<ClientReserveResult> {
     try {
-        const { data, error } = await admin.rpc('client_assistant_reserve_message', { p_biz: bizId, p_client: clientId });
+        const { data, error } = client.userId !== null
+            ? await admin.rpc('client_assistant_reserve_message', { p_biz: bizId, p_client: client.userId })
+            : await admin.rpc('client_assistant_reserve_guest_message', { p_biz: bizId, p_guest_hash: client.guestHash });
         if (error) {
             logError('ClientAssistantQuota', 'client_assistant_reserve_message failed', { code: error.code ?? null });
             return { kind: 'unavailable' };

@@ -345,7 +345,7 @@ export type Database = {
             };
             "assistant_booking_drafts": {
                 Row: {
-                    "actor_id": string;
+                    "actor_id": string | null;
                     "biz_id": string;
                     "booking_id": string | null;
                     "claimed_at": string | null;
@@ -353,6 +353,7 @@ export type Database = {
                     "created_at": string;
                     "expires_at": string;
                     "finished_at": string | null;
+                    "guest_hash": string | null;
                     "id": string;
                     "kind": string;
                     "payload": NonNullable<Json>;
@@ -361,7 +362,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
-                    "actor_id": string;
+                    "actor_id"?: string | null;
                     "biz_id": string;
                     "booking_id"?: string | null;
                     "claimed_at"?: string | null;
@@ -369,6 +370,7 @@ export type Database = {
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
+                    "guest_hash"?: string | null;
                     "id"?: string;
                     "kind"?: string;
                     "payload": NonNullable<Json>;
@@ -376,7 +378,7 @@ export type Database = {
                     "summary": NonNullable<Json>;
                 };
                 Update: {
-                    "actor_id"?: string;
+                    "actor_id"?: string | null;
                     "biz_id"?: string;
                     "booking_id"?: string | null;
                     "claimed_at"?: string | null;
@@ -384,6 +386,7 @@ export type Database = {
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
+                    "guest_hash"?: string | null;
                     "id"?: string;
                     "kind"?: string;
                     "payload"?: NonNullable<Json>;
@@ -3254,6 +3257,7 @@ export type Database = {
                     "cost_micro_usd": number;
                     "created_at": string;
                     "error_code": string | null;
+                    "guest_hash": string | null;
                     "id": string;
                     "input_tokens": number;
                     "model": string | null;
@@ -3272,6 +3276,7 @@ export type Database = {
                     "cost_micro_usd"?: number;
                     "created_at"?: string;
                     "error_code"?: string | null;
+                    "guest_hash"?: string | null;
                     "id"?: string;
                     "input_tokens"?: number;
                     "model"?: string | null;
@@ -3289,6 +3294,7 @@ export type Database = {
                     "cost_micro_usd"?: number;
                     "created_at"?: string;
                     "error_code"?: string | null;
+                    "guest_hash"?: string | null;
                     "id"?: string;
                     "input_tokens"?: number;
                     "model"?: string | null;
@@ -10711,10 +10717,27 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: undefined;
             };
+            "client_assistant_adopt_guest_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_guest_hash": string;
+                    "p_id": string;
+                };
+                Returns: boolean;
+            };
             "client_assistant_cancel_booking_draft": {
                 Args: {
                     "p_biz": string;
                     "p_client": string;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_cancel_guest_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_guest_hash": string;
                     "p_id": string;
                 };
                 Returns: Json;
@@ -10742,12 +10765,28 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "client_assistant_create_guest_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_guest_hash": string;
+                    "p_payload": Json;
+                    "p_summary": Json;
+                };
+                Returns: Json;
+            };
             "client_assistant_finish_booking_draft": {
                 Args: {
                     "p_biz": string;
                     "p_booking_id": string;
                     "p_client": string;
                     "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_reserve_guest_message": {
+                Args: {
+                    "p_biz": string;
+                    "p_guest_hash": string;
                 };
                 Returns: Json;
             };

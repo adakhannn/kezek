@@ -13,6 +13,7 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.limiterUnavailable': 'Не удалось проверить лимит сообщений в чате. Попробуйте позже.',
     'server.clientAssistant.busy': 'Чат ещё отвечает на ваше прошлое сообщение. Дождитесь ответа и напишите снова.',
     'server.clientAssistant.salonBusy': 'Чат записи сейчас занят. Попробуйте через минуту.',
+    'server.clientAssistant.guestLimit': 'Войдите, чтобы продолжить разговор в чате.',
     'server.clientAssistant.monthLimit': 'В этом месяце вы уже написали в этот чат 30 сообщений. Запишитесь обычным способом — это работает как всегда.',
     'server.clientAssistant.stream.failed': 'Не получилось ответить. Попробуйте написать ещё раз.',
     'server.clientAssistant.stream.interrupted': 'Ответ прервался. Напишите ещё раз.',

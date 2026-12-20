@@ -40,6 +40,13 @@ export const CLIENT_ASSISTANT_LIMITS = {
     monthlyPerClientPerSalon: 30,
     concurrentPerSalon: 3,
     inFlightEstimateMicroUsd: 300_000,
+    /**
+     * Visitors without an account, per address (a mobile operator puts many people behind one). Their share of the
+     * salon's quota is enforced in SQL (20261231370000): 10 messages a month per guest, 20 or a tenth of the quota a day
+     * and half of the month's quota for all guests of a salon.
+     */
+    guestPerAddressPerMinute: 5,
+    guestPerAddressPerDay: 40,
     /** Confirm and cancel presses per client a minute. */
     draftActionsPerMinute: 20,
     /** Upcoming bookings my_bookings returns. */

@@ -13,6 +13,7 @@ export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.limiterUnavailable': 'The chat message limit could not be checked. Try again later.',
     'server.clientAssistant.busy': 'The chat is still answering your previous message. Wait for the answer and write again.',
     'server.clientAssistant.salonBusy': 'The booking chat is busy right now. Try again in a minute.',
+    'server.clientAssistant.guestLimit': 'Sign in to continue the chat.',
     'server.clientAssistant.monthLimit': 'You have sent 30 messages to this chat this month. Please book the usual way, it works as always.',
     'server.clientAssistant.stream.failed': 'I could not answer. Please write again.',
     'server.clientAssistant.stream.interrupted': 'The answer was interrupted. Please write again.',
