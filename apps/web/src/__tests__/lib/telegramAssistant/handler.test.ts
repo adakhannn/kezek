@@ -398,11 +398,145 @@ describe('booking', () => {
     });
 });
 
+describe('booking by buttons', () => {
+    const STAFF2 = '00000000-0000-4000-8000-0000000000d2';
+    const S = '0000000000c1';
+    const M = '0000000000d1';
+    const slot = (start: string, staff = STAFF) => ({ staff_id: staff, branch_id: BRANCH, start_at: start, end_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
+
+    /** The catalogue says who performs what; `free` are the slots of every day, returned by their local day. */
+    function guided({ free = [slot('2026-12-16T04:00:00Z'), slot('2026-12-16T05:30:00Z')], twoMasters = false, salonPage = page as unknown, overrides = {} as Partial<ChatDeps> } = {}) {
+        const links = [{ service_id: SERVICE, staff_id: STAFF }, ...(twoMasters ? [{ service_id: SERVICE, staff_id: STAFF2 }] : [])];
+        const shown = twoMasters ? { ...page, staff: [...page.staff, { id: STAFF2, full_name: 'Бакыт', branch_id: BRANCH }] } : salonPage;
+        const rpc = jest.fn(async (_name: string, args: { p_day: string; p_staff_id: string | null }) => ({
+            data: { slots: free.filter((item) => item.start_at.startsWith(args.p_day) && (!args.p_staff_id || item.staff_id === args.p_staff_id)), next_cursor: null }, error: null,
+        }));
+        const tables: Record<string, unknown[]> = { service_staff: links, services: page.services.map((item) => ({ ...item, is_active: true })), staff: page.staff };
+        const from = (table: string) => {
+            const q: Record<string, unknown> = {};
+            for (const method of ['select', 'eq', 'in']) q[method] = () => q;
+            q.then = (resolve: (value: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null });
+            return q;
+        };
+        return { rpc, ...setup(bound, { anon: { from: jest.fn(from), rpc } as unknown as ChatDeps['anon'], readSalonPage: jest.fn(async () => shown as never), ...overrides }) };
+    }
+    const all = (reply: ChatPayload) => (markup(reply).inline_keyboard ?? []).flat().map((item) => item.callback_data);
+
+    test('/start and /book show the services of the business and a way to another one', async () => {
+        for (const message of ['/start ru', '/start kb1_abc234_ru']) {
+            const { replies: [reply] } = await guided().run(lease({ message_text: message }));
+            expect(reply.text).toBe(t('welcome', { salon: SALON.name }));
+            expect(buttons(reply)).toEqual([['Стрижка • 800 сом', `kb1:v:${S}`], ['Другое место', 'kb1:l:list']]);
+        }
+        const only = guided();
+        only.store.chooseSalons.mockResolvedValue({ limited: false, salons: [] });
+        const { replies: [reply] } = await only.run(lease({ message_text: '/book ru' }));
+        expect(String(reply.text)).toContain(t('choose.none'));
+        expect(all(reply)).toContain(`kb1:v:${S}`);
+    });
+
+    test('service → day → time → the card, without the model or the quota', async () => {
+        const { run, store, runLoop } = guided();
+        const days = (await run(press(`kb1:v:${S}`))).replies[0];
+        expect(String(days.text)).toContain('Стрижка • 60 мин • 800 сом\nМастер: Азамат');
+        expect(all(days)[0]).toBe(`kb1:d:${S}-${M}-20261216`);
+        const times = (await run(press(all(days)[0]))).replies[0];
+        expect((markup(times).inline_keyboard ?? [])[0]).toEqual([
+            { text: '10:00', callback_data: `kb1:t:${S}-${M}-20261216-1000` }, { text: '11:30', callback_data: `kb1:t:${S}-${M}-20261216-1130` },
+        ]);
+        const { replies: [card], outcome } = await run(press(all(times)[0]));
+        expect(outcome).toBe('guided_draft');
+        expect(all(card)).toEqual([`kb1:c:${DRAFT}`, `kb1:x:${DRAFT}`]);
+        expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
+        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ bizId: BIZ, payload: expect.objectContaining({ staff_id: STAFF, branch_id: BRANCH }) }));
+        expect(store.saveHistory).toHaveBeenCalledTimes(1);
+        expect(store.reserve).not.toHaveBeenCalled();
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+
+    test('several masters: a choice with «any»; «any» books a master who is free at that time', async () => {
+        const { run, store } = guided({ twoMasters: true, free: [slot('2026-12-16T04:00:00Z', STAFF2)] });
+        const masters = (await run(press(`kb1:v:${S}`))).replies[0];
+        expect(buttons(masters).map(([title]) => title)).toEqual(['Любой мастер', 'Азамат', 'Бакыт', 'Другая услуга']);
+        expect((await run(press(`kb1:m:${S}-${M}-0`))).outcome).toBe('guided_no_time');
+        await run(press(`kb1:t:${S}-any-20261216-1000`));
+        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ staff_id: STAFF2 }) }));
+    });
+
+    test('a time taken meanwhile, or too soon, is not proposed: the other times of the day are', async () => {
+        const { run, store } = guided({ free: [slot('2026-12-15T06:10:00Z'), slot('2026-12-16T05:30:00Z')] });
+        const { replies: [reply], outcome } = await run(press(`kb1:t:${S}-${M}-20261216-1000`));
+        expect(outcome).toBe('guided_time_taken');
+        expect(String(reply.text)).toContain(t('menu.taken'));
+        expect(all(reply)[0]).toBe(`kb1:t:${S}-${M}-20261216-1130`);
+        expect((await run(press(`kb1:t:${S}-${M}-20261215-1210`))).outcome).toBe('guided_day_full');
+        expect(store.createDraft).not.toHaveBeenCalled();
+    });
+
+    test('free time that could not be read is never called «no free time»', async () => {
+        const broken = { from: guided().deps.anon.from, rpc: jest.fn(async () => ({ data: null, error: { code: '57014' } })) } as unknown as ChatDeps['anon'];
+        const { run } = guided({ overrides: { anon: broken } });
+        for (const data of [`kb1:v:${S}`, `kb1:d:${S}-${M}-20261216`, `kb1:t:${S}-${M}-20261216-1000`]) {
+            expect((await run(press(data))).replies[0].text).toBe(t('menu.failed'));
+        }
+    });
+
+    test('several branches are asked first; a button of another business or a broken one offers the services again', async () => {
+        const branch2 = '00000000-0000-4000-8000-0000000000b2';
+        const service2 = { ...page.services[0], id: '00000000-0000-4000-8000-0000000000c2', branch_id: branch2 };
+        const master2 = { id: STAFF2, full_name: 'Бакыт', branch_id: branch2 };
+        const two = { ...page, branches: [...page.branches, { ...page.branches[0], id: branch2, name: 'Юг' }], services: [...page.services, service2], staff: [...page.staff, master2] };
+        const from = () => {
+            const q: Record<string, unknown> = {};
+            for (const method of ['select', 'eq', 'in']) q[method] = () => q;
+            q.then = (resolve: (value: unknown) => unknown) => resolve({ data: [{ service_id: SERVICE, staff_id: STAFF }, { service_id: service2.id, staff_id: STAFF2 }], error: null });
+            return q;
+        };
+        const { run } = guided({ salonPage: two, overrides: { anon: { from: jest.fn(from), rpc: jest.fn() } as unknown as ChatDeps['anon'] } });
+        expect(buttons((await run(press('kb1:a:menu'))).replies[0]).map(([title]) => title)).toEqual(['Центр', 'Юг', 'Другое место']);
+        expect(all((await run(press('kb1:n:0000000000b2-0'))).replies[0])[0]).toBe('kb1:v:0000000000c2');
+        for (const data of ['kb1:v:ffffffffffff', `kb1:m:${S}-ffffffffffff-0`, `kb1:m:${S}-${M}-999`, `kb1:d:${S}-${M}-20261399`, `kb1:t:${S}-${M}-20261216`, 'kb1:t:x']) {
+            const { outcome, replies } = await run(press(data));
+            expect(outcome).toBe('stale_button');
+            expect(all(replies[0]).length).toBeGreaterThan(1);
+        }
+    });
+
+    test('a long catalogue goes by pages, the price stays in a long name, every button fits Telegram and the database', async () => {
+        const services = Array.from({ length: 11 }, (_, i) => ({ ...page.services[0], id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, name_ru: 'Очень длинное название услуги салона красоты', price_to: 12000 }));
+        const from = () => {
+            const q: Record<string, unknown> = {};
+            for (const method of ['select', 'eq', 'in']) q[method] = () => q;
+            q.then = (resolve: (value: unknown) => unknown) => resolve({ data: services.map(({ id }) => ({ service_id: id, staff_id: STAFF })), error: null });
+            return q;
+        };
+        const { run } = guided({ salonPage: { ...page, services }, overrides: { anon: { from: jest.fn(from), rpc: jest.fn() } as unknown as ChatDeps['anon'] } });
+        const first = (await run(press('kb1:a:menu'))).replies[0];
+        expect(buttons(first)).toHaveLength(10);
+        expect(buttons(first)[0][0]).toMatch(/… • 800–12000 сом$/);
+        expect(buttons(first)[0][0].length).toBeLessThanOrEqual(40);
+        expect(buttons((await run(press(all(first)[8]))).replies[0])).toHaveLength(4);
+        for (const data of [...all(first), `kb1:t:${S}-${M}-20261216-1000`]) expect(data).toMatch(/^kb1:[a-z]:[0-9a-z-]{1,40}$/);
+    });
+
+    test('times the assistant has read become buttons under its answer', async () => {
+        const runLoop = jest.fn(async (params: LoopParams) => {
+            await params.executeTool('find_free_slots', { service_ids: [SERVICE], branch_id: BRANCH, staff_id: STAFF, date_from: '2026-12-16', date_to: '2026-12-16' });
+            params.emit({ event: 'delta', data: { text: 'Есть время в среду.' } } as never);
+            return answered;
+        }) as unknown as ChatDeps['runLoop'];
+        const { replies: [reply] } = await guided({ overrides: { runLoop } }).run(lease());
+        expect(reply.text).toBe('Есть время в среду.');
+        expect(all(reply)).toEqual([`kb1:t:${S}-${M}-20261216-1000`, `kb1:t:${S}-${M}-20261216-1130`, 'kb1:a:menu']);
+    });
+});
+
 describe('texts', () => {
     const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.foreign', 'contact.notNeeded', 'contact.linked',
         'otherSalon', 'choose.body', 'choose.stayHint', 'choose.found', 'choose.notFound', 'choose.none', 'choose.stay', 'choose.left', 'choose.limited', 'choose.unavailable', 'codeUnknown',
         'stopped', 'started', 'unavailable', 'busy', 'salonBusy', 'monthLimit', 'dayLimit', 'draft.title', 'draft.hint', 'booked', 'manageLink', 'manageCall', 'manageSalon', 'alreadyBooked',
-        'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain'];
+        'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain',
+        'menu.branch', 'menu.service', 'menu.master', 'menu.day', 'menu.noTime', 'menu.taken', 'menu.failed', 'button.steps'];
     test.each(['ru', 'ky', 'en'] as const)('%s: no text names WhatsApp, has markup or asks to type a word that could touch a booking', (locale) => {
         for (const key of keys) {
             const text = telegramAssistantText(locale, key, { salon: 'X', link: 'L', when: 'W', phone: 'P' });

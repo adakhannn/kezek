@@ -131,7 +131,7 @@ export function isoSeconds(ms: number): string {
     return new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
     const date = new Date(`${day}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + days);
     return date.toISOString().slice(0, 10);

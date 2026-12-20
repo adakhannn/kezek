@@ -19,6 +19,8 @@ export const TELEGRAM_CHANNEL_NOTE = [
     'After propose_booking the client gets a separate message with the booking and two buttons, «Book» and «Cancel» (in the answer',
     'language); tell them to check it and press «Book». If a phone number is needed, the bot asks for it after that press: never ask',
     'for a phone number or a name yourself, and never say that a typed number will do.',
+    'After find_free_slots for one service the bot puts the same times under your answer as buttons: name at most three of them',
+    'and say that a time can be chosen with a button. /start opens booking by buttons without you.',
     'Keep answers short (under 600 characters), plain text without any markdown, no tables.',
     'If the client wants to book somewhere else, tell them to send /book.',
 ].join(' ');
@@ -34,7 +36,9 @@ function message(sender: string, body: string, replyMarkup: Record<string, unkno
 
 const line = (value: string | null) => (value ?? '').replace(/\s+/g, ' ').trim();
 const button = (title: string, data: string) => ({ text: clip(title, TELEGRAM_ASSISTANT_LIMITS.maxButtonTitleChars), callback_data: data });
-const inline = (rows: Array<{ text: string; callback_data: string }>) => ({ inline_keyboard: rows.map((item) => [item]) });
+type Button = { text: string; callback_data: string };
+const keyboard = (rows: Button[][]) => ({ inline_keyboard: rows });
+const inline = (rows: Button[]) => keyboard(rows.map((item) => [item]));
 
 /** A button is too short to tell two equal names apart: the message lists them with addresses, the buttons carry the numbers. */
 function choicesPayload(sender: string, reply: Extract<ChatReply, { type: 'choices' }>): ChatPayload {
@@ -62,6 +66,7 @@ export function renderTelegramReply(sender: string, reply: ChatReply): ChatPaylo
             button(telegramAssistantText(reply.locale, 'button.cancel'), `kb1:x:${reply.draftId}`),
         ]));
         case 'choices': return choicesPayload(sender, reply);
+        case 'buttons': return message(sender, reply.body, keyboard(reply.rows.map((row) => row.map((item) => button(line(item.title) || '•', `kb1:${item.data}`)))));
         case 'resume': return message(sender, reply.body, inline([
             button(telegramAssistantText(reply.locale, 'button.resume', { salon: line(reply.salon.name) }), `kb1:s:${reply.salon.biz_id}`),
             button(telegramAssistantText(reply.locale, 'button.other'), 'kb1:l:list'),
@@ -86,7 +91,7 @@ export const telegramChannel: ChatChannel = {
     logSender: () => ({}),
     text: telegramAssistantText,
     note: TELEGRAM_CHANNEL_NOTE,
-    buttonPattern: /^kb1:([cxsl]):([0-9a-z-]{1,40})$/,
+    buttonPattern: /^kb1:([a-z]):([0-9a-z-]{1,40})$/,
     answerText: toTelegramText,
     guest: (_sender, profileName) => ({ phone: null, name: guestNameOf(profileName) ?? 'Telegram' }),
     guestBookings: () => null,

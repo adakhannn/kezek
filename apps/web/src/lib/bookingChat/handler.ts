@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { NextResponse } from 'next/server';
 
-import { BOOKING_CHAT_LIMITS, type BookingQuery, type ChatChannel, type ChatReply, type ChatTextKey } from './channel';
+import { BOOKING_CHAT_LIMITS, type BookingQuery, type ChatButton, type ChatChannel, type ChatReply, type ChatTextKey } from './channel';
+import { GUIDED_ACTIONS, guidedStep, menuRows, slotRows, type Guided } from './guided';
 import type { BookingChatStore, Contact, InboundLease, SalonRef, StoredTurn } from './store';
 import { detectLocale, isCancelText, isConfirmText, isStartText, isStopText, isSwitchSalonText, salonCodeOf } from './text';
 
@@ -174,7 +175,7 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         contact.biz_id = salon.biz_id;
         stopChoosing();
         await persist();
-        return DONE([say(tr('welcome', { salon: salon.name }))], 'salon_bound');
+        return DONE([await withMenu(choice, salon, tr('welcome', { salon: salon.name }))], 'salon_bound');
     };
     const bindCode = async (code: string): Promise<ChatResult> => {
         const salon = await deps.store.salonByCode(code);
@@ -219,7 +220,12 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         if (match?.[1] === 'l') return (await openChoice(choice)) ?? DONE([say(tr('staleButton'))], 'stale_button');
         stopChoosing();
         await persist();
-        if (match && UUID.test(match[2])) {
+        if (match && direct && GUIDED_ACTIONS.includes(match[1])) {
+            const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
+            if (!salon) return (await openChoice(choice)) ?? DONE([say(tr('staleButton'))], 'stale_button');
+            return guidedTurn(choice, salon, { action: match[1], arg: match[2], profileName: lease.profile_name });
+        }
+        if (match && 'cx'.includes(match[1]) && UUID.test(match[2])) {
             return match[1] === 'c' ? confirmDraft(deps, channel, { draftId: match[2], hash, sender, locale }) : cancelDraft(deps, channel, { draftId: match[2], hash, sender, locale });
         }
         return DONE([say(tr('staleButton'))], 'stale_button');
@@ -343,8 +349,8 @@ async function openChoice(choice: Choice, intro?: string): Promise<ChatResult | 
         choice.stopChoosing();
         await choice.persist();
         if (!present && channel.direct) return DONE([say(channel.direct.text(locale, 'noBusinesses'))], 'choice_none');
-        const stay = present ? `\n\n${tr('choose.stay', { salon: present.name })}` : '';
-        return DONE([say(tr('choose.none') + stay)], 'choice_none');
+        if (!present) return DONE([say(tr('choose.none'))], 'choice_none');
+        return DONE([await withMenu(choice, present, `${tr('choose.none')}\n\n${tr('choose.stay', { salon: present.name })}`)], 'choice_none');
     }
     contact.choosing_until = choice.until;
     await choice.persist();
@@ -367,7 +373,7 @@ async function chooseByText(choice: Choice, text: string): Promise<ChatResult> {
     if (word === 'no') {
         choice.stopChoosing();
         await choice.persist();
-        return DONE([say(present ? tr('choose.stay', { salon: present.name }) : tr('choose.left'))], 'choice_left');
+        return DONE([present ? await withMenu(choice, present, tr('choose.stay', { salon: present.name })) : say(tr('choose.left'))], 'choice_left');
     }
     await choice.persist();
     const hint = stayHint(choice, present);
@@ -378,12 +384,126 @@ async function chooseByText(choice: Choice, text: string): Promise<ChatResult> {
     return DONE([{ type: 'choices', body: tr('choose.found') + hint, salons: found.salons, locale: choice.locale }], 'choice_found');
 }
 
+// ------------------------------------------------------------------------------------------------ booking by buttons
+
+/** The steps of guided.ts for the sender and this salon; null when its page takes no bookings now. */
+async function guidedFor({ deps, channel, hash, sender, locale }: Choice, salon: SalonRef, profileName: string | null, saved: SavedDraft[]): Promise<Guided | null> {
+    if (!channel.direct) return null;
+    const page = await deps.readSalonPage(salon.slug);
+    if (!page || !page.bookable || page.branches.length === 0) return null;
+    const account = await deps.findOwner(sender);
+    return { ctx: await salonToolContext(deps, channel, { salon, page, hash, sender, locale, account, profileName, saved }), direct: channel.direct };
+}
+
+/** The text with the first buttons of the booking under it. They are a help: a failure leaves the text alone. */
+async function withMenu(choice: Choice, salon: SalonRef, body: string): Promise<ChatReply> {
+    const { channel, locale } = choice;
+    if (!channel.direct) return say(body);
+    try {
+        const guided = await guidedFor(choice, salon, null, []);
+        const rows = guided ? await menuRows(guided) : [];
+        if (rows.length === 0) return say(body);
+        return { type: 'buttons', body, rows: [...rows, [{ title: channel.direct.text(locale, 'button.other'), data: 'l:list' }]], locale };
+    } catch (error) {
+        logWarn(channel.logScope, 'The booking menu was not built', { bizId: salon.biz_id, name: error instanceof Error ? error.name : typeof error });
+        return say(body);
+    }
+}
+
+async function guidedTurn(choice: Choice, salon: SalonRef, press: { action: string; arg: string; profileName: string | null }): Promise<ChatResult> {
+    const { deps, channel, hash, locale } = choice;
+    const saved: SavedDraft[] = [];
+    const guided = await guidedFor(choice, salon, press.profileName, saved);
+    if (!guided) return DONE([say(channel.text(locale, 'unavailable', { link: `${deps.origin}/b/${salon.slug}` }))], 'salon_not_bookable');
+    // One proposal at a time: the card of a time chosen before must not book a second visit.
+    if (press.action === 't') await deps.store.cancelOpenDrafts(hash, salon.biz_id);
+    const step = await guidedStep(guided, press.action, press.arg);
+    if (!step) return DONE([await withMenu(choice, salon, channel.text(locale, 'staleButton'))], 'stale_button');
+    if ('reply' in step) return DONE([step.reply], step.outcome);
+    const [draft] = saved;
+    if (!draft) return DONE([say(guided.direct.text(locale, 'menu.failed'))], 'guided_failed');
+    // What was chosen, for a message typed after it («а можно на час позже?»).
+    try {
+        const turns: StoredTurn[] = [...await deps.store.history(hash, salon.biz_id),
+            { role: 'user', content: `[${step.draft}]` }, { role: 'assistant', content: channel.text(locale, 'draft.hint') }];
+        await deps.store.saveHistory(hash, salon.biz_id, recentTurns(turns));
+    } catch {
+        logWarn(channel.logScope, 'History was not saved', { bizId: salon.biz_id });
+    }
+    return DONE([draftReply(channel, draft.id, draft.summary, salon.name, locale)], step.outcome);
+}
+
+/** The last turns, beginning with the client's. */
+function recentTurns(turns: StoredTurn[]): StoredTurn[] {
+    const kept = turns.slice(-BOOKING_CHAT_LIMITS.maxHistoryMessages);
+    while (kept.length > 0 && kept[0].role !== 'user') kept.shift();
+    return kept;
+}
+
 // ------------------------------------------------------------------------------------------------ the model
 
 const emptyOutcome = (model: string): LoopOutcome => ({
     stop: 'other', cutOff: false, maxTokens: false, textSent: false, toolRounds: 0, completedCalls: 0,
     usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costMicroUsd: 0, model,
 });
+
+type SavedDraft = { id: string; summary: DraftSummary };
+
+/** What the tools may read and write for this sender in this salon; the drafts they save are added to `saved`. */
+async function salonToolContext(deps: ChatDeps, channel: ChatChannel, params: {
+    salon: SalonRef; page: PublicBusinessPageData; hash: string; sender: string; locale: ReportsLocale; account: string | null;
+    profileName: string | null; saved: SavedDraft[];
+}): Promise<ClientToolContext> {
+    const { salon, page, hash, sender, locale, account, saved } = params;
+    const tz = page.biz.tz || 'Asia/Bishkek';
+    const now = (deps.now ?? Date.now)();
+    const guest = channel.guest(sender, params.profileName);
+    const admin = deps.admin as { from(table: 'bookings'): { select(columns: string): BookingQuery } };
+    return {
+        salon: page,
+        branchHours: await deps.readHours(salon.biz_id, page.branches.map((branch) => branch.id)),
+        closures: await deps.readClosures?.(page.branches.map((branch) => branch.id), salonToday(tz, now)),
+        anon: deps.anon,
+        // Free slots through the public slot RPC (anon may call it, as the booking page does before sign-in).
+        db: deps.anon,
+        admin: { rpc: async () => ({ data: null, error: { message: 'not used' } }) },
+        userId: account ?? `${channel.id}-guest`,
+        locale,
+        today: salonToday(tz, now),
+        tz,
+        drafts: { count: 0 },
+        onDraft: () => undefined,
+        now: deps.now,
+        messenger: {
+            readBookings: async () => {
+                const query = admin.from('bookings').select(MY_BOOKINGS_COLUMNS).eq('biz_id', salon.biz_id);
+                let scoped = account ? query.eq('client_id', account) : channel.guestBookings(query, sender);
+                if (!scoped) {
+                    const ids = await deps.store.bookedIds(hash, salon.biz_id);
+                    if (ids.length === 0) return { data: [], error: null };
+                    scoped = query.in('id', ids).is('client_id', null);
+                }
+                return scoped.in('status', ['hold', 'confirmed']).gte('start_at', new Date(now).toISOString())
+                    .order('start_at', { ascending: true }).limit(CLIENT_ASSISTANT_LIMITS.maxMyBookings);
+            },
+            bookingLink: (id) => (account ? `${deps.origin}/booking/${id}` : null),
+            saveDraft: async (payload, summary) => {
+                try {
+                    const created = await deps.store.createDraft({
+                        bizId: salon.biz_id, phoneHash: hash, clientId: account, payload,
+                        summary: { ...summary, client: { name: account ? null : guest.name, new: !account } },
+                        contact: account || !guest.phone ? null : { phone: guest.phone, name: guest.name, secret: randomBytes(32).toString('hex') },
+                    });
+                    saved.push({ id: created.id, summary });
+                    return created;
+                } catch (error) {
+                    logError(channel.logScope, 'Draft was not saved', { code: error instanceof Error ? error.message : 'unknown' });
+                    return null;
+                }
+            },
+        },
+    };
+}
 
 type Turn = { salon: SalonRef; hash: string; sender: string; text: string; locale: ReportsLocale; profileName: string | null; salonLink: string };
 
@@ -421,9 +541,9 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
     let toolContext: ClientToolContext;
     let history: StoredTurn[];
     let conversation: Anthropic.Beta.Messages.BetaMessageParam[];
-    const drafts: Array<{ id: string; summary: DraftSummary }> = [];
+    const drafts: SavedDraft[] = [];
+    let offered: ChatButton[][] = [];
     const tz = page.biz.tz || 'Asia/Bishkek';
-    const now = (deps.now ?? Date.now)();
     const message = turn.text.slice(0, BOOKING_CHAT_LIMITS.maxMessageChars);
     try {
         const account = await deps.findOwner(sender);
@@ -431,52 +551,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
         const bounded = boundedClientConversation([...history, { role: 'user', content: message }]);
         if (!bounded.ok) throw new Error('conversation_invalid');
         conversation = bounded.messages;
-        const guest = channel.guest(sender, turn.profileName);
-        const admin = deps.admin as { from(table: 'bookings'): { select(columns: string): BookingQuery } };
-        toolContext = {
-            salon: page,
-            branchHours: await deps.readHours(salon.biz_id, page.branches.map((branch) => branch.id)),
-            closures: await deps.readClosures?.(page.branches.map((branch) => branch.id), salonToday(tz, now)),
-            anon: deps.anon,
-            // Free slots through the public slot RPC (anon may call it, as the booking page does before sign-in).
-            db: deps.anon,
-            admin: { rpc: async () => ({ data: null, error: { message: 'not used' } }) },
-            userId: account ?? `${channel.id}-guest`,
-            locale,
-            today: salonToday(tz, now),
-            tz,
-            drafts: { count: 0 },
-            onDraft: () => undefined,
-            now: deps.now,
-            messenger: {
-                readBookings: async () => {
-                    const query = admin.from('bookings').select(MY_BOOKINGS_COLUMNS).eq('biz_id', salon.biz_id);
-                    let scoped = account ? query.eq('client_id', account) : channel.guestBookings(query, sender);
-                    if (!scoped) {
-                        const ids = await deps.store.bookedIds(hash, salon.biz_id);
-                        if (ids.length === 0) return { data: [], error: null };
-                        scoped = query.in('id', ids).is('client_id', null);
-                    }
-                    return scoped.in('status', ['hold', 'confirmed']).gte('start_at', new Date(now).toISOString())
-                        .order('start_at', { ascending: true }).limit(CLIENT_ASSISTANT_LIMITS.maxMyBookings);
-                },
-                bookingLink: (id) => (account ? `${deps.origin}/booking/${id}` : null),
-                saveDraft: async (payload, summary) => {
-                    try {
-                        const created = await deps.store.createDraft({
-                            bizId: salon.biz_id, phoneHash: hash, clientId: account, payload,
-                            summary: { ...summary, client: { name: account ? null : guest.name, new: !account } },
-                            contact: account || !guest.phone ? null : { phone: guest.phone, name: guest.name, secret: randomBytes(32).toString('hex') },
-                        });
-                        drafts.push({ id: created.id, summary });
-                        return created;
-                    } catch (error) {
-                        logError(channel.logScope, 'Draft was not saved', { code: error instanceof Error ? error.message : 'unknown' });
-                        return null;
-                    }
-                },
-            },
-        };
+        toolContext = await salonToolContext(deps, channel, { salon, page, hash, sender, locale, account, profileName: turn.profileName, saved: drafts });
     } catch (error) {
         await settle('failed', 'setup_failed', emptyOutcome(deps.model));
         logError(channel.logScope, 'Model turn setup failed', { bizId: salon.biz_id, name: error instanceof Error ? error.name : typeof error });
@@ -492,7 +567,11 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
             model: deps.model,
             messages: conversation,
             context: `${clientAssistantContextMessage({ today: toolContext.today, tz, salonName: page.biz.name ?? null, locale })}\n${channel.note}`,
-            executeTool: (name, input) => executeClientTool(toolContext, name, input),
+            executeTool: async (name, input) => {
+                const result = await executeClientTool(toolContext, name, input);
+                if (channel.direct && name === 'find_free_slots' && !result.isError) offered = slotRows({ ctx: toolContext, direct: channel.direct }, input, result.content);
+                return result;
+            },
             tools: CLIENT_ASSISTANT_TOOLS,
             system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
             boundMessage: CLIENT_ASSISTANT_BOUND_MESSAGE,
@@ -533,12 +612,11 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
 
     const answer = channel.answerText(chunks.join(''));
     if (counted && answer) {
-        const saved: StoredTurn[] = [
+        const saved = recentTurns([
             ...history,
             { role: 'user' as const, content: message },
             { role: 'assistant' as const, content: answer.slice(0, BOOKING_CHAT_LIMITS.maxHistoryChars) },
-        ].slice(-BOOKING_CHAT_LIMITS.maxHistoryMessages);
-        while (saved.length > 0 && saved[0].role !== 'user') saved.shift();
+        ]);
         try {
             await deps.store.saveHistory(hash, salon.biz_id, saved);
         } catch {
@@ -546,7 +624,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
         }
     }
     const replies: ChatReply[] = [];
-    if (answer) replies.push(say(answer));
+    if (answer) replies.push(offered.length > 0 && drafts.length === 0 ? { type: 'buttons', body: answer, rows: offered, locale } : say(answer));
     for (const draft of drafts.slice(0, 3)) replies.push(draftReply(channel, draft.id, draft.summary, salon.name, locale));
     return DONE(replies, drafts.length ? 'answered_with_draft' : 'answered');
 }

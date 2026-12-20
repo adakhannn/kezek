@@ -87,7 +87,7 @@ function renderReply(to: string, reply: ChatReply): WhatsAppPayload {
         ]);
         case 'choices': return salonListPayload(to, reply.body, reply.salons, reply.locale);
         // Only a channel with `direct` asks these (src/lib/bookingChat/channel.ts).
-        case 'ask_contact': case 'resume': return textPayload(to, reply.body);
+        case 'ask_contact': case 'resume': case 'buttons': return textPayload(to, reply.body);
     }
 }
 

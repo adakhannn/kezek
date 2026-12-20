@@ -206,7 +206,7 @@ function boundedJson(value: unknown): string {
 const ok = (value: unknown): ToolResult => ({ content: boundedJson(value), isError: false });
 const fail = (code: string, hint: string): ToolResult => ({ content: JSON.stringify({ error: code, hint }), isError: true });
 
-function localized(service: PublicService, locale: ReportsLocale): string {
+export function localized(service: PublicService, locale: ReportsLocale): string {
     const name = locale === 'ky' ? service.name_ky : locale === 'en' ? service.name_en : null;
     return (name?.trim() || service.name_ru || '').slice(0, 120);
 }
@@ -219,7 +219,7 @@ const text = (value: string | null | undefined, max = 200) => {
 const ROWS = CLIENT_ASSISTANT_LIMITS.maxListRows;
 
 /** Which master performs which service (the public service_staff rows the booking page reads), once per message. */
-function serviceLinks(ctx: ClientToolContext): Promise<Array<{ service_id: string; staff_id: string }> | null> {
+export function serviceLinks(ctx: ClientToolContext): Promise<Array<{ service_id: string; staff_id: string }> | null> {
     if (!ctx.links) {
         const staffIds = ctx.salon.staff.map((person) => person.id);
         ctx.links = staffIds.length === 0 ? Promise.resolve([]) : (async () => {
@@ -405,12 +405,12 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
 type Slot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
 
 /** The free slots of one salon day for these services, the RPC the booking page and find_free_slots use (client's session). */
-async function daySlots(ctx: ClientToolContext, services: PublicService[], day: string, staffId: string | null): Promise<Slot[] | null> {
+export async function daySlots(ctx: ClientToolContext, services: PublicService[], day: string, staffId: string | null, maxPages = 3): Promise<Slot[] | null> {
     const singleService = services.length === 1;
     const minutes = services.reduce((sum, service) => sum + service.duration_min, 0);
     const out: Slot[] = [];
     let cursor: unknown = null;
-    for (let page = 0; page < 3; page += 1) {
+    for (let page = 0; page < maxPages; page += 1) {
         const { data, error } = await ctx.db.rpc('get_free_slots_page_v1', {
             p_biz_id: ctx.salon.biz.id,
             p_branch_id: services[0].branch_id,

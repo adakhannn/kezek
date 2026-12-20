@@ -11,6 +11,9 @@ import type { WhatsAppAssistantKey } from '@/lib/whatsappAssistant/messages';
 /** The texts of the conversation, without the dictionary's prefix. */
 export type ChatTextKey = WhatsAppAssistantKey extends infer Key ? Key extends `server.whatsAppAssistant.${infer Name}` ? Name : never : never;
 
+/** A button of the booking by steps (guided.ts): data = «action:choice», the channel adds its own prefix. */
+export type ChatButton = { title: string; data: string };
+
 /** A neutral answer; the channel renders it as a provider payload. */
 export type ChatReply =
     | { type: 'text'; body: string }
@@ -20,6 +23,8 @@ export type ChatReply =
     | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale }
     /** «Записаться» pressed by a guest whose number the messenger did not give: a button that shares it. */
     | { type: 'ask_contact'; body: string; locale: ReportsLocale }
+    /** A step of the booking by buttons; only a channel with `direct`. */
+    | { type: 'buttons'; body: string; rows: ChatButton[][]; locale: ReportsLocale }
     /** Silent for a day: go on with the same business or choose another one. */
     | { type: 'resume'; body: string; salon: SalonRef; locale: ReportsLocale };
 
@@ -29,7 +34,10 @@ export type ChatCommand =
     | { kind: 'code'; code: string; locale: ReportsLocale | null };
 
 /** The texts only a channel with `direct` needs. */
-export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked';
+export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked'
+    | 'menu.branch' | 'menu.service' | 'menu.master' | 'menu.masterLine' | 'menu.day' | 'menu.time' | 'menu.noTime' | 'menu.dayFull' | 'menu.taken'
+    | 'menu.failed' | 'menu.price' | 'menu.minutes' | 'button.other' | 'button.moreServices' | 'button.otherBranch' | 'button.otherService'
+    | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps';
 
 export type BookingQuery = PromiseLike<{ data: unknown; error: { code?: string } | null }> & {
     eq(column: string, value: unknown): BookingQuery;
@@ -48,7 +56,7 @@ export type ChatChannel = {
     text: (locale: ReportsLocale, key: ChatTextKey, values?: Record<string, string | number>) => string;
     /** Per-message note to the model after the cache breakpoint (English, like the tool hints). */
     note: string;
-    /** Our buttons: 1 = the action (c book, x cancel, s choose a business), 2 = its id. */
+    /** Our buttons: 1 = the action (c book, x cancel, s choose a business; with `direct` also l the list and the steps of guided.ts), 2 = its id. */
     buttonPattern: RegExp;
     /** The model's answer in the messenger's own formatting and length. */
     answerText: (markdown: string) => string;
