@@ -193,6 +193,7 @@ const whatsAppAnswers = async (n) => {
         await sql(`delete from public.client_assistant_usage;`);
 
         await sql(read('20261231150000_telegram_assistant.sql'));
+        await sql(read('20261231370000_client_assistant_guests.sql'));
 
         // ---------------------------------------------------------------- grants, restored on every recreated function
         const after = await surface();

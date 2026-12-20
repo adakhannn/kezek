@@ -158,6 +158,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // The booking assistant gains a channel (test-telegram-assistant-isolated.cjs): this suite keeps calling without one, as the
         // live WhatsApp code does.
         await sql(read('20261231150000_telegram_assistant.sql'));
+        await sql(read('20261231370000_client_assistant_guests.sql'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values
