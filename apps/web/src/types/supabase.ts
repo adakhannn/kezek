@@ -3465,6 +3465,7 @@ export type Database = {
                     "last_client_at": string;
                     "last_staff_at": string | null;
                     "status": string;
+                    "telegram_sent_id": number | null;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -3478,6 +3479,7 @@ export type Database = {
                     "last_client_at"?: string;
                     "last_staff_at"?: string | null;
                     "status"?: string;
+                    "telegram_sent_id"?: number | null;
                 };
                 Update: {
                     "biz_id"?: string;
@@ -3490,6 +3492,7 @@ export type Database = {
                     "last_client_at"?: string;
                     "last_staff_at"?: string | null;
                     "status"?: string;
+                    "telegram_sent_id"?: number | null;
                 };
                 Relationships: [
                     {
@@ -10704,6 +10707,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_booking_by_chat_guest": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
             "cancel_booking_by_client": {
                 Args: {
                     "p_actor_id": string;
@@ -11176,6 +11186,35 @@ export type Database = {
                     "p_limit"?: number;
                 };
                 Returns: number;
+            };
+            "client_chat_telegram_open": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                };
+                Returns: boolean;
+            };
+            "client_chat_telegram_sent": {
+                Args: {
+                    "p_message": number;
+                    "p_thread": string;
+                };
+                Returns: undefined;
+            };
+            "client_chat_telegram_start": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_history"?: Json;
+                    "p_text": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_telegram_unsent": {
+                Args: {
+                    "p_thread": string;
+                };
+                Returns: Json;
             };
             "close_branches": {
                 Args: {
@@ -12395,6 +12434,15 @@ export type Database = {
                     "p_new_start": string;
                     "p_reason_code": string;
                     "p_reason_text"?: string;
+                    "p_request_id": string;
+                };
+                Returns: Json;
+            };
+            "move_booking_by_chat_guest": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_new_start": string;
+                    "p_phone_hash": string;
                     "p_request_id": string;
                 };
                 Returns: Json;

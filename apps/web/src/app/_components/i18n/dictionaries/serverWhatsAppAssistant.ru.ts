@@ -48,4 +48,5 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.bookingFailed': 'Не получилось записаться этим способом. Запишитесь на странице: {link}',
     'server.whatsAppAssistant.bookingRetry': 'Не удалось записаться прямо сейчас. Нажмите «Записаться» ещё раз через минуту.',
     'server.whatsAppAssistant.staleButton': 'Эта кнопка больше не действует. Напишите, что хотите, и я помогу.',
+    'server.whatsAppAssistant.askIntro': 'Здравствуйте! Помогу записаться.',
 } as const;

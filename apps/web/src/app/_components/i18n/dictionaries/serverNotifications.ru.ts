@@ -276,4 +276,6 @@ export const serverNotificationsRu = {
     'server.notifications.weeklyDigest.staffLocked': 'Загрузка по мастерам — в тарифе «{plan}» и выше.',
     'server.notifications.weeklyDigest.staffLockedNoPlan': 'Загрузка по мастерам — в тарифах с аналитикой по мастерам.',
     'server.notifications.weeklyDigest.money': '{amount} сом',
+    'server.notifications.clientChat.telegramAnswer': '«{business}»:',
+    'server.notifications.clientChat.telegramEnded': '«{business}» завершили разговор. Дальше отвечает бот.',
 } as const;

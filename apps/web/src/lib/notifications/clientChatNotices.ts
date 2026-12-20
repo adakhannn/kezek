@@ -6,6 +6,9 @@
  * The client: a minute after the answer, only when they have not read it. One channel a person, the first that reaches
  * them: the app, else Telegram, else e-mail. Sent right after the request (scheduleClientChatNotices); the
  * booking-notifications cron sends the delayed and the failed ones.
+ *
+ * A client who called a person from Telegram (20261231440000) has the conversation there: the answers themselves are sent to
+ * that chat, at once and in order, and the end of the conversation too.
  */
 import type { ClientChatPushData } from '@shared-client/clientChat';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
@@ -20,6 +23,7 @@ import { readContacts } from './teamDeliveries';
 
 import { listBusinessManagerUserIds } from '@/lib/businessManagerAccess';
 import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
+import { closeAsClient } from '@/lib/clientChat/clientChatService';
 import { getEmailFrom } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
@@ -136,6 +140,49 @@ async function deliver(admin: SupabaseClient, row: NoticeRow, business: Business
     return refused ? { outcome: 'failed', sent, error: 'provider_refused' } : { outcome: 'skipped', sent, error: 'no_channel' };
 }
 
+type Unsent = { ended: boolean; messages: Array<{ id: number; text: string }> };
+
+/** The answers of a conversation held in Telegram. Null = it is not one, or the Telegram is gone: an ordinary notice then. */
+async function deliverToTelegram(admin: SupabaseClient, row: NoticeRow, business: Business, fetchImpl: typeof fetch): Promise<Awaited<ReturnType<typeof deliver>> | null> {
+    const { data, error } = await admin.rpc('client_chat_telegram_unsent', { p_thread: row.thread_id });
+    if (error) {
+        if (MISSING_FUNCTION_CODES.has(error.code ?? '')) return null;
+        throw new Error('telegram_answers_read_failed');
+    }
+    const unsent = data as Unsent | null;
+    if (!unsent) return null;
+    // The chat is the client's own request: the switch of the Telegram notifications is not for it.
+    const { data: profile, error: failed } = await admin.from('profiles').select('telegram_id,telegram_verified,preferred_locale').eq('id', row.client_id).maybeSingle();
+    if (failed) throw new Error('telegram_contact_read_failed');
+    const person = profile as { telegram_id: number | null; telegram_verified: boolean | null; preferred_locale: string | null } | null;
+    if (!person?.telegram_id || !person.telegram_verified) return null;
+    const locale: NotificationLocale = person.preferred_locale === 'ky' || person.preferred_locale === 'en' ? person.preferred_locale : 'ru';
+    const parts = [
+        ...unsent.messages.map((message) => ({ id: message.id, text: `${notificationText(locale, 'server.notifications.clientChat.telegramAnswer', { business: business.name })}\n${message.text}` })),
+        ...(unsent.ended ? [{ id: null, text: notificationText(locale, 'server.notifications.clientChat.telegramEnded', { business: business.name }) }] : []),
+    ];
+    for (const part of parts) {
+        try {
+            await sendOutboxDelivery(`client-chat-${row.id}`, delivery('telegram', `telegram:${row.client_id}:${part.id ?? 'end'}`, {
+                chat_id: Number(person.telegram_id), text: part.text, link_preview_options: { is_disabled: true },
+            }), fetchImpl);
+        } catch (problem) {
+            const outcome = problem instanceof ProviderDeliveryError ? problem.outcome : 'retry';
+            if (outcome === 'retry') return { outcome: 'retry', sent: [], error: 'provider_unavailable' };
+            if (outcome !== 'ambiguous') {
+                // The bot is blocked: nobody is there to answer.
+                await closeAsClient(admin as unknown as DbClient, row.biz_id, row.client_id);
+                return { outcome: 'failed', sent: [], error: 'provider_refused' };
+            }
+        }
+        if (part.id !== null) {
+            const { error: kept } = await admin.rpc('client_chat_telegram_sent', { p_thread: row.thread_id, p_message: part.id });
+            if (kept) throw new Error('telegram_answer_not_marked');
+        }
+    }
+    return { outcome: 'sent', sent: [row.client_id] };
+}
+
 /** Claims the due notices and sends them. Never throws. */
 export async function runClientChatNoticeWorker(params: { admin?: SupabaseClient; limit?: number; fetchImpl?: typeof fetch; now?: () => Date } = {}): Promise<ClientChatNoticeResult> {
     const result: ClientChatNoticeResult = { claimed: 0, sent: 0, skipped: 0, retried: 0, deferred: 0, failed: 0, errors: 0 };
@@ -164,7 +211,10 @@ export async function runClientChatNoticeWorker(params: { admin?: SupabaseClient
             else if (row.audience === 'staff' && isQuietHour(now, business.tz)) {
                 dueAt = nextQuietEnd(now, business.tz).toISOString();
                 done = { outcome: 'retry', sent: [] };
-            } else done = await deliver(admin, row, business, params.fetchImpl ?? fetch);
+            } else {
+                const fetchImpl = params.fetchImpl ?? fetch;
+                done = (row.audience === 'client' ? await deliverToTelegram(admin, row, business, fetchImpl) : null) ?? await deliver(admin, row, business, fetchImpl);
+            }
         } catch (error) {
             done = { outcome: 'retry', sent: [], error: error instanceof Error ? error.message.slice(0, 80) : 'send_failed' };
         }
@@ -185,7 +235,7 @@ export async function runClientChatNoticeWorker(params: { admin?: SupabaseClient
     return result;
 }
 
-/** After a client's message: tell the team once the response went out. What fails here the cron sends later. */
+/** After a message of either side, once the response went out. What fails here the cron sends later. */
 export function scheduleClientChatNotices(): void {
     const send = async () => { await runClientChatNoticeWorker({ limit: 10 }); };
     try {

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **402 route-файлов, 484 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **403 route-файлов, 486 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 978 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `e605db7b2c111379c87492d996ec61a7b2144f7d28e7da967ba3b7f39a35b090`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 979 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `19cd8215d2068b54f983660e1346a715c26406f66de4a118234ba2b042727f66`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -317,6 +317,7 @@
 | `/api/profile/update` | POST | [route](../../apps/web/src/app/api/profile/update/route.ts) | [runProfileUpdateHttp](../../apps/web/src/lib/profileUpdateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/assistant/find` | POST | [route](../../apps/web/src/app/api/public/assistant/find/route.ts) | [runHomeAssistantFindHttp](../../apps/web/src/lib/assistant/homeAssistantService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/assistant` | GET | [route](../../apps/web/src/app/api/public/assistant/route.ts) | [runHomeAssistantStatusHttp](../../apps/web/src/lib/assistant/homeAssistantService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/public/assistant/voice` | GET, POST | [route](../../apps/web/src/app/api/public/assistant/voice/route.ts) | [runVoiceHttp, runVoiceStatusHttp](../../apps/web/src/lib/speech/voiceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/availability/days` | GET | [route](../../apps/web/src/app/api/public/availability/days/route.ts) | [runPublicAvailabilityDaysHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/availability` | GET | [route](../../apps/web/src/app/api/public/availability/route.ts) | [runPublicAvailabilityHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/maps-config` | GET | [route](../../apps/web/src/app/api/public/maps-config/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

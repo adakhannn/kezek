@@ -27,7 +27,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
 const { visitorTriggerSql } = require('./lib/visitor-drafts.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
@@ -160,6 +160,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // live WhatsApp code does.
         await sql(read('20261231150000_telegram_assistant.sql'));
         await sql(read('20261231370000_client_assistant_guests.sql'));
+        await sql(bookingChatCompletionSql(3));
         await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
@@ -258,6 +259,11 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             'a button from a number the assistant never talked to');
         assert.deepEqual(await receive([message(44, { ...other, route: 'code', code: 'zzzzzz', text: '#k-zzzzzz' })]), [], 'an unknown code');
         assert.deepEqual(await receive([message(45, { ...other, route: 'code', code: 'hidd3n', text: '#k-hidd3n' })]), [], 'the code of an unapproved salon');
+        const stranger = { phone_hash: phone(12), sender: '+996555001212' };
+        const asks = message(46, { ...stranger, route: 'ask', text: 'Хочу записаться' });
+        assert.deepEqual(await receive([message(47, { ...stranger, text: 'Спасибо' })]), [], 'other talk of an unknown number stays with the inbox');
+        assert.deepEqual(await receive([asks]), [asks.message_id], 'a wish to book without a code is taken from an unknown number');
+        assert.equal((await inbox(asks.message_id)).route, 'ask');
         const withCode = message(5, { ...other, route: 'code', code, text: `Запись в «Тестовый бизнес 1» #k-${code}` });
         assert.deepEqual(await receive([withCode]), [withCode.message_id], '(c) the wa.me message with a salon code starts the assistant');
         assert.deepEqual(await receive([withCode]), [withCode.message_id], 'a redelivery is answered as taken');
@@ -294,6 +300,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             'a day later the conversation is over: back to the inbox («да» confirms the booking there again)');
         await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now(), opted_out_at = now() where phone_hash = '${phone(2)}';`);
         assert.deepEqual(await receive([message(65, { ...other, text: 'Привет' })]), [], 'after STOP free text goes to the inbox');
+        assert.deepEqual(await receive([message(651, { ...other, route: 'ask', text: 'Хочу записаться' })]), [], 'and a wish to book');
         assert.deepEqual(await receive([message(66, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` })]), [], 'and buttons');
         const restart = message(67, { ...other, route: 'start', text: 'старт' });
         assert.deepEqual(await receive([restart]), [restart.message_id], 'START after STOP');

@@ -1,11 +1,12 @@
 import { TELEGRAM_ASSISTANT_LIMITS, telegramIdOf } from './config';
 import { telegramAssistantText } from './messages';
 import { commandOf } from './parse';
+import { heardLine, readVoice } from './voice';
 
 import type { ChatChannel, ChatReply } from '@/lib/bookingChat/channel';
 import { handleChatMessage, type ChatDeps } from '@/lib/bookingChat/handler';
 import type { ChatPayload, InboundLease, SalonChoice } from '@/lib/bookingChat/store';
-import { clip, guestNameOf } from '@/lib/bookingChat/text';
+import { clip, detectLocale, guestNameOf } from '@/lib/bookingChat/text';
 import type { HandleResult } from '@/lib/bookingChat/worker';
 import { BOOKING_BUTTON_PREFIX } from '@/lib/bookingReply/buttons';
 
@@ -26,6 +27,8 @@ export const TELEGRAM_CHANNEL_NOTE = [
     'not give the link. You cannot cancel or move anything yourself and never say that it is done.',
     'Keep answers short (under 600 characters), plain text without any markdown, no tables.',
     'If the client wants to book somewhere else, tell them to send /book.',
+    `If they ask for a person of the business, tell them to write one of these, in their language: ${(['ru', 'ky', 'en'] as const)
+        .map((locale) => `«${telegramAssistantText(locale, 'staff.words')}»`).join(', ')}.`,
 ].join(' ');
 
 const chatId = (sender: string) => telegramIdOf(sender);
@@ -73,6 +76,7 @@ export function renderTelegramReply(sender: string, reply: ChatReply): ChatPaylo
         case 'draft': return message(sender, reply.body, inline([
             button(telegramAssistantText(reply.locale, 'button.book'), `kb1:c:${reply.draftId}`),
             button(telegramAssistantText(reply.locale, 'button.cancel'), `kb1:x:${reply.draftId}`),
+            ...(reply.forOther ? [] : [button(telegramAssistantText(reply.locale, 'button.forOther'), `kb1:o:${reply.draftId}`)]),
         ]));
         case 'choices': return choicesPayload(sender, reply);
         case 'buttons': return message(sender, reply.body, keyboard(reply.rows.map((row) => row.map((item) => button(line(item.title) || '•', item.data.startsWith(BOOKING_BUTTON_PREFIX) ? item.data : `kb1:${item.data}`)))));
@@ -110,6 +114,15 @@ export const telegramChannel: ChatChannel = {
 export async function handleTelegramInbound(deps: ChatDeps, lease: InboundLease): Promise<HandleResult> {
     const sender = lease.sender ?? '';
     if (chatId(sender) === null) return { replies: [], status: 'ignored', outcome: 'no_sender' };
-    const result = await handleChatMessage(deps, telegramChannel, lease);
+    const voice = await readVoice(lease);
+    if (voice && 'problem' in voice) {
+        const locale = (await deps.store.contact(lease.phone_hash))?.locale ?? 'ru';
+        return { replies: [renderTelegramReply(sender, { type: 'text', body: telegramAssistantText(locale, voice.problem) })], status: 'done', outcome: voice.problem.replace('.', '_').toLowerCase() };
+    }
+    const result = await handleChatMessage(deps, telegramChannel, voice ? { ...lease, message_text: voice.text } : lease);
+    if (voice && result.replies.length > 0) {
+        const locale = detectLocale(voice.text, (await deps.store.contact(lease.phone_hash))?.locale ?? 'ru') ?? 'ru';
+        result.replies[0] = { ...result.replies[0], body: `${heardLine(locale, voice.text)}\n\n${result.replies[0].body}` };
+    }
     return { ...result, replies: result.replies.map((reply) => renderTelegramReply(sender, reply)) };
 }

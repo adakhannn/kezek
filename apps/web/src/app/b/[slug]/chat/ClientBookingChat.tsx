@@ -8,6 +8,7 @@ import { staffTalkForBot, useStaffChat } from './useStaffChat';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ChatText } from '@/components/ChatText';
+import { VoiceButton, withVoice } from '@/components/VoiceButton';
 import { StaffChatMessages } from '@/components/clientChat/StaffChatMessages';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -201,6 +202,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const [calling, setCalling] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
+    const [voiceNote, setVoiceNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<string | null>(null);
     const [failure, setFailure] = useState<Failure | null>(null);
@@ -566,7 +568,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                 variant="sheet"
                 size="lg"
                 footer={(
-                    <form onSubmit={onSubmit} className="flex items-end gap-2">
+                    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+                        <p className="kz-type-caption w-full text-[var(--text-secondary)] empty:hidden" role="status">{voiceNote}</p>
                         <textarea
                             value={input}
                             onChange={(event) => setInput(event.target.value.slice(0, maxChars))}
@@ -581,8 +584,13 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             disabled={staffThread?.status === 'closed'}
                             placeholder={staffThread ? t('clientChat.staff.placeholder') : t('clientChat.input.placeholder')}
                             aria-label={t('clientChat.input.label')}
-                            className="min-h-11 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--border-default,var(--border-subtle))] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)]"
+                            className="min-h-11 min-w-0 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--border-default,var(--border-subtle))] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)]"
                             data-testid="client-chat-input"
+                        />
+                        <VoiceButton
+                            onText={(text) => setInput((typed) => withVoice(typed, text, maxChars))}
+                            onNote={setVoiceNote}
+                            disabled={busy || staffThread?.status === 'closed'}
                         />
                         {busy ? (
                             <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()} data-testid="client-chat-stop">{t('clientChat.stop')}</Button>

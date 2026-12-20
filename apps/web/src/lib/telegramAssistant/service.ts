@@ -1,11 +1,13 @@
 import { TELEGRAM_ASSISTANT_LIMITS, telegramAssistantReady, telegramIdOf } from './config';
 import { handleTelegramInbound } from './handler';
 
-import type { ChatDeps } from '@/lib/bookingChat/handler';
+import type { ChatDeps, StaffOutcome } from '@/lib/bookingChat/handler';
 import { BookingChatStoreError, createBookingChatStore } from '@/lib/bookingChat/store';
 import { runBookingChatWorker, type AssistantWorkerResult } from '@/lib/bookingChat/worker';
 import { bookingListText, bookingRows, readOwnUpcoming } from '@/lib/bookingReply/bookings';
+import { closeAsClient, readStaffChatStatus, sendAsClient, startTelegramStaffChat, telegramStaffChatOpen, type ClientChatResult } from '@/lib/clientChat/clientChatService';
 import { logError } from '@/lib/log';
+import { runClientChatNoticeWorker } from '@/lib/notifications/clientChatNotices';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -32,11 +34,26 @@ export async function findAccountByTelegram(admin: Pick<DbClient, 'from'>, sende
 /** The production wiring: the WhatsApp one with Telegram's data access and account lookup. */
 export function createTelegramHandlerDeps(): ChatDeps {
     const admin = getServiceClient();
+    /** The team is told at once; a notice that fails here goes with the cron. */
+    const told = async (result: ClientChatResult<unknown>): Promise<StaffOutcome> => {
+        if (result.ok) {
+            await runClientChatNoticeWorker({ limit: 10 });
+            return 'ok';
+        }
+        return result.reason === 'closed' || result.reason === 'disabled' || result.reason === 'limit' ? result.reason : 'unavailable';
+    };
     return {
         ...createHandlerDeps(), store: createBookingChatStore(admin, 'telegram'), findOwner: (sender) => findAccountByTelegram(admin, sender),
-        changeable: async (accountId, bizId, locale) => {
-            const bookings = await readOwnUpcoming(admin, accountId, bizId, Date.now());
+        changeable: async (owner, bizId, locale) => {
+            const bookings = await readOwnUpcoming(admin, owner, bizId, Date.now());
             return bookings.length > 0 ? { body: bookingListText(bookings, locale), rows: bookingRows(bookings, locale) } : null;
+        },
+        staff: {
+            enabled: async (bizId) => (await readStaffChatStatus(admin, bizId, null))?.enabled === true,
+            isOpen: (bizId, accountId) => telegramStaffChatOpen(admin, bizId, accountId),
+            start: async (bizId, accountId, text, history) => told(await startTelegramStaffChat(admin, bizId, accountId, text, history)),
+            send: async (bizId, accountId, text) => told(await sendAsClient(admin, bizId, accountId, text)),
+            close: async (bizId, accountId) => { await closeAsClient(admin, bizId, accountId); },
         },
     };
 }

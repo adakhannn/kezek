@@ -120,6 +120,37 @@ begin
     perform pg_temp.same('stranger', pg_temp.as_user(pg_temp.i('stranger'), format('select public.cancel_booking(%L)', b)), 'BOOKING_FORBIDDEN');
 end $$;
 
+-- A guest of the Telegram chat cancels and moves only the booking they confirmed there (20261231440000).
+do $$
+declare b uuid; own uuid; h text := repeat('ab', 32); v_start timestamptz; r uuid := gen_random_uuid(); v_first jsonb;
+    c text := 'select public.cancel_booking_by_chat_guest(%L, %L)'; m text := 'select public.move_booking_by_chat_guest(%L, %L, %L, %L)';
+begin
+    b := pg_temp.book(); own := pg_temp.book(null, pg_temp.i('client'));
+    insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, payload, summary, status, booking_id, channel)
+    select pg_temp.i('biz'), h, '{}', '{}', 'confirmed', x, 'telegram' from unnest(array[b, own]) x;
+    select start_at + interval '90 minutes' into v_start from public.bookings where id = b;
+    perform pg_temp.same('another chat', pg_temp.as_user(null, format(c, b, repeat('cd', 32))), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('no hash', pg_temp.as_user(null, format(c, b, null)), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('a booking of an account', pg_temp.as_user(null, format(c, own, h)), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('a browser cannot', (pg_temp.as_user(pg_temp.i('client'), format(c, b, h)) like 'permission denied%')::text, 'true');
+    perform pg_temp.same('another chat moves nothing', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start, repeat('cd', 32))), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('the past', pg_temp.as_user(null, format(m, gen_random_uuid(), b, now() - interval '1 hour', h)), 'SLOT_IN_PAST');
+    perform pg_temp.same('the same time', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start - interval '90 minutes', h)), 'RESCHEDULE_SAME_TIME');
+    v_first := public.move_booking_by_chat_guest(r, b, v_start, h);
+    perform pg_temp.same('moved', (select (start_at = v_start)::text from public.bookings where id = b), 'true');
+    perform pg_temp.same('a repeat answers the same', (public.move_booking_by_chat_guest(r, b, v_start, h) = v_first)::text, 'true');
+    perform pg_temp.same('another move under the same id', pg_temp.as_user(null, format(m, r, b, v_start + interval '1 day', h)), 'BOOKING_REQUEST_CONFLICT');
+    perform pg_temp.same('moved event', pg_temp.ev(b), 'moved/client/client/-/-');
+    perform pg_temp.same('cancelled', pg_temp.as_user(null, format(c, b, h)), '');
+    perform pg_temp.same('cancelled event', (select concat_ws('/', kind, actor_role, via) from public.booking_events where booking_id = b and kind = 'cancelled'), 'cancelled/client/client');
+    perform pg_temp.same('a repeated cancel', public.cancel_booking_by_chat_guest(b, h) ->> 'already_cancelled', 'true');
+    perform pg_temp.same('nothing to move any more', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start, h)), 'BOOKING_STATUS_NOT_RESCHEDULABLE');
+    b := pg_temp.book(-1);
+    insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, payload, summary, status, booking_id, channel) values (pg_temp.i('biz'), h, '{}', '{}', 'confirmed', b, 'telegram');
+    perform pg_temp.same('started', pg_temp.as_user(null, format(c, b, h)), 'BOOKING_ALREADY_STARTED');
+    perform pg_temp.same('started, move', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start, h)), 'BOOKING_ALREADY_STARTED');
+end $$;
+
 -- B-005: the answers to WhatsApp commands come in the language of the guest's latest booking, or of the account.
 do $$
 declare inbox uuid; v_text text; v_case record; v_profile uuid := pg_temp.i('client');

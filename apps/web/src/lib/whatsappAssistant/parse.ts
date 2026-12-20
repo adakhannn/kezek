@@ -1,5 +1,5 @@
 import { whatsAppPhoneHash } from './config';
-import { isStartText, salonCodeOf } from './text';
+import { isBookingAskText, isStartText, salonCodeOf } from './text';
 
 import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
@@ -12,6 +12,8 @@ import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
  * route (whatsapp_assistant_receive decides with it; the assistant never starts a conversation on its own):
  *   code:         a text with a salon code «#k-xxxxxx» (the wa.me link of a salon page): may start a conversation;
  *   conversation: other free text: taken only from a live assistant conversation;
+ *   ask:          free text that asks for a booking: taken from a number without a conversation too (never after STOP), it
+ *                 gets the list of businesses;
  *   start:        START: taken only from a number that sent STOP (or a live conversation);
  *   button:       a reply button or a list row of ours (wa1:…);
  *   reply:        a bare confirm/cancel word of the inbox grammar with no booking number («да», «ок», «отмена»,
@@ -31,7 +33,7 @@ export type AssistantInbound = {
     code: string | null;
     profile_name: string | null;
     provider_timestamp: string;
-    route: 'code' | 'conversation' | 'start' | 'button' | 'reply' | 'command';
+    route: 'code' | 'conversation' | 'ask' | 'start' | 'button' | 'reply' | 'command';
 };
 
 const BUTTON_ID = /^wa1:[a-z]:[0-9a-z-]{1,40}$/;
@@ -83,7 +85,7 @@ export function parseAssistantInbound(body: unknown, receiver: string): Assistan
                     const inbox = parseInboxCommand(text);
                     const route = (inbox.command === 'confirm' || inbox.command === 'cancel') && inbox.booking_number === null ? 'reply'
                         : inbox.command !== 'booking_info' ? 'command'
-                            : code ? 'code' : isStartText(text) ? 'start' : 'conversation';
+                            : code ? 'code' : isStartText(text) ? 'start' : isBookingAskText(text) ? 'ask' : 'conversation';
                     out.push({ ...base, kind: 'text', text, button_id: null, code: route === 'code' ? code : null, route });
                     continue;
                 }

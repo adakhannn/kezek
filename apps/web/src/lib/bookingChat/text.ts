@@ -75,6 +75,34 @@ export function isMyBookingsText(text: string): boolean {
     return MY_BOOKINGS.some((phrase) => phrase.test(words));
 }
 
+const STAFF = [
+    /^(?:позов(?:и|ите)|позвать|нужен|хочу|дай(?:те)?|соедини(?:те)?(?: с)?)(?: мне)? (?:сотрудник[аом]*|человек[аом]*|оператор[аом]*|администратор[аом]*|менеджер[аом]*)$/,
+    /^(?:сотрудник|оператор|администратор|живой человек)$/,
+    /^(?:call|get|i need|i want)(?: me)?(?: an?| the)? (?:person|human|operator|administrator|someone)$/,
+    /^(?:operator|human)$/,
+    /^(?:кызматкерди|операторду|администраторду|адамды) (?:чакыр(?:уу|ып бер|ыңыз)?|чакырып бериңиз(?:чи)?)$/,
+];
+
+/** «Позвать сотрудника»: a person of the business instead of the bot. */
+export function isStaffText(text: string): boolean {
+    const words = normalize(text);
+    return STAFF.some((phrase) => phrase.test(words));
+}
+
+const BOOKING_ASK = /(?:^|[^а-яёa-z])(?:запис(?:ать|аться|ь на )|запиши|запишусь|забронир|хочу на (?:стриж|маник|педик|массаж)|свободн(?:о|ое|ые) (?:время|врем|окн|мест)|жазыл|жазып кой|жазгыла|бош (?:убакыт|орун)|book(?:ing)?(?![a-z])|appointment)/;
+
+/** About a booking that exists, or thanks for one: for the inbox and the business. */
+const ABOUT_OWN_BOOKING = /отмен|перенес|перенос|опозда|спасибо|рахмат|жокко|жылдыр|cancel|reschedul|thank/;
+
+/**
+ * A wish to book from a WhatsApp number the chat does not know: only such a message starts a conversation without a
+ * business code. «Спасибо» to a reminder or any other talk stays with the inbox.
+ */
+export function isBookingAskText(text: string): boolean {
+    const words = normalize(text);
+    return BOOKING_ASK.test(words) && !ABOUT_OWN_BOOKING.test(words);
+}
+
 /** A bare yes («да», «ок», «ооба»): while a salon is being chosen it is no salon name. */
 export function isConfirmText(text: string): boolean {
     return /^(?:подтвердить|подтверди|подтверждаю|confirm|да|ок|ok|yes|ооба|макул)$/.test(normalize(text));

@@ -42,4 +42,8 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.staff.invalid': 'Сообщение не отправлено: напишите от 1 до 1000 символов.',
     'server.clientAssistant.staff.unavailable': 'Не получилось. Попробуйте ещё раз через минуту.',
     'server.clientAssistant.staff.rateLimited': 'Слишком много сообщений подряд. Подождите минуту.',
+    'server.clientAssistant.voiceUnavailable': 'Сейчас голос не распознаётся. Напишите, пожалуйста, текстом.',
+    'server.clientAssistant.voiceRateLimited': 'Слишком много записей подряд. Подождите минуту или напишите текстом.',
+    'server.clientAssistant.voiceTooLong': 'Запись слишком длинная. Скажите короче минуты.',
+    'server.clientAssistant.voiceNotHeard': 'Не расслышали. Повторите, пожалуйста, или напишите текстом.',
 } as const;

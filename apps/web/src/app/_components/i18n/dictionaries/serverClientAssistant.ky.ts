@@ -42,4 +42,8 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.staff.invalid': 'Билдирүү жөнөтүлгөн жок: 1ден 1000 белгиге чейин жазыңыз.',
     'server.clientAssistant.staff.unavailable': 'Болбой калды. Бир мүнөттөн кийин кайра аракет кылыңыз.',
     'server.clientAssistant.staff.rateLimited': 'Катары менен өтө көп билдирүү. Бир мүнөт күтө туруңуз.',
+    'server.clientAssistant.voiceUnavailable': 'Азыр үн таанылбай жатат. Текст менен жазып коюңузчу.',
+    'server.clientAssistant.voiceRateLimited': 'Жаздыруулар өтө көп болуп кетти. Бир мүнөт күтүңүз же текст менен жазыңыз.',
+    'server.clientAssistant.voiceTooLong': 'Жаздыруу өтө узун. Бир мүнөттөн кыска айтыңыз.',
+    'server.clientAssistant.voiceNotHeard': 'Жакшы угулган жок. Кайталап коюңузчу же текст менен жазыңыз.',
 };

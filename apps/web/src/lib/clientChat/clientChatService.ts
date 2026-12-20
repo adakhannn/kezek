@@ -46,6 +46,13 @@ export async function readStaffChatStatus(admin: DbRpcClient, bizId: string, cli
 
 export const startStaffChat = (admin: DbRpcClient, bizId: string, clientId: string, text: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) =>
     call<StaffChatThread>(admin, 'client_chat_start', { p_biz: bizId, p_client: clientId, p_text: text, p_history: history });
+/** The same conversation from Telegram: the answers of the team are sent there (clientChatNotices). Migration 20261231440000. */
+export const startTelegramStaffChat = (admin: DbRpcClient, bizId: string, clientId: string, text: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) =>
+    call<{ id: string }>(admin, 'client_chat_telegram_start', { p_biz: bizId, p_client: clientId, p_text: text, p_history: history });
+export async function telegramStaffChatOpen(admin: DbRpcClient, bizId: string, clientId: string): Promise<boolean> {
+    const result = await call<boolean>(admin, 'client_chat_telegram_open', { p_biz: bizId, p_client: clientId });
+    return result.ok && result.data === true;
+}
 export const readOwnStaffChat = (admin: DbRpcClient, bizId: string, clientId: string) =>
     call<StaffChatThread | null>(admin, 'client_chat_read_own', { p_biz: bizId, p_client: clientId });
 export const sendAsClient = (admin: DbRpcClient, bizId: string, clientId: string, text: string) =>

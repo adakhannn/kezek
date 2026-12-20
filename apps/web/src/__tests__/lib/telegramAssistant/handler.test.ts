@@ -3,9 +3,11 @@ import { NextResponse } from 'next/server';
 import type { LoopOutcome } from '@/lib/assistant/assistantChatService';
 import type { ChatDeps } from '@/lib/bookingChat/handler';
 import type { BookingChatStore, ChatPayload, Contact, InboundLease } from '@/lib/bookingChat/store';
+import { reserveSpeech, speechToText } from '@/lib/speech/speechToText';
 import { handleTelegramInbound, toTelegramText } from '@/lib/telegramAssistant/handler';
 import { telegramAssistantText, type TelegramTextKey } from '@/lib/telegramAssistant/messages';
 import { commandOf } from '@/lib/telegramAssistant/parse';
+import { voiceMark } from '@/lib/telegramAssistant/voice';
 
 /*
  * «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): one inbound message → the sendMessage bodies. The shared
@@ -14,6 +16,8 @@ import { commandOf } from '@/lib/telegramAssistant/parse';
  */
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+jest.mock('@/lib/speech/speechToText', () => ({ ...jest.requireActual('@/lib/speech/speechToText'), reserveSpeech: jest.fn(), speechToText: jest.fn() }));
+beforeEach(() => jest.clearAllMocks());
 
 const BIZ = '00000000-0000-4000-8000-00000000b122';
 const OTHER = '00000000-0000-4000-8000-00000000b999';
@@ -72,6 +76,7 @@ function setup(contact: Contact | null = bound, overrides: Partial<ChatDeps> = {
         cancelDraft: jest.fn(async () => 'cancelled'),
         cancelOpenDrafts: jest.fn(async () => 1),
         hasOpenDraft: jest.fn(async () => false),
+        openDraft: jest.fn(async (): Promise<{ payload: unknown; summary: unknown } | null> => null),
     };
     const filters: Array<[string, ...unknown[]]> = [];
     const from = (table: string) => {
@@ -274,7 +279,7 @@ describe('booking', () => {
         const { run, store } = setup(bound, { runLoop: propose as unknown as ChatDeps['runLoop'] });
         const { replies } = await run(lease());
         expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ clientId: null, contact: null, summary: expect.objectContaining({ client: { name: 'Айгерим', new: true } }) }));
-        expect(buttons(replies[1])).toEqual([['Записаться', `kb1:c:${DRAFT}`], ['Отмена', `kb1:x:${DRAFT}`]]);
+        expect(buttons(replies[1])).toEqual([['Записаться', `kb1:c:${DRAFT}`], ['Отмена', `kb1:x:${DRAFT}`], ['Для другого человека', `kb1:o:${DRAFT}`]]);
     });
 
     test('«Записаться» by a guest asks for the number with the share button and books nothing', async () => {
@@ -466,7 +471,7 @@ describe('booking by buttons', () => {
         ]);
         const { replies: [card], outcome } = await run(press(all(times)[0]));
         expect(outcome).toBe('guided_draft');
-        expect(all(card)).toEqual([`kb1:c:${DRAFT}`, `kb1:x:${DRAFT}`]);
+        expect(all(card)).toEqual([`kb1:c:${DRAFT}`, `kb1:x:${DRAFT}`, `kb1:o:${DRAFT}`]);
         expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
         expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ bizId: BIZ, payload: expect.objectContaining({ staff_id: STAFF, branch_id: BRANCH }) }));
         expect(store.saveHistory).toHaveBeenCalledTimes(1);
@@ -596,7 +601,7 @@ describe('the client\'s own bookings (docs/BOOKING_CANCELLATION.md, «Кнопк
     test('«отмена» shows them without the model', async () => {
         const { run, runLoop, changeable } = withBookings();
         const result = await run(lease({ message_text: 'Отмена' }));
-        expect(changeable).toHaveBeenCalledWith(ACCOUNT, null, 'ru');
+        expect(changeable).toHaveBeenCalledWith({ accountId: ACCOUNT }, null, 'ru');
         expect(result.outcome).toBe('my_bookings');
         expect(result.replies[0]).toMatchObject({ text: 'Ваша запись', reply_markup: { inline_keyboard: [[{ callback_data: rows[0][0].data }]] } });
         expect(runLoop).not.toHaveBeenCalled();
@@ -609,8 +614,142 @@ describe('the client\'s own bookings (docs/BOOKING_CANCELLATION.md, «Кнопк
         expect(changeable).not.toHaveBeenCalled();
     });
 
-    test('nothing booked, or no account: the conversation goes on', async () => {
+    test('nothing booked: the conversation goes on; a guest has the bookings of this chat', async () => {
         expect((await withBookings(null).run(lease({ message_text: 'Отмена' }))).outcome).toBe('answered');
-        expect((await withBookings(undefined, null).run(lease({ message_text: 'Отмена' }))).outcome).toBe('answered');
+        const guest = withBookings(undefined, null);
+        expect((await guest.run(lease({ message_text: 'Отмена' }))).outcome).toBe('my_bookings');
+        expect(guest.changeable).toHaveBeenCalledWith({ guestHash: HASH }, null, 'ru');
+    });
+});
+
+describe('for another person', () => {
+    const ask = t('other.ask');
+    const asked = [{ role: 'user', content: 'x' }, { role: 'assistant', content: ask }];
+    const summary = { start_at: payload.start_at, end_at: payload.end_at, services: [{ name: 'Стрижка', duration_min: 60 }], staff: 'Азамат', branch: 'Центр' };
+
+    test('the button asks for the name, the name makes the proposal again', async () => {
+        const { run, store, runLoop } = setup();
+        store.openDraft.mockResolvedValue({ payload, summary });
+        const { replies: [question], outcome } = await run(press(`kb1:o:${DRAFT}`));
+        expect([question.text, outcome]).toEqual([ask, 'visitor_asked']);
+        expect(store.saveHistory).toHaveBeenLastCalledWith(HASH, BIZ, expect.arrayContaining([{ role: 'assistant', content: ask }]));
+        store.history.mockResolvedValue(asked as never);
+        const named = await run(lease({ message_text: 'Айгүл' }));
+        expect(named.outcome).toBe('visitor_draft');
+        expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
+        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ payload: { ...payload, visitor_name: 'Айгүл' }, summary: expect.objectContaining({ visitor_name: 'Айгүл' }) }));
+        expect(named.replies[0].text).toContain('Айгүл');
+        expect(buttons(named.replies[0]).map(([, data]) => data)).toEqual([`kb1:c:${DRAFT}`, `kb1:x:${DRAFT}`]);
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+
+    test('anything but a name after the question, and a name without it, go to the model', async () => {
+        for (const [history, text] of [[asked, 'а можно завтра на час позже?'], [asked, 'да'], [[], 'Айгүл']] as const) {
+            const { run, store } = setup();
+            store.openDraft.mockResolvedValue({ payload, summary });
+            store.history.mockResolvedValue(history as never);
+            expect((await run(lease({ message_text: text }))).outcome).toBe('answered');
+            expect(store.cancelOpenDrafts).not.toHaveBeenCalled();
+        }
+    });
+
+    test('an old proposal is not proposed again', async () => {
+        expect((await setup().run(press(`kb1:o:${DRAFT}`))).outcome).toBe('draft_expired');
+    });
+});
+
+describe('a person of the business', () => {
+    const staffDeps = (open: boolean, over: Partial<NonNullable<ChatDeps['staff']>> = {}) => ({
+        enabled: jest.fn(async () => true), isOpen: jest.fn(async () => open), start: jest.fn(async () => 'ok' as const),
+        send: jest.fn(async () => 'ok' as const), close: jest.fn(async () => undefined), ...over,
+    });
+    const withStaff = (open: boolean, account: string | null = ACCOUNT, over = {}) => {
+        const staff = staffDeps(open, over);
+        return { staff, ...setup(bound, { staff, findOwner: jest.fn(async () => account) }) };
+    };
+
+    test.each(['Позовите сотрудника', 'позвать человека', 'Оператор', 'call a person', 'кызматкерди чакыруу'])('«%s» calls one, without the model', async (text) => {
+        const { run, staff, runLoop } = withStaff(false);
+        const result = await run(lease({ message_text: text }));
+        expect(result.outcome).toBe('staff_called');
+        expect(staff.start).toHaveBeenCalledWith(BIZ, ACCOUNT, text, []);
+        expect(buttons(result.replies[0]).map(([, data]) => data)).toEqual(['kb1:b:bot']);
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+
+    test('while a person answers every text goes to them and the bot is silent', async () => {
+        const { run, staff, runLoop } = withStaff(true);
+        expect(await run(lease({ message_text: 'Отмена' }))).toMatchObject({ outcome: 'staff_sent', replies: [] });
+        expect(staff.send).toHaveBeenCalledWith(BIZ, ACCOUNT, 'Отмена');
+        expect(runLoop).not.toHaveBeenCalled();
+        const back = await run(press('kb1:b:bot'));
+        expect(back.outcome).toBe('staff_left');
+        expect(staff.close).toHaveBeenCalledWith(BIZ, ACCOUNT);
+    });
+
+    test('the conversation ended in between: the bot answers; a full one says so', async () => {
+        expect((await withStaff(true, ACCOUNT, { send: jest.fn(async () => 'closed') }).run(lease())).outcome).toBe('answered');
+        expect((await withStaff(true, ACCOUNT, { send: jest.fn(async () => 'limit') }).run(lease())).replies[0].text).toBe(t('staff.limit'));
+    });
+
+    test('a guest and a business that does not answer get the phone', async () => {
+        const guest = withStaff(false, null);
+        const { replies: [reply], outcome } = await guest.run(press('kb1:p:call'));
+        expect(outcome).toBe('staff_guest');
+        expect(reply.text).toContain('+996 555 123 456');
+        expect(guest.staff.start).not.toHaveBeenCalled();
+        const off = withStaff(false, ACCOUNT, { enabled: jest.fn(async () => false) });
+        expect((await off.run(press('kb1:p:call'))).outcome).toBe('staff_off');
+        expect((await off.run(lease({ message_text: '/start kb1_abc234_ru' }))).replies.flatMap(buttons).map(([, data]) => data)).not.toContain('kb1:p:call');
+    });
+
+    test('the menu offers it where the business answers', async () => {
+        const { run } = withStaff(false);
+        const all = (await run(lease({ message_text: '/start kb1_abc234_ru' }))).replies.flatMap((reply) => (markup(reply).inline_keyboard ?? []).flat());
+        expect(all.map((item) => item.callback_data)).toContain('kb1:p:call');
+    });
+});
+
+describe('a voice message', () => {
+    const KEY = process.env.ELEVENLABS_API_KEY;
+    const voiceLease = (seconds = 5) => lease({ message_text: `\u0001voice:${seconds}:AwACAgIAAxkBAAIB` });
+    beforeEach(() => { process.env.ELEVENLABS_API_KEY = 'test'; jest.mocked(reserveSpeech).mockResolvedValue(true); });
+    afterAll(() => { if (KEY === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = KEY; });
+    const audio = () => {
+        global.fetch = jest.fn(async (url: string) => (String(url).endsWith('/getFile')
+            ? { ok: true, json: async () => ({ result: { file_path: 'voice/1.oga', file_size: 10 } }) }
+            : { ok: true, arrayBuffer: async () => new ArrayBuffer(10) })) as unknown as typeof fetch;
+    };
+
+    test('is answered as the words in it, which stand first', async () => {
+        audio();
+        jest.mocked(speechToText).mockResolvedValue('Хочу на стрижку завтра');
+        const { run, runLoop } = setup();
+        const { replies, outcome } = await run(voiceLease());
+        expect(outcome).toBe('answered');
+        expect(replies[0].text).toMatch(/^Вы сказали: «Хочу на стрижку завтра»/);
+        expect(JSON.stringify(runLoop.mock.calls[0][0].messages)).toContain('Хочу на стрижку завтра');
+        expect(reserveSpeech).toHaveBeenCalledWith(HASH);
+    });
+
+    test('too long, over the day\'s limit, silent or not recognised: said so, the model is not asked', async () => {
+        audio();
+        const { run, runLoop } = setup();
+        expect((await run(voiceLease(61))).replies[0].text).toBe(t('voice.tooLong'));
+        expect(reserveSpeech).not.toHaveBeenCalled();
+        jest.mocked(speechToText).mockResolvedValueOnce('');
+        expect((await run(voiceLease())).replies[0].text).toBe(t('voice.notHeard'));
+        jest.mocked(speechToText).mockResolvedValueOnce(null);
+        expect((await run(voiceLease())).replies[0].text).toBe(t('voice.failed'));
+        jest.mocked(reserveSpeech).mockResolvedValue(false);
+        expect((await run(voiceLease())).replies[0].text).toBe(t('voice.limit'));
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+
+    test('the mark is made only by the bot, and only with the key', () => {
+        expect(voiceMark({ file_id: 'AwACAgIAAxkBAAIB', duration: 4.2 })).toBe('\u0001voice:5:AwACAgIAAxkBAAIB');
+        expect(voiceMark({ file_id: 'a b', duration: 1 })).toBeNull();
+        delete process.env.ELEVENLABS_API_KEY;
+        expect(voiceMark({ file_id: 'AwACAgIAAxkBAAIB', duration: 4 })).toBeNull();
     });
 });

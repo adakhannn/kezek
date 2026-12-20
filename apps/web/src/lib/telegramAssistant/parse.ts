@@ -1,4 +1,5 @@
 import { telegramBotId, telegramSenderHash } from './config';
+import { voiceMark } from './voice';
 
 import type { ChatCommand } from '@/lib/bookingChat/channel';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
@@ -81,7 +82,9 @@ export function parseTelegramAssistantUpdate(update: unknown, now: () => number 
     if (typeof telegramId !== 'number' || !Number.isSafeInteger(telegramId) || telegramId <= 0 || from.is_bot === true
         || chat.type !== 'private' || chat.id !== telegramId) return null;
     const language = localeOf(from.language_code) ?? 'ru';
-    const body = text(message.text).trim();
+    // Control characters are ours alone (the mark of a voice message).
+    const body = text(message.text).replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
+    const voice = voiceMark(message.voice);
 
     let part: Pick<TelegramAssistantUpdate, 'kind' | 'text' | 'button_id' | 'route'>;
     let locale = language;
@@ -112,6 +115,8 @@ export function parseTelegramAssistantUpdate(update: unknown, now: () => number 
         } else {
             part = { kind: 'text', text: body.slice(0, 4096), button_id: null, route: 'conversation' };
         }
+    } else if (voice) {
+        part = { kind: 'text', text: voice, button_id: null, route: 'conversation' };
     } else if (MEDIA.some((key) => message[key] !== undefined)) {
         part = { kind: 'other', text: null, button_id: null, route: 'media' };
     } else {

@@ -46,4 +46,5 @@ export const serverWhatsAppAssistantKy: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.bookingFailed': 'Бул жол менен жазыла алган жоксуз. Барактан жазылыңыз: {link}',
     'server.whatsAppAssistant.bookingRetry': 'Азыр жазыла алган жоксуз. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз.',
     'server.whatsAppAssistant.staleButton': 'Бул баскыч мындан ары иштебейт. Эмне керек экенин жазыңыз, мен жардам берем.',
+    'server.whatsAppAssistant.askIntro': 'Саламатсызбы! Жазылууга жардам берем.',
 };

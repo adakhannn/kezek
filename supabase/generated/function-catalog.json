@@ -692,7 +692,7 @@
     },
     "private.booking_events_record()": {
       "arguments": "",
-      "body": "af198d840ef61697a9902455d7ebbb09",
+      "body": "fd605b4ec2e64c5712b4ff68b79ec395",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1270,6 +1270,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.chat_guest_booking(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_phone_hash text",
+      "body": "fe34d42e3194028fc3abc586114e2014",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.client_assistant_guest_room(uuid)": {
       "arguments": "p_biz uuid",
       "body": "1cddd43e5584e10654552a692b00e6ad",
@@ -1652,7 +1672,7 @@
     },
     "private.client_chat_notify(uuid,text)": {
       "arguments": "p_thread uuid, p_audience text",
-      "body": "1e0dffb537c62b2b54e6739c712d6bdd",
+      "body": "c157be0756c271e943d3e97466556094",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6623,6 +6643,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.cancel_booking_by_chat_guest(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_phone_hash text",
+      "body": "8b1293bc34087f422febb270066347b8",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.cancel_booking_by_client(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_actor_id uuid",
       "body": "8ff159e1e77c7b414ff8cf3ceaeaa3c6",
@@ -7431,7 +7472,7 @@
     },
     "public.client_chat_claim_notices(integer,integer)": {
       "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90",
-      "body": "fad779bb4db9efde561efb2fe7b4419c",
+      "body": "1d9b6e06b7625fc36961129c16801c08",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7611,7 +7652,7 @@
     },
     "public.client_chat_staff_close(uuid,uuid)": {
       "arguments": "p_actor uuid, p_thread uuid",
-      "body": "a80ce3a6025bd0ba1fab62762a936c76",
+      "body": "c344df0045fcb30cb430a0a86ab190bc",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7708,6 +7749,86 @@
       "result": "integer",
       "strict": false,
       "volatility": "v"
+    },
+    "public.client_chat_telegram_open(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_client uuid",
+      "body": "0eaf608120466286f4e7564a81f8861e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.client_chat_telegram_sent(uuid,bigint)": {
+      "arguments": "p_thread uuid, p_message bigint",
+      "body": "029387d4b6edfb6136c602493477458a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_chat_telegram_start(uuid,uuid,text,jsonb)": {
+      "arguments": "p_biz uuid, p_client uuid, p_text text, p_history jsonb DEFAULT '[]'::jsonb",
+      "body": "6efb8b65e2c89e3af80cc429c9323f45",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_chat_telegram_unsent(uuid)": {
+      "arguments": "p_thread uuid",
+      "body": "6120068f3b0da9ab03c1dd56dfb02056",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.close_branches(uuid,uuid,uuid[],date,date,text,boolean)": {
       "arguments": "p_actor uuid, p_biz uuid, p_branches uuid[], p_from date, p_to date, p_note text DEFAULT NULL::text, p_close_with_bookings boolean DEFAULT false",
@@ -10149,6 +10270,27 @@
     "public.move_booking_by_business(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text,text,uuid,boolean,boolean)": {
       "arguments": "p_request_id uuid, p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_new_staff uuid, p_new_start timestamp with time zone, p_reason_code text, p_reason_text text DEFAULT NULL::text, p_cancel_request_id uuid DEFAULT NULL::uuid, p_client_told boolean DEFAULT false, p_client_reachable boolean DEFAULT true",
       "body": "214ccf7179bac797659088950f43b878",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.move_booking_by_chat_guest(uuid,uuid,timestamp with time zone,text)": {
+      "arguments": "p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_phone_hash text",
+      "body": "9f681b365a321a9932b39001ef954a34",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -13982,7 +14124,7 @@
     },
     "public.whatsapp_assistant_receive(jsonb)": {
       "arguments": "p_messages jsonb",
-      "body": "1da605a2a48bdb9598c86c1919755d5f",
+      "body": "eb6785e5b28bab9dcc6dfab5f875551d",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"

@@ -22,6 +22,9 @@ const notice = (audience: 'staff' | 'client', sent: string[] = []) =>
     ({ id: 'n1', lease_token: 'l1', audience, thread_id: 't1', biz_id: 'b1', client_id: 'client', sent_user_ids: sent });
 let rows: unknown[];
 let finished: Record<string, unknown>[];
+let unsent: unknown;
+let marked: unknown[];
+let closed: number;
 const ROWS: Record<string, unknown> = {
     businesses: { name: 'Салон', slug: 'salon', owner_id: 'owner', tz: 'Asia/Bishkek' },
     profiles: { full_name: 'Айша' },
@@ -36,6 +39,9 @@ const admin = {
     },
     rpc: async (name: string, args: Record<string, unknown>) => {
         if (name === 'client_chat_claim_notices') return { data: rows, error: null };
+        if (name === 'client_chat_telegram_unsent') return { data: unsent, error: null };
+        if (name === 'client_chat_telegram_sent') { marked.push(args.p_message); return { data: null, error: null }; }
+        if (name === 'client_chat_client_close') { closed += 1; return { data: true, error: null }; }
         finished.push(args);
         return { data: args.p_outcome === 'retry' ? 'pending' : args.p_outcome, error: null };
     },
@@ -48,6 +54,10 @@ beforeEach(() => {
     process.env.EMAIL_FROM = 'Kezek <no-reply@kezek.test>';
     rows = [notice('staff')];
     finished = [];
+    unsent = null;
+    marked = [];
+    closed = 0;
+    ROWS.profiles = { full_name: 'Айша' };
     jest.mocked(listBusinessManagerUserIds).mockResolvedValue(['owner', 'admin']);
     jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'owner', token: 'ExponentPushToken[o]' }] as never);
     jest.mocked(readContacts).mockResolvedValue(new Map([
@@ -76,6 +86,37 @@ test('the client: their language and the chat of the business', async () => {
     expect(deliveries()).toHaveLength(1);
     expect(deliveries()[0].payload).toMatchObject({ chat_id: 3, text: expect.stringContaining('You have an answer in the chat') });
     expect(JSON.stringify(deliveries()[0].payload)).toContain('/b/salon?chat=staff');
+});
+
+describe('a conversation held in Telegram', () => {
+    beforeEach(() => {
+        rows = [notice('client')];
+        unsent = { ended: true, messages: [{ id: 7, text: 'Здравствуйте!' }, { id: 8, text: 'Приходите в 15:00' }] };
+        ROWS.profiles = { telegram_id: 3, telegram_verified: true, preferred_locale: 'ru' };
+    });
+
+    test('the answers themselves go to the chat in order, then the end', async () => {
+        expect(await run(NIGHT)).toMatchObject({ sent: 1, errors: 0 });
+        expect(deliveries().map(({ payload }) => (payload as { text: string }).text)).toEqual([
+            '«Салон»:\nЗдравствуйте!', '«Салон»:\nПриходите в 15:00', '«Салон» завершили разговор. Дальше отвечает бот.']);
+        expect(marked).toEqual([7, 8]);
+    });
+
+    test('a failure goes on later from the first one not sent; a blocked bot ends the conversation', async () => {
+        jest.mocked(sendOutboxDelivery).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ProviderDeliveryError('down', 'retry' as never));
+        expect(await run()).toMatchObject({ retried: 1 });
+        expect([marked, closed]).toEqual([[7], 0]);
+        jest.mocked(sendOutboxDelivery).mockReset();
+        jest.mocked(sendOutboxDelivery).mockRejectedValueOnce(new ProviderDeliveryError('blocked', 'permanent' as never));
+        await run();
+        expect([marked, closed, finished.at(-1)]).toEqual([[7], 1, expect.objectContaining({ p_outcome: 'failed' })]);
+    });
+
+    test('a Telegram unlinked since: an ordinary notice', async () => {
+        ROWS.profiles = { telegram_id: null, telegram_verified: false, preferred_locale: 'ru' };
+        await run();
+        expect((deliveries()[0].payload as { text: string }).text).toContain('You have an answer in the chat');
+    });
 });
 
 test('at night the team is told in the morning', async () => {

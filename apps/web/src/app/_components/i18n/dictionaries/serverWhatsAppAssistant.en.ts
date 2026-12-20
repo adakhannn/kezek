@@ -46,4 +46,5 @@ export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.bookingFailed': 'The booking could not be made this way. Please book on the page: {link}',
     'server.whatsAppAssistant.bookingRetry': 'The booking could not be made right now. Tap «Book» again in a minute.',
     'server.whatsAppAssistant.staleButton': 'This button no longer works. Tell me what you need and I will help.',
+    'server.whatsAppAssistant.askIntro': 'Hello! I can help you book.',
 };

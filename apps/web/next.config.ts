@@ -55,7 +55,7 @@ const securityHeaders = [
     {
         key: 'Permissions-Policy',
         // geolocation=(self) — разрешаем запрос геолокации на странице карты («Ближайший ко мне»)
-        value: 'camera=(), microphone=(), geolocation=(self)'
+        value: 'camera=(), microphone=(self), geolocation=(self)'
     },
     {
         key: 'Content-Security-Policy',

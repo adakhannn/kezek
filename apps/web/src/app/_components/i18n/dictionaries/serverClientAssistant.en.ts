@@ -42,4 +42,8 @@ export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.staff.invalid': 'The message was not sent: write 1 to 1000 characters.',
     'server.clientAssistant.staff.unavailable': 'That did not work. Please try again in a minute.',
     'server.clientAssistant.staff.rateLimited': 'Too many messages in a row. Please wait a minute.',
+    'server.clientAssistant.voiceUnavailable': 'Voice is not recognised right now. Please type instead.',
+    'server.clientAssistant.voiceRateLimited': 'Too many recordings in a row. Wait a minute or type it.',
+    'server.clientAssistant.voiceTooLong': 'The recording is too long. Say it in less than a minute.',
+    'server.clientAssistant.voiceNotHeard': 'We did not catch that. Please say it again or type it.',
 };

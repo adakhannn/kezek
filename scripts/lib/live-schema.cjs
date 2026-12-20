@@ -309,6 +309,17 @@ function applyTeamDeliveryRecipients(query) {
     return query(`create schema if not exists private; set check_function_bodies = off;\n${fs.readFileSync(file, 'utf8')}`);
 }
 
+/**
+ * One numbered part of 20261231440000 («-- ----- 2. …» up to the next header): the suites of the booking chat build only the
+ * tables of their own part.
+ */
+function bookingChatCompletionSql(part) {
+    const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', '20261231440000_booking_chat_completion.sql'), 'utf8').replace(/\r/g, '');
+    const section = text.split(/\n-- -{20,} (?=\d\. )/).find((item) => item.startsWith(`${part}. `));
+    if (!section) throw new Error(`20261231440000 has no part ${part}`);
+    return `-- ${section.replace(/\ncommit;\s*$/, '\n')}`;
+}
+
 module.exports = {
     CATALOG_PATH,
     DEFINITIONS_PATH,
@@ -321,6 +332,7 @@ module.exports = {
     applyMigrationWhereObjectsExist,
     applyTeamDeliveryRecipients,
     assertLiveFunctions,
+    bookingChatCompletionSql,
     checkAgainstRatchet,
     compareFunctions,
     functionName,

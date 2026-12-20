@@ -14,8 +14,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions } = require('./lib/live-schema.cjs');
-const { liveFunctionSql } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
 const container = `kezek-client-chat-${randomUUID()}`;
@@ -82,6 +81,7 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
         await sql(['public.finance_is_platform_admin(uuid)', 'private.client_assistant_service_guard()', 'private.client_assistant_manager_guard(uuid,uuid)']
             .map(liveFunctionSql).join('\n'));
         await sql(read('20261231390000_client_chat_staff.sql'));
+        await sql(bookingChatCompletionSql(2));
         await sql(`insert into auth.users values ${Object.values(people).map((u) => `('${u}')`).join(', ')};
             insert into public.profiles values ('${client}', 'Айша'), ('${client2}', 'Нурлан'), ('${desk}', 'Айгуль');
             insert into public.businesses(id, owner_id, name) values ('${bizA}', '${ownerA}', 'A'), ('${bizB}', '${ownerB}', 'B');
@@ -97,7 +97,7 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
         assert.equal(await sql(`select bool_and(relrowsecurity) from pg_class where relname in ('client_chat_threads', 'client_chat_messages', 'client_chat_notices');`), 't', 'RLS on');
         const fns = (await sql(`select string_agg(p.oid::regprocedure::text || '#' || p.prosecdef || '#' || array_to_string(p.proconfig, ';'), '|') from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace where p.proname like 'client\\_chat\\_%';`)).split('|');
-        assert.equal(fns.length, 17, 'fourteen public and three private functions');
+        assert.equal(fns.length, 21, 'eighteen public and three private functions');
         for (const entry of fns) {
             const [fn, definer, config] = entry.split('#');
             assert.equal(`${definer};${config}`, 'true;search_path=pg_catalog, public', fn);
@@ -216,6 +216,40 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
         assert.equal(await sql('set role service_role; select public.client_chat_sweep();'), '2');
         assert.equal(await sql(`select closed_by from public.client_chat_threads where id = '${race[0].id}';`), 'auto');
         assert.equal(await sql(`select count(*) from public.client_chat_messages where thread_id = '${first.id}';`), '0');
+        // ---------------------------------------------------------------- the conversation held in Telegram (20261231440000)
+        const tg = (fn, args) => json(`select to_jsonb(public.client_chat_telegram_${fn}(${args}));`);
+        assert.equal(await tg('open', `'${bizA}', '${client2}'`), false);
+        const site = await start(client2, 'С сайта');
+        await answer(site.id, 'Ответ на сайте');
+        assert.equal(await tg('open', `'${bizA}', '${client2}'`), false, 'a conversation of the site is not Telegram\'s');
+        assert.equal(await tg('unsent', `'${site.id}'`), null);
+        const moved = await tg('start', `'${bizA}', '${client2}', 'Из Telegram'`);
+        assert.equal(moved.id, site.id, 'one open conversation, wherever the client writes');
+        assert.equal(await tg('open', `'${bizA}', '${client2}'`), true);
+        assert.deepEqual(await tg('unsent', `'${site.id}'`), { ended: false, messages: [] }, 'what was answered on the site is not repeated');
+        await sql(`update public.client_chat_notices set status = 'skipped' where status in ('pending', 'processing');`);
+        await answer(site.id, 'Первый');
+        await answer(site.id, 'Второй');
+        [notice, ...rest] = await claim();
+        assert.deepEqual([notice.audience, rest.length], ['client', 0], 'due at once, one notice for both');
+        const unsent = await tg('unsent', `'${site.id}'`);
+        assert.deepEqual([unsent.ended, unsent.messages.map((m) => m.text)], [false, ['Первый', 'Второй']]);
+        await sql(`set role service_role; select public.client_chat_telegram_sent('${site.id}', ${unsent.messages[0].id});`);
+        assert.deepEqual((await tg('unsent', `'${site.id}'`)).messages.map((m) => m.text), ['Второй'], 'a repeat goes on from the next one');
+        assert.equal((await own(client2)).unread, true, 'not all of it has reached the client');
+        await sql(`set role service_role; select public.client_chat_telegram_sent('${site.id}', ${unsent.messages[1].id});`);
+        assert.equal(await finish(notice, 'sent'), 'sent');
+        await json(`select public.client_chat_staff_close('${desk}', '${site.id}');`);
+        [notice] = await claim();
+        assert.equal(notice?.audience, 'client', 'the end is told in Telegram');
+        assert.deepEqual(await tg('unsent', `'${site.id}'`), { ended: true, messages: [] });
+        assert.equal(await finish(notice, 'sent'), 'sent');
+        assert.equal(await tg('open', `'${bizA}', '${client2}'`), false);
+        for (const role of ['anon', 'authenticated']) {
+            await assert.rejects(sql(`set role ${role}; select public.client_chat_telegram_unsent('${site.id}');`), /permission denied/);
+        }
+        console.log('PASS the conversation held in Telegram');
+
         await sql(`delete from auth.users where id in ('${client}', '${client2}');`);
         assert.equal(await sql(`select (select count(*) from public.client_chat_threads) + (select count(*) from public.client_chat_messages) + (select count(*) from public.client_chat_notices);`), '0', 'the account takes its conversations along');
         console.log('PASS sweep and account deletion');

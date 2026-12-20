@@ -8,8 +8,9 @@ import { bookingReplyText } from './messages';
 
 import { addDays, localParts } from '@/lib/assistant/assistantBookingEngine';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
+import type { BookingOwner } from '@/lib/bookingChat/handler';
 import { loadRescheduleSlots, type RescheduleSlot } from '@/lib/bookingRescheduleClient';
-import { rescheduleBooking } from '@/lib/bookingRescheduleService';
+import { moveGuestBooking, rescheduleBooking } from '@/lib/bookingRescheduleService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -36,7 +37,7 @@ const MAX_TIMES = 92;
 const chunk = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 const digits = (value: string) => value.replace(/\D/g, '');
 
-type Context = { deps: StepDeps; booking: ReplyBooking; accountId: string; locale: ReportsLocale; tz: string; now: number; today: string };
+type Context = { deps: StepDeps; booking: ReplyBooking; owner: BookingOwner; locale: ReportsLocale; tz: string; now: number; today: string };
 
 const loadSlots = ({ deps, booking, now }: Context, day: string) => loadRescheduleSlots(deps.anon, {
     bizId: booking.biz_id, branchId: booking.branch_id, staffId: booking.staff_id, startAt: booking.start_at,
@@ -116,7 +117,7 @@ const dayOf = (arg: string | null) => {
 };
 
 async function moveTo(ctx: Context, step: 't' | 'p', day: string, stamp: string): Promise<StepReply> {
-    const { deps, booking, locale, tz, accountId } = ctx;
+    const { deps, booking, locale, tz, owner } = ctx;
     const local = (iso: string) => { const { date, time } = localParts(iso, tz); return digits(date) + digits(time); };
     // Pressed twice, or Telegram delivered the press again after its answer was lost: the booking is there already.
     const moved = (current: ReplyBooking): StepReply => ({ text: `${bookingReplyText(locale, 'moved')}\n\n${describeBooking(current, locale)}`, keyboard: [], outcome: 'moved' });
@@ -134,7 +135,10 @@ async function moveTo(ctx: Context, step: 't' | 'p', day: string, stamp: string)
             outcome: 'ask_move',
         };
     }
-    const result = await rescheduleBooking(deps.admin, { requestId: randomUUID() }, { bookingId: booking.id, startAt: slot.start_at }, accountId);
+    const move = { bookingId: booking.id, startAt: slot.start_at };
+    const result = 'accountId' in owner
+        ? await rescheduleBooking(deps.admin, { requestId: randomUUID() }, move, owner.accountId)
+        : await moveGuestBooking(deps.admin, { requestId: randomUUID() }, move, owner.guestHash);
     if (!(result instanceof Response)) return moved({ ...booking, start_at: result.startAt, end_at: result.endAt });
     if (result.status === 503) return { text: bookingReplyText(locale, 'failed'), keyboard: [[{ text: bookingReplyText(locale, 'button.yesMove'), callback_data: bookingButtonData('p', booking.id, stamp) }], keepRow(ctx)], outcome: 'failed' };
     const { error } = await result.clone().json().catch(() => ({})) as { error?: string };
@@ -143,8 +147,10 @@ async function moveTo(ctx: Context, step: 't' | 'p', day: string, stamp: string)
 }
 
 async function cancel(ctx: Context): Promise<StepReply> {
-    const { deps, booking, locale, accountId } = ctx;
-    const { error } = await deps.admin.rpc('cancel_booking_by_client', { p_booking_id: booking.id, p_actor_id: accountId });
+    const { deps, booking, locale, owner } = ctx;
+    const { error } = 'accountId' in owner
+        ? await deps.admin.rpc('cancel_booking_by_client', { p_booking_id: booking.id, p_actor_id: owner.accountId })
+        : await deps.admin.rpc('cancel_booking_by_chat_guest', { p_booking_id: booking.id, p_phone_hash: owner.guestHash });
     if (error) {
         const failure = bookingCancellationError(error);
         if (!failure) throw error;
@@ -154,12 +160,12 @@ async function cancel(ctx: Context): Promise<StepReply> {
     return { text: `${bookingReplyText(locale, 'cancelled')}\n\n${describeBooking(booking, locale)}${again}`, keyboard: [], outcome: 'cancelled' };
 }
 
-export async function runBookingStep(deps: StepDeps, accountId: string | null, press: { step: BookingStep; bookingId: string; arg: string | null }, locale: ReportsLocale): Promise<StepReply> {
-    const booking = accountId ? await readOwnBooking(deps.admin, accountId, press.bookingId) : null;
-    if (!booking || !accountId) return { text: bookingReplyText(locale, 'notFound'), keyboard: [], outcome: 'not_found' };
+export async function runBookingStep(deps: StepDeps, owner: BookingOwner | null, press: { step: BookingStep; bookingId: string; arg: string | null }, locale: ReportsLocale): Promise<StepReply> {
+    const booking = owner ? await readOwnBooking(deps.admin, owner, press.bookingId) : null;
+    if (!booking || !owner) return { text: bookingReplyText(locale, 'notFound'), keyboard: [], outcome: 'not_found' };
     const now = (deps.now ?? Date.now)();
     const tz = zoneOf(booking);
-    const ctx: Context = { deps, booking, accountId, locale, tz, now, today: localParts(new Date(now).toISOString(), tz).date };
+    const ctx: Context = { deps, booking, owner, locale, tz, now, today: localParts(new Date(now).toISOString(), tz).date };
     if (booking.status === 'cancelled') return { text: bookingReplyText(locale, 'already'), keyboard: [], outcome: 'already' };
     if (!['hold', 'confirmed'].includes(booking.status)) return refused(ctx, 'notPossible');
     if (Date.parse(booking.start_at) <= now) return refused(ctx, 'started');

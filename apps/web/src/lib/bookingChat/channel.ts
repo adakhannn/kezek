@@ -18,7 +18,7 @@ export type ChatButton = { title: string; data: string };
 export type ChatReply =
     | { type: 'text'; body: string }
     /** A booking proposal with «Записаться» and «Отмена». */
-    | { type: 'draft'; draftId: string; body: string; locale: ReportsLocale }
+    | { type: 'draft'; draftId: string; body: string; locale: ReportsLocale; /** A visitor is named already. */ forOther: boolean }
     /** Businesses to choose from, the client's past ones first. */
     | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale; /** The salon chosen last, shown first (/start). */ last?: string }
     /** «Записаться» pressed by a guest whose number the messenger did not give: a button that shares it. */
@@ -37,7 +37,8 @@ export type ChatCommand =
 export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked' | 'startChoice'
     | 'menu.branch' | 'menu.empty' | 'menu.service' | 'menu.master' | 'menu.masterLine' | 'menu.day' | 'menu.time' | 'menu.noTime' | 'menu.dayFull' | 'menu.taken'
     | 'menu.failed' | 'menu.price' | 'menu.minutes' | 'button.other' | 'button.moreServices' | 'button.otherBranch' | 'button.otherService'
-    | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps';
+    | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps'
+    | 'other.ask' | 'button.staff' | 'button.bot' | 'staff.asked' | 'staff.called' | 'staff.already' | 'staff.back' | 'staff.guest' | 'staff.off' | 'staff.limit' | 'staff.failed';
 
 export type BookingQuery = PromiseLike<{ data: unknown; error: { code?: string } | null }> & {
     eq(column: string, value: unknown): BookingQuery;
@@ -56,7 +57,10 @@ export type ChatChannel = {
     text: (locale: ReportsLocale, key: ChatTextKey, values?: Record<string, string | number>) => string;
     /** Per-message note to the model after the cache breakpoint (English, like the tool hints). */
     note: string;
-    /** Our buttons: 1 = the action (c book, x cancel, s choose a business; with `direct` also l the list and the steps of guided.ts), 2 = its id. */
+    /**
+     * Our buttons: 1 = the action (c book, x cancel, s choose a business; with `direct` also l the list, the steps of guided.ts,
+     * o the proposal is for another person, p call a person of the business, b back to the bot), 2 = its id.
+     */
     buttonPattern: RegExp;
     /** The model's answer in the messenger's own formatting and length. */
     answerText: (markdown: string) => string;

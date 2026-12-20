@@ -7,6 +7,7 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
+import { telegramSenderHash } from '@/lib/telegramAssistant/config';
 import { answerTelegramCallbackQuery, editTelegramBotMessageText, sendTelegramBotMessage } from '@/lib/telegramBotApiService';
 
 export type BookingReplyUpdate = {
@@ -22,7 +23,7 @@ const localeOf = (value: unknown) => LOCALES.find((locale) => typeof value === '
 /**
  * «Отменить» / «Перенести» under a reminder in the shared bot (docs/BOOKING_CANCELLATION.md). Part of the notifications, not of
  * the booking assistant: it answers whatever the assistant's switches and /stop say. The person is the account with a
- * verified link to this Telegram; the press comes through the webhook's secret. Never throws: a failure here must not make
+ * verified link to this Telegram, or a guest with the bookings they made in this chat; the press comes through the webhook's secret. Never throws: a failure here must not make
  * Telegram repeat the update and hold everybody's sign-in.
  */
 export async function handleBookingReplyUpdate(update: BookingReplyUpdate): Promise<boolean> {
@@ -41,7 +42,10 @@ export async function handleBookingReplyUpdate(update: BookingReplyUpdate): Prom
         const { data, error } = await admin.from('profiles').select('id,preferred_locale').eq('telegram_id', from.id).eq('telegram_verified', true).maybeSingle();
         if (error) throw error;
         locale = localeOf(data?.preferred_locale) ?? locale;
-        reply = await runBookingStep({ admin, anon: createSupabaseAnonClient() as never, origin: getPublicSiteOrigin() }, data?.id ?? null, press, locale);
+        // Without a linked account: the bookings made in this very chat.
+        const guestHash = data ? null : telegramSenderHash(from.id);
+        const person = data ? { accountId: data.id } : guestHash ? { guestHash } : null;
+        reply = await runBookingStep({ admin, anon: createSupabaseAnonClient() as never, origin: getPublicSiteOrigin() }, person, press, locale);
         logDebug('BookingReply', 'A button of a reminder was pressed', { step: press.step, outcome: reply.outcome });
     } catch (error) {
         logError('BookingReply', 'A button of a reminder failed', error);

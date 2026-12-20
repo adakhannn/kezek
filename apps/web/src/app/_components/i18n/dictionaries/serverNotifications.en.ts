@@ -276,4 +276,6 @@ export const serverNotificationsEn = {
     'server.notifications.weeklyDigest.staffLocked': 'Each master\'s load is in the {plan} plan and above.',
     'server.notifications.weeklyDigest.staffLockedNoPlan': 'Each master\'s load is in the plans with staff analytics.',
     'server.notifications.weeklyDigest.money': '{amount} som',
+    'server.notifications.clientChat.telegramAnswer': '{business}:',
+    'server.notifications.clientChat.telegramEnded': '{business} ended the conversation. The bot answers from here.',
 } as const;

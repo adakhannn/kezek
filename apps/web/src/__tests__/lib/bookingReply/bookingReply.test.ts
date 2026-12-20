@@ -5,14 +5,14 @@ import { bookingListText, bookingRows, type ReplyBooking } from '@/lib/bookingRe
 import { bookingButtonData, parseBookingButton, reminderKeyboard, type BookingStep } from '@/lib/bookingReply/buttons';
 import { runBookingStep, type StepDeps } from '@/lib/bookingReply/steps';
 import { handleBookingReplyUpdate } from '@/lib/bookingReply/webhook';
-import { rescheduleBooking } from '@/lib/bookingRescheduleService';
+import { moveGuestBooking, rescheduleBooking } from '@/lib/bookingRescheduleService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { answerTelegramCallbackQuery, editTelegramBotMessageText, sendTelegramBotMessage } from '@/lib/telegramBotApiService';
 
 /* «Отменить» and «Перенести» under a reminder in Telegram (docs/BOOKING_CANCELLATION.md, «Кнопки под напоминанием»). */
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
-jest.mock('@/lib/bookingRescheduleService', () => ({ rescheduleBooking: jest.fn() }));
+jest.mock('@/lib/bookingRescheduleService', () => ({ rescheduleBooking: jest.fn(), moveGuestBooking: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn(() => ({ rpc: jest.fn(async () => ({ data: [], error: null })) })) }));
 jest.mock('@/lib/telegramBotApiService', () => ({
@@ -30,10 +30,13 @@ const booking: ReplyBooking = {
     biz: { name: 'Салон', tz: 'Asia/Bishkek', slug: 'salon', phones: ['+996555123456'] },
 };
 
-function setup(row: Partial<ReplyBooking> | null = {}) {
+const GUEST = { guestHash: 'a'.repeat(64) };
+
+function setup(row: Partial<ReplyBooking> | null = {}, made: string[] = [ID]) {
     const filters: unknown[][] = [];
     const q: Record<string, unknown> = {};
-    for (const name of ['select', 'eq']) q[name] = (...args: unknown[]) => { filters.push(args); return q; };
+    for (const name of ['select', 'eq', 'is', 'in', 'order']) q[name] = (...args: unknown[]) => { filters.push(args); return q; };
+    q.limit = async () => ({ data: made.map((id) => ({ booking_id: id })), error: null });
     q.maybeSingle = async () => ({ data: row && { ...booking, ...row }, error: null });
     const rpc = jest.fn(async (..._args: unknown[]): Promise<{ data: unknown; error: unknown }> => ({ data: { ok: true }, error: null }));
     // Free on 24 December at 10:00 and 11:30 (Bishkek, UTC+6).
@@ -41,7 +44,7 @@ function setup(row: Partial<ReplyBooking> | null = {}) {
         data: args.p_day === '2026-12-24' ? ['04:00', '05:30'].map((time) => ({ staff_id: STAFF, branch_id: BRANCH, start_at: `2026-12-24T${time}:00Z`, end_at: `2026-12-24T07:00:00Z` })) : [], error: null,
     }));
     const deps = { admin: { from: () => q, rpc }, anon: { rpc: slots }, origin: 'https://kezek.test', now: () => NOW } as unknown as StepDeps;
-    const run = (step: BookingStep, arg: string | null = null, account: string | null = ACCOUNT) => runBookingStep(deps, account, { step, bookingId: ID, arg }, 'ru');
+    const run = (step: BookingStep, arg: string | null = null, owner: Parameters<typeof runBookingStep>[1] = { accountId: ACCOUNT }) => runBookingStep(deps, owner, { step, bookingId: ID, arg }, 'ru');
     return { run, rpc, slots, filters };
 }
 const datas = (reply: { keyboard: Array<Array<{ callback_data: string }>> }) => reply.keyboard.flat().map((item) => item.callback_data.replace(/^kb2:(.):[0-9a-f]{32}/, '$1'));
@@ -143,17 +146,35 @@ test.each(['нет', 'да', 'жок', 'стрижка завтра', 'можн�
     expect(isMyBookingsText(text)).toBe(false);
 });
 
+test('a guest cancels and moves the booking made in this chat, and no other', async () => {
+    const { run, rpc, filters } = setup();
+    expect((await run('y', null, GUEST)).outcome).toBe('cancelled');
+    expect(rpc).toHaveBeenCalledWith('cancel_booking_by_chat_guest', { p_booking_id: ID, p_phone_hash: GUEST.guestHash });
+    expect(filters).toEqual(expect.arrayContaining([['phone_hash', GUEST.guestHash], ['status', 'confirmed'], ['client_id', null]]));
+    jest.mocked(moveGuestBooking).mockResolvedValueOnce({ bookingId: ID, startAt: '2026-12-24T05:30:00Z', endAt: '2026-12-24T06:30:00Z' });
+    expect((await run('p', '202612241130', GUEST)).outcome).toBe('moved');
+    expect(moveGuestBooking).toHaveBeenCalledWith(expect.anything(), { requestId: expect.any(String) }, { bookingId: ID, startAt: '2026-12-24T05:30:00Z' }, GUEST.guestHash);
+    expect(rescheduleBooking).not.toHaveBeenCalled();
+    const foreign = setup({}, []);
+    expect((await foreign.run('y', null, GUEST)).outcome).toBe('not_found');
+    expect(foreign.rpc).not.toHaveBeenCalled();
+});
+
 describe('the webhook', () => {
     const press = (data: string, extra: Record<string, unknown> = {}) => ({ callback_query: { id: 'cb', data, from: { id: 9001, language_code: 'en' }, message: { message_id: 7, chat: { id: 9001, type: 'private' } }, ...extra } });
     const tables = (profile: unknown) => jest.mocked(getServiceClient).mockReturnValue({
         from: (table: string) => {
             const q: Record<string, unknown> = {};
-            for (const name of ['select', 'eq']) q[name] = () => q;
+            for (const name of ['select', 'eq', 'is', 'order']) q[name] = () => q;
+            q.limit = async () => ({ data: guestBookings.map((id) => ({ booking_id: id })), error: null });
             q.maybeSingle = async () => ({ data: table === 'profiles' ? profile : { ...booking, start_at: '2099-12-23T04:00:00Z' }, error: null });
             return q;
         },
         rpc: jest.fn(async () => ({ data: { ok: true }, error: null })),
     } as never);
+
+    let guestBookings: string[] = [];
+    beforeEach(() => { guestBookings = []; process.env.WHATSAPP_ASSISTANT_HASH_SECRET = 'x'.repeat(40); });
 
     test('other buttons are not ours', async () => {
         for (const data of ['kb1:c:x', 'kl1:ok:x', 'km1c:x']) expect(await handleBookingReplyUpdate(press(data))).toBe(false);
@@ -177,6 +198,13 @@ describe('the webhook', () => {
         jest.mocked(editTelegramBotMessageText).mockRejectedValueOnce(new Error('message to edit not found'));
         await handleBookingReplyUpdate(press(bookingButtonData('k', ID)));
         expect(sendTelegramBotMessage).toHaveBeenCalledTimes(1);
+    });
+
+    test('a guest cancels what they booked in this chat', async () => {
+        tables(null);
+        guestBookings = [ID];
+        await handleBookingReplyUpdate(press(bookingButtonData('y', ID)));
+        expect(editTelegramBotMessageText).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('cancelled') }));
     });
 
     test('a Telegram without an account changes nothing; a group is ignored; a failure offers the same button', async () => {

@@ -13,7 +13,7 @@
 | `X-Content-Type-Options` | `nosniff` | Браузер не угадывает тип ответа (важно для файлов публичного бакета `avatars`) |
 | `X-XSS-Protection` | `0` | Старый XSS-фильтр удалён из браузеров, а где остался, сам бывает источником утечек; защиту даёт CSP |
 | `Referrer-Policy` | `origin-when-cross-origin` | Внешним сайтам уходит только origin |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(self)` | Геолокация нужна карте «Ближайший ко мне» |
+| `Permissions-Policy` | `camera=(), microphone=(self), geolocation=(self)` | Геолокация нужна карте «Ближайший ко мне», микрофон — чату записи (диктовка сообщения) |
 
 ## Content-Security-Policy
 

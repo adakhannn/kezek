@@ -276,4 +276,6 @@ export const serverNotificationsKy = {
     'server.notifications.weeklyDigest.staffLocked': 'Чеберлер боюнча жүктөм — «{plan}» тарифинде жана андан жогору.',
     'server.notifications.weeklyDigest.staffLockedNoPlan': 'Чеберлер боюнча жүктөм — чеберлер боюнча аналитикасы бар тарифтерде.',
     'server.notifications.weeklyDigest.money': '{amount} сом',
+    'server.notifications.clientChat.telegramAnswer': '«{business}»:',
+    'server.notifications.clientChat.telegramEnded': '«{business}» сүйлөшүүнү аяктады. Мындан ары бот жооп берет.',
 } as const;

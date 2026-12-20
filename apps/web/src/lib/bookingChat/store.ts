@@ -256,9 +256,10 @@ export function createBookingChatStore(db: DbQueryClient, channel: 'whatsapp' | 
             throw new BookingChatStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
         },
         /** The bookings a sender confirmed from this chat at the business (finished drafts are kept for 30 days). */
-        bookedIds: async (phoneHash: string, bizId: string): Promise<string[]> => {
-            const { data, error } = await db.from('whatsapp_assistant_drafts').select('booking_id')
-                .eq('phone_hash', phoneHash).eq('biz_id', bizId).eq('status', 'confirmed').limit(50);
+        bookedIds: async (phoneHash: string, bizId: string | null): Promise<string[]> => {
+            let query = db.from('whatsapp_assistant_drafts').select('booking_id').eq('phone_hash', phoneHash).eq('status', 'confirmed');
+            if (bizId) query = query.eq('biz_id', bizId);
+            const { data, error } = await query.order('created_at', { ascending: false }).limit(50);
             check(error);
             return (data ?? []).flatMap((item) => (item.booking_id ? [item.booking_id] : []));
         },
@@ -272,6 +273,15 @@ export function createBookingChatStore(db: DbQueryClient, channel: 'whatsapp' | 
         cancelOpenDrafts: async (phoneHash: string, bizId: string | null): Promise<number> => {
             const data = await rpc('whatsapp_assistant_cancel_open_drafts', { p_phone_hash: phoneHash, p_biz: nullableArg(bizId) });
             return typeof data === 'number' ? data : 0;
+        },
+        /** The proposal still open at the business: what «for another person» is proposed again from. */
+        openDraft: async (phoneHash: string, bizId: string, draftId: string | null): Promise<{ payload: unknown; summary: unknown } | null> => {
+            let query = db.from('whatsapp_assistant_drafts').select('payload,summary')
+                .eq('phone_hash', phoneHash).eq('biz_id', bizId).eq('status', 'proposed').gt('expires_at', new Date().toISOString());
+            if (draftId) query = query.eq('id', draftId);
+            const { data, error } = await query.order('created_at', { ascending: false }).limit(1);
+            check(error);
+            return data?.[0] ?? null;
         },
         hasOpenDraft: async (phoneHash: string, bizId: string): Promise<boolean> => {
             const { data, error } = await db.from('whatsapp_assistant_drafts').select('id')

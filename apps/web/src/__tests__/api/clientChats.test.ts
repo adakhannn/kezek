@@ -1,6 +1,6 @@
 /**
  * «Позвать сотрудника» over HTTP (docs/assistant/ASSISTANT.md §v7): the actor is always the session, the business the slug, each
- * refusal of the database becomes its answer, a client's message tells the team, and nothing is read without a session.
+ * refusal of the database becomes its answer, a message tells the other side, and nothing is read without a session.
  */
 import { NextResponse } from 'next/server';
 
@@ -57,8 +57,8 @@ const ROUTES: Array<[string, () => Promise<Response>, string, object, boolean]> 
     ['leave', () => ownClose(post(), salon), 'client_chat_client_close', { p_biz: BIZ, p_client: USER }, false],
     ['inbox', () => inbox(get(`?biz=${BIZ}`)), 'client_chat_inbox', { p_actor: USER, p_biz: BIZ }, false],
     ['thread', () => thread(get(), one), 'client_chat_read', { p_actor: USER, p_thread: THREAD }, false],
-    ['reply', () => reply(post({ text: 'Да' }), one), 'client_chat_staff_send', { p_actor: USER, p_thread: THREAD, p_text: 'Да' }, false],
-    ['finish', () => close(post(), one), 'client_chat_staff_close', { p_actor: USER, p_thread: THREAD }, false],
+    ['reply', () => reply(post({ text: 'Да' }), one), 'client_chat_staff_send', { p_actor: USER, p_thread: THREAD, p_text: 'Да' }, true],
+    ['finish', () => close(post(), one), 'client_chat_staff_close', { p_actor: USER, p_thread: THREAD }, true],
 ];
 
 describe.each(ROUTES)('%s', (_name, run, command, args, tellsTeam) => {

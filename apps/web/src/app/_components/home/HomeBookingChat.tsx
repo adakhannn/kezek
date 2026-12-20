@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 
 import { useLanguage } from '../i18n/LanguageProvider';
 
+import { VoiceButton, withVoice } from '@/components/VoiceButton';
 import { Button } from '@/components/ui/Button';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { saveHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
@@ -27,6 +28,7 @@ export function HomeBookingChat() {
     const titleId = useId();
     const [enabled, setEnabled] = useState(false);
     const [input, setInput] = useState('');
+    const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
 
@@ -90,10 +92,12 @@ export function HomeBookingChat() {
                     className="min-h-11 w-full flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--border-default,var(--border-subtle))] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)]"
                     data-testid="home-chat-input"
                 />
+                <VoiceButton onText={(text) => setInput((typed) => withVoice(typed, text, CLIENT_ASSISTANT_LIMITS.maxMessageChars))} onNote={setNote} disabled={busy} />
                 <Button type="submit" disabled={busy || !input.trim()} isLoading={busy} data-testid="home-chat-send">
                     {t(busy ? 'clientChat.home.searching' : 'clientChat.home.send')}
                 </Button>
             </form>
+            <p className="kz-type-caption mt-2 text-[var(--text-secondary)] empty:hidden" role="status">{note}</p>
             <p className="kz-type-caption mt-2 text-[var(--text-muted)]">{t('clientChat.home.smallPrint')}</p>
             <div aria-live="polite" data-testid="home-chat-result">
                 {result?.kind === 'error' ? <p className="kz-type-body mt-3 text-[var(--text-secondary)]">{result.message}</p> : null}

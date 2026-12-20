@@ -53,7 +53,7 @@ describe('processWhatsAppWebhookBody', () => {
         const result = await processWhatsAppWebhookBody(body([text('wamid.1', 'Хочу на стрижку'), text('wamid.2', 'подтвердить 1')]));
         expect(result).toEqual({ assistantTaken: 1 });
         const sent = sentToAssistant();
-        expect(sent.map((m) => [m.message_id, m.route])).toEqual([['wamid.1', 'conversation'], ['wamid.2', 'command']]);
+        expect(sent.map((m) => [m.message_id, m.route])).toEqual([['wamid.1', 'ask'], ['wamid.2', 'command']]);
         // The number never travels in clear as the key: only the HMAC (the sender is kept for the reply until the end).
         expect(sent[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
         expect(inboxReceive).toHaveBeenCalledWith('1234567890', [expect.objectContaining({ message_id: 'wamid.2' })]);

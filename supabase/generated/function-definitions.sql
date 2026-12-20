@@ -681,7 +681,7 @@ begin
         v_via := 'whatsapp';
         v_actor := new.client_id;
         v_role := 'client';
-    elsif v_stack ~ '\mreschedule_booking_request\(' then
+    elsif v_stack ~ '\m(reschedule_booking_request|(cancel|move)_booking_by_chat_guest)\(' then
         v_via := 'client';
         v_actor := new.client_id;
         v_role := 'client';
@@ -1286,6 +1286,26 @@ end;
 $function$
 ;
 
+-- signature: private.chat_guest_booking(uuid,text)
+CREATE OR REPLACE FUNCTION private.chat_guest_booking(p_booking_id uuid, p_phone_hash text)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_booking_id is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' or not exists (
+        select 1 from public.bookings b join public.whatsapp_assistant_drafts d on d.booking_id = b.id and d.biz_id = b.biz_id
+         where b.id = p_booking_id and b.client_id is null and d.phone_hash = p_phone_hash and d.status = 'confirmed') then
+        raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND';
+    end if;
+end;
+$function$
+;
+
 -- signature: private.client_assistant_guest_room(uuid)
 CREATE OR REPLACE FUNCTION private.client_assistant_guest_room(p_biz uuid)
  RETURNS boolean
@@ -1835,7 +1855,8 @@ begin
         return;
     end if;
     insert into public.client_chat_notices (thread_id, audience, due_at)
-    values (p_thread, p_audience, case when p_audience = 'client' then now() + interval '1 minute' else now() end)
+    values (p_thread, p_audience, case when p_audience = 'client' and not exists (
+        select 1 from public.client_chat_threads t where t.id = p_thread and t.telegram_sent_id is not null) then now() + interval '1 minute' else now() end)
     on conflict (thread_id, audience) where status = 'pending' do nothing;
 end;
 $function$
@@ -10966,6 +10987,31 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_booking_by_chat_guest(uuid,text)
+CREATE OR REPLACE FUNCTION public.cancel_booking_by_chat_guest(p_booking_id uuid, p_phone_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+begin
+    perform private.chat_guest_booking(p_booking_id, p_phone_hash);
+    -- Locks staff, then the booking: the repeat and the start are read under them.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.client_id is not null then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    if v_booking.start_at <= now() then
+        raise exception using errcode = 'P0001', message = 'BOOKING_ALREADY_STARTED';
+    end if;
+    perform public.cancel_booking(p_booking_id);
+    return jsonb_build_object('ok', true, 'already_cancelled', false);
+end;
+$function$
+;
+
 -- signature: public.cancel_booking_by_client(uuid,uuid)
 CREATE OR REPLACE FUNCTION public.cancel_booking_by_client(p_booking_id uuid, p_actor_id uuid)
  RETURNS jsonb
@@ -12460,6 +12506,7 @@ begin
      where t.id = n.thread_id
        and ((n.status = 'pending' and n.due_at <= now()) or (n.status = 'processing' and n.lease_expires_at < now()))
        and case n.audience when 'client' then t.client_seen_at >= t.last_staff_at
+                    and not (t.telegram_sent_id is not null and t.status = 'closed' and t.closed_by = 'staff')
                 else t.status = 'closed' or t.last_staff_at >= t.last_client_at end;
     return query
     with due as (
@@ -12703,6 +12750,10 @@ begin
     end if;
     update public.client_chat_threads set status = 'closed', closed_at = now(), closed_by = 'staff'
      where id = p_thread and status = 'open';
+    -- A conversation held in Telegram has no page that shows the end: the client is told.
+    if found and exists (select 1 from public.client_chat_threads t where t.id = p_thread and t.telegram_sent_id is not null) then
+        perform private.client_chat_notify(p_thread, 'client');
+    end if;
     update public.client_chat_notices set status = 'skipped', finished_at = now()
      where thread_id = p_thread and audience = 'staff' and status = 'pending';
     return private.client_chat_json(p_thread, true);
@@ -12835,6 +12886,79 @@ begin
                    limit p_limit for update skip locked);
     get diagnostics v_count = row_count;
     return v_total + v_count;
+end;
+$function$
+;
+
+-- signature: public.client_chat_telegram_open(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_telegram_open(p_biz uuid, p_client uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    return exists (select 1 from public.client_chat_threads t
+                    where t.biz_id = p_biz and t.client_id = p_client and t.status = 'open' and t.telegram_sent_id is not null);
+end;
+$function$
+;
+
+-- signature: public.client_chat_telegram_sent(uuid,bigint)
+CREATE OR REPLACE FUNCTION public.client_chat_telegram_sent(p_thread uuid, p_message bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    if p_message is null or p_message < 1 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    update public.client_chat_threads t
+       set telegram_sent_id = greatest(t.telegram_sent_id, p_message),
+           client_seen_at = case when exists (select 1 from public.client_chat_messages m
+                                               where m.thread_id = t.id and m.author = 'staff' and m.id > p_message)
+                                 then t.client_seen_at else clock_timestamp() end
+     where t.id = p_thread and t.telegram_sent_id is not null;
+end;
+$function$
+;
+
+-- signature: public.client_chat_telegram_start(uuid,uuid,text,jsonb)
+CREATE OR REPLACE FUNCTION public.client_chat_telegram_start(p_biz uuid, p_client uuid, p_text text, p_history jsonb DEFAULT '[]'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_thread jsonb;
+begin
+    v_thread := public.client_chat_start(p_biz, p_client, p_text, p_history);
+    update public.client_chat_threads t
+       set telegram_sent_id = coalesce((select max(m.id) from public.client_chat_messages m where m.thread_id = t.id and m.author = 'staff'), 0)
+     where t.id = (v_thread ->> 'id')::uuid and t.telegram_sent_id is null;
+    return jsonb_build_object('id', v_thread ->> 'id');
+end;
+$function$
+;
+
+-- signature: public.client_chat_telegram_unsent(uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_telegram_unsent(p_thread uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    return (select jsonb_build_object('ended', t.status = 'closed' and t.closed_by = 'staff', 'messages', coalesce((
+                select jsonb_agg(jsonb_build_object('id', m.id, 'text', m.body) order by m.id) from public.client_chat_messages m
+                 where m.thread_id = t.id and m.author = 'staff' and m.id > t.telegram_sent_id), '[]'::jsonb))
+              from public.client_chat_threads t where t.id = p_thread and t.telegram_sent_id is not null);
 end;
 $function$
 ;
@@ -18886,6 +19010,99 @@ begin
 
     v_response := jsonb_build_object('booking_id', p_booking_id, 'moved', true, 'start_at', v_booking.start_at, 'end_at', v_booking.end_at,
         'staff_id', v_booking.staff_id, 'event_id', public.enqueue_booking_notification(p_booking_id, 'confirm'));
+    update public.booking_creation_requests set booking_id = p_booking_id, response = v_response where request_id = p_request_id;
+    return v_response;
+end;
+$function$
+;
+
+-- signature: public.move_booking_by_chat_guest(uuid,uuid,timestamp with time zone,text)
+CREATE OR REPLACE FUNCTION public.move_booking_by_chat_guest(p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_phone_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_caller_hash text;
+    v_payload_hash text;
+    v_receipt public.booking_creation_requests;
+    v_booking public.bookings;
+    v_end timestamptz;
+    v_service_id uuid;
+    v_response jsonb;
+begin
+    perform private.chat_guest_booking(p_booking_id, p_phone_hash);
+    if p_request_id is null or p_new_start is null or not isfinite(p_new_start) then
+        raise exception using errcode = '22023', message = 'INVALID_RESCHEDULE_REQUEST';
+    end if;
+    v_caller_hash := encode(sha256(convert_to('chat_guest:' || p_phone_hash, 'UTF8')), 'hex');
+    v_payload_hash := encode(sha256(convert_to(jsonb_build_object('kind', 'reschedule', 'booking_id', p_booking_id,
+        'start_at', extract(epoch from p_new_start))::text, 'UTF8')), 'hex');
+    insert into public.booking_creation_requests (request_id, caller_hash, payload_hash)
+    values (p_request_id, v_caller_hash, v_payload_hash) on conflict (request_id) do nothing;
+    select * into strict v_receipt from public.booking_creation_requests where request_id = p_request_id for update;
+    if v_receipt.caller_hash <> v_caller_hash or v_receipt.payload_hash <> v_payload_hash then
+        raise exception using errcode = 'P0001', message = 'BOOKING_REQUEST_CONFLICT';
+    end if;
+    if v_receipt.response is not null then return v_receipt.response; end if;
+
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.client_id is not null then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    if v_booking.source = 'walk_in' then
+        raise exception using errcode = 'P0001', message = 'WALK_IN_RESCHEDULE_NOT_ALLOWED';
+    end if;
+    if v_booking.status = 'paid' or v_booking.promotion_applied is not null or v_booking.subscription_applied is not null
+       or exists (select 1 from public.staff_shift_items i where i.booking_id = p_booking_id) then
+        raise exception using errcode = 'P0001', message = 'BOOKING_FINANCIAL_REVERSAL_REQUIRED';
+    end if;
+    if v_booking.status <> 'confirmed' then
+        raise exception using errcode = 'P0001', message = 'BOOKING_STATUS_NOT_RESCHEDULABLE';
+    end if;
+    if v_booking.start_at <= now() then
+        raise exception using errcode = 'P0001', message = 'BOOKING_ALREADY_STARTED';
+    end if;
+    if not exists (select 1 from public.businesses where id = v_booking.biz_id and coalesce(is_approved, false)) then
+        raise exception using errcode = '22023', message = 'BUSINESS_NOT_BOOKABLE';
+    end if;
+    if not exists (select 1 from public.branches where id = v_booking.branch_id and biz_id = v_booking.biz_id and is_active) then
+        raise exception using errcode = '22023', message = 'branch not found or inactive';
+    end if;
+    if not exists (select 1 from public.staff where id = v_booking.staff_id and biz_id = v_booking.biz_id and is_active) then
+        raise exception using errcode = '22023', message = 'staff not found or inactive';
+    end if;
+    for v_service_id in
+        select bs.service_id from public.booking_services bs where bs.booking_id = p_booking_id
+        union
+        select v_booking.service_id where not exists (select 1 from public.booking_services bs where bs.booking_id = p_booking_id)
+    loop
+        if not exists (select 1 from public.services s where s.id = v_service_id and s.biz_id = v_booking.biz_id
+                        and s.branch_id = v_booking.branch_id and s.active) then
+            raise exception using errcode = '22023', message = 'service not found or inactive';
+        end if;
+        if not public._staff_performs_service(v_booking.staff_id, v_service_id, v_booking.branch_id) then
+            raise exception using errcode = '22023', message = 'STAFF_DOES_NOT_PERFORM_SERVICE';
+        end if;
+    end loop;
+    if p_new_start <= now() then raise exception using errcode = '22023', message = 'SLOT_IN_PAST'; end if;
+    perform public.assert_booking_within_horizon(v_booking.biz_id, p_new_start);
+    if p_new_start = v_booking.start_at then
+        raise exception using errcode = '22023', message = 'RESCHEDULE_SAME_TIME';
+    end if;
+    v_end := p_new_start + (v_booking.end_at - v_booking.start_at);
+    if not public.schedule_contains_booking(v_booking.staff_id, v_booking.branch_id, p_new_start, v_end) then
+        raise exception using errcode = '22023', message = 'SCHEDULE_OUTSIDE_WORKING_HOURS';
+    end if;
+    if exists (select 1 from public.bookings b where b.staff_id = v_booking.staff_id and b.id <> p_booking_id
+        and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))
+        and tstzrange(b.start_at, b.end_at, '[)') && tstzrange(p_new_start, v_end, '[)')) then
+        raise exception 'time slot is already booked';
+    end if;
+
+    update public.bookings set start_at = p_new_start, end_at = v_end where id = p_booking_id;
+    perform public.enqueue_booking_notification(p_booking_id, 'confirm');
+    v_response := jsonb_build_object('booking_id', p_booking_id, 'rescheduled', true, 'start_at', p_new_start, 'end_at', v_end);
     update public.booking_creation_requests set booking_id = p_booking_id, response = v_response where request_id = p_request_id;
     return v_response;
 end;
@@ -26869,7 +27086,7 @@ begin
             continue;
         end if;
         v_route := coalesce(v_message ->> 'route', '');
-        if v_route not in ('code', 'conversation', 'start', 'button', 'reply')
+        if v_route not in ('code', 'conversation', 'ask', 'start', 'button', 'reply')
            or coalesce(v_message ->> 'phone_hash', '') !~ '^[0-9a-f]{64}$'
            or coalesce(v_message ->> 'sender', '') !~ '^\+[0-9]{7,15}$'
            or coalesce(v_message ->> 'kind', '') <> (case when v_route = 'button' then 'button' else 'text' end)
@@ -26898,6 +27115,9 @@ begin
         v_take := case v_route
             when 'conversation' then v_live
             when 'reply' then v_live
+            -- A wish to book from a number nobody sent here: answered with the list of businesses, never after STOP.
+            when 'ask' then v_live or not exists (select 1 from public.whatsapp_assistant_contacts c
+                                                   where c.phone_hash = v_message ->> 'phone_hash' and c.opted_out_at is not null)
             when 'code' then v_live or exists (select 1 from public.businesses b
                                                 where b.whatsapp_code = v_message ->> 'code' and b.whatsapp_assistant_enabled
                                                   and coalesce(b.is_approved, false))

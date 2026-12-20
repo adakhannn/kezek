@@ -34,7 +34,7 @@ function applySecurityHeaders(response: NextResponse) {
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('X-XSS-Protection', '0');
     response.headers.set('Referrer-Policy', 'origin-when-cross-origin');
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self)');
     return response;
 }
 

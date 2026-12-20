@@ -44,6 +44,7 @@ const PROCESSORS: ReadonlyArray<[LegalKey, LegalKey]> = [
     ['legal.privacy.processors.supabase.label', 'legal.privacy.processors.supabase.text'],
     ['legal.privacy.processors.vercel.label', 'legal.privacy.processors.vercel.text'],
     ['legal.privacy.processors.anthropic.label', 'legal.privacy.processors.anthropic.text'],
+    ['legal.privacy.processors.elevenlabs.label', 'legal.privacy.processors.elevenlabs.text'],
     ['legal.privacy.processors.meta.label', 'legal.privacy.processors.meta.text'],
     ['legal.privacy.processors.telegram.label', 'legal.privacy.processors.telegram.text'],
     ['legal.privacy.processors.resend.label', 'legal.privacy.processors.resend.text'],

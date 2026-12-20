@@ -148,11 +148,16 @@ export async function runClientChatReplyHttp(req: Request, context: unknown): Pr
     if (scope instanceof Response) return scope;
     const parsed = messageSchema.safeParse(await bodyOf(req));
     if (!parsed.success) return refuse('invalid');
-    return answer(await sendAsStaff(scope.admin, scope.userId, scope.threadId, parsed.data.text), (thread) => ({ thread }));
+    const sent = await sendAsStaff(scope.admin, scope.userId, scope.threadId, parsed.data.text);
+    // A client who talks from Telegram gets the answer there at once.
+    if (sent.ok) scheduleClientChatNotices();
+    return answer(sent, (thread) => ({ thread }));
 }
 
 export async function runClientChatCloseHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = await threadScope(req, context, 'write');
     if (scope instanceof Response) return scope;
-    return answer(await closeAsStaff(scope.admin, scope.userId, scope.threadId), (thread) => ({ thread }));
+    const closed = await closeAsStaff(scope.admin, scope.userId, scope.threadId);
+    if (closed.ok) scheduleClientChatNotices();
+    return answer(closed, (thread) => ({ thread }));
 }

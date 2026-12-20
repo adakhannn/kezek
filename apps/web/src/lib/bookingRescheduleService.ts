@@ -65,12 +65,26 @@ export async function rescheduleBooking(
     input: BookingRescheduleInput,
     actorId: string,
 ): Promise<BookingRescheduleResult | NextResponse> {
-    const result = await callBookingCommand(supabase, 'reschedule_booking_request', {
+    return answerOf(await callBookingCommand(supabase, 'reschedule_booking_request', {
         p_request_id: identity.requestId,
         p_booking_id: input.bookingId,
         p_new_start: input.startAt,
         p_actor_id: actorId,
-    });
+    }));
+}
+
+/** The same move for a guest of the Telegram chat: guestHash comes only from the bot's webhook (20261231440000). */
+export async function moveGuestBooking(supabase: BookingRequestSupabasePort, identity: BookingRequestIdentity, input: BookingRescheduleInput,
+    guestHash: string): Promise<BookingRescheduleResult | NextResponse> {
+    return answerOf(await callBookingCommand(supabase, 'move_booking_by_chat_guest', {
+        p_request_id: identity.requestId,
+        p_booking_id: input.bookingId,
+        p_new_start: input.startAt,
+        p_phone_hash: guestHash,
+    }));
+}
+
+function answerOf(result: Awaited<ReturnType<typeof callBookingCommand>>): BookingRescheduleResult | NextResponse {
     if (!result) return respond(UNAVAILABLE);
     const { data, error } = result;
     if (error) {

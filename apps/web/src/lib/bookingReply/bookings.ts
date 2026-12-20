@@ -2,6 +2,7 @@ import { bookingButtonData } from './buttons';
 import { bookingReplyText } from './messages';
 
 import type { ChatButton } from '@/lib/bookingChat/channel';
+import type { BookingOwner } from '@/lib/bookingChat/handler';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -21,16 +22,29 @@ const COLUMNS = 'id,status,source,start_at,end_at,biz_id,branch_id,staff_id,'
     + 'staff:staff!bookings_staff_id_fkey(full_name),biz:businesses!bookings_biz_id_fkey(name,tz,slug,phones)';
 const LISTED = 5;
 
-/** One booking of this account, or null: somebody else's booking is never told from a missing one. */
-export async function readOwnBooking(admin: Pick<DbClient, 'from'>, accountId: string, bookingId: string): Promise<ReplyBooking | null> {
-    const { data, error } = await admin.from('bookings').select(COLUMNS).eq('id', bookingId).eq('client_id', accountId).maybeSingle();
+/** The bookings a sender without an account made in the bot's chat (finished drafts are kept for 30 days). */
+async function guestBookingIds(admin: Pick<DbClient, 'from'>, guestHash: string): Promise<string[]> {
+    const { data, error } = await admin.from('whatsapp_assistant_drafts').select('booking_id')
+        .eq('phone_hash', guestHash).eq('status', 'confirmed').order('created_at', { ascending: false }).limit(50);
+    if (error) throw new Error('booking_reply_read_failed');
+    return (data ?? []).flatMap((item) => (item.booking_id ? [item.booking_id] : []));
+}
+
+/** One booking of this person, or null: somebody else's booking is never told from a missing one. */
+export async function readOwnBooking(admin: Pick<DbClient, 'from'>, owner: BookingOwner, bookingId: string): Promise<ReplyBooking | null> {
+    if ('guestHash' in owner && !(await guestBookingIds(admin, owner.guestHash)).includes(bookingId)) return null;
+    const query = admin.from('bookings').select(COLUMNS).eq('id', bookingId);
+    const { data, error } = await ('accountId' in owner ? query.eq('client_id', owner.accountId) : query.is('client_id', null)).maybeSingle();
     if (error) throw new Error('booking_reply_read_failed');
     return data as unknown as ReplyBooking | null;
 }
 
-/** The account's next bookings, of one business or of all. */
-export async function readOwnUpcoming(admin: Pick<DbClient, 'from'>, accountId: string, bizId: string | null, now: number): Promise<ReplyBooking[]> {
-    let query = admin.from('bookings').select(COLUMNS).eq('client_id', accountId).in('status', ['hold', 'confirmed']).gt('start_at', new Date(now).toISOString());
+/** The person's next bookings, of one business or of all. */
+export async function readOwnUpcoming(admin: Pick<DbClient, 'from'>, owner: BookingOwner, bizId: string | null, now: number): Promise<ReplyBooking[]> {
+    const ids = 'guestHash' in owner ? await guestBookingIds(admin, owner.guestHash) : null;
+    if (ids?.length === 0) return [];
+    const all = admin.from('bookings').select(COLUMNS);
+    let query = ('accountId' in owner ? all.eq('client_id', owner.accountId) : all.in('id', ids ?? []).is('client_id', null)).in('status', ['hold', 'confirmed']).gt('start_at', new Date(now).toISOString());
     if (bizId) query = query.eq('biz_id', bizId);
     const { data, error } = await query.order('start_at', { ascending: true }).limit(LISTED);
     if (error) throw new Error('booking_reply_read_failed');
