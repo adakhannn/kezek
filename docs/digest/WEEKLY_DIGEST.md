@@ -57,7 +57,7 @@ API-адрес из заголовка, ответ 2xx) выключают пи�
 
 ## Как работает
 
-`GET /api/cron/weekly-digest` — каждый час в :05 из pg_cron (`kezek_weekly_digest`), запасной ежедневный запуск Vercel в
+`GET /api/cron/weekly-digest` — каждый час в :05 из pg_cron (`kezek_weekly_digest`), с 21.12.2026 только с понедельника по среду по Бишкеку ([20261231470000](../../supabase/migrations/20261231470000_cron_close_shifts_digest_only_with_work.sql)), запасной ежедневный запуск Vercel в
 02:15 UTC ([CRON_SETUP](../../CRON_SETUP.md)).
 
 1. `weekly_digest_claim(now)` создаёт строку `weekly_digests` (бизнес, неделя) для каждого одобренного бизнеса с
