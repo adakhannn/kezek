@@ -50,6 +50,34 @@ describe('bookingDashboardService', () => {
         );
     });
 
+    describe('confirm command (audit A7)', () => {
+        const fetchMock = jest.fn();
+        const original = global.fetch;
+        beforeEach(() => { fetchMock.mockReset(); global.fetch = fetchMock as never; });
+        afterEach(() => { global.fetch = original; });
+        const command = async () => {
+            (confirmBookingUseCase as jest.Mock).mockImplementation(async (deps: { commands: { confirmBooking: (id: string) => Promise<void> } }, id: string) => deps.commands.confirmBooking(id));
+            return confirmBooking('b-1');
+        };
+
+        it('confirms through the server route, never the browser RPC', async () => {
+            fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+            await command();
+            expect(fetchMock).toHaveBeenCalledWith('/api/bookings/b-1/confirm', { method: 'POST' });
+            expect(supabase.rpc).not.toHaveBeenCalled();
+        });
+
+        it('throws the server message on refusal', async () => {
+            fetchMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({ ok: false, message: 'Подтвердить можно только запись в ожидании' }) });
+            await expect(command()).rejects.toThrow('Подтвердить можно только запись в ожидании');
+        });
+
+        it('throws an empty message when the server gives none, so the page shows its own text', async () => {
+            fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => null });
+            await expect(command()).rejects.toThrow(/^$/);
+        });
+    });
+
     describe('cancelBooking', () => {
         const fetchMock = jest.fn();
         const original = global.fetch;
@@ -85,41 +113,6 @@ describe('bookingDashboardService', () => {
 
         await expect(commands.holdSlot()).rejects.toThrow(
             'holdSlot is not supported in booking dashboard actions',
-        );
-    });
-
-    it('uses confirm_booking rpc in dashboard commands', async () => {
-        (confirmBookingUseCase as jest.Mock).mockImplementation(async ({ commands }) => {
-            await commands.confirmBooking('booking-confirm-rpc');
-        });
-        (supabase.rpc as jest.Mock).mockResolvedValue({
-            error: null,
-        });
-
-        await confirmBooking('booking-confirm-rpc');
-
-        expect(supabase.rpc).toHaveBeenCalledWith('confirm_booking', {
-            p_booking_id: 'booking-confirm-rpc',
-        });
-    });
-
-    it('logs and rethrows confirm rpc errors', async () => {
-        const rpcError = { message: 'confirm failed' };
-        (confirmBookingUseCase as jest.Mock).mockImplementation(async ({ commands }) => {
-            await commands.confirmBooking('booking-confirm-error');
-        });
-        (supabase.rpc as jest.Mock).mockResolvedValue({
-            error: rpcError,
-        });
-
-        await expect(confirmBooking('booking-confirm-error')).rejects.toEqual(rpcError);
-        expect(logError).toHaveBeenCalledWith(
-            'BookingDashboardService',
-            'confirm_booking error',
-            expect.objectContaining({
-                bookingId: 'booking-confirm-error',
-                error: rpcError,
-            }),
         );
     });
 

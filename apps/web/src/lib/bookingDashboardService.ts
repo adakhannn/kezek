@@ -21,17 +21,15 @@ function createDashboardBookingCommands(): BookingCommandsPort {
             throw new Error('holdSlot is not supported in booking dashboard actions');
         },
 
+        // One server call confirms and queues the client's message, as in the app (audit A7): a tab closed after a
+        // browser-side RPC no longer leaves the client without the confirmation.
         async confirmBooking(bookingId: string) {
-            const { error } = await supabase.rpc('confirm_booking', {
-                p_booking_id: bookingId,
-            });
-            if (error) {
-                logError('BookingDashboardService', 'confirm_booking error', {
-                    bookingId,
-                    error,
-                });
-                throw error;
-            }
+            const response = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/confirm`, { method: 'POST' });
+            if (response.ok) return;
+            const payload = await response.json().catch(() => null) as { message?: unknown } | null;
+            logError('BookingDashboardService', 'confirm error', { bookingId, status: response.status });
+            // An empty message lets the page show its own translated text.
+            throw new Error(typeof payload?.message === 'string' ? payload.message : '');
         },
 
         async cancelBooking() {

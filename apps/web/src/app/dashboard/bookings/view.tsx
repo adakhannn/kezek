@@ -8,7 +8,6 @@ import { DashboardBookingsListSection } from './components/DashboardBookingsList
 import { QuickDesk } from './components/QuickDesk';
 import { WalkInQueuePanel } from './components/WalkInQueuePanel';
 import type { BranchRow, ServiceRow, StaffRow, TabKey } from './components/bookingsViewTypes';
-import { notify } from './notify';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { BookingsToDecidePanel } from '@/components/dashboard/BookingsToDecidePanel';
@@ -131,7 +130,6 @@ export default function AdminBookingsView({
                     bizId={bizId}
                     branches={branches}
                     timezone={timezone}
-                    notify={notify}
                 />
             )}
             {tab === 'queue' && queueEnabled && (

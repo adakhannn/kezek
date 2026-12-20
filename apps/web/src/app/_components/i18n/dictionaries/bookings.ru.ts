@@ -134,6 +134,7 @@ export const bookingsRu = {
     'bookings.actions.confirmed': 'Запись подтверждена',
     'bookings.actions.cancelled': 'Запись отменена',
     'bookings.actions.confirmTitle': 'Подтвердить запись',
+    'bookings.actions.confirmError': 'Не удалось подтвердить запись',
     'bookings.actions.attendedTitle': 'Отметить приход',
     'bookings.actions.noShowTitle': 'Отметить неявку',
     'bookings.actions.confirmMessage': 'Подтвердить эту запись?',

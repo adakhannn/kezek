@@ -134,6 +134,7 @@ export const bookingsEn = {
     'bookings.actions.confirmed': 'Booking confirmed',
     'bookings.actions.cancelled': 'Booking cancelled',
     'bookings.actions.confirmTitle': 'Confirm booking',
+    'bookings.actions.confirmError': 'Could not confirm the booking',
     'bookings.actions.attendedTitle': 'Mark attendance',
     'bookings.actions.noShowTitle': 'Mark no-show',
     'bookings.actions.confirmMessage': 'Confirm this booking?',

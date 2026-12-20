@@ -60,7 +60,6 @@ type UseDashboardBookingsListControllerOptions = {
     timezone: string;
     locale: string;
     t: Translate;
-    notify: (kind: 'confirm', id: string) => Promise<void>;
     showError: (message: string) => void;
     showSuccess: (message: string) => void;
 };
@@ -76,7 +75,6 @@ export function useDashboardBookingsListController({
     timezone,
     locale,
     t,
-    notify,
     showError,
     showSuccess,
 }: UseDashboardBookingsListControllerOptions) {
@@ -223,11 +221,10 @@ export function useDashboardBookingsListController({
             await confirmBooking(id);
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            showError(message);
+            showError(message || t('bookings.actions.confirmError', 'Не удалось подтвердить запись'));
             return;
         }
 
-        await notify('confirm', id);
         await refresh();
         showSuccess(t('bookings.actions.confirmed', 'Запись подтверждена'));
     }

@@ -13,12 +13,10 @@ export function DashboardBookingsListSection({
     bizId,
     branches,
     timezone,
-    notify,
 }: {
     bizId: string;
     branches: BranchRow[];
     timezone: string;
-    notify: (kind: 'confirm', id: string) => Promise<void>;
 }) {
     const { t, locale } = useLanguage();
     const toast = useToast();
@@ -49,7 +47,6 @@ export function DashboardBookingsListSection({
         timezone,
         locale,
         t,
-        notify,
         showError: toast.showError,
         showSuccess: toast.showSuccess,
     });

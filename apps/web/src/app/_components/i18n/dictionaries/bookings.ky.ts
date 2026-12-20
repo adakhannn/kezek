@@ -130,6 +130,7 @@ export const bookingsKy = {
     'bookings.actions.confirmed': 'Брондоо ырасталды',
     'bookings.actions.cancelled': 'Брондоо жокко чыгарылды',
     'bookings.actions.confirmTitle': 'Брондоону ырастоо',
+    'bookings.actions.confirmError': 'Жазылууну ырастоо мүмкүн болгон жок',
     'bookings.actions.attendedTitle': 'Келиштин белгилөө',
     'bookings.actions.noShowTitle': 'Келбегенин белгилөө',
     'bookings.actions.confirmMessage': 'Бул брондоону ырастоо?',
