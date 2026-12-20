@@ -16,7 +16,7 @@ const { randomUUID, randomBytes } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const root = path.resolve(__dirname, '..');
 const migration = file => readFileSync(path.join(root, 'supabase/migrations', file), 'utf8');
@@ -105,6 +105,7 @@ grant select, insert, update on public.reviews to authenticated;
         sql(migration('20261212090100_review_requests.sql'));
         // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
         applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+        applyTeamDeliveryRecipients(sql);
         // 20261231330000: the team rules without the retired role manager.
         applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
 
@@ -499,6 +500,7 @@ grant select, insert, update on public.reviews to authenticated;
         sql(migration('20261212090000_guest_reviews.sql'));
         sql(migration('20261212090100_review_requests.sql'));
         applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+        applyTeamDeliveryRecipients(sql);
         // 20261231330000: the team rules without the retired role manager.
         applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         assert.equal(state(), before);

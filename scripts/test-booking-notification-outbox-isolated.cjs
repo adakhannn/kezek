@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE, POSTGRES_MAJOR } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-outbox-regression-' + randomUUID();
 const run = (args, input, allowError = false) => {
@@ -84,6 +84,7 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     installLiveFunction(sql,'public.enqueue_booking_reminders(integer)');
     // 20261226090600: lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
+    applyTeamDeliveryRecipients(sql);
     assert.equal(sql("select to_regprocedure('public.claim_booking_notifications(integer,integer)') is null;"),'t','the old claim is gone');
     const bookingId=addBooking();
     const firstEvent=call(`select enqueue_booking_notification('${bookingId}','confirm');`);

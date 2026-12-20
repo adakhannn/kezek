@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-whatsapp-inbox-' + randomUUID();
@@ -132,6 +132,7 @@ const expectFailure = (statement, pattern) => {
     sql(source('20261125120100_whatsapp_inbox_health_window.sql'));
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    applyTeamDeliveryRecipients(sql);
     const receiver='123456789';
     const incoming=(overrides={})=>({ receiver,message_id:'wamid.'+randomUUID(),sender:'+996555000000',
       provider_timestamp:new Date().toISOString(),message_type:'text',text:'подтвердить',command:'confirm',booking_number:null,payload_hash:'a'.repeat(64),...overrides });
@@ -284,6 +285,7 @@ const expectFailure = (statement, pattern) => {
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    applyTeamDeliveryRecipients(sql);
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
     // Last: nothing is booked after it.
     installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');

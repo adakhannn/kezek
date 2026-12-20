@@ -300,6 +300,15 @@ function applyMigrationFunctionsWhereExist(query, file) {
     return query(migrationFunctionsWhereExistSql(file));
 }
 
+/**
+ * 20261231420000 (B-023): the person a prepared team message is for, after the outbox functions it replaces. The access check
+ * reads tables a synthetic schema may lack, so its body is not validated here; booking-cancel-requests-checks.sql runs it.
+ */
+function applyTeamDeliveryRecipients(query) {
+    const file = path.join(ROOT, 'supabase', 'migrations', '20261231420000_team_delivery_recipient_access.sql');
+    return query(`create schema if not exists private; set check_function_bodies = off;\n${fs.readFileSync(file, 'utf8')}`);
+}
+
 module.exports = {
     CATALOG_PATH,
     DEFINITIONS_PATH,
@@ -310,6 +319,7 @@ module.exports = {
     STUB_SKIPPABLE,
     applyMigrationFunctionsWhereExist,
     applyMigrationWhereObjectsExist,
+    applyTeamDeliveryRecipients,
     assertLiveFunctions,
     checkAgainstRatchet,
     compareFunctions,

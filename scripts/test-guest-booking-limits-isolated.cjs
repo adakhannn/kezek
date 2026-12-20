@@ -18,7 +18,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -326,6 +326,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    applyTeamDeliveryRecipients(sql);
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
     installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
     // 20261231380000: a signed-in client books for someone else; the history call is a stub for these bookings only.
