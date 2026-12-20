@@ -59,6 +59,7 @@ export const serverNotificationsKy = {
     'server.notifications.created': 'Түзүлгөн',
     'server.notifications.clientHeading': 'Кардар жөнүндө маалымат',
     'server.notifications.clientName': 'Аты',
+    'server.notifications.bookedBy': 'Жазган адам',
     'server.notifications.clientPhone': 'Телефон',
     'server.notifications.clientUnknown': 'Кардар көрсөтүлгөн эмес',
     'server.notifications.contacts': 'Байланыштар',

@@ -158,6 +158,20 @@ describe('client chat tools', () => {
         expect(drafts[0]).toMatchObject({ summary: { multi_branch: true, staff_name: 'Азамат', price_from: 800, currency: 'som' } });
     });
 
+    test('propose_booking for someone else: the name goes to the draft and the card; a phone is not a name', async () => {
+        const { ctx, admin, drafts } = context();
+        const input = { service_ids: [SERVICE], staff_id: STAFF, branch_id: BRANCH, start_at: START };
+        await executeClientTool(ctx, 'propose_booking', { ...input, visitor_name: '  Айша   апа ' });
+        expect(admin.rpc).toHaveBeenCalledWith('client_assistant_create_booking_draft', expect.objectContaining({
+            p_payload: expect.objectContaining({ visitor_name: 'Айша апа' }), p_summary: expect.objectContaining({ visitor_name: 'Айша апа' }),
+        }));
+        expect(drafts[0]).toMatchObject({ summary: { visitor_name: 'Айша апа' } });
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { ...input, visitor_name: '+996555000111' })).error).toBe('visitor_name_invalid');
+        expect(drafts).toHaveLength(1);
+        await executeClientTool(ctx, 'propose_booking', { ...input, visitor_name: '' });
+        expect(drafts[1]).not.toHaveProperty('summary.visitor_name');
+    });
+
     test('propose_booking refuses a hidden master, another salon\'s service, a taken time and a 4th draft', async () => {
         const { ctx, admin } = context();
         expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: START })).error).toBe('staff_invalid');

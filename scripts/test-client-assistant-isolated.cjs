@@ -21,6 +21,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
+const { visitorTriggerSql } = require('./lib/visitor-drafts.cjs');
 const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
@@ -140,6 +141,8 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         // 20261231110000 recreates the owner's settings card (required_plan, a 0 cost cap reads not_in_plan): the live one.
         await sql(liveFunctionSql('public.client_assistant_settings(uuid,uuid)'));
         await sql(read('20261231370000_client_assistant_guests.sql'));
+        // 20261231380000: the visitor's name leaves a settled draft (the booking command itself: test-guest-booking-limits-isolated.cjs).
+        await sql(visitorTriggerSql(read));
         // 20261231120000 (weekly digest) recreates assistant_lapsed_clients with the surname initial: the live one.
         await sql(liveFunctionSql('public.assistant_lapsed_clients(uuid,uuid,integer,integer)'));
 
@@ -462,6 +465,30 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await fails(`set role authenticated; select public.client_assistant_adopt_guest_draft('${late}', '${biz.b}', '${client3}', '${guest}');`, /permission denied/);
         await fails(`set role anon; select public.client_assistant_reserve_guest_message('${biz.b}', '${guest}');`, /permission denied/);
         console.log('PASS guest drafts: adopted once, by the token only; cancel, expiry, no client grants');
+
+        // ---------------------------------------------------------------- a draft for someone else (20261231380000)
+        {
+        await toggle('a', true);
+        const named = () => json(`select public.client_assistant_create_booking_draft('${biz.a}', '${client}',
+            ${q(payload())}::jsonb || '{"visitor_name":"Айша"}', ${q(summary)}::jsonb || '{"visitor_name":"Айша"}');`);
+        const names = async (draft) => { const r = await row(draft); return [r.status, r.payload.visitor_name ?? null, r.summary.visitor_name ?? null, r.summary.services.length]; };
+        const [dropped, forgotten, kept] = [(await named()).id, (await named()).id, (await named()).id];
+        assert.deepEqual(await names(kept), ['proposed', 'Айша', 'Айша', 1]);
+        await cancel(dropped);
+        assert.deepEqual(await names(dropped), ['cancelled', null, null, 1]);
+        assert.equal((await claim(kept)).payload.visitor_name, 'Айша', 'the confirm still gets the name');
+        await finish(kept, null);
+        assert.deepEqual(await names(kept), ['proposed', 'Айша', 'Айша', 1], 'a released draft keeps it');
+        await sql(`update public.assistant_booking_drafts set expires_at = now() - interval '1 minute' where id = '${forgotten}';`);
+        await svc(`select public.assistant_sweep_booking_drafts(500);`);
+        assert.deepEqual(await names(forgotten), ['expired', null, null, 1]);
+        await claim(kept);
+        const visit = id();
+        await sql(`insert into public.bookings(id) values ('${visit}') on conflict do nothing;`).catch(() => sql(`alter table public.assistant_booking_drafts drop constraint assistant_booking_drafts_booking_id_fkey;`));
+        await finish(kept, visit);
+        assert.deepEqual(await names(kept), ['confirmed', null, null, 1]);
+        console.log('PASS drafts for someone else: the name is gone once the draft is settled');
+        }
 
         // ---------------------------------------------------------------- switched off: no new drafts
         await toggle('a', false);

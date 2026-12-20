@@ -65,6 +65,7 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.draft.expired': 'The time to confirm has run out. Ask the chat to find a time again.',
     'clientChat.draft.cancelled': 'You declined this booking.',
     'clientChat.draft.error': 'The booking could not be made. Please try again.',
+    'clientChat.draft.for': 'For: {name}',
     'clientChat.draft.askOther': 'Find another time instead of: {summary}',
     'clientChat.draft.som': 'som',
     'clientChat.settings.title': 'Chat booking for clients',

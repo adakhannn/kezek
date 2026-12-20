@@ -38,7 +38,7 @@ export const legalRu = {
     'legal.privacy.s2.notifications.label': 'Уведомления:',
     'legal.privacy.s2.notifications.text': 'e-mail, Telegram, номер WhatsApp и push-токен устройства — для каналов, которые вы включили в профиле.',
     'legal.privacy.s2.chats.label': 'Сообщения в чатах:',
-    'legal.privacy.s2.chats.text': 'что вы пишете в чат записи на сайте, в приложении, в WhatsApp или боту Kezek в Telegram; вопросы сотрудников «Помощнику» в кабинете бизнеса.',
+    'legal.privacy.s2.chats.text': 'что вы пишете в чат записи на сайте, в приложении, в WhatsApp или боту Kezek в Telegram; вопросы сотрудников «Помощнику» в кабинете бизнеса. Если вы записываете другого человека — его имя, его увидит бизнес.',
     'legal.privacy.s2.location.label': 'Местоположение:',
     'legal.privacy.s2.location.text': 'только если вы разрешите — чтобы показать ближайшие филиалы. Координаты нужны для расчёта расстояния, мы их не сохраняем.',
     'legal.privacy.s2.tech.label': 'Техническая информация:',

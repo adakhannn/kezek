@@ -1487,6 +1487,7 @@ export type Database = {
                     "created_via": string | null;
                     "end_at": string;
                     "expires_at": string | null;
+                    "for_other": boolean;
                     "id": string;
                     "notification_revision": number;
                     "promotion_applied": Json | null;
@@ -1511,6 +1512,7 @@ export type Database = {
                     "created_via"?: string | null;
                     "end_at": string;
                     "expires_at"?: string | null;
+                    "for_other"?: boolean;
                     "id"?: string;
                     "notification_revision"?: number;
                     "promotion_applied"?: Json | null;
@@ -1534,6 +1536,7 @@ export type Database = {
                     "created_via"?: string | null;
                     "end_at"?: string;
                     "expires_at"?: string | null;
+                    "for_other"?: boolean;
                     "id"?: string;
                     "notification_revision"?: number;
                     "promotion_applied"?: Json | null;
@@ -9490,6 +9493,7 @@ export type Database = {
                     "created_via": string | null;
                     "end_at": string;
                     "expires_at": string | null;
+                    "for_other": boolean;
                     "id": string;
                     "notification_revision": number;
                     "promotion_applied": Json | null;

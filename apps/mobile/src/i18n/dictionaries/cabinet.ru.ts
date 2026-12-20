@@ -189,6 +189,7 @@ export const cabinetRu = {
     'cabinet.details.directions': 'Маршрут',
     'cabinet.details.mapError': 'Не удалось открыть карту',
     'cabinet.details.client': 'Клиент',
+    'cabinet.details.visitor': 'Кто придёт',
     'cabinet.details.clientFallback': 'Клиент не указан',
     'cabinet.details.staffViewNotice': 'Вы видите запись как сотрудник. Изменить её можно в кабинете сотрудника или бизнеса.',
     'cabinet.details.manageInBusiness': 'Управлять в кабинете бизнеса',

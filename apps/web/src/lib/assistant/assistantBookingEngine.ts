@@ -39,6 +39,8 @@ export type ClientRefEntry = { key: string; accountId: string | null; name: stri
 export type DraftSummary = {
     /** full_name: a new client only, the name the model took down; the card's editable starting value. */
     client: { name: string | null; new: boolean; full_name?: string };
+    /** Client booking chats: the person the client books for, when it is not the client. */
+    visitor_name?: string;
     services: Array<{ name: string; duration_min: number }>;
     staff_name: string | null;
     branch_name: string | null;

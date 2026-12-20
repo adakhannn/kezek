@@ -59,6 +59,7 @@ export const serverNotificationsRu = {
     'server.notifications.created': 'Создано',
     'server.notifications.clientHeading': 'Информация о клиенте',
     'server.notifications.clientName': 'Имя',
+    'server.notifications.bookedBy': 'Записал(а)',
     'server.notifications.clientPhone': 'Телефон',
     'server.notifications.clientUnknown': 'Клиент не указан',
     'server.notifications.contacts': 'Контакты',

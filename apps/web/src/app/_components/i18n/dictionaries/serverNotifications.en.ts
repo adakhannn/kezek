@@ -59,6 +59,7 @@ export const serverNotificationsEn = {
     'server.notifications.created': 'Created',
     'server.notifications.clientHeading': 'Client details',
     'server.notifications.clientName': 'Name',
+    'server.notifications.bookedBy': 'Booked by',
     'server.notifications.clientPhone': 'Phone',
     'server.notifications.clientUnknown': 'Client not specified',
     'server.notifications.contacts': 'Contacts',

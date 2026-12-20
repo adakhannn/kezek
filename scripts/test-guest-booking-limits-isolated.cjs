@@ -327,8 +327,25 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
-    // Last: nothing is booked after it.
     installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
+    // 20261231380000: a signed-in client books for someone else; the history call is a stub for these bookings only.
+    sql(`alter table public.bookings add column if not exists for_other boolean not null default false;
+      create function private.booking_created_event(uuid, uuid, text, boolean) returns void language sql as 'select';`);
+    {
+      const forOther = { ...guestPayload(6, phoneA, at(20), 5), visitor_name: '  Айша   апа ' };
+      const request = '00000000-0000-4000-8000-0000000f0001';
+      const made = JSON.parse(sql(command(request, forOther, false)));
+      const read = bookingId => sql(`select client_id || '|' || client_name || '|' || for_other from public.bookings where id = '${bookingId}';`);
+      assert.equal(read(made.booking_id), `${user}|Айша апа|true`, 'the booking is the booker\'s, the name is the visitor\'s');
+      assert.deepEqual(JSON.parse(sql(command(request, { ...forOther, visitor_name: 'Айша апа' }, false))), made, 'the same name is the same request');
+      expectFailure(command(request, { ...forOther, visitor_name: 'Бермет' }, false), /BOOKING_REQUEST_CONFLICT/);
+      for (const bad of ['', '   ', 'x'.repeat(61), '+996555000111', '<b>A</b>', 5]) {
+        expectFailure(command(randomUUID(), { ...forOther, start_at: at(21), visitor_name: bad }, false), /INVALID_BOOKING_REQUEST/);
+      }
+      const own = JSON.parse(sql(command(randomUUID(), { ...forOther, start_at: at(22), visitor_name: null }, false)));
+      assert.match(read(own.booking_id), /\|false$/, 'no name: the client books for themselves');
+      sql('drop function private.booking_created_event(uuid, uuid, text, boolean);');
+    }
     installLiveFunction(sql, 'public.create_internal_booking_request(uuid,jsonb,uuid)');
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },

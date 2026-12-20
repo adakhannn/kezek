@@ -29,6 +29,8 @@ export const quickHoldSchema = z
             .optional(),
         staff_id: uuidSchema,
         start_at: isoDateTimeSchema,
+        /** Booking for someone else: the name of the person who comes (create_confirmed_booking, 20261231380000). */
+        visitor_name: z.string().trim().min(1).max(60).regex(/^\p{L}[\p{L}\p{M}' \u2019-]*$/u).optional(),
     })
     .refine(
         (data) =>

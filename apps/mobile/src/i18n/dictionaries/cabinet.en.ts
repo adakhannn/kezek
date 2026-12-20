@@ -185,6 +185,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.directions': 'Directions',
     'cabinet.details.mapError': 'Could not open the map',
     'cabinet.details.client': 'Client',
+    'cabinet.details.visitor': 'Who is coming',
     'cabinet.details.clientFallback': 'Client not specified',
     'cabinet.details.staffViewNotice': 'You are viewing this booking as staff. Change it in the staff workspace or business dashboard.',
     'cabinet.details.manageInBusiness': 'Manage in the business dashboard',

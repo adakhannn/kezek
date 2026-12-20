@@ -454,6 +454,8 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     viewer_role?: BookingDetailsViewerRole;
     /** The client's name, as the staff screens show it; only for staff viewers. */
     client_name?: string | null;
+    /** The client's own booking for someone else: the person who comes. */
+    visitor_name?: string;
     /** Only for a cancelled booking; null when cancelled before the history existed. Absent from older servers. */
     cancellation?: BookingCancellationDto | null;
     /** Set while the booking is where the business moved it; the client only. Absent from older servers. */

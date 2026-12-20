@@ -101,6 +101,7 @@ function draftReply(channel: ChatChannel, draftId: string, summary: DraftSummary
     const lines = [
         tr('draft.title', { salon: salonName }),
         ...summary.services.map((service) => `• ${service.name}`),
+        summary.visitor_name ? tr('draft.visitor', { name: summary.visitor_name }) : null,
         visitWhen(summary.start_at, summary.end_at, summary.tz, locale),
         summary.staff_name ? tr('draft.staff', { name: summary.staff_name }) : null,
         summary.multi_branch && summary.branch_name ? tr('draft.branch', { name: summary.branch_name }) : null,
@@ -736,7 +737,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         result = await deps.bookGuest({ requestId: scope.draftId, guestSecret: claim.contact.secret }, {
             biz_id: input.biz_id, branch_id: input.branch_id ?? '', staff_id: input.staff_id, start_at: input.start_at,
             service_id: serviceId, ...(input.services ? { services: input.services } : {}),
-            client_name: claim.contact.name, client_phone: claim.contact.phone, client_locale: locale,
+            client_name: input.visitor_name ?? claim.contact.name, client_phone: claim.contact.phone, client_locale: locale,
         });
     }
 

@@ -85,6 +85,20 @@ end;
 $function$
 ;
 
+-- signature: private.assistant_draft_forget_visitor()
+CREATE OR REPLACE FUNCTION private.assistant_draft_forget_visitor()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    new.payload := new.payload - 'visitor_name';
+    new.summary := new.summary - 'visitor_name';
+    return new;
+end;
+$function$
+;
+
 -- signature: private.assistant_draft_guard(uuid,uuid)
 CREATE OR REPLACE FUNCTION private.assistant_draft_guard(p_biz uuid, p_actor uuid)
  RETURNS void
@@ -13060,6 +13074,7 @@ declare
   v_services jsonb;
   v_phone text;
   v_booking_id uuid;
+  v_visitor text;
   v_response jsonb;
 begin
   if p_request_id is null or p_payload is null or jsonb_typeof(p_payload) <> 'object' then
@@ -13095,6 +13110,14 @@ begin
   if v_service_id is null then
     raise exception using errcode = '22023', message = 'INVALID_BOOKING_REQUEST';
   end if;
+  -- 20261231380000: a signed-in client books for someone else. Guests give the visitor's name as their own.
+  if not v_guest and nullif(p_payload->'visitor_name', 'null'::jsonb) is not null then
+    v_visitor := btrim(regexp_replace(p_payload->>'visitor_name', '\s+', ' ', 'g'));
+    if jsonb_typeof(p_payload->'visitor_name') <> 'string' or char_length(v_visitor) not between 1 and 60
+       or v_visitor ~ '[[:cntrl:][:digit:]<>]' then
+      raise exception using errcode = '22023', message = 'INVALID_BOOKING_REQUEST';
+    end if;
+  end if;
   -- Hash the effective command, not JSON property order, timestamp spelling,
   -- ignored extra fields, or caller-supplied identity fields.
   v_payload := jsonb_build_object(
@@ -13104,6 +13127,8 @@ begin
     'client_phone', case when v_guest then trim(p_payload->>'client_phone') end,
     'client_email', case when v_guest then trim(p_payload->>'client_email') end
   );
+  -- Only when given: the hash of every other command stays as it was, so a replay across this migration still matches.
+  if v_visitor is not null then v_payload := v_payload || jsonb_build_object('visitor_name', v_visitor); end if;
   v_payload_hash := encode(sha256(convert_to(v_payload::text, 'UTF8')), 'hex');
 
   insert into public.booking_creation_requests(request_id, caller_hash, payload_hash)
@@ -13170,6 +13195,9 @@ begin
     else
       v_booking_id := public._hold_slot_for_actor(v_biz_id, v_branch_id, v_service_id, v_staff_id, v_start, v_user_id);
     end if;
+  end if;
+  if v_visitor is not null then
+    update public.bookings set client_name = v_visitor, for_other = true where id = v_booking_id;
   end if;
   perform public._confirm_created_booking(v_booking_id, v_user_id);
   -- 20261231290000: who booked. The caller is the client here, with an account or without one.

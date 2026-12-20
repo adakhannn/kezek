@@ -65,6 +65,7 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.draft.expired': 'Ырастоо убактысы бүттү. Чаттан убакытты кайра тандап берүүнү сураңыз.',
     'clientChat.draft.cancelled': 'Бул жазылуудан баш тарттыңыз.',
     'clientChat.draft.error': 'Жазыла алган жоксуз. Кайра аракет кылыңыз.',
+    'clientChat.draft.for': 'Ким үчүн: {name}',
     'clientChat.draft.askOther': 'Мунун ордуна башка убакыт тандап бериңиз: {summary}',
     'clientChat.draft.som': 'сом',
     'clientChat.settings.title': 'Кардарлар үчүн чатта жазылуу',

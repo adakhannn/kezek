@@ -57,6 +57,7 @@ export function formatDraftSummary(summary: DraftSummary, locale: Locale, t: Tra
 /** The client card («Записаться в чате», v3): the booking is the client's own. */
 export function formatClientDraft(summary: DraftSummary, locale: Locale, t: Translate): string {
     return [
+        summary.visitor_name ? t('clientChat.draft.for', { name: summary.visitor_name }) : '',
         summary.services.map((service) => service.name).join(' + '),
         summary.staff_name ?? '',
         summary.multi_branch ? summary.branch_name ?? '' : '',

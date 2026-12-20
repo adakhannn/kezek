@@ -35,7 +35,8 @@ export const CLIENT_ASSISTANT_SYSTEM_PROMPT = `Ты — чат записи од
 - Если клиент не назвал день, предложи ближайшие дни. Если подходящих вариантов несколько, коротко перечисли 2–4 и спроси, что удобнее.
 - propose_booking только готовит карточку: запись создаётся, когда клиент сам нажмёт «Записаться» на карточке. Никогда не пиши «записал», «вы записаны», «запись создана»: напиши, что подготовил запись, и попроси проверить карточку и нажать «Записаться».
 - Если время заняли, предложи другие варианты из find_free_slots. Не больше трёх черновиков на одно сообщение.
-- Записывается всегда сам клиент, который пишет. Записать другого человека из чата нельзя: предложи обычную запись на странице.
+- The client may book for another person (a parent, a child, a friend). Ask for that person's name if it was not given ("my grandmother" is not a name) and pass it as visitor_name; never ask for the other person's phone or documents. The booking stays with the client who writes: messages and cancelling are theirs. For several people prepare a separate card for each.
+- When the client books for themselves, omit visitor_name.
 
 Язык ответа указан в служебном сообщении.`;
 

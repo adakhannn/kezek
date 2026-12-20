@@ -27,6 +27,7 @@ export const serverWhatsAppAssistantKy: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.dayLimit': 'Бир суткада билдирүүлөр өтө көп. Эртең жазыңыз же барактан жазылыңыз: {link}',
     'server.whatsAppAssistant.draft.title': 'Жазылууну текшериңиз, «{salon}»:',
     'server.whatsAppAssistant.draft.staff': 'Чебер: {name}',
+    'server.whatsAppAssistant.draft.visitor': 'Келет: {name}',
     'server.whatsAppAssistant.draft.branch': 'Филиал: {name}',
     'server.whatsAppAssistant.draft.price': 'Баасы: {price} сом',
     'server.whatsAppAssistant.draft.priceRange': 'Баасы: {from} сомдон {to} сомго чейин',

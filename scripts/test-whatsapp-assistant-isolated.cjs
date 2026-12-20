@@ -28,6 +28,7 @@ const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { visitorTriggerSql } = require('./lib/visitor-drafts.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -159,6 +160,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // live WhatsApp code does.
         await sql(read('20261231150000_telegram_assistant.sql'));
         await sql(read('20261231370000_client_assistant_guests.sql'));
+        await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values

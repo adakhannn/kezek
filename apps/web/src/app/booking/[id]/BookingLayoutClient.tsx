@@ -52,6 +52,8 @@ type BookingLayoutProps = {
     services: BookingVisitService[] | null;
     masterName: string;
     masterAvatarUrl?: string | null;
+    /** The client's own booking for someone else: the person who comes. */
+    visitorName?: string | null;
     startAt: Date;
     endAt?: Date | null;
     status: string;
@@ -136,6 +138,7 @@ export default function BookingLayoutClient({
     bookingId,
     services,
     masterName,
+    visitorName = null,
     masterAvatarUrl = null,
     startAt,
     endAt,
@@ -336,6 +339,7 @@ export default function BookingLayoutClient({
                             {serviceNames.length > 0 ? (
                                 <p className="kz-type-body-medium line-clamp-2 text-[var(--text-primary)]" data-testid="booking-hero-services">{serviceNames.join(', ')}</p>
                             ) : null}
+                            {visitorName ? <p className="kz-type-body text-[var(--text-primary)]" data-testid="booking-visitor">{t('clientChat.draft.for').replace('{name}', visitorName)}</p> : null}
                             {meta ? <p className="kz-type-body kz-tabular text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
                             {waitsForSalon ? (
                                 <p className="kz-type-body text-[var(--text-secondary)]" data-testid="booking-day-closed">

@@ -27,6 +27,7 @@ export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.dayLimit': 'Too many messages today. Write tomorrow or book on the page: {link}',
     'server.whatsAppAssistant.draft.title': 'Please check your booking at «{salon}»:',
     'server.whatsAppAssistant.draft.staff': 'Master: {name}',
+    'server.whatsAppAssistant.draft.visitor': 'Visitor: {name}',
     'server.whatsAppAssistant.draft.branch': 'Branch: {name}',
     'server.whatsAppAssistant.draft.price': 'Price: {price} som',
     'server.whatsAppAssistant.draft.priceRange': 'Price: {from} to {to} som',

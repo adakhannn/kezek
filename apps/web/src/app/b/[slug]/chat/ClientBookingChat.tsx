@@ -65,7 +65,7 @@ export function formatClientDraft(summary: DraftSummary, locale: string, t: Tran
     const price = summary.price_to > summary.price_from
         ? `${summary.price_from}–${summary.price_to} ${som}`
         : summary.price_from > 0 ? `${summary.price_from} ${som}` : '';
-    return [summary.services.map((service) => service.name).join(' + '), summary.staff_name ?? '', summary.multi_branch ? summary.branch_name ?? '' : '', when, price]
+    return [summary.visitor_name ? fill(t('clientChat.draft.for'), { name: summary.visitor_name }) : '', summary.services.map((service) => service.name).join(' + '), summary.staff_name ?? '', summary.multi_branch ? summary.branch_name ?? '' : '', when, price]
         .filter(Boolean).join(' · ');
 }
 

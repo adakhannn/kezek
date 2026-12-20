@@ -112,6 +112,7 @@ type BookingDetailsRow = {
     service_id?: string | null;
     client_id?: string | null;
     client_name?: string | null;
+    for_other?: boolean | null;
     promotion_applied?: unknown;
     subscription_applied?: unknown;
     start_at: string;
@@ -525,6 +526,7 @@ export async function getMobileBookingDetails({
                         service_id,
                         client_id,
                         client_name,
+                        for_other,
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to),
@@ -646,7 +648,7 @@ export async function getMobileBookingDetails({
             // The client's own view carries the review; staff see the client's name only, as on the
             // staff screens, and no contacts.
             ...(isClient
-                ? { review, can_review: canLeaveReview(row, review, now) }
+                ? { review, can_review: canLeaveReview(row, review, now), ...(row.for_other && row.client_name ? { visitor_name: row.client_name } : {}) }
                 : { can_review: false, client_name: row.client_name ?? null }),
             ...rebook,
             ...cancellation,

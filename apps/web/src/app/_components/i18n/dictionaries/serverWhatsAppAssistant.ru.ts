@@ -29,6 +29,7 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.dayLimit': 'Слишком много сообщений за сутки. Напишите завтра или запишитесь на странице: {link}',
     'server.whatsAppAssistant.draft.title': 'Проверьте запись в «{salon}»:',
     'server.whatsAppAssistant.draft.staff': 'Мастер: {name}',
+    'server.whatsAppAssistant.draft.visitor': 'Придёт: {name}',
     'server.whatsAppAssistant.draft.branch': 'Филиал: {name}',
     'server.whatsAppAssistant.draft.price': 'Цена: {price} сом',
     'server.whatsAppAssistant.draft.priceRange': 'Цена: от {from} до {to} сом',

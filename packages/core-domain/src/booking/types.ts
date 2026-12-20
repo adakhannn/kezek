@@ -64,6 +64,8 @@ export type CreateBookingParams = {
     staff_id: string;
     start_at: string; // ISO-строка с таймзоной
     services?: BookingServiceItem[];
+    /** The signed-in client books for someone else: the name of the person who comes. */
+    visitor_name?: string;
 };
 
 /**

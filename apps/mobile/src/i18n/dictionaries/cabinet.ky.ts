@@ -185,6 +185,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.directions': 'Маршрут',
     'cabinet.details.mapError': 'Картаны ачуу мүмкүн болгон жок',
     'cabinet.details.client': 'Кардар',
+    'cabinet.details.visitor': 'Ким келет',
     'cabinet.details.clientFallback': 'Кардар көрсөтүлгөн эмес',
     'cabinet.details.staffViewNotice': 'Сиз жазылууну кызматкер катары көрүп жатасыз. Аны кызматкердин же бизнестин кабинетинен өзгөртүүгө болот.',
     'cabinet.details.manageInBusiness': 'Бизнестин кабинетинде башкаруу',

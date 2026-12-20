@@ -113,6 +113,8 @@ export interface BookingRow {
     client_phone: string | null;
     client_name: string | null;
     client_email: string | null;
+    /** Booked for someone else: client_name is the visitor, client_id the person who booked. */
+    for_other?: boolean | null;
     /** How the booking was made: 'guest' = the public guest form (20261201090000); default 'web'. */
     source?: string | null;
     services: ServiceRow[] | ServiceRow | null;

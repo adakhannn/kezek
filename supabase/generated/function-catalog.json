@@ -110,6 +110,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.assistant_draft_forget_visitor()": {
+      "arguments": "",
+      "body": "0e3e436fd06ce4984e02ae3b43c05355",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.assistant_draft_guard(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
       "body": "ac17519f4e3609ba7ade3ba616f9aca6",
@@ -7532,7 +7552,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "4a94f62b5187d52e1b1231da124e421f",
+      "body": "3a3a321cc70684d36d7cd80617602647",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"

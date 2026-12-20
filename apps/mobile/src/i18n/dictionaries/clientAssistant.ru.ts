@@ -63,6 +63,7 @@ export const clientAssistantRu = {
     'clientChat.draft.expired': 'Время на подтверждение истекло. Попросите чат подобрать время заново.',
     'clientChat.draft.cancelled': 'Вы отказались от этой записи.',
     'clientChat.draft.error': 'Не удалось записаться. Попробуйте ещё раз.',
+    'clientChat.draft.for': 'Для: {name}',
     'clientChat.draft.askOther': 'Подберите другое время вместо: {summary}',
     'clientChat.draft.som': 'сом',
     'clientChat.settings.title': 'Чат-запись для клиентов',

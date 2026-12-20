@@ -125,6 +125,7 @@ export function validateCreateBookingParams(params: unknown): {
             staff_id: p.staff_id.trim(),
             start_at: p.start_at.trim(),
             services,
+            ...(typeof p.visitor_name === 'string' && p.visitor_name.trim() ? { visitor_name: p.visitor_name.trim() } : {}),
         },
     };
 }

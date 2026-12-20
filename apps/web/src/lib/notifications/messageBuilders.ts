@@ -76,7 +76,10 @@ function emailParts(details: BookingDetails, notifyType: BookingMessageType, loc
     // Информация о клиенте
     const label = (key: Parameters<typeof notificationText>[1]) => notificationText(locale, key);
     const clientInfo = [];
-    if (clientName) clientInfo.push(`${label('server.notifications.clientName')}: ${clientName}`);
+    const visitor = booking.for_other ? booking.client_name?.trim() || null : null;
+    const shownName = visitor ?? clientName;
+    if (shownName) clientInfo.push(`${label('server.notifications.clientName')}: ${shownName}`);
+    if (visitor && clientName) clientInfo.push(`${label('server.notifications.bookedBy')}: ${clientName}`);
     if (clientPhone) clientInfo.push(`${label('server.notifications.clientPhone')}: ${clientPhone}`);
     if (clientEmail && !booking.client_id) clientInfo.push(`Email: ${clientEmail}`); // Только для гостевых броней
 

@@ -10,6 +10,7 @@
 export type DraftSummary = {
     /** full_name: a new client only, the name the model took down; the card's editable starting value. */
     client: { name: string | null; new: boolean; full_name?: string };
+    visitor_name?: string;
     services: { name: string; duration_min: number }[];
     staff_name: string | null;
     branch_name: string | null;

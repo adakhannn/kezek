@@ -254,6 +254,7 @@ export function BookingDetailsSections({
                         <KeyValueRow label={t('cabinet.details.client')} value={booking.client_name || t('cabinet.details.clientFallback')} />
                     </View>
                 ) : null}
+                {!isStaffView && booking.visitor_name ? <KeyValueRow label={t('cabinet.details.visitor')} value={booking.visitor_name} /> : null}
                 {booking.business ? (
                     <KeyValueRow label={t('cabinet.details.salon')} value={booking.business.name} />
                 ) : null}

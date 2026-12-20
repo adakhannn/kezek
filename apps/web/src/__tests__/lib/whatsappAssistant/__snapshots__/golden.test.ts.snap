@@ -1419,7 +1419,7 @@ exports[`golden WhatsApp answers, en my bookings of a guest 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",
@@ -1532,7 +1532,7 @@ exports[`golden WhatsApp answers, en my bookings of an account 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",
@@ -4082,7 +4082,7 @@ exports[`golden WhatsApp answers, ky my bookings of a guest 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",
@@ -4195,7 +4195,7 @@ exports[`golden WhatsApp answers, ky my bookings of an account 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",
@@ -6745,7 +6745,7 @@ exports[`golden WhatsApp answers, ru my bookings of a guest 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",
@@ -6858,7 +6858,7 @@ exports[`golden WhatsApp answers, ru my bookings of an account 1`] = `
     [
       "bookings",
       "select",
-      "id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
+      "id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)",
     ],
     [
       "bookings",

@@ -17,6 +17,8 @@ export type QuickHoldRequestBody = {
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
     start_at: string;
+    /** Someone else comes: their name (bookings.for_other). */
+    visitor_name?: string;
 };
 
 function normalizeQuickHoldInput(raw: QuickHoldRequestBody) {

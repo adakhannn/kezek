@@ -8,6 +8,7 @@ import {
     type DraftEvent, type DraftSummary, type EngineAdmin, type EngineContext, type EngineDb, type EngineResult,
 } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
+import { normalizeClientName } from '@/lib/assistant/assistantDraftService';
 import { toolErrorCode, withoutEmptyOptionals } from '@/lib/assistant/assistantTools';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { logError, logWarn } from '@/lib/log';
@@ -166,6 +167,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
                 staff_id: { type: 'string', description: 'Optional: the master, from find_free_slots.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
                 start_at: { type: 'string', description: 'A start_at value from find_free_slots.' },
+                visitor_name: { type: 'string', description: 'Only when the visit is for another person: their name as the client gave it, letters only. Omit it when the client books for themselves.' },
             },
             required: ['service_ids', 'branch_id', 'start_at'],
         },
@@ -197,6 +199,7 @@ const INPUTS = {
         staff_id: uuid.optional(),
         branch_id: uuid,
         start_at: z.string().max(40),
+        visitor_name: z.string().max(200).optional(),
     }).strict(),
 } as const;
 
@@ -366,11 +369,14 @@ type BookingRow = {
     booking_services?: Array<{ order_index: number | null; service?: { name_ru: string; name_ky: string | null; name_en: string | null } | null }> | null;
     staff?: { full_name: string | null } | Array<{ full_name: string | null }> | null;
     branch?: { name: string | null } | Array<{ name: string | null }> | null;
+    /** Booked for someone else: client_name is that person. */
+    client_name?: string | null;
+    for_other?: boolean | null;
 };
 const single = <T>(value: T | T[] | null | undefined): T | null => (Array.isArray(value) ? value[0] ?? null : value ?? null);
 const STATUS: Record<string, string> = { hold: 'pending', confirmed: 'confirmed' };
 /** The columns my_bookings reads (also by the booking chats in messengers, which scope the rows by the sender's owner). */
-export const MY_BOOKINGS_COLUMNS = 'id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)';
+export const MY_BOOKINGS_COLUMNS = 'id,start_at,end_at,status,client_name,for_other,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)';
 
 /** The client's own upcoming bookings in this salon: the client's session (RLS) and client_id = the signed-in user. */
 async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
@@ -405,6 +411,7 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
             master: text(single(row.staff)?.full_name, 80),
             branch: text(single(row.branch)?.name, 120),
             status: STATUS[row.status] ?? row.status,
+            ...(row.for_other ? { for_person: text(row.client_name, 60) } : {}),
             link: ctx.messenger ? ctx.messenger.bookingLink(row.id) : `/booking/${row.id}`,
         };
     });
@@ -474,6 +481,8 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
     const branch = ctx.salon.branches.find((item) => item.id === input.branch_id);
     if (!branch) return fail('branch_invalid', 'Use a branch id from get_salon_info.');
     if (input.staff_id && !ctx.salon.staff.some((person) => person.id === input.staff_id)) return fail('staff_invalid', ENGINE_HINTS.staff_invalid);
+    const visitor = input.visitor_name?.trim() ? normalizeClientName(input.visitor_name) : undefined;
+    if (visitor === null) return fail('visitor_name_invalid', 'The name of the person may have letters, spaces, a hyphen or an apostrophe only, at most 60: ask the client for the name.');
     const startMs = Date.parse(input.start_at);
     if (!Number.isFinite(startMs)) return fail('start_invalid', 'Use a start_at value returned by find_free_slots.');
     const now = (ctx.now ?? Date.now)();
@@ -500,9 +509,11 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
         start_at: startAt,
         end_at: endAt,
         services: services.map((service) => ({ service_id: service.id, duration_min: service.duration_min })),
+        ...(visitor ? { visitor_name: visitor } : {}),
     };
     const summary: DraftSummary = {
         client: { name: null, new: false },
+        ...(visitor ? { visitor_name: visitor } : {}),
         services: services.map((service) => ({ name: localized(service, ctx.locale), duration_min: service.duration_min })),
         staff_name: text(staff.full_name, 80),
         branch_name: text(branch.name, 120),
