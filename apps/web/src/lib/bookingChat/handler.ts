@@ -350,7 +350,7 @@ async function openChoice(choice: Choice, intro?: string): Promise<ChatResult | 
         await choice.persist();
         if (!present && channel.direct) return DONE([say(channel.direct.text(locale, 'noBusinesses'))], 'choice_none');
         if (!present) return DONE([say(tr('choose.none'))], 'choice_none');
-        return DONE([await withMenu(choice, present, `${tr('choose.none')}\n\n${tr('choose.stay', { salon: present.name })}`)], 'choice_none');
+        return DONE([await withMenu(choice, present, `${tr('choose.none')}\n\n${tr('choose.stay', { salon: present.name })}`, false)], 'choice_none');
     }
     contact.choosing_until = choice.until;
     await choice.persist();
@@ -396,14 +396,14 @@ async function guidedFor({ deps, channel, hash, sender, locale }: Choice, salon:
 }
 
 /** The text with the first buttons of the booking under it. They are a help: a failure leaves the text alone. */
-async function withMenu(choice: Choice, salon: SalonRef, body: string): Promise<ChatReply> {
+async function withMenu(choice: Choice, salon: SalonRef, body: string, others = true): Promise<ChatReply> {
     const { channel, locale } = choice;
     if (!channel.direct) return say(body);
     try {
         const guided = await guidedFor(choice, salon, null, []);
         const rows = guided ? await menuRows(guided) : [];
         if (rows.length === 0) return say(body);
-        return { type: 'buttons', body, rows: [...rows, [{ title: channel.direct.text(locale, 'button.other'), data: 'l:list' }]], locale };
+        return { type: 'buttons', body, rows: [...rows, ...(others ? [[{ title: channel.direct.text(locale, 'button.other'), data: 'l:list' }]] : [])], locale };
     } catch (error) {
         logWarn(channel.logScope, 'The booking menu was not built', { bizId: salon.biz_id, name: error instanceof Error ? error.name : typeof error });
         return say(body);

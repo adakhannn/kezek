@@ -432,7 +432,7 @@ describe('booking by buttons', () => {
         only.store.chooseSalons.mockResolvedValue({ limited: false, salons: [] });
         const { replies: [reply] } = await only.run(lease({ message_text: '/book ru' }));
         expect(String(reply.text)).toContain(t('choose.none'));
-        expect(all(reply)).toContain(`kb1:v:${S}`);
+        expect(all(reply)).toEqual([`kb1:v:${S}`]);
     });
 
     test('service → day → time → the card, without the model or the quota', async () => {

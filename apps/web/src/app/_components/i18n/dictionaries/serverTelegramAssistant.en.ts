@@ -37,6 +37,7 @@ export const serverTelegramAssistantEn: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.otherSalon': 'To book somewhere else, open the page of that business in Kezek and press «Book via Telegram».',
     'server.telegramAssistant.choose.notFound': 'I did not find it among the businesses that take bookings in Telegram. Check the name or press /book to see the list again.',
     'server.telegramAssistant.choose.none': 'No other business takes bookings in Telegram yet.',
+    'server.telegramAssistant.choose.stay': 'We stay with «{salon}». Choose a service, or tell me in your own words what you need and when suits you.',
     'server.telegramAssistant.choose.unavailable': 'This business does not take bookings in Telegram right now. Choose another one: /book.',
     'server.telegramAssistant.codeUnknown': 'This business does not take bookings in Telegram right now. Book on its page in Kezek or choose another one: /book.',
     'server.telegramAssistant.stopped': 'All right, I will not reply to messages any more. To book here again, press /start.\n\nNotifications about your bookings will keep coming. You can turn them off in your Kezek profile.',
