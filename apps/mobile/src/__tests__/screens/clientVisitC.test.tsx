@@ -180,11 +180,11 @@ describe('«Перенести запись» (§5.6)', () => {
         expect(rpc).not.toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_day: D2 }));
         expect(await screen.findByText('12:00')).toBeTruthy();
         expect(screen.getByTestId('reschedule-day-heading').props.children).toBe(dayHeading(D3, 'ru'));
-        expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 окна');
+        expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 места');
         expect(screen.getByTestId('reschedule-month').props.children).toBe(monthCaption(DAYS, 'ru'));
         // S said 9 for the chosen day, the grid has 2: the ribbon says 2.
-        expect(chip(D3).props.accessibilityLabel).toMatch(/, 2 свободных окна$/);
-        expect(chip(D0).props.accessibilityLabel).toMatch(/, 4 свободных окна$/);
+        expect(chip(D3).props.accessibilityLabel).toMatch(/, 2 свободных места$/);
+        expect(chip(D0).props.accessibilityLabel).toMatch(/, 4 свободных места$/);
         expect(chip(D2).props.accessibilityLabel).toMatch(/нет свободного времени$/);
         expect(chip(D2).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
 
@@ -208,8 +208,8 @@ describe('«Перенести запись» (§5.6)', () => {
         expect(await screen.findByText('12:00')).toBeTruthy();
         expect(screen.queryByTestId('reschedule-error-retry')).toBeNull();
         // Only the chosen day knows its count (the live one); the others have plain labels.
-        expect(chip(D2).props.accessibilityLabel).toMatch(/, 2 свободных окна$/);
-        expect(chip(D3).props.accessibilityLabel).not.toMatch(/окн/);
+        expect(chip(D2).props.accessibilityLabel).toMatch(/, 2 свободных места$/);
+        expect(chip(D3).props.accessibilityLabel).not.toMatch(/мест/);
         expect(chip(D3).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     });
 

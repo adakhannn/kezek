@@ -178,7 +178,7 @@ describe('salon page (direction C §5.2)', () => {
         render(<BusinessInfo data={fixture} />);
         expect(screen.getByTestId('availability-panel-loading')).toBeTruthy();
         expect(await screen.findByTestId('availability-text')).toHaveProperty('textContent', 'Свободно 10:00–11:00');
-        expect(screen.getByTestId('availability-panel-scope').textContent).toBe('все мастера');
+        expect(screen.getByTestId('availability-panel-scope').textContent).toBe('Все мастера');
         expect(screen.getByTestId('panel-pick-hint').textContent).toBe('Выберите услуги — покажем точное время');
         const availabilityUrl = `/api/public/availability?slug=fixture-business&day=${homeToday()}&branch=branch-1`;
         expect(requests.find((url) => url.startsWith('/api/public/availability'))).toBe(availabilityUrl);

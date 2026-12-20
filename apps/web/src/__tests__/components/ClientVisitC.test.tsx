@@ -160,7 +160,7 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         slotsByDay({ '2026-12-11': ['10:00', '15:00'] });
         renderSheet();
 
-        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 окна'));
+        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 места'));
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe('/api/public/availability/days?branch=branch-1&service=svc-a&service=svc-b&staff=staff-1&from=2026-12-09&days=14');
         expect(init).toEqual(expect.objectContaining({ credentials: 'omit' }));
@@ -168,7 +168,7 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         expect(requestedDays()).toEqual(['2026-12-11']);
         expect(screen.getByTestId('reschedule-day-heading').textContent).toBe('Пятница, 11 декабря');
         expect(screen.getByTestId('reschedule-month').textContent).toBe('Декабрь – январь');
-        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 2 свободных окна');
+        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 2 свободных места');
         expect(dayButton('2026-12-12').disabled).toBe(true);
         expect(dayButton('2026-12-12').getAttribute('aria-label')).toBe('Сб, 12 декабря, выходной');
         // Days after S's 14 stay possible, without bars.
@@ -229,7 +229,7 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         expect(screen.getByTestId('reschedule-empty').textContent).toContain(ru['cabinet.bookings.reschedule.empty']);
         expect(nearest.textContent).toBe('Ближайшее: Вс, 13 декабря');
         fireEvent.click(nearest);
-        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 окна'));
+        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 места'));
     });
 
     test('a failed slot read says so and retries', async () => {

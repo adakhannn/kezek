@@ -205,9 +205,9 @@ describe('time step rules', () => {
         expect(items[0].accessibilityLabel).toMatch(/^Сегодня, .+, выходной$/);
         expect(items[1].accessibilityLabel).toMatch(/, нет свободного времени$/);
         expect(items[2]).toEqual(expect.objectContaining({ available: true, count: 2 }));
-        expect(items[2].accessibilityLabel).toMatch(/, 2 свободных окна$/);
+        expect(items[2].accessibilityLabel).toMatch(/, 2 свободных места$/);
         expect(items[3]).toEqual(expect.objectContaining({ count: 12 }));
-        expect(items[3].accessibilityLabel).toMatch(/, 12 свободных окон$/);
+        expect(items[3].accessibilityLabel).toMatch(/, 12 свободных мест$/);
         expect(items.every((item) => item.month === undefined)).toBe(true);
         const loading = dayStripItems({ dates: DAYS, today: DAYS[0], locale: 'ru', t: tRu, counts: null, countsLoading: true, isDayOff: () => false, live: null });
         expect(loading[0].count).toBeNull();
@@ -299,9 +299,9 @@ describe('«Время»', () => {
         renderTime({ date: DAYS[2] });
         expect(await screen.findByText('Утро')).toBeTruthy();
         expect(screen.getAllByText('10:00')).toHaveLength(1);
-        expect(screen.getByTestId('booking-day-count').props.children).toBe('2 окна');
+        expect(screen.getByTestId('booking-day-count').props.children).toBe('2 места');
         // S said 5; the chosen day's bar shows the 2 buttons below it.
-        await waitFor(() => expect(screen.getByTestId(`booking-day-${DAYS[2]}`).props.accessibilityLabel).toMatch(/, 2 свободных окна$/));
+        await waitFor(() => expect(screen.getByTestId(`booking-day-${DAYS[2]}`).props.accessibilityLabel).toMatch(/, 2 свободных места$/));
         expect(screen.getByLabelText('10:00, мастер Бектур')).toBeTruthy();
         expect(screen.getByTestId('booking-day-strip')).toBeTruthy();
         expect(screen.getByText('Свободно 10:00–10:30, 15:00–15:30')).toBeTruthy();
