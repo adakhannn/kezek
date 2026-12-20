@@ -25,8 +25,8 @@ test('staff statistics: the turnover is services only and the shares are percent
     render(<StaffFinanceStatsSummary stats={stats} period="day" periodLabel="13Oct" locale="ru" t={t} />);
     expect(screen.getAllByText('600 сом').length).toBeGreaterThan(0);
     expect(screen.getByText('Расходники: 50 сом')).toBeTruthy();
-    expect(screen.getByText('100% • от оборота')).toBeTruthy();
-    expect(screen.getByText('8,3% • от оборота')).toBeTruthy();
+    expect(screen.getByText('100% • от выручки')).toBeTruthy();
+    expect(screen.getByText('8,3% • от выручки')).toBeTruthy();
     expect(screen.getByText('240 сом')).toBeTruthy();
     expect(screen.getByText('Доплата до минимума: 240 сом')).toBeTruthy();
 });
@@ -44,6 +44,6 @@ test('the closed shift card shows original base separately from the guarantee pa
     render(<StaffFinanceShiftCard shift={shift} locale="ru" t={t} />);
     fireEvent.click(screen.getByRole('button', { name: /13.10.2026 Закрыта/ }));
     // The headline is the turnover; the expanded card's original percentage share stays 360, not the final 600.
-    expect(screen.getByText('Оборот: 600 сом')).toBeTruthy();
+    expect(screen.getByText('Выручка: 600 сом')).toBeTruthy();
     expect(screen.getByText('360 сом')).toBeTruthy();
 });

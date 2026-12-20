@@ -53,7 +53,7 @@ describe('weekly digest letter', () => {
         expect(ky.text).toContain('Кеңеш: ');
         const en = buildWeeklyDigestLetter(digest, { ...params, locale: 'en' });
         expect(en.subject).toBe('Weekly summary 7–13.12.2026: Barber <X>');
-        expect(en.text).toContain('Turnover: 15,400 som ↑ 10% (last week: 14,000 som)');
+        expect(en.text).toContain('Revenue: 15,400 som ↑ 10% (last week: 14,000 som)');
         expect(en.text).toContain('No-shows: 2 (last week: 0)');
         expect(en.text).toContain('- Азамат: 12 bookings, 15 h (fully booked)');
         expect(en.text).toContain('Unsubscribe from the weekly summary');

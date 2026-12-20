@@ -490,7 +490,7 @@ function ClientEditFormInner({
                         <label htmlFor={`shift-item-tip-${idx}`} className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
                             {t('finance.tips', 'Чаевые')}
                             <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
-                                ({t('finance.tipHint', '100% мастеру, не входит в оборот')})
+                                ({t('finance.tipHint', '100% мастеру, не входит в выручку')})
                             </span>
                         </label>
                         <input

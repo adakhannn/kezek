@@ -88,10 +88,10 @@ export function ShiftSummary({
                 </div>
             )}
             <div className={`grid grid-cols-1 gap-4 ${isOwnerView ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-            {/* Общий оборот */}
+            {/* Общая выручка */}
             <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                 <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
-                    {t('finance.turnover', 'Оборот')}
+                    {t('finance.turnover', 'Выручка')}
                 </div>
                 <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                     {formatMoneyAmount(revenue.services, locale)} <span className="text-base text-gray-500">{currency}</span>
@@ -116,11 +116,11 @@ export function ShiftSummary({
                 </div>
                 {calculations.topupAmount > 0 && (
                     <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
-                        {isOwnerView ? t('finance.topup.owner', 'Доплата до минимума (из кассы бизнеса)') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
+                        {isOwnerView ? t('finance.topup.owner', 'Бизнес доплачивает до минимума') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
                     </div>
                 )}
                 {calculations.totalTips > 0 && (
-                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300" title={t('finance.tipHint', '100% мастеру, не входит в оборот')}>
+                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300" title={t('finance.tipHint', '100% мастеру, не входит в выручку')}>
                         {t('finance.tips', 'Чаевые')}: <span className="font-semibold">{money(calculations.totalTips)}</span>
                     </div>
                 )}

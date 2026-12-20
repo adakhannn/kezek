@@ -136,7 +136,7 @@ export function StaffFinanceShiftCard({
 
                 <div className="space-y-1 sm:min-w-[220px] sm:text-right">
                     {/* The headline is the turnover (services only, docs/FINANCE_RULES.md), as in the app. */}
-                    <p className="type-label text-[var(--text-primary)]">{t('finance.staffStats.turnover', 'Оборот')}: {formatMoney(shift.total_amount, locale, t)}</p>
+                    <p className="type-label text-[var(--text-primary)]">{t('finance.staffStats.turnover', 'Выручка')}: {formatMoney(shift.total_amount, locale, t)}</p>
                     <p className="type-caption text-[var(--text-muted)]">
                         {t('finance.staffStats.consumables', 'Consumables')}: {formatMoney(shift.consumables_amount, locale, t)}
                     </p>

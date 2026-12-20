@@ -17,7 +17,7 @@ test('summary CSV uses one full-receipt basis and explicit components', async ()
             reader.readAsText(captured!);
         });
         expect(csv).toContain('"Итого с расходниками (сом)","300"');
-        expect(csv).toContain('"Оборот (сом)","251"');
+        expect(csv).toContain('"Выручка (сом)","251"');
         expect(csv).toContain('"Расходники (сом)","49"');
         expect(csv).toContain('"Мастеру (сом)","150.51"');
         expect(csv).toContain('"Бизнесу (сом)","149.50"');

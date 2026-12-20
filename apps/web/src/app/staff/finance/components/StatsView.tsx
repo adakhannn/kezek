@@ -110,7 +110,7 @@ export function StatsView({
                     <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{money(stats.totalMaster)}</div>
                 </div>
                 <div className="space-y-1 p-3">
-                    <div className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Оборот')}</div>
+                    <div className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Выручка')}</div>
                     <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">{money(stats.totalAmount)}</div>
                 </div>
             </div>}

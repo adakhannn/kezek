@@ -199,7 +199,7 @@ test.describe('Страницы финансов сотрудника', () => {
             // The fixture's closed shift of yesterday (3500 сом) is always within "all time".
             await page.getByRole('button', { name: 'Всё время', exact: true }).click();
             await expect(page.getByText(/Всего закрытых смен: [1-9]\d*/)).toBeVisible();
-            const revenue = page.getByText('Оборот', { exact: true }).locator('xpath=following-sibling::div[1]');
+            const revenue = page.getByText('Выручка', { exact: true }).locator('xpath=following-sibling::div[1]');
             await expect(revenue).toContainText(/\d+ сом/);
             expect(Number((await revenue.textContent())?.replace(/[^\d]/g, ''))).toBeGreaterThanOrEqual(3500);
 

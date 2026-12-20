@@ -197,11 +197,11 @@ export function FinanceShiftTabSection({
                     <div className="grid sm:grid-cols-2 gap-6">
                         <div>
                             <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-3 uppercase tracking-wide">
-                                {t('staff.finance.details.composition', 'Оборот')}
+                                {t('staff.finance.details.composition', 'Выручка')}
                             </h4>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Оборот')}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Выручка')}</span>
                                     <span className="font-semibold">{money(calculations.totalAmount)}</span>
                                 </div>
                                 <div className="flex justify-between">

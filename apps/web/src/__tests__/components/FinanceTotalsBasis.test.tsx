@@ -32,21 +32,21 @@ const t = (key: string,fallback?: string) => (financeRu as Record<string,string>
 test('does not show NaN or Infinity for an empty period',() => {
     render(<AllStaffFinanceStatsTotals totalStats={{...totals,totalAmount:0,totalConsumables:0,totalMaster:0,totalSalon:0}}
         locale="ru" periodLabel="Empty" t={t} />);
-    expect(screen.getAllByText('0% от оборота')).toHaveLength(2);
+    expect(screen.getAllByText('0% от выручки')).toHaveLength(2);
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
 });
 
 test('materials-only receipts: no turnover, so no misleading percent',() => {
     render(<AllStaffFinanceStatsTotals totalStats={{...totals,totalAmount:0,totalConsumables:49,totalMaster:0,totalSalon:49}}
         locale="ru" periodLabel="Materials" t={t} />);
-    expect(screen.getAllByText('0% от оборота')).toHaveLength(2);
+    expect(screen.getAllByText('0% от выручки')).toHaveLength(2);
     expect(screen.getByText('Расходники: 49 сом')).toBeTruthy();
 });
 
 test('does not clamp actual payouts or business losses to a misleading percentage',() => {
     render(<AllStaffFinanceStatsTotals totalStats={{...totals,totalAmount:100,totalConsumables:0,totalMaster:200,totalSalon:-100}}
         locale="ru" periodLabel="Guarantee" t={t} />);
-    expect(screen.getByText('200% от оборота')).toBeTruthy();
+    expect(screen.getByText('200% от выручки')).toBeTruthy();
     // A negative salon share is explained instead of a negative percent.
     expect(screen.getByText(financeRu['finance.salonNegativeHint'])).toBeTruthy();
 });

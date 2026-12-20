@@ -313,8 +313,10 @@ export function HomeView(props: HomeViewProps) {
                     <div className="space-y-6">
                         {/* «Избранное» (favorites CONTRACT §5A): signed-in clients with saved salons, not in search results. */}
                         {!q ? <FavoritesHomeBlock signedIn={signedIn} /> : null}
-                        {!q ? <HomeBookingChat /> : null}
                         {lists}
+                        {/* Under the list (audit U10): the day switch stays right above the salons, and an answer
+                            of the chat grows downwards instead of pushing the list. */}
+                        {!q ? <HomeBookingChat /> : null}
                     </div>
 
                     {pages > 1 ? <Pagination page={page} pages={pages} hrefFor={(next) => `${homeHref({ specialty, day, q })}${homeHref({ specialty, day, q }).includes('?') ? '&' : '?'}page=${next}`} t={translate} /> : null}

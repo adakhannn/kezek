@@ -21,7 +21,7 @@ Aida <A> закрыл(а) смену за 20.11.2026
 
 Итоги:
 - Количество клиентов: 3
-- Общий оборот: 1500.00 сом
+- Общая выручка: 1500.00 сом
 - Сотруднику: 900.50 сом
 - Бизнесу: 599.50 сом
 - Отработано часов: 8.25
@@ -35,14 +35,14 @@ Aida <A> закрыл(а) смену за 20.11.2026
         `);
         expect(email.html).toContain('<h1>Смена закрыта</h1>');
         expect(email.html).toContain('<p>Aida &lt;A&gt; закрыл(а) смену за 20.11.2026</p>');
-        expect(email.html).toContain('<span class="label">Общий оборот:</span>');
+        expect(email.html).toContain('<span class="label">Общая выручка:</span>');
     });
 
     test('Kyrgyz: texts, the kyDateFormat date and сом', () => {
         const email = buildShiftCloseEmail(data, 'ky');
         expect(email.subject).toBe('Kezek: 20.11.2026 күнкү смена жабылды');
         expect(email.text).toContain('Aida <A> 20.11.2026 күнкү сменаны жапты');
-        expect(email.text).toContain('Жыйынтыктар:\n- Кардарлардын саны: 3\n- Жалпы жүгүртүү: 1500.00 сом\n- Кызматкерге: 900.50 сом\n- Бизнеске: 599.50 сом');
+        expect(email.text).toContain('Жыйынтыктар:\n- Кардарлардын саны: 3\n- Жалпы киреше: 1500.00 сом\n- Кызматкерге: 900.50 сом\n- Бизнеске: 599.50 сом');
         expect(email.text).toContain('- Иштелген сааттар: 8.25');
         expect(email.text).toContain('- Кепилденген төлөм: 1000.00 сом');
         expect(email.text).toContain('- Кошумча төлөм: 99.50 сом');
@@ -56,7 +56,7 @@ Aida <A> закрыл(а) смену за 20.11.2026
         const email = buildShiftCloseEmail(data, 'en');
         expect(email.subject).toBe('Kezek: Shift closed for 20 Nov 2026');
         expect(email.text).toContain('Aida <A> closed the shift for 20 Nov 2026');
-        expect(email.text).toContain('- Total turnover: 1500.00 som');
+        expect(email.text).toContain('- Total revenue: 1500.00 som');
         expect(email.text).toContain('- To the employee: 900.50 som');
         expect(email.text).toContain('- Guaranteed pay: 1000.00 som');
         expect(email.html).toContain('<span class="label">Hours worked:</span>');

@@ -71,7 +71,7 @@ describe('closing a shift asks first', () => {
         const onConfirm = jest.fn();
         const { rerender } = render(<CloseShiftConfirm open isOwnerView={false} clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
         expect(screen.getByText('Закрыть смену?')).toBeTruthy();
-        expect(nbsp(document.body.textContent ?? '')).toContain('Клиентов: 3 · Оборот 2 500 сом · Вам 1 500 сом. После закрытия добавить клиентов нельзя.');
+        expect(nbsp(document.body.textContent ?? '')).toContain('Клиентов: 3 · Выручка 2 500 сом · Вам 1 500 сом. После закрытия добавить клиентов нельзя.');
         fireEvent.click(screen.getByRole('button', { name: 'Закрыть смену' }));
         expect(onConfirm).toHaveBeenCalledTimes(1);
         rerender(<CloseShiftConfirm open isOwnerView clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);

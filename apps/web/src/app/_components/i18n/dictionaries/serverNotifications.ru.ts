@@ -85,7 +85,7 @@ export const serverNotificationsRu = {
     'server.notifications.shiftClosedBy': '{staff} закрыл(а) смену за {date}',
     'server.notifications.shiftDate': 'Дата смены',
     'server.notifications.shiftClients': 'Количество клиентов',
-    'server.notifications.shiftTurnover': 'Общий оборот',
+    'server.notifications.shiftTurnover': 'Общая выручка',
     'server.notifications.shiftToStaff': 'Сотруднику',
     'server.notifications.shiftToBusiness': 'Бизнесу',
     'server.notifications.shiftHours': 'Отработано часов',

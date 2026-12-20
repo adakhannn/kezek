@@ -144,14 +144,14 @@ export function StaffFinanceStatsSummary({
                             : t('finance.guarantees.notUsed', 'No guarantee top-up in this period')}
                     </p>
                     {guaranteeUsed ? (
-                        <p className="type-caption mt-1 text-[var(--text-muted)]">{t('finance.topup.owner', 'Доплата до минимума (из кассы бизнеса)')}</p>
+                        <p className="type-caption mt-1 text-[var(--text-muted)]">{t('finance.topup.owner', 'Бизнес доплачивает до минимума')}</p>
                     ) : null}
                 </Card>
             </div>
 
             {(stats.totalTips ?? 0) > 0 ? (
                 <p className="type-caption text-[var(--text-secondary)]">
-                    {t('finance.tips', 'Чаевые')}: {formatMoney(stats.totalTips ?? 0, locale, t)} ({t('finance.tipHint', '100% мастеру, не входит в оборот')})
+                    {t('finance.tips', 'Чаевые')}: {formatMoney(stats.totalTips ?? 0, locale, t)} ({t('finance.tipHint', '100% мастеру, не входит в выручку')})
                 </p>
             ) : null}
 

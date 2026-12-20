@@ -92,8 +92,8 @@ export function exportShiftSummaryToCSV(
         [t('staff.finance.export.status', 'Статус'), shift?.status === 'closed' ? t('staff.finance.export.statusClosed', 'Закрыта') : shift?.status === 'open' ? t('staff.finance.export.statusOpen', 'Открыта') : t('staff.finance.export.statusNone', 'Не создана')],
         ['', ''],
         [t('staff.finance.export.revenueSection', 'ОБОРОТ'), ''],
-        // «Оборот» is the services only; consumables are paid on top (docs/FINANCE_RULES.md).
-        [t('staff.finance.export.servicesAmount', 'Оборот (сом)'), formatMoneyPlain(revenue.services)],
+        // «Выручка» is the services only; consumables are paid on top (docs/FINANCE_RULES.md).
+        [t('staff.finance.export.servicesAmount', 'Выручка (сом)'), formatMoneyPlain(revenue.services)],
         [t('staff.finance.export.consumables', 'Расходники (сом)'), formatMoneyPlain(revenue.consumables)],
         [t('staff.finance.export.revenueTotal', 'Итого с расходниками (сом)'), formatMoneyPlain(revenue.total)],
         ['', ''],

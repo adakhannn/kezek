@@ -52,7 +52,7 @@ describe('weekly digest on the site', () => {
     test('locked money names the plan; no digest yet explains when it comes; English texts', async () => {
         setup({ ...state, digest: { ...digest, advice: null, money: { locked: true, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: 'Salon' } } } }, 'en');
         const { unmount } = render(<WeeklyDigestPanel />);
-        expect((await screen.findByTestId('weekly-digest-money-locked')).textContent).toBe('Turnover and visits are in the Salon plan and above.');
+        expect((await screen.findByTestId('weekly-digest-money-locked')).textContent).toBe('Revenue and visits are in the Salon plan and above.');
         expect(screen.queryByTestId('weekly-digest-turnover')).toBeNull();
         expect(screen.queryByTestId('weekly-digest-advice')).toBeNull();
         unmount();

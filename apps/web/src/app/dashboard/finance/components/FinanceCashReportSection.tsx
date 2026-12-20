@@ -30,7 +30,7 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
     const header = [
         tr('finance.export.col.date', 'Дата'), tr('finance.export.col.branch', 'Филиал'), tr('finance.export.col.staff', 'Мастер'),
         tr('finance.export.col.status', 'Смена'), tr('finance.export.col.client', 'Клиент'), tr('finance.export.col.service', 'Услуга'),
-        tr('finance.export.col.turnover', 'Оборот'), tr('finance.export.col.discount', 'Скидка'),
+        tr('finance.export.col.turnover', 'Выручка'), tr('finance.export.col.discount', 'Скидка'),
         tr('finance.export.col.consumables', 'Расходники'), tr('finance.export.col.tip', 'Чаевые'),
         tr('finance.export.col.payment', 'Способ оплаты'), tr('finance.export.col.percent', '% мастера'),
         tr('finance.export.col.autoClosed', 'Закрыта автоматически'),

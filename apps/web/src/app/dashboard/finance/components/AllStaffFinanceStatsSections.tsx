@@ -136,7 +136,7 @@ export function AllStaffFinanceStatsTotals({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
                 <div className="text-xs uppercase tracking-wide text-indigo-100 mb-2">
-                    {t('finance.turnover', 'Оборот')}
+                    {t('finance.turnover', 'Выручка')}
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalAmount, locale, t)}</div>
                 <div className="text-xs text-indigo-100 mt-1">
@@ -151,11 +151,11 @@ export function AllStaffFinanceStatsTotals({
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalMaster, locale, t)}</div>
                 <div className="text-xs text-emerald-100 mt-1">
-                    {shareOfTurnover(totalStats.totalMaster)} {t('finance.share.split', 'от оборота')}
+                    {shareOfTurnover(totalStats.totalMaster)} {t('finance.share.split', 'от выручки')}
                 </div>
                 {(totalStats.totalTopup ?? 0) > 0 && (
                     <div className="text-xs text-emerald-100 mt-1">
-                        {t('finance.topup.owner', 'Доплата до минимума (из кассы бизнеса)')}: {formatMoney(totalStats.totalTopup, locale, t)}
+                        {t('finance.topup.owner', 'Бизнес доплачивает до минимума')}: {formatMoney(totalStats.totalTopup, locale, t)}
                     </div>
                 )}
                 {(totalStats.totalTips ?? 0) > 0 && (
@@ -173,7 +173,7 @@ export function AllStaffFinanceStatsTotals({
                 <div className="text-xs text-blue-100 mt-1">
                     {totalStats.totalSalon < 0
                         ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')
-                        : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от оборота')}
+                        : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от выручки')}
                 </div>
             </div>
 

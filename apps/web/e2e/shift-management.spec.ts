@@ -39,7 +39,7 @@ test.describe('Управление сменой сотрудника', () => {
             // The closed shift keeps the clients' turnover in its summary.
             await expect(page.getByText('Сводка по смене')).toBeVisible();
             await expect(page.getByText('Ваш заработок', { exact: true })).toBeVisible();
-            await expect(page.getByText('Оборот', { exact: true }).first()).toBeVisible();
+            await expect(page.getByText('Выручка', { exact: true }).first()).toBeVisible();
         });
     });
 });

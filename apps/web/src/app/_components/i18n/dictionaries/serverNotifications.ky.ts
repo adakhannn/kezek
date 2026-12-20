@@ -85,7 +85,7 @@ export const serverNotificationsKy = {
     'server.notifications.shiftClosedBy': '{staff} {date} күнкү сменаны жапты',
     'server.notifications.shiftDate': 'Сменанын күнү',
     'server.notifications.shiftClients': 'Кардарлардын саны',
-    'server.notifications.shiftTurnover': 'Жалпы жүгүртүү',
+    'server.notifications.shiftTurnover': 'Жалпы киреше',
     'server.notifications.shiftToStaff': 'Кызматкерге',
     'server.notifications.shiftToBusiness': 'Бизнеске',
     'server.notifications.shiftHours': 'Иштелген сааттар',

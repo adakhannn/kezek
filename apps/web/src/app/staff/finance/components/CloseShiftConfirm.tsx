@@ -20,8 +20,8 @@ interface CloseShiftConfirmProps {
 export function CloseShiftConfirm({ open, isOwnerView, clientsCount, turnover, masterShare, onCancel, onConfirm }: CloseShiftConfirmProps) {
     const { t, locale } = useLanguage();
     const template = isOwnerView
-        ? t('staff.finance.closeConfirm.messageOwner', 'Клиентов: {count} · Оборот {turnover} · Мастеру {share}. После закрытия добавить клиентов нельзя.')
-        : t('staff.finance.closeConfirm.messageStaff', 'Клиентов: {count} · Оборот {turnover} · Вам {share}. После закрытия добавить клиентов нельзя.');
+        ? t('staff.finance.closeConfirm.messageOwner', 'Клиентов: {count} · Выручка {turnover} · Мастеру {share}. После закрытия добавить клиентов нельзя.')
+        : t('staff.finance.closeConfirm.messageStaff', 'Клиентов: {count} · Выручка {turnover} · Вам {share}. После закрытия добавить клиентов нельзя.');
     const message = template
         .replace('{count}', String(clientsCount))
         .replace('{turnover}', formatMoney(turnover, locale, t))
