@@ -14,7 +14,7 @@ export const serverTelegramAssistantEn: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.menu.master': 'Which master would you like?',
     'server.telegramAssistant.menu.masterLine': 'Master: {name}',
     'server.telegramAssistant.menu.day': 'Choose a day.',
-    'server.telegramAssistant.menu.time': '{day}. Choose a time.',
+    'server.telegramAssistant.menu.time': 'Choose a time: {day}',
     'server.telegramAssistant.menu.noTime': 'There is no free time in the coming weeks. Look at other days or choose another service.',
     'server.telegramAssistant.menu.dayFull': '{day}: no free time left. Choose another day.',
     'server.telegramAssistant.menu.taken': 'This time has just been taken.',

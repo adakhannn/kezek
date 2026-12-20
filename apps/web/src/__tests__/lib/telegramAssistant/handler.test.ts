@@ -473,6 +473,15 @@ describe('booking by buttons', () => {
         expect(store.createDraft).not.toHaveBeenCalled();
     });
 
+    test('a day of quarter hours shows half hours only; a quarter from an older button still books', async () => {
+        const free = Array.from({ length: 33 }, (_, i) => slot(new Date(Date.parse('2026-12-16T03:00:00Z') + i * 900_000).toISOString()));
+        const { run } = guided({ free });
+        const rows = (markup((await run(press(`kb1:d:${S}-${M}-20261216`))).replies[0]).inline_keyboard ?? []).flat().map((item) => item.text);
+        expect(rows).toHaveLength(18);
+        expect(rows.slice(0, 3)).toEqual(['09:00', '09:30', '10:00']);
+        expect((await run(press(`kb1:t:${S}-${M}-20261216-0915`))).outcome).toBe('guided_draft');
+    });
+
     test('free time that could not be read is never called «no free time»', async () => {
         const broken = { from: guided().deps.anon.from, rpc: jest.fn(async () => ({ data: null, error: { code: '57014' } })) } as unknown as ChatDeps['anon'];
         const { run } = guided({ overrides: { anon: broken } });

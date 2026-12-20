@@ -14,7 +14,7 @@ export const serverTelegramAssistantRu = {
     'server.telegramAssistant.menu.master': 'К какому мастеру вас записать?',
     'server.telegramAssistant.menu.masterLine': 'Мастер: {name}',
     'server.telegramAssistant.menu.day': 'Выберите день.',
-    'server.telegramAssistant.menu.time': '{day}. Выберите время.',
+    'server.telegramAssistant.menu.time': 'Выберите время: {day}',
     'server.telegramAssistant.menu.noTime': 'В ближайшие недели свободного времени нет. Посмотрите другие дни или выберите другую услугу.',
     'server.telegramAssistant.menu.dayFull': '{day}: свободного времени уже нет. Выберите другой день.',
     'server.telegramAssistant.menu.taken': 'Это время уже заняли.',

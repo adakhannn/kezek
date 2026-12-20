@@ -14,7 +14,7 @@ export const serverTelegramAssistantKy: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.menu.master': 'Сизди кайсы мастерге жазайын?',
     'server.telegramAssistant.menu.masterLine': 'Мастер: {name}',
     'server.telegramAssistant.menu.day': 'Күндү тандаңыз.',
-    'server.telegramAssistant.menu.time': '{day}. Убакытты тандаңыз.',
+    'server.telegramAssistant.menu.time': 'Убакытты тандаңыз: {day}',
     'server.telegramAssistant.menu.noTime': 'Жакынкы жумаларда бош убакыт жок. Башка күндөрдү караңыз же башка кызматты тандаңыз.',
     'server.telegramAssistant.menu.dayFull': '{day}: бош убакыт калган жок. Башка күндү тандаңыз.',
     'server.telegramAssistant.menu.taken': 'Бул убакыт ээленип калды.',

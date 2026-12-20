@@ -26,7 +26,8 @@ const WEEK = 7;
 /** Days with free time shown at once, and how far one press looks for them. */
 const MAX_DAYS = 8;
 const MAX_WEEKS = 4;
-/** Telegram takes 100 buttons; four in a row. */
+/** More start times than this: only those half an hour apart or more. Telegram takes 100 buttons in all. */
+const CROWDED = 16;
 const MAX_TIMES = 92;
 const MAX_MASTERS = 20;
 const ANY = 'any';
@@ -109,6 +110,19 @@ async function freeTimes({ ctx }: Guided, service: PublicService, staffId: strin
     return times;
 }
 
+/** A day of quarter hours is too many buttons to read; a time between them can still be asked in words. */
+function readable(times: FreeTimes): string[] {
+    const list = [...times.entries()];
+    if (list.length <= CROWDED) return list.map(([time]) => time);
+    let last = -Infinity;
+    return list.filter(([, { start }]) => {
+        const at = Date.parse(start);
+        if (at - last < 30 * 60_000) return false;
+        last = at;
+        return true;
+    }).map(([time]) => time).slice(0, MAX_TIMES);
+}
+
 type Choice = { service: PublicService; master: string; staff: { id: string; full_name?: string | null } | null };
 
 async function daysStep(g: Guided, { service, master, staff }: Choice, offset: number): Promise<GuidedResult> {
@@ -152,7 +166,7 @@ async function timesStep(g: Guided, { service, master, staff }: Choice, day: str
     const back = [{ title: tr(g, 'button.otherDay'), data: `m:${choice}-0` }];
     const head = taken ? `${tr(g, 'menu.taken')}\n\n` : '';
     if (times.size === 0) return { reply: buttons(g, head + tr(g, 'menu.dayFull', { day: dayName(g, day) }), [back]), outcome: 'guided_day_full' };
-    const list = [...times.keys()].slice(0, MAX_TIMES).map((time) => ({ title: time, data: `t:${choice}-${compact(day)}-${compact(time)}` }));
+    const list = readable(times).map((time) => ({ title: time, data: `t:${choice}-${compact(day)}-${compact(time)}` }));
     return {
         reply: buttons(g, `${head}${localized(service, g.ctx.locale)}\n${tr(g, 'menu.time', { day: dayName(g, day) })}`, [...chunk(list, 4), back]),
         outcome: taken ? 'guided_time_taken' : 'guided_times',
