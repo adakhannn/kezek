@@ -176,7 +176,7 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
     test('on: enabled and the viewer key (a hash, never the user id), the business resolved from the slug', async () => {
         const response = await status();
         const body = await response.json();
-        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), guest_token: null, whatsapp_url: null, telegram_url: null });
+        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: { enabled: false, open: false } });
         expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
         expect(JSON.stringify(body)).not.toContain(CLIENT);
         expect(clientChatViewerKey('00000000-0000-4000-8000-0000000000e2')).not.toBe(body.viewer);
@@ -184,14 +184,29 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
         expect(anonLog).toEqual(expect.arrayContaining([['eq', ['slug', 'test-2']], ['eq', ['is_approved', true]]]));
     });
 
+    test('staff_chat: whether a person may be called and whether this client already talks to one', async () => {
+        rpcAnswers({ client_assistant_status: { data: { enabled: true, available: true } }, client_chat_status: { data: { enabled: true, open: true } } });
+        expect((await (await status()).json()).staff_chat).toEqual({ enabled: true, open: true });
+        expect(rpc).toHaveBeenCalledWith('client_chat_status', { p_biz: BIZ, p_client: CLIENT });
+    });
+
+    test('the answer names the button only for a page that has it', async () => {
+        const told = async (extra: object) => {
+            sent.length = 0;
+            await (await chat({ messages: [{ role: 'user', content: 'Позовите человека' }], locale: 'ru', ...extra })).text();
+            return JSON.stringify(sent[0].messages).includes('Позвать сотрудника');
+        };
+        expect([await told({}), await told({ staff_button: true })]).toEqual([false, true]);
+    });
+
     test('a guest sees the entry too (viewer null)', async () => {
         resolveOptionalRequestUser.mockResolvedValue(null);
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: { enabled: false, open: false } });
     });
 
     test('deployment gate off: answered before the session is read', async () => {
         process.env.ASSISTANT_ENABLED = 'false';
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });
         expect(resolveOptionalRequestUser).not.toHaveBeenCalled();
     });
 
@@ -561,8 +576,19 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
             ok: true, deployment_enabled: true, ...settingsRow,
             whatsapp: { connected: false, enabled: false, in_plan: false, available: false, url: null },
             telegram: { connected: false, enabled: false, in_plan: false, available: false, url: null },
+            staff: { enabled: false },
         });
         expect(rpc).toHaveBeenCalledWith('client_assistant_settings', { p_biz: BIZ, p_actor: 'owner-1' });
+    });
+
+    test('«Клиент может позвать сотрудника»: the switch goes to its own command; a refusal keeps the owner text', async () => {
+        const post = () => settingsPOST(new Request('http://localhost/api/dashboard/client-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ staff_enabled: true }) }));
+        rpcAnswers({ client_assistant_settings: { data: settingsRow }, client_chat_set_enabled: { data: { enabled: true } }, client_chat_settings: { data: { enabled: true } } });
+        expect(await (await post()).json()).toMatchObject({ ok: true, enabled: true, staff: { enabled: true } });
+        expect(rpc).toHaveBeenCalledWith('client_chat_set_enabled', { p_biz: BIZ, p_actor: 'owner-1', p_enabled: true });
+        expect(rpc).not.toHaveBeenCalledWith('client_assistant_set_enabled', expect.anything());
+        rpcAnswers({ client_chat_set_enabled: { error: { code: '42501', message: 'CLIENT_ASSISTANT_FORBIDDEN' } } });
+        expect((await post()).status).toBe(403);
     });
 
     test('not in the plan: the cheapest plan with the chat comes from the catalog; a malformed one is dropped', async () => {

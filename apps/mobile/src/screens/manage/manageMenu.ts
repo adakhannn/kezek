@@ -39,6 +39,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'bookings', icon: 'calendar', label: 'ops.menu.bookings', route: 'ManageBookings' },
     // /dashboard/clients «Клиенты» (client card step 1): owner and admin; masters get no entry.
     { key: 'clients', icon: 'people-circle', label: 'clientCard.menu', route: 'ManageClients' },
+    // /dashboard/messages «Сообщения»: clients who asked for a person in the booking chat; hidden unless it is on (useMessagesEntry).
+    { key: 'messages', icon: 'mail', label: 'clientChat.staff.title', route: 'ManageMessages' },
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices' },
     // /dashboard/staff: every managing role (getBizContextForManagers).
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },

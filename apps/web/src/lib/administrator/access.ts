@@ -14,20 +14,23 @@ import type { DbClient, DbTableClient } from '@/lib/supabaseTypes';
  * of the administrator starts here and names its branch; nothing of it goes through getBizContextForManagers, which opens money.
  * The rows are read on every request, so a removal works on the next one.
  */
-export type AdministratorBranch = { id: string; name: string; bizId: string; bizName: string; timeZone: string };
+export type AdministratorBranch = { id: string; name: string; bizId: string; bizName: string; timeZone: string;
+    /** Clients may call a person in the booking chat (docs/assistant/ASSISTANT.md §v7): the «Сообщения» section. */
+    messages?: boolean };
 export type Administrator = { userId: string; session: RequestAuthContext['supabase']; admin: DbClient; branches: AdministratorBranch[] };
 
-type BranchRow = { branches: { id: string; name: string | null; biz_id: string; businesses: { name: string | null; tz: string | null } } };
+type BranchRow = { branches: { id: string; name: string | null; biz_id: string; businesses: { name: string | null; tz: string | null; client_chat_staff_enabled?: boolean | null } } };
 
 /** The open branches this account is an administrator of, by business and name. Throws when they could not be read. */
 export async function loadAdministratorBranches(admin: DbTableClient, userId: string): Promise<AdministratorBranch[]> {
     const { data, error } = await admin.from('branch_admins')
         // Named: business_hourly_load joins the two tables as well, and PostgREST refuses to guess.
-        .select('branches!inner(id, name, biz_id, businesses!branches_biz_id_fkey!inner(name, tz))').eq('user_id', userId).eq('branches.is_active', true);
+        .select('branches!inner(id, name, biz_id, businesses!branches_biz_id_fkey!inner(name, tz, client_chat_staff_enabled))').eq('user_id', userId).eq('branches.is_active', true);
     if (error) throw error;
     return ((data ?? []) as unknown as BranchRow[]).map(({ branches: branch }) => ({
         id: branch.id, name: branch.name ?? '', bizId: branch.biz_id,
         bizName: branch.businesses.name ?? '', timeZone: resolveBusinessTimeZone(branch.businesses.tz),
+        ...(branch.businesses.client_chat_staff_enabled === true ? { messages: true } : {}),
     })).sort((a, b) => a.bizName.localeCompare(b.bizName) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 

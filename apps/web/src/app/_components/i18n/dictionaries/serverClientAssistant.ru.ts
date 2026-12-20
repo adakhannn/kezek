@@ -34,4 +34,12 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.settings.whatsappNotInPlan': 'Запись через WhatsApp входит в тарифы с чат-записью для клиентов.',
     'server.clientAssistant.settings.telegramNotConnected': 'Telegram ещё не подключён к Kezek. Включить запись через Telegram можно после подключения.',
     'server.clientAssistant.settings.telegramNotInPlan': 'Запись через Telegram входит в тарифы с чат-записью для клиентов.',
+    'server.clientAssistant.staff.forbidden': 'У вас нет доступа к сообщениям клиентов этого бизнеса.',
+    'server.clientAssistant.staff.notFound': 'Разговор не найден.',
+    'server.clientAssistant.staff.disabled': 'Сейчас позвать сотрудника в чат нельзя. Позвоните в заведение.',
+    'server.clientAssistant.staff.closed': 'Этот разговор уже завершён.',
+    'server.clientAssistant.staff.limit': 'Слишком много сообщений. Позвоните в заведение или попробуйте завтра.',
+    'server.clientAssistant.staff.invalid': 'Сообщение не отправлено: напишите от 1 до 1000 символов.',
+    'server.clientAssistant.staff.unavailable': 'Не получилось. Попробуйте ещё раз через минуту.',
+    'server.clientAssistant.staff.rateLimited': 'Слишком много сообщений подряд. Подождите минуту.',
 } as const;

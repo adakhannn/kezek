@@ -120,6 +120,14 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     staffId: (staffId: string) => staffId,
                 },
             },
+            // «Клиент ждёт ответа в чате» ({ type: 'client_chat', bizId, threadId }, docs/assistant/ASSISTANT.md §v7).
+            ManageMessageThread: {
+                path: 'manage-messages/:bizId/:threadId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                    threadId: (threadId: string) => threadId,
+                },
+            },
             ManageSupplies: {
                 path: 'manage-supplies/:bizId',
                 parse: {

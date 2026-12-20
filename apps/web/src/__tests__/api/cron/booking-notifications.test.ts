@@ -5,6 +5,7 @@ import { runBookingNotificationWorker } from '@/lib/notifications/outboxWorker';
 
 jest.mock('@/lib/notifications/outboxStore', () => ({ createOutboxAdminClient: jest.fn(), createOutboxStore: jest.fn() }));
 jest.mock('@/lib/notifications/outboxWorker', () => ({ runBookingNotificationWorker: jest.fn() }));
+jest.mock('@/lib/notifications/clientChatNotices', () => ({ runClientChatNoticeWorker: jest.fn() }));
 jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ runShiftNotificationWorker: jest.fn() }));
 import { runShiftNotificationWorker } from '@/lib/notifications/shiftNotificationOutbox';
 const shiftNotifications = { claimed: 0, sent: 0, retried: 0, failed: 0, errors: 0 };
@@ -14,10 +15,12 @@ jest.mock('@/lib/pushTokens', () => ({ removeInvalidPushToken: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 import { logError } from '@/lib/log';
 import { planBookingNotifications } from '@/lib/notifications/BookingNotificationPlanner';
+import { runClientChatNoticeWorker } from '@/lib/notifications/clientChatNotices';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
 import { removeInvalidPushToken } from '@/lib/pushTokens';
 
-beforeEach(() => { jest.clearAllMocks(); process.env.CRON_SECRET = 'synthetic-cron'; delete process.env.VERCEL_CRON_SECRET; delete process.env.BOOKING_NOTIFICATION_WORKER_ENABLED; jest.mocked(runShiftNotificationWorker).mockResolvedValue({ claimed: 0, sent: 0, skipped: 0, retried: 0, failed: 0, errors: 0 }); });
+const clientChatNotices = { claimed: 0, sent: 0, skipped: 0, retried: 0, deferred: 0, failed: 0, errors: 0 };
+beforeEach(() => { jest.clearAllMocks(); jest.mocked(runClientChatNoticeWorker).mockResolvedValue(clientChatNotices); process.env.CRON_SECRET = 'synthetic-cron'; delete process.env.VERCEL_CRON_SECRET; delete process.env.BOOKING_NOTIFICATION_WORKER_ENABLED; jest.mocked(runShiftNotificationWorker).mockResolvedValue({ claimed: 0, sent: 0, skipped: 0, retried: 0, failed: 0, errors: 0 }); });
 test.each(['', ' ', ' padded '])('invalid configured secret %j cannot claim work', async secret => {
     process.env.CRON_SECRET = secret;
     expect((await GET(new Request('http://localhost', { headers: { authorization: `Bearer ${secret}` } }))).status).toBe(401);
@@ -28,16 +31,20 @@ test('missing bearer cannot claim even when enabled', async () => {
     expect((await GET(new Request('http://localhost'))).status).toBe(401);
     expect(runBookingNotificationWorker).not.toHaveBeenCalled();
 });
+test('a failed client chat notice makes the run failed', async () => {
+    jest.mocked(runClientChatNoticeWorker).mockResolvedValue({ ...clientChatNotices, errors: 1 });
+    expect((await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }))).status).toBe(503);
+});
 test('deployment defaults to disabled and never constructs a service client', async () => {
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
-    expect(await result.json()).toEqual({ ok: true, enabled: false, shiftNotifications });
+    expect(await result.json()).toEqual({ ok: true, enabled: false, shiftNotifications, clientChatNotices });
     expect(createOutboxAdminClient).not.toHaveBeenCalled();
 });
 test('authorized enabled invocation returns bounded worker outcomes', async () => {
     process.env.BOOKING_NOTIFICATION_WORKER_ENABLED = 'true';
     jest.mocked(runBookingNotificationWorker).mockResolvedValue({ claimed: 2, outcomes: ['sent', 'failed'], errors: 0, pruned: 1 });
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
-    expect(await result.json()).toEqual({ ok: true, enabled: true, claimed: 2, outcomes: ['sent', 'failed'], errors: 0, pruned: 1, shiftNotifications });
+    expect(await result.json()).toEqual({ ok: true, enabled: true, claimed: 2, outcomes: ['sent', 'failed'], errors: 0, pruned: 1, shiftNotifications, clientChatNotices });
     expect(runBookingNotificationWorker).toHaveBeenCalledTimes(1);
     expect(logError).not.toHaveBeenCalled();
 });
@@ -47,7 +54,7 @@ test('a worker failure keeps the 503 body and logs the thrown error (ARCH-04)', 
     jest.mocked(runBookingNotificationWorker).mockRejectedValue(failure);
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
     expect(result.status).toBe(503);
-    expect(await result.json()).toEqual({ ok: false, error: 'outbox_worker_failed', shiftNotifications });
+    expect(await result.json()).toEqual({ ok: false, error: 'outbox_worker_failed', shiftNotifications, clientChatNotices });
     expect(logError).toHaveBeenCalledTimes(1);
     expect(logError).toHaveBeenCalledWith('BookingNotificationsCron', 'Outbox worker failed', failure);
 });
@@ -56,7 +63,7 @@ test('a run with worker errors is reported as failed to cron tracking (R25-13)',
     jest.mocked(runBookingNotificationWorker).mockResolvedValue({ claimed: 2, outcomes: ['sent', 'retry'], errors: 1, pruned: 0 });
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
     expect(result.status).toBe(503);
-    expect(await result.json()).toEqual({ ok: false, enabled: true, claimed: 2, outcomes: ['sent', 'retry'], errors: 1, pruned: 0, shiftNotifications });
+    expect(await result.json()).toEqual({ ok: false, enabled: true, claimed: 2, outcomes: ['sent', 'retry'], errors: 1, pruned: 0, shiftNotifications, clientChatNotices });
     expect(logError).toHaveBeenCalledWith('BookingNotificationsCron', 'Outbox worker finished with errors', { claimed: 2, errors: 1 });
 });
 
@@ -65,7 +72,7 @@ test('the run receipt carries how many reminders were enqueued; the worker gets 
     jest.mocked(runBookingNotificationWorker).mockResolvedValue({ claimed: 1, outcomes: ['sent'], errors: 0, pruned: 0, reminders: 5 });
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
     expect(result.status).toBe(200);
-    expect(await result.json()).toEqual({ ok: true, enabled: true, claimed: 1, outcomes: ['sent'], errors: 0, pruned: 0, reminders: 5, shiftNotifications });
+    expect(await result.json()).toEqual({ ok: true, enabled: true, claimed: 1, outcomes: ['sent'], errors: 0, pruned: 0, reminders: 5, shiftNotifications, clientChatNotices });
     const deps = jest.mocked(runBookingNotificationWorker).mock.calls[0][0];
     await deps.plan({ id: 'booking' } as never, 'reminder_24h');
     expect(planBookingNotifications).toHaveBeenCalledWith(undefined, { id: 'booking' }, 'reminder_24h');
@@ -89,7 +96,7 @@ test('shift-close letters still due go out even when the booking worker is off (
     jest.mocked(runShiftNotificationWorker).mockResolvedValue({ claimed: 2, sent: 1, skipped: 0, retried: 1, failed: 0, errors: 0 });
     const result = await GET(new Request('http://localhost', { headers: { authorization: 'Bearer synthetic-cron' } }));
     expect(result.status).toBe(200);
-    expect(await result.json()).toEqual({ ok: true, enabled: false, shiftNotifications: { claimed: 2, sent: 1, retried: 1, failed: 0, errors: 0 } });
+    expect(await result.json()).toEqual({ ok: true, enabled: false, shiftNotifications: { claimed: 2, sent: 1, retried: 1, failed: 0, errors: 0 }, clientChatNotices });
     expect(runBookingNotificationWorker).not.toHaveBeenCalled();
 });
 test('a shift outbox error fails the run', async () => {

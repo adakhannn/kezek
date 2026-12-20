@@ -32,6 +32,8 @@ type Settings = {
     whatsapp?: Messenger | null;
     /** «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the same, with the link to the Kezek bot. */
     telegram?: Messenger | null;
+    /** «Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7); null = unread. */
+    staff?: { enabled: boolean } | null;
 };
 type Messenger = { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null };
 type Channel = 'whatsapp' | 'telegram';
@@ -64,7 +66,7 @@ export function ClientAssistantSettingsForm({ bizId }: { bizId: string }) {
         return () => { cancelled = true; };
     }, [bizId]);
 
-    async function save(next: boolean, channel: 'site' | Channel = 'site') {
+    async function save(next: boolean, channel: 'site' | 'staff' | Channel = 'site') {
         if (!settings) return;
         const previous = settings;
         const messenger = channel === 'site' ? null : settings[channel];
@@ -156,6 +158,27 @@ export function ClientAssistantSettingsForm({ bizId }: { bizId: string }) {
                         const messenger = settings[channel];
                         return messenger ? <MessengerRow key={channel} channel={channel} messenger={messenger} saving={saving} onChange={(next) => void save(next, channel)} /> : null;
                     })}
+                    {settings.staff ? (
+                        <div className="mt-4 border-t border-[var(--border-subtle)] pt-3" data-testid="client-assistant-staff">
+                            <label className="flex items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    className="mt-1 h-4 w-4"
+                                    checked={settings.staff.enabled}
+                                    disabled={saving}
+                                    onChange={(event) => void save(event.target.checked, 'staff')}
+                                    data-testid="client-assistant-staff-toggle"
+                                />
+                                <span>
+                                    <span className="type-label block text-[var(--text-primary)]">{t('clientChat.settings.staffToggle')}</span>
+                                    <span className="type-caption block text-[var(--text-secondary)]">{t('clientChat.settings.staffHint')}</span>
+                                </span>
+                            </label>
+                            {settings.staff.enabled ? (
+                                <p className="type-caption mt-2"><Link href="/dashboard/messages" className="text-[var(--accent-primary)] underline">{t('clientChat.settings.staffLink')}</Link></p>
+                            ) : null}
+                        </div>
+                    ) : null}
                 </>
             ) : null}
         </Card>

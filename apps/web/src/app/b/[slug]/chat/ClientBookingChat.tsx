@@ -1,10 +1,14 @@
 'use client';
 
+import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { staffTalkForBot, useStaffChat } from './useStaffChat';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ChatText } from '@/components/ChatText';
+import { StaffChatMessages } from '@/components/clientChat/StaffChatMessages';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -192,6 +196,9 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     /** «Записаться через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the bot link of this business, or null. */
     const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    /** «Позвать сотрудника» (§v7): may a person be called here, and is one already talking to this client. */
+    const [staffChat, setStaffChat] = useState<{ enabled: boolean; open: boolean }>({ enabled: false, open: false });
+    const [calling, setCalling] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
@@ -210,7 +217,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             try {
                 // The page language goes in a header: the cookie is written after this effect on the first visit.
                 const response = await fetch(base, { cache: 'no-store', headers: { 'x-kezek-locale': locale } });
-                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; telegram_url?: string | null } | null;
+                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; telegram_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null } | null;
                 if (cancelled || !response.ok) return;
                 const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
                 const token = current ? null : keepGuestToken(json?.guest_token);
@@ -218,6 +225,10 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                 setViewer(current);
                 setGuestToken((kept) => token && (kept ?? token));
                 if (json?.enabled === true) setEnabled(true);
+                const people = { enabled: json?.staff_chat?.enabled === true, open: Boolean(current) && json?.staff_chat?.open === true };
+                setStaffChat(people);
+                // «Вам ответили в чате»: the link of the notice opens the conversation.
+                if (current && people.enabled && new URLSearchParams(window.location.search).get('chat') === 'staff') setOpen(true);
                 if (isWhatsAppUrl(json?.whatsapp_url)) setWhatsappUrl(json.whatsapp_url);
                 if (isTelegramUrl(json?.telegram_url)) setTelegramUrl(json.telegram_url);
             } catch {
@@ -256,6 +267,11 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         };
     }, []);
 
+    const staff = useStaffChat({ base, active: open && Boolean(viewer) && (staffChat.enabled || staffChat.open), locale, failedText: t('clientChat.staff.failed') });
+    const staffThread = staff.thread;
+    const staffCount = staffThread?.messages.length ?? 0;
+    useEffect(() => { if (staffCount) endRef.current?.scrollIntoView?.({ block: 'end' }); }, [staffCount]);
+
     const send = useCallback(async (raw: string) => {
         const text = raw.trim().slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars);
         if (!text || busy) return;
@@ -284,7 +300,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             const response = await fetch(`${base}/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(guest && guestToken ? { [CHAT_GUEST_HEADER]: guestToken } : {}) },
-                body: JSON.stringify({ messages: textOnly(sent).slice(-(CLIENT_ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale }),
+                body: JSON.stringify({ messages: textOnly(sent).slice(-(CLIENT_ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale, ...(staffChat.enabled ? { staff_button: true } : {}) }),
                 signal: controller.signal,
             });
             if (!response.ok || !response.body) {
@@ -349,7 +365,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             setMessages(kept ? [...sent, current()] : history);
             setFailure({ ...failed, question: kept ? '' : text });
         }
-    }, [base, busy, guest, guestToken, locale, messages, t]);
+    }, [base, busy, guest, guestToken, locale, messages, staffChat.enabled, t]);
 
     // Signed in from the chat: the same conversation goes on, with its card, under the client's own key.
     useEffect(() => {
@@ -380,8 +396,10 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         if (!open || !handoff || !chatViewer) return;
         clearHomeChatHandoff();
         setHandoff(null);
-        void send(handoff);
-    }, [chatViewer, handoff, open, send]);
+        // A person is answering this client: the request waits in the field, it is theirs to send.
+        if (staffChat.open) setInput(handoff);
+        else void send(handoff);
+    }, [chatViewer, handoff, open, send, staffChat.open]);
 
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
@@ -455,12 +473,15 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         ...(whatsappUrl ? [{ id: 'whatsapp', name: 'WhatsApp', url: whatsappUrl, label: t('clientChat.entry.whatsapp'), text: t('clientChat.entry.whatsappText') }] : []),
         ...(telegramUrl ? [{ id: 'telegram', name: 'Telegram', url: telegramUrl, label: t('clientChat.entry.telegram'), text: t('clientChat.entry.telegramText') }] : []),
     ];
-    const entry = enabled || messengers.length > 0;
+    // A conversation with a person stays reachable when the bot's messages of the month ran out.
+    const chatShown = enabled || staffChat.open;
+    const entry = chatShown || messengers.length > 0;
     // An open conversation stays (a card waiting for «Записаться»), even when the salon's messages ran out meanwhile.
     if (!entry && !open) return null;
     // One messenger: its own full button. Two: short buttons on one line, so the chat stays the main action.
     const compact = messengers.length > 1;
-    const heading = enabled ? { title: t('clientChat.entry.title'), text: t('clientChat.entry.text') }
+    const heading = staffChat.open ? { title: t('clientChat.entry.title'), text: t('clientChat.staff.entryOpen') }
+        : enabled ? { title: t('clientChat.entry.title'), text: t('clientChat.entry.text') }
         : compact ? { title: t('clientChat.entry.messengersTitle'), text: t('clientChat.entry.messengersText') }
             : { title: messengers[0]?.label, text: messengers[0]?.text };
     const messengerLinks = messengers.map((messenger) => (
@@ -482,9 +503,30 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const bookingButtons = messages.at(-1)?.bookings;
     const signInFromChat = (question: string) => ({ href: signInHref, onClick: () => saveGuestResume(slug, messages, question) });
     const chips = guest ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
+    const maxChars = staffThread ? STAFF_CHAT_LIMITS.maxMessageChars : CLIENT_ASSISTANT_LIMITS.maxMessageChars;
+    const submit = async () => {
+        if (!staffThread) return void send(input);
+        const text = input.trim();
+        if (staffThread.status === 'open' && text && !staff.busy && await staff.send(text)) setInput('');
+    };
+    const callStaff = async () => {
+        // What is still in the field is the question itself.
+        const question = input.trim();
+        if (!await staff.call(question || t('clientChat.staff.firstMessage'), textOnly(messages))) return;
+        setStaffChat({ enabled: true, open: true });
+        setCalling(false);
+        setInput('');
+    };
+    const backToBot = async () => {
+        const talk = staffThread ? staffTalkForBot(staffThread, t('clientChat.staff.person')) : [];
+        if (!await staff.leave()) return;
+        setStaffChat((kept) => ({ ...kept, open: false }));
+        setMessages((list) => [...list, ...talk]);
+        setInput('');
+    };
     const onSubmit = (event: FormEvent) => {
         event.preventDefault();
-        void send(input);
+        void submit();
     };
 
     return (
@@ -492,22 +534,22 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             {entry ? <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry" ref={entryRef}>
                 <p className="type-label text-[var(--text-primary)]">{heading.title}</p>
                 <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{heading.text}</p>
-                {enabled && !signedIn && !guest && handoff ? (
+                {chatShown && !signedIn && !guest && handoff ? (
                     <p className="kz-type-body mt-2 break-words text-[var(--text-primary)]" data-testid="client-chat-handoff">
                         {t('clientChat.home.pending').replace('{text}', () => handoff)}
                     </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
-                    {!enabled ? null : signedIn || guest ? (
+                    {!chatShown ? null : signedIn || guest ? (
                         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>
                     ) : (
                         <Link href={signInHref} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-sign-in">
                             {t('clientChat.entry.signIn')}
                         </Link>
                     )}
-                    {compact && enabled ? null : messengerLinks}
+                    {compact && chatShown ? null : messengerLinks}
                 </div>
-                {compact && enabled ? (
+                {compact && chatShown ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="client-chat-messengers">
                         <span className="kz-type-caption w-full text-[var(--text-muted)] sm:w-auto">{t('clientChat.entry.messengers')}</span>
                         {messengerLinks}
@@ -518,23 +560,24 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                 open={open}
                 onClose={() => { abortRef.current?.abort(); setOpen(false); }}
                 title={t('clientChat.title')}
-                description={t('clientChat.smallPrint')}
+                description={staffThread ? t('clientChat.staff.smallPrint') : t('clientChat.smallPrint')}
                 variant="sheet"
                 size="lg"
                 footer={(
                     <form onSubmit={onSubmit} className="flex items-end gap-2">
                         <textarea
                             value={input}
-                            onChange={(event) => setInput(event.target.value.slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars))}
+                            onChange={(event) => setInput(event.target.value.slice(0, maxChars))}
                             onKeyDown={(event) => {
                                 if (event.key === 'Enter' && !event.shiftKey) {
                                     event.preventDefault();
-                                    void send(input);
+                                    void submit();
                                 }
                             }}
                             rows={2}
-                            maxLength={CLIENT_ASSISTANT_LIMITS.maxMessageChars}
-                            placeholder={t('clientChat.input.placeholder')}
+                            maxLength={maxChars}
+                            disabled={staffThread?.status === 'closed'}
+                            placeholder={staffThread ? t('clientChat.staff.placeholder') : t('clientChat.input.placeholder')}
                             aria-label={t('clientChat.input.label')}
                             className="min-h-11 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--border-default,var(--border-subtle))] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)]"
                             data-testid="client-chat-input"
@@ -542,12 +585,23 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                         {busy ? (
                             <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()} data-testid="client-chat-stop">{t('clientChat.stop')}</Button>
                         ) : (
-                            <Button type="submit" disabled={!input.trim()} data-testid="client-chat-send">{t('clientChat.send')}</Button>
+                            <Button type="submit" disabled={!input.trim() || staff.busy || staffThread?.status === 'closed'} data-testid="client-chat-send">{t('clientChat.send')}</Button>
                         )}
                     </form>
                 )}
             >
                 <div className="space-y-3" aria-live="polite" data-testid="client-chat-log">
+                    {staffThread ? (
+                        <>
+                            <StaffChatMessages messages={staffThread.messages} side="client" />
+                            <p className="kz-type-caption text-[var(--text-muted)]" role="status" data-testid="client-chat-staff-status">
+                                {staffThread.status === 'closed' ? t('clientChat.staff.ended')
+                                    : staffThread.messages.at(-1)?.author === 'staff' ? t('clientChat.staff.here') : t('clientChat.staff.waiting')}
+                            </p>
+                            <Button size="sm" variant="outline" disabled={staff.busy} onClick={() => void backToBot()} data-testid="client-chat-staff-back">{t('clientChat.staff.back')}</Button>
+                            {staff.error ? <p className="text-[var(--text-secondary)]" role="alert">{staff.error}</p> : null}
+                        </>
+                    ) : <>
                     <p className="rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-3 text-[var(--text-primary)]">{t('clientChat.greeting')}</p>
                     {messages.length === 0 ? (
                         <div className="flex flex-wrap gap-2">
@@ -627,6 +681,21 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             ) : null}
                         </div>
                     ) : null}
+                    {staffChat.enabled && !busy ? (calling ? (
+                        <div className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-3" data-testid="client-chat-staff-confirm">
+                            <p className="text-[var(--text-primary)]">{t('clientChat.staff.confirm')}</p>
+                            <div className="flex flex-wrap gap-2">
+                                <Button size="sm" disabled={staff.busy} onClick={() => void callStaff()} data-testid="client-chat-staff-call">{t('clientChat.staff.call')}</Button>
+                                <Button size="sm" variant="ghost" disabled={staff.busy} onClick={() => setCalling(false)}>{t('clientChat.staff.cancel')}</Button>
+                            </div>
+                            {staff.error ? <p className="text-[var(--text-secondary)]" role="alert">{staff.error}</p> : null}
+                        </div>
+                    ) : guest ? (
+                        <Link {...signInFromChat(input)} className={buttonStyles({ variant: 'ghost', size: 'sm' })} data-testid="client-chat-staff-sign-in">{t('clientChat.staff.signIn')}</Link>
+                    ) : viewer ? (
+                        <Button size="sm" variant="ghost" onClick={() => setCalling(true)} data-testid="client-chat-staff">{t('clientChat.staff.button')}</Button>
+                    ) : null) : null}
+                    </>}
                     {/* The margin keeps the last lines above the sticky input of the dialog. */}
                     <div ref={endRef} className="scroll-mb-40" />
                 </div>

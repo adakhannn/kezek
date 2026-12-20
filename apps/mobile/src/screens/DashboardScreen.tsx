@@ -19,6 +19,7 @@ import { DashboardScreenSections } from './dashboard/DashboardScreenSections';
 import { useAssistantEntry } from './manage/assistant/useAssistantEntry';
 import { ensureCurrentBusiness } from './manage/currentBusiness';
 import { MANAGE_MENU, type ManageRoute, type ManageRouteParams } from './manage/manageMenu';
+import { useMessagesEntry } from './manage/messages/useMessagesEntry';
 import { useBusinessSections } from './manage/sections/useBusinessSections';
 import type { ManagerBooking, ManagerBookingAction } from './dashboard/types';
 import { useDashboardScreenData } from './dashboard/useDashboardScreenData';
@@ -41,12 +42,14 @@ export default function DashboardScreen() {
     const data = useDashboardScreenData();
     const supplies = useSuppliesEntry(data.business && data.isOwner ? { kind: 'manager', bizId: data.business.id } : null);
     const assistant = useAssistantEntry(data.business && data.isOwner ? data.business.id : null);
+    const clientMessages = useMessagesEntry(data.business && data.isOwner ? data.business.id : null);
     const sections = useBusinessSections(data.business && data.isOwner ? { bizId: data.business.id } : null);
     // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, and the
     // sections the owner switched off (docs/BUSINESS_SECTIONS.md).
     const hiddenMenuKeys = [
         ...(supplies.visible ? [] : ['supplies']),
         ...(assistant.visible ? [] : ['assistant']),
+        ...(clientMessages.visible ? [] : ['messages']),
         ...MANAGE_MENU.filter((item) => item.section && !sections.visible(item.section)).map((item) => item.key),
     ];
 

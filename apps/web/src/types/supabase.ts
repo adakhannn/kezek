@@ -3040,6 +3040,7 @@ export type Database = {
                     "categories": (string)[] | null;
                     "city_id": string | null;
                     "client_assistant_enabled": boolean;
+                    "client_chat_staff_enabled": boolean;
                     "contact_email": string | null;
                     "contact_phone": string | null;
                     "contact_whatsapp": string | null;
@@ -3093,6 +3094,7 @@ export type Database = {
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
                     "client_assistant_enabled"?: boolean;
+                    "client_chat_staff_enabled"?: boolean;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -3145,6 +3147,7 @@ export type Database = {
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
                     "client_assistant_enabled"?: boolean;
+                    "client_chat_staff_enabled"?: boolean;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -3321,6 +3324,181 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "client_assistant_usage_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "client_chat_messages": {
+                Row: {
+                    "author": string;
+                    "author_user_id": string | null;
+                    "before_call": boolean;
+                    "body": string;
+                    "created_at": string;
+                    "id": number;
+                    "thread_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "author": string;
+                    "author_user_id"?: string | null;
+                    "before_call"?: boolean;
+                    "body": string;
+                    "created_at"?: string;
+                    "id"?: never;
+                    "thread_id": string;
+                };
+                Update: {
+                    "author"?: string;
+                    "author_user_id"?: string | null;
+                    "before_call"?: boolean;
+                    "body"?: string;
+                    "created_at"?: string;
+                    "id"?: never;
+                    "thread_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "client_chat_messages_author_user_id_fkey";
+                        columns: [
+                            "author_user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_chat_messages_thread_id_fkey";
+                        columns: [
+                            "thread_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "client_chat_threads";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "client_chat_notices": {
+                Row: {
+                    "attempts": number;
+                    "audience": string;
+                    "created_at": string;
+                    "due_at": string;
+                    "finished_at": string | null;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "sent_user_ids": (string)[];
+                    "status": string;
+                    "thread_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "audience": string;
+                    "created_at"?: string;
+                    "due_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "thread_id": string;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "audience"?: string;
+                    "created_at"?: string;
+                    "due_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "thread_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "client_chat_notices_thread_id_fkey";
+                        columns: [
+                            "thread_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "client_chat_threads";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "client_chat_threads": {
+                Row: {
+                    "biz_id": string;
+                    "client_id": string;
+                    "client_seen_at": string;
+                    "closed_at": string | null;
+                    "closed_by": string | null;
+                    "created_at": string;
+                    "id": string;
+                    "last_client_at": string;
+                    "last_staff_at": string | null;
+                    "status": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "client_id": string;
+                    "client_seen_at"?: string;
+                    "closed_at"?: string | null;
+                    "closed_by"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "last_client_at"?: string;
+                    "last_staff_at"?: string | null;
+                    "status"?: string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "client_id"?: string;
+                    "client_seen_at"?: string;
+                    "closed_at"?: string | null;
+                    "closed_by"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "last_client_at"?: string;
+                    "last_staff_at"?: string | null;
+                    "status"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "client_chat_threads_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_chat_threads_client_id_fkey";
                         columns: [
                             "client_id"
                         ];
@@ -10836,6 +11014,120 @@ export type Database = {
                     "p_biz": string;
                 };
                 Returns: Json;
+            };
+            "client_chat_claim_notices": {
+                Args: {
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                };
+                Returns: {
+                    "audience": string;
+                    "biz_id": string;
+                    "client_id": string;
+                    "id": string;
+                    "lease_token": string;
+                    "sent_user_ids": (string)[];
+                    "thread_id": string;
+                }[];
+            };
+            "client_chat_client_close": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                };
+                Returns: boolean;
+            };
+            "client_chat_client_send": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_text": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_finish_notice": {
+                Args: {
+                    "p_due_at"?: string;
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_lease_token": string;
+                    "p_outcome": string;
+                    "p_sent_user_ids"?: (string)[];
+                };
+                Returns: string;
+            };
+            "client_chat_inbox": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_read": {
+                Args: {
+                    "p_actor": string;
+                    "p_thread": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_read_own": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_set_enabled": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_enabled": boolean;
+                };
+                Returns: Json;
+            };
+            "client_chat_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_staff_close": {
+                Args: {
+                    "p_actor": string;
+                    "p_thread": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_staff_send": {
+                Args: {
+                    "p_actor": string;
+                    "p_text": string;
+                    "p_thread": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_start": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_history"?: Json;
+                    "p_text": string;
+                };
+                Returns: Json;
+            };
+            "client_chat_status": {
+                Args: {
+                    "p_biz": string;
+                    "p_client"?: string;
+                };
+                Returns: Json;
+            };
+            "client_chat_sweep": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
             };
             "close_branches": {
                 Args: {

@@ -34,4 +34,12 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.settings.whatsappNotInPlan': 'WhatsApp аркылуу жазылуу кардарлар үчүн чат аркылуу жазылуусу бар тарифтерге кирет.',
     'server.clientAssistant.settings.telegramNotConnected': 'Telegram Kezek\'ке азырынча туташкан эмес. Telegram аркылуу жазылууну туташкандан кийин күйгүзсө болот.',
     'server.clientAssistant.settings.telegramNotInPlan': 'Telegram аркылуу жазылуу кардарлар үчүн чатта жазылуусу бар тарифтерге кирет.',
+    'server.clientAssistant.staff.forbidden': 'Бул бизнестин кардарларынын билдирүүлөрүнө мүмкүнчүлүгүңүз жок.',
+    'server.clientAssistant.staff.notFound': 'Сүйлөшүү табылган жок.',
+    'server.clientAssistant.staff.disabled': 'Азыр кызматкерди чатка чакырууга болбойт. Мекемеге чалыңыз.',
+    'server.clientAssistant.staff.closed': 'Бул сүйлөшүү аяктаган.',
+    'server.clientAssistant.staff.limit': 'Билдирүүлөр өтө көп. Мекемеге чалыңыз же эртең кайра аракет кылыңыз.',
+    'server.clientAssistant.staff.invalid': 'Билдирүү жөнөтүлгөн жок: 1ден 1000 белгиге чейин жазыңыз.',
+    'server.clientAssistant.staff.unavailable': 'Болбой калды. Бир мүнөттөн кийин кайра аракет кылыңыз.',
+    'server.clientAssistant.staff.rateLimited': 'Катары менен өтө көп билдирүү. Бир мүнөт күтө туруңуз.',
 };

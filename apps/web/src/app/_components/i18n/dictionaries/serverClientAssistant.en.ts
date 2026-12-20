@@ -34,4 +34,12 @@ export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.settings.whatsappNotInPlan': 'WhatsApp booking is included in plans with client chat booking.',
     'server.clientAssistant.settings.telegramNotConnected': 'Telegram is not connected to Kezek yet. Telegram booking can be turned on once it is connected.',
     'server.clientAssistant.settings.telegramNotInPlan': 'Telegram booking is included in plans with client chat booking.',
+    'server.clientAssistant.staff.forbidden': 'You have no access to the client messages of this business.',
+    'server.clientAssistant.staff.notFound': 'The conversation was not found.',
+    'server.clientAssistant.staff.disabled': 'A person cannot be called to the chat now. Please phone the business.',
+    'server.clientAssistant.staff.closed': 'This conversation has already ended.',
+    'server.clientAssistant.staff.limit': 'Too many messages. Please phone the business or try again tomorrow.',
+    'server.clientAssistant.staff.invalid': 'The message was not sent: write 1 to 1000 characters.',
+    'server.clientAssistant.staff.unavailable': 'That did not work. Please try again in a minute.',
+    'server.clientAssistant.staff.rateLimited': 'Too many messages in a row. Please wait a minute.',
 };

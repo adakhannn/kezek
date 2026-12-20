@@ -37,7 +37,7 @@ const [HERE, THERE, FOREIGN, BOOKING, ENTRY, STAFF, SERVICE] = [1, 2, 3, 4, 5, 6
 const BIZ = id(8);
 const OTHER_BIZ = id(9);
 const PHONE = '+996555123456';
-const branch = (branchId: string, bizId: string, active = true) => ({ id: branchId, name: `Филиал ${branchId[0]}`, biz_id: bizId, is_active: active, businesses: { name: bizId === BIZ ? 'Салон' : 'Чужой', tz: 'Asia/Bishkek' } });
+const branch = (branchId: string, bizId: string, active = true) => ({ id: branchId, name: `Филиал ${branchId[0]}`, biz_id: bizId, is_active: active, businesses: { name: bizId === BIZ ? 'Салон' : 'Чужой', tz: 'Asia/Bishkek', client_chat_staff_enabled: false } });
 const booking = {
     id: BOOKING, biz_id: BIZ, branch_id: HERE, status: 'hold', start_at: '2026-12-17T05:00:00Z', end_at: '2026-12-17T06:00:00Z', staff_id: STAFF,
     client_id: 'client', client_name: null, client_phone: PHONE, client_email: 'client@kezek.test', source: null, promotion_applied: { final_amount: 900 },

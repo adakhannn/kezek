@@ -41,6 +41,8 @@ export type ClientAssistantSettings = {
      * Kezek (otherwise «WhatsApp ещё не подключён»), in_plan = the tariff has the client chat, url = the salon's wa.me link.
      */
     whatsapp?: { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null } | null;
+    /** «Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7); null = unread. */
+    staff?: { enabled: boolean } | null;
 };
 
 type Answer = ClientAssistantSettings & { ok?: boolean; message?: string };
@@ -64,7 +66,7 @@ async function readSettings(bizId: string): Promise<ClientAssistantSettings> {
     return json;
 }
 
-async function saveSettings(bizId: string, body: { enabled: boolean } | { whatsapp_enabled: boolean }): Promise<ClientAssistantSettings> {
+async function saveSettings(bizId: string, body: { enabled: boolean } | { whatsapp_enabled: boolean } | { staff_enabled: boolean }): Promise<ClientAssistantSettings> {
     const json = await onBusiness(bizId, () => apiRequest<Answer>('/api/dashboard/client-assistant', {
         method: 'POST', body: JSON.stringify(body), headers: bizHeaders(bizId),
     }));
@@ -86,16 +88,17 @@ export function ClientAssistantSettingsSection({ bizId, tz, onOpenBilling }: { b
 
     if (query.isLoading || getApiErrorStatus(query.error) === 404) return null;
 
-    const save = async (next: boolean, channel: 'site' | 'whatsapp' = 'site') => {
+    const save = async (next: boolean, channel: 'site' | 'whatsapp' | 'staff' = 'site') => {
         if (!settings) return;
         const key = clientAssistantSettingsKey(bizId);
         const previous = settings;
         queryClient.setQueryData<ClientAssistantSettings>(key, channel === 'site' ? { ...settings, enabled: next }
+            : channel === 'staff' ? { ...settings, staff: { enabled: next } }
             : { ...settings, whatsapp: settings.whatsapp ? { ...settings.whatsapp, enabled: next } : settings.whatsapp });
         setSaving(true);
         setMessage(null);
         try {
-            queryClient.setQueryData(key, await saveSettings(bizId, channel === 'site' ? { enabled: next } : { whatsapp_enabled: next }));
+            queryClient.setQueryData(key, await saveSettings(bizId, channel === 'site' ? { enabled: next } : channel === 'staff' ? { staff_enabled: next } : { whatsapp_enabled: next }));
             setMessage({ variant: 'success', text: t('clientChat.settings.saved') });
         } catch (error) {
             queryClient.setQueryData(key, previous);
@@ -188,6 +191,21 @@ export function ClientAssistantSettingsSection({ bizId, tz, onOpenBilling }: { b
                                 />
                             ) : null}
                         </>
+                    ) : null}
+                    {settings.staff ? (
+                        <ListGroup>
+                            <ListRow
+                                icon="person-outline"
+                                title={t('clientChat.settings.staffToggle')}
+                                subtitle={t('clientChat.settings.staffHint')}
+                                numberOfLines={2}
+                                subtitleNumberOfLines={10}
+                                switchValue={settings.staff.enabled}
+                                onSwitchChange={(value) => void save(value, 'staff')}
+                                disabled={saving}
+                                testID="settings-client-assistant-staff-switch"
+                            />
+                        </ListGroup>
                     ) : null}
                 </>
             ) : null}

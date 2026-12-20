@@ -6,6 +6,7 @@
 jest.mock('@/lib/cronExecutionTracking', () => ({ trackCronExecution: jest.fn((_job: string, action: () => Promise<Response>) => action()) }));
 jest.mock('@/lib/notifications/outboxWorker', () => ({ runBookingNotificationWorker: jest.fn() }));
 jest.mock('@/lib/notifications/outboxWorkerDeps', () => ({ createBookingNotificationWorkerDeps: jest.fn() }));
+jest.mock('@/lib/notifications/clientChatNotices', () => ({ runClientChatNoticeWorker: jest.fn(async () => ({ errors: 0 })) }));
 jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ runShiftNotificationWorker: jest.fn() }));
 jest.mock('@/lib/notifications/dayOffNotificationOutbox', () => ({ runDayOffNotificationWorker: jest.fn(), enqueueDayOffWeeklySummaries: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn(() => ({ rpc: jest.fn() })) }));

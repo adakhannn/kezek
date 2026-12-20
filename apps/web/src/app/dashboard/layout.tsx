@@ -11,7 +11,9 @@ import { getT } from '@/app/_components/i18n/server';
 import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz';
+import { readInbox } from '@/lib/clientChat/clientChatService';
 import { canEditSections, loadSectionStates } from '@/lib/sections/businessSections';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -26,11 +28,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
     let businessTz: string | null = null;
     let sections: SectionStates;
     let canEdit = false;
+    let messages = false;
     try {
         const context = await getBizContextForManagers();
         bizId = context.bizId;
         businessTz = context.business?.tz ?? null;
-        sections = await loadSectionStates(bizId);
+        let inbox;
+        [sections, inbox] = await Promise.all([loadSectionStates(bizId), readInbox(getServiceClient(), context.userId, bizId)]);
+        // «Сообщения» (docs/assistant/ASSISTANT.md §v7): while clients may call a person, or somebody still waits for an answer.
+        messages = inbox.ok && (inbox.data.enabled || inbox.data.waiting > 0);
         // Asked only when there is something to offer («Ещё разделы»).
         canEdit = hiddenSections(sections).length > 0 && await canEditSections(context).catch(() => false);
     } catch (e: unknown) {
@@ -75,7 +81,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return (
         <div data-cabinet="dashboard" className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
             <div className="flex items-start">
-                <MobileSidebar bizId={bizId} sections={sections} canEditSections={canEdit} />
+                <MobileSidebar bizId={bizId} sections={sections} canEditSections={canEdit} messages={messages} />
                 <section className="min-h-screen min-w-0 flex-1 pb-8 pt-4 md:pb-0 lg:pt-0">
                     {/* A business change must discard the previous business's data and drafts. */}
                     <ErrorBoundary key={bizId}>

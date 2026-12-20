@@ -84,6 +84,7 @@ export type SalonPageParams = {
     service?: string[];
     /** What the person wrote on Home: the booking chat goes on from it. */
     ask?: string;
+    chat?: string;
 };
 
 /** «Выбрать время»: the flow entry with the branch, the ticked services, the master and the panel day. */
@@ -450,7 +451,7 @@ export function BusinessPageContent({
             });
         }
         // «Записаться в чате» (AI v3): renders nothing unless the salon turned it on; the normal flow is untouched.
-        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} ask={params.ask} style={styles.block} /> });
+        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} ask={params.ask} openStaffChat={params.chat === 'staff'} style={styles.block} /> });
         blocks.push({
             key: 'tabs',
             sticky: true,

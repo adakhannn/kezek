@@ -83,7 +83,7 @@ beforeEach(() => {
 
 describe('the menu of the Business tab', () => {
     it('every item is either always there or belongs to a section', () => {
-        const always = ['overview', 'bookings', 'clients', 'services', 'staff', 'schedule', 'branches', 'roleApplications', 'billing', 'settings'];
+        const always = ['overview', 'bookings', 'clients', 'messages', 'services', 'staff', 'schedule', 'branches', 'roleApplications', 'billing', 'settings'];
         expect(MANAGE_MENU.filter((item) => !item.section).map((item) => item.key)).toEqual(always);
         expect(Object.fromEntries(MANAGE_MENU.filter((item) => item.section).map((item) => [item.key, item.section]))).toEqual({
             supplies: 'supplies', finance: 'finance', analytics: 'reports', assistant: 'assistant', visitPackages: 'visit_packages',

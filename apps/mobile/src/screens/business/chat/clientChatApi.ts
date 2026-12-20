@@ -19,7 +19,9 @@ function guestHeader(): Record<string, string> {
 const base = (slug: string) => `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
 
 /** guest: a visitor without an account may write (otherwise they sign in first); whatsappUrl: «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), the salon's wa.me link or null. */
-export type ClientChatStatus = { enabled: boolean; viewer: string | null; guest: boolean; whatsappUrl: string | null };
+export type ClientChatStatus = { enabled: boolean; viewer: string | null; guest: boolean; whatsappUrl: string | null;
+    /** «Позвать сотрудника» (§v7): may a person be called here, and is this client already talking to one. */
+    staffChat: { enabled: boolean; open: boolean } };
 
 /** Only a wa.me link with the prefilled text is opened (never an arbitrary URL from the response). */
 export function isWhatsAppUrl(value: unknown): value is string {
@@ -34,11 +36,12 @@ export const clientChatKeys = {
 /** GET …/assistant → {enabled, viewer, whatsapp_url}. Any failure reads as off: the salon page stays exactly as it was. */
 export async function fetchClientChatStatus(slug: string): Promise<ClientChatStatus> {
     try {
-        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null }>(base(slug));
+        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; guest_token?: string | null; whatsapp_url?: string | null; staff_chat?: { enabled?: boolean; open?: boolean } | null }>(base(slug));
         const viewer = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
-        return { enabled: json?.enabled === true, viewer, guest: !viewer && keepGuestChatToken(json?.guest_token) !== null, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null };
+        return { enabled: json?.enabled === true, viewer, guest: !viewer && keepGuestChatToken(json?.guest_token) !== null, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null,
+            staffChat: { enabled: json?.staff_chat?.enabled === true, open: !!viewer && json?.staff_chat?.open === true } };
     } catch {
-        return { enabled: false, viewer: null, guest: false, whatsappUrl: null };
+        return { enabled: false, viewer: null, guest: false, whatsappUrl: null, staffChat: { enabled: false, open: false } };
     }
 }
 
@@ -67,7 +70,7 @@ export async function findHomeChatPlaces(text: string): Promise<HomeChatAnswer> 
 
 export function streamClientChat(
     slug: string,
-    body: { messages: { role: 'user' | 'assistant'; content: string }[]; locale: string },
+    body: { messages: { role: 'user' | 'assistant'; content: string }[]; locale: string; staff_button?: boolean },
     handlers: Pick<SseRequest, 'onFrame' | 'signal'>,
 ): Promise<SseResult> {
     return postSse({ path: `${base(slug)}/chat`, body, headers: guestHeader(), ...handlers });

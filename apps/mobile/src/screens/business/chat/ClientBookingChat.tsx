@@ -5,7 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
+
 import { ChatMessageBubble, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
+import { StaffChatMessages } from '../../../components/assistant/StaffChatMessages';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import Input from '../../../components/ui/Input';
@@ -23,6 +26,7 @@ import {
 } from '../../../lib/assistant/chatHistory';
 import { formatClientDraft, formatSlot } from '../../../lib/assistant/draftFormat';
 import { spreadSlots, type BookingsEvent, type DraftSummary, type SlotsEvent } from '../../../lib/assistant/sse';
+import { staffTalkForBot } from '../../../lib/assistant/staffChatApi';
 import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
@@ -33,6 +37,7 @@ import {
     fetchClientChatStatus,
     streamClientChat,
 } from './clientChatApi';
+import { useStaffChat } from './useStaffChat';
 
 /**
  * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3), the website's ClientBookingChat on /b/[slug].
@@ -123,10 +128,12 @@ export function ClientDraftCardView({ draft, onConfirm, onChange, onOpen, onSign
 }
 
 /** style: the salon page's block spacing, on the card itself, so a hidden chat leaves no gap. */
-export default function ClientBookingChat({ slug, ask, style }: {
+export default function ClientBookingChat({ slug, ask, openStaffChat = false, style }: {
     slug: string;
     /** What the person wrote on Home (§v6): sent once as the first message; a guest signs in first. */
     ask?: string;
+    /** «Вам ответили в чате»: the notice opens the conversation with the person (§v7). */
+    openStaffChat?: boolean;
     style?: StyleProp<ViewStyle>;
 }) {
     const { t, locale } = useLanguage();
@@ -149,6 +156,13 @@ export default function ClientBookingChat({ slug, ask, style }: {
     const resumeRef = useRef<{ messages: ChatMessage[]; question: string } | null>(null);
     const [resumed, setResumed] = useState(false);
     const [open, setOpen] = useState(false);
+    /** «Позвать сотрудника» (§v7): called or left here since the status was read. */
+    const [staffOpenHere, setStaffOpenHere] = useState<boolean | null>(null);
+    const staffEnabled = statusQuery.data?.staffChat.enabled === true;
+    const staffOpen = !!userId && (staffOpenHere ?? statusQuery.data?.staffChat.open === true);
+    const [calling, setCalling] = useState(false);
+    const staff = useStaffChat({ slug, userId, active: open && !!userId && !!viewer && (staffEnabled || staffOpen), failedText: t('clientChat.staff.failed') });
+    const staffThread = staff.thread;
     const [pendingAsk, setPendingAsk] = useState(ask?.trim() || null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
@@ -228,6 +242,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
         const result = await streamClientChat(slug, {
             messages: textOnly(sent).slice(-(CLIENT_CHAT_LIMITS.maxHistoryMessages + 1)),
             locale,
+            ...(staffEnabled ? { staff_button: true } : {}),
         }, {
             signal: controller.signal,
             onFrame: (frame) => {
@@ -277,7 +292,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
             setMessages(kept ? [...sent, current()] : history);
             setFailure({ ...failed, question: kept ? '' : text });
         }
-    }, [locale, messages, slug, t]);
+    }, [locale, messages, slug, staffEnabled, t]);
 
     // A request from Home opens the chat by itself and starts it anew; the history effect above ran first.
     useEffect(() => {
@@ -287,8 +302,17 @@ export default function ClientBookingChat({ slug, ask, style }: {
             return;
         }
         setPendingAsk(null);
-        void send(pendingAsk);
-    }, [enabled, open, pendingAsk, send, viewer]);
+        // A person is answering this client: the request waits in the field, it is theirs to send.
+        if (staffOpen) setInput(pendingAsk);
+        else void send(pendingAsk);
+    }, [enabled, open, pendingAsk, send, staffOpen, viewer]);
+
+    const noticeRef = useRef(openStaffChat);
+    useEffect(() => {
+        if (!noticeRef.current || !userId || !viewer || !(staffEnabled || staffOpen)) return;
+        noticeRef.current = false;
+        setOpen(true);
+    }, [staffEnabled, staffOpen, userId, viewer]);
 
     const slotButtons = messages.at(-1)?.slots;
     const bookingButtons = messages.at(-1)?.bookings;
@@ -365,9 +389,31 @@ export default function ClientBookingChat({ slug, ask, style }: {
         navigation.navigate('BookingDetails', { id: bookingId });
     };
 
-    const entry = enabled || whatsappUrl !== null;
+    // A conversation with a person stays reachable when the bot's messages of the month ran out.
+    const chatShown = enabled || staffOpen;
+    const entry = chatShown || whatsappUrl !== null;
     // An open conversation stays (a card waiting for «Записаться»), even when the salon's messages ran out meanwhile.
     if (!entry && !open) return null;
+    const maxChars = staffThread ? STAFF_CHAT_LIMITS.maxMessageChars : CLIENT_CHAT_LIMITS.maxMessageChars;
+    const submit = async () => {
+        if (!staffThread) return void send(input);
+        const text = input.trim();
+        if (staffThread.status === 'open' && text && !staff.busy && await staff.send(text)) setInput('');
+    };
+    const callPerson = async () => {
+        // What is still in the field is the question itself.
+        if (!await staff.call(input.trim() || t('clientChat.staff.firstMessage'), textOnly(messages))) return;
+        setStaffOpenHere(true);
+        setCalling(false);
+        setInput('');
+    };
+    const backToBot = async () => {
+        const talk = staffThread ? staffTalkForBot(staffThread, t('clientChat.staff.person')) : [];
+        if (!await staff.leave()) return;
+        setStaffOpenHere(false);
+        setMessages((list) => [...list, ...talk]);
+        setInput('');
+    };
     const chips = guest ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
 
     return (
@@ -378,14 +424,14 @@ export default function ClientBookingChat({ slug, ask, style }: {
                         <Ionicons name="chatbubbles-outline" size={20} color={colors.text.primary} accessible={false} importantForAccessibility="no" />
                     </View>
                     <View style={styles.entryText}>
-                        <Text style={styles.entryTitle} accessibilityRole="header">{t(enabled ? 'clientChat.entry.title' : 'clientChat.entry.whatsapp')}</Text>
-                        <Text style={styles.caption}>{t(enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</Text>
+                        <Text style={styles.entryTitle} accessibilityRole="header">{t(chatShown ? 'clientChat.entry.title' : 'clientChat.entry.whatsapp')}</Text>
+                        <Text style={styles.caption}>{t(staffOpen ? 'clientChat.staff.entryOpen' : enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</Text>
                     </View>
                 </View>
                 {enabled && !userId && !guest && pendingAsk ? (
                     <Text style={styles.body} testID="client-chat-handoff">{t('clientChat.home.pending', { text: pendingAsk })}</Text>
                 ) : null}
-                {!enabled ? null : userId || guest ? (
+                {!chatShown ? null : userId || guest ? (
                     <Button title={t('clientChat.entry.open')} onPress={() => { resumeRef.current = null; setOpen(true); }} variant="outline" fullWidth testID="client-chat-open" />
                 ) : (
                     <Button
@@ -416,7 +462,20 @@ export default function ClientBookingChat({ slug, ask, style }: {
                         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
                         testID="client-chat-log"
                     >
-                        <Text style={styles.caption} testID="client-chat-small-print">{t('clientChat.smallPrint')}</Text>
+                        <Text style={styles.caption} testID="client-chat-small-print">{t(staffThread ? 'clientChat.staff.smallPrint' : 'clientChat.smallPrint')}</Text>
+                        {staffThread ? (
+                            <>
+                                <StaffChatMessages messages={staffThread.messages} side="client" />
+                                <Text style={styles.caption} accessibilityLiveRegion="polite" testID="client-chat-staff-status">
+                                    {t(staffThread.status === 'closed' ? 'clientChat.staff.ended'
+                                        : staffThread.messages.at(-1)?.author === 'staff' ? 'clientChat.staff.here' : 'clientChat.staff.waiting')}
+                                </Text>
+                                <View style={styles.actions}>
+                                    <Button title={t('clientChat.staff.back')} onPress={() => void backToBot()} variant="outline" size="sm" disabled={staff.busy} testID="client-chat-staff-back" />
+                                </View>
+                                {staff.error ? <Text style={styles.danger} accessibilityRole="alert">{staff.error}</Text> : null}
+                            </>
+                        ) : <>
                         <View style={styles.greeting}>
                             <Text style={styles.body}>{t('clientChat.greeting')}</Text>
                         </View>
@@ -486,16 +545,38 @@ export default function ClientBookingChat({ slug, ask, style }: {
                                 </View>
                             </View>
                         ) : null}
+                        {!staffEnabled || busy ? null : calling ? (
+                            <View style={styles.draft} testID="client-chat-staff-confirm">
+                                <Text style={styles.body}>{t('clientChat.staff.confirm')}</Text>
+                                <View style={styles.actions}>
+                                    <Button title={t('clientChat.staff.call')} onPress={() => void callPerson()} size="sm" disabled={staff.busy} testID="client-chat-staff-call" />
+                                    <Button title={t('clientChat.staff.cancel')} onPress={() => setCalling(false)} variant="ghost" size="sm" disabled={staff.busy} testID="client-chat-staff-cancel" />
+                                </View>
+                                {staff.error ? <Text style={styles.danger} accessibilityRole="alert">{staff.error}</Text> : null}
+                            </View>
+                        ) : guest || viewer ? (
+                            <View style={styles.actions}>
+                                <Button
+                                    title={t(guest ? 'clientChat.staff.signIn' : 'clientChat.staff.button')}
+                                    onPress={() => (guest ? signIn(input) : setCalling(true))}
+                                    variant="ghost"
+                                    size="sm"
+                                    testID="client-chat-staff"
+                                />
+                            </View>
+                        ) : null}
+                        </>}
                     </ScrollView>
                     <View style={styles.inputRow}>
                         <View style={styles.inputCell}>
                             <Input
                                 ref={inputRef}
                                 value={input}
-                                onChangeText={(value) => setInput(value.slice(0, CLIENT_CHAT_LIMITS.maxMessageChars))}
-                                placeholder={t('clientChat.input.placeholder')}
+                                onChangeText={(value) => setInput(value.slice(0, maxChars))}
+                                editable={staffThread?.status !== 'closed'}
+                                placeholder={t(staffThread ? 'clientChat.staff.placeholder' : 'clientChat.input.placeholder')}
                                 accessibilityLabel={t('clientChat.input.label')}
-                                maxLength={CLIENT_CHAT_LIMITS.maxMessageChars}
+                                maxLength={maxChars}
                                 multiline
                                 containerStyle={styles.inputContainer}
                                 testID="client-chat-input"
@@ -504,7 +585,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
                         {busy ? (
                             <Button title={t('clientChat.stop')} onPress={() => abortRef.current?.abort()} variant="outline" testID="client-chat-stop" />
                         ) : (
-                            <Button title={t('clientChat.send')} onPress={() => void send(input)} disabled={!input.trim()} testID="client-chat-send" />
+                            <Button title={t('clientChat.send')} onPress={() => void submit()} disabled={!input.trim() || staff.busy || staffThread?.status === 'closed'} testID="client-chat-send" />
                         )}
                     </View>
                 </KeyboardAvoidingView>

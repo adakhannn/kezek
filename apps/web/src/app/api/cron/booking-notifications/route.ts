@@ -5,6 +5,7 @@ import { isAuthorizedCronRequest } from '@/lib/cronAuthorization';
 import { trackCronExecution } from '@/lib/cronExecutionTracking';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { logError } from '@/lib/log';
+import { runClientChatNoticeWorker } from '@/lib/notifications/clientChatNotices';
 import { enqueueDayOffWeeklySummaries, runDayOffNotificationWorker, type DayOffNotificationWorkerResult } from '@/lib/notifications/dayOffNotificationOutbox';
 import { runBookingNotificationWorker } from '@/lib/notifications/outboxWorker';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
@@ -38,10 +39,12 @@ export async function GET(req: Request) {
     const supplyNotifications = supplies ? supplySummary(supplies) : undefined;
     // Letters to owners about the shared laptop of the reception that did not leave at once (docs/RECEPTION_DESK.md).
     const deskNotices = receptionConfigured() ? await runDeskNotices() : undefined;
-    const sideErrors = (deskNotices?.errors ?? 0) + shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
+    // «Клиент ждёт ответа в чате» and «Вам ответили» (docs/assistant/ASSISTANT.md §v7): delayed ones and those that failed at once.
+    const clientChatNotices = await runClientChatNoticeWorker();
+    const sideErrors = clientChatNotices.errors + (deskNotices?.errors ?? 0) + shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
     // Activation follows schema rollout and explicit deployment configuration.
     if (process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') {
-        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: sideErrors === 0 ? 200 : 503 });
+        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices, clientChatNotices }, { status: sideErrors === 0 ? 200 : 503 });
     }
 
     return trackCronExecution('booking-notifications', async () => {
@@ -51,10 +54,10 @@ export async function GET(req: Request) {
         // like the WhatsApp inbox worker; per-event causes are already logged by the worker.
         const ok = result.errors === 0 && sideErrors === 0;
         if (result.errors !== 0) logError('BookingNotificationsCron', 'Outbox worker finished with errors', { claimed: result.claimed, errors: result.errors });
-        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: ok ? 200 : 503 });
+        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices, clientChatNotices }, { status: ok ? 200 : 503 });
     } catch (error) {
         logError('BookingNotificationsCron', 'Outbox worker failed', error);
-        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices, clientChatNotices }, { status: 503 });
     }
     });
 }

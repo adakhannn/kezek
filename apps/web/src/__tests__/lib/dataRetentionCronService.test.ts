@@ -45,6 +45,7 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: 3, error: null })
             .mockResolvedValueOnce({ data: 4, error: null })
             .mockResolvedValueOnce({ data: 5, error: null })
+            .mockResolvedValueOnce({ data: 8, error: null })
             .mockResolvedValueOnce({ data: 6, error: null });
 
         const result = await runDataRetention({
@@ -65,6 +66,7 @@ describe('dataRetentionCronService', () => {
                 booking_notification_payloads_pruned: 3,
                 whatsapp_inbox_payloads_pruned: 4,
                 assistant_booking_drafts_swept: 5,
+                client_chats_swept: 8,
                 weekly_digest_names_cleared: 6,
                 ...NEW_COUNTERS,
             },
@@ -110,6 +112,7 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: null, error: { message: 'outbox prune fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'inbox prune fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'drafts sweep fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'chats sweep fail' } })
             .mockResolvedValueOnce({ data: 1, error: null });
 
         const result = await runDataRetention({
@@ -132,6 +135,7 @@ describe('dataRetentionCronService', () => {
                 booking_notification_retention_error: 'outbox prune fail',
                 whatsapp_inbox_retention_error: 'inbox prune fail',
                 assistant_booking_drafts_error: 'drafts sweep fail',
+                client_chats_error: 'chats sweep fail',
                 weekly_digest_names_cleared: 1,
                 ...NEW_COUNTERS,
             },

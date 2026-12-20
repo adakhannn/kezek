@@ -403,3 +403,63 @@ test('the client\'s own bookings are links under the answer, where they cancel o
     expect(link.getAttribute('href')).toBe('/booking/b-1');
     expect(link.textContent).toMatch(/^Открыть: .*11:00$/);
 });
+
+describe('«Позвать сотрудника» (§v7)', () => {
+    const at = '2026-12-20T06:00:00Z';
+    const line = (id: number, author: string, text: string, before_call = false) => ({ id, author, text, at, before_call });
+    let thread: { id: string; status: string; unread: boolean; messages: unknown[] } | null;
+    let open: boolean;
+    const bodies: Array<[string, unknown]> = [];
+    beforeEach(() => {
+        thread = null;
+        open = false;
+        bodies.length = 0;
+        fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (path.endsWith('/assistant')) return json(200, { ok: true, enabled: true, viewer: VIEWER, staff_chat: { enabled: true, open } });
+            if (init?.method === 'POST') {
+                const body = JSON.parse(String(init.body)) as { text?: string };
+                bodies.push([path.split('/assistant/')[1], body]);
+                if (path.endsWith('/staff')) thread = { id: 't1', status: 'open', unread: false, messages: [line(1, 'client', body.text ?? '')] };
+                if (path.endsWith('/messages')) thread = { ...thread!, messages: [...thread!.messages, line(2, 'client', body.text ?? '')] };
+                if (path.endsWith('/close')) { thread = { ...thread!, status: 'closed' }; return json(200, { ok: true, thread: null }); }
+                if (path.endsWith('/chat')) return sseResponse(sseFrame({ event: 'delta', data: { text: 'Ответ бота' } }) + sseFrame({ event: 'done', data: {} } as never));
+            }
+            return json(200, { ok: true, thread });
+        });
+    });
+    afterEach(() => { window.history.replaceState(null, '', '/'); });
+
+    test('call after a confirmation, write to the person, go back to the bot with the talk in its history', async () => {
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        fireEvent.click(await screen.findByTestId('client-chat-open'));
+        fireEvent.click(await screen.findByTestId('client-chat-staff'));
+        expect(bodies).toEqual([]);
+        fireEvent.click(screen.getByTestId('client-chat-staff-call'));
+        expect((await screen.findByTestId('client-chat-staff-status')).textContent).toContain('Сообщение передано');
+        expect(bodies).toEqual([['staff', { text: 'Здравствуйте! Нужна помощь сотрудника.', history: [] }]]);
+
+        fireEvent.change(screen.getByTestId('client-chat-input'), { target: { value: 'Вы там?' } });
+        fireEvent.click(screen.getByTestId('client-chat-send'));
+        expect(await screen.findByText('Вы там?', { selector: 'p' })).toBeTruthy();
+        expect(bodies[1]).toEqual(['staff/messages', { text: 'Вы там?' }]);
+
+        fireEvent.click(screen.getByTestId('client-chat-staff-back'));
+        await waitFor(() => expect(screen.queryByTestId('client-chat-staff-status')).toBeNull());
+        fireEvent.change(screen.getByTestId('client-chat-input'), { target: { value: 'Сколько стоит?' } });
+        fireEvent.click(screen.getByTestId('client-chat-send'));
+        expect(await screen.findByText('Ответ бота')).toBeTruthy();
+        expect(bodies.at(-1)).toEqual(['chat', {
+            messages: [{ role: 'user', content: 'Здравствуйте! Нужна помощь сотрудника.\nВы там?' }, { role: 'user', content: 'Сколько стоит?' }], locale: 'ru', staff_button: true,
+        }]);
+    });
+
+    test('the notice opens the answer; an ended conversation takes no more messages', async () => {
+        open = true;
+        thread = { id: 't1', status: 'closed', unread: true, messages: [line(1, 'client', 'Вопрос'), line(2, 'staff', 'Ответ человека')] };
+        window.history.replaceState(null, '', '/b/test-2?chat=staff');
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        expect(await screen.findByText('Ответ человека')).toBeTruthy();
+        expect(screen.getByTestId('client-chat-staff-status').textContent).toContain('завершён');
+        expect((screen.getByTestId('client-chat-input') as HTMLTextAreaElement).disabled).toBe(true);
+    });
+});

@@ -55,6 +55,8 @@ import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBooking
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
 import ManageClientCardScreen from '../screens/manage/clients/ManageClientCardScreen';
 import ManageClientsScreen from '../screens/manage/clients/ManageClientsScreen';
+import ManageMessageThreadScreen from '../screens/manage/messages/ManageMessageThreadScreen';
+import ManageMessagesScreen from '../screens/manage/messages/ManageMessagesScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
 import ManageDaysOffLogScreen from '../screens/manageDaysOff/ManageDaysOffLogScreen';
@@ -208,6 +210,9 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageClients', component: withSessionGate(ManageClientsScreen, 'workspace'), title: 'clientCard.menu' },
     { name: 'ManageClientCard', component: withSessionGate(ManageClientCardScreen, 'workspace'), title: 'clientCard.title' },
+    // «Сообщения»: an administrator gets here from the push as well; the server checks who may answer.
+    { name: 'ManageMessages', component: withSessionGate(ManageMessagesScreen, 'workspace'), title: 'clientChat.staff.title' },
+    { name: 'ManageMessageThread', component: withSessionGate(ManageMessageThreadScreen, 'workspace'), title: 'clientChat.staff.title' },
     { name: 'ManageAnalytics', component: withSessionGate(withManageSection(ManageReportsScreen, 'reports'), 'workspace'), title: 'ops.menu.reports' },
     // «Итоги недели»: the same people as «Отчёты»; the server checks the role.
     { name: 'ManageWeeklyDigest', component: withSessionGate(ManageWeeklyDigestScreen, 'workspace'), title: 'reports.digest.title' },

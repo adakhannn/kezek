@@ -18,7 +18,7 @@ const SECTIONS_SETTINGS_HREF = '/dashboard/settings/sections';
  * sections: what this deployment has and the owner keeps on (docs/BUSINESS_SECTIONS.md). canEditSections: the owner; while
  * something is off the last item says how much is hidden and opens «Разделы».
  */
-export function MobileSidebar({ bizId, sections, canEditSections = false }: { bizId: string; sections: SectionStates; canEditSections?: boolean }) {
+export function MobileSidebar({ bizId, sections, canEditSections = false, messages = false }: { bizId: string; sections: SectionStates; canEditSections?: boolean; messages?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const [isOpen, setIsOpen] = useState(false);
@@ -65,6 +65,16 @@ export function MobileSidebar({ bizId, sections, canEditSections = false }: { bi
                     </svg>
                 ),
             },
+            ...(messages ? [{
+                // Clients who asked for a person in the booking chat (docs/assistant/ASSISTANT.md §v7).
+                href: '/dashboard/messages',
+                label: t('clientChat.staff.title'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a2 2 0 01-2-2M15 4H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l4-4h4a2 2 0 002-2V6a2 2 0 00-2-2z" />
+                    </svg>
+                ),
+            }] : []),
             {
                 href: '/dashboard/staff',
                 label: t('dashboard.nav.staff', 'Сотрудники'),
@@ -195,7 +205,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false }: { bi
             }] : []),
         ];
         return items.filter((item) => !item.section || sectionVisible(sections, item.section));
-    }, [t, sections, canEditSections]);
+    }, [t, sections, canEditSections, messages]);
 
     return (
         <WorkspaceSidebarShell

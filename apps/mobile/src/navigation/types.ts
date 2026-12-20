@@ -18,7 +18,9 @@ export type RootStackParamList = {
      * Asia/Bishkek). staff = a master filter, service = preticked services. Read by the M3 salon page.
      */
     /** ask: what the person wrote on Home; the booking chat opens and goes on from it (docs/assistant/ASSISTANT.md §v6). */
-    Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[]; ask?: string };
+    Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[]; ask?: string;
+        /** 'staff': the notice «Вам ответили в чате» opens the conversation with the person (§v7). */
+        chat?: string };
     /**
      * The flow entry (direction C §4.3, /b/<slug>/booking). With services it replaces itself with «Время»
      * (BookingStep5Time); without services (old links, promotions, the map, «Лучшие мастера») it
@@ -119,6 +121,9 @@ export type RootStackParamList = {
     ManageBookingDetails: ManageRouteParams & { bookingId: string; move?: boolean };
     /** «Клиенты» (the website's /dashboard/clients): owner, admin and manager. */
     ManageClients: ManageRouteParams;
+    /** «Сообщения» (docs/assistant/ASSISTANT.md §v7): clients who asked for a person; kezek://manage-messages/<bizId>/<threadId> of a push. */
+    ManageMessages: ManageRouteParams;
+    ManageMessageThread: ManageRouteParams & { threadId: string };
     /**
      * One client's card. `clientRef` is an in-memory reference to the client key (clientsData.clientCardRef):
      * a guest's key is a phone number and never goes into navigation state. Also opened by the client's

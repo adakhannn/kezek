@@ -19,7 +19,7 @@ export type TeamRecipient = { userId: string | null; name?: string | null; email
 type Contact = { name: string | null; locale: NotificationLocale; telegramId: number | null; emails: string[] };
 
 /** The addresses each account proved and left switched on; the owner of the business also has the sign-in address. */
-async function readContacts(admin: SupabaseClient, userIds: string[], ownerId: string | null): Promise<Map<string, Contact & { notifyEmail: boolean }>> {
+export async function readContacts(admin: SupabaseClient, userIds: string[], ownerId: string | null): Promise<Map<string, Contact & { notifyEmail: boolean }>> {
     const [profiles, addresses, owner] = await Promise.all([
         admin.from('profiles').select('id, full_name, preferred_locale, notify_email, telegram_id, notify_telegram, telegram_verified').in('id', userIds),
         admin.from('user_notification_emails').select('user_id, email').in('user_id', userIds).eq('verified', true).eq('enabled', true),

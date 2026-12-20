@@ -89,6 +89,8 @@ const STEPS = [
     // «Помощник» booking drafts of every business (20261231090000): expired drafts lose their phones, a confirm that
     // never finished is settled from the booking receipt, finished drafts go after 30 days.
     { rpc: 'assistant_sweep_booking_drafts', params: { p_limit: 500 }, count: 'assistant_booking_drafts_swept', error: 'assistant_booking_drafts_error' },
+    // Conversations with the people of a business (20261231390000): idle for 3 days close, closed ones go after 30 days.
+    { rpc: 'client_chat_sweep', params: { p_limit: 500 }, count: 'client_chats_swept', error: 'client_chats_error' },
     // After finalize_due_account_deletions, so a request it blocked or an account it deleted in this
     // run is handled in the same run. Plain table reads and writes: nothing here needs a migration.
     { task: releaseBlocked, name: 'release_blocked_account_deletions', count: 'blocked_deletions_released', error: 'blocked_deletions_error' },

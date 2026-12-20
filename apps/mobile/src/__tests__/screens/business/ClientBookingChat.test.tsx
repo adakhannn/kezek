@@ -352,3 +352,30 @@ test('the client\'s own bookings are buttons under the answer that open them', a
     fireEvent.press(button);
     expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', expect.objectContaining({ id: 'b-1' }));
 });
+
+describe('«Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7)', () => {
+    it('calls a person after a confirmation, writes to them and goes back to the bot', async () => {
+        const at = '2026-12-20T06:00:00Z';
+        let thread: { id: string; status: string; unread: boolean; messages: unknown[] } | null = null;
+        const base = '/api/public/salons/salon/assistant';
+        api.mockImplementation((async (endpoint: string, init?: RequestInit) => {
+            if (endpoint === base) return { ok: true, enabled: true, viewer: VIEWER, staff_chat: { enabled: true, open: false } };
+            const text = init?.body ? JSON.parse(String(init.body)).text : null;
+            if (endpoint === `${base}/staff` && text) thread = { id: 't1', status: 'open', unread: false, messages: [{ id: 1, author: 'client', text, at, before_call: false }] };
+            if (endpoint === `${base}/staff/messages`) thread = { ...thread!, messages: [...thread!.messages, { id: 2, author: 'client', text, at, before_call: false }] };
+            return { ok: true, thread };
+        }) as typeof apiRequest);
+        renderChat();
+        fireEvent.press(await screen.findByTestId('client-chat-open'));
+        fireEvent.press(await screen.findByTestId('client-chat-staff'));
+        fireEvent.press(await screen.findByTestId('client-chat-staff-call'));
+        expect(await screen.findByTestId('client-chat-staff-status')).toBeTruthy();
+        fireEvent.changeText(screen.getByTestId('client-chat-input'), 'Вы там?');
+        fireEvent.press(screen.getByTestId('client-chat-send'));
+        expect(await screen.findByText('Вы там?')).toBeTruthy();
+        expect(sse).not.toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId('client-chat-staff-back'));
+        await waitFor(() => expect(screen.queryByTestId('client-chat-staff-status')).toBeNull());
+        expect(api).toHaveBeenCalledWith(`${base}/staff/close`, expect.anything());
+    });
+});

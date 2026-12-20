@@ -1781,6 +1781,66 @@ AS $function$
 $function$
 ;
 
+-- signature: private.client_chat_can_answer(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.client_chat_can_answer(p_actor uuid, p_biz uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_actor is not null and p_biz is not null and (
+           exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = p_actor and ur.biz_id = p_biz and r.key in ('owner', 'admin'))
+        or exists (select 1 from public.branch_admins a join public.branches b on b.id = a.branch_id
+                    where a.user_id = p_actor and b.biz_id = p_biz and b.is_active));
+$function$
+;
+
+-- signature: private.client_chat_json(uuid,boolean)
+CREATE OR REPLACE FUNCTION private.client_chat_json(p_thread uuid, p_staff boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object(
+        'id', t.id, 'status', t.status, 'created_at', t.created_at, 'closed_at', t.closed_at, 'closed_by', t.closed_by,
+        'unread', t.last_staff_at is not null and t.last_staff_at > t.client_seen_at,
+        'messages', coalesce((
+            select jsonb_agg(jsonb_build_object('id', m.id, 'author', m.author, 'text', m.body, 'at', m.created_at,
+                                                'before_call', m.before_call)
+                   || case when p_staff and m.author = 'staff' then jsonb_build_object('name', p.full_name) else '{}'::jsonb end
+                   order by m.id)
+              from public.client_chat_messages m left join public.profiles p on p.id = m.author_user_id
+             where m.thread_id = t.id), '[]'::jsonb))
+        || case when p_staff then jsonb_build_object('biz_id', t.biz_id,
+                'client_name', (select c.full_name from public.profiles c where c.id = t.client_id)) else '{}'::jsonb end
+      from public.client_chat_threads t where t.id = p_thread;
+$function$
+;
+
+-- signature: private.client_chat_notify(uuid,text)
+CREATE OR REPLACE FUNCTION private.client_chat_notify(p_thread uuid, p_audience text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if p_audience = 'staff' and exists (
+        select 1 from public.client_chat_notices n join public.client_chat_threads t on t.id = n.thread_id
+         where n.thread_id = p_thread and n.audience = 'staff' and n.status in ('processing', 'sent')
+           and n.created_at > now() - interval '10 minutes' and n.created_at > coalesce(t.last_staff_at, '-infinity')) then
+        return;
+    end if;
+    insert into public.client_chat_notices (thread_id, audience, due_at)
+    values (p_thread, p_audience, case when p_audience = 'client' then now() + interval '1 minute' else now() end)
+    on conflict (thread_id, audience) where status = 'pending' do nothing;
+end;
+$function$
+;
+
 -- signature: private.client_visit_packages_snapshot_terms()
 CREATE OR REPLACE FUNCTION private.client_visit_packages_snapshot_terms()
  RETURNS trigger
@@ -12261,6 +12321,404 @@ begin
     v_available := v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap;
     return jsonb_build_object('enabled', v_state.enabled, 'available', v_available,
                               'guest', v_available and private.client_assistant_guest_room(p_biz));
+end;
+$function$
+;
+
+-- signature: public.client_chat_claim_notices(integer,integer)
+CREATE OR REPLACE FUNCTION public.client_chat_claim_notices(p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90)
+ RETURNS TABLE(id uuid, lease_token uuid, audience text, thread_id uuid, biz_id uuid, client_id uuid, sent_user_ids uuid[])
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+#variable_conflict use_column
+begin
+    perform private.client_assistant_service_guard();
+    if p_limit is null or p_limit not between 1 and 100 or p_lease_seconds is null or p_lease_seconds not between 10 and 600 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    update public.client_chat_notices n
+       set status = 'skipped', finished_at = now(), lease_token = null, lease_expires_at = null
+      from public.client_chat_threads t
+     where t.id = n.thread_id
+       and ((n.status = 'pending' and n.due_at <= now()) or (n.status = 'processing' and n.lease_expires_at < now()))
+       and case n.audience when 'client' then t.client_seen_at >= t.last_staff_at
+                else t.status = 'closed' or t.last_staff_at >= t.last_client_at end;
+    return query
+    with due as (
+        select c.id from public.client_chat_notices c
+         where (c.status = 'pending' and c.due_at <= now()) or (c.status = 'processing' and c.lease_expires_at < now())
+         order by c.due_at, c.id limit p_limit for update skip locked),
+    claimed as (
+        update public.client_chat_notices n
+           set status = 'processing', lease_token = gen_random_uuid(),
+               lease_expires_at = now() + make_interval(secs => p_lease_seconds), attempts = n.attempts + 1
+         where n.id in (select due.id from due)
+        returning n.*)
+    select c.id, c.lease_token, c.audience, c.thread_id, t.biz_id, t.client_id, c.sent_user_ids
+      from claimed c join public.client_chat_threads t on t.id = c.thread_id;
+end;
+$function$
+;
+
+-- signature: public.client_chat_client_close(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_client_close(p_biz uuid, p_client uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+begin
+    perform private.client_assistant_service_guard();
+    update public.client_chat_threads set status = 'closed', closed_at = now(), closed_by = 'client'
+     where biz_id = p_biz and client_id = p_client and status = 'open' returning id into v_id;
+    if not found then
+        return false;
+    end if;
+    update public.client_chat_notices set status = 'skipped', finished_at = now() where thread_id = v_id and status = 'pending';
+    return true;
+end;
+$function$
+;
+
+-- signature: public.client_chat_client_send(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.client_chat_client_send(p_biz uuid, p_client uuid, p_text text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+    v_text text := btrim(coalesce(p_text, ''));
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_client is null or length(v_text) not between 1 and 1000 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    select t.id into v_id from public.client_chat_threads t
+     where t.biz_id = p_biz and t.client_id = p_client and t.status = 'open' for update;
+    if not found then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_CLOSED';
+    end if;
+    if (select count(*) from public.client_chat_messages m where m.thread_id = v_id) >= 200 then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_LIMIT';
+    end if;
+    insert into public.client_chat_messages (thread_id, author, author_user_id, body) values (v_id, 'client', p_client, v_text);
+    update public.client_chat_threads set last_client_at = clock_timestamp(), client_seen_at = clock_timestamp() where id = v_id;
+    perform private.client_chat_notify(v_id, 'staff');
+    return private.client_chat_json(v_id, false);
+end;
+$function$
+;
+
+-- signature: public.client_chat_finish_notice(uuid,uuid,text,uuid[],text,timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.client_chat_finish_notice(p_id uuid, p_lease_token uuid, p_outcome text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[], p_error text DEFAULT NULL::text, p_due_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.client_chat_notices;
+    v_status text;
+begin
+    perform private.client_assistant_service_guard();
+    if p_outcome is null or p_outcome not in ('sent', 'skipped', 'retry', 'failed') then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.client_chat_notices n where n.id = p_id for update;
+    if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease_token then
+        return 'lost';
+    end if;
+    v_status := case when p_outcome <> 'retry' then p_outcome
+                     when p_due_at is null and v_row.attempts >= 6 then 'failed'
+                     -- A newer notice already waits for the same people.
+                     when exists (select 1 from public.client_chat_notices n
+                                   where n.thread_id = v_row.thread_id and n.audience = v_row.audience and n.status = 'pending')
+                         then 'skipped'
+                     else 'pending' end;
+    update public.client_chat_notices
+       set status = v_status,
+           sent_user_ids = (select coalesce(array_agg(distinct u), '{}')
+                              from unnest(v_row.sent_user_ids || coalesce(p_sent_user_ids, '{}')) u),
+           attempts = case when p_due_at is not null then greatest(0, v_row.attempts - 1) else v_row.attempts end,
+           due_at = case when v_status = 'pending'
+                         then coalesce(p_due_at, now() + interval '2 minutes' * power(2, v_row.attempts - 1)) else v_row.due_at end,
+           lease_token = null, lease_expires_at = null, last_error = left(p_error, 200),
+           finished_at = case when v_status = 'pending' then null else now() end
+     where id = p_id;
+    return v_status;
+end;
+$function$
+;
+
+-- signature: public.client_chat_inbox(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_inbox(p_actor uuid, p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_threads jsonb;
+begin
+    perform private.client_assistant_service_guard();
+    if not private.client_chat_can_answer(p_actor, p_biz) then
+        raise exception using errcode = '42501', message = 'CLIENT_CHAT_FORBIDDEN';
+    end if;
+    with listed as (
+        select t.id, t.client_id, t.status, t.created_at, t.closed_by,
+               t.status = 'open' and t.last_client_at > coalesce(t.last_staff_at, '-infinity') as waiting,
+               greatest(t.last_client_at, t.last_staff_at) as last_at
+          from public.client_chat_threads t
+         where t.biz_id = p_biz
+         order by (t.status = 'closed'), (t.last_client_at > coalesce(t.last_staff_at, '-infinity')) desc,
+                  greatest(t.last_client_at, t.last_staff_at) desc
+         limit 100)
+    select coalesce(jsonb_agg(jsonb_build_object(
+               'id', l.id, 'status', l.status, 'created_at', l.created_at, 'closed_by', l.closed_by, 'waiting', l.waiting,
+               'last_at', l.last_at,
+               'client_name', (select p.full_name from public.profiles p where p.id = l.client_id),
+               'preview', (select left(m.body, 160) from public.client_chat_messages m
+                            where m.thread_id = l.id and m.author <> 'assistant' order by m.id desc limit 1))
+               order by (l.status = 'closed'), l.waiting desc, l.last_at desc), '[]'::jsonb)
+      into v_threads from listed l;
+    return jsonb_build_object(
+        'enabled', (select b.client_assistant_enabled and b.client_chat_staff_enabled from public.businesses b where b.id = p_biz),
+        'waiting', (select count(*) from public.client_chat_threads t
+                     where t.biz_id = p_biz and t.status = 'open' and t.last_client_at > coalesce(t.last_staff_at, '-infinity')),
+        'threads', v_threads);
+end;
+$function$
+;
+
+-- signature: public.client_chat_read_own(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_read_own(p_biz uuid, p_client uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+    v_json jsonb;
+begin
+    perform private.client_assistant_service_guard();
+    select t.id into v_id from public.client_chat_threads t
+     where t.biz_id = p_biz and t.client_id = p_client and (t.status = 'open' or t.closed_at > now() - interval '1 day')
+     order by (t.status = 'open') desc, t.created_at desc limit 1;
+    if not found then
+        return null;
+    end if;
+    v_json := private.client_chat_json(v_id, false);
+    update public.client_chat_threads set client_seen_at = now() where id = v_id and last_staff_at > client_seen_at;
+    return v_json;
+end;
+$function$
+;
+
+-- signature: public.client_chat_read(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_read(p_actor uuid, p_thread uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    if not exists (select 1 from public.client_chat_threads t
+                    where t.id = p_thread and private.client_chat_can_answer(p_actor, t.biz_id)) then
+        raise exception using errcode = 'P0002', message = 'CLIENT_CHAT_NOT_FOUND';
+    end if;
+    return private.client_chat_json(p_thread, true);
+end;
+$function$
+;
+
+-- signature: public.client_chat_set_enabled(uuid,uuid,boolean)
+CREATE OR REPLACE FUNCTION public.client_chat_set_enabled(p_biz uuid, p_actor uuid, p_enabled boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    if p_enabled is null then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    update public.businesses set client_chat_staff_enabled = p_enabled where id = p_biz;
+    return public.client_chat_settings(p_biz, p_actor);
+end;
+$function$
+;
+
+-- signature: public.client_chat_settings(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_settings(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    return jsonb_build_object('enabled',
+        coalesce((select b.client_chat_staff_enabled from public.businesses b where b.id = p_biz), false));
+end;
+$function$
+;
+
+-- signature: public.client_chat_staff_close(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_staff_close(p_actor uuid, p_thread uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    if not exists (select 1 from public.client_chat_threads t
+                    where t.id = p_thread and private.client_chat_can_answer(p_actor, t.biz_id)) then
+        raise exception using errcode = 'P0002', message = 'CLIENT_CHAT_NOT_FOUND';
+    end if;
+    update public.client_chat_threads set status = 'closed', closed_at = now(), closed_by = 'staff'
+     where id = p_thread and status = 'open';
+    update public.client_chat_notices set status = 'skipped', finished_at = now()
+     where thread_id = p_thread and audience = 'staff' and status = 'pending';
+    return private.client_chat_json(p_thread, true);
+end;
+$function$
+;
+
+-- signature: public.client_chat_staff_send(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.client_chat_staff_send(p_actor uuid, p_thread uuid, p_text text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.client_chat_threads;
+    v_text text := btrim(coalesce(p_text, ''));
+begin
+    perform private.client_assistant_service_guard();
+    if length(v_text) not between 1 and 1000 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.client_chat_threads t where t.id = p_thread for update;
+    if not found or not private.client_chat_can_answer(p_actor, v_row.biz_id) then
+        raise exception using errcode = 'P0002', message = 'CLIENT_CHAT_NOT_FOUND';
+    end if;
+    if v_row.status <> 'open' then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_CLOSED';
+    end if;
+    if (select count(*) from public.client_chat_messages m where m.thread_id = p_thread) >= 200 then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_LIMIT';
+    end if;
+    insert into public.client_chat_messages (thread_id, author, author_user_id, body) values (p_thread, 'staff', p_actor, v_text);
+    update public.client_chat_threads set last_staff_at = clock_timestamp() where id = p_thread;
+    -- Somebody answered: the rest of the team needs no message about it.
+    update public.client_chat_notices set status = 'skipped', finished_at = now()
+     where thread_id = p_thread and audience = 'staff' and status = 'pending';
+    perform private.client_chat_notify(p_thread, 'client');
+    return private.client_chat_json(p_thread, true);
+end;
+$function$
+;
+
+-- signature: public.client_chat_start(uuid,uuid,text,jsonb)
+CREATE OR REPLACE FUNCTION public.client_chat_start(p_biz uuid, p_client uuid, p_text text, p_history jsonb DEFAULT '[]'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_id uuid;
+    v_text text := left(btrim(coalesce(p_text, '')), 1000);
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_client is null or v_text = '' or p_history is null or jsonb_typeof(p_history) <> 'array'
+       or jsonb_array_length(p_history) > 12 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('client_chat:' || p_biz::text || ':' || p_client::text, 0));
+    select t.id into v_id from public.client_chat_threads t
+     where t.biz_id = p_biz and t.client_id = p_client and t.status = 'open';
+    if found then
+        return private.client_chat_json(v_id, false);
+    end if;
+    if not exists (select 1 from public.businesses b
+                    where b.id = p_biz and b.is_approved and b.client_assistant_enabled and b.client_chat_staff_enabled) then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_DISABLED';
+    end if;
+    if (select count(*) from public.client_chat_threads t
+         where t.biz_id = p_biz and t.client_id = p_client and t.created_at > now() - interval '24 hours') >= 3 then
+        raise exception using errcode = '55000', message = 'CLIENT_CHAT_LIMIT';
+    end if;
+    insert into public.client_chat_threads (biz_id, client_id) values (p_biz, p_client) returning id into v_id;
+    insert into public.client_chat_messages (thread_id, author, author_user_id, before_call, body)
+    select v_id, case when h.item ->> 'role' = 'user' then 'client' else 'assistant' end,
+           case when h.item ->> 'role' = 'user' then p_client end, true, left(btrim(h.item ->> 'content'), 1000)
+      from jsonb_array_elements(p_history) with ordinality as h(item, n)
+     where h.item ->> 'role' in ('user', 'assistant') and btrim(coalesce(h.item ->> 'content', '')) <> ''
+     order by h.n;
+    insert into public.client_chat_messages (thread_id, author, author_user_id, body) values (v_id, 'client', p_client, v_text);
+    perform private.client_chat_notify(v_id, 'staff');
+    return private.client_chat_json(v_id, false);
+end;
+$function$
+;
+
+-- signature: public.client_chat_status(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_chat_status(p_biz uuid, p_client uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    return jsonb_build_object(
+        'enabled', coalesce((select b.client_assistant_enabled and b.client_chat_staff_enabled
+                               from public.businesses b where b.id = p_biz), false),
+        'open', p_client is not null and exists (
+            select 1 from public.client_chat_threads t
+             where t.biz_id = p_biz and t.client_id = p_client and t.status = 'open'));
+end;
+$function$
+;
+
+-- signature: public.client_chat_sweep(integer)
+CREATE OR REPLACE FUNCTION public.client_chat_sweep(p_limit integer DEFAULT 500)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_total integer := 0;
+    v_count integer;
+begin
+    perform private.client_assistant_service_guard();
+    if p_limit is null or p_limit not between 1 and 5000 then
+        raise exception using errcode = '22023', message = 'CLIENT_CHAT_ARGUMENT_INVALID';
+    end if;
+    update public.client_chat_threads set status = 'closed', closed_at = now(), closed_by = 'auto'
+     where id in (select t.id from public.client_chat_threads t
+                   where t.status = 'open' and greatest(t.last_client_at, t.last_staff_at) < now() - interval '3 days'
+                   limit p_limit for update skip locked);
+    get diagnostics v_total = row_count;
+    delete from public.client_chat_threads
+     where id in (select t.id from public.client_chat_threads t
+                   where t.status = 'closed' and t.closed_at < now() - interval '30 days'
+                   limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
 end;
 $function$
 ;

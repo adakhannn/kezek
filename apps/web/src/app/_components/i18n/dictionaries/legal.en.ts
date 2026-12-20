@@ -36,7 +36,7 @@ export const legalEn = {
     'legal.privacy.s2.notifications.label': 'Notifications:',
     'legal.privacy.s2.notifications.text': 'e-mail, Telegram, WhatsApp number and the device push token, for the channels you turned on in your profile.',
     'legal.privacy.s2.chats.label': 'Chat messages:',
-    'legal.privacy.s2.chats.text': 'what you write to the booking chat on the website, in the app or in WhatsApp, or to the Kezek bot in Telegram; questions staff ask the Assistant in the Business dashboard. If you book for someone else, their name, which the business will see.',
+    'legal.privacy.s2.chats.text': 'what you write to the booking chat on the website, in the app or in WhatsApp, or to the Kezek bot in Telegram; questions staff ask the Assistant in the Business dashboard. If you book for someone else, their name, which the business will see. If you call a person to the chat, your conversation with the Business: its owner, managers and administrators see it, and it is kept for 30 days after the conversation ends.',
     'legal.privacy.s2.location.label': 'Location:',
     'legal.privacy.s2.location.text': 'only if you allow it, to show nearby branches. The coordinates are used only to work out distances; we do not store them.',
     'legal.privacy.s2.tech.label': 'Technical information:',

@@ -1,7 +1,11 @@
 import { answerLanguageLine } from './answerLanguage';
 
+import { clientAssistantEn } from '@/app/_components/i18n/dictionaries/clientAssistant.en';
+import { clientAssistantKy } from '@/app/_components/i18n/dictionaries/clientAssistant.ky';
+import { clientAssistantRu } from '@/app/_components/i18n/dictionaries/clientAssistant.ru';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 
+const STAFF_BUTTON = [clientAssistantRu, clientAssistantKy, clientAssistantEn].map((words) => `"${words['clientChat.staff.button']}"`).join(' / ');
 
 /**
  * The frozen system prompt of the client booking chat (docs/assistant/ASSISTANT.md §v3). Russian, like the owner
@@ -41,7 +45,7 @@ export const CLIENT_ASSISTANT_SYSTEM_PROMPT = `Ты — чат записи од
 Язык ответа указан в служебном сообщении.`;
 
 /** The per-message context, after the cache breakpoint. The salon name is data typed by its owner, quoted. */
-export function clientAssistantContextMessage(params: { today: string; tz: string; salonName: string | null; locale: ReportsLocale; guest?: boolean }): string {
+export function clientAssistantContextMessage(params: { today: string; tz: string; salonName: string | null; locale: ReportsLocale; guest?: boolean; staffButton?: boolean }): string {
     const name = (params.salonName ?? '').replace(/[\r\n]+/g, ' ').slice(0, 120);
     return [
         `Сегодня ${params.today} по календарю заведения (${params.tz}).`,
@@ -51,6 +55,10 @@ export function clientAssistantContextMessage(params: { today: string; tz: strin
         params.guest
             ? 'The client is not signed in to Kezek. You can do everything except my_bookings; never ask them to sign in to get an answer. '
                 + 'On the booking card their button is "Sign in and book" (call it by that name in the language of the answer, not "Book"); after signing in the same chat is open again and one more press books.'
+            : '',
+        params.staffButton
+            ? `In this chat people of the business can answer too. When the client asks for a person, say that the button under the chat (${STAFF_BUTTON} in Russian / Kyrgyz / English) passes this conversation to them and that they will answer right here when they are at work; `
+                + 'for something urgent also give the phone and the opening hours from get_salon_info. Do not promise when they will answer. This replaces the rule that nobody at the business reads this chat.'
             : '',
         answerLanguageLine(params.locale),
     ].filter(Boolean).join('\n');

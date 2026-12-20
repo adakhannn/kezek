@@ -294,6 +294,15 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
         const supplies = data as { branchId?: unknown; staffId?: unknown };
         return suppliesUrl(bizId, supplies.branchId, supplies.staffId);
     }
+    // «Позвать сотрудника» (docs/assistant/ASSISTANT.md §v7): the team's conversation, and the client's chat on the business page.
+    if (data?.type === 'client_chat') {
+        const { threadId } = data as { threadId?: unknown };
+        return UUID.test(bizId) && typeof threadId === 'string' && UUID.test(threadId) ? `kezek://manage-messages/${bizId}/${threadId}` : null;
+    }
+    if (data?.type === 'client_chat_reply') {
+        const { slug } = data as { slug?: unknown };
+        return typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug) ? `kezek://b/${slug}?chat=staff` : null;
+    }
     if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     return data?.type === 'billing' && UUID.test(bizId) ? `kezek://billing/${bizId}` : null;
 }

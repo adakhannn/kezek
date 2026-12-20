@@ -758,7 +758,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | Поле | Значение |
 | --- | --- |
 | Доступ | Публичный; limiter `publicRead` |
-| Успех | 200 `{ ok: true, enabled, viewer, guest_token, whatsapp_url, telegram_url }`: `guest_token` — случайный ключ (64 hex) для посетителя без аккаунта, null для вошедшего и когда гостям писать нельзя (тогда сначала вход); страница держит первый полученный ключ;: `enabled` — показывать ли вход в чат (переключатель включён, сообщения и бюджет месяца не исчерпаны, салон одобрен); `viewer` — ключ истории чата в браузере: 24 hex-символа односторонней свёртки id пользователя (не сам id) или `null` без сессии. Страница хранит историю по «viewer + slug» и стирает чужие; `whatsapp_url` — ссылка «Записаться через WhatsApp» `https://wa.me/<номер>?text=…#k-<код>` или `null`: только когда развёртывание «Записи через WhatsApp» готово, платформенный выключатель и переключатель салона включены, салон одобрен и у него есть сообщения месяца ([WHATSAPP_ASSISTANT](../assistant/WHATSAPP_ASSISTANT.md)); страница и приложение показывают кнопку и при `enabled: false`; `telegram_url` — ссылка «Записаться через Telegram» `https://t.me/<бот>?start=kb1_<код>_<ru\|ky\|en>` (язык запроса) или `null`, по тем же правилам со своими выключателями ([TELEGRAM_ASSISTANT](../assistant/TELEGRAM_ASSISTANT.md)); приложение поле пока не читает |
+| Успех | 200 `{ ok: true, enabled, viewer, guest_token, whatsapp_url, telegram_url, staff_chat }`: `staff_chat` — `{ enabled, open }` (можно ли позвать сотрудника и открыт ли уже разговор) или `null`; `guest_token` — случайный ключ (64 hex) для посетителя без аккаунта, null для вошедшего и когда гостям писать нельзя (тогда сначала вход); страница держит первый полученный ключ;: `enabled` — показывать ли вход в чат (переключатель включён, сообщения и бюджет месяца не исчерпаны, салон одобрен); `viewer` — ключ истории чата в браузере: 24 hex-символа односторонней свёртки id пользователя (не сам id) или `null` без сессии. Страница хранит историю по «viewer + slug» и стирает чужие; `whatsapp_url` — ссылка «Записаться через WhatsApp» `https://wa.me/<номер>?text=…#k-<код>` или `null`: только когда развёртывание «Записи через WhatsApp» готово, платформенный выключатель и переключатель салона включены, салон одобрен и у него есть сообщения месяца ([WHATSAPP_ASSISTANT](../assistant/WHATSAPP_ASSISTANT.md)); страница и приложение показывают кнопку и при `enabled: false`; `telegram_url` — ссылка «Записаться через Telegram» `https://t.me/<бот>?start=kb1_<код>_<ru\|ky\|en>` (язык запроса) или `null`, по тем же правилам со своими выключателями ([TELEGRAM_ASSISTANT](../assistant/TELEGRAM_ASSISTANT.md)); приложение поле пока не читает |
 | Ошибки | Нет: неизвестный slug, выключенное развёртывание, ошибка чтения — `enabled: false`, `whatsapp_url: null`, `telegram_url: null`, страница выглядит как без чата. Выключенное развёртывание отвечает `{enabled: false, viewer: null}`, не читая сессию |
 
 ### POST `/api/public/salons/[slug]/assistant/chat`
@@ -799,6 +799,88 @@ Browser сохраняет только request ID под хешем actor/actio
 | Ошибки | 401; 404 `client_assistant_draft_not_found`; 409 `client_assistant_draft_confirmed` с `details.booking_id`, 409 `client_assistant_draft_busy`; 429; 503 |
 
 Источники: [routes](../../apps/web/src/app/api/public/salons), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [tools](../../apps/web/src/lib/assistant/clientAssistantTools.ts), [drafts](../../apps/web/src/lib/assistant/clientAssistantDraftService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql), [изолированный тест](../../scripts/test-client-assistant-isolated.cjs).
+
+### Разговор клиента с сотрудником
+
+«Позвать сотрудника» ([ASSISTANT §v7](../assistant/ASSISTANT.md#v7-позвать-сотрудника)). Везде действует человек из сессии (cookie или Bearer); права проверяет SQL. Разговор — `{ id, status: 'open' | 'closed', messages: [{ id, author: 'client' | 'staff' | 'assistant', text, at, before_call }] }`; имя ответившего видит только команда.
+
+### GET `/api/public/salons/[slug]/assistant/staff`
+
+<!-- api-contract: GET /api/public/salons/[slug]/assistant/staff -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Вошедший клиент, свой разговор |
+| Успех | 200 `{ ok, thread }`: открытый или завершённый за последние сутки, иначе `null`; чтение отмечает ответы увиденными |
+| Ошибки | 401; 404; 429; 503 |
+
+### POST `/api/public/salons/[slug]/assistant/staff`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/staff -->
+
+| Поле | Значение |
+| --- | --- |
+| Тело | `{ text, history? }` (strict): до 1000 символов; `history` — до 12 реплик разговора с ботом |
+| Действие | Открывает разговор и ставит уведомление команде; уже открытый возвращается как есть |
+| Ошибки | 400; 401; 404; 409 — владелец не включил; 429 — больше 3 вызовов за сутки; 503 |
+
+### POST `/api/public/salons/[slug]/assistant/staff/messages`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/staff/messages -->
+
+| Поле | Значение |
+| --- | --- |
+| Тело | `{ text }` (strict), до 1000 символов |
+| Успех | 200 `{ ok, thread }` |
+| Ошибки | 400; 401; 404; 409 — разговор завершён; 429 — слишком часто или 200 сообщений; 503 |
+
+### POST `/api/public/salons/[slug]/assistant/staff/close`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/staff/close -->
+
+| Поле | Значение |
+| --- | --- |
+| Действие | Клиент возвращается к боту: открытый разговор завершается |
+| Ошибки | 401; 404; 429; 503 |
+
+### GET `/api/client-chats`
+
+<!-- api-contract: GET /api/client-chats -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `?biz=<uuid>`: владелец, роль `admin` или администратор работающего филиала этого бизнеса; иначе 403 |
+| Успех | 200 `{ ok, enabled, waiting, threads }`: `waiting` — сколько клиентов ждут ответа |
+| Ошибки | 400; 401; 403; 429; 503 |
+
+### GET `/api/client-chats/[id]`
+
+<!-- api-contract: GET /api/client-chats/[id] -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у списка; чужой разговор — 404 |
+| Успех | 200 `{ ok, thread }` с именами ответивших и `client_name` |
+| Ошибки | 401; 404; 429; 503 |
+
+### POST `/api/client-chats/[id]/messages`
+
+<!-- api-contract: POST /api/client-chats/[id]/messages -->
+
+| Поле | Значение |
+| --- | --- |
+| Тело | `{ text }` (strict), до 1000 символов |
+| Действие | Ответ виден клиенту в чате; если он его не увидел, через минуту уходит уведомление |
+| Ошибки | 400; 401; 404; 409 — разговор завершён; 429; 503 |
+
+### POST `/api/client-chats/[id]/close`
+
+<!-- api-contract: POST /api/client-chats/[id]/close -->
+
+| Поле | Значение |
+| --- | --- |
+| Действие | Сотрудник завершает разговор |
+| Ошибки | 401; 404; 429; 503 |
 
 ## Границы этого справочника
 

@@ -24,6 +24,7 @@ import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import type { ChatSettings } from '@/lib/bookingChat/settings';
+import { readStaffChatStatus, readStaffChatSwitch, setStaffChatEnabled } from '@/lib/clientChat/clientChatService';
 import { logError } from '@/lib/log';
 import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { readPublicBusinessPage, type PublicBusinessPageData } from '@/lib/publicBusinessPageData';
@@ -101,14 +102,15 @@ export function clientChatViewerKey(userId: string): string {
 }
 
 /**
- * GET /api/public/salons/[slug]/assistant → {enabled, viewer, guest_token, whatsapp_url, telegram_url}. guest_token: a
+ * GET /api/public/salons/[slug]/assistant → {enabled, viewer, guest_token, whatsapp_url, telegram_url, staff_chat}. staff_chat:
+ * {enabled, open}: may a person be called (§v7) and is this client already talking to one. guest_token: a
  * random key for a visitor without an account, null when signed in or when guests may not write (they sign in first). Never an error the page has to
  * handle: anything that goes wrong reads as enabled:false and no links, and the page shows exactly what it showed before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
  * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on;
  * telegram_url is the same for the Kezek bot (docs/assistant/TELEGRAM_ASSISTANT.md).
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, guest_token: null, whatsapp_url: null, telegram_url: null });
+    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, guest_token: null, whatsapp_url: null, telegram_url: null, staff_chat: null });
     if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
     if (!slug) return off();
@@ -119,14 +121,15 @@ export async function runClientAssistantStatusHttp(req: Request, context: unknow
         if (!business) return off(viewer);
         const admin = getServiceClient();
         const locale = await requestLocale();
-        const [status, whatsappUrl, telegramUrl] = await Promise.all([
+        const [status, whatsappUrl, telegramUrl, staffChat] = await Promise.all([
             readClientAssistantStatus(admin, business.id),
             readWhatsAppSalonUrl(admin, business.id, business.name, locale),
             readTelegramBusinessUrl(admin, business.id, business.name, locale),
+            readStaffChatStatus(admin, business.id, user?.id ?? null),
         ]);
         // A new key on every answer: the page keeps the first one it got. Nobody signed in and guests may write.
         const guestToken = !user && status?.guest ? randomBytes(32).toString('hex') : null;
-        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, guest_token: guestToken, whatsapp_url: whatsappUrl, telegram_url: telegramUrl });
+        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, guest_token: guestToken, whatsapp_url: whatsappUrl, telegram_url: telegramUrl, staff_chat: staffChat });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
         return off();
@@ -143,6 +146,8 @@ const bodySchema = z.object({
         content: z.string().max(Math.max(CLIENT_ASSISTANT_LIMITS.maxHistoryChars, CLIENT_ASSISTANT_LIMITS.maxMessageChars) * 2),
     })).min(1).max(CLIENT_ASSISTANT_LIMITS.maxHistoryMessages + 1),
     locale: z.enum(['ru', 'ky', 'en']).optional(),
+    /** This page shows «Позвать сотрудника» (§v7), so the answer may name it. An older app does not send it. */
+    staff_button: z.boolean().optional(),
 });
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -360,7 +365,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                         client: createAssistantClient(),
                         model,
                         messages: conversation.messages,
-                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale, guest: ctx.auth.client.userId === null }),
+                        context: clientAssistantContextMessage({ today, tz, salonName: salon.biz.name ?? null, locale, guest: ctx.auth.client.userId === null, staffButton: parsed.data.staff_button === true }),
                         executeTool: (name, input) => executeClientTool(toolContext, name, input),
                         tools: CLIENT_ASSISTANT_TOOLS,
                         system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
@@ -552,7 +557,7 @@ async function resolveOwner(req?: Request): Promise<OwnerScope | NextResponse> {
 }
 
 /** «Запись через WhatsApp» and «Запись через Telegram» of the settings card; null when one could not be read (no row). */
-type MessengerSections = Record<'whatsapp' | 'telegram', ChatSettings | null>;
+type MessengerSections = Record<'whatsapp' | 'telegram', ChatSettings | null> & { staff: { enabled: boolean } | null };
 
 function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantSettings>>, messengers: MessengerSections): NextResponse {
     if (!result.ok) {
@@ -576,15 +581,17 @@ async function salonNameOf(admin: OwnerScope['admin'], bizId: string): Promise<s
 /** The messenger rows of the settings card. A database without the Telegram migration reads as «telegram: null». */
 async function messengerSections(scope: OwnerScope): Promise<MessengerSections> {
     const [name, locale] = await Promise.all([salonNameOf(scope.admin, scope.bizId), requestLocale()]);
-    const [whatsapp, telegram] = await Promise.all([readWhatsAppSettings, readTelegramSettings].map(
-        (read) => read(scope.admin, scope.bizId, scope.userId, name, locale),
-    ));
-    return { whatsapp: whatsapp.ok ? whatsapp.data : null, telegram: telegram.ok ? telegram.data : null };
+    const [whatsapp, telegram, staff] = await Promise.all([
+        readWhatsAppSettings(scope.admin, scope.bizId, scope.userId, name, locale),
+        readTelegramSettings(scope.admin, scope.bizId, scope.userId, name, locale),
+        readStaffChatSwitch(scope.admin, scope.bizId, scope.userId),
+    ]);
+    return { whatsapp: whatsapp.ok ? whatsapp.data : null, telegram: telegram.ok ? telegram.data : null, staff };
 }
 
 /**
  * GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at,
- * exhausted_reason, required_plan, whatsapp: {connected, enabled, in_plan, available, url} | null, telegram: the same}
+ * exhausted_reason, required_plan, whatsapp: {connected, enabled, in_plan, available, url} | null, telegram: the same, staff: {enabled} | null}
  */
 export async function runClientAssistantSettingsReadHttp(req?: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
@@ -597,6 +604,7 @@ const toggleSchema = z.union([
     z.object({ enabled: z.boolean() }).strict(),
     z.object({ whatsapp_enabled: z.boolean() }).strict(),
     z.object({ telegram_enabled: z.boolean() }).strict(),
+    z.object({ staff_enabled: z.boolean() }).strict(),
 ]);
 const MESSENGER_REFUSALS = {
     whatsapp: {
@@ -609,12 +617,22 @@ const MESSENGER_REFUSALS = {
     },
 } as const;
 
-/** POST /api/dashboard/client-assistant {enabled} | {whatsapp_enabled} | {telegram_enabled} → the same body as GET. */
+/** POST /api/dashboard/client-assistant {enabled} | {whatsapp_enabled} | {telegram_enabled} | {staff_enabled} → the same body as GET. */
 export async function runClientAssistantSettingsWriteHttp(req: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
     const parsed = toggleSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.settings.invalid'], undefined, 400);
+    if ('staff_enabled' in parsed.data) {
+        const changed = await setStaffChatEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.staff_enabled);
+        if (!changed.ok) {
+            return changed.reason === 'forbidden'
+                ? createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403)
+                : createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
+        }
+        const [settings, messengers] = await Promise.all([readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), messengerSections(scope)]);
+        return settingsResponse(settings, messengers);
+    }
     if (!('enabled' in parsed.data)) {
         const [channel, set, enabled] = 'whatsapp_enabled' in parsed.data
             ? ['whatsapp', setWhatsAppEnabled, parsed.data.whatsapp_enabled] as const
