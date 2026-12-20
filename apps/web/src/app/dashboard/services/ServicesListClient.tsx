@@ -1,9 +1,11 @@
 'use client';
 
 import { getServiceName } from '@shared-client/i18n';
+import type { ServiceTemplate } from '@shared-client/serviceTemplates';
 import Link from 'next/link';
 
 import DeleteServiceButton from './DeleteServiceButton';
+import { ServiceTemplatesCard } from './ServiceTemplatesCard';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
@@ -29,12 +31,15 @@ export default function ServicesListClient({
     branchFilter,
     bizName,
     bizCity,
+    templates = [],
 }: {
     list: GroupedService[];
     branches: Branch[];
     branchFilter: string;
     bizName?: string | null;
     bizCity?: string | null;
+    /** Typical services of the business's categories (audit P15б), shown while it has no services. */
+    templates?: ServiceTemplate[];
 }) {
     const { t, locale } = useLanguage();
 
@@ -72,6 +77,10 @@ export default function ServicesListClient({
                     </Link>
                 </div>
             </div>
+
+            {list.length === 0 && !branchFilter ? (
+                <ServiceTemplatesCard templates={templates} branchIds={branches.map((branch) => branch.id)} />
+            ) : null}
 
             <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-3 sm:p-4 shadow-lg border border-gray-200 dark:border-gray-800">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center">

@@ -64,4 +64,11 @@ export const servicesEn = {
     'services.table.status': 'Status',
     'services.title': 'Services',
     'services.unit.minutes': 'min',
+    'services.templates.title': 'Typical services',
+    'services.templates.text': 'Tick what you offer: the services are added switched off. Check the price and time of each and switch it on — only then clients see it.',
+    'services.templates.meta': '{minutes} min · {from}–{to} som (example)',
+    'services.templates.add': 'Add the ticked ones ({count})',
+    'services.templates.adding': 'Adding… {done} of {total}',
+    'services.templates.off': 'Added switched off, to every branch.',
+    'services.templates.failed': 'Could not add a service. The ones already added stay in the list.',
 } as const;

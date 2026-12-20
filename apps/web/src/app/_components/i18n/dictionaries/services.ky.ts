@@ -64,4 +64,11 @@ export const servicesKy = {
     'services.table.status': 'Статус',
     'services.title': 'Кызматтар',
     'services.unit.minutes': 'мүн',
+    'services.templates.title': 'Типтүү кызматтар',
+    'services.templates.text': 'Эмне кыларыңызды белгилеңиз — кызматтар тизмеге өчүк абалда кошулат. Ар биринин баасын жана убактысын текшерип, күйгүзүңүз: ошондо гана кардарлар көрөт.',
+    'services.templates.meta': '{minutes} мүн · {from}–{to} сом (мисал)',
+    'services.templates.add': 'Белгиленгендерди кошуу ({count})',
+    'services.templates.adding': 'Кошулууда… {total} ичинен {done}',
+    'services.templates.off': 'Өчүк абалда, бардык филиалдарга кошулат.',
+    'services.templates.failed': 'Кызматты кошуу болбой калды. Кошулгандары тизмеде калды.',
 } as const;

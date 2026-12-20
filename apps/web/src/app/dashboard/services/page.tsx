@@ -1,3 +1,5 @@
+import { serviceTemplatesFor } from '@shared-client/serviceTemplates';
+
 import ServicesListClient from '@/app/dashboard/services/ServicesListClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -24,7 +26,7 @@ export default async function ServicesListPage({
     const branchFilter =
         Array.isArray(sp.branch) ? (sp.branch[0] ?? '') : (sp.branch ?? '');
 
-    const [{ data: branches, error: branchesError }, { data: services, error }] = await Promise.all([
+    const [{ data: branches, error: branchesError }, { data: services, error }, { data: bizCategories }] = await Promise.all([
         supabase
             .from('branches')
             .select('id,name')
@@ -36,6 +38,8 @@ export default async function ServicesListPage({
             .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id')
             .eq('biz_id', bizId)
             .order('name_ru'),
+        // Typical services by category (audit P15б); a failed read only hides the suggestions.
+        supabase.from('businesses').select('categories').eq('id', bizId).maybeSingle(),
     ]);
 
     // FE-08: an empty branch filter after a failed read would hide the business's branches.
@@ -62,6 +66,7 @@ export default async function ServicesListPage({
             branchFilter={branchFilter}
             bizName={bizName}
             bizCity={bizCity}
+            templates={list.length === 0 ? serviceTemplatesFor(bizCategories?.categories) : []}
         />
     );
 }

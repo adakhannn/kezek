@@ -64,4 +64,11 @@ export const servicesRu = {
     'services.table.status': 'Статус',
     'services.title': 'Услуги',
     'services.unit.minutes': 'мин',
+    'services.templates.title': 'Типовые услуги',
+    'services.templates.text': 'Отметьте, что вы делаете, — услуги появятся в списке выключенными. Проверьте цену и время у каждой и включите: только тогда клиенты их увидят.',
+    'services.templates.meta': '{minutes} мин · {from}–{to} сом (пример)',
+    'services.templates.add': 'Добавить отмеченные ({count})',
+    'services.templates.adding': 'Добавляем… {done} из {total}',
+    'services.templates.off': 'Добавятся выключенными, во все филиалы.',
+    'services.templates.failed': 'Не удалось добавить услугу. Уже добавленные остались в списке.',
 } as const;

@@ -450,6 +450,8 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/services/create/route.ts) → [HTTP](../../apps/web/src/lib/serviceCreateHttpService.ts) → [service и ServiceCreateBody](../../apps/web/src/lib/serviceCreateRouteService.ts).
 
+Типовые услуги (аудит P15б, 21.12.2026): пока у бизнеса нет услуг, страница «Услуги» предлагает список по его категориям ([serviceTemplates](../../packages/shared-client/src/serviceTemplates.ts), шесть категорий `public.categories`). Отмеченные создаются этим же маршрутом по одной, с `active: false` и всеми активными филиалами; цена и время — только пример, клиенты видят услугу после проверки и включения владельцем. Сбой останавливает добавление, уже созданные остаются. В приложении — позже.
+
 Доступ: management context; limiter `normal`. `req.json()` при ошибке превращается в `{}`. Валидация ручная; наличие других service-схем в репозитории не делает их частью этого route.
 
 | Поле | Текущая проверка / значение по умолчанию |

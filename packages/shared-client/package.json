@@ -21,6 +21,7 @@
     "./dayOff": "./src/dayOff.ts",
     "./supplies": "./src/supplies.ts",
     "./sections": "./src/sections.ts",
+    "./serviceTemplates": "./src/serviceTemplates.ts",
     "./clientChat": "./src/clientChat.ts",
     "./favorites": "./src/favorites.ts",
     "./returnReminders": "./src/returnReminders.ts",
