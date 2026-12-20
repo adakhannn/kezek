@@ -42,17 +42,23 @@ const inline = (rows: Button[]) => keyboard(rows.map((item) => [item]));
 
 /** A button is too short to tell two equal names apart: the message lists them with addresses, the buttons carry the numbers. */
 function choicesPayload(sender: string, reply: Extract<ChatReply, { type: 'choices' }>): ChatPayload {
-    const tr = (key: 'choose.past' | 'choose.others') => telegramAssistantText(reply.locale, key);
-    const salons = [...reply.salons.filter((salon) => salon.past), ...reply.salons.filter((salon) => !salon.past)].slice(0, 10);
+    const tr = (key: 'choose.last' | 'choose.past' | 'choose.others') => telegramAssistantText(reply.locale, key);
+    const recent = reply.salons.filter((salon) => salon.biz_id === reply.last);
+    const rest = reply.salons.filter((salon) => salon.biz_id !== reply.last);
+    const salons = [...recent, ...rest.filter((salon) => salon.past), ...rest.filter((salon) => !salon.past)].slice(0, 10);
     const row = (salon: SalonChoice) => {
         const address = clip(line(salon.address), 120);
         return `${salons.indexOf(salon) + 1}. ${clip(line(salon.name), 120)}${address ? ` • ${address}` : ''}`;
     };
-    const past = salons.filter((salon) => salon.past);
-    const others = salons.filter((salon) => !salon.past);
-    const list = past.length > 0
-        ? [tr('choose.past'), ...past.map(row), ...(others.length > 0 ? ['', tr('choose.others'), ...others.map(row)] : [])]
-        : others.map(row);
+    const groups = [
+        { title: tr('choose.last'), salons: recent },
+        { title: tr('choose.past'), salons: salons.filter((salon) => rest.includes(salon) && salon.past) },
+        { title: tr('choose.others'), salons: salons.filter((salon) => rest.includes(salon) && !salon.past) },
+    ].filter((group) => group.salons.length > 0);
+    // Nothing but «others» needs no headings.
+    const list = groups.length === 1 && groups[0].salons.every((salon) => !salon.past)
+        ? groups[0].salons.map(row)
+        : groups.flatMap((group, index) => [...(index > 0 ? [''] : []), group.title, ...group.salons.map(row)]);
     return message(sender, `${reply.body}\n\n${list.join('\n')}`,
         inline(salons.map((salon, index) => button(`${index + 1}. ${line(salon.name)}`, `kb1:s:${salon.biz_id}`))));
 }

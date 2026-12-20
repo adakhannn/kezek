@@ -20,7 +20,7 @@ export type ChatReply =
     /** A booking proposal with «Записаться» and «Отмена». */
     | { type: 'draft'; draftId: string; body: string; locale: ReportsLocale }
     /** Businesses to choose from, the client's past ones first. */
-    | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale }
+    | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale; /** The salon chosen last, shown first (/start). */ last?: string }
     /** «Записаться» pressed by a guest whose number the messenger did not give: a button that shares it. */
     | { type: 'ask_contact'; body: string; locale: ReportsLocale }
     /** A step of the booking by buttons; only a channel with `direct`. */
@@ -34,7 +34,7 @@ export type ChatCommand =
     | { kind: 'code'; code: string; locale: ReportsLocale | null };
 
 /** The texts only a channel with `direct` needs. */
-export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked'
+export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked' | 'startChoice'
     | 'menu.branch' | 'menu.service' | 'menu.master' | 'menu.masterLine' | 'menu.day' | 'menu.time' | 'menu.noTime' | 'menu.dayFull' | 'menu.taken'
     | 'menu.failed' | 'menu.price' | 'menu.minutes' | 'button.other' | 'button.moreServices' | 'button.otherBranch' | 'button.otherService'
     | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps';

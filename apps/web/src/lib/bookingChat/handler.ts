@@ -239,7 +239,7 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
     if (code) return bindCode(code);
     if (command?.kind === 'start' || isStartText(text)) {
         const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
-        if (salon) return bind(salon);
+        if (salon) return (direct && await openStart(choice, salon)) || bind(salon);
         contact.biz_id = null;
         const listed = direct ? await openChoice(choice, direct.text(locale, 'intro')) : null;
         if (listed) return listed;
@@ -317,7 +317,7 @@ const presentSalon = ({ deps, contact }: Choice) => (contact.biz_id ? deps.store
 const stayHint = (choice: Choice, present: SalonRef | null) =>
     (present ? `\n\n${choiceText(choice)('choose.stayHint', { salon: present.name })}` : '');
 
-async function findChoices({ deps, channel, contact, hash, sender }: Choice, query: string | null) {
+async function findChoices({ deps, channel, contact, hash, sender }: Choice, query: string | null, withPresent = false) {
     // The client's own past salons: only through the one account proven to own the number; any doubt = the general list.
     let clientId: string | null = null;
     try {
@@ -325,7 +325,7 @@ async function findChoices({ deps, channel, contact, hash, sender }: Choice, que
     } catch {
         logWarn(channel.logScope, 'Account lookup for the salon list failed', channel.logSender(sender));
     }
-    return deps.store.chooseSalons({ phoneHash: hash, clientId, excludeBizId: query === null ? contact.biz_id : null, query });
+    return deps.store.chooseSalons({ phoneHash: hash, clientId, excludeBizId: query === null && !withPresent ? contact.biz_id : null, query });
 }
 
 /** Too many lists and searches: the choice ends, the client goes on with the present salon. */
@@ -356,6 +356,22 @@ async function openChoice(choice: Choice, intro?: string): Promise<ChatResult | 
     await choice.persist();
     const body = (intro ? `${intro}\n\n` : '') + tr('choose.body') + stayHint(choice, present);
     return DONE([{ type: 'choices', body, salons: found.salons, locale }], 'choice_list');
+}
+
+/**
+ * /start of a client who has been here: where to book is asked again, the last salon first. Null = there is nothing to choose
+ * from (the only salon, the list is limited or not read). Unlike the list of /book, a text typed under it is no salon name:
+ * it goes on with the last salon, as before the tap.
+ */
+async function openStart(choice: Choice, present: SalonRef): Promise<ChatResult | null> {
+    const { channel, locale } = choice;
+    const found = channel.direct ? await findChoices(choice, null, true) : null;
+    if (!channel.direct || !found || found.limited || !found.salons.some((salon) => salon.biz_id !== present.biz_id)) return null;
+    choice.stopChoosing();
+    await choice.persist();
+    const last = found.salons.find((salon) => salon.biz_id === present.biz_id) ?? { biz_id: present.biz_id, name: present.name, address: null, past: false };
+    const salons = [last, ...found.salons.filter((salon) => salon.biz_id !== present.biz_id)];
+    return DONE([{ type: 'choices', body: channel.direct.text(locale, 'startChoice'), salons, last: present.biz_id, locale }], 'choice_start');
 }
 
 /** A bare yes or no, with whatever punctuation follows it («да!», «отмена)»): never a salon name. */

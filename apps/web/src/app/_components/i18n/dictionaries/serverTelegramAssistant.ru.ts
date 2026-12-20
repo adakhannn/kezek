@@ -37,6 +37,8 @@ export const serverTelegramAssistantRu = {
     'server.telegramAssistant.otherSalon': 'Чтобы записаться в другое заведение, откройте его страницу в Kezek и нажмите «Записаться через Telegram».',
     'server.telegramAssistant.choose.notFound': 'Не нашёл такого заведения среди тех, где можно записаться через Telegram. Проверьте название или нажмите /book, чтобы снова увидеть список.',
     'server.telegramAssistant.choose.none': 'Других заведений с записью через Telegram пока нет.',
+    'server.telegramAssistant.startChoice': 'Куда хотите записаться? Выберите заведение. Если нужного нет в списке, нажмите /book.',
+    'server.telegramAssistant.choose.last': 'Вы выбирали в прошлый раз',
     'server.telegramAssistant.choose.stay': 'Остаёмся в «{salon}». Выберите услугу или напишите своими словами, что нужно и когда удобно.',
     'server.telegramAssistant.choose.unavailable': 'Это заведение сейчас не принимает запись через Telegram. Выбрать другое: /book.',
     'server.telegramAssistant.codeUnknown': 'Это заведение сейчас не принимает запись через Telegram. Запишитесь на его странице в Kezek или выберите другое: /book.',

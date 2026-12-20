@@ -160,12 +160,32 @@ describe('commands', () => {
         expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ biz_id: null }));
     });
 
-    test('/start without a business: greeting and the list in the language of the app; with one: its greeting', async () => {
+    test('/start without a business: greeting and the list in the language of the app; with one: the choice again in the language of the conversation', async () => {
         const { replies: [reply] } = await setup(null).run(lease({ message_text: '/start en' }));
         expect(String(reply.text).startsWith(telegramAssistantText('en', 'intro'))).toBe(true);
         expect(buttons(reply)).toHaveLength(2);
         // A known client keeps the language of the conversation, not the one of the phone.
-        expect((await setup().run(lease({ message_text: '/start en' }))).replies[0].text).toBe(t('welcome', { salon: SALON.name }));
+        expect(String((await setup().run(lease({ message_text: '/start en' }))).replies[0].text).startsWith(t('startChoice'))).toBe(true);
+    });
+
+    test('/start of a client who has been here: the last business first, nothing changes until a tap, a typed text goes on with it', async () => {
+        const { run, store } = setup();
+        const { replies: [reply], outcome } = await run(lease({ message_text: '/start ru' }));
+        expect(outcome).toBe('choice_start');
+        expect(String(reply.text)).toBe(`${t('startChoice')}\n\n${t('choose.last')}\n1. Айгүл\n\n${t('choose.others')}\n2. Айгүл • ул. Ленина 1`);
+        expect(buttons(reply)).toEqual([['1. Айгүл', `kb1:s:${BIZ}`], ['2. Айгүл', `kb1:s:${OTHER}`]]);
+        expect(store.chooseSalons).toHaveBeenCalledWith(expect.objectContaining({ excludeBizId: null, query: null }));
+        expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ biz_id: BIZ, choosing_until: null }));
+    });
+
+    test.each([
+        ['it is the only one', { limited: false, salons: [LIST[1]] }], ['the list is limited', { limited: true, salons: [] }], ['no list could be read', null],
+    ])('/start goes straight to the last business when %s', async (_name, found) => {
+        const { run, store } = setup();
+        store.chooseSalons.mockResolvedValue(found as never);
+        const { replies: [reply], outcome } = await run(lease({ message_text: '/start ru' }));
+        expect(outcome).toBe('salon_bound');
+        expect(reply.text).toBe(t('welcome', { salon: SALON.name }));
     });
 
     test('nobody takes bookings in Telegram yet', async () => {
@@ -422,9 +442,9 @@ describe('booking by buttons', () => {
     }
     const all = (reply: ChatPayload) => (markup(reply).inline_keyboard ?? []).flat().map((item) => item.callback_data);
 
-    test('/start and /book show the services of the business and a way to another one', async () => {
-        for (const message of ['/start ru', '/start kb1_abc234_ru']) {
-            const { replies: [reply] } = await guided().run(lease({ message_text: message }));
+    test('a business, once chosen, and /book show the services of the business and a way to another one', async () => {
+        for (const item of [press(`kb1:s:${BIZ}`), lease({ message_text: '/start kb1_abc234_ru' })]) {
+            const { replies: [reply] } = await guided().run(item);
             expect(reply.text).toBe(t('welcome', { salon: SALON.name }));
             expect(buttons(reply)).toEqual([['Стрижка • 800 сом', `kb1:v:${S}`], ['Другое место', 'kb1:l:list']]);
         }
@@ -541,7 +561,7 @@ describe('booking by buttons', () => {
 });
 
 describe('texts', () => {
-    const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.foreign', 'contact.notNeeded', 'contact.linked',
+    const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.foreign', 'contact.notNeeded', 'contact.linked', 'startChoice', 'choose.last',
         'otherSalon', 'choose.body', 'choose.stayHint', 'choose.found', 'choose.notFound', 'choose.none', 'choose.stay', 'choose.left', 'choose.limited', 'choose.unavailable', 'codeUnknown',
         'stopped', 'started', 'unavailable', 'busy', 'salonBusy', 'monthLimit', 'dayLimit', 'draft.title', 'draft.hint', 'booked', 'manageLink', 'manageCall', 'manageSalon', 'alreadyBooked',
         'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain',

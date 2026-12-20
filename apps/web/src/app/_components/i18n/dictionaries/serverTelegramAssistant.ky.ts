@@ -37,6 +37,8 @@ export const serverTelegramAssistantKy: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.otherSalon': 'Башка жерге жазылуу үчүн Kezek\'теги анын барагын ачып, «Telegram аркылуу жазылуу» баскычын басыңыз.',
     'server.telegramAssistant.choose.notFound': 'Telegram аркылуу жазылса боло турган жерлердин арасынан мындайды таппадым. Аталышын текшериңиз же тизмени кайра көрүү үчүн /book басыңыз.',
     'server.telegramAssistant.choose.none': 'Азырынча Telegram аркылуу жазылса боло турган башка жер жок.',
+    'server.telegramAssistant.startChoice': 'Кайда жазылгыңыз келет? Тейлөө жайын тандаңыз. Тизмеде жок болсо, /book басыңыз.',
+    'server.telegramAssistant.choose.last': 'Акыркы тандаганыңыз',
     'server.telegramAssistant.choose.stay': '«{salon}» менен калабыз. Кызматты тандаңыз же эмне керек жана качан ыңгайлуу экенин өз сөзүңүз менен жазыңыз.',
     'server.telegramAssistant.choose.unavailable': 'Бул жерге азыр Telegram аркылуу жазылууга болбойт. Башкасын тандоо: /book.',
     'server.telegramAssistant.codeUnknown': 'Бул жерге азыр Telegram аркылуу жазылууга болбойт. Kezek\'теги барагынан жазылыңыз же башкасын тандаңыз: /book.',
