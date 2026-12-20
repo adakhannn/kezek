@@ -91,7 +91,7 @@ test('увольнение: права уходят с карточкой, вл�
     await test.step('владелец увольняет свою карточку и видит записи', async () => {
         expect((await owner.request.post(`/api/staff/${users.owner.card}/dismiss`)).status()).toBe(200);
         expect(await rights('owner')).toEqual({ keys: ['owner'], branches: 0 });
-        await openBookingsTab(owner, 'История и поиск');
+        await openBookingsTab(owner, 'Все записи');
         await expect(owner.getByText('E2E Клиент увольнения').first()).toBeVisible({ timeout: 30_000 });
     });
 

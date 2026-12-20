@@ -121,7 +121,7 @@ test.describe('Полный цикл бронирования', () => {
         await expect(sheet.getByTestId('reschedule-day-heading')).toBeVisible();
         // Times of the master (the fixture works 08:00–22:00) in Утро / День / Вечер rows, with the live count.
         await expect(sheet.getByTestId('time-slot').first()).toBeVisible({ timeout: 15_000 });
-        await expect(sheet.getByTestId('reschedule-day-count')).toHaveText(/\d+ (окно|окна|окон)/);
+        await expect(sheet.getByTestId('reschedule-day-count')).toHaveText(/\d+ (место|места|мест)/);
         await expect(sheet.getByTestId('reschedule-confirm')).toBeDisabled();
 
         await sheet.getByRole('button', { name: 'Не переносить' }).click();
