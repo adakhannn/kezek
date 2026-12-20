@@ -28,9 +28,9 @@ export function SelectCabinetClient({ options }: Props) {
     const [rememberChoice, setRememberChoice] = useState(true);
     const labels: Record<CabinetOption['labelKey'], string> = {
         'selectCabinet.optionAdmin': t('selectCabinet.optionAdmin', 'Админ-панель'),
-        'selectCabinet.optionDashboard': t('selectCabinet.optionDashboard', 'Кабинет бизнеса'),
+        'selectCabinet.optionDashboard': t('selectCabinet.optionDashboard', 'Бизнес'),
         'selectCabinet.optionAdministrator': t('selectCabinet.optionAdministrator', 'Кабинет администратора'),
-        'selectCabinet.optionStaff': t('selectCabinet.optionStaff', 'Кабинет сотрудника'),
+        'selectCabinet.optionStaff': t('selectCabinet.optionStaff', 'Работа'),
         'selectCabinet.optionCabinet': t('selectCabinet.optionCabinet', 'Мои записи'),
     };
 

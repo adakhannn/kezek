@@ -13,13 +13,16 @@ jest.mock('@/app/dashboard/bookings/components/DashboardBookingsListSection', ()
 jest.mock('@/app/dashboard/bookings/components/QuickDesk', () => ({QuickDesk: () => null}));
 
 test.each([['ru', bookingsRu], ['ky', bookingsKy], ['en', bookingsEn]] as const)(
-    'localizes workspace summary headings and QuickDesk copy in %s', (locale, dictionary) => {
+    'shows the workspace in plain words, without QuickDesk, mode badges or IDs, in %s (audit U6)', (locale, dictionary) => {
         jest.mocked(useLanguage).mockReturnValue({locale, t: (key: string, fallback?: string) =>
             (dictionary as Record<string, string>)[key] ?? fallback ?? key,
         } as ReturnType<typeof useLanguage>);
         render(<AdminBookingsView bizId="biz" services={[]} staff={[]} branches={[]} />);
-        expect(screen.getByText(dictionary['bookings.desk.today'], {selector: 'p'})).toBeTruthy();
-        expect(screen.getByText(dictionary['bookings.workspace.summary.historyTitle'])).toBeTruthy();
+        expect(screen.getByText(dictionary['bookings.subtitle'])).toBeTruthy();
+        expect(screen.getByText(dictionary['bookings.workspace.tab.calendar'])).toBeTruthy();
+        expect(document.body.textContent).not.toContain('QuickDesk');
+        expect(document.body.textContent).not.toContain(dictionary['bookings.workspace.mode.operations']);
+        expect(dictionary['bookings.tabs.desk']).not.toContain('QuickDesk');
         expect(dictionary['bookings.desk.primaryActionDesc']).not.toContain('action bar');
         if (locale !== 'en') {
             expect(screen.queryByText('Today')).toBeNull();

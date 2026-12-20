@@ -220,7 +220,7 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
             <FinanceHeaderSection
                 showHeader={showHeader}
                 staffId={staffId}
-                title={t('staff.finance.title', 'Финансы')}
+                title={t('staff.finance.title', 'Смена')}
                 subtitle={t('staff.finance.subtitle', 'Управление сменой, клиентами и тем, сколько получает сотрудник и бизнес')}
             />
 

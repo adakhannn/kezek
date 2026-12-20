@@ -1,5 +1,5 @@
 export const walkInQueueKy = {
-    'queue.tab': 'Кезек',
+    'queue.tab': 'Жандуу кезек',
     'queue.workspace.title': 'Тирүү кезек',
     'queue.workspace.description': 'Залдагы кардарлар чеберлер боюнча: кийинкини чакырыңыз, визиттин башталышын жана бүтүшүн белгилеңиз. Кезектеги орун — чебердин бош убактысындагы чыныгы жазылуу.',
     'queue.workspace.chip': 'Тирүү кезек',

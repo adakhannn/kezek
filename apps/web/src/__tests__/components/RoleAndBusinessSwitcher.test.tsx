@@ -71,7 +71,7 @@ describe('RoleAndBusinessSwitcher', () => {
     it('switches cabinets without duplicating the business selector', async () => {
         renderSwitcher(owner);
 
-        const trigger = await screen.findByRole('button', { name: 'Business dashboard' });
+        const trigger = await screen.findByRole('button', { name: 'Business' });
         expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
         fireEvent.click(trigger);
 
@@ -80,7 +80,7 @@ describe('RoleAndBusinessSwitcher', () => {
         expect(screen.queryByText('Businesses')).toBeNull();
         expect(screen.queryByText('Owner / manager')).toBeNull();
 
-        const current = screen.getByRole('menuitem', { name: 'Business dashboard' });
+        const current = screen.getByRole('menuitem', { name: 'Business' });
         expect(current.getAttribute('aria-current')).toBe('page');
         expect(screen.getByRole('menuitem', { name: 'My bookings' })).toBeTruthy();
         // «Выйти» lives in the same account menu (client design §4.7).
@@ -105,7 +105,7 @@ describe('RoleAndBusinessSwitcher', () => {
     it('shows the actual current cabinet instead of the highest available role', async () => {
         pathname = '/dashboard/bookings';
         renderSwitcher(owner);
-        expect(await screen.findByRole('button', { name: 'Business dashboard' })).toBeTruthy();
+        expect(await screen.findByRole('button', { name: 'Business' })).toBeTruthy();
     });
 
     it('does not repeat «My bookings» in the trigger inside the client cabinet', async () => {
@@ -119,7 +119,7 @@ describe('RoleAndBusinessSwitcher', () => {
         pathname = '/';
         const { rerender } = renderSwitcher(owner);
         fireEvent.click(await screen.findByRole('button', { name: 'Owner' }));
-        expect(screen.getByRole('menuitem', { name: 'Business dashboard' })).toBeTruthy();
+        expect(screen.getByRole('menuitem', { name: 'Business' })).toBeTruthy();
 
         expect(mockAuthListener).toEqual(expect.any(Function));
         act(() => mockAuthListener!('SIGNED_IN', { user: { id: 'client-1' } }));
@@ -134,7 +134,7 @@ describe('RoleAndBusinessSwitcher', () => {
         );
         // A client-only account without a name: the trigger reads «Account».
         fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
-        expect(screen.queryByRole('menuitem', { name: 'Business dashboard' })).toBeNull();
+        expect(screen.queryByRole('menuitem', { name: 'Business' })).toBeNull();
         expect(screen.getByRole('menuitem', { name: 'My bookings' })).toBeTruthy();
     });
 

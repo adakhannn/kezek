@@ -69,7 +69,7 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
             } satisfies WorkspaceNavItem] : []),
             ...(financeOn ? [{
                 href: '/staff/finance',
-                label: t('staff.nav.finance', 'Финансы'),
+                label: t('staff.nav.finance', 'Смена'),
                 mobilePrimary: true,
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -86,7 +86,7 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
 
     return (
         <WorkspaceSidebarShell
-            title={t('staff.cabinet.title', 'Кабинет сотрудника')}
+            title={t('staff.cabinet.title', 'Работа')}
             subtitle={currentBusinessName || `${t('staff.cabinet.id', 'ID:')} ${staffId.slice(0, 8)}...`}
             headerSlot={staffOptions.length > 1 ? <StaffBusinessSwitcher options={staffOptions} currentStaffId={staffId} /> : undefined}
             badge={t('staff.sidebar.workspaceBadge', 'Staff Workspace')}

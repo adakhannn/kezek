@@ -61,7 +61,7 @@ test.describe('Восстановление после ошибок', () => {
             else await route.continue();
         });
 
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
         await page.getByRole('button', { name: 'Завтра', exact: true }).click();
         await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });

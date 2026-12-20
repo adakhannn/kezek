@@ -33,7 +33,7 @@ async function fillDeskVisit(page: Page, service = 'Стрижка') {
 
 /** Opens the list tab and finds the row of a fixture booking by client name. */
 async function bookingRow(page: Page, clientName: string) {
-    await openBookingsTab(page, 'История и поиск');
+    await openBookingsTab(page, 'Все записи');
     await page.getByLabel('Поиск', { exact: true }).fill(clientName);
     const row = page.locator('tr', { hasText: clientName });
     await expect(row).toHaveCount(1, { timeout: 15_000 });
@@ -58,7 +58,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен создать бронирование через QuickDesk (новый клиент)', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         const time = await fillDeskVisit(page);
         await time.selectOption({ index: 1 });
 
@@ -77,7 +77,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен создать бронирование для существующего клиента', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         const time = await fillDeskVisit(page, 'Укладка');
         await time.selectOption({ index: 1 });
 
@@ -93,7 +93,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен корректно обработать быстрое создание нескольких бронирований', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         const run = Date.now();
         for (const name of [`Быстрое бронирование 1 ${run}`, `Быстрое бронирование 2 ${run}`]) {
             const time = await fillDeskVisit(page);
@@ -108,14 +108,14 @@ test.describe('QuickDesk - управление бронированиями', (
             expect(first).toMatch(/\d{2}:\d{2}–\d{2}:\d{2}/);
         }
 
-        await openBookingsTab(page, 'История и поиск');
+        await openBookingsTab(page, 'Все записи');
         await page.getByLabel('Поиск', { exact: true }).fill(String(run));
         await expect(page.locator('tr', { hasText: `Быстрое бронирование 1 ${run}` })).toHaveCount(1);
         await expect(page.locator('tr', { hasText: `Быстрое бронирование 2 ${run}` })).toHaveCount(1);
     });
 
     test('без мастера услуга и время недоступны', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
 
         await expect(page.getByLabel('Услуга', { exact: true })).toBeDisabled();
@@ -125,7 +125,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('прошедшая дата не выбирается', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         const date = page.getByLabel('Дата', { exact: true });
         await expect(date).toHaveAttribute('min', businessDate(0));
         await expect(date).toHaveValue(businessDate(0));

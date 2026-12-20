@@ -42,7 +42,6 @@ export default function AdminBookingsView({
                     'queue.workspace.description',
                     'Клиенты в зале по мастерам: позовите следующего, отметьте начало и конец визита. Место в очереди — это настоящая запись в свободное время мастера.',
                 ),
-                chip: t('queue.workspace.chip', 'Живая очередь'),
             };
         }
         if (tab === 'desk') {
@@ -52,7 +51,6 @@ export default function AdminBookingsView({
                     'bookings.workspace.tab.quickdeskDesc',
                     'Операторский режим для быстрой записи у стойки: клиент, услуга, мастер и ближайший слот без лишних переходов.',
                 ),
-                chip: t('bookings.workspace.mode.operations', 'Операционный режим'),
             };
         }
 
@@ -63,7 +61,6 @@ export default function AdminBookingsView({
                     'bookings.workspace.tab.listDesc',
                     'Поиск, история, статусы и ручная обработка бронирований в одном рабочем списке.',
                 ),
-                chip: t('bookings.workspace.mode.searchHistory', 'Поиск и история'),
             };
         }
 
@@ -73,7 +70,6 @@ export default function AdminBookingsView({
                 'bookings.workspace.tab.calendarDesc',
                 'Дневной обзор по мастерам и времени, чтобы команда быстро видела загрузку и свободные окна.',
             ),
-            chip: t('bookings.workspace.mode.todayCalendar', 'Сегодня'),
         };
     }, [tab, t]);
 
@@ -83,33 +79,11 @@ export default function AdminBookingsView({
             <CancelRequestsPanel bizId={bizId} timeZone={timezone} />
             <section className="rounded-[30px] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-md)] sm:p-5 lg:p-6">
                 <PageHeader
-                    eyebrow={
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                            <span className="inline-flex h-2 w-2 rounded-full bg-[var(--accent-primary)]" />
-                            {tabMeta.chip}
-                        </span>
-                    }
                     title={t('bookings.title', 'Записи')}
                     description={t(
                         'bookings.subtitle',
-                        'Единое операционное рабочее место для сегодняшнего потока, истории бронирований и быстрой записи клиентов.',
+                        'День, все записи и быстрая запись у стойки',
                     )}
-                    meta={
-                        <div className="grid gap-2 text-sm text-[var(--text-muted)] sm:grid-cols-3">
-                            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-3">
-                                <p className="type-label text-[var(--text-secondary)]">{t('bookings.desk.today', 'Сегодня')}</p>
-                                <p className="type-caption mt-1">{t('bookings.workspace.summary.today', 'Откройте календарь, чтобы увидеть смены и ближайшие окна по мастерам.')}</p>
-                            </div>
-                            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-3">
-                                <p className="type-label text-[var(--text-secondary)]">{t('bookings.workspace.summary.historyTitle', 'История')}</p>
-                                <p className="type-caption mt-1">{t('bookings.workspace.summary.history', 'Список помогает быстро искать прошлые и текущие бронирования по клиенту, ID и статусу.')}</p>
-                            </div>
-                            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-3">
-                                <p className="type-label text-[var(--text-secondary)]">QuickDesk</p>
-                                <p className="type-caption mt-1">{t('bookings.workspace.summary.quickdesk', 'Режим стойки сокращает путь до новой записи, когда клиент уже перед администратором.')}</p>
-                            </div>
-                        </div>
-                    }
                 />
 
                 <div className="mt-5">

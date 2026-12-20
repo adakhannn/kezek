@@ -105,7 +105,7 @@ export default async function Page() {
                                 href="/staff"
                                 className="text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                             >
-                                {t('header.staffCabinet', 'Кабинет сотрудника')}
+                                {t('header.staffCabinet', 'Работа')}
                             </Link>
                         </div>
                     </main>
@@ -140,7 +140,7 @@ export default async function Page() {
                                 href="/staff"
                                 className="text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                             >
-                                {t('header.staffCabinet', 'Кабинет сотрудника')}
+                                {t('header.staffCabinet', 'Работа')}
                             </Link>
                         </div>
                     </main>

@@ -75,7 +75,7 @@ test.describe('Салон переносит запись', () => {
     test('клиент видит перенос и отказывается в одно нажатие', async ({ page, browser }) => {
         const id = await bookForMaster(page, null);
         // From the list of bookings, as the desk works.
-        await openBookingsTab(page, 'История и поиск');
+        await openBookingsTab(page, 'Все записи');
         await page.getByLabel('Поиск', { exact: true }).fill(id);
         const row = page.locator('tr', { hasText: id });
         await expect(row).toHaveCount(1, { timeout: 15_000 });

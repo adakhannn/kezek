@@ -87,7 +87,7 @@ export default function StaffCabinet({
                         </div>
                         <div className="flex-1 text-center sm:text-left">
                             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-                                {formatStaffName(staffName) || t('staff.cabinet.title', 'Кабинет сотрудника')}
+                                {formatStaffName(staffName) || t('staff.cabinet.title', 'Работа')}
                             </h1>
                         </div>
                     </div>

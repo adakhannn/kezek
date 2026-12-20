@@ -1,5 +1,5 @@
 export const walkInQueueEn = {
-    'queue.tab': 'Queue',
+    'queue.tab': 'Live queue',
     'queue.workspace.title': 'Live queue',
     'queue.workspace.description': 'Walk-in clients by master: call the next one, mark the start and the end of the visit. A place in the queue is a real booking in the master\'s free time.',
     'queue.workspace.chip': 'Live queue',

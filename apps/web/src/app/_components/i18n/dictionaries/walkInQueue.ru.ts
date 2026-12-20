@@ -1,7 +1,7 @@
 // Live queue «Записаться следующим» (docs/WALK_IN_QUEUE.md §11): the reception section of /dashboard/bookings
 // and the settings block of /dashboard/settings.
 export const walkInQueueRu = {
-    'queue.tab': 'Очередь',
+    'queue.tab': 'Живая очередь',
     'queue.workspace.title': 'Живая очередь',
     'queue.workspace.description': 'Клиенты в зале по мастерам: позовите следующего, отметьте начало и конец визита. Место в очереди — это настоящая запись в свободное время мастера.',
     'queue.workspace.chip': 'Живая очередь',

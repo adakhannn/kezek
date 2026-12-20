@@ -145,10 +145,10 @@ export async function expectBookingCreated(page: Page, texts = RUSSIAN_TEXTS): P
     return id;
 }
 
-/** Opens a tab of the dashboard bookings workspace (Календарь / Список / QuickDesk). */
+/** Opens a tab of the dashboard bookings workspace (День / Все записи / Быстрая запись). */
 export async function openBookingsTab(
     page: Page,
-    tab: 'Календарь (сегодня)' | 'История и поиск' | 'Сегодня (QuickDesk)',
+    tab: 'День' | 'Все записи' | 'Быстрая запись',
 ): Promise<void> {
     await page.goto('/dashboard/bookings');
     const button = page.getByRole('tab', { name: tab, exact: true });
@@ -270,7 +270,7 @@ export async function shiftSummaryAmount(page: Page, label: string): Promise<num
 
 /** The owner books a client for tomorrow with «E2E Мастер»: a new guest, or (null) the account of the seed. Returns the start of the booking id. */
 export async function bookForMaster(page: Page, clientName: string | null): Promise<string> {
-    await openBookingsTab(page, 'Сегодня (QuickDesk)');
+    await openBookingsTab(page, 'Быстрая запись');
     await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
     await page.getByRole('button', { name: 'Завтра', exact: true }).click();
     await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));

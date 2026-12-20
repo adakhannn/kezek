@@ -36,10 +36,10 @@ export function BookingsViewTabs({
             stretch
             className="w-full"
             items={[
-                { key: 'calendar', label: t('bookings.tabs.calendar', 'Календарь') },
-                { key: 'list', label: t('bookings.tabs.list', 'Список') },
-                { key: 'desk', label: t('bookings.tabs.desk', 'QuickDesk') },
-                ...(showQueue ? [{ key: 'queue', label: t('queue.tab', 'Очередь') }] : []),
+                { key: 'calendar', label: t('bookings.tabs.calendar', 'День') },
+                { key: 'list', label: t('bookings.tabs.list', 'Все записи') },
+                { key: 'desk', label: t('bookings.tabs.desk', 'Быстрая запись') },
+                ...(showQueue ? [{ key: 'queue', label: t('queue.tab', 'Живая очередь') }] : []),
             ]}
         />
     );

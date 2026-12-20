@@ -31,7 +31,7 @@ test.describe('Страницы финансов сотрудника', () => {
             const response = await page.goto('/staff/finance');
             expect(response?.status()).toBe(200);
 
-            await expect(page.getByRole('heading', { name: 'Финансы' }).first()).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Смена' }).first()).toBeVisible();
             await expect(page.getByRole('button', { name: /^Текущая смена/ }).first()).toBeVisible();
             await expect(page.getByRole('button', { name: /^Клиенты/ }).first()).toBeVisible();
             await expect(page.getByRole('button', { name: /^Статистика/ }).first()).toBeVisible();

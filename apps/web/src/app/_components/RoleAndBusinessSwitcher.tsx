@@ -39,9 +39,9 @@ export function hasWorkspace(roles: ShellRoles): boolean {
 /** The cabinets an account can open, in the header's order. */
 export function cabinetLinksFor(roles: ShellRoles, t: Translate): CabinetLink[] {
     const links: CabinetLink[] = [];
-    if (roles.hasDashboard) links.push({ href: '/dashboard', label: t('header.businessCabinet', 'Кабинет бизнеса') });
+    if (roles.hasDashboard) links.push({ href: '/dashboard', label: t('header.businessCabinet', 'Бизнес') });
     if (roles.hasAdministrator) links.push({ href: '/administrator', label: t('header.administratorCabinet', 'Кабинет администратора') });
-    if (roles.hasStaff) links.push({ href: '/staff', label: t('header.staffCabinet', 'Кабинет сотрудника') });
+    if (roles.hasStaff) links.push({ href: '/staff', label: t('header.staffCabinet', 'Работа') });
     if (roles.hasCabinet) links.push({ href: '/cabinet', label: t('header.myBookings', 'Мои записи') });
     if (roles.hasAdmin) links.push({ href: '/admin', label: t('header.adminPanel', 'Админ-панель') });
     return links;

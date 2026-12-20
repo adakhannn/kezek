@@ -103,7 +103,7 @@ describe('MobileHeaderMenu', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
         expect(screen.getByText('Synthetic Master')).toBeTruthy();
         expect(screen.queryByRole('link', { name: 'Войти' })).toBeNull();
-        expect(screen.getByRole('link', { name: 'Кабинет сотрудника' }).getAttribute('href')).toBe('/staff');
+        expect(screen.getByRole('link', { name: 'Работа' }).getAttribute('href')).toBe('/staff');
         expect(screen.getByRole('link', { name: 'Мои записи' }).getAttribute('aria-current')).toBe('page');
         expect(screen.getByRole('button', { name: 'Выйти' })).toBeTruthy();
         // No nested dropdown inside the burger.
@@ -111,6 +111,6 @@ describe('MobileHeaderMenu', () => {
 
         rerender(<MobileHeaderMenu account={{ ...staffAccount, label: null, roles: { ...staffAccount.roles, hasStaff: false } }} />);
         expect(screen.getByText('Аккаунт')).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Кабинет сотрудника' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Работа' })).toBeNull();
     });
 });

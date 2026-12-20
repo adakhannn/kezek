@@ -20,8 +20,8 @@ export const selectBusinessRu = {
     'selectCabinet.subtitle': 'У вас есть доступ к нескольким кабинетам.',
     'selectCabinet.title': 'Как вы хотите зайти?',
     'selectCabinet.optionAdmin': 'Админ-панель',
-    'selectCabinet.optionDashboard': 'Кабинет бизнеса',
+    'selectCabinet.optionDashboard': 'Бизнес',
     'selectCabinet.optionAdministrator': 'Кабинет администратора',
-    'selectCabinet.optionStaff': 'Кабинет сотрудника',
+    'selectCabinet.optionStaff': 'Работа',
     'selectCabinet.optionCabinet': 'Мои записи',
 } as const;

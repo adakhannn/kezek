@@ -20,9 +20,9 @@ jest.mock('@/components/scheduling/ScheduleCalendar', () => ({__esModule:true,de
 jest.mock('@/app/_components/workspace/WorkspaceNavigation', () => ({WorkspaceSidebarShell:({badge,navTitle,items}:{badge:string;navTitle:string;items:{href:string;label:string}[]}) => <aside><p>{badge}</p><p>{navTitle}</p>{items.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</aside>}));
 
 const cases = [
-    ['ru',staffRu,'Кабинет сотрудника','Разделы кабинета','Расписание','Финансы'],
-    ['ky',staffKy,'Кызматкердин кабинети','Кабинеттин бөлүмдөрү','График','Каржы'],
-    ['en',staffEn,'Staff workspace','Workspace sections','Schedule','Finance'],
+    ['ru',staffRu,'Работа','Разделы кабинета','Расписание','Смена'],
+    ['ky',staffKy,'Иш','Кабинеттин бөлүмдөрү','График','Смена'],
+    ['en',staffEn,'Work','Workspace sections','Schedule','Shift'],
 ] as const;
 
 test.each(cases)('localizes staff workspace sidebar in %s', (locale,dictionary,badge,sections,schedule,finance) => {

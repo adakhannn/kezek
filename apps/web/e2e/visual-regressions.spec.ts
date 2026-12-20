@@ -125,13 +125,13 @@ test.describe('Visual regressions: workspace pages', () => {
     });
 
     test('dashboard bookings quickdesk stays stable', async ({ page }) => {
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         await expect(page.getByRole('button', { name: 'Создать запись' })).toBeVisible();
         await takeStablePageScreenshot(page, 'workspace-dashboard-bookings-quickdesk.png');
     });
 
     test('dashboard bookings list tab stays stable', async ({ page }) => {
-        await openBookingsTab(page, 'История и поиск');
+        await openBookingsTab(page, 'Все записи');
         // The list shows the fixture's future bookings; the search keeps it independent of other runs.
         await page.getByLabel('Поиск', { exact: true }).fill('E2E Ожидает');
         await expect(page.locator('tr', { hasText: 'E2E Ожидает' })).toHaveCount(1);
@@ -167,7 +167,7 @@ test.describe('Visual regressions: workspace pages', () => {
 
     test('mobile quickdesk stays stable', async ({ page }) => {
         await setMobileViewport(page);
-        await openBookingsTab(page, 'Сегодня (QuickDesk)');
+        await openBookingsTab(page, 'Быстрая запись');
         await expect(page.getByRole('button', { name: 'Создать запись' })).toBeVisible();
         await takeStablePageScreenshot(page, 'workspace-mobile-quickdesk.png');
     });

@@ -35,8 +35,8 @@ test.describe('Переключение ролей и бизнеса', () => {
             await expect(page.getByRole('heading', { name: /как вы хотите зайти/i })).toBeVisible();
 
             const main = page.locator('main');
-            await expect(main.getByRole('button', { name: 'Кабинет бизнеса' })).toBeVisible();
-            await expect(main.getByRole('button', { name: 'Кабинет сотрудника' })).toBeVisible();
+            await expect(main.getByRole('button', { name: 'Бизнес', exact: true })).toBeVisible();
+            await expect(main.getByRole('button', { name: 'Работа', exact: true })).toBeVisible();
             await expect(main.getByRole('button', { name: 'Мои записи' })).toBeVisible();
         });
 
@@ -63,20 +63,20 @@ test.describe('Переключение ролей и бизнеса', () => {
             await expect(switcher(page)).toBeVisible();
             await switcher(page).click();
             const menu = page.getByRole('menu');
-            await expect(menu.getByRole('menuitem', { name: 'Кабинет бизнеса' })).toBeVisible();
-            await expect(menu.getByRole('menuitem', { name: 'Кабинет сотрудника' })).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: 'Бизнес', exact: true })).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: 'Работа', exact: true })).toBeVisible();
             await expect(menu.getByRole('menuitem', { name: 'Мои записи' })).toHaveAttribute('aria-current', 'page');
         });
 
         await test.step('Переход в кабинет бизнеса', async () => {
-            await page.getByRole('menu').getByRole('menuitem', { name: 'Кабинет бизнеса' }).click();
+            await page.getByRole('menu').getByRole('menuitem', { name: 'Бизнес', exact: true }).click();
             await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
             await expect(page.getByText('E2E Салон').first()).toBeVisible();
         });
 
         await test.step('Переход в кабинет сотрудника', async () => {
             await switcher(page).click();
-            await page.getByRole('menu').getByRole('menuitem', { name: 'Кабинет сотрудника' }).click();
+            await page.getByRole('menu').getByRole('menuitem', { name: 'Работа', exact: true }).click();
             await expect(page).toHaveURL(/\/staff/, { timeout: 30_000 });
             await expect(page.getByText('E2E Мульти').first()).toBeVisible();
         });

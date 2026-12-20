@@ -77,7 +77,7 @@ export function CabinetForBusiness() {
                         href="/dashboard"
                         accent
                         testId="cabinet-for-business-dashboard"
-                        label={t('cabinet.forBusiness.dashboard', 'Кабинет бизнеса')}
+                        label={t('cabinet.forBusiness.dashboard', 'Бизнес')}
                         icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18v12H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>}
                     />
                 ) : null}
@@ -86,7 +86,7 @@ export function CabinetForBusiness() {
                         href="/staff"
                         accent
                         testId="cabinet-for-business-staff"
-                        label={t('cabinet.forBusiness.staff', 'Кабинет сотрудника')}
+                        label={t('cabinet.forBusiness.staff', 'Работа')}
                         icon={<svg className={ICON} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" /></svg>}
                     />
                 ) : null}

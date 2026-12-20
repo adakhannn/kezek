@@ -88,7 +88,7 @@ export function ErrorDisplay({
                     actions: [
                         { href: BUSINESS_APPLY_HREF, label: t('cabinet.forBusiness.connect', 'Подключить бизнес') },
                         { href: '/cabinet', label: t('header.myBookings', 'Мои записи') },
-                        { href: '/staff', label: t('header.staffCabinet', 'Кабинет сотрудника') },
+                        { href: '/staff', label: t('header.staffCabinet', 'Работа') },
                         { href: '/auth/sign-in', label: t('error.noBizAccess.action.signIn', 'Войти под другой учётной записью') },
                     ],
                 };

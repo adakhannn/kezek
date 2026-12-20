@@ -44,7 +44,7 @@ describe('«Для бизнеса» on the cabinet profile', () => {
         expect(screen.getByTestId('cabinet-for-business-staff').getAttribute('href')).toBe('/staff');
         expect(screen.queryByTestId('cabinet-for-business-admin')).toBeNull();
         const links = screen.getAllByRole('link').map((a) => a.textContent);
-        expect(links).toEqual(['Кабинет бизнеса', 'Кабинет сотрудника', 'Подключить бизнес', 'Стать сотрудником']);
+        expect(links).toEqual(['Бизнес', 'Работа', 'Подключить бизнес', 'Стать сотрудником']);
         expect(screen.queryByRole('button')).toBeNull();
     });
 

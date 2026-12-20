@@ -20,8 +20,8 @@ export const selectBusinessKy = {
     'selectCabinet.subtitle': 'Сизде бир нече кабинетке кирүү мүмкүнчүлүгү бар.',
     'selectCabinet.title': 'Кайсы кабинетке кирүүнү каалайсыз?',
     'selectCabinet.optionAdmin': 'Админ-панель',
-    'selectCabinet.optionDashboard': 'Бизнес кабинети',
+    'selectCabinet.optionDashboard': 'Бизнес',
     'selectCabinet.optionAdministrator': 'Администратордун кабинети',
-    'selectCabinet.optionStaff': 'Кызматкер кабинети',
+    'selectCabinet.optionStaff': 'Иш',
     'selectCabinet.optionCabinet': 'Менин жазылыштарым',
 } as const;
