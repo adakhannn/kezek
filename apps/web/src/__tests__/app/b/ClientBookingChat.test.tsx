@@ -7,7 +7,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ClientBookingChat, formatClientDraft, isTelegramUrl, isWhatsAppUrl } from '@/app/b/[slug]/chat/ClientBookingChat';
-import { sseFrame } from '@/lib/assistant/assistantSse';
+import { spreadSlots, sseFrame } from '@/lib/assistant/assistantSse';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
@@ -293,6 +293,13 @@ describe('«Записаться через WhatsApp»', () => {
         await act(async () => { await Promise.resolve(); });
         expect(container.innerHTML).toBe('');
     });
+});
+
+test('the buttons are spread over the times of every search', () => {
+    const at = (hour: number) => `2026-12-21T${String(hour).padStart(2, '0')}:00:00Z`;
+    const afternoon = [6, 7, 8, 9, 10].map(at);
+    expect(spreadSlots([...afternoon, ...[3, 4, 5, 6].map(at)], 6)).toEqual([3, 4, 6, 7, 9, 10].map(at));
+    expect(spreadSlots([at(5), at(4), at(5)], 6)).toEqual([at(4), at(5)]);
 });
 
 test('found times are buttons under the last answer; a tap asks for that time, a draft card replaces them', async () => {

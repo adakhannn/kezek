@@ -43,3 +43,13 @@ export function parseSseFrames(buffer: string): { frames: AssistantSseEvent[]; r
     }
     return { frames, rest };
 }
+
+/**
+ * The times of every search of one answer (morning, then afternoon) as at most `max` buttons spread over all of them:
+ * the first and the last are always among them.
+ */
+export function spreadSlots(starts: readonly string[], max: number): string[] {
+    const all = [...new Set(starts)].sort((a, b) => Date.parse(a) - Date.parse(b));
+    if (all.length <= max) return all;
+    return Array.from({ length: max }, (_, index) => all[Math.round((index * (all.length - 1)) / (max - 1))]);
+}

@@ -21,7 +21,7 @@ import {
     writeChatHistory,
 } from '../../../lib/assistant/chatHistory';
 import { formatClientDraft, formatSlot } from '../../../lib/assistant/draftFormat';
-import type { DraftSummary, SlotsEvent } from '../../../lib/assistant/sse';
+import { spreadSlots, type DraftSummary, type SlotsEvent } from '../../../lib/assistant/sse';
 import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
@@ -218,7 +218,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
                     drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                     setMessages([...sent, current()]);
                 } else if (frame.event === 'slots') {
-                    slots = frame.data;
+                    slots = { tz: frame.data.tz, starts: [...(slots?.starts ?? []), ...frame.data.starts] };
                 } else if (frame.event === 'tool') {
                     setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
                 } else if (frame.event === 'error') {
@@ -413,7 +413,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
                         {!busy && slotButtons ? (
                             <View accessibilityLabel={t('clientChat.slots.label')}>
                                 <SuggestionChips
-                                    items={slotButtons.starts.slice(0, MAX_SLOT_BUTTONS).map((start) => formatSlot(start, slotButtons.tz, locale))}
+                                    items={spreadSlots(slotButtons.starts, MAX_SLOT_BUTTONS).map((start) => formatSlot(start, slotButtons.tz, locale))}
                                     onPick={(when) => void send(t('clientChat.slots.pick', { when }))}
                                     testID="client-chat-slot"
                                 />

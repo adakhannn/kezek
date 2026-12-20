@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
-import { parseSseFrames, type SlotsEvent } from '@/lib/assistant/assistantSse';
+import { parseSseFrames, spreadSlots, type SlotsEvent } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { clearHomeChatHandoff, peekHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
@@ -224,7 +224,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             }
         }
         endRef.current?.scrollIntoView?.({ block: 'end' });
-    }, [messages, open, slug, viewer]);
+        // busy: the time buttons appear under the answer when it is complete.
+    }, [busy, messages, open, slug, viewer]);
 
     /** The draft_busy pauses still waiting: cleared when the chat goes away, so no timer outlives the page. */
     const waitsRef = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -251,7 +252,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         abortRef.current = controller;
         let answer = '';
         let drafts: ClientDraftCard[] = [];
-        let slots: SlotsEvent | null = null;
+        let slots = null as SlotsEvent | null;
         const current = (): ChatMessage => ({
             role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}),
             // A prepared booking answers the question of time: no buttons next to its card.
@@ -293,7 +294,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                             setMessages([...sent, current()]);
                         } else if (frame.event === 'slots') {
-                            slots = frame.data;
+                            slots = { tz: frame.data.tz, starts: [...(slots?.starts ?? []), ...frame.data.starts] };
                         } else if (frame.event === 'tool') {
                             setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
                         } else if (frame.event === 'done') {
@@ -541,7 +542,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                     ))}
                     {!busy && slotButtons ? (
                         <div className="flex flex-wrap gap-2" role="group" aria-label={t('clientChat.slots.label')} data-testid="client-chat-slots">
-                            {slotButtons.starts.slice(0, MAX_SLOT_BUTTONS).map((start) => {
+                            {spreadSlots(slotButtons.starts, MAX_SLOT_BUTTONS).map((start) => {
                                 const when = formatSlot(start, slotButtons.tz, locale);
                                 return (
                                     <Button key={start} size="sm" variant="outline" onClick={() => void send(fill(t('clientChat.slots.pick'), { when }))} data-testid="client-chat-slot">
