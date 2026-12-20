@@ -2,9 +2,9 @@ import { parseFrontendMetric, type FrontendMetric } from '@/lib/performanceCore'
 
 /**
  * Share of page loads whose successful measurements are sent. Each one is a paid call of the
- * website (Vercel Active CPU); one page in five is enough for the percentiles. Failures always go.
+ * website (Vercel Active CPU); one page in twenty is enough for the percentiles before launch (audit A14). Failures always go.
  */
-export const FRONTEND_METRIC_SHARE = 0.2;
+export const FRONTEND_METRIC_SHARE = 0.05;
 let pageSampled: boolean | undefined;
 
 /** Best effort and untrusted by the collector; never exports URLs or identities. */
