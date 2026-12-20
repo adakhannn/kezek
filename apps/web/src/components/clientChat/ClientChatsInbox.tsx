@@ -1,6 +1,6 @@
 'use client';
 
-import { STAFF_CHAT_LIMITS, STAFF_CHAT_POLL_MS, type StaffChatInbox, type StaffChatThread } from '@shared-client/clientChat';
+import { STAFF_CHAT_LIMITS, staffChatLastAt, staffChatListLastAt, staffChatPollMs, type StaffChatInbox, type StaffChatThread } from '@shared-client/clientChat';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { StaffChatMessages, staffChatTime } from './StaffChatMessages';
@@ -26,42 +26,63 @@ export function ClientChatsInbox({ bizId, initialThreadId = null }: { bizId: str
     const turn = useRef(0);
     const endRef = useRef<HTMLDivElement | null>(null);
 
+    const listLastAt = useRef<string | null>(null);
     const readList = useCallback(async () => {
         try {
             const response = await fetch(`/api/client-chats?biz=${encodeURIComponent(bizId)}`, { cache: 'no-store' });
             const json = (await response.json().catch(() => null)) as StaffChatInbox | null;
-            if (response.ok && Array.isArray(json?.threads)) setInbox(json);
+            if (response.ok && json && Array.isArray(json.threads)) {
+                listLastAt.current = staffChatListLastAt(json.threads);
+                setInbox(json);
+            }
             setListFailed(!response.ok);
         } catch {
             setListFailed(true);
         }
     }, [bizId]);
 
+    // Slower while nothing moves (staffChatPollMs): each poll is a paid call of the website.
     useEffect(() => {
-        const first = setTimeout(() => void readList(), 0);
-        const timer = setInterval(() => { if (!document.hidden) void readList(); }, STAFF_CHAT_POLL_MS.list);
-        return () => { clearTimeout(first); clearInterval(timer); };
+        let stopped = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const tick = async (first: boolean) => {
+            if (first || !document.hidden) await readList();
+            if (!stopped) timer = setTimeout(() => void tick(false), staffChatPollMs('list', listLastAt.current));
+        };
+        timer = setTimeout(() => void tick(true), 0);
+        return () => { stopped = true; clearTimeout(timer); };
     }, [readList]);
 
+    // An open conversation asks for news, slower while nobody writes; an ended one does not change.
+    const threadLastAt = useRef<string | null>(null);
     useEffect(() => {
         if (!threadId) return undefined;
         let stopped = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
         const read = async (first: boolean) => {
-            turn.current += 1;
-            const mine = turn.current;
-            try {
-                const response = await fetch(`/api/client-chats/${threadId}`, { cache: 'no-store' });
-                const json = (await response.json().catch(() => null)) as { thread?: StaffChatThread; message?: string } | null;
-                if (stopped || mine !== turn.current) return;
-                if (response.ok && json?.thread) setThread(json.thread);
-                else if (first) setError(json?.message || t('clientChat.staff.failed'));
-            } catch {
-                if (!stopped && first) setError(t('clientChat.staff.failed'));
+            if (first || !document.hidden) {
+                turn.current += 1;
+                const mine = turn.current;
+                try {
+                    const response = await fetch(`/api/client-chats/${threadId}`, { cache: 'no-store' });
+                    const json = (await response.json().catch(() => null)) as { thread?: StaffChatThread; message?: string } | null;
+                    if (stopped) return;
+                    if (mine === turn.current) {
+                        if (response.ok && json?.thread) {
+                            threadLastAt.current = staffChatLastAt(json.thread);
+                            setThread(json.thread);
+                            if (json.thread.status !== 'open') return;
+                        } else if (first) setError(json?.message || t('clientChat.staff.failed'));
+                    }
+                } catch {
+                    if (!stopped && first) setError(t('clientChat.staff.failed'));
+                }
             }
+            if (!stopped) timer = setTimeout(() => void read(false), staffChatPollMs('thread', threadLastAt.current));
         };
+        threadLastAt.current = null;
         void read(true);
-        const timer = setInterval(() => { if (!document.hidden) void read(false); }, STAFF_CHAT_POLL_MS.thread);
-        return () => { stopped = true; clearInterval(timer); };
+        return () => { stopped = true; clearTimeout(timer); };
     }, [t, threadId]);
 
     const count = thread?.messages.length ?? 0;
@@ -87,6 +108,7 @@ export function ClientChatsInbox({ bizId, initialThreadId = null }: { bizId: str
             const json = (await response.json().catch(() => null)) as { thread?: StaffChatThread; message?: string } | null;
             if (response.ok && json?.thread) {
                 turn.current += 1;
+                threadLastAt.current = staffChatLastAt(json.thread);
                 setThread(json.thread);
                 void readList();
                 return true;

@@ -1,4 +1,4 @@
-import { STAFF_CHAT_LIMITS, STAFF_CHAT_POLL_MS, type StaffChatThread } from '@shared-client/clientChat';
+import { STAFF_CHAT_LIMITS, staffChatLastAt, staffChatPollMs, type StaffChatThread } from '@shared-client/clientChat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -22,7 +22,7 @@ export function useStaffChat({ slug, userId, active, failedText }: { slug: strin
         enabled: active,
         retry: false,
         staleTime: 0,
-        refetchInterval: (state) => (state.state.data?.status === 'open' ? STAFF_CHAT_POLL_MS.thread : false),
+        refetchInterval: (state) => (state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
     });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

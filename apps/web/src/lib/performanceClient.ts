@@ -1,9 +1,18 @@
 import { parseFrontendMetric, type FrontendMetric } from '@/lib/performanceCore';
 
+/**
+ * Share of page loads whose successful measurements are sent. Each one is a paid call of the
+ * website (Vercel Active CPU); one page in five is enough for the percentiles. Failures always go.
+ */
+export const FRONTEND_METRIC_SHARE = 0.2;
+let pageSampled: boolean | undefined;
+
 /** Best effort and untrusted by the collector; never exports URLs or identities. */
 export async function sendFrontendMetric(metric: FrontendMetric): Promise<void> {
     if (typeof window === 'undefined' || !parseFrontendMetric(metric)) return;
     if (['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
+    pageSampled ??= Math.random() < FRONTEND_METRIC_SHARE;
+    if (metric.success && !pageSampled) return;
     const payload = JSON.stringify(metric);
     try {
         if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon('/api/metrics/frontend', new Blob([payload], { type: 'application/json' }))) return;

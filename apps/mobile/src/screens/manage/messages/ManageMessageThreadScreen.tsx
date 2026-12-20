@@ -1,5 +1,5 @@
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import { STAFF_CHAT_LIMITS, STAFF_CHAT_POLL_MS, type StaffChatThread } from '@shared-client/clientChat';
+import { STAFF_CHAT_LIMITS, staffChatLastAt, staffChatPollMs, type StaffChatThread } from '@shared-client/clientChat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -28,7 +28,7 @@ export default function ManageMessageThreadScreen() {
         queryFn: () => readClientChat(params.threadId),
         retry: false,
         refetchOnMount: 'always',
-        refetchInterval: (state) => (state.state.data?.status === 'open' ? STAFF_CHAT_POLL_MS.thread : false),
+        refetchInterval: (state) => (state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
     });
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);

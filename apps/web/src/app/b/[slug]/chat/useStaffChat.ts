@@ -1,6 +1,6 @@
 'use client';
 
-import { STAFF_CHAT_LIMITS, STAFF_CHAT_POLL_MS, type StaffChatThread } from '@shared-client/clientChat';
+import { STAFF_CHAT_LIMITS, staffChatLastAt, staffChatPollMs, type StaffChatThread } from '@shared-client/clientChat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Answer = { thread?: StaffChatThread | null; message?: string } | null;
@@ -50,18 +50,20 @@ export function useStaffChat({ base, active, locale, failedText }: { base: strin
         if (!active) return undefined;
         let stopped = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
+        let lastAt: string | null = null;
         const read = async (first: boolean) => {
             if (first || !document.hidden) {
                 try {
                     const { ok, json, latest } = await request('');
                     const next = json?.thread ?? null;
+                    if (ok && next) lastAt = staffChatLastAt(next);
                     // A conversation that ended and was read is history: the bot answers again.
                     if (!stopped && ok && latest) setThread((shown) => (next && (next.status === 'open' || next.unread || shown?.id === next.id) ? next : null));
                 } catch {
                     // The next poll asks again.
                 }
             }
-            if (!stopped && status === 'open') timer = setTimeout(() => void read(false), STAFF_CHAT_POLL_MS.thread);
+            if (!stopped && status === 'open') timer = setTimeout(() => void read(false), staffChatPollMs('thread', lastAt));
         };
         void read(true);
         return () => { stopped = true; clearTimeout(timer); };

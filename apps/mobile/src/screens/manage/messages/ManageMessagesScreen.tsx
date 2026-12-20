@@ -1,6 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { STAFF_CHAT_POLL_MS } from '@shared-client/clientChat';
+import { staffChatListLastAt, staffChatPollMs } from '@shared-client/clientChat';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -30,7 +30,7 @@ export default function ManageMessagesScreen() {
         queryFn: () => readClientChats(params.bizId),
         retry: false,
         refetchOnMount: 'always',
-        refetchInterval: STAFF_CHAT_POLL_MS.list,
+        refetchInterval: (state) => staffChatPollMs('list', staffChatListLastAt(state.state.data?.threads)),
     });
     const inbox = query.data;
     const onRefresh = async () => {

@@ -8,6 +8,7 @@ const originalFetch = global.fetch;
 const originalBeacon = navigator.sendBeacon;
 let beacon: jest.Mock;
 beforeEach(() => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
     beacon = jest.fn().mockReturnValue(true);
     Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: beacon });
     global.fetch = jest.fn().mockResolvedValue({ ok: true });
@@ -16,6 +17,18 @@ afterEach(() => {
     global.fetch = originalFetch;
     Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: originalBeacon });
     jest.useRealTimers();
+    jest.restoreAllMocks();
+});
+
+test('a page outside the sample sends only failures', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.9);
+    await jest.isolateModulesAsync(async () => {
+        const fresh = await import('@/lib/performanceClient');
+        await fresh.sendFrontendMetric({ operation: 'get_free_slots_page_v1', value: 10, success: true });
+        expect(beacon).not.toHaveBeenCalled();
+        await fresh.sendFrontendMetric({ operation: 'get_free_slots_page_v1', value: 10, success: false });
+        expect(beacon).toHaveBeenCalledTimes(1);
+    });
 });
 
 test('sends only operation/value/success; the browser URL and metadata never enter the payload', async () => {
