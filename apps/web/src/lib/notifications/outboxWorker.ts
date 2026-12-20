@@ -110,7 +110,7 @@ function createEventProcessor({ store, plan, send, now = Date.now, returnReminde
                 }
                 const disposition = await store.begin(event, delivery.delivery_key);
                 if (disposition === 'obsolete') return await finish('obsolete', 'booking_revision_changed');
-                if (disposition === 'sent') continue;
+                if (disposition === 'sent' || disposition === 'recipient_gone') continue;
                 if (disposition === 'failed' || disposition === 'ambiguous') { failed = true; continue; }
                 if (disposition !== 'send') throw new Error('Unknown delivery disposition');
                 let providerId: string;

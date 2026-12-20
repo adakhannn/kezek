@@ -12,7 +12,7 @@ import {
     type NotificationLocale,
     type NotificationTextKey,
 } from './notificationText';
-import type { PreparedDelivery } from './outboxTypes';
+import type { PreparedDelivery, TeamRecipientAccess } from './outboxTypes';
 import type { BookingRow, QueueEventType } from './types';
 import { first } from './utils';
 
@@ -81,7 +81,8 @@ async function readLocale(admin: SupabaseClient, userId: string): Promise<Notifi
     return notificationLocale(data?.preferred_locale ?? null);
 }
 
-type PushRecipient = { userId: string; locale: NotificationLocale };
+/** `access`: a team member, checked again before every attempt (TeamRecipientAccess). */
+type PushRecipient = { userId: string; locale: NotificationLocale; access?: TeamRecipientAccess['access'] };
 
 async function pushDeliveries(
     admin: SupabaseClient,
@@ -94,12 +95,12 @@ async function pushDeliveries(
     const pushed = new Set<string>();
     const deliveries: PreparedDelivery[] = [];
     // One delivery per install, in the language of its first recipient (a shared install gets one).
-    for (const { userId, locale } of recipients) {
+    for (const { userId, locale, access } of recipients) {
         for (const { token } of tokens.filter(row => row.user_id === userId)) {
             if (pushed.has(token)) continue;
             pushed.add(token);
             const { title, body } = texts(locale);
-            deliveries.push({ key: keyFor('push', token), channel: 'push', payload: {
+            deliveries.push({ ...(access ? { recipient: { userId, access } } : {}), key: keyFor('push', token), channel: 'push', payload: {
                 to: token, title: oneLine(title).slice(0, 100), body: oneLine(body).slice(0, 240),
                 data, sound: 'default', priority: 'high', channelId: 'default',
             } });
@@ -133,8 +134,8 @@ export async function planQueueEvent(
         const masterUserId = first(booking.staff)?.user_id ?? null;
         const managers = await listManagerPushRecipients(admin, biz?.id, biz?.owner_id);
         const recipients: PushRecipient[] = [
-            ...(masterUserId ? [{ userId: masterUserId, locale: await readLocale(admin, masterUserId) }] : []),
-            ...managers,
+            ...(masterUserId ? [{ userId: masterUserId, locale: await readLocale(admin, masterUserId), access: 'staff' as const }] : []),
+            ...managers.map(manager => ({ ...manager, access: 'manager' as const })),
         ];
         return pushDeliveries(admin, recipients, texts, data);
     }

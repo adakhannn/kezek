@@ -54,6 +54,8 @@ test('one channel for each person: the app, else Telegram, else e-mail; never th
     const deliveries = await planCancelRequest(admin, booking, 'cancel_request', 'event-1');
     expect(rpc).toHaveBeenCalledWith('booking_cancel_request_notice', { p_event_id: 'event-1' });
     expect(channels(deliveries)).toEqual(['email:admin@kezek.test', 'push:ExponentPushToken[a]', 'telegram:8']);
+    // B-023: whom each message is for, so that a retry can ask whether they still may read it.
+    expect(deliveries.map(({ recipient }) => recipient?.userId).sort()).toEqual(['admin', 'manager', 'owner']);
 
     const push = deliveries.find((item) => item.channel === 'push')!.payload as { title: string; body: string; data: unknown };
     expect(push.title).toBe('Чебер кардарды кабыл ала албайт');
@@ -91,6 +93,7 @@ test('a refusal goes to the master only, not to the business', async () => {
     expect(await planCancelRequest(admin, booking, 'cancel_request_declined', 'event-2')).toEqual([]);
     emails.push({ user_id: 'master', email: 'master@kezek.test' });
     const [delivery] = await planCancelRequest(admin, booking, 'cancel_request_declined', 'event-2');
+    expect(delivery.recipient).toEqual({ userId: 'master', access: 'staff' });
     const mail = delivery.payload as { to: string[]; subject: string; text: string };
     expect(mail.to).toEqual(['master@kezek.test']);
     expect(mail.subject).toBe('Kezek: Запись остаётся за вами');

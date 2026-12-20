@@ -4031,6 +4031,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.team_recipient_allowed(uuid,text,uuid,uuid)": {
+      "arguments": "p_user_id uuid, p_access text, p_biz_id uuid, p_branch_id uuid",
+      "body": "197044a74144c305458b6e6aebe861a3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.tenant_reference_guard()": {
       "arguments": "",
       "body": "7df9827645410b31eb7ac2a3ccfb2065",
@@ -5534,7 +5554,7 @@
     },
     "public.begin_booking_notification_delivery(uuid,uuid,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text",
-      "body": "13759f394bd929746fc49e0f7bc56aa3",
+      "body": "076939450caa5d751280dc4d1022bc3c",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -10269,7 +10289,7 @@
     },
     "public.prepare_booking_notification_deliveries(uuid,uuid,jsonb)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_deliveries jsonb",
-      "body": "ce08f20b021c732277a169584280407a",
+      "body": "370c4a1a9e50481f517a60d110a64bba",
       "config": [
         "search_path=public, pg_temp"
       ],

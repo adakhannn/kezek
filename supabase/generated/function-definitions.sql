@@ -4832,6 +4832,21 @@ AS $function$
 $function$
 ;
 
+-- signature: private.team_recipient_allowed(uuid,text,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.team_recipient_allowed(p_user_id uuid, p_access text, p_biz_id uuid, p_branch_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from public.businesses z where z.id = p_biz_id and z.owner_id = p_user_id)
+        or exists (select 1 from public.user_roles u join public.roles k on k.id = u.role_id
+            where u.user_id = p_user_id and u.biz_id = p_biz_id and k.key in ('owner', 'admin'))
+        or (p_access = 'desk' and exists (select 1 from public.branch_admins a where a.user_id = p_user_id and a.branch_id = p_branch_id))
+        or (p_access = 'staff' and exists (select 1 from public.staff s where s.user_id = p_user_id and s.biz_id = p_biz_id and s.is_active is not false));
+$function$
+;
+
 -- signature: private.tenant_reference_guard()
 CREATE OR REPLACE FUNCTION private.tenant_reference_guard()
  RETURNS trigger
@@ -7749,6 +7764,12 @@ begin
         update public.booking_notification_deliveries set status='ambiguous',last_error_code='provider_outcome_unknown'
             where event_id=p_event_id and delivery_key=p_delivery_key;
         return 'ambiguous';
+    end if;
+    if v_delivery.recipient_user_id is not null and not (select private.team_recipient_allowed(v_delivery.recipient_user_id,v_delivery.recipient_access,b.biz_id,b.branch_id)
+        from public.bookings b where b.id=v_event.booking_id) then
+        update public.booking_notification_deliveries set status='failed',last_error_code='recipient_access_lost'
+            where event_id=p_event_id and delivery_key=p_delivery_key;
+        return 'recipient_gone';
     end if;
     update public.booking_notification_deliveries set status='sending',attempts=attempts+1,
         first_attempt_at=coalesce(first_attempt_at,now()) where event_id=p_event_id and delivery_key=p_delivery_key;
@@ -19044,8 +19065,9 @@ begin
         if octet_length((v_delivery->'payload')::text)>262144 then
             raise exception 'OUTBOX_PAYLOAD_TOO_LARGE' using errcode='22023';
         end if;
-        insert into public.booking_notification_deliveries(event_id,delivery_key,channel,payload)
-            values(p_event_id,v_delivery->>'key',v_delivery->>'channel',v_delivery->'payload');
+        insert into public.booking_notification_deliveries(event_id,delivery_key,channel,payload,recipient_user_id,recipient_access)
+            values(p_event_id,v_delivery->>'key',v_delivery->>'channel',v_delivery->'payload',
+                (v_delivery->'recipient'->>'userId')::uuid,v_delivery->'recipient'->>'access');
     end loop;
     update public.booking_notification_outbox set prepared_at=now() where id=p_event_id;
 end;

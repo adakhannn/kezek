@@ -1311,6 +1311,8 @@ export type Database = {
                     "last_error_code": string | null;
                     "payload": NonNullable<Json>;
                     "provider_id": string | null;
+                    "recipient_access": string | null;
+                    "recipient_user_id": string | null;
                     "sent_at": string | null;
                     "status": string;
                 };
@@ -1324,6 +1326,8 @@ export type Database = {
                     "last_error_code"?: string | null;
                     "payload": NonNullable<Json>;
                     "provider_id"?: string | null;
+                    "recipient_access"?: string | null;
+                    "recipient_user_id"?: string | null;
                     "sent_at"?: string | null;
                     "status"?: string;
                 };
@@ -1336,6 +1340,8 @@ export type Database = {
                     "last_error_code"?: string | null;
                     "payload"?: NonNullable<Json>;
                     "provider_id"?: string | null;
+                    "recipient_access"?: string | null;
+                    "recipient_user_id"?: string | null;
                     "sent_at"?: string | null;
                     "status"?: string;
                 };

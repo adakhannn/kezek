@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildBookingEmailPayload } from './emailPayload';
 import { buildPushMessage, buildTelegramText } from './messageBuilders';
 import { notificationLocale, type NotificationLocale } from './notificationText';
-import type { PreparedDelivery } from './outboxTypes';
+import type { PreparedDelivery, TeamRecipientAccess } from './outboxTypes';
 import type { BookingDetails, BookingMessageType, RoleKey } from './types';
 import { normalizeEmails } from './utils';
 
@@ -14,7 +14,9 @@ import { listPushTokens } from '@/lib/pushTokens';
 export const deliveryKey = (channel: string, recipient: string) => `${channel}:${createHash('sha256').update(recipient).digest('hex')}`;
 
 /** A team member to tell. `details` hold what this person reads; `email` is the card's, for a master without an account. */
-export type TeamRecipient = { userId: string | null; name?: string | null; email?: string | null; role: Exclude<RoleKey, 'client'>; details: BookingDetails };
+export type TeamRecipient = { userId: string | null; name?: string | null; email?: string | null; role: Exclude<RoleKey, 'client'>; details: BookingDetails;
+    /** What they must still be when a retry goes out; by default a master for role staff, else a manager. */
+    access?: TeamRecipientAccess['access'] };
 
 type Contact = { name: string | null; locale: NotificationLocale; telegramId: number | null; emails: string[] };
 
@@ -56,26 +58,27 @@ export async function planTeamDeliveries(admin: SupabaseClient, recipients: Team
     const taken = new Set(options.taken);
     const planned = new Map<string, PreparedDelivery>();
     const plan = (delivery: PreparedDelivery) => { if (!taken.has(delivery.key) && !planned.has(delivery.key)) planned.set(delivery.key, delivery); };
-    const email = (address: string, name: string | null, locale: NotificationLocale, role: RoleKey, details: BookingDetails) =>
-        plan({ key: deliveryKey('email', address), channel: 'email', payload: buildBookingEmailPayload({ email: address, name, role, locale }, details, type, { from }) });
+    const email = (address: string, name: string | null, locale: NotificationLocale, role: RoleKey, details: BookingDetails, recipient?: TeamRecipientAccess) =>
+        plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('email', address), channel: 'email', payload: buildBookingEmailPayload({ email: address, name, role, locale }, details, type, { from }) });
 
     for (const person of people) {
         const contact = person.userId ? contacts.get(person.userId) : undefined;
         const locale = contact?.locale ?? 'ru';
+        const recipient = person.userId ? { userId: person.userId, access: person.access ?? (person.role === 'staff' ? 'staff' as const : 'manager' as const) } : undefined;
         const installs = tokens.filter((row) => row.user_id === person.userId);
         const card = contact?.notifyEmail === false ? [] : normalizeEmails([person.email]);
         const emails = contact?.emails.length ? contact.emails : card;
         if (installs.length) {
             const { title, body } = buildPushMessage(person.details, type, locale, 'team');
-            for (const { token } of installs) plan({ key: deliveryKey('push', token), channel: 'push', payload: {
+            for (const { token } of installs) plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('push', token), channel: 'push', payload: {
                 to: token, title, body, data: { bookingId, type }, sound: 'default', priority: 'high', channelId: 'default',
             } });
         } else if (contact?.telegramId) {
-            plan({ key: deliveryKey('telegram', String(contact.telegramId)), channel: 'telegram', payload: {
+            plan({ ...(recipient ? { recipient } : {}), key: deliveryKey('telegram', String(contact.telegramId)), channel: 'telegram', payload: {
                 chat_id: contact.telegramId, text: buildTelegramText(person.details, type, locale, 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
             } });
         } else if (from) {
-            for (const address of emails) email(address, contact?.name ?? person.name ?? null, locale, person.role, person.details);
+            for (const address of emails) email(address, contact?.name ?? person.name ?? null, locale, person.role, person.details, recipient);
         }
     }
     if (planned.size === 0 && options.fallback && from) {

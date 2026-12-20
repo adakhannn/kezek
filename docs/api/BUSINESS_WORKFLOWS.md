@@ -2106,7 +2106,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 ## Избранное: счётчик для владельца
 
-**Статус (10 декабря 2026): маршрут в коде за флагом `FAVORITES_ENABLED` (по умолчанию выключен), миграция `20261226090000_favorites.sql` на прод ещё не применена.** Клиентские маршруты — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#избранное); типы — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts); правила — [FAVORITES](../FAVORITES.md).
+**Статус (10 декабря 2026): маршрут в коде за флагом `FAVORITES_ENABLED` (по умолчанию выключен), миграция `20261226090000_favorites.sql` на проде применена.** Клиентские маршруты — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#избранное); типы — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts); правила — [FAVORITES](../FAVORITES.md).
 
 Владелец видит только числа, без имён и контактов клиентов. Шлюз, `Cache-Control: private, no-store` и 503 `service_unavailable` до auth — как у клиентских маршрутов. RPC `business_favorite_stats(p_biz)` (service role) с `biz_id` текущего бизнеса.
 
@@ -2126,7 +2126,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 ## Напоминания о повторном визите
 
-**Статус (10 декабря 2026): маршруты в коде за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), миграции `20261226090100_return_reminders.sql` и `20261226090200_return_reminders_rpcs.sql` на прод ещё не применены.** Правила и шаблон WhatsApp — [RETURN_REMINDERS](../RETURN_REMINDERS.md); источники: [HTTP](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts), [планировщик](../../apps/web/src/lib/notifications/returnReminderPlanner.ts). Клиентские маршруты и ссылка `/rr/<token>` — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#напоминания-о-повторном-визите-клиент-и-ссылка); типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts).
+**Статус (10 декабря 2026): маршруты в коде за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), миграции `20261226090100_return_reminders.sql` и `20261226090200_return_reminders_rpcs.sql` на проде применены.** Правила и шаблон WhatsApp — [RETURN_REMINDERS](../RETURN_REMINDERS.md); источники: [HTTP](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts), [планировщик](../../apps/web/src/lib/notifications/returnReminderPlanner.ts). Клиентские маршруты и ссылка `/rr/<token>` — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#напоминания-о-повторном-визите-клиент-и-ссылка); типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts).
 
 Клиенту, у которого прошёл срок после последнего выполненного визита (`paid`), в 11:00 по времени бизнеса уходит одно напоминание с кнопкой «Записаться». Срок визита — минимальный по его услугам: личный ритм клиента (медиана промежутков, нужно ≥2 предыдущих визита с услугой, 7–120 дней), иначе срок услуги, иначе срок бизнеса по умолчанию (30 дней; пусто = «Только по срокам услуг»). Не отправляется при будущей записи в бизнесе, новом визите, отписке, выключенной функции, неактивном бизнесе или филиале; не чаще 1 раза в 30 дней от бизнеса и 2 раз в 7 дней от всех бизнесов одному клиенту.
 

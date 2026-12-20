@@ -17,10 +17,10 @@ function deskDetails(details: BookingDetails): BookingDetails {
  * What each of the managers' side reads. The database names the recipients, administrators of the branch among them; whoever does
  * not manage the business gets the short version. A failed read throws and the event is tried again: guessing would send a number.
  */
-export async function teamDetailsFor(admin: SupabaseClient, details: BookingDetails, userIds: ReadonlyArray<string>): Promise<(userId: string) => BookingDetails> {
+export async function teamDetailsFor(admin: SupabaseClient, details: BookingDetails, userIds: ReadonlyArray<string>): Promise<(userId: string) => { details: BookingDetails; access: 'manager' | 'desk' }> {
     const ownerId = details.biz?.owner_id ?? null;
-    if (!details.biz?.id || userIds.every((id) => id === ownerId)) return () => details;
+    if (!details.biz?.id || userIds.every((id) => id === ownerId)) return () => ({ details, access: 'manager' });
     const managers = new Set(await listBusinessManagerUserIds(admin, details.biz.id, ownerId));
     const desk = deskDetails(details);
-    return (userId) => managers.has(userId) ? details : desk;
+    return (userId) => managers.has(userId) ? { details, access: 'manager' } : { details: desk, access: 'desk' };
 }

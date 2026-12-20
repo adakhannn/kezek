@@ -34,9 +34,9 @@ export async function planCancelRequest(admin: SupabaseClient, booking: BookingR
     };
     const ownerId = biz?.owner_id ?? null;
     // The answer goes to the master, who serves this client; the request also to administrators of the branch.
-    const detailsFor = type === 'cancel_request_declined' ? () => details : await teamDetailsFor(admin, details, notice.recipients);
+    const detailsFor = type === 'cancel_request_declined' ? () => ({ details, access: 'staff' as const }) : await teamDetailsFor(admin, details, notice.recipients);
     const planned = await planTeamDeliveries(admin, notice.recipients.map((userId) => ({
-        userId, details: detailsFor(userId), role: type === 'cancel_request_declined' ? 'staff' as const : userId === ownerId ? 'owner' as const : 'admin' as const,
+        userId, ...detailsFor(userId), role: type === 'cancel_request_declined' ? 'staff' as const : userId === ownerId ? 'owner' as const : 'admin' as const,
     })), type, {
         from: getEmailFrom().trim(), bookingId: booking.id, ownerId,
         ...(type === 'cancel_request' ? { fallback: { emails: biz?.email_notify_to ?? null, details } } : {}),

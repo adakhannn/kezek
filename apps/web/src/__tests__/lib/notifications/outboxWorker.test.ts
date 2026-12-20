@@ -264,6 +264,17 @@ describe('reminders', () => {
     });
 });
 
+describe('a prepared message to someone who left the team meanwhile (B-023)', () => {
+    test('is not sent; the others get theirs and the event is sent', async () => {
+        const deps = setup([delivery('telegram'), delivery('email')]);
+        deps.store.begin.mockResolvedValueOnce('recipient_gone');
+        await runBookingNotificationWorker(deps);
+        expect(deps.send).toHaveBeenCalledTimes(1);
+        expect(deps.send).toHaveBeenCalledWith('event', expect.objectContaining({ channel: 'email' }));
+        expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
+    });
+});
+
 describe('push to a removed app install', () => {
     test('DeviceNotRegistered fails that delivery only; the event is sent when everyone else got it', async () => {
         const deps = setup([delivery('email'), delivery('push')]);
@@ -278,7 +289,8 @@ describe('push to a removed app install', () => {
 
     test('a later run does not turn the event failed because of that stored delivery, but other failures still do', async () => {
         const gone = { ...delivery('push', 'failed'), last_error_code: 'push_device_not_registered' };
-        let deps = setup([gone, delivery('telegram')]);
+        const left = { ...delivery('email', 'failed'), last_error_code: 'recipient_access_lost' };
+        let deps = setup([gone, left, delivery('telegram')]);
         await runBookingNotificationWorker(deps);
         expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'sent', '', 0);
         deps = setup([{ ...delivery('push', 'failed'), last_error_code: 'push_InvalidCredentials' }]);

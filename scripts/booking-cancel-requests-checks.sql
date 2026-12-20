@@ -179,6 +179,29 @@ begin
         'cancel_requested/master cancel_declined/branch_admin cancel_requested/master cancel_withdrawn/master cancel_requested/master cancel_declined/admin');
 end $$;
 
+-- B-023: a prepared message asks again, before it goes out, whether its person still has the access it was written for.
+do $$
+declare b uuid := pg_temp.book(); v_event uuid; v_lease uuid; v_out text;
+begin
+    perform pg_temp.ask(b, 'master');
+    select id into v_event from public.booking_notification_outbox where booking_id = b and event_type = 'cancel_request';
+    v_lease := (public.claim_booking_notification(v_event, 90) ->> 'lease_token')::uuid;
+    perform public.prepare_booking_notification_deliveries(v_event, v_lease, (select jsonb_agg(jsonb_build_object(
+            'key', 'email:' || repeat(n::text, 64), 'channel', 'email', 'payload', '{}'::jsonb) || case when who is null then '{}'::jsonb
+                else jsonb_build_object('recipient', jsonb_build_object('userId', pg_temp.i(who), 'access', access)) end)
+        from (values (0, null, null), (1, 'owner', 'manager'), (2, 'admin', 'manager'), (3, 'branchadmin', 'desk'), (4, 'branchadmin', 'manager'),
+            (5, 'master', 'staff'), (6, 'stranger', 'staff'), (7, 'owner', 'staff'), (8, 'admin', 'desk'), (9, 'master2', 'staff')) x(n, who, access)));
+    delete from public.user_roles where user_id = pg_temp.i('admin') and biz_id = pg_temp.i('biz');
+    update public.staff set is_active = false where id = pg_temp.i('staff2');
+    select string_agg(public.begin_booking_notification_delivery(v_event, v_lease, 'email:' || repeat(n::text, 64)), ' ' order by n) into v_out from generate_series(0, 9) n;
+    perform pg_temp.same('who still gets it', v_out, 'send send recipient_gone send recipient_gone send recipient_gone send recipient_gone recipient_gone');
+    perform pg_temp.same('recorded, not retried', (select string_agg(distinct status || '/' || last_error_code || '/' || attempts, ' ') from public.booking_notification_deliveries
+        where event_id = v_event and last_error_code is not null), 'failed/recipient_access_lost/0');
+    perform pg_temp.same('asked again', public.begin_booking_notification_delivery(v_event, v_lease, 'email:' || repeat('2', 64)), 'failed');
+    insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i('admin'), pg_temp.i('biz'), id from public.roles where key = 'admin';
+    update public.staff set is_active = true where id = pg_temp.i('staff2');
+end $$;
+
 -- The booking changes under an open request.
 do $$
 declare b uuid; v_event uuid; v_lease uuid;
