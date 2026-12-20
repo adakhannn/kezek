@@ -155,7 +155,7 @@ export const dashboardRu = {
     'dashboard.rating.moreInfo': 'Как считается рейтинг →',
     'dashboard.kpi.activeServicesHint': 'доступны для записи',
     'dashboard.kpi.branchesHint': 'рабочие точки бизнеса',
-    'dashboard.nav.roleApplications': 'Заявки доступа',
+    'dashboard.nav.roleApplications': 'Заявки в команду',
     'dashboard.quickActions.go': 'Перейти',
     'dashboard.quickActions.openCalendarEmphasis': 'Контроль дня',
     'dashboard.quickActions.addStaffEmphasis': 'Рост команды',

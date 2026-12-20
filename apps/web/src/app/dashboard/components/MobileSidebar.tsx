@@ -47,7 +47,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
             },
             {
                 href: '/dashboard/bookings',
-                label: t('dashboard.nav.bookings', 'Брони'),
+                label: t('dashboard.nav.bookings', 'Записи'),
                 mobilePrimary: true,
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,7 +138,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
             },
             {
                 href: '/dashboard/role-applications',
-                label: t('dashboard.nav.roleApplications', 'Заявки доступа'),
+                label: t('dashboard.nav.roleApplications', 'Заявки в команду'),
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z" />

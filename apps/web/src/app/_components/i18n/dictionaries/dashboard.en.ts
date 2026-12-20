@@ -155,7 +155,7 @@ export const dashboardEn = {
     'dashboard.rating.moreInfo': 'How the rating is calculated →',
     'dashboard.kpi.activeServicesHint': 'available for booking',
     'dashboard.kpi.branchesHint': 'business locations',
-    'dashboard.nav.roleApplications': 'Access applications',
+    'dashboard.nav.roleApplications': 'Requests to join the team',
     'dashboard.quickActions.go': 'Open',
     'dashboard.quickActions.openCalendarEmphasis': 'Daily control',
     'dashboard.quickActions.addStaffEmphasis': 'Team growth',
