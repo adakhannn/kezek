@@ -105,7 +105,8 @@ export function SalonRow({
     const label = [
         salon.name,
         ratingText,
-        row.branch?.address ?? salon.address ?? null,
+        // The short address the eye sees, not the geocoder's full line (audit U21).
+        address || null,
         row.hasPromotion ? translate('home.row.promo') : null,
         nearest ? translate('home.row.nearestA11y').replace('{when}', `${nearest.dayLabel} ${nearest.time}`) : null,
         time.kind === 'none' ? translate('home.row.noTime') : null,
