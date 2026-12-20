@@ -1,6 +1,6 @@
 'use client';
 
-import { audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
+import { audienceSwitchUseful, audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
 import { localDayAndMinutes } from '@shared-client/availability';
 import { closedDayText, closureOn } from '@shared-client/branchClosures';
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
@@ -125,7 +125,7 @@ export default function BusinessInfo({
     // «Для кого»: services for the client's side or for everyone; a salon for the other side shows a hint.
     const audienceServices = services.filter((service) => audienceVisibleTo(service.audience, audience));
     const salonSide = salonSideFor(biz.audience, services.map((service) => service.audience), audience);
-    const showAudienceSwitch = services.some((service) => service.audience && service.audience !== 'all');
+    const showAudienceSwitch = audienceSwitchUseful(services.map((service) => service.audience), audience);
     const listed = listedServices(audienceServices, branchId, rules);
     const listedIds = listed.map((service) => service.id);
     const choice = validSelection(selected, listedIds, rules);

@@ -3,7 +3,7 @@
  * apps/web/src/app/b/[slug] (page.tsx, BusinessInfo.tsx, promotions/PromotionsPageClient.tsx).
  * Pure helpers, so the screen and its tests share them.
  */
-import { audienceVisibleTo, salonSideFor, type BusinessAudience, type ClientAudience } from '@shared-client/audience';
+import { audienceSwitchUseful, audienceVisibleTo, salonSideFor, type BusinessAudience, type ClientAudience } from '@shared-client/audience';
 
 import type { Locale, Translate } from '../../i18n';
 import { formatNumber } from '../../utils/format';
@@ -237,6 +237,6 @@ export function businessAudienceView<T extends { audience?: BusinessAudience | n
     return {
         services: services.filter((service) => audienceVisibleTo(service.audience, choice)),
         salonSide: salonSideFor(business.audience, audiences, choice),
-        showSwitch: audiences.some((value) => !!value && value !== 'all'),
+        showSwitch: audienceSwitchUseful(audiences, choice),
     };
 }

@@ -63,3 +63,14 @@ export function salonSideFor(
     const sides = new Set(serviceAudiences.map(toBusinessAudience).filter(isClientAudience));
     return sides.size === 1 ? [...sides][0] : null;
 }
+
+/**
+ * Whether a salon page offers «Женщинам / Мужчинам»: when it has services for both sides, or when the client's
+ * choice hides some of its services. A men-only barbershop shows no switch to a man (audit U11): «Женщинам»
+ * there would lead to an empty list.
+ */
+export function audienceSwitchUseful(serviceAudiences: readonly unknown[], choice: ClientAudience | null | undefined): boolean {
+    const sides = new Set(serviceAudiences.map(toBusinessAudience).filter(isClientAudience));
+    if (sides.size === 2) return true;
+    return serviceAudiences.some((value) => !audienceVisibleTo(value, choice));
+}

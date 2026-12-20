@@ -95,3 +95,21 @@ test('a failed profile read falls back to the cookie', async () => {
 
     expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true, asked: true });
 });
+
+describe('audienceSwitchUseful (audit U11)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { audienceSwitchUseful } = require('@shared-client/audience') as typeof import('@shared-client/audience');
+
+    test('a men-only barbershop offers no switch to a man or to someone who has not chosen', () => {
+        expect(audienceSwitchUseful(['men', 'men', 'all'], 'men')).toBe(false);
+        expect(audienceSwitchUseful(['men', 'all'], null)).toBe(false);
+    });
+
+    test('a woman on that page can still switch to see the men\'s services', () => {
+        expect(audienceSwitchUseful(['men', 'all'], 'women')).toBe(true);
+    });
+
+    test('a salon with services for both sides always offers it', () => {
+        expect(audienceSwitchUseful(['women', 'men'], 'women')).toBe(true);
+    });
+});
