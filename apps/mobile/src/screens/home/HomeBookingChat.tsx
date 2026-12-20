@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
+import { VoiceButton } from '../../components/assistant/VoiceButton';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import MotionPressable from '../../components/ui/MotionPressable';
@@ -10,6 +11,7 @@ import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { getErrorMessage } from '../../lib/errors';
+import { withVoice } from '../../lib/voiceMessages';
 import { CLIENT_CHAT_LIMITS, fetchHomeChatStatus, findHomeChatPlaces, type HomeChatAnswer, type HomeChatPlace } from '../business/chat/clientChatApi';
 
 const FOUND_KEYS = {
@@ -26,6 +28,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
     const { t } = useLanguage();
     const status = useQuery({ queryKey: ['home-chat'], queryFn: fetchHomeChatStatus, retry: false, staleTime: 5 * 60_000 });
     const [input, setInput] = useState('');
+    const [voiceNote, setVoiceNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
 
@@ -58,14 +61,24 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
                 containerStyle={styles.input}
                 testID="home-chat-input"
             />
-            <Button
-                title={t(busy ? 'clientChat.home.searching' : 'clientChat.home.send')}
-                onPress={() => void find()}
-                loading={busy}
-                disabled={busy || !input.trim()}
-                fullWidth
-                testID="home-chat-send"
-            />
+            {voiceNote ? <Text style={styles.caption} accessibilityLiveRegion="polite" testID="home-chat-voice-note">{voiceNote}</Text> : null}
+            <View style={styles.actions}>
+                <VoiceButton
+                    onText={(text) => setInput((typed) => withVoice(typed, text, CLIENT_CHAT_LIMITS.maxMessageChars))}
+                    onNote={setVoiceNote}
+                    disabled={busy}
+                />
+                <View style={styles.send}>
+                    <Button
+                        title={t(busy ? 'clientChat.home.searching' : 'clientChat.home.send')}
+                        onPress={() => void find()}
+                        loading={busy}
+                        disabled={busy || !input.trim()}
+                        fullWidth
+                        testID="home-chat-send"
+                    />
+                </View>
+            </View>
             <Text style={styles.caption}>{t('clientChat.home.smallPrint')}</Text>
             {result?.kind === 'error' || (result?.kind === 'places' && result.places.length === 0) ? (
                 <Text style={styles.body} accessibilityLiveRegion="polite" testID="home-chat-note">
@@ -102,6 +115,8 @@ const styles = StyleSheet.create({
     card: { gap: space.sm, padding: space.md, borderRadius: radii.card, backgroundColor: colors.surface.card },
     title: { ...typeScale.headline, color: colors.text.primary },
     input: { marginBottom: 0 },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    send: { flex: 1 },
     caption: { ...typeScale.caption, color: colors.text.secondary },
     body: { ...typeScale.body, color: colors.text.primary },
     place: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },

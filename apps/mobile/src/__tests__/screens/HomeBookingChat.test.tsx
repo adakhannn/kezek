@@ -6,6 +6,7 @@ import { apiRequest } from '../../lib/api';
 import { HomeBookingChat } from '../../screens/home/HomeBookingChat';
 import { createTestQueryClient } from '../testQueryClient';
 
+jest.mock('../../components/assistant/VoiceButton', () => ({ VoiceButton: () => null }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const onOpenPlace = jest.fn();

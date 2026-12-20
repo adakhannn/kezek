@@ -123,4 +123,10 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.settings.staffToggle': 'Clients can call a person',
     'clientChat.settings.staffHint': 'The booking chat gets “Call a person”. The owner, managers and administrators see the conversation and can answer; they are notified, at night (22:00–9:00) in the morning. These messages do not use the monthly limit. Conversations are kept for 30 days after they end.',
     'clientChat.settings.staffLink': 'Open messages',
+    'clientChat.voice.start': 'Say it',
+    'clientChat.voice.stop': 'Stop recording',
+    'clientChat.voice.busy': 'Recognising…',
+    'clientChat.voice.hint': 'Speak now. Press again when you finish.',
+    'clientChat.voice.denied': 'No access to the microphone. Allow it in the phone settings or type instead.',
+    'clientChat.voice.failed': 'It was not recognised. Try again or type it.',
 };

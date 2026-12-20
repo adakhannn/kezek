@@ -112,7 +112,8 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "web": {
@@ -149,7 +150,13 @@
         {
           "photosPermission": "Kezek открывает галерею, чтобы вы выбрали фото профиля мастера.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Kezek включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Kezek включает микрофон, когда вы нажимаете «Сказать голосом» в чате записи."
         }
       ],
       [

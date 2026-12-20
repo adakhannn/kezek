@@ -2,6 +2,7 @@
   "ios": {
     "CFBundleDisplayName": "Kezek",
     "NSLocationWhenInUseUsageDescription": "Kezek uses your location to show nearby branches and, for business owners, to place a branch on the map.",
+    "NSMicrophoneUsageDescription": "Kezek uses the microphone when you press “Say it” in the booking chat.",
     "NSPhotoLibraryUsageDescription": "Kezek opens your photo library so you can choose a master's profile photo."
   }
 }

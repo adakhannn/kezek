@@ -290,6 +290,14 @@ jest.mock('@react-native-community/datetimepicker', () => {
     };
 });
 
+jest.mock('expo-audio', () => ({
+    IOSOutputFormat: { MPEG4AAC: 'aac ' },
+    AudioQuality: { MEDIUM: 64 },
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+    setAudioModeAsync: jest.fn(async () => undefined),
+    useAudioRecorder: jest.fn(() => ({ uri: 'file:///voice.m4a', prepareToRecordAsync: jest.fn(async () => undefined), record: jest.fn(), stop: jest.fn(async () => undefined) })),
+}));
+
 jest.mock('expo-image-picker', () => ({
     requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
     launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),

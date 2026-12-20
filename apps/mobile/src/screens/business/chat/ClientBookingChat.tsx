@@ -9,6 +9,7 @@ import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
 
 import { ChatMessageBubble, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
 import { StaffChatMessages } from '../../../components/assistant/StaffChatMessages';
+import { VoiceButton } from '../../../components/assistant/VoiceButton';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import Input from '../../../components/ui/Input';
@@ -27,6 +28,7 @@ import {
 import { formatClientDraft, formatSlot } from '../../../lib/assistant/draftFormat';
 import { spreadSlots, type BookingsEvent, type DraftSummary, type SlotsEvent } from '../../../lib/assistant/sse';
 import { staffTalkForBot } from '../../../lib/assistant/staffChatApi';
+import { withVoice } from '../../../lib/voiceMessages';
 import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
@@ -166,6 +168,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
     const [pendingAsk, setPendingAsk] = useState(ask?.trim() || null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
+    const [voiceNote, setVoiceNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<string | null>(null);
     const [failure, setFailure] = useState<Failure | null>(null);
@@ -567,6 +570,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                         ) : null}
                         </>}
                     </ScrollView>
+                    {voiceNote ? <Text style={styles.caption} accessibilityLiveRegion="polite" testID="client-chat-voice-note">{voiceNote}</Text> : null}
                     <View style={styles.inputRow}>
                         <View style={styles.inputCell}>
                             <Input
@@ -582,6 +586,11 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                                 testID="client-chat-input"
                             />
                         </View>
+                        <VoiceButton
+                            onText={(text) => setInput((typed) => withVoice(typed, text, maxChars))}
+                            onNote={setVoiceNote}
+                            disabled={busy || staffThread?.status === 'closed'}
+                        />
                         {busy ? (
                             <Button title={t('clientChat.stop')} onPress={() => abortRef.current?.abort()} variant="outline" testID="client-chat-stop" />
                         ) : (

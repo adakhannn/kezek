@@ -123,4 +123,10 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.settings.staffToggle': 'Кардар кызматкерди чакыра алат',
     'clientChat.settings.staffHint': 'Жазылуу чатында «Кызматкерди чакыруу» чыгат. Сүйлөшүүнү ээси, жетекчилер жана администраторлор көрүп, жооп бере алышат: аларга билдирүү келет, түнкүсүн (22:00–9:00) — эртең менен. Мындай билдирүүлөр айлык лимитти коротпойт. Жазышуу аяктагандан кийин 30 күн сакталат.',
     'clientChat.settings.staffLink': 'Билдирүүлөрдү ачуу',
+    'clientChat.voice.start': 'Үн менен айтуу',
+    'clientChat.voice.stop': 'Жаздырууну токтотуу',
+    'clientChat.voice.busy': 'Таанып жатабыз…',
+    'clientChat.voice.hint': 'Сүйлөңүз. Бүткөндө кайра басыңыз.',
+    'clientChat.voice.denied': 'Микрофонго уруксат жок. Телефондун жөндөөлөрүнөн уруксат бериңиз же текст менен жазыңыз.',
+    'clientChat.voice.failed': 'Таануу мүмкүн болгон жок. Кайра аракет кылыңыз же текст менен жазыңыз.',
 };
