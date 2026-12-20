@@ -15,5 +15,7 @@ describe('answer language of the assistants', () => {
         const base = { today: '2026-12-15', tz: 'Asia/Bishkek', locale: 'ru' as const };
         expect(assistantContextMessage({ ...base, businessName: 'A' })).toContain(answerLanguageLine('ru'));
         expect(clientAssistantContextMessage({ ...base, salonName: 'A' })).toContain(answerLanguageLine('ru'));
+        // A booking named in the history may be cancelled by now.
+        expect(clientAssistantContextMessage({ ...base, salonName: 'A' })).toMatch(/Never say that the client has a booking unless my_bookings/);
     });
 });
