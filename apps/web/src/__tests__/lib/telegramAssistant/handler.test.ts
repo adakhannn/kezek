@@ -74,10 +74,10 @@ function setup(contact: Contact | null = bound, overrides: Partial<ChatDeps> = {
         hasOpenDraft: jest.fn(async () => false),
     };
     const filters: Array<[string, ...unknown[]]> = [];
-    const from = () => {
+    const from = (table: string) => {
         const q: Record<string, unknown> = {};
         for (const method of ['select', 'eq', 'in', 'gte', 'order', 'limit', 'is']) q[method] = (...args: unknown[]) => { filters.push([method, ...args]); return q; };
-        q.then = (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null });
+        q.then = (resolve: (value: unknown) => unknown) => resolve({ data: table === 'service_staff' ? [{ service_id: SERVICE, staff_id: STAFF }] : [], error: null });
         return q;
     };
     const runLoop = jest.fn(async (params: LoopParams) => {
@@ -502,6 +502,17 @@ describe('booking by buttons', () => {
         expect((await run(press(`kb1:t:${S}-${M}-20261216-0915`))).outcome).toBe('guided_draft');
     });
 
+    test('a business with nothing to book says so instead of «choose a service»; a failed read does not say it', async () => {
+        for (const salonPage of [{ ...page, branches: [] }, { ...page, services: [] }, { ...page, bookable: false }]) {
+            const { replies: [reply] } = await guided({ salonPage }).run(press(`kb1:s:${BIZ}`));
+            expect(reply.text).toBe(t('menu.empty', { salon: SALON.name }));
+            expect(all(reply)).toEqual(['kb1:l:list']);
+        }
+        const readSalonPage = jest.fn(async () => { throw new Error('timeout'); });
+        const { replies: [reply] } = await guided({ overrides: { readSalonPage } as never }).run(press(`kb1:s:${BIZ}`));
+        expect(reply.text).toBe(t('welcome', { salon: SALON.name }));
+    });
+
     test('free time that could not be read is never called «no free time»', async () => {
         const broken = { from: guided().deps.anon.from, rpc: jest.fn(async () => ({ data: null, error: { code: '57014' } })) } as unknown as ChatDeps['anon'];
         const { run } = guided({ overrides: { anon: broken } });
@@ -565,7 +576,7 @@ describe('texts', () => {
         'otherSalon', 'choose.body', 'choose.stayHint', 'choose.found', 'choose.notFound', 'choose.none', 'choose.stay', 'choose.left', 'choose.limited', 'choose.unavailable', 'codeUnknown',
         'stopped', 'started', 'unavailable', 'busy', 'salonBusy', 'monthLimit', 'dayLimit', 'draft.title', 'draft.hint', 'booked', 'manageLink', 'manageCall', 'manageSalon', 'alreadyBooked',
         'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain',
-        'menu.branch', 'menu.service', 'menu.master', 'menu.day', 'menu.noTime', 'menu.taken', 'menu.failed', 'button.steps'];
+        'menu.branch', 'menu.empty', 'menu.service', 'menu.master', 'menu.day', 'menu.noTime', 'menu.taken', 'menu.failed', 'button.steps'];
     test.each(['ru', 'ky', 'en'] as const)('%s: no text names WhatsApp, has markup or asks to type a word that could touch a booking', (locale) => {
         for (const key of keys) {
             const text = telegramAssistantText(locale, key, { salon: 'X', link: 'L', when: 'W', phone: 'P' });

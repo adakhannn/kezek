@@ -9,6 +9,7 @@ export const serverTelegramAssistantEn: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.resume': 'It has been a while. Would you like to book at «{salon}» or somewhere else?',
     'server.telegramAssistant.button.resume': 'Continue: {salon}',
     'server.telegramAssistant.button.other': 'Somewhere else',
+    'server.telegramAssistant.menu.empty': '«{salon}» cannot be booked online yet. Choose another business.',
     'server.telegramAssistant.menu.branch': 'Choose a branch.',
     'server.telegramAssistant.menu.service': 'Choose a service.',
     'server.telegramAssistant.menu.master': 'Which master would you like?',

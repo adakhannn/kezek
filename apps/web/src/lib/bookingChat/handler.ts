@@ -411,15 +411,18 @@ async function guidedFor({ deps, channel, hash, sender, locale }: Choice, salon:
     return { ctx: await salonToolContext(deps, channel, { salon, page, hash, sender, locale, account, profileName, saved }), direct: channel.direct };
 }
 
-/** The text with the first buttons of the booking under it. They are a help: a failure leaves the text alone. */
+/** The text with the first buttons of the booking under it. They are a help: a failed read leaves the text alone. */
 async function withMenu(choice: Choice, salon: SalonRef, body: string, others = true): Promise<ChatReply> {
     const { channel, locale } = choice;
     if (!channel.direct) return say(body);
     try {
+        const another = [{ title: channel.direct.text(locale, 'button.other'), data: 'l:list' }];
         const guided = await guidedFor(choice, salon, null, []);
         const rows = guided ? await menuRows(guided) : [];
-        if (rows.length === 0) return say(body);
-        return { type: 'buttons', body, rows: [...rows, ...(others ? [[{ title: channel.direct.text(locale, 'button.other'), data: 'l:list' }]] : [])], locale };
+        // Switched on before the business has a service with a master: «choose a service» would be a dead end.
+        if (rows?.length === 0) return { type: 'buttons', body: channel.direct.text(locale, 'menu.empty', { salon: salon.name }), rows: others ? [another] : [], locale };
+        if (!rows) return say(body);
+        return { type: 'buttons', body, rows: [...rows, ...(others ? [another] : [])], locale };
     } catch (error) {
         logWarn(channel.logScope, 'The booking menu was not built', { bizId: salon.biz_id, name: error instanceof Error ? error.name : typeof error });
         return say(body);

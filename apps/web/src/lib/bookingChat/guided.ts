@@ -74,10 +74,10 @@ async function catalogue({ ctx }: Guided): Promise<Catalogue | null> {
     return { services: ctx.salon.services.filter((service) => mastersOf(service).length > 0), mastersOf };
 }
 
-/** The first rows of the booking: the branches when several have something to book, otherwise the services. Empty = nothing. */
-export async function menuRows(g: Guided, branchKey?: string, page = 0): Promise<ChatButton[][]> {
+/** The first rows of the booking: the branches when several have something to book, otherwise the services. Empty = nothing, null = not read. */
+export async function menuRows(g: Guided, branchKey?: string, page = 0): Promise<ChatButton[][] | null> {
     const known = await catalogue(g);
-    if (!known) return [];
+    if (!known) return null;
     const branches = g.ctx.salon.branches.filter((branch) => known.services.some((service) => service.branch_id === branch.id));
     const branch = byKey(branches, branchKey) ?? (branches.length === 1 ? branches[0] : undefined);
     if (!branch) return branches.slice(0, 20).map((item) => [{ title: item.name ?? '', data: `n:${key(item.id)}-0` }]);
@@ -178,6 +178,7 @@ export async function guidedStep(g: Guided, action: string, arg: string): Promis
     if (action === 'a' || action === 'n') {
         const [branch, page] = action === 'n' ? arg.split('-') : [];
         const rows = await menuRows(g, branch, Math.min(Number(page) || 0, 100));
+        if (!rows) return failed(g);
         if (rows.length === 0) return null;
         const branches = rows[0][0].data.startsWith('n:');
         return {

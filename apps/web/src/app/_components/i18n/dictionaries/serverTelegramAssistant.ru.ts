@@ -9,6 +9,7 @@ export const serverTelegramAssistantRu = {
     'server.telegramAssistant.resume': 'Мы давно не переписывались. Хотите записаться в «{salon}» или в другое место?',
     'server.telegramAssistant.button.resume': 'Продолжить: {salon}',
     'server.telegramAssistant.button.other': 'Другое место',
+    'server.telegramAssistant.menu.empty': 'В «{salon}» пока нельзя записаться онлайн. Выберите другое место.',
     'server.telegramAssistant.menu.branch': 'Выберите филиал.',
     'server.telegramAssistant.menu.service': 'Выберите услугу.',
     'server.telegramAssistant.menu.master': 'К какому мастеру вас записать?',

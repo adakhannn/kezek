@@ -9,6 +9,7 @@ export const serverTelegramAssistantKy: Record<keyof typeof serverTelegramAssist
     'server.telegramAssistant.resume': 'Көптөн бери жазышкан жокпуз. «{salon}» менен улантасызбы же башка жерге жазыласызбы?',
     'server.telegramAssistant.button.resume': 'Улантуу: {salon}',
     'server.telegramAssistant.button.other': 'Башка жер',
+    'server.telegramAssistant.menu.empty': '«{salon}» азырынча онлайн жазылууга болбойт. Башка жерди тандаңыз.',
     'server.telegramAssistant.menu.branch': 'Филиалды тандаңыз.',
     'server.telegramAssistant.menu.service': 'Кызматты тандаңыз.',
     'server.telegramAssistant.menu.master': 'Сизди кайсы мастерге жазайын?',
