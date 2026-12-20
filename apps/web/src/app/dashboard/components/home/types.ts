@@ -33,6 +33,8 @@ export type DashboardHomeClientProps = {
      * line reads GET /api/dashboard/favorites itself).
      */
     favoritesTotal?: number | null;
+    /** «Kezek в этом месяце» (audit P18); null or absent hides the card. */
+    kezekMonth?: import('@/lib/kezekMonthStats').KezekMonthStats | null;
     /** The owner keeps «Отчёты» on (docs/BUSINESS_SECTIONS.md); off, the home page has no «Итоги недели». */
     reportsVisible: boolean;
 };

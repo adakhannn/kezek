@@ -105,7 +105,7 @@ export const reportsRu = {
     'reports.digest.retry': 'Повторить',
     'reports.digest.settings.title': 'Итоги недели',
     'reports.digest.settings.caption': 'Каждый понедельник утром — выручка, записи, кто давно не был и загрузка на неделю. Входит во все тарифы.',
-    'reports.digest.settings.toggle': 'Присылать итоги недели на почту',
+    'reports.digest.settings.toggle': 'Присылать итоги недели на почту и в Telegram',
     'reports.digest.settings.pushToggle': 'Итоги недели в приложении',
     'reports.digest.settings.pushCaption': 'Уведомление в понедельник утром, когда итоги готовы.',
     'reports.digest.settings.readOnly': 'Эту настройку меняет владелец бизнеса.',

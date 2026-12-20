@@ -290,4 +290,9 @@ export const dashboardRu = {
     'dashboard.visitPackages.form.error.price': 'Цена пакета: больше 0 и не больше 100 000 000, до тыйына',
     'dashboard.visitPackages.sell.priceLabel': 'Цена',
     'dashboard.visitPackages.sell.paymentMethod': 'Как оплатили',
+    'dashboard.kezekMonth.title': 'Kezek в этом месяце',
+    'dashboard.kezekMonth.online': 'онлайн-записей',
+    'dashboard.kezekMonth.newClients': 'новых клиентов',
+    'dashboard.kezekMonth.reviews': 'новых отзывов',
+    'dashboard.kezekMonth.hint': 'С 1-го числа. Новые клиенты — те, кто впервые пришёл к вам в этом месяце.',
 } as const;

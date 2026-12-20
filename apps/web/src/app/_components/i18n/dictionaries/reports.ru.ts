@@ -120,7 +120,7 @@ export const reportsRu = {
     'reports.digest.more': 'Все итоги',
     'reports.digest.settings.title': 'Итоги недели',
     'reports.digest.settings.description': 'Каждый понедельник около 8:00 владелец получает итоги прошлой недели: записи, клиенты, которые давно не были, загрузка мастеров и выручка (что именно — зависит от тарифа). В кабинете и в приложении итоги видны всегда.',
-    'reports.digest.settings.toggle': 'Присылать итоги недели на почту',
+    'reports.digest.settings.toggle': 'Присылать итоги недели на почту и в Telegram',
     'reports.digest.settings.ownerOnly': 'Письмо и уведомление включает и выключает владелец бизнеса.',
     'reports.digest.settings.saved': 'Сохранено',
     'reports.digest.settings.error': 'Не удалось сохранить. Попробуйте ещё раз.',

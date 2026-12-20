@@ -13740,7 +13740,7 @@
     },
     "public.weekly_digest_finish_delivery(uuid,uuid,text,text,text[])": {
       "arguments": "p_id uuid, p_lease uuid, p_outcome text, p_error text DEFAULT NULL::text, p_channels text[] DEFAULT '{}'::text[]",
-      "body": "8504c537bb0a398672e4b337442088ad",
+      "body": "1b388d6ddbec361e99086cbfb51ca768",
       "config": [
         "search_path=pg_catalog, public"
       ],

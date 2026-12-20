@@ -6,6 +6,7 @@ import { DashboardLaunchChecklist } from './home/DashboardLaunchChecklist';
 import { DashboardMetricsGrid } from './home/DashboardMetricsGrid';
 import { DashboardQuickActionsCard } from './home/DashboardQuickActionsCard';
 import { DashboardRatingCard } from './home/DashboardRatingCard';
+import { KezekMonthCard } from './home/KezekMonthCard';
 import { getDashboardHomeViewModel } from './home/dashboardHomeViewModel';
 import { type DashboardHomeClientProps } from './home/types';
 
@@ -57,6 +58,8 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 cards={viewModel.metricCards}
                 ariaLabel={t('dashboard.metrics.ariaLabel', 'Ключевые показатели')}
             />
+
+            <KezekMonthCard stats={props.kezekMonth} />
 
             {props.reportsVisible ? <WeeklyDigestHomeCard /> : null}
 

@@ -121,7 +121,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.digest.more': 'Full summary',
     'reports.digest.settings.title': 'Weekly summary',
     'reports.digest.settings.description': 'Every Monday at about 8:00 the owner gets last week\'s summary: bookings, clients not seen for a while, each master\'s load and revenue (what is included depends on the plan). The summary is always visible in the dashboard and the app.',
-    'reports.digest.settings.toggle': 'Send the weekly summary by e-mail',
+    'reports.digest.settings.toggle': 'Send the weekly summary by e-mail and Telegram',
     'reports.digest.settings.ownerOnly': 'Only the business owner can turn the e-mail and the notification on or off.',
     'reports.digest.settings.saved': 'Saved',
     'reports.digest.settings.error': 'Could not save. Please try again.',

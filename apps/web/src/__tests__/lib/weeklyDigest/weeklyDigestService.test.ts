@@ -16,6 +16,7 @@ jest.mock('@/lib/weeklyDigest/weeklyDigestData', () => ({
 jest.mock('@/lib/businessRoleApplicationNotificationService', () => ({ getRecipient: jest.fn() }));
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn(), removeInvalidPushToken: jest.fn() }));
 jest.mock('@/lib/notifications/outboxTransport', () => ({ sendOutboxDelivery: jest.fn() }));
+jest.mock('@/lib/senders/telegram', () => ({ sendTelegram: jest.fn() }));
 jest.mock('@/lib/env', () => ({
     getEmailFrom: () => 'Kezek <noreply@example.test>', getResendApiKey: () => 're_test', getSiteOrigin: () => 'https://kezek.vercel.app',
 }));
@@ -27,6 +28,7 @@ const { getRecipient } = jest.requireMock('@/lib/businessRoleApplicationNotifica
 const { listPushTokens } = jest.requireMock('@/lib/pushTokens');
 const { sendOutboxDelivery } = jest.requireMock('@/lib/notifications/outboxTransport');
 const { logError } = jest.requireMock('@/lib/log');
+const { sendTelegram } = jest.requireMock('@/lib/senders/telegram');
 
 const CLAIM: { id: string; biz_id: string; week_start: string; lease_token: string; owner_id: string; tz: string; attempts: number; advice: string | null } =
     { id: 'd1', biz_id: 'biz-1', week_start: '2026-12-07', lease_token: 'lease-1', owner_id: 'owner-1', tz: 'Asia/Bishkek', attempts: 0, advice: null };
@@ -118,6 +120,24 @@ describe('weekly digest worker', () => {
         expect(letterIdempotencyKey('d1', ' Owner@Example.TEST ')).toBe(letterIdempotencyKey('d1', 'owner@example.test'));
         expect(letterIdempotencyKey('d1', 'owner@example.test')).toMatch(/^weekly-digest\/d1\/[0-9a-f]{64}$/);
         expect(sendOutboxDelivery.mock.calls[0][1].payload).toMatchObject({ to: 'ExponentPushToken[abc]', title: 'Итоги недели', data: { type: 'weekly_digest', bizId: 'biz-1' } });
+    });
+
+    test('the owner with Telegram linked gets the summary there too (audit P18); a blocked bot is not retried', async () => {
+        getRecipient.mockResolvedValue({ emails: [], canReceiveEmail: true, canReceiveTelegram: true, telegramId: 777, locale: 'ru' });
+        sendTelegram.mockResolvedValueOnce({});
+        const db = fakeDb();
+        await runWeeklyDigest(db.admin, { fetchImpl: okFetch() });
+        expect(db.row.status).toBe('sent');
+        expect([...db.row.channels].sort()).toEqual(['push', 'telegram']);
+        const { chatId, text } = sendTelegram.mock.calls[0][0];
+        expect(chatId).toBe(777);
+        expect(text).toContain('Barber X');
+        expect(text).not.toMatch(/<(?!\/?b>)[a-z]/i);
+
+        sendTelegram.mockRejectedValueOnce(new Error('Telegram API error: HTTP 403 — bot was blocked'));
+        const blocked = fakeDb();
+        await runWeeklyDigest(blocked.admin, { fetchImpl: okFetch() });
+        expect(blocked.row).toMatchObject({ status: 'sent', channels: ['push'] });
     });
 
     test('a model failure never blocks the digest: it goes out without advice, the failed call is recorded', async () => {

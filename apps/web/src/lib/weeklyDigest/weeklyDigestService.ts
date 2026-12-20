@@ -6,11 +6,13 @@ import { createAssistantClient } from '@/lib/assistant/assistantClient';
 import { assistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
 import { getRecipient, type AdminClient } from '@/lib/businessRoleApplicationNotificationService';
 import { getEmailFrom, getResendApiKey, getSiteOrigin } from '@/lib/env';
+import { escapeHtml } from '@/lib/htmlEscape';
 import { logError, logWarn } from '@/lib/log';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
 import { ProviderDeliveryError } from '@/lib/notifications/outboxTypes';
 import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
 import { readSectionRows } from '@/lib/sections/businessSections';
+import { sendTelegram } from '@/lib/senders/telegram';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { writeDigestAdvice, type AdviceOutcome } from '@/lib/weeklyDigest/weeklyDigestAdvice';
 import { addDays, buildWeeklyDigestData, DigestBuildError, localDate, type DigestBuildResult } from '@/lib/weeklyDigest/weeklyDigestData';
@@ -247,6 +249,20 @@ export async function deliverWeeklyDigest(admin: Admin, claim: DeliveryClaim, fe
                 else if (result === 'retry') retry = true;
             }
             if (sent > 0) channels.push('email');
+        }
+
+        // Telegram (audit P18): the owner's linked, verified chat with Telegram notifications on, under the same
+        // switch as the letter («на почту и в Telegram»). Telegram has no idempotency key: a lost lease after the
+        // send can repeat it once, as a push. A message holds 4096 characters.
+        if (!done.has('telegram') && biz.weekly_digest_email !== false && recipient.canReceiveTelegram && recipient.telegramId) {
+            wanted += 1;
+            try {
+                await sendTelegram({ chatId: recipient.telegramId, text: escapeHtml(letter.text.slice(0, 3500)) });
+                channels.push('telegram');
+            } catch (error) {
+                // 400/403 (chat gone, bot blocked) is final; anything else is tried again.
+                if (!/HTTP 4(00|03)\b/.test(String((error as Error)?.message ?? ''))) retry = true;
+            }
         }
 
         if (!done.has('push') && biz.weekly_digest_push !== false) {

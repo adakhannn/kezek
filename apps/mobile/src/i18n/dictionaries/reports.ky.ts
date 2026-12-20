@@ -103,7 +103,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.digest.retry': 'Кайталоо',
     'reports.digest.settings.title': 'Жуманын жыйынтыгы',
     'reports.digest.settings.caption': 'Ар дүйшөмбү эртең менен — түшкөн акча, жазылуулар, ким көптөн бери келбей жүргөнү жана жумалык жүктөм. Бардык тарифтерге кирет.',
-    'reports.digest.settings.toggle': 'Жуманын жыйынтыгын почтага жөнөтүү',
+    'reports.digest.settings.toggle': 'Жуманын жыйынтыгын почтага жана Telegram\'га жөнөтүү',
     'reports.digest.settings.pushToggle': 'Жуманын жыйынтыгы колдонмодо',
     'reports.digest.settings.pushCaption': 'Жыйынтык даяр болгондо дүйшөмбү күнү эртең менен билдирүү келет.',
     'reports.digest.settings.readOnly': 'Бул жөндөөнү бизнестин ээси өзгөртөт.',

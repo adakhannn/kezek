@@ -103,7 +103,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.digest.retry': 'Retry',
     'reports.digest.settings.title': 'Weekly summary',
     'reports.digest.settings.caption': 'Every Monday morning: revenue, bookings, who has not come for a while and next week\'s load. Included in every plan.',
-    'reports.digest.settings.toggle': 'Send the weekly summary by e-mail',
+    'reports.digest.settings.toggle': 'Send the weekly summary by e-mail and Telegram',
     'reports.digest.settings.pushToggle': 'Weekly summary in the app',
     'reports.digest.settings.pushCaption': 'A notification on Monday morning when the summary is ready.',
     'reports.digest.settings.readOnly': 'Only the business owner changes this setting.',

@@ -290,4 +290,9 @@ export const dashboardEn = {
     'dashboard.visitPackages.form.error.price': 'Package price: above 0 and up to 100,000,000, to the tyiyn',
     'dashboard.visitPackages.sell.priceLabel': 'Price',
     'dashboard.visitPackages.sell.paymentMethod': 'Paid by',
+    'dashboard.kezekMonth.title': 'Kezek this month',
+    'dashboard.kezekMonth.online': 'online bookings',
+    'dashboard.kezekMonth.newClients': 'new clients',
+    'dashboard.kezekMonth.reviews': 'new reviews',
+    'dashboard.kezekMonth.hint': 'Since the 1st. New clients are those who came to you for the first time this month.',
 } as const;

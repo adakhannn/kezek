@@ -41,6 +41,7 @@ export default async function DashboardHome() {
             ratingWeights={data.ratingWeights}
             reviewRequests={data.reviewRequests}
             favoritesTotal={data.favoritesTotal}
+            kezekMonth={data.kezekMonth}
             reportsVisible={sectionVisible(sections, 'reports')}
         />
     );

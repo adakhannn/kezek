@@ -290,4 +290,9 @@ export const dashboardKy = {
     'dashboard.visitPackages.form.error.price': 'Пакеттин баасы: 0дөн көп жана 100 000 000дөн ашпайт, тыйынга чейин',
     'dashboard.visitPackages.sell.priceLabel': 'Баасы',
     'dashboard.visitPackages.sell.paymentMethod': 'Кантип төлөдү',
+    'dashboard.kezekMonth.title': 'Kezek бул айда',
+    'dashboard.kezekMonth.online': 'онлайн жазылуу',
+    'dashboard.kezekMonth.newClients': 'жаңы кардар',
+    'dashboard.kezekMonth.reviews': 'жаңы пикир',
+    'dashboard.kezekMonth.hint': 'Айдын 1-күнүнөн бери. Жаңы кардарлар — бул айда сизге биринчи жолу келгендер.',
 } as const;

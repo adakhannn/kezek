@@ -3,6 +3,7 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { getBizContextForManagers } from '@/lib/authBiz';
 import { publicBookingUrl } from '@/lib/bookingLink';
 import { readBusinessFavoritesTotal, type FavoriteDb } from '@/lib/favorites/favoritesService';
+import { readKezekMonthStats, type KezekMonthStats } from '@/lib/kezekMonthStats';
 import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
 import { readReviewRequestStats, type ReviewRequestStats } from '@/lib/reviewRequests/reviewRequestService';
@@ -53,6 +54,8 @@ export type DashboardHomeData = {
      * favorites; null when FAVORITES_ENABLED is off or the read failed.
      */
     favoritesTotal: number | null;
+    /** «Kezek в этом месяце» (audit P18): online bookings, new clients, reviews since the 1st; null if unreadable. */
+    kezekMonth: KezekMonthStats | null;
 };
 
 type RatingConfigRow = {
@@ -92,6 +95,7 @@ export async function loadDashboardHomeData(
     now: Date = new Date(),
 ): Promise<DashboardHomeData | null> {
     const { supabase, bizId, business, userId } = ctx;
+    const homeTz = getBusinessTimezone((business as { tz?: string | null } | null)?.tz);
 
     const [
         [staffActive, servicesActive, branchesCount],
@@ -102,6 +106,7 @@ export async function loadDashboardHomeData(
         ownCard,
         reviewRequests,
         favoritesTotal,
+        kezekMonth,
     ] = await Promise.all([
         Promise.all([
             count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
@@ -128,6 +133,7 @@ export async function loadDashboardHomeData(
         readOwnStaffCard(admin, bizId, userId),
         readHomeReviewRequestStats(admin, bizId),
         readBusinessFavoritesTotal(admin as unknown as FavoriteDb, bizId),
+        readKezekMonthStats(admin, { bizId, actorId: userId, timezone: homeTz }, now),
     ]);
 
     const biz = business as (typeof business & { city?: string | null }) | null;
@@ -183,6 +189,7 @@ export async function loadDashboardHomeData(
             : null,
         reviewRequests,
         favoritesTotal,
+        kezekMonth,
     };
 }
 

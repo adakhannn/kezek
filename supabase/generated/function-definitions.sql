@@ -26322,7 +26322,7 @@ declare
 begin
     perform private.weekly_digest_service_guard();
     if p_outcome is null or p_outcome not in ('sent', 'skipped', 'retry', 'failed')
-       or exists (select 1 from unnest(coalesce(p_channels, '{}')) c where c not in ('email', 'push')) then
+       or exists (select 1 from unnest(coalesce(p_channels, '{}')) c where c not in ('email', 'push', 'telegram')) then
         raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
     end if;
     select * into v_row from public.weekly_digests d where d.id = p_id for update;

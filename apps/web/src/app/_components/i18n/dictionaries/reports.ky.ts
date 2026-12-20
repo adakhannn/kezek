@@ -121,7 +121,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.digest.more': 'Бардык жыйынтыктар',
     'reports.digest.settings.title': 'Жуманын жыйынтыгы',
     'reports.digest.settings.description': 'Ар дүйшөмбү саат 8:00дө ээси өткөн жуманын жыйынтыгын алат: жазылуулар, көптөн бери келбеген кардарлар, чеберлердин жүгү жана түшкөн акча (эмнелер кирери тарифке жараша). Кабинетте жана тиркемеде жыйынтык дайыма көрүнөт.',
-    'reports.digest.settings.toggle': 'Жуманын жыйынтыгын почтага жөнөтүү',
+    'reports.digest.settings.toggle': 'Жуманын жыйынтыгын почтага жана Telegram\'га жөнөтүү',
     'reports.digest.settings.ownerOnly': 'Катты жана билдирүүнү бизнестин ээси күйгүзүп же өчүрөт.',
     'reports.digest.settings.saved': 'Сакталды',
     'reports.digest.settings.error': 'Сактоо мүмкүн болгон жок. Дагы бир жолу аракет кылыңыз.',
