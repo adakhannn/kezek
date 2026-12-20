@@ -48,6 +48,16 @@ export class ParticipantDataService {
      * The language of a guest (B-005): the one this booking was made in, else the latest one the same phone booked online in
      * at the same business (a visit the desk typed in). Null = not known, so Russian.
      */
+    private async getGuestTelegramChat(booking: BookingRow): Promise<number | null> {
+        if (!booking.id) return null;
+        const { data, error } = await this.admin.from('booking_guest_telegram').select('chat_id').eq('booking_id', booking.id)
+            .maybeSingle<{ chat_id: number | null }>();
+        // PostgreSQL undefined_table: the database does not have it (20261231480000) yet.
+        if (error?.code === '42P01') return null;
+        this.assertLookup(error);
+        return data?.chat_id ?? null;
+    }
+
     private async getGuestLocale(booking: BookingRow): Promise<NotificationLocale | null> {
         // A caller may ask about the contacts alone (bookingMoveService): no row, no language.
         if (!booking.id) return null;
@@ -146,6 +156,13 @@ export class ParticipantDataService {
             }
         } else {
             data.locale = await this.getGuestLocale(booking);
+            // A guest who pressed «Напоминания в Telegram» on the receipt (audit P10a): that chat is theirs.
+            const chat = await this.getGuestTelegramChat(booking);
+            if (chat) {
+                data.telegramId = chat;
+                data.telegramVerified = true;
+                data.notifyTelegram = true;
+            }
         }
 
         // Fallback для гостевых броней

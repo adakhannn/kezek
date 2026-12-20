@@ -1301,6 +1301,46 @@ export type Database = {
                     }
                 ];
             };
+            "booking_guest_telegram": {
+                Row: {
+                    "booking_id": string;
+                    "chat_id": number | null;
+                    "created_at": string;
+                    "linked_at": string | null;
+                    "token_expires_at": string;
+                    "token_hash": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "booking_id": string;
+                    "chat_id"?: number | null;
+                    "created_at"?: string;
+                    "linked_at"?: string | null;
+                    "token_expires_at": string;
+                    "token_hash": string;
+                };
+                Update: {
+                    "booking_id"?: string;
+                    "chat_id"?: number | null;
+                    "created_at"?: string;
+                    "linked_at"?: string | null;
+                    "token_expires_at"?: string;
+                    "token_hash"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "booking_guest_telegram_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "booking_notification_deliveries": {
                 Row: {
                     "attempts": number;

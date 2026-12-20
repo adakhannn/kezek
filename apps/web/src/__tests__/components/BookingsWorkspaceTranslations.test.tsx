@@ -11,7 +11,6 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({useLanguage: jest.f
 jest.mock('@/app/dashboard/bookings/components/BookingsViewSections', () => ({BookingsViewTabs: () => null, CalendarDaySection: () => null}));
 jest.mock('@/app/dashboard/bookings/components/DashboardBookingsListSection', () => ({DashboardBookingsListSection: () => null}));
 jest.mock('@/app/dashboard/bookings/components/QuickDesk', () => ({QuickDesk: () => null}));
-jest.mock('@/app/dashboard/bookings/notify', () => ({notify: jest.fn()}));
 
 test.each([['ru', bookingsRu], ['ky', bookingsKy], ['en', bookingsEn]] as const)(
     'localizes workspace summary headings and QuickDesk copy in %s', (locale, dictionary) => {

@@ -12,6 +12,7 @@ import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingCli
 import { BookingHistoryBlock } from './BookingHistoryBlock';
 import { BookingSuccess } from './BookingSuccess';
 import { BookingTeamActions } from './BookingTeamActions';
+import { GuestTelegramReminders } from './GuestTelegramReminders';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
@@ -500,6 +501,10 @@ export default function BookingLayoutClient({
                         </div>
                     ) : null}
                 </dl>
+
+                {viewer === 'guest' && (status === 'hold' || status === 'confirmed') && startAt.getTime() > Date.now() ? (
+                    <GuestTelegramReminders bookingId={bookingId} />
+                ) : null}
 
                 {viewer === 'staff' && clientCard ? (
                     <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />

@@ -2750,6 +2750,26 @@
       "strict": true,
       "volatility": "i"
     },
+    "private.notification_work_due()": {
+      "arguments": "",
+      "body": "fd993a4135c3af4ed33aea394fc9ed24",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.online_hidden_staff(uuid,uuid)": {
       "arguments": "p_biz uuid, p_viewer uuid",
       "body": "a35dc5d007675b89515e1b4a3842d706",
@@ -2767,6 +2787,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.overdue_shift_work_due()": {
+      "arguments": "",
+      "body": "aa1ae4ab522f30a76b1f3edf44efc392",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
       "strict": false,
       "volatility": "s"
     },

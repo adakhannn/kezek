@@ -26,10 +26,15 @@ const guest: BookingRow = {
 
 type Answer = { data: unknown; error: { code?: string; message: string } | null };
 /** own = the booking's row; latest = the same phone's last online booking with a language. */
-function database(own: Answer, latest: Answer = { data: null, error: null }) {
+function database(own: Answer, latest: Answer = { data: null, error: null }, guestChat: number | null = null) {
     const filters: string[][] = [];
     const admin = {
         from: (table: string) => {
+            // «Напоминания в Telegram» from the receipt (audit P10a): the chat a guest linked, if any.
+            if (table === 'booking_guest_telegram') {
+                const chat = { select: () => chat, eq: () => chat, maybeSingle: async () => ({ data: guestChat ? { chat_id: guestChat } : null, error: null }) };
+                return chat;
+            }
             if (table !== 'bookings') throw new Error(`a guest has no row in ${table}`);
             const used: string[] = [];
             filters.push(used);
@@ -46,6 +51,14 @@ function database(own: Answer, latest: Answer = { data: null, error: null }) {
 }
 const row = (client_locale: string | null): Answer => ({ data: { client_locale }, error: null });
 const localeOf = async (admin: never, booking = guest) => (await new ParticipantDataService(admin, admin, true).getClientData(booking)).locale;
+
+test('a guest who linked Telegram on the receipt gets that chat as a verified Telegram', async () => {
+    const { admin } = database(row('ky'), undefined, 4242);
+    const data = await new ParticipantDataService(admin, admin, true).getClientData(guest);
+    expect(data).toMatchObject({ telegramId: 4242, telegramVerified: true, notifyTelegram: true, locale: 'ky' });
+    const { admin: unlinked } = database(row('ru'));
+    expect((await new ParticipantDataService(unlinked, unlinked, true).getClientData(guest)).telegramId).toBeFalsy();
+});
 
 test.each(['ru', 'ky', 'en'])('a guest booking made in %s', async (locale) => {
     const { admin, filters } = database(row(locale));

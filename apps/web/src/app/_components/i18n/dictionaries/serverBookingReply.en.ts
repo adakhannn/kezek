@@ -33,4 +33,6 @@ export const serverBookingReplyEn: Record<keyof typeof serverBookingReplyRu, str
     'server.bookingReply.askMove': 'Move the booking?\nFrom: {from}\nTo: {to}',
     'server.bookingReply.moved': 'Done, the booking is moved. See you there!',
     'server.bookingReply.failed': 'That did not work. Please try again in a minute.',
+    'server.bookingReply.guestLinked': 'Done: the confirmation and reminders of your booking {when} will come here.',
+    'server.bookingReply.guestLinkExpired': 'This link has expired. Open the booking page and press «Reminders in Telegram» again.',
 };

@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 465,
+  "x-explicit-operation-count": 466,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -3988,6 +3988,35 @@
         },
         "x-next-route": "/api/bookings/[id]/reschedule",
         "x-source-file": "apps/web/src/app/api/bookings/[id]/reschedule/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/bookings/{id}/telegram-reminders": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/bookings/[id]/telegram-reminders",
+        "x-source-file": "apps/web/src/app/api/bookings/[id]/telegram-reminders/route.ts",
         "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },

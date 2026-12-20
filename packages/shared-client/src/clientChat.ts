@@ -63,7 +63,7 @@ export function staffChatPollMs(kind: 'thread' | 'list', lastAt: string | null |
 /** When a conversation last moved: its newest message, else its start. */
 export function staffChatLastAt(thread: Pick<StaffChatThread, 'created_at' | 'messages'> | null | undefined): string | null {
     if (!thread) return null;
-    return thread.messages.at(-1)?.at ?? thread.created_at;
+    return thread.messages[thread.messages.length - 1]?.at ?? thread.created_at;
 }
 
 /** When the list last moved: its newest conversation. */

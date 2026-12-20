@@ -15,6 +15,7 @@
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/mark-own-visit` | Мастер этой записи, пока «Финансы» выключены | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
+| `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
 | `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
@@ -217,6 +218,19 @@ Browser сохраняет только request ID под хешем actor/actio
 Ошибки: невалидный UUID — `400 / validation`; бизнес с cookie без причины — `400 / cancel_reason_required`; неизвестный код, короткий или длинный текст, не JSON — `400 / cancel_reason_invalid` (ничего не отменено); отсутствие пользователя — **`403 / forbidden`**; брони нет или она чужая — `404 / not_found` (ответ один, и для отменённой тоже); мастер своей брони, которому владелец не дал отменять, — `403 / forbidden`. Отмена paid, записи с позицией смены или применённой льготой возвращает `409 / financial_reversal_required` с указанием обратиться в организацию для финансового возврата. Другой недопустимый статус — `409 / not_cancellable`, конкурентная смена принадлежности — `409 / booking_changed`. Клиент брони отменяет её только до начала (`start_at > now()`, R25-10, [20261125150000](../../supabase/migrations/20261125150000_client_cancel_cutoff.sql)): после начала — `409 / booking_already_started`; владелец, админ филиала, супер-админ и мастер брони отменяют и после начала (так же клиент, который сам управляет этим бизнесом). Прочие RPC-ошибки проходят общий mapper.
 
 Эффекты: отмена пишет в `booking_events` автора, способ и причину; клиент получает причину и ссылку «Записаться снова», команда — кто отменил и почему. Проверяемый `cancel_booking` меняет только hold/confirmed; DB trigger записывает notification outbox в той же транзакции. Последующий dispatch повторяет enqueue с тем же ключом. Прямых UPDATE fallback нет. Shared SQL helper блокирует staff→booking и проверяет verified actor/точный филиал/назначенного сотрудника; browser DML таблицы отозван. Ошибка финансовой проверки не меняет статус, ledger, льготы и outbox. Саму бронь маршрут читает с service role (четыре поля): у администратора филиала нет и не должно быть политики чтения `bookings`, иначе номера и суммы открылись бы через REST. Право проверяется после чтения и ещё раз в SQL.
+
+<!-- api-contract: POST /api/bookings/[id]/telegram-reminders -->
+### POST `/api/bookings/[id]/telegram-reminders`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/telegram-reminders/route.ts) → [HTTP](../../apps/web/src/lib/guestTelegramRemindersHttpService.ts) → [сервис](../../apps/web/src/lib/guestTelegramReminders.ts); таблица `booking_guest_telegram` ([20261231480000](../../supabase/migrations/20261231480000_guest_telegram_reminders.sql)). Аудит 2026-12-21, P10а.
+
+Зачем: гость, записавшийся без входа, раньше не получал ни подтверждения, ни напоминания. Кнопка «Напоминания в Telegram» на его квитанции (`/booking/[id]`) вызывает этот маршрут и открывает бота по ссылке `https://t.me/<бот>?start=gr_<токен>`. Бот (вебхук, `/start gr_…` из личного чата, где `chat.id = from.id`) запоминает чат; дальше [ParticipantDataService](../../apps/web/src/lib/notifications/ParticipantDataService.ts) отдаёт гостю этот чат как подтверждённый Telegram, и подтверждение, напоминания и отмена приходят туда. Бот отвечает «Готово…» или, если ссылка устарела, просит нажать кнопку ещё раз.
+
+Доступ: без входа. Ключ — id брони, как у самой квитанции: кто может открыть квитанцию, может и попросить ссылку. Только бронь гостя (`client_id is null`) в статусе hold/confirmed, которая ещё впереди. Лимит `normal`.
+
+Тело не нужно. Успех: `{"ok":true,"data":{"url":"https://t.me/…","linked":false}}`; `linked` — чат уже подключён. Каждый вызов выдаёт новую ссылку на сутки, прежняя перестаёт работать; после подключения токен заменяется, так что скопированная ссылка не перенесёт напоминания в чужой чат. В базе хранится только SHA-256 токена.
+
+Ошибки: невалидный UUID — `400 / validation`; брони нет — `404 / not_found` («Бронирование не найдено»); бронь клиента со входом, отменённая или прошедшая — `409 / conflict` («Напоминания в Telegram для этой записи недоступны»).
 
 <!-- api-contract: GET /api/bookings/[id]/history -->
 ### GET `/api/bookings/[id]/history`

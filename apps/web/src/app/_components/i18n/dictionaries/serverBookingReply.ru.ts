@@ -32,4 +32,6 @@ export const serverBookingReplyRu = {
     'server.bookingReply.askMove': 'Перенести запись?\nБыло: {from}\nСтанет: {to}',
     'server.bookingReply.moved': 'Готово, запись перенесена. Ждём вас!',
     'server.bookingReply.failed': 'Не получилось. Попробуйте ещё раз через минуту.',
+    'server.bookingReply.guestLinked': 'Готово: подтверждение и напоминания о записи {when} придут сюда.',
+    'server.bookingReply.guestLinkExpired': 'Ссылка устарела. Откройте страницу записи и нажмите «Напоминания в Telegram» ещё раз.',
 } as const;

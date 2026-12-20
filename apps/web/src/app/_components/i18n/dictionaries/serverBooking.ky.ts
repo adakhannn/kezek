@@ -113,4 +113,5 @@ export const serverBookingKy = {
     'server.booking.availabilityNotFound': 'Тейлөө жайы же филиал табылган жок',
     'server.booking.availabilityUnavailable': 'Бош убакыт азыр жеткиликсиз, кийинчерээк аракет кылыңыз',
     'server.booking.availabilityLoadFailed': 'Бош убакыт жүктөлгөн жок',
+    'server.booking.guestTelegramUnavailable': 'Бул жазылуу үчүн Telegram эскертмелери жеткиликсиз',
 } as const;

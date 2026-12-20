@@ -3088,6 +3088,27 @@ end;
 $function$
 ;
 
+-- signature: private.notification_work_due()
+CREATE OR REPLACE FUNCTION private.notification_work_due()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from public.booking_notification_outbox
+                    where status in ('pending', 'processing') and available_at <= now())
+        or exists (select 1 from public.shift_notification_outbox
+                    where status in ('pending', 'processing') and next_attempt_at <= now())
+        or exists (select 1 from public.day_off_notification_outbox
+                    where status in ('pending', 'processing') and next_attempt_at <= now())
+        or exists (select 1 from public.supply_notification_outbox
+                    where status in ('pending', 'processing') and next_attempt_at <= now())
+        or exists (select 1 from public.client_chat_notices
+                    where status in ('pending', 'processing') and due_at <= now())
+        or exists (select 1 from public.desk_log where tell_at <= now());
+$function$
+;
+
 -- signature: private.online_hidden_staff(uuid,uuid)
 CREATE OR REPLACE FUNCTION private.online_hidden_staff(p_biz uuid, p_viewer uuid)
  RETURNS uuid[]
@@ -3123,6 +3144,31 @@ begin
                  where st.biz_id = p_biz and st.is_active is true) ranked
          where ranked.rank > v_limit), '{}'::uuid[]);
 end;
+$function$
+;
+
+-- signature: private.overdue_shift_work_due()
+CREATE OR REPLACE FUNCTION private.overdue_shift_work_due()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (
+            select 1 from public.staff_shifts sh
+            join public.businesses b on b.id = sh.biz_id
+            join pg_catalog.pg_timezone_names tz on tz.name = coalesce(nullif(btrim(b.tz), ''), 'Asia/Bishkek')
+            left join public.staff_shift_close_attempts a on a.shift_id = sh.id
+            where sh.status = 'open'
+              and sh.shift_date < (now() at time zone tz.name)::date
+              and (sh.reopened_at is null or sh.reopened_at <= now() - interval '12 hours')
+              and (a.shift_id is null or a.lease_until <= now()))
+        or exists (
+            select 1 from public.staff_shifts sh
+            join public.businesses b on b.id = sh.biz_id
+            where sh.status = 'open'
+              and not exists (select 1 from pg_catalog.pg_timezone_names
+                              where name = coalesce(nullif(btrim(b.tz), ''), 'Asia/Bishkek')));
 $function$
 ;
 

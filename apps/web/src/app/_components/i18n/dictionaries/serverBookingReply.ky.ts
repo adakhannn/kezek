@@ -33,4 +33,6 @@ export const serverBookingReplyKy: Record<keyof typeof serverBookingReplyRu, str
     'server.bookingReply.askMove': 'Жазылууну жылдырабызбы?\nМурда: {from}\nЭми: {to}',
     'server.bookingReply.moved': 'Даяр, жазылуу жылдырылды. Сизди күтөбүз!',
     'server.bookingReply.failed': 'Болбой калды. Бир мүнөттөн кийин кайра аракет кылыңыз.',
+    'server.bookingReply.guestLinked': 'Даяр: {when} жазылуунун ырастоосу жана эскертмелери ушул жерге келет.',
+    'server.bookingReply.guestLinkExpired': 'Шилтеменин мөөнөтү бүттү. Жазылуу барагын ачып, «Telegram аркылуу эскертүү» баскычын кайра басыңыз.',
 };

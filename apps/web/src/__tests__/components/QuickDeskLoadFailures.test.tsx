@@ -24,7 +24,6 @@ jest.mock('@/app/dashboard/bookings/components/useServiceStaffMap', () => ({ use
 jest.mock('@/app/dashboard/bookings/components/SellVisitPackageModal', () => ({ SellVisitPackageModal: () => null }));
 jest.mock('@/lib/bookingDashboardService', () => ({ getFreeSlotsForServiceDay: jest.fn(), createInternalBooking: jest.fn() }));
 jest.mock('@/lib/funnelEvents', () => ({ trackFunnelEvent: jest.fn(), getSessionId: () => 'test-session' }));
-jest.mock('@/app/dashboard/bookings/notify', () => ({ notify: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/lib/scheduling/locationsClient', () => ({ loadWorkLocations: jest.fn() }));
 jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));

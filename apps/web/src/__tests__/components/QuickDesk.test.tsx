@@ -14,7 +14,6 @@ jest.mock('@/app/dashboard/bookings/components/useServiceStaffMap', () => ({useS
 jest.mock('@/app/dashboard/bookings/components/SellVisitPackageModal', () => ({SellVisitPackageModal: () => null}));
 jest.mock('@/lib/bookingDashboardService', () => ({getFreeSlotsForServiceDay: jest.fn(), createInternalBooking: jest.fn()}));
 jest.mock('@/lib/funnelEvents', () => ({trackFunnelEvent: jest.fn(), getSessionId: () => 'test-session'}));
-jest.mock('@/app/dashboard/bookings/notify', () => ({notify: jest.fn().mockResolvedValue(undefined)}));
 
 const props = {
     bizId: 'biz1', timezone: 'Asia/Bishkek',

@@ -113,4 +113,5 @@ export const serverBookingEn = {
     'server.booking.availabilityNotFound': 'Business or branch not found',
     'server.booking.availabilityUnavailable': 'Free time is unavailable right now, try again later',
     'server.booking.availabilityLoadFailed': 'Could not load free time',
+    'server.booking.guestTelegramUnavailable': 'Telegram reminders are not available for this booking',
 } as const;

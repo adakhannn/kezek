@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { handleBookingReplyUpdate } from '@/lib/bookingReply/webhook';
+import { handleGuestTelegramUpdate } from '@/lib/guestTelegramReminders';
+import { getServiceClient } from '@/lib/supabaseService';
 import { handleTelegramAssistantUpdate } from '@/lib/telegramAssistant/webhook';
 import { writeTelegramAuthAuditEvent } from '@/lib/telegramAuthAuditLogService';
 import {
@@ -333,6 +335,8 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
 async function processTelegramWebhookUpdate(update: TelegramUpdate) {
     if (await handleProfileLinkUpdate(update)) return;
     if (await handleWebLoginUpdate(update)) return;
+    // «Напоминания в Telegram» from a guest's receipt (audit P10a).
+    if (await handleGuestTelegramUpdate(getServiceClient(), update)) return;
     // «Отменить» and «Перенести» under a reminder: on whatever the booking assistant's switches say.
     if (await handleBookingReplyUpdate(update)) return;
     // The booking assistant: its own links and buttons, and, when it is on, the texts nobody answered before. Every sign-in

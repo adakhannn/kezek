@@ -113,4 +113,5 @@ export const serverBookingRu = {
     'server.booking.availabilityNotFound': 'Заведение или филиал не найдены',
     'server.booking.availabilityUnavailable': 'Свободное время сейчас недоступно, попробуйте позже',
     'server.booking.availabilityLoadFailed': 'Не удалось загрузить свободное время',
+    'server.booking.guestTelegramUnavailable': 'Напоминания в Telegram для этой записи недоступны',
 } as const;

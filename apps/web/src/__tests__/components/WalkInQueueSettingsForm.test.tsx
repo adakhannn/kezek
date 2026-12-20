@@ -13,7 +13,6 @@ jest.mock('@/app/dashboard/bookings/components/BookingsViewSections', () => ({
 }));
 jest.mock('@/app/dashboard/bookings/components/DashboardBookingsListSection', () => ({ DashboardBookingsListSection: () => null }));
 jest.mock('@/app/dashboard/bookings/components/QuickDesk', () => ({ QuickDesk: () => null }));
-jest.mock('@/app/dashboard/bookings/notify', () => ({ notify: jest.fn() }));
 
 const initial = { mode: 'off' as const, max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true };
 let fetchMock: jest.Mock;
