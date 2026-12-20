@@ -625,4 +625,9 @@ export const staffRu = {
     'staff.finance.permissions.bookingRowDelete': 'Клиента из записи удалить нельзя: запись отмечается при закрытии смены.',
     'staff.danger.dismiss.failed': 'Не удалось уволить сотрудника. Проверьте интернет и повторите.',
     'staff.danger.restore.failed': 'Не удалось восстановить сотрудника. Проверьте интернет и повторите.',
+    'staff.reviewQr.button': 'QR для отзыва',
+    'staff.reviewQr.title': 'Отзыв о визите',
+    'staff.reviewQr.loading': 'Готовим код…',
+    'staff.reviewQr.hint': 'Покажите код клиенту: он наведёт камеру и оценит визит без входа в аккаунт. Ссылка действует 14 дней.',
+    'staff.reviewQr.error': 'Не удалось получить ссылку. Попробуйте ещё раз.',
 } as const;

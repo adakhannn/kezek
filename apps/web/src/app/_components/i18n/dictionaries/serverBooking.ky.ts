@@ -114,4 +114,7 @@ export const serverBookingKy = {
     'server.booking.availabilityUnavailable': 'Бош убакыт азыр жеткиликсиз, кийинчерээк аракет кылыңыз',
     'server.booking.availabilityLoadFailed': 'Бош убакыт жүктөлгөн жок',
     'server.booking.guestTelegramUnavailable': 'Бул жазылуу үчүн Telegram эскертмелери жеткиликсиз',
+    'server.booking.reviewQrNotPaid': 'Пикирди келүү аткарылды деп белгиленгенден кийин сурасаңыз болот',
+    'server.booking.reviewQrReviewed': 'Кардар бул келүү тууралуу пикир калтырып койгон',
+    'server.booking.reviewQrLimit': 'Бул келүү үчүн пикир шилтемелери өтө көп',
 } as const;

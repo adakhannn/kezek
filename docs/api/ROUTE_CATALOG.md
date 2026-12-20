@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **405 route-файлов, 488 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **406 route-файлов, 489 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 989 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `db9bef0e22c48fed281ba60b22c44d68fbdc9c3e8f2eded75b7c600f0890651a`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 992 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `520abdce8365f2381c8d1b421b67630f154fa049594dc9484d981a11def01142`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -148,6 +148,7 @@
 | `/api/bookings/[id]/mark-own-visit` | POST | [route](../../apps/web/src/app/api/bookings/[id]/mark-own-visit/route.ts) | [runMarkOwnVisitHttp](../../apps/web/src/lib/markAttendanceHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/move` | GET, POST | [route](../../apps/web/src/app/api/bookings/[id]/move/route.ts) | [runBookingMoveHttp, runBookingMoveOptionsHttp](../../apps/web/src/lib/bookingMoveHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/reschedule` | POST | [route](../../apps/web/src/app/api/bookings/[id]/reschedule/route.ts) | [runBookingRescheduleHttp](../../apps/web/src/lib/bookingRescheduleHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/bookings/[id]/review-link` | POST | [route](../../apps/web/src/app/api/bookings/[id]/review-link/route.ts) | [runReviewLinkHttp](../../apps/web/src/lib/reviewRequests/reviewLinkHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/[id]/telegram-reminders` | POST | [route](../../apps/web/src/app/api/bookings/[id]/telegram-reminders/route.ts) | [runGuestTelegramRemindersHttp](../../apps/web/src/lib/guestTelegramRemindersHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/cancel-requests` | GET | [route](../../apps/web/src/app/api/bookings/cancel-requests/route.ts) | [runCancelRequestListHttp](../../apps/web/src/lib/bookingCancelRequestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/bookings/client-identities` | POST | [route](../../apps/web/src/app/api/bookings/client-identities/route.ts) | [runDashboardBookingClientIdentityHttp](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

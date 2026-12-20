@@ -15,6 +15,7 @@
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/mark-own-visit` | Мастер этой записи, пока «Финансы» выключены | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
+| `POST /api/bookings/[id]/review-link` | Мастер этой записи или управление её бизнесом (cookie или Bearer) | `normal` |
 | `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
@@ -218,6 +219,19 @@ Browser сохраняет только request ID под хешем actor/actio
 Ошибки: невалидный UUID — `400 / validation`; бизнес с cookie без причины — `400 / cancel_reason_required`; неизвестный код, короткий или длинный текст, не JSON — `400 / cancel_reason_invalid` (ничего не отменено); отсутствие пользователя — **`403 / forbidden`**; брони нет или она чужая — `404 / not_found` (ответ один, и для отменённой тоже); мастер своей брони, которому владелец не дал отменять, — `403 / forbidden`. Отмена paid, записи с позицией смены или применённой льготой возвращает `409 / financial_reversal_required` с указанием обратиться в организацию для финансового возврата. Другой недопустимый статус — `409 / not_cancellable`, конкурентная смена принадлежности — `409 / booking_changed`. Клиент брони отменяет её только до начала (`start_at > now()`, R25-10, [20261125150000](../../supabase/migrations/20261125150000_client_cancel_cutoff.sql)): после начала — `409 / booking_already_started`; владелец, админ филиала, супер-админ и мастер брони отменяют и после начала (так же клиент, который сам управляет этим бизнесом). Прочие RPC-ошибки проходят общий mapper.
 
 Эффекты: отмена пишет в `booking_events` автора, способ и причину; клиент получает причину и ссылку «Записаться снова», команда — кто отменил и почему. Проверяемый `cancel_booking` меняет только hold/confirmed; DB trigger записывает notification outbox в той же транзакции. Последующий dispatch повторяет enqueue с тем же ключом. Прямых UPDATE fallback нет. Shared SQL helper блокирует staff→booking и проверяет verified actor/точный филиал/назначенного сотрудника; browser DML таблицы отозван. Ошибка финансовой проверки не меняет статус, ledger, льготы и outbox. Саму бронь маршрут читает с service role (четыре поля): у администратора филиала нет и не должно быть политики чтения `bookings`, иначе номера и суммы открылись бы через REST. Право проверяется после чтения и ещё раз в SQL.
+
+<!-- api-contract: POST /api/bookings/[id]/review-link -->
+### POST `/api/bookings/[id]/review-link`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/review-link/route.ts) → [HTTP](../../apps/web/src/lib/reviewRequests/reviewLinkHttpService.ts) → [сервис](../../apps/web/src/lib/reviewRequests/reviewLinkOnSite.ts); SQL `issue_review_request_token` ([20261212090100](../../supabase/migrations/20261212090100_review_requests.sql)). Аудит 2026-12-21, P28.
+
+Зачем: просьба об отзыве доходит только при канале (приложение, Telegram, WhatsApp, e-mail), а у большинства клиентов его нет. Мастер показывает клиенту QR прямо на месте: кнопка «QR для отзыва» у выполненного визита в «Мои записи» мастера на сайте. Ссылка та же, что в просьбе ([REVIEW_REQUESTS](../REVIEW_REQUESTS.md)): `/r/<токен>`, без входа, один отзыв, 14 дней; в базе только SHA-256 токена, не больше пяти ссылок на визит.
+
+Доступ: cookie-сессия или `Authorization: Bearer`. Мастер этой записи (`staff.user_id`) или тот, кто управляет её бизнесом ([managerAccessToBusiness](../../apps/web/src/lib/businessManagerAccess.ts)). Тело не нужно.
+
+Успех: `{"ok":true,"data":{"url":"https://…/r/<токен>","expiresAt":"…"}}`.
+
+Ошибки: невалидный UUID — `400 / validation`; без входа — `401`; брони нет — `404 / not_found`; чужая запись — `403 / forbidden`; визит не отмечен выполненным (`paid`) или отзыв уже есть — `409 / conflict`; шестая ссылка — `429 / rate_limit`.
 
 <!-- api-contract: POST /api/bookings/[id]/telegram-reminders -->
 ### POST `/api/bookings/[id]/telegram-reminders`

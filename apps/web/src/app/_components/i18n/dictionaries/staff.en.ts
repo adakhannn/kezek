@@ -625,4 +625,9 @@ export const staffEn = {
     'staff.finance.permissions.bookingRowDelete': 'A client from a booking cannot be deleted: the booking is marked when the shift closes.',
     'staff.danger.dismiss.failed': 'Could not dismiss the staff member. Check your connection and try again.',
     'staff.danger.restore.failed': 'Could not restore the staff member. Check your connection and try again.',
+    'staff.reviewQr.button': 'Review QR',
+    'staff.reviewQr.title': 'Review of the visit',
+    'staff.reviewQr.loading': 'Preparing the code…',
+    'staff.reviewQr.hint': 'Show the code to the client: they point the camera and rate the visit without signing in. The link works for 14 days.',
+    'staff.reviewQr.error': 'Could not get the link. Please try again.',
 } as const;

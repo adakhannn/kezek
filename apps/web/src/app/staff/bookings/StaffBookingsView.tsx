@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { CreateBookingForm } from './CreateBookingForm';
 import { OwnVisitButton } from './OwnVisitButton';
+import { ReviewQrButton } from './ReviewQrButton';
 import { useStaffBookingListHistory } from './useStaffBookingListHistory';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -291,6 +292,7 @@ export default function StaffBookingsView({
                                             {canMark(booking) ? (
                                                 <OwnVisitButton bizId={bizId} bookingId={booking.id} clientName={clientName} onDone={() => toast.showSuccess(t('sections.ownVisit.done'))} />
                                             ) : null}
+                                            {booking.status === 'paid' ? <ReviewQrButton bookingId={booking.id} /> : null}
                                             <Link href={`/booking/${booking.id}`} className="flex-1 sm:flex-none">
                                                 <Button variant="outline" size="sm" className="w-full sm:w-auto">
                                                     {t('staff.cabinet.bookings.card.details', 'Подробнее')}
