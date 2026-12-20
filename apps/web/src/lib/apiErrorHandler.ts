@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { BizAccessError, StaffSelectionRequiredError } from '@/lib/authDiagnostics';
@@ -156,6 +156,7 @@ export function createErrorResponse(
  */
 export function featureDisabledResponse(message: string, error: ApiErrorType = 'service_unavailable'): NextResponse<ApiErrorResponse> {
     const response = buildErrorResponse(error, message, undefined, 503);
+    intendedResponses.add(response);
     reportedResponses.add(response);
     return response;
 }
@@ -194,6 +195,8 @@ function buildErrorResponse(
 
 // Responses already reported, so that withErrorHandler does not report them a second time.
 const reportedResponses = new WeakSet<object>();
+// A switched-off feature answers 503 on purpose: not a failure to count.
+const intendedResponses = new WeakSet<object>();
 
 function serverErrorMeta(status: number) {
     return { kind: 'api_response' as const, tags: { 'http.status_code': String(status) } };
@@ -374,6 +377,21 @@ function classifyApiError(error: unknown, defaultMessage?: string): NextResponse
     );
 }
 
+/** These routes write their own row with the duration (staffFinanceHttpService). */
+const SELF_MEASURED_SCOPES = new Set(['StaffFinance']);
+
+/**
+ * A 5xx answer leaves a row for «Здоровье системы» and «Запуск» of the super-admin, after the response. Only the scope
+ * and the status: the cause is in the log. Outside a request, or with the database down, nothing is written.
+ */
+function recordServerError(scope: string, status: number) {
+    if (status < 500 || SELF_MEASURED_SCOPES.has(scope)) return;
+    report(() => after(async () => {
+        const { logApiMetric } = await import('@/lib/apiMetrics');
+        await logApiMetric({ endpoint: `scope:${scope}`, method: 'ANY', statusCode: status, durationMs: 0, errorType: 'server' });
+    }));
+}
+
 /**
  * Обертка для API route handlers с автоматической обработкой ошибок
  * 
@@ -396,10 +414,13 @@ export async function withErrorHandler<T>(
             report(() => logError(scope, `HTTP ${response.status} response`, { status: response.status }, serverErrorMeta(response.status)));
             reportedResponses.add(response);
         }
+        if (!intendedResponses.has(response)) recordServerError(scope, response.status);
         // The message in the language of the request (FE-10); after the report, which knows this object.
         return await localizeApiResponse(response);
     } catch (error) {
-        return localizeApiResponse(handleApiError(error, scope));
+        const response = handleApiError(error, scope);
+        recordServerError(scope, response.status);
+        return localizeApiResponse(response);
     }
 }
 

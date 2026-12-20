@@ -1,3 +1,7 @@
+const afterCallbacks: Array<() => unknown> = [];
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: (callback: () => unknown) => { afterCallbacks.push(callback); } }));
+jest.mock('@/lib/apiMetrics', () => ({ logApiMetric: jest.fn() }));
+
 import { NextResponse } from 'next/server';
 
 import { alreadyReportedUnavailableResponse, createErrorResponse, featureDisabledResponse, handleApiError, withErrorHandler } from '@/lib/apiErrorHandler';
@@ -8,7 +12,19 @@ const { logError, logWarn } = jest.requireMock('@/lib/log');
 
 // ARCH-04: a 5xx answer used to leave no trace unless the route logged by itself.
 describe('API error reporting', () => {
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => { jest.clearAllMocks(); afterCallbacks.length = 0; });
+
+    test('a 5xx leaves one row for the admin after the answer; 4xx, a switched-off feature and a self-measured route do not (B-026)', async () => {
+        const { logApiMetric } = jest.requireMock('@/lib/apiMetrics');
+        await withErrorHandler('Bookings', async () => { throw new Error('connection terminated'); });
+        await withErrorHandler('Slots', async () => createErrorResponse('service_unavailable', 'Try later', undefined, 503));
+        await withErrorHandler('Bookings', async () => { throw new Error('Invalid date'); });
+        await withErrorHandler('Schedule', async () => featureDisabledResponse('Off'));
+        await withErrorHandler('StaffFinance', async () => createErrorResponse('internal', 'x', undefined, 500));
+        expect(logApiMetric).not.toHaveBeenCalled();
+        for (const callback of afterCallbacks) await callback();
+        expect(logApiMetric.mock.calls.map(([row]: [{ endpoint: string; statusCode: number }]) => [row.endpoint, row.statusCode])).toEqual([['scope:Bookings', 500], ['scope:Slots', 503]]);
+    });
 
     test('createErrorResponse reports a 5xx once as an API response, and never a 4xx', () => {
         const response = createErrorResponse('service_unavailable', 'Try later', { retryAfter: 5 }, 503);

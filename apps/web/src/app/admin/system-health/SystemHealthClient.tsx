@@ -225,7 +225,7 @@ export default function SystemHealthClient() {
 
                 <Card variant="elevated" padding="lg">
                     <SectionHeader
-                        title={t('admin.systemHealth.api.title', 'API-метрики')}
+                        title={t('admin.systemHealth.api.title', 'Запросы смены и финансов мастера')}
                         action={<StatusChip status={data.apiMetrics.ok ? 'ok' : 'error'} label={data.apiMetrics.ok ? 'OK' : t('admin.systemHealth.problem', 'Проблема')} />}
                         className="mb-4"
                     />
@@ -241,7 +241,7 @@ export default function SystemHealthClient() {
 
                 <Card variant="elevated" padding="lg">
                     <SectionHeader
-                        title={t('admin.systemHealth.ui.title', 'Ошибки UI')}
+                        title={t('admin.systemHealth.ui.title', 'Ошибки сервера')}
                         action={<StatusChip status={data.uiErrors.ok ? 'ok' : 'error'} label={data.uiErrors.ok ? 'OK' : t('admin.systemHealth.problem', 'Проблема')} />}
                         className="mb-4"
                     />

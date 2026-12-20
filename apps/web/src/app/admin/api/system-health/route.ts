@@ -132,8 +132,7 @@ export async function GET(_req: Request) {
             .gte('status_code', 500)
             .gte('created_at', oneHourAgo.toISOString());
 
-        // 3. Ошибки UI (используем API метрики с ошибками как прокси)
-        // В будущем можно добавить отдельную таблицу для UI ошибок
+        // 3. Server errors of every API route (withErrorHandler); the field keeps its old name.
         const { data: uiErrors } = await admin
             .from('api_request_metrics')
             .select('created_at')
@@ -182,6 +181,8 @@ export async function GET(_req: Request) {
         const { data: allMetrics } = await admin
             .from('api_request_metrics')
             .select('status_code, duration_ms')
+            // The measured routes; a «scope:» row is a 5xx of any other route (recordServerError).
+            .like('endpoint', '/api/%')
             .gte('created_at', oneHourAgo.toISOString());
 
         const totalRequests = allMetrics?.length || 0;

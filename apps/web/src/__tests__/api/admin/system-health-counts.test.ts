@@ -27,7 +27,7 @@ function serviceClient(answer: (call: Call) => { data?: unknown; count?: number 
         const call: Call = { table, filters: [], head: false };
         calls.push(call);
         const chain: Record<string, unknown> = {};
-        for (const method of ['eq', 'gte', 'lt', 'lte', 'or', 'order', 'limit', 'range']) {
+        for (const method of ['eq', 'gte', 'lt', 'lte', 'like', 'or', 'order', 'limit', 'range']) {
             chain[method] = jest.fn((...args: unknown[]) => { call.filters.push([method, ...args]); return chain; });
         }
         chain.select = jest.fn((_columns: string, options?: { head?: boolean }) => { call.head = Boolean(options?.head); return chain; });
