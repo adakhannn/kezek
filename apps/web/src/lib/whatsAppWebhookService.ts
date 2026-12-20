@@ -1,4 +1,5 @@
 import { getWhatsAppPhoneNumberId } from '@/lib/env';
+import { logError } from '@/lib/log';
 import { createOutboxAdminClient } from '@/lib/notifications/outboxStore';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 import { whatsAppAssistantReady } from '@/lib/whatsappAssistant/config';
@@ -30,9 +31,17 @@ export async function processWhatsAppWebhookBody(body: unknown): Promise<{ assis
     // A failed status marks the matching booking outbox receipt failed (R25-07). Idempotent: a
     // database error answers 503 and Meta redelivers the callback.
     if (failures.length) {
-        const { error } = await admin.rpc('record_booking_notification_provider_failures', { p_failures: failures })
+        const { data: recorded, error } = await admin.rpc('record_booking_notification_provider_failures', { p_failures: failures })
             .abortSignal(AbortSignal.timeout(5000));
         if (error) throw new Error('WHATSAPP_DELIVERY_FAILURE_NOT_RECORDED');
+        // The rest are not booking notifications: a sign-in code or a chat reply that Meta accepted and then did not
+        // deliver (B-019), or a repeated callback. Only Meta's codes: never the number or the message id.
+        const unmatched = failures.length - (typeof recorded === 'number' ? recorded : 0);
+        if (unmatched > 0) {
+            logError('WhatsAppWebhook', 'Meta did not deliver a message (sign-in code or chat reply)', {
+                unmatched, reported: failures.length, codes: [...new Set(failures.map((failure) => failure.error_code))].slice(0, 10),
+            });
+        }
     }
     return { assistantTaken: taken.size };
 }

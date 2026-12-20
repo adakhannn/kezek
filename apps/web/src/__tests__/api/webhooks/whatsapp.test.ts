@@ -1,5 +1,6 @@
 /** HTTP authenticates and persists only. Real phone ownership/transitions run in the isolated SQL gate. */
 jest.mock('@/lib/notifications/outboxStore', () => ({ createOutboxAdminClient: jest.fn() }));
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn(), logInfo: jest.fn() }));
 import { NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
 import { GET, POST } from '@/app/api/webhooks/whatsapp/route';
@@ -82,6 +83,19 @@ test('a failed delivery status marks the booking outbox receipt by provider id (
     expect(rpc).toHaveBeenCalledWith('record_booking_notification_provider_failures', { p_failures: [
         { provider_id: 'wamid.failed', error_code: 'whatsapp_131047' }, { provider_id: 'wamid.unknown-code', error_code: 'whatsapp_failed' },
     ] });
+});
+test('a failed message that is no booking notification is logged with the code only (B-019)', async () => {
+    const { logError } = jest.requireMock('@/lib/log');
+    const body = { object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: receiver }, statuses: [
+        { id: 'wamid.code', status: 'failed', recipient_id: '996555123456', errors: [{ code: 131026 }] },
+    ] } }] }] };
+    logError.mockClear();
+    abortSignal.mockResolvedValue({ data: 1, error: null });
+    expect((await POST(request(body))).status).toBe(200);
+    expect(logError).not.toHaveBeenCalled();
+    abortSignal.mockResolvedValue({ data: 0, error: null });
+    expect((await POST(request(body))).status).toBe(200);
+    expect(logError).toHaveBeenCalledWith('WhatsAppWebhook', expect.any(String), { unmatched: 1, reported: 1, codes: ['whatsapp_131026'] });
 });
 test('a failed status that cannot be recorded answers 503 so Meta redelivers it', async () => {
     abortSignal.mockResolvedValue({ data: null, error: { message: 'db down' } });
