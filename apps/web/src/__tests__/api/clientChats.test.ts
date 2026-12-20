@@ -92,6 +92,14 @@ describe.each(ROUTES)('%s', (_name, run, command, args, tellsTeam) => {
     });
 });
 
+test('a deleted name is not shown as a name', async () => {
+    rpc.mockResolvedValue({ data: { ...data, client_name: 'Anonymized' }, error: null });
+    expect((await (await thread(get(), one)).json()).thread.client_name).toBeNull();
+    rpc.mockResolvedValue({ data: { enabled: true, waiting: 0, threads: [{ id: THREAD, client_name: 'Anonymized' }, { id: BIZ, client_name: 'Айша' }] }, error: null });
+    const { threads } = await (await inbox(get(`?biz=${BIZ}`))).json();
+    expect(threads.map((row: { client_name: string | null }) => row.client_name)).toEqual([null, 'Айша']);
+});
+
 test('the real limiter takes the names of the budgets', async () => {
     jest.mocked(checkVerifiedUserRateLimits).mockImplementation(jest.requireActual('@/lib/rateLimit').checkVerifiedUserRateLimits);
     expect((await own(get(), salon)).status).toBe(200);

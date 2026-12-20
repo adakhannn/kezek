@@ -19,6 +19,7 @@ import { ProviderDeliveryError, type StoredDelivery } from './outboxTypes';
 import { readContacts } from './teamDeliveries';
 
 import { listBusinessManagerUserIds } from '@/lib/businessManagerAccess';
+import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
 import { getEmailFrom } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
@@ -91,7 +92,8 @@ async function deliver(admin: SupabaseClient, row: NoticeRow, business: Business
         listPushTokens(admin as unknown as DbClient, pending),
         row.audience === 'staff' ? admin.from('profiles').select('full_name').eq('id', row.client_id).maybeSingle() : null,
     ]);
-    const clientName = (client?.data as { full_name?: string | null } | null)?.full_name ?? null;
+    const fullName = (client?.data as { full_name?: string | null } | null)?.full_name ?? null;
+    const clientName = isDeletedClientName(fullName) ? null : fullName;
     const push: ClientChatPushData = row.audience === 'staff'
         ? { type: 'client_chat', bizId: row.biz_id, threadId: row.thread_id }
         : { type: 'client_chat_reply', slug: business.slug };

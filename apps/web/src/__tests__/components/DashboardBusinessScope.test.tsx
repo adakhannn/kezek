@@ -10,6 +10,8 @@ jest.mock('@/lib/authBiz', () => ({
     getBizContextForManagers: jest.fn(),
     BizAccessError: class extends Error {},
 }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/clientChat/clientChatService', () => ({ readInbox: jest.fn(async () => ({ ok: false, reason: 'unavailable' })) }));
 jest.mock('@/lib/sections/businessSections', () => ({ canEditSections: jest.fn(), loadSectionStates: jest.fn(async () => ({})) }));
 jest.mock('next/navigation', () => ({ redirect: jest.fn() }));
 jest.mock('@/app/dashboard/components/MobileSidebar', () => ({

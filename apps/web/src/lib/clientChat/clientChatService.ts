@@ -1,5 +1,6 @@
 import type { StaffChatInbox, StaffChatThread } from '@shared-client/clientChat';
 
+import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
 import { logError } from '@/lib/log';
 import type { DbRpcClient } from '@/lib/supabaseTypes';
 
@@ -52,14 +53,23 @@ export const sendAsClient = (admin: DbRpcClient, bizId: string, clientId: string
 export const closeAsClient = (admin: DbRpcClient, bizId: string, clientId: string) =>
     call<boolean>(admin, 'client_chat_client_close', { p_biz: bizId, p_client: clientId });
 
-export const readInbox = (admin: DbRpcClient, actorId: string, bizId: string) =>
-    call<StaffChatInbox>(admin, 'client_chat_inbox', { p_actor: actorId, p_biz: bizId });
+/** The marker the database writes over a deleted name is not a name: the screens say «Клиент». */
+const withName = <T extends { client_name?: string | null }>(one: T): T => (isDeletedClientName(one.client_name) ? { ...one, client_name: null } : one);
+async function callNamed(admin: DbRpcClient, name: RpcName, args: Record<string, unknown>): Promise<ClientChatResult<StaffChatThread>> {
+    const result = await call<StaffChatThread>(admin, name, args);
+    return result.ok && result.data ? { ok: true, data: withName(result.data) } : result;
+}
+
+export async function readInbox(admin: DbRpcClient, actorId: string, bizId: string): Promise<ClientChatResult<StaffChatInbox>> {
+    const result = await call<StaffChatInbox>(admin, 'client_chat_inbox', { p_actor: actorId, p_biz: bizId });
+    return result.ok && result.data?.threads ? { ok: true, data: { ...result.data, threads: result.data.threads.map(withName) } } : result;
+}
 export const readThread = (admin: DbRpcClient, actorId: string, threadId: string) =>
-    call<StaffChatThread>(admin, 'client_chat_read', { p_actor: actorId, p_thread: threadId });
+    callNamed(admin, 'client_chat_read', { p_actor: actorId, p_thread: threadId });
 export const sendAsStaff = (admin: DbRpcClient, actorId: string, threadId: string, text: string) =>
-    call<StaffChatThread>(admin, 'client_chat_staff_send', { p_actor: actorId, p_thread: threadId, p_text: text });
+    callNamed(admin, 'client_chat_staff_send', { p_actor: actorId, p_thread: threadId, p_text: text });
 export const closeAsStaff = (admin: DbRpcClient, actorId: string, threadId: string) =>
-    call<StaffChatThread>(admin, 'client_chat_staff_close', { p_actor: actorId, p_thread: threadId });
+    callNamed(admin, 'client_chat_staff_close', { p_actor: actorId, p_thread: threadId });
 
 /** The owner's switch; null when it could not be read. */
 export async function readStaffChatSwitch(admin: DbRpcClient, bizId: string, actorId: string): Promise<{ enabled: boolean } | null> {
