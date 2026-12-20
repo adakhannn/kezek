@@ -38,7 +38,7 @@ export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'text
     | 'menu.branch' | 'menu.empty' | 'menu.service' | 'menu.master' | 'menu.masterLine' | 'menu.day' | 'menu.time' | 'menu.noTime' | 'menu.dayFull' | 'menu.taken'
     | 'menu.failed' | 'menu.price' | 'menu.minutes' | 'button.other' | 'button.moreServices' | 'button.otherBranch' | 'button.otherService'
     | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps'
-    | 'other.ask' | 'button.staff' | 'button.bot' | 'staff.asked' | 'staff.called' | 'staff.already' | 'staff.back' | 'staff.guest' | 'staff.off' | 'staff.limit' | 'staff.failed';
+    | 'other.ask' | 'button.forOther' | 'button.staff' | 'button.bot' | 'staff.asked' | 'staff.called' | 'staff.already' | 'staff.back' | 'staff.guest' | 'staff.off' | 'staff.limit' | 'staff.failed';
 
 export type BookingQuery = PromiseLike<{ data: unknown; error: { code?: string } | null }> & {
     eq(column: string, value: unknown): BookingQuery;

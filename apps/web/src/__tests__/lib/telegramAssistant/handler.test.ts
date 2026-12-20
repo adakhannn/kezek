@@ -677,6 +677,17 @@ describe('a person of the business', () => {
         expect(runLoop).not.toHaveBeenCalled();
     });
 
+    test('the person reads pressed buttons in words, not the notes of the model', async () => {
+        const { run, staff, store } = withStaff(false);
+        store.history.mockResolvedValue([
+            { role: 'user', content: '[Стрижка, 2026-12-21 10:00]' }, { role: 'user', content: '[the proposed booking is for another person]' },
+        ] as never);
+        await run(lease({ message_text: 'позвать человека' }));
+        expect(staff.start).toHaveBeenCalledWith(BIZ, ACCOUNT, 'позвать человека', [
+            { role: 'user', content: 'Стрижка, 2026-12-21 10:00' }, { role: 'user', content: 'Для другого человека' },
+        ]);
+    });
+
     test('while a person answers every text goes to them and the bot is silent', async () => {
         const { run, staff, runLoop } = withStaff(true);
         expect(await run(lease({ message_text: 'Отмена' }))).toMatchObject({ outcome: 'staff_sent', replies: [] });

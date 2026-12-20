@@ -350,13 +350,16 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
 
 // ------------------------------------------------------------------------------------------------ for another person
 
+/** What the model reads for that button. */
+const FOR_OTHER_NOTE = '[the proposed booking is for another person]';
+
 /** «Для другого человека» under a proposal: the next text is the name, the proposal is made again with it. */
 async function askVisitor({ deps, channel, hash, locale }: Choice, salon: SalonRef, draftId: string): Promise<ChatResult> {
     const draft = UUID.test(draftId) ? await deps.store.openDraft(hash, salon.biz_id, draftId) : null;
     if (!draft || !channel.direct) return DONE([say(channel.text(locale, 'draftExpired'))], 'draft_expired');
     const ask = channel.direct.text(locale, 'other.ask');
     await deps.store.saveHistory(hash, salon.biz_id, recentTurns([...await deps.store.history(hash, salon.biz_id),
-        { role: 'user', content: '[the proposed booking is for another person]' }, { role: 'assistant', content: ask }]));
+        { role: 'user', content: FOR_OTHER_NOTE }, { role: 'assistant', content: ask }]));
     return DONE([say(ask)], 'visitor_asked');
 }
 
@@ -396,6 +399,10 @@ async function withPhone({ deps, channel, locale }: Choice, salon: SalonRef, bod
 
 const backRow = ({ channel, locale }: Choice): ChatButton[] => [{ title: channel.direct?.text(locale, 'button.bot') ?? '', data: 'b:bot' }];
 
+/** The conversation as a person reads it: a pressed button by its name, the chosen time without the brackets. */
+const forStaff = (turns: StoredTurn[], forOther: string): StoredTurn[] => turns.map((turn) => (turn.role !== 'user' ? turn
+    : { ...turn, content: turn.content === FOR_OTHER_NOTE ? forOther : turn.content.replace(/^\[([^]*)\]$/, '$1') }));
+
 /** «Позвать сотрудника»: the same conversation as on the page of the business, with its rules; the answers come here. */
 async function callStaff(choice: Choice, salon: SalonRef, text: string): Promise<ChatResult> {
     const { deps, channel, hash, sender, locale } = choice;
@@ -404,7 +411,8 @@ async function callStaff(choice: Choice, salon: SalonRef, text: string): Promise
     const account = await deps.findOwner(sender);
     if (!account) return DONE([say(await withPhone(choice, salon, direct.text(locale, 'staff.guest')))], 'staff_guest');
     if (await deps.staff.isOpen(salon.biz_id, account)) return DONE([{ type: 'buttons', body: direct.text(locale, 'staff.already'), rows: [backRow(choice)], locale }], 'staff_already');
-    const outcome = await deps.staff.start(salon.biz_id, account, text, await deps.store.history(hash, salon.biz_id));
+    const outcome = await deps.staff.start(salon.biz_id, account, text,
+        forStaff(await deps.store.history(hash, salon.biz_id), direct.text(locale, 'button.forOther')));
     if (outcome !== 'ok') return DONE([say(await withPhone(choice, salon, direct.text(locale, STAFF_PROBLEM[outcome])))], `staff_${outcome}`);
     return DONE([{ type: 'buttons', body: direct.text(locale, 'staff.called', { salon: salon.name }), rows: [backRow(choice)], locale }], 'staff_called');
 }
