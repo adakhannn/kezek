@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import {useLanguage} from './LanguageProvider';
+import { takeEarlyLanguageTap } from './earlyLanguageTap';
 
 type Locale = 'ky' | 'ru' | 'en';
 
@@ -29,6 +30,13 @@ export function LanguageSwitcher() {
     const menuRef = useRef<HTMLDivElement | null>(null);
     const menuId = useId();
     const current = LANGUAGES.find(({ code }) => code === locale) ?? LANGUAGES[1];
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            if (takeEarlyLanguageTap()) setIsOpen(true);
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     useEffect(() => {
         if (!isOpen) return;

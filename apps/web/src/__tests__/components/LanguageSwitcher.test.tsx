@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
+import { EARLY_LANGUAGE_TAP_SCRIPT } from '@/app/_components/i18n/earlyLanguageTap';
 
 const mockRefresh = jest.fn();
 
@@ -32,6 +33,23 @@ describe('LanguageSwitcher', () => {
                 key === 'header.language' ? 'Язык' : (fallback ?? key)
             ),
         });
+    });
+
+    it('opens the list for a tap made before the page was ready, and only once (B-004)', async () => {
+        document.body.innerHTML = '<button data-testid="language-trigger"><span>Русский</span></button>';
+        window.eval(EARLY_LANGUAGE_TAP_SCRIPT);
+        fireEvent.click(document.querySelector('span')!);
+        document.body.innerHTML = '';
+
+        const { unmount } = render(<LanguageSwitcher />);
+        expect(await screen.findByRole('menu')).toBeTruthy();
+        fireEvent.click(trigger());
+        expect(screen.queryByRole('menu')).toBeNull();
+        unmount();
+
+        render(<LanguageSwitcher />);
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+        expect(screen.queryByRole('menu')).toBeNull();
     });
 
     it('shows the current language by its own name without opening anything', () => {

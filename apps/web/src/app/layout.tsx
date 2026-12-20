@@ -9,6 +9,7 @@ import { Footer } from './_components/Footer';
 import { ReminderBanners } from './_components/ReminderBanners';
 import { LanguageProvider } from './_components/i18n/LanguageProvider';
 import { en as enDictionary, ky as kyDictionary } from './_components/i18n/dictionaries';
+import { EARLY_LANGUAGE_TAP_SCRIPT } from './_components/i18n/earlyLanguageTap';
 import { getServerLocale } from './_components/i18n/server';
 import { rootMetadata } from './rootMetadata';
 
@@ -55,6 +56,7 @@ export default async function RootLayout({
     return (
         <html lang={locale}>
             <body className={`${geistSans.variable} ${geistMono.variable} bg-[var(--surface-canvas)] text-[var(--text-primary)] antialiased`}>
+                <script dangerouslySetInnerHTML={{ __html: EARLY_LANGUAGE_TAP_SCRIPT }} />
                 <ErrorBoundary>
                     <PerformanceTracking />
                     <ReactQueryProvider>
