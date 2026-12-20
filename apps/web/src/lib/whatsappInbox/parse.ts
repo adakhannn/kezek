@@ -21,12 +21,12 @@ const text = (value: unknown, maximum: number): string => {
 /** Exact command grammar: prose containing “да”/“ок” must not mutate a booking. */
 export function parseInboxCommand(value: string): { command: InboxCommand; booking_number: number | null } {
     const normalized = value.trim().toLowerCase();
-    const cancel = /^(?:отмена|отменить(?:\s+(?:бронь|запись))?|cancel)(?:\s+(\d{1,6}))?$/.exec(normalized);
-    const confirm = /^(?:подтвердить|подтверди|подтверждаю|confirm|да|ок|ok)(?:\s+(\d{1,6}))?$/.exec(normalized);
+    const cancel = /^(?:отмена|отменить(?:\s+(?:бронь|запись))?|cancel|жокко чыгар(?:уу|ам)?)(?:\s+(\d{1,6}))?$/.exec(normalized);
+    const confirm = /^(?:подтвердить|подтверди|подтверждаю|confirm|да|ок|ok|ырастоо|ырастайм|ооба)(?:\s+(\d{1,6}))?$/.exec(normalized);
     const match = cancel || confirm;
     if (match) return { command: cancel ? 'cancel' : 'confirm', booking_number: match[1] === undefined ? null : Number(match[1]) };
-    if (/^(?:напомни(?: мне)?|remind|мои записи|мои брони)$/.test(normalized)) return { command: 'remind', booking_number: null };
-    if (/^(?:помощь|help|команды|commands|что можно|\?)$/.test(normalized)) return { command: 'help', booking_number: null };
+    if (/^(?:напомни(?: мне)?|remind|мои записи|мои брони|my bookings|(?:менин )?жазылууларым)$/.test(normalized)) return { command: 'remind', booking_number: null };
+    if (/^(?:помощь|help|команды|commands|что можно|жардам|\?)$/.test(normalized)) return { command: 'help', booking_number: null };
     return { command: 'booking_info', booking_number: null };
 }
 

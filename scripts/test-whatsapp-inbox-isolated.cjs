@@ -133,6 +133,8 @@ const expectFailure = (statement, pattern) => {
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     applyTeamDeliveryRecipients(sql);
+    // 20261231430000: the answers in the person's language.
+    sql('create schema if not exists private;' + source('20261231430000_whatsapp_reply_language.sql'));
     const receiver='123456789';
     const incoming=(overrides={})=>({ receiver,message_id:'wamid.'+randomUUID(),sender:'+996555000000',
       provider_timestamp:new Date().toISOString(),message_type:'text',text:'подтвердить',command:'confirm',booking_number:null,payload_hash:'a'.repeat(64),...overrides });

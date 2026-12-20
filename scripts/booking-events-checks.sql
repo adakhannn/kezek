@@ -120,6 +120,31 @@ begin
     perform pg_temp.same('stranger', pg_temp.as_user(pg_temp.i('stranger'), format('select public.cancel_booking(%L)', b)), 'BOOKING_FORBIDDEN');
 end $$;
 
+-- B-005: the answers to WhatsApp commands come in the language of the guest's latest booking, or of the account.
+do $$
+declare inbox uuid; v_text text; v_case record; v_profile uuid := pg_temp.i('client');
+    function_missing text;
+begin
+    for v_case in select * from (values ('ky', 'Алдыдагы активдүү'), ('en', 'No upcoming bookings'), ('ru', 'Активных предстоящих'), (null, 'Активных предстоящих')) c(locale, expected) loop
+        insert into public.profiles (id, phone, preferred_locale) values (v_profile, '+996555000888', v_case.locale)
+            on conflict (id) do update set phone = excluded.phone, preferred_locale = excluded.preferred_locale;
+        update public.bookings set client_locale = null where client_id = v_profile;
+        update public.bookings set status = 'cancelled' where client_id = v_profile and status::text in ('hold', 'confirmed', 'paid') and start_at >= now();
+        insert into public.whatsapp_inbox (receiver, message_id, payload_hash, provider_timestamp, sender, message_type, message_text, command, status, lease_token, lease_until)
+        values ('1', gen_random_uuid()::text, repeat('a', 64), now(), '+996555000888', 'text', 'remind', 'remind', 'processing', gen_random_uuid(), now() + interval '5 minutes') returning id into inbox;
+        v_text := public.process_whatsapp_inbox(inbox, (select lease_token from public.whatsapp_inbox where id = inbox), '1') #>> '{payload,text,body}';
+        perform pg_temp.same('reply language ' || coalesce(v_case.locale, 'unknown'), (v_text like v_case.expected || '%')::text, 'true');
+    end loop;
+    update public.bookings set client_locale = 'ky' where client_phone = '+996555000999';
+    insert into public.whatsapp_inbox (receiver, message_id, payload_hash, provider_timestamp, sender, message_type, message_text, command, status, lease_token, lease_until)
+    values ('1', gen_random_uuid()::text, repeat('a', 64), now(), '+996555000999', 'text', 'жардам', 'help', 'processing', gen_random_uuid(), now() + interval '5 minutes') returning id into inbox;
+    v_text := public.process_whatsapp_inbox(inbox, (select lease_token from public.whatsapp_inbox where id = inbox), '1') #>> '{payload,text,body}';
+    perform pg_temp.same('guest reply language', (v_text like 'Буйруктар:%')::text, 'true');
+    select string_agg(distinct k, ', ') into function_missing from regexp_matches((select prosrc from pg_proc where oid = 'public.process_whatsapp_inbox(uuid,uuid,text)'::regprocedure), 'whatsapp_inbox_text\(locale,''(\w+)''\)', 'g') m(g), unnest(m.g) k,
+        unnest(array['ru', 'ky', 'en']) l where private.whatsapp_inbox_text(l, k) is null;
+    perform pg_temp.same('every text in three languages', function_missing, null);
+end $$;
+
 -- Attendance names its author; a correction is «restored»; a move and another master are recorded with both values.
 do $$
 declare b uuid; v_old timestamptz;

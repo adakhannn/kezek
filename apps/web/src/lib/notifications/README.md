@@ -24,7 +24,7 @@
 | Просьба об отзыве | WhatsApp, если задан `WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME` | язык гостя |
 | «Пора вернуться» | WhatsApp, если задан `WHATSAPP_RETURN_REMINDER_TEMPLATE_NAME` | язык гостя |
 | Разговор и подтверждение в ассистенте | тот же чат WhatsApp или Telegram | язык разговора, как раньше |
-| Ответы на команды «мои записи», «отмена 1» ([whatsappInbox](../whatsappInbox/worker.ts)) | WhatsApp | всегда русский, и для клиентов с аккаунтом: тексты собирает SQL `process_whatsapp_inbox` |
+| Ответы на команды «мои записи», «отмена 1» ([whatsappInbox](../whatsappInbox/worker.ts)) | WhatsApp | язык аккаунта, иначе язык последней записи человека, иначе русский |
 
 Перевод шаблона WhatsApp выбирается как у всех: без `WHATSAPP_BOOKING_TEMPLATE_LANG_KY` / `_EN` уходит перевод по умолчанию.
 

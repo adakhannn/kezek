@@ -19,7 +19,9 @@ describe('signed inbox parsing', () => {
     test.each(['когда запись', 'подарок', 'не надо подтверждать', 'отмена 1 и подтвердить 2'])('ordinary prose does not mutate: %s', text => {
         expect(parseInboxCommand(text).command).toBe('booking_info');
     });
-    test.each([['cancel 0', 'cancel', 0], ['confirm 999', 'confirm', 999], ['отмена 1', 'cancel', 1], ['да', 'confirm', null]])('retains explicit index for validation: %s', (text, command, number) => {
+    test.each([['cancel 0', 'cancel', 0], ['confirm 999', 'confirm', 999], ['отмена 1', 'cancel', 1], ['да', 'confirm', null],
+        ['Жокко чыгаруу 2', 'cancel', 2], ['жокко чыгарам', 'cancel', null], ['ырастоо 1', 'confirm', 1], ['Ооба', 'confirm', null], ['жазылууларым', 'remind', null],
+        ['менин жазылууларым', 'remind', null], ['my bookings', 'remind', null], ['жардам', 'help', null]])('retains explicit index for validation: %s', (text, command, number) => {
         expect(parseInboxCommand(text as string)).toEqual({ command, booking_number: number });
     });
     test('rejects wrong receiver, malformed timestamps/phone, and oversized batches', () => {

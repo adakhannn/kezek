@@ -4671,6 +4671,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.whatsapp_inbox_text(text,text)": {
+      "arguments": "p_locale text, p_key text",
+      "body": "f491fb31f49ae55f8ccfc0173606c451",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "i"
+    },
     "public._assert_booking_transition_access(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "d62c5ce552b7e2b0abc8e7293b2d970f",
@@ -10386,7 +10406,7 @@
     },
     "public.process_whatsapp_inbox(uuid,uuid,text)": {
       "arguments": "p_id uuid, p_token uuid, p_receiver text",
-      "body": "a8ac2150ccee9159a94e10fdebb20588",
+      "body": "d9d72eb2bdb193ac2eadc918fac5fb17",
       "config": [
         "lock_timeout=3s",
         "search_path=pg_catalog, public",
