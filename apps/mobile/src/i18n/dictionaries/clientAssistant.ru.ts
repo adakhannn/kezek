@@ -45,6 +45,8 @@ export const clientAssistantRu = {
     'clientChat.error.interrupted': 'Ответ прервался. Напишите ещё раз.',
     'clientChat.error.unavailable': 'Чат временно недоступен, запишитесь обычным способом.',
     'clientChat.error.monthLimit': 'Лимит сообщений в этом чате на месяц исчерпан. Запишитесь обычным способом — это работает как всегда.',
+    'clientChat.bookings.label': 'Ваши записи',
+    'clientChat.bookings.open': 'Открыть: {when}',
     'clientChat.slots.label': 'Свободное время',
     'clientChat.slots.pick': 'Запишите меня: {when}',
     'clientChat.signInContinue': 'Войти и продолжить',

@@ -26,6 +26,8 @@ export type DraftSummary = {
 export type DraftEvent = { draft_id: string; expires_at: string; summary: DraftSummary };
 
 export type SlotsEvent = { tz: string; starts: string[] };
+/** The client's own upcoming bookings an answer is about: buttons that open their pages (cancel and move live there). */
+export type BookingsEvent = { tz: string; items: { id: string; start: string }[] };
 
 export type AssistantSseEvent =
     | { event: 'delta'; data: { text: string } }
@@ -34,6 +36,7 @@ export type AssistantSseEvent =
     | { event: 'draft'; data: DraftEvent }
     /** The client chat only: start times just found, shown as buttons under the answer. */
     | { event: 'slots'; data: SlotsEvent }
+    | { event: 'bookings'; data: BookingsEvent }
     | { event: 'done'; data: { used?: number; quota?: number } }
     | { event: 'error'; data: { code: string; message: string } };
 

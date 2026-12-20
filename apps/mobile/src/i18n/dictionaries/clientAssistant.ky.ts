@@ -47,6 +47,8 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.error.interrupted': 'Жооп үзүлүп калды. Кайра жазыңыз.',
     'clientChat.error.unavailable': 'Чат убактылуу иштебейт, кадимки жол менен жазылыңыз.',
     'clientChat.error.monthLimit': 'Бул чаттагы айлык билдирүү лимити бүттү. Кадимки жол менен жазылыңыз — ал мурункудай эле иштейт.',
+    'clientChat.bookings.label': 'Жазылууларыңыз',
+    'clientChat.bookings.open': 'Ачуу: {when}',
     'clientChat.slots.label': 'Бош убакыт',
     'clientChat.slots.pick': 'Мени жазыңыз: {when}',
     'clientChat.signInContinue': 'Кирип, улантуу',

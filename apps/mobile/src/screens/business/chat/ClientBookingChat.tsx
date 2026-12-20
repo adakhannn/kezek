@@ -22,7 +22,7 @@ import {
     writeChatHistory,
 } from '../../../lib/assistant/chatHistory';
 import { formatClientDraft, formatSlot } from '../../../lib/assistant/draftFormat';
-import { spreadSlots, type DraftSummary, type SlotsEvent } from '../../../lib/assistant/sse';
+import { spreadSlots, type BookingsEvent, type DraftSummary, type SlotsEvent } from '../../../lib/assistant/sse';
 import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import {
@@ -43,7 +43,7 @@ import {
  */
 type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'expired' | 'cancelled' | 'error';
 export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent; bookings?: BookingsEvent };
 /** Time buttons under the last answer. */
 const MAX_SLOT_BUTTONS = 6;
 type Failure = { message: string; question: string; unavailable: boolean; signIn?: boolean };
@@ -216,10 +216,13 @@ export default function ClientBookingChat({ slug, ask, style }: {
         let answer = '';
         let drafts: ClientDraftCard[] = [];
         let slots = null as SlotsEvent | null;
+        let bookings = null as BookingsEvent | null;
         const current = (): ChatMessage => ({
             role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}),
             // A prepared booking answers the question of time: no buttons next to its card.
             ...(slots?.starts.length && !drafts.length ? { slots } : {}),
+            // Their own bookings matter when the answer is about them, not about a new time.
+            ...(bookings && !slots?.starts.length && !drafts.length ? { bookings } : {}),
         });
         let failed = null as { message: string; unavailable: boolean; signIn?: boolean } | null;
         const result = await streamClientChat(slug, {
@@ -235,6 +238,8 @@ export default function ClientBookingChat({ slug, ask, style }: {
                 } else if (frame.event === 'draft') {
                     drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                     setMessages([...sent, current()]);
+                } else if (frame.event === 'bookings') {
+                    bookings = frame.data;
                 } else if (frame.event === 'slots') {
                     slots = { tz: frame.data.tz, starts: [...(slots?.starts ?? []), ...frame.data.starts] };
                 } else if (frame.event === 'tool') {
@@ -286,6 +291,7 @@ export default function ClientBookingChat({ slug, ask, style }: {
     }, [enabled, open, pendingAsk, send, viewer]);
 
     const slotButtons = messages.at(-1)?.slots;
+    const bookingButtons = messages.at(-1)?.bookings;
     const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
         setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
             ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
@@ -448,6 +454,20 @@ export default function ClientBookingChat({ slug, ask, style }: {
                                 />
                             </View>
                         ) : null}
+                        {!busy && bookingButtons ? (
+                            <View accessibilityLabel={t('clientChat.bookings.label')} style={styles.bookings}>
+                                {bookingButtons.items.map((item) => (
+                                    <Button
+                                        key={item.id}
+                                        title={t('clientChat.bookings.open', { when: formatSlot(item.start, bookingButtons.tz, locale) })}
+                                        onPress={() => openBooking(item.id)}
+                                        variant="outline"
+                                        size="sm"
+                                        testID={`client-chat-booking-${item.id}`}
+                                    />
+                                ))}
+                            </View>
+                        ) : null}
                         {resumed && messages.at(-1)?.drafts?.some((draft) => draft.status === 'proposed') ? (
                             <Text style={styles.body} accessibilityLiveRegion="polite" testID="client-chat-signed-in">{t('clientChat.draft.signedIn')}</Text>
                         ) : null}
@@ -522,6 +542,7 @@ const styles = StyleSheet.create({
     },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
     failure: { gap: space.sm },
+    bookings: { alignItems: 'flex-start', gap: space.sm },
     inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
     inputCell: { flex: 1, minWidth: 0 },
     inputContainer: { marginBottom: 0 },

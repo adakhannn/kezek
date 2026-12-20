@@ -253,6 +253,15 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(sent[0]).toMatchObject({ max_tokens: 4096, output_config: { effort: 'low' }, model: 'claude-opus-5-5' });
     });
 
+    test('my_bookings: the own bookings go to the page as buttons and the model is told so', async () => {
+        const row = { id: BOOKING, start_at: '2030-12-19T04:00:00+00:00', end_at: '2030-12-19T05:00:00+00:00', status: 'confirmed', service: { name_ru: 'Стрижка', name_ky: null, name_en: null } };
+        resolveRequestAuthContext.mockResolvedValue({ user: { id: CLIENT }, supabase: { rpc: userRpc, from: jest.fn(() => query([row], [])) } });
+        replies([{ tool: 'my_bookings' }, { text: ['У вас одна запись.'] }]);
+        const frames = await events(await chat());
+        expect(frames.find((f) => f.event === 'bookings')?.data).toEqual({ tz: 'Asia/Bishkek', items: [{ id: BOOKING, start: row.start_at }] });
+        expect(JSON.stringify(sent[1].messages)).toContain('shows a button for each');
+    });
+
     test('text of a turn that calls tools is never shown; tool_result frames carry the code only', async () => {
         const { logWarn } = jest.requireMock('@/lib/log');
         replies([

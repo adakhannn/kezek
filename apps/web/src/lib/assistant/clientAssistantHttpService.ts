@@ -10,7 +10,7 @@ import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
 import { errorCodeOf, isProviderCreditExhausted } from '@/lib/assistant/assistantHttpService';
-import { sseFrame, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
+import { sseFrame, type AssistantSseEvent, type BookingsEvent } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS, clientAssistantEnabled, clientAssistantModel } from '@/lib/assistant/clientAssistantConfig';
 import { adoptGuestDraft, cancelClientDraft, confirmClientDraft, type ClientDraftRpc } from '@/lib/assistant/clientAssistantDraftService';
 import { clientAssistantText, serverClientAssistantRu as M } from '@/lib/assistant/clientAssistantMessages';
@@ -305,6 +305,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
     let locale: ReportsLocale;
     let emitDraft: (draft: DraftEvent) => void = () => undefined;
     let emitSlots: (starts: string[]) => void = () => undefined;
+    let emitBookings: (items: BookingsEvent['items']) => void = () => undefined;
     let toolContext: ClientToolContext;
     let tz: string;
     let today: string;
@@ -323,6 +324,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
             drafts: { count: 0 },
             onDraft: (draft) => emitDraft(draft),
             onSlots: (starts) => emitSlots(starts),
+            onBookings: (items) => emitBookings(items),
         };
     } catch (error) {
         await settle('failed', 'setup_failed', emptyOutcome(model));
@@ -347,6 +349,7 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                 emit({ event: 'error', data: { code, message: clientAssistantText(locale, key) } });
             emitDraft = (draft) => emit({ event: 'draft', data: draft });
             emitSlots = (starts) => emit({ event: 'slots', data: { tz, starts } });
+            emitBookings = (items) => emit({ event: 'bookings', data: { tz, items } });
             const note = (outcome: LoopOutcome, key: 'server.clientAssistant.stream.refused' | 'server.clientAssistant.stream.tooBroad') =>
                 emit({ event: 'delta', data: { text: (outcome.textSent ? '\n\n' : '') + clientAssistantText(locale, key) } });
             try {

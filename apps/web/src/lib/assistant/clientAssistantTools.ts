@@ -62,6 +62,8 @@ export type ClientToolContext = {
     onDraft: (draft: DraftEvent) => void;
     /** The start times a search found (the site and app chat shows them as buttons); the messengers have their own. */
     onSlots?: (starts: string[]) => void;
+    /** The client's own bookings just read: the site and app chat shows a button that opens each. */
+    onBookings?: (items: Array<{ id: string; start: string }>) => void;
     now?: () => number;
     /** service_staff of the salon, read once per message. */
     links?: Promise<Array<{ service_id: string; staff_id: string }> | null>;
@@ -408,6 +410,10 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
     });
     if (ctx.messenger && bookings.some((booking) => booking.link === null)) {
         return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings at this business. A booking without a link is changed or cancelled by calling the business (phone in get_salon_info).' });
+    }
+    if (ctx.onBookings && bookings.length > 0) {
+        ctx.onBookings((data as BookingRow[]).map((row) => ({ id: row.id, start: row.start_at })));
+        return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings at this business. Under your answer the chat shows a button for each that opens its page, where the client can cancel or move it: say to press it, do not write the link.' });
     }
     return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings at this business. Cancel or move a booking on its page (link).' });
 }

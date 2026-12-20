@@ -391,3 +391,15 @@ describe('a visitor without an account', () => {
         expect(JSON.parse(window.sessionStorage.getItem('kezek.chatGuestResume') ?? '{}')).toMatchObject({ slug: 'test-2', question: 'Свободно сегодня вечером?' });
     });
 });
+
+test('the client\'s own bookings are links under the answer, where they cancel or move them', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    fetchMock.mockResolvedValueOnce(sseResponse(sseFrame({ event: 'bookings', data: { tz: 'Asia/Bishkek', items: [{ id: 'b-1', start: '2026-12-21T05:00:00Z' }] } })
+        + sseFrame({ event: 'delta', data: { text: 'Вы записаны на понедельник.' } }) + sseFrame({ event: 'done', data: {} } as never)));
+    fireEvent.click(screen.getAllByTestId('client-chat-chip')[0]);
+    const link = await screen.findByTestId('client-chat-booking');
+    expect(link.getAttribute('href')).toBe('/booking/b-1');
+    expect(link.textContent).toMatch(/^Открыть: .*11:00$/);
+});

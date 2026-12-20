@@ -343,3 +343,12 @@ test('a visitor without an account chats; «Войти и записаться»
     expect(await screen.findByText('Вы записаны')).toBeTruthy();
     expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d9/confirm', expect.objectContaining({ headers: { 'X-Kezek-Chat-Guest': token } }));
 });
+
+test('the client\'s own bookings are buttons under the answer that open them', async () => {
+    stream([{ event: 'bookings', data: { tz: 'Asia/Bishkek', items: [{ id: 'b-1', start: '2030-12-19T04:00:00Z' }] } }, { event: 'delta', data: { text: 'Вы записаны.' } }]);
+    renderChat(true, 'Мои записи');
+    const button = await screen.findByTestId('client-chat-booking-b-1');
+    expect(screen.getByText(/^Открыть: .*10:00$/)).toBeTruthy();
+    fireEvent.press(button);
+    expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', expect.objectContaining({ id: 'b-1' }));
+});

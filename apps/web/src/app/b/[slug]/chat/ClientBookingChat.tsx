@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
-import { parseSseFrames, spreadSlots, type SlotsEvent } from '@/lib/assistant/assistantSse';
+import { parseSseFrames, spreadSlots, type BookingsEvent, type SlotsEvent } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import {
     CHAT_GUEST_HEADER, GUEST_VIEWER, keepGuestToken, readGuestToken, saveGuestResume, takeGuestResume,
@@ -32,7 +32,7 @@ type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'exp
 const DRAFT_BUSY_RETRIES = 3;
 const DRAFT_BUSY_RETRY_MS = 1500;
 export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent; bookings?: BookingsEvent };
 /** Time buttons under the last answer. */
 const MAX_SLOT_BUTTONS = 6;
 type Failure = { message: string; question: string; unavailable: boolean; signIn?: boolean };
@@ -271,10 +271,13 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         let answer = '';
         let drafts: ClientDraftCard[] = [];
         let slots = null as SlotsEvent | null;
+        let bookings = null as BookingsEvent | null;
         const current = (): ChatMessage => ({
             role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}),
             // A prepared booking answers the question of time: no buttons next to its card.
             ...(slots?.starts.length && !drafts.length ? { slots } : {}),
+            // Their own bookings matter when the answer is about them, not about a new time.
+            ...(bookings && !slots?.starts.length && !drafts.length ? { bookings } : {}),
         });
         let failed: { message: string; unavailable: boolean; signIn?: boolean } | null = null;
         try {
@@ -312,6 +315,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                         } else if (frame.event === 'draft') {
                             drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
                             setMessages([...sent, current()]);
+                        } else if (frame.event === 'bookings') {
+                            bookings = frame.data;
                         } else if (frame.event === 'slots') {
                             slots = { tz: frame.data.tz, starts: [...(slots?.starts ?? []), ...frame.data.starts] };
                         } else if (frame.event === 'tool') {
@@ -474,6 +479,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
 
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
     const slotButtons = messages.at(-1)?.slots;
+    const bookingButtons = messages.at(-1)?.bookings;
     const signInFromChat = (question: string) => ({ href: signInHref, onClick: () => saveGuestResume(slug, messages, question) });
     const chips = guest ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
     const onSubmit = (event: FormEvent) => {
@@ -592,6 +598,15 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                                     </Button>
                                 );
                             })}
+                        </div>
+                    ) : null}
+                    {!busy && bookingButtons ? (
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={t('clientChat.bookings.label')} data-testid="client-chat-bookings">
+                            {bookingButtons.items.map((item) => (
+                                <Link key={item.id} href={`/booking/${item.id}`} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-booking">
+                                    {fill(t('clientChat.bookings.open'), { when: formatSlot(item.start, bookingButtons.tz, locale) })}
+                                </Link>
+                            ))}
                         </div>
                     ) : null}
                     {resumed && messages.at(-1)?.drafts?.some((draft) => draft.status === 'proposed') ? (
