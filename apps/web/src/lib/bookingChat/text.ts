@@ -78,9 +78,10 @@ export function isMyBookingsText(text: string): boolean {
 const STAFF = [
     /^(?:позов(?:и|ите)|позвать|нужен|хочу|дай(?:те)?|соедини(?:те)?(?: с)?)(?: мне)? (?:сотрудник[аом]*|человек[аом]*|оператор[аом]*|администратор[аом]*|менеджер[аом]*)$/,
     /^(?:сотрудник|оператор|администратор|живой человек)$/,
-    /^(?:call|get|i need|i want)(?: me)?(?: an?| the)? (?:person|human|operator|administrator|someone)$/,
-    /^(?:operator|human)$/,
+    /^(?:call|get|i need|i want|(?:i want to |let me |can i )?(?:talk|speak) (?:to|with))(?: me)?(?: an?| the)?(?: real| live)? (?:person|human|operator|administrator|someone|manager|staff(?: member)?|member of staff|employee)$/,
+    /^(?:operator|human|staff)$/,
     /^(?:кызматкерди|операторду|администраторду|адамды) (?:чакыр(?:уу|ып бер|ыңыз)?|чакырып бериңиз(?:чи)?)$/,
+    /^(?:кызматкер|оператор|администратор|адам) менен (?:сүйлөшүү|сүйлөшкүм келет|сүйлөшсөм болобу|байланыштырыңыз)$/,
 ];
 
 /** «Позвать сотрудника»: a person of the business instead of the bot. */
