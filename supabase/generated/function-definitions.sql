@@ -10882,6 +10882,38 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_booking_by_client(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.cancel_booking_by_client(p_booking_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    -- Somebody else's booking answers like one that does not exist.
+    if p_actor_id is null or not exists (select 1 from public.bookings b where b.id = p_booking_id and b.client_id = p_actor_id) then
+        raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND';
+    end if;
+    -- Locks staff, then the booking: the repeat and the start are read under them.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    if v_booking.start_at <= now() then
+        raise exception using errcode = 'P0001', message = 'BOOKING_ALREADY_STARTED';
+    end if;
+    perform set_config('kezek.booking_actor', p_actor_id::text, true);
+    perform public.cancel_booking(p_booking_id);
+    perform set_config('kezek.booking_actor', '', true);
+    return jsonb_build_object('ok', true, 'already_cancelled', false);
+end;
+$function$
+;
+
 -- signature: public.cancel_booking(uuid)
 CREATE OR REPLACE FUNCTION public.cancel_booking(p_booking_id uuid)
  RETURNS void

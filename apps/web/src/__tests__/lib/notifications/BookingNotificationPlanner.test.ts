@@ -189,6 +189,16 @@ describe('reminders before the visit', () => {
         expect(plan[0].payload.reply_to).toBeUndefined();
         expect(plan[1].payload.text).toContain('Booking reminder');
         expect((plan[2].payload.template as { name: string }).name).toBe('kezek_booking_reminder');
+        expect(plan[1].payload.reply_markup).toEqual({ inline_keyboard: [
+            [{ text: 'Move it', callback_data: expect.stringMatching(/^kb2:m:/) }], [{ text: 'Cancel the booking', callback_data: expect.stringMatching(/^kb2:c:/) }],
+        ] });
+    });
+
+    test('a pending booking has no move button; other messages have no buttons', async () => {
+        mockParticipants(participant({ telegramId: 123, telegramVerified: true }), participant(), participant());
+        const telegram = async (row: BookingRow, type: 'reminder_2h' | 'confirm') => (await planBookingNotifications(cancelAdmin(), row, type)).find(value => value.channel === 'telegram')!.payload;
+        expect(((await telegram({ ...booking, status: 'hold' }, 'reminder_2h')).reply_markup as { inline_keyboard: unknown[] }).inline_keyboard).toHaveLength(1);
+        expect(await telegram(booking, 'confirm')).not.toHaveProperty('reply_markup');
     });
 
     test('client opt-outs (notify_email / notify_whatsapp / notify_telegram) leave a reminder with no deliveries', async () => {

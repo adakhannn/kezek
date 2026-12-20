@@ -219,7 +219,7 @@ begin
     perform pg_temp.same('history', concat_ws('/', jsonb_array_length(h -> 'events'), h #>> '{events,0,kind}', h #>> '{events,0,reason_text}'), '1/cancelled/Отключили воду');
     perform pg_temp.same('table closed', pg_temp.as_user(pg_temp.i('owner'), 'select 1 from public.booking_events'), 'permission denied for table booking_events');
     perform pg_temp.same('service cannot write', pg_temp.as_user(null, 'delete from public.booking_events'), 'permission denied for table booking_events');
-    for r in select f from unnest(array['cancel_booking_by_business(uuid,uuid,uuid,text,text)', 'walk_in_command_recorded(uuid,text,uuid,text,text,text)',
+    for r in select f from unnest(array['cancel_booking_by_business(uuid,uuid,uuid,text,text)', 'cancel_booking_by_client(uuid,uuid)', 'walk_in_command_recorded(uuid,text,uuid,text,text,text)',
         'booking_cancellation(uuid)', 'booking_history(uuid,uuid)']) f loop
         perform pg_temp.same('closed to browsers: ' || r.f, (has_function_privilege('anon', 'public.' || r.f, 'execute') or has_function_privilege('authenticated', 'public.' || r.f, 'execute'))::text, 'false');
     end loop;
@@ -241,6 +241,24 @@ begin
     b := pg_temp.book(-2, pg_temp.i('admin'));
     perform pg_temp.same('a admin cancels an own visit', pg_temp.as_user(pg_temp.i('admin'), format('select public.cancel_booking(%L)', b)), '');
     perform pg_temp.same('the server without a session', pg_temp.as_user(null, format('select public.cancel_booking(%L)', pg_temp.book())), '');
+end $$;
+
+-- 20261231400000: the client cancels from a messenger, named by the server.
+do $$
+declare b uuid; r record;
+begin
+    b := pg_temp.book(null, pg_temp.i('client'));
+    for r in select * from (values ('owner'), ('admin'), ('master'), ('stranger')) x(who) loop
+        perform pg_temp.same('not the booking of ' || r.who, pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, %L)', b, pg_temp.i(r.who))), 'BOOKING_NOT_FOUND');
+    end loop;
+    perform pg_temp.same('nobody', pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, null)', b)), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('closed to a session', pg_temp.as_user(pg_temp.i('client'), format('select public.cancel_booking_by_client(%L, %L)', b, pg_temp.i('client'))), 'permission denied for function cancel_booking_by_client');
+    perform pg_temp.same('untouched', (select status::text from public.bookings where id = b) || coalesce(pg_temp.ev(b), ''), 'confirmed');
+    perform pg_temp.same('the client', pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, %L)', b, pg_temp.i('client'))), '');
+    perform pg_temp.same('the client in the history', pg_temp.ev(b), 'cancelled/client/client/-/-');
+    perform pg_temp.same('a repeat', public.cancel_booking_by_client(b, pg_temp.i('client')) ->> 'already_cancelled', 'true');
+    b := pg_temp.book(-2, pg_temp.i('client'));
+    perform pg_temp.same('after the start', pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, %L)', b, pg_temp.i('client'))), 'BOOKING_ALREADY_STARTED');
 end $$;
 
 -- Personal data: the typed reason goes with the client (guest deletion, account deletion, retention); the author with their account.

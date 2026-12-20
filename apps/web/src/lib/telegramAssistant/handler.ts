@@ -7,6 +7,7 @@ import { handleChatMessage, type ChatDeps } from '@/lib/bookingChat/handler';
 import type { ChatPayload, InboundLease, SalonChoice } from '@/lib/bookingChat/store';
 import { clip, guestNameOf } from '@/lib/bookingChat/text';
 import type { HandleResult } from '@/lib/bookingChat/worker';
+import { BOOKING_BUTTON_PREFIX } from '@/lib/bookingReply/buttons';
 
 /**
  * Telegram's side of the booking chat (docs/assistant/TELEGRAM_ASSISTANT.md): the conversation is src/lib/bookingChat, this
@@ -21,6 +22,8 @@ export const TELEGRAM_CHANNEL_NOTE = [
     'for a phone number or a name yourself, and never say that a typed number will do.',
     'After find_free_slots for one service the bot puts the same times under your answer as buttons: name at most three of them',
     'and say that a time can be chosen with a button. /start opens booking by buttons without you.',
+    'After my_bookings the bot puts buttons that cancel or move each booking under your answer: tell the client to press one, do',
+    'not give the link. You cannot cancel or move anything yourself and never say that it is done.',
     'Keep answers short (under 600 characters), plain text without any markdown, no tables.',
     'If the client wants to book somewhere else, tell them to send /book.',
 ].join(' ');
@@ -72,7 +75,7 @@ export function renderTelegramReply(sender: string, reply: ChatReply): ChatPaylo
             button(telegramAssistantText(reply.locale, 'button.cancel'), `kb1:x:${reply.draftId}`),
         ]));
         case 'choices': return choicesPayload(sender, reply);
-        case 'buttons': return message(sender, reply.body, keyboard(reply.rows.map((row) => row.map((item) => button(line(item.title) || '•', `kb1:${item.data}`)))));
+        case 'buttons': return message(sender, reply.body, keyboard(reply.rows.map((row) => row.map((item) => button(line(item.title) || '•', item.data.startsWith(BOOKING_BUTTON_PREFIX) ? item.data : `kb1:${item.data}`)))));
         case 'resume': return message(sender, reply.body, inline([
             button(telegramAssistantText(reply.locale, 'button.resume', { salon: line(reply.salon.name) }), `kb1:s:${reply.salon.biz_id}`),
             button(telegramAssistantText(reply.locale, 'button.other'), 'kb1:l:list'),

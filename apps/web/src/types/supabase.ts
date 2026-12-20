@@ -10663,6 +10663,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_booking_by_client": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
             "cancel_business_role_application": {
                 Args: {
                     "p_application_id": string;

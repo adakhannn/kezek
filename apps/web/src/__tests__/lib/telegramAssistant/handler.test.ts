@@ -585,3 +585,32 @@ describe('texts', () => {
         }
     });
 });
+
+describe('the client\'s own bookings (docs/BOOKING_CANCELLATION.md, «Кнопки под напоминанием»)', () => {
+    const rows = [[{ title: 'Отменить запись', data: `kb2:c:${BOOKING.replace(/-/g, '')}` }]];
+    const withBookings = (found: unknown = { body: 'Ваша запись', rows }, account: string | null = ACCOUNT) => {
+        const changeable = jest.fn(async () => found as never);
+        return { changeable, ...setup(bound, { changeable, findOwner: jest.fn(async () => account) }) };
+    };
+
+    test('«отмена» shows them without the model', async () => {
+        const { run, runLoop, changeable } = withBookings();
+        const result = await run(lease({ message_text: 'Отмена' }));
+        expect(changeable).toHaveBeenCalledWith(ACCOUNT, null, 'ru');
+        expect(result.outcome).toBe('my_bookings');
+        expect(result.replies[0]).toMatchObject({ text: 'Ваша запись', reply_markup: { inline_keyboard: [[{ callback_data: rows[0][0].data }]] } });
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+
+    test('an open proposal is what «отмена» cancels', async () => {
+        const { run, store, changeable } = withBookings();
+        store.hasOpenDraft.mockResolvedValue(true);
+        expect((await run(lease({ message_text: 'Отмена' }))).outcome).toBe('drafts_cancelled');
+        expect(changeable).not.toHaveBeenCalled();
+    });
+
+    test('nothing booked, or no account: the conversation goes on', async () => {
+        expect((await withBookings(null).run(lease({ message_text: 'Отмена' }))).outcome).toBe('answered');
+        expect((await withBookings(undefined, null).run(lease({ message_text: 'Отмена' }))).outcome).toBe('answered');
+    });
+});

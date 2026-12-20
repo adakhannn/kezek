@@ -17,6 +17,8 @@ import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from
 
 import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
 import { readBookingCancellation, readBookingMove, type BookingMove } from '@/lib/bookingHistoryService';
+import { canMove } from '@/lib/bookingReply/bookings';
+import { reminderKeyboard } from '@/lib/bookingReply/buttons';
 import { getEmailFrom, getSiteOrigin, getTimezone } from '@/lib/env';
 import { listPushTokens } from '@/lib/pushTokens';
 
@@ -89,6 +91,8 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     for (const { role, data } of uniqueTelegramRecipients(clientData, staffData, ownerData)) {
         deliveries.push({ key: keyFor('telegram', String(data.telegramId)), channel: 'telegram', payload: {
             chat_id: data.telegramId, text: buildTelegramText(details, type, notificationLocale(data.locale), role === 'client' ? 'client' : 'team'), parse_mode: 'HTML', disable_web_page_preview: true,
+            // «Отменить» and «Перенести» right under the reminder (docs/BOOKING_CANCELLATION.md).
+            ...(reminder && role === 'client' ? { reply_markup: reminderKeyboard(booking.id, canMove(booking), notificationLocale(data.locale)) } : {}),
         } });
     }
     // WhatsApp only as an approved template (R25-07); without one for this type, no WhatsApp delivery.

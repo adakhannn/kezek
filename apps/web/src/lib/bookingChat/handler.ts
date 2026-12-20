@@ -6,7 +6,7 @@ import type { NextResponse } from 'next/server';
 import { BOOKING_CHAT_LIMITS, type BookingQuery, type ChatButton, type ChatChannel, type ChatReply, type ChatTextKey } from './channel';
 import { GUIDED_ACTIONS, guidedStep, menuRows, slotRows, type Guided } from './guided';
 import type { BookingChatStore, Contact, InboundLease, SalonRef, StoredTurn } from './store';
-import { detectLocale, isCancelText, isConfirmText, isStartText, isStopText, isSwitchSalonText, salonCodeOf } from './text';
+import { detectLocale, isCancelText, isConfirmText, isMyBookingsText, isStartText, isStopText, isSwitchSalonText, salonCodeOf } from './text';
 
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, type LoopOutcome, type runAssistantLoop } from '@/lib/assistant/assistantChatService';
@@ -73,6 +73,8 @@ export type ChatDeps = {
     settle: (params: ClientSettleParams) => Promise<boolean>;
     bookSignedIn: (req: Request, deps: { actorId: string; identity: BookingRequestIdentity }, input: QuickHoldRequestBody) => Promise<BookResult>;
     bookGuest: (identity: BookingRequestIdentity, input: QuickBookGuestInput) => Promise<BookResult | { bookingId: string; confirmed?: boolean }>;
+    /** The account's next bookings (of one business, or of all) with the buttons that cancel and move them; absent = no such buttons here. */
+    changeable?: (accountId: string, bizId: string | null, locale: ReportsLocale) => Promise<{ body: string; rows: ChatButton[][] } | null>;
     now?: () => number;
 };
 
@@ -261,6 +263,17 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
     if (question) stopChoosing();
     else if (choosing) return chooseByText(choice, text);
 
+    // «Отмена» in answer to a reminder: the bookings themselves, not a conversation. An open proposal is cancelled first (below).
+    if (isMyBookingsText(text) && !(contact.biz_id && isCancelText(text) && await deps.store.hasOpenDraft(hash, contact.biz_id))) {
+        const listed = await changeableBookings(deps, channel, sender, null, locale);
+        if (listed) {
+            // As with «спасибо»: after a day of silence this does not reopen the conversation.
+            const silent = !!stored && Date.parse(lease.provider_timestamp) - Date.parse(stored.last_inbound_at) > BOOKING_CHAT_LIMITS.conversationMs;
+            await deps.store.saveContact({ ...contact, last_inbound_at: silent ? stored.last_inbound_at : lastInbound });
+            return DONE([{ type: 'buttons', ...listed, locale }], 'my_bookings');
+        }
+    }
+
     if (direct) {
         const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
         if (!salon) {
@@ -293,6 +306,18 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         return DONE([say(tr('draftCancelled'))], 'drafts_cancelled');
     }
     return modelTurn(deps, channel, { salon, hash, sender, text, locale, profileName: lease.profile_name, salonLink: salonLink(salon.slug) });
+}
+
+/** Null = no account, nothing booked, or not read: the conversation goes on without the buttons. */
+async function changeableBookings(deps: ChatDeps, channel: ChatChannel, sender: string, bizId: string | null, locale: ReportsLocale) {
+    if (!deps.changeable || !channel.direct) return null;
+    try {
+        const account = await deps.findOwner(sender);
+        return account ? await deps.changeable(account, bizId, locale) : null;
+    } catch (error) {
+        logWarn(channel.logScope, 'The client\'s bookings were not read', { name: error instanceof Error ? error.name : typeof error });
+        return null;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ another salon
@@ -563,6 +588,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
     let conversation: Anthropic.Beta.Messages.BetaMessageParam[];
     const drafts: SavedDraft[] = [];
     let offered: ChatButton[][] = [];
+    let bookingsRead = false;
     const tz = page.biz.tz || 'Asia/Bishkek';
     const message = turn.text.slice(0, BOOKING_CHAT_LIMITS.maxMessageChars);
     try {
@@ -590,6 +616,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
             executeTool: async (name, input) => {
                 const result = await executeClientTool(toolContext, name, input);
                 if (channel.direct && name === 'find_free_slots' && !result.isError) offered = slotRows({ ctx: toolContext, direct: channel.direct }, input, result.content);
+                if (name === 'my_bookings' && !result.isError) bookingsRead = true;
                 return result;
             },
             tools: CLIENT_ASSISTANT_TOOLS,
@@ -644,6 +671,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
         }
     }
     const replies: ChatReply[] = [];
+    if (answer && bookingsRead && offered.length === 0 && drafts.length === 0) offered = (await changeableBookings(deps, channel, sender, salon.biz_id, locale))?.rows ?? [];
     if (answer) replies.push(offered.length > 0 && drafts.length === 0 ? { type: 'buttons', body: answer, rows: offered, locale } : say(answer));
     for (const draft of drafts.slice(0, 3)) replies.push(draftReply(channel, draft.id, draft.summary, salon.name, locale));
     return DONE(replies, drafts.length ? 'answered_with_draft' : 'answered');

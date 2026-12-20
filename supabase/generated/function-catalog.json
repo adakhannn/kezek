@@ -6583,6 +6583,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.cancel_booking_by_client(uuid,uuid)": {
+      "arguments": "p_booking_id uuid, p_actor_id uuid",
+      "body": "8ff159e1e77c7b414ff8cf3ceaeaa3c6",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.cancel_business_role_application(uuid,uuid)": {
       "arguments": "p_application_id uuid, p_user_id uuid",
       "body": "614a4eb44614cef635fb831de8437661",

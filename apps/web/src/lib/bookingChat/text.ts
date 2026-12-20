@@ -57,6 +57,24 @@ export function isCancelText(text: string): boolean {
     return /^(?:отмена|отменить(?: бронь| запись)?|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
 }
 
+const MY_BOOKINGS = [
+    /^(?:отмен(?:а|ить|и|ите)|перенос|перенести|перенеси|перенесите|изменить)(?: (?:мою|мои|эту|моей|этой))?(?: (?:запись|записи|бронь|визит))?$/,
+    /^(?:мо[ияю]|покажи(?:те)? мои) запис[иь]$/,
+    /^(?:я )?не (?:приду|смогу(?: прийти)?|получится прийти)$/,
+    /^(?:cancel|move|reschedule|change)(?: (?:my|the|this))?(?: (?:booking|appointment|visit))?$/,
+    /^my (?:bookings?|appointments?)$/,
+    /^i (?:can't|cannot|can’t) (?:come|make it)$/,
+    /^(?:жазылуу(?:ну|мду)? )?(?:жокко чыгар(?:уу|ып бер|ып бериңиз|ыңыз)?|жылдыр(?:уу|ып бер|ып бериңиз|ыңыз)?)$/,
+    /^(?:менин )?жазылуу(?:м|лар|ларым)$/,
+    /^(?:мен )?(?:бара|келе) албайм$/,
+];
+
+/** «Отмена», «перенести запись», «не приду»: the client's own bookings with their buttons, no model. Never a bare «нет». */
+export function isMyBookingsText(text: string): boolean {
+    const words = normalize(text);
+    return MY_BOOKINGS.some((phrase) => phrase.test(words));
+}
+
 /** A bare yes («да», «ок», «ооба»): while a salon is being chosen it is no salon name. */
 export function isConfirmText(text: string): boolean {
     return /^(?:подтвердить|подтверди|подтверждаю|confirm|да|ок|ok|yes|ооба|макул)$/.test(normalize(text));

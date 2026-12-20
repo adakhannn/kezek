@@ -11,7 +11,7 @@ import type { WhatsAppAssistantKey } from '@/lib/whatsappAssistant/messages';
 /** The texts of the conversation, without the dictionary's prefix. */
 export type ChatTextKey = WhatsAppAssistantKey extends infer Key ? Key extends `server.whatsAppAssistant.${infer Name}` ? Name : never : never;
 
-/** A button of the booking by steps (guided.ts): data = «action:choice», the channel adds its own prefix. */
+/** A button of the booking by steps (guided.ts): data = «action:choice», the channel adds its own prefix; a button of an own booking (bookingReply) has its own. */
 export type ChatButton = { title: string; data: string };
 
 /** A neutral answer; the channel renders it as a provider payload. */

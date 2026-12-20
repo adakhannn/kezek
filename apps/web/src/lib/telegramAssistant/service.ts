@@ -4,6 +4,7 @@ import { handleTelegramInbound } from './handler';
 import type { ChatDeps } from '@/lib/bookingChat/handler';
 import { BookingChatStoreError, createBookingChatStore } from '@/lib/bookingChat/store';
 import { runBookingChatWorker, type AssistantWorkerResult } from '@/lib/bookingChat/worker';
+import { bookingListText, bookingRows, readOwnUpcoming } from '@/lib/bookingReply/bookings';
 import { logError } from '@/lib/log';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -31,7 +32,13 @@ export async function findAccountByTelegram(admin: Pick<DbClient, 'from'>, sende
 /** The production wiring: the WhatsApp one with Telegram's data access and account lookup. */
 export function createTelegramHandlerDeps(): ChatDeps {
     const admin = getServiceClient();
-    return { ...createHandlerDeps(), store: createBookingChatStore(admin, 'telegram'), findOwner: (sender) => findAccountByTelegram(admin, sender) };
+    return {
+        ...createHandlerDeps(), store: createBookingChatStore(admin, 'telegram'), findOwner: (sender) => findAccountByTelegram(admin, sender),
+        changeable: async (accountId, bizId, locale) => {
+            const bookings = await readOwnUpcoming(admin, accountId, bizId, Date.now());
+            return bookings.length > 0 ? { body: bookingListText(bookings, locale), rows: bookingRows(bookings, locale) } : null;
+        },
+    };
 }
 
 /** One worker run. Null = nothing to run: the deployment is not configured, or the database has no migration yet. */
