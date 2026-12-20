@@ -79,7 +79,7 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 
 <!-- api-contract: GET /api/swagger.json -->
 
-`GET /api/swagger.json`: [route](../../apps/web/src/app/api/swagger.json/route.ts), [spec builder](../../apps/web/src/lib/swagger.ts). Входов, auth и limiter в handler нет. Ответ — OpenAPI 3.0.3 object в корне JSON, без `ok/data`. Runtime импортирует сохранённый JSON artifact; не читает filesystem, cwd или env для построения спецификации.
+`GET /api/swagger.json`: [route](../../apps/web/src/app/api/swagger.json/route.ts), [spec builder](../../apps/web/src/lib/swagger.ts). На проде (`VERCEL_ENV=production`) маршрут и страница `/api-docs` отвечают 404: карта API публикуется только в превью и локально (аудит A18, 21.12.2026). Входов, auth и limiter в handler нет. Ответ — OpenAPI 3.0.3 object в корне JSON, без `ok/data`. Runtime импортирует сохранённый JSON artifact; не читает filesystem, cwd или env для построения спецификации.
 
 [UI](../../apps/web/src/app/api-docs/page.tsx) проверяет HTTP status и форму документа через [consumer boundary](../../apps/web/src/lib/openApiDocument.ts), отклоняет error/success envelopes и пустой каталог. Swagger отображается без Try it out. SDK строится offline из отдельного reviewed subset; полный inventory не выдаётся за типизированный контракт. Источники, проверки и ограничения — [SWAGGER_SETUP](../../SWAGGER_SETUP.md).
 

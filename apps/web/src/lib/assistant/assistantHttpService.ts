@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { salonToday } from '@shared-client/salonToday';
 import { after, type NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -123,11 +124,7 @@ async function readBody(req: Request): Promise<unknown> {
 }
 
 function businessToday(tz: string): string {
-    try {
-        return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    } catch {
-        return new Date().toISOString().slice(0, 10);
-    }
+    return salonToday(tz);
 }
 
 /** A short, PII-free code for the ledger. */

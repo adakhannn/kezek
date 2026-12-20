@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import type Anthropic from '@anthropic-ai/sdk';
+import { salonToday } from '@shared-client/salonToday';
 import type { NextResponse } from 'next/server';
 
 import { BOOKING_CHAT_LIMITS, type BookingQuery, type ChatButton, type ChatChannel, type ChatReply, type ChatTextKey } from './channel';
@@ -95,13 +96,6 @@ export type StaffOutcome = 'ok' | 'closed' | 'disabled' | 'limit' | 'unavailable
 const DONE = (replies: ChatReply[], outcome: string): ChatResult => ({ replies, status: 'done', outcome });
 const say = (body: string): ChatReply => ({ type: 'text', body });
 
-const salonToday = (tz: string, now: number) => {
-    try {
-        return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
-    } catch {
-        return new Date(now).toISOString().slice(0, 10);
-    }
-};
 
 const time = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 

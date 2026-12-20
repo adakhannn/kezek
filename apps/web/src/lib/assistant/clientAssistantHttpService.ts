@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import type Anthropic from '@anthropic-ai/sdk';
+import { salonToday } from '@shared-client/salonToday';
 import { after, type NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -166,14 +167,6 @@ export function boundedClientConversation(messages: ChatMessage[]):
         .filter((message) => message.content.length > 0);
     while (history.length > 0 && history[0].role !== 'user') history.shift();
     return { ok: true, messages: [...history, { role: 'user', content: text }] };
-}
-
-function salonToday(tz: string): string {
-    try {
-        return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    } catch {
-        return new Date().toISOString().slice(0, 10);
-    }
 }
 
 /** What may be logged of a failure: the HTTP status and the Anthropic request id, never the error text. */

@@ -14,3 +14,14 @@ test('serves the offline OpenAPI object at the JSON root, without a success enve
     expect(document.paths['/api/quick-hold'].post['x-contract-status']).toBe('reviewed');
     expect(document.paths['/api/users/search'].post['x-contract-status']).toBe('inventory-only');
 });
+
+test('production does not publish the API map (audit A18)', async () => {
+    const before = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = 'production';
+    try {
+        const response = await GET();
+        expect(response.status).toBe(404);
+    } finally {
+        if (before === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = before;
+    }
+});
