@@ -52,6 +52,9 @@ function TelegramLoginWidgetComponent({
     const [loading, setLoading] = useState(false);
     const [currentHostname, setCurrentHostname] = useState<string | null>(null);
     const [widgetReloadKey, setWidgetReloadKey] = useState(0);
+    // Audit U2: «с другого аккаунта» only after something went wrong; an empty strip collapses when no widget came.
+    const [failed, setFailed] = useState(false);
+    const [widgetShown, setWidgetShown] = useState<boolean | null>(null);
 
     useEffect(() => {
         setCurrentHostname(window.location.hostname);
@@ -164,6 +167,7 @@ function TelegramLoginWidgetComponent({
                 const displayMessage = /bot domain invalid|domain invalid/i.test(msg)
                     ? t('auth.telegramWidget.domainInvalid', 'Домен сайта не привязан к боту Telegram. Администратору нужно в @BotFather выполнить /setdomain и указать домен этого сайта.')
                     : msg;
+                setFailed(true);
                 onErrorRef.current?.(displayMessage);
             } finally {
                 setLoading(false);
@@ -185,13 +189,19 @@ function TelegramLoginWidgetComponent({
         script.onerror = () => {
             const t = tRef.current;
             logError('TelegramLoginWidget', 'Failed to load Telegram widget script');
+            setFailed(true);
+            setWidgetShown(false);
             onErrorRef.current?.(t('auth.telegramWidget.scriptError', 'Не удалось загрузить виджет Telegram. Проверьте подключение к интернету.'));
         };
 
         const container = containerRef.current;
         container.appendChild(script);
+        setWidgetShown(null);
+        // The script puts Telegram's iframe into the container; none after 6 s means it cannot load here.
+        const widgetCheck = window.setTimeout(() => setWidgetShown(Boolean(container.querySelector('iframe'))), 6000);
 
         return () => {
+            window.clearTimeout(widgetCheck);
             container.innerHTML = '';
             delete w[callbackName];
         };
@@ -233,12 +243,13 @@ function TelegramLoginWidgetComponent({
                     </div>
                 </div>
             )}
-            <div 
-                ref={containerRef} 
-                className="flex justify-center min-h-[40px] w-full"
-                style={{ minHeight: size === 'large' ? '48px' : size === 'medium' ? '40px' : '32px' }}
+            <div
+                ref={containerRef}
+                className={widgetShown === false ? 'hidden' : 'flex justify-center min-h-[40px] w-full'}
+                style={widgetShown === false ? undefined : { minHeight: size === 'large' ? '48px' : size === 'medium' ? '40px' : '32px' }}
+                data-testid="telegram-widget"
             />
-            {!isLocalhost ? (
+            {!isLocalhost && failed ? (
                 <TelegramAccountSwitchHelp
                     context="login"
                     onRefresh={() => setWidgetReloadKey((current) => current + 1)}

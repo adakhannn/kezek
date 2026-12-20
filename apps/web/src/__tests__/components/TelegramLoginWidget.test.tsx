@@ -7,9 +7,10 @@ import { act, render } from '@testing-library/react';
 import { TelegramLoginWidget } from '@/components/auth/TelegramLoginWidget';
 import { logError } from '@/lib/log';
 
-jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }) }));
+const stableRouter = { refresh: jest.fn(), push: jest.fn() };
+jest.mock('next/navigation', () => ({ useRouter: () => stableRouter }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
-jest.mock('@/components/auth/TelegramAccountSwitchHelp', () => ({ TelegramAccountSwitchHelp: () => null }));
+jest.mock('@/components/auth/TelegramAccountSwitchHelp', () => ({ TelegramAccountSwitchHelp: () => <p data-testid="switch-help" /> }));
 
 describe('TelegramLoginWidget login failures (ARCH-04)', () => {
     const originalFetch = global.fetch;
@@ -57,5 +58,32 @@ describe('TelegramLoginWidget login failures (ARCH-04)', () => {
         expect(onError).toHaveBeenCalledWith(message);
         expect(logError).not.toHaveBeenCalled();
         expect(consoleError).not.toHaveBeenCalled();
+    });
+});
+
+describe('TelegramLoginWidget without a widget (audit U2)', () => {
+    test('no «другой аккаунт» hint before an error; the strip collapses when Telegram gives no widget', () => {
+        jest.useFakeTimers();
+        try {
+            const { getByTestId, queryByTestId } = render(<TelegramLoginWidget redirectTo="/" />);
+            expect(queryByTestId('switch-help')).toBeNull();
+            expect(getByTestId('telegram-widget').className).not.toContain('hidden');
+            act(() => { jest.advanceTimersByTime(6000); });
+            expect(getByTestId('telegram-widget').className).toContain('hidden');
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the strip stays when Telegram put its button in', () => {
+        jest.useFakeTimers();
+        try {
+            const { getByTestId } = render(<TelegramLoginWidget redirectTo="/" />);
+            getByTestId('telegram-widget').appendChild(document.createElement('iframe'));
+            act(() => { jest.advanceTimersByTime(6000); });
+            expect(getByTestId('telegram-widget').className).not.toContain('hidden');
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
