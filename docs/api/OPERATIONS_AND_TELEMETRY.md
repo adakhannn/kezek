@@ -63,7 +63,7 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 
 <!-- api-contract: GET /api/health -->
 
-`GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности (Sentry Uptime): раньше он открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
+`GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности: Sentry Uptime «Kezek uptime (/api/health)» в проекте kezek-web проверяет его раз в 5 минут с 21.12.2026. Раньше монитор открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
 
 ## Frontend metrics
 
