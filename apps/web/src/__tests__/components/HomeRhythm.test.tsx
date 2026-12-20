@@ -6,7 +6,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import Home from '@/app/page';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 // Home of client direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §3.1–§3.4, §5.1).
 const mockPush = jest.fn();
@@ -14,7 +14,9 @@ const mockRefresh = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: mockPush, refresh: mockRefresh }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
+jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() }));
+// The home catalog is cached across requests in Next (audit A1); here every render reads it.
+jest.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 
@@ -50,7 +52,7 @@ function setupDb({ salons = SALONS, failCatalog = false, services = SPECIALTY_SE
     const rpc = jest.fn().mockResolvedValue(failCatalog
         ? { data: null, error: { message: 'down' } }
         : { data: salons.map((row) => row.id), error: null });
-    (createSupabaseServerClient as jest.Mock).mockResolvedValue({
+    (createSupabaseAnonClient as jest.Mock).mockReturnValue({
         rpc,
         from: (table: string) => {
             if (table === 'businesses') return query(salons, salons.length);

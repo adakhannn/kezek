@@ -6,7 +6,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import Home from '@/app/page';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 // «Для кого» on home C (docs/AUDIENCE_SPLIT.md; direction §5.1 item 3): the first-visit question, then
 // the «Женщинам ▾» dropdown with Женщинам / Мужчинам / Всем.
@@ -14,7 +14,9 @@ const mockRefresh = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn(), refresh: mockRefresh }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
+jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn() }));
+// The home catalog is cached across requests in Next (audit A1); here every render reads it.
+jest.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
 
@@ -32,7 +34,7 @@ function setup(businesses: unknown[]) {
     (getT as jest.Mock).mockReturnValue(t);
     (useLanguage as jest.Mock).mockReturnValue({ locale: 'ru', t });
     const rpc = jest.fn().mockResolvedValue({ data: businesses.map((row) => (row as { id: string }).id), error: null });
-    (createSupabaseServerClient as jest.Mock).mockResolvedValue({
+    (createSupabaseAnonClient as jest.Mock).mockReturnValue({
         rpc,
         from: (table: string) => responseQuery(table === 'businesses' ? businesses : [], businesses.length),
     });
