@@ -42,6 +42,7 @@ export default function BookingDoneScreen() {
         enabled: !!params.id,
     });
     const status = booking.data?.booking.status ?? null;
+    const visitor = booking.data?.booking.visitor_name;
 
     useEffect(() => {
         successHaptic();
@@ -78,6 +79,7 @@ export default function BookingDoneScreen() {
                 <Text style={styles.title} accessibilityRole="header">{t('booking.done.title')}</Text>
                 {params.when ? <Text style={styles.when} testID="booking-done-when">{params.when}</Text> : null}
                 <Text style={styles.meta} testID="booking-done-meta">{[params.salon, params.master].filter(Boolean).join(' · ')}</Text>
+                {visitor ? <Text style={styles.meta} testID="booking-done-visitor">{t('clientChat.draft.for', { name: visitor })}</Text> : null}
                 {status ? (
                     <StatusPill
                         label={getStatusText(status, locale)}

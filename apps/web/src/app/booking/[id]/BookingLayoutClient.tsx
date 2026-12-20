@@ -446,6 +446,9 @@ export default function BookingLayoutClient({
                             {meta ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{meta}</span> : null}
                         </DetailRow>
                     ) : null}
+                    {created && visitorName ? (
+                        <DetailRow label={t('booking.review.visitor', 'Кто придёт')} testId="booking-details-visitor">{visitorName}</DetailRow>
+                    ) : null}
                     {salonName ? (
                         <DetailRow label={t('booking.visit.salon', 'Где')}>
                             {salonSlug ? (

@@ -47,8 +47,9 @@ test.each([
 
 test('a confirmed booking has no «salon will confirm» line; «Открыть запись» leaves the plain details', () => {
     setLocale('ru');
-    render(<BookingLayoutClient {...visit} status="confirmed" created salonName="Салон" />);
+    render(<BookingLayoutClient {...visit} status="confirmed" created salonName="Салон" visitorName="Айша" />);
     expect(screen.getByText('Салон · Айбек')).toBeTruthy();
+    expect(screen.getByTestId('booking-details-visitor').textContent).toBe('Кто придётАйша');
     expect(screen.queryByText(ru['booking.success.pending'])).toBeNull();
     fireEvent.click(screen.getByTestId('booking-success-open'));
     expect(mockReplace).toHaveBeenCalledWith('/booking/booking-1', { scroll: true });
