@@ -306,10 +306,10 @@ describe('errors', () => {
             details: { total: 3, active: 1, cancelled: 2, bookings: [{ id: '12345678abcd', status: 'confirmed', client_name: 'Айбек' }] },
         });
         expect(hasBookingsMessage(error, 'service', ru)).toBe(
-            'Нельзя удалить услугу\n\nВсего броней: 3\nАктивных: 1\nОтменённых: 2\n\nПримеры броней:\n- Бронь #12345678 (Подтверждено) - Айбек'
-            + '\n\nСначала отмените или удалите все брони, связанные с этой услугой.',
+            'Нельзя удалить услугу\n\nВсего записей: 3\nАктивных: 1\nОтменённых: 2\n\nПримеры записей:\n- Запись #12345678 (Подтверждено) - Айбек'
+            + '\n\nСначала отмените или удалите все записи, связанные с этой услугой.',
         );
-        expect(hasBookingsMessage(error, 'branch', ru)).toContain('Всего броней: 3');
+        expect(hasBookingsMessage(error, 'branch', ru)).toContain('Всего записей: 3');
         expect(hasBookingsMessage(apiError(400, { error: 'validation' }), 'service', ru)).toBeNull();
     });
 });

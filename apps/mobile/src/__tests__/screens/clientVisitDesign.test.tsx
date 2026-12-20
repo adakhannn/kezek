@@ -298,20 +298,20 @@ describe('Profile «Для бизнеса» (§4.6)', () => {
         render(<CabinetWorkspacesBlock />);
 
         expect(screen.getByText('Для бизнеса')).toBeTruthy();
-        expect(screen.queryByText('Кабинет сотрудника')).toBeNull();
+        expect(screen.queryByText('Работа')).toBeNull();
         fireEvent.press(screen.getByText('Подключить бизнес'));
         expect(mockNavigate).toHaveBeenCalledWith('BusinessApply');
         fireEvent.press(screen.getByText('Стать сотрудником'));
         expect(mockNavigate).toHaveBeenCalledWith('RoleApplication', { mode: 'staff' });
     });
 
-    test('a master also gets «Кабинет сотрудника», an owner «Кабинет бизнеса»', () => {
+    test('a master also gets «Работа», an owner «Бизнес»', () => {
         mockRole = { isBusinessManager: true, isStaff: true, isSuperAdmin: false };
         render(<CabinetWorkspacesBlock />);
 
-        fireEvent.press(screen.getByText('Кабинет сотрудника'));
+        fireEvent.press(screen.getByText('Работа'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Staff' });
-        fireEvent.press(screen.getByText('Кабинет бизнеса'));
+        fireEvent.press(screen.getByText('Бизнес'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Dashboard' });
     });
 });

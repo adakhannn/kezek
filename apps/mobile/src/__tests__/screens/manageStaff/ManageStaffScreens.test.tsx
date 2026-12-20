@@ -125,6 +125,15 @@ describe('ManageStaffListScreen (/dashboard/staff)', () => {
         expect(api).not.toHaveBeenCalledWith('/api/staff/staff-1/dismiss', expect.anything());
     });
 
+    test('«Заявки в команду» opens the app screen, not the website (audit U9)', async () => {
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff'
+            ? { ...LIST, data: { ...LIST.data, staffApplications: { pending: 2 } } }
+            : { ok: true }));
+        renderWithClient(<ManageStaffListScreen />);
+        fireEvent.press(await screen.findByText('Заявки в команду'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageRoleApplications', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
+    });
+
     test('the search filters by name', async () => {
         renderWithClient(<ManageStaffListScreen />);
         await screen.findByText('Азамат Касымов');
@@ -206,7 +215,7 @@ describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
         renderWithClient(<ManageStaffFinanceScreen />);
         fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 5000 }));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-            message: 'Закрыть смену? Клиентов: 2 · Оборот 800 сом · Мастеру 480 сом. После закрытия добавить клиентов нельзя.',
+            message: 'Закрыть смену? Клиентов: 2 · Выручка 800 сом · Мастеру 480 сом. После закрытия добавить клиентов нельзя.',
         })));
         expect(screen.getByText('Мастеру за смену')).toBeTruthy();
         expect(screen.getByText('Бизнесу за смену')).toBeTruthy();

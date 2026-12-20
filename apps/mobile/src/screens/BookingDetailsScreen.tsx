@@ -22,6 +22,7 @@ import { openClientCardOf, useBookingClient } from './manage/clients/bookingClie
 import { pinnedText, usePinnedNotes } from './manage/clients/clientNotes';
 import { useBookingSessionUser } from './booking/useBookingSessionUser';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from './rebook/rebookApi';
+import { AdministratorDeskRow } from '../components/AdministratorDeskRow';
 
 type BookingDetailsRouteParams = {
     id: string;
@@ -173,6 +174,8 @@ export default function BookingDetailsScreen() {
                             />
                         )}
                     />
+                    {/* A branch administrator opens a booking push here: their bookings are on the website (audit U15). */}
+                    <AdministratorDeskRow testID="booking-details-administrator-desk" />
                 </Screen>
             );
         }

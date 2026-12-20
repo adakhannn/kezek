@@ -269,7 +269,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
         expect(screen.getByText('Филиал: Центр')).toBeTruthy();
         fireEvent.press(screen.getByText('Принять'));
 
-        expect(await screen.findByText('Вы в команде. Кабинет сотрудника открыт.')).toBeTruthy();
+        expect(await screen.findByText('Вы в команде. Вкладка «Работа» открыта.')).toBeTruthy();
         expect(mockedApiRequest).toHaveBeenCalledWith('/staff-invitations/inv-1/accept', { method: 'POST' });
     });
 

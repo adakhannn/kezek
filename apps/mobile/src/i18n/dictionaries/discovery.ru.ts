@@ -7,7 +7,7 @@ export const discoveryRu = {
     'discovery.signIn.message.cabinet': 'Здесь будут ваши записи и история визитов. Каталог и запись доступны без входа.',
     'discovery.signIn.message.profile': 'Профиль и уведомления доступны после входа.',
     'discovery.signIn.message.booking': 'Запись откроется после входа в аккаунт, на который она оформлена.',
-    'discovery.signIn.message.workspace': 'Рабочая зона доступна сотрудникам и владельцам после входа.',
+    'discovery.signIn.message.workspace': 'Разделы «Бизнес» и «Работа» открываются сотрудникам и владельцам после входа.',
     'discovery.home.openBusinessHint': 'Открывает страницу заведения: филиалы, услуги, команда и акции',
     'discovery.business.loading': 'Загружаем страницу...',
     'discovery.business.errorTitle': 'Не удалось загрузить страницу',

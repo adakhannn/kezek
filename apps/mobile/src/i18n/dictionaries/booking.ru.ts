@@ -49,7 +49,7 @@ export const bookingRu = {
     'booking.confirm.offlineError': 'Нет подключения к интернету. Запись не создана. Проверьте соединение и попробуйте снова.',
     'booking.confirm.failed': 'Не удалось создать запись. Попробуйте снова.',
     'booking.confirm.selectTime': 'Выберите время',
-    'booking.confirm.incomplete': 'Данные бронирования неполные',
+    'booking.confirm.incomplete': 'Данные записи неполные',
 
     // Booking parity with the website: errors, several services, any master, guest booking
     'booking.error.loadBusiness': 'Не удалось загрузить страницу',
@@ -66,7 +66,7 @@ export const bookingRu = {
     'booking.existingBookings.single': 'У вас уже есть одна активная запись в этом заведении на выбранный день.',
     'booking.existingBookings.several': 'Активных записей в этом заведении на выбранный день: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Не удалось проверить ваши записи на этот день',
-    'booking.existingBookings.checkFailed': 'Возможно, у вас уже есть запись на этот день. Повторите проверку или посмотрите свои записи в личном кабинете.',
+    'booking.existingBookings.checkFailed': 'Возможно, у вас уже есть запись на этот день. Повторите проверку или посмотрите свои записи во вкладке «Кабинет».',
     'booking.step6.anyMasterAssigned': 'Мастер выбранного времени',
     'booking.promotion.fallback': 'Доступно специальное предложение',
     'booking.signIn.title': 'Войдите, чтобы записаться',

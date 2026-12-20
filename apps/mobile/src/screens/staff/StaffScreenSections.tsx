@@ -103,7 +103,7 @@ export function StaffScreenSections({
 
     return (
         <Screen tabBar refreshing={refreshing} onRefresh={onRefresh} testID="staff-screen">
-            {/* The header says "Рабочая зона": the screen opens with the master themselves, photo first. */}
+            {/* The header says "Работа": the screen opens with the master themselves, photo first. */}
             <StaffAvatarEditor staffId={staffInfo.id} name={staffInfo.full_name} avatarUrl={staffInfo.avatar_url} />
 
             <View style={styles.actions}>

@@ -34,6 +34,7 @@ import { getStatusText } from '../../utils/i18n';
 import { formatBookingDateLabel, formatShortMonth } from '../booking/bookingFormat';
 import { styles } from './cabinetScreenStyles';
 import { StaffInvitationsBlock } from './StaffInvitationsBlock';
+import { AdministratorDeskRow } from '../../components/AdministratorDeskRow';
 import { bookingTitle, type Booking } from './types';
 import { VisitPackagesBlock } from './VisitPackagesBlock';
 import { FavoritesCabinetEntry } from '../favorites/FavoritesScreen';
@@ -207,6 +208,8 @@ export function CabinetScreenSections({
             ) : null}
 
             {userId ? <StaffInvitationsBlock userId={userId} /> : null}
+            {/* A salon administrator works at the desk on the website (audit U15). */}
+            {userId ? <AdministratorDeskRow testID="cabinet-administrator-desk" /> : null}
 
             <View style={styles.listBlock}>
                 <View style={styles.tabs} accessibilityRole="tablist">

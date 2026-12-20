@@ -83,7 +83,7 @@ describe('ServicesScreen (/dashboard/services)', () => {
         });
         renderWith(<ServicesScreen {...props(params)} />);
         fireEvent.press(await screen.findByLabelText('Удалить: Борода'));
-        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Всего броней: 2'), 'error'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Всего записей: 2'), 'error'));
     });
 });
 

@@ -146,11 +146,11 @@ describe('business management screens', () => {
         expect(api).toHaveBeenCalledWith('/api/dashboard/finance/all?period=day');
         expect(screen.getAllByText('10\u00a0000 сом').length).toBeGreaterThan(0);
         // Turnover is services only; the shares are percents of it, consumables are on top.
-        expect(screen.getAllByText('Оборот').length).toBeGreaterThan(0);
-        expect(screen.getByText('40% от оборота')).toBeTruthy();
+        expect(screen.getAllByText('Выручка салона').length).toBeGreaterThan(0);
+        expect(screen.getByText('40% от выручки')).toBeTruthy();
         // The salon figure includes consumables: its percent leaves them out, so 40% + 60% = 100%, not 120%.
-        expect(screen.getByText('60% оборота + расходники 2 000 сом')).toBeTruthy();
-        expect(screen.queryByText('80% от оборота')).toBeNull();
+        expect(screen.getByText('60% выручки + расходники 2 000 сом')).toBeTruthy();
+        expect(screen.queryByText('80% от выручки')).toBeNull();
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
         // One screen for a master's stats (the staff section's), on the period shown here.
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));
@@ -176,7 +176,7 @@ describe('business management screens', () => {
         expect(screen.getByText('Открытых смен: 1')).toBeTruthy();
         // A negative salon share is shown as is.
         expect(screen.getByText('−400 сом')).toBeTruthy();
-        expect(screen.getByText(/Доплата до минимума \(из кассы бизнеса\): 600 сом/)).toBeTruthy();
+        expect(screen.getByText(/Доплата мастерам до гарантированного минимума: 600 сом/)).toBeTruthy();
         expect(screen.getByText('Чаевые')).toBeTruthy();
         expect(screen.getByText('300 сом')).toBeTruthy();
         expect(screen.getByText(/Предварительно: 500 сом/)).toBeTruthy();
@@ -371,7 +371,7 @@ describe('business management screens', () => {
 
         fireEvent.press(screen.getByText('Подтвердить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/confirm', { method: 'POST' }));
-        expect(mockShowToast).toHaveBeenCalledWith('Бронь подтверждена', 'success');
+        expect(mockShowToast).toHaveBeenCalledWith('Запись подтверждена', 'success');
 
         // A row opens the business card of the booking, not the client's details.
         fireEvent.press(screen.getByText('Стрижка'));
@@ -413,7 +413,7 @@ describe('business management screens', () => {
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/cancel', expect.objectContaining({
             method: 'POST', body: JSON.stringify({ reason_code: 'other', reason_text: 'Отключили воду' }),
         })));
-        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Бронь отменена', 'success'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Запись отменена', 'success'));
 
         // The history tells who and why, the oldest first.
         expect(screen.getByText('История записи')).toBeTruthy();

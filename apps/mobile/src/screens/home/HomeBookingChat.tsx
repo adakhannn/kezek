@@ -67,6 +67,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
                     onText={(text) => setInput((typed) => withVoice(typed, text, CLIENT_CHAT_LIMITS.maxMessageChars))}
                     onNote={setVoiceNote}
                     disabled={busy}
+                    labelled
                 />
                 <View style={styles.send}>
                     <Button

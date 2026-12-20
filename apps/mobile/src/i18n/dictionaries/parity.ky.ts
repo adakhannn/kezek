@@ -268,9 +268,12 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.staffServices.priceToValue': '{price} сомго чейин',
 
     // Workspaces (web cabinet banner, /select-cabinet, /select-business)
-    'parity.workspaces.dashboard': 'Бизнес кабинети',
-    'parity.workspaces.staff': 'Кызматкер кабинети',
+    'parity.workspaces.dashboard': 'Бизнес',
+    'parity.workspaces.staff': 'Иш',
     'parity.workspaces.adminOnWeb': 'Kezek админ-панели сайтта ачылат.',
+    'parity.workspaces.administrator': 'Филиалдын жазылуулары сайтта жүргүзүлөт',
+    'parity.workspaces.administratorHint': 'Администратордун кабинетин браузерде ачабыз',
+    'parity.workspaces.administratorFailed': 'Сайтты ачуу мүмкүн болгон жок. Kezekти браузерде ачып, администратордун кабинетине өтүңүз.',
     'parity.workspaces.connectBusiness': 'Бизнести кошуу',
     'parity.workspaces.joinBusiness': 'Кызматкер болуп кошулуу',
     'parity.selectBusiness.current': 'Учурдагы',

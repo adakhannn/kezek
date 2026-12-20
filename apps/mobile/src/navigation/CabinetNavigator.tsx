@@ -26,9 +26,9 @@ export function CabinetNavigator() {
                 name="CabinetMain"
                 component={GuardedCabinetScreen}
                 options={{
-                    // Client design §4.6: the screen is «Мои записи»; the tab label stays «Кабинет».
-                    title: t('cabinet.bookings.title'),
-                    headerTitle: createNavigationHeaderTitle(t('cabinet.bookings.title')),
+                    // One name per place (audit U4): the screen title is the tab label «Кабинет».
+                    title: t('nav.cabinet'),
+                    headerTitle: createNavigationHeaderTitle(t('nav.cabinet')),
                 }}
             />
             <CabinetStack.Screen

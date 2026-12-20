@@ -187,8 +187,8 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.client': 'Кардар',
     'cabinet.details.visitor': 'Ким келет',
     'cabinet.details.clientFallback': 'Кардар көрсөтүлгөн эмес',
-    'cabinet.details.staffViewNotice': 'Сиз жазылууну кызматкер катары көрүп жатасыз. Аны кызматкердин же бизнестин кабинетинен өзгөртүүгө болот.',
-    'cabinet.details.manageInBusiness': 'Бизнестин кабинетинде башкаруу',
+    'cabinet.details.staffViewNotice': 'Сиз жазылууну кызматкер катары көрүп жатасыз. Аны «Иш» же «Бизнес» өтмөгүнөн өзгөртүүгө болот.',
+    'cabinet.details.manageInBusiness': '«Бизнес» өтмөгүндө ачуу',
     // Reviews (C9)
     'cabinet.review.create': 'Пикир калтыруу',
     'cabinet.review.edit': 'Пикирди түзөтүү',
@@ -227,8 +227,8 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.invitations.decline': 'Четке кагуу',
     'cabinet.invitations.declineTitle': 'Чакырууну четке кагасызбы?',
     'cabinet.invitations.declineMessage': 'Бизнес сизди кайра чакыра алат.',
-    'cabinet.invitations.accepted': 'Сиз командадасыз. Кызматкердин кабинети ачык.',
-    'cabinet.invitations.acceptedInactive': 'Сиз командадасыз. Бизнес карточкаңызды активдештиргенде кызматкердин кабинети ачылат.',
+    'cabinet.invitations.accepted': 'Сиз командадасыз. «Иш» өтмөгү ачык.',
+    'cabinet.invitations.acceptedInactive': 'Сиз командадасыз. Бизнес карточкаңызды активдештиргенде «Иш» өтмөгү ачылат.',
     'cabinet.invitations.declined': 'Чакыруу четке кагылды',
     'cabinet.invitations.error': 'Чакырууну иштетүү мүмкүн болгон жок',
     // Cabinet cards and history paging (C11, B11)

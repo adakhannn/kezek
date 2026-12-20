@@ -2,10 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { IOSOutputFormat, AudioQuality, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { colors } from '../../constants/colors';
-import { radii } from '../../constants/theme';
+import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { fetchVoiceEnabled, recogniseVoice } from '../../lib/voiceMessages';
 import MotionPressable from '../ui/MotionPressable';
@@ -25,6 +25,8 @@ type Props = {
     /** A hint or a problem to show by the field; '' clears it. */
     onNote: (note: string) => void;
     disabled?: boolean;
+    /** The words «Сказать голосом» / «Остановить запись» next to the icon, not only for screen readers (audit U10). */
+    labelled?: boolean;
 };
 
 /**
@@ -36,7 +38,7 @@ export function VoiceButton(props: Props) {
     return enabled.data === true ? <Microphone {...props} /> : null;
 }
 
-function Microphone({ onText, onNote, disabled = false }: Props) {
+function Microphone({ onText, onNote, disabled = false, labelled = false }: Props) {
     const { t } = useLanguage();
     const recorder = useAudioRecorder(RECORDING);
     const [state, setState] = useState<'ready' | 'starting' | 'recording' | 'busy'>('ready');
@@ -122,10 +124,15 @@ function Microphone({ onText, onNote, disabled = false }: Props) {
             accessibilityRole="button"
             accessibilityLabel={t(on ? 'clientChat.voice.stop' : 'clientChat.voice.start')}
             accessibilityState={{ selected: on, busy: state === 'busy' }}
-            style={[styles.button, on && styles.on, off && styles.off]}
+            style={[styles.button, labelled && styles.labelled, on && styles.on, off && styles.off]}
             testID="voice-button"
         >
             <Ionicons name={on ? 'stop' : 'mic-outline'} size={22} color={on ? colors.accent.onFill : colors.text.primary} />
+            {labelled ? (
+                <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1} testID="voice-button-label">
+                    {t(on ? 'clientChat.voice.stop' : 'clientChat.voice.start')}
+                </Text>
+            ) : null}
         </MotionPressable>
     );
 }
@@ -135,6 +142,9 @@ const styles = StyleSheet.create({
         width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
         borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.surface.card,
     },
+    labelled: { width: 'auto', flexDirection: 'row', gap: space.xs, paddingHorizontal: space.md },
+    label: { ...typeScale.callout, fontWeight: '600', color: colors.text.primary },
+    labelOn: { color: colors.accent.onFill },
     on: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
     off: { opacity: 0.5 },
 });

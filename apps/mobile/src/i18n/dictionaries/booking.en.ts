@@ -66,7 +66,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.existingBookings.single': 'You already have one active booking in this business on the selected day.',
     'booking.existingBookings.several': 'Active bookings in this business on the selected day: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Could not check your bookings for this day',
-    'booking.existingBookings.checkFailed': 'You may already have a booking for this day. Check again or see your bookings in your account.',
+    'booking.existingBookings.checkFailed': 'You may already have a booking for this day. Check again or see your bookings in the Account tab.',
     'booking.step6.anyMasterAssigned': 'The master of the chosen time',
     'booking.promotion.fallback': 'A special offer is available',
     'booking.signIn.title': 'Sign in to book',

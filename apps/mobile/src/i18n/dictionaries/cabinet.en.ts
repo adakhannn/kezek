@@ -187,8 +187,8 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.client': 'Client',
     'cabinet.details.visitor': 'Who is coming',
     'cabinet.details.clientFallback': 'Client not specified',
-    'cabinet.details.staffViewNotice': 'You are viewing this booking as staff. Change it in the staff workspace or business dashboard.',
-    'cabinet.details.manageInBusiness': 'Manage in the business dashboard',
+    'cabinet.details.staffViewNotice': 'You are viewing this booking as staff. Change it in the Work or Business tab.',
+    'cabinet.details.manageInBusiness': 'Open in the Business tab',
     // Reviews (C9)
     'cabinet.review.create': 'Leave review',
     'cabinet.review.edit': 'Edit review',
@@ -227,8 +227,8 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.invitations.decline': 'Decline',
     'cabinet.invitations.declineTitle': 'Decline the invitation?',
     'cabinet.invitations.declineMessage': 'The business can invite you again.',
-    'cabinet.invitations.accepted': 'You are on the team. The staff workspace is open to you.',
-    'cabinet.invitations.acceptedInactive': 'You are on the team. The staff workspace opens once the business activates your card.',
+    'cabinet.invitations.accepted': 'You are on the team. The Work tab is open to you.',
+    'cabinet.invitations.acceptedInactive': 'You are on the team. The Work tab opens once the business activates your card.',
     'cabinet.invitations.declined': 'Invitation declined',
     'cabinet.invitations.error': 'Could not process the invitation',
     // Cabinet cards and history paging (C11, B11)

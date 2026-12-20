@@ -271,7 +271,7 @@ test('closing the shift with people in the live queue warns that their places ar
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Клиентов: 0 · Оборот 0 сом · Вам 0 сом. В очереди 2 человека. Закрыть смену и отменить их места?',
+        message: 'Клиентов: 0 · Выручка 0 сом · Вам 0 сом. В очереди 2 человека. Закрыть смену и отменить их места?',
     })));
     expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': 'staff-1' } });
     expect(api.mock.calls.some(([path]) => path === '/api/staff/shift/close')).toBe(false);
@@ -471,7 +471,7 @@ test('the close confirmation states the clients, the turnover and what the maste
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Клиентов: 1 · Оборот 500 сом · Вам 300 сом. После закрытия добавить клиентов нельзя.',
+        message: 'Клиентов: 1 · Выручка 500 сом · Вам 300 сом. После закрытия добавить клиентов нельзя.',
     })));
 });
 
@@ -485,7 +485,7 @@ test('after closing, the master still sees the summary of the shift with the sto
     expect(screen.getByText('Смена закрыта в 19:40')).toBeTruthy();
     // The stored final share, not a share recomputed on the phone (300 by percent).
     expect(screen.getByText('Вы заработали 320 сом')).toBeTruthy();
-    expect(screen.getByText('Оборот')).toBeTruthy();
+    expect(screen.getByText('Выручка')).toBeTruthy();
     expect(screen.getByText('Рабочий день завершён. Итоги — ниже.')).toBeTruthy();
     expect(screen.queryByText('Закрыть смену')).toBeNull();
 });

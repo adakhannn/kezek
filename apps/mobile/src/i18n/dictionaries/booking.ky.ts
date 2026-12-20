@@ -49,7 +49,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.confirm.offlineError': 'Интернет байланышы жок. Жазылуу түзүлгөн жок. Байланышты текшерип, кайра аракет кылыңыз.',
     'booking.confirm.failed': 'Жазылууну түзүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'booking.confirm.selectTime': 'Убакытты тандаңыз',
-    'booking.confirm.incomplete': 'Брондоо маалыматтары толук эмес',
+    'booking.confirm.incomplete': 'Жазылуу маалыматтары толук эмес',
 
     // Booking parity with the website: errors, several services, any master, guest booking
     'booking.error.loadBusiness': 'Баракты жүктөө мүмкүн болгон жок',
@@ -66,7 +66,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.existingBookings.single': 'Сизде бул жерде тандалган күнгө бир активдүү жазылуу бар.',
     'booking.existingBookings.several': 'Бул жерде тандалган күнгө активдүү жазылууларыңыз: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Бул күнгө жазылууларыңызды текшерүү мүмкүн болгон жок',
-    'booking.existingBookings.checkFailed': 'Балким, бул күнгө жазылууңуз бар. Кайра текшериңиз же жазылууларыңызды жеке кабинеттен караңыз.',
+    'booking.existingBookings.checkFailed': 'Балким, бул күнгө жазылууңуз бар. Кайра текшериңиз же жазылууларыңызды «Кабинет» өтмөгүнөн караңыз.',
     'booking.step6.anyMasterAssigned': 'Тандалган убакыттын кызматкери',
     'booking.promotion.fallback': 'Атайын сунуш бар',
     'booking.signIn.title': 'Жазылуу үчүн кириңиз',

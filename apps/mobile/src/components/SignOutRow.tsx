@@ -3,7 +3,7 @@ import { useSignOut } from '../hooks/useSignOut';
 import { useLanguage } from '../i18n';
 
 /**
- * «Выйти из аккаунта»: the last row of «Мои записи», Profile, «Мой бизнес» and «Кабинет сотрудника», in
+ * «Выйти из аккаунта»: the last row of «Кабинет», Profile, «Бизнес» and «Работа», in
  * a group of its own, so every role finds it in the same place and nobody presses it with a neighbour.
  */
 export function SignOutRow({ disabled = false }: { disabled?: boolean }) {

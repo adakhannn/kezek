@@ -621,7 +621,7 @@ describe('ShiftQuickScreen', () => {
         renderWithProviders(<ShiftQuickScreen />);
 
         expect(await screen.findByText('Закрыта автоматически — проверьте часы')).toBeTruthy();
-        expect(screen.getByText('Доплата до минимума')).toBeTruthy();
+        expect(screen.getByText('Доплата до гарантированного минимума')).toBeTruthy();
         expect(screen.getByText(/^600\s/)).toBeTruthy();
         expect(screen.getByText('Чаевые')).toBeTruthy();
         expect(screen.getByText(/^250\s/)).toBeTruthy();

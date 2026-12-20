@@ -74,8 +74,9 @@ type Props = {
 };
 
 /**
- * The Business tab: the header says "Мой бизнес", so the screen opens with the business itself
- * (switcher, name and role), then the management sections as an even grid, then today's bookings.
+ * The Business tab: the header says «Бизнес», so the screen opens with the business itself
+ * (switcher, name and role), then the management sections as an even grid with the rarely used ones
+ * as a list under it, then today's bookings.
  */
 export function DashboardScreenSections(props: Props) {
     const { t, locale } = useLanguage();
@@ -94,6 +95,8 @@ export function DashboardScreenSections(props: Props) {
     }
 
     const menu = manageMenuFor(business.role).filter((item) => !props.hiddenMenuKeys?.includes(item.key));
+    const tiles = menu.filter((item) => !item.rare);
+    const rare = menu.filter((item) => item.rare);
     const allBookings = menu.find((item) => item.key === 'bookings');
 
     return (
@@ -130,7 +133,7 @@ export function DashboardScreenSections(props: Props) {
                     {/* Rows of two equal cells: MotionPressable styles its inner view, so the cell
                         width is set on a wrapper here, not on the pressable. */}
                     <View style={styles.grid} testID="manage-menu">
-                        {Array.from({ length: Math.ceil(menu.length / 2) }, (_, row) => menu.slice(row * 2, row * 2 + 2)).map((pair) => (
+                        {Array.from({ length: Math.ceil(tiles.length / 2) }, (_, row) => tiles.slice(row * 2, row * 2 + 2)).map((pair) => (
                             <View key={pair[0].key} style={styles.gridRow}>
                                 {pair.map((item) => (
                             <View key={item.key} style={styles.gridCell}>
@@ -153,15 +156,25 @@ export function DashboardScreenSections(props: Props) {
                             </View>
                         ))}
                     </View>
-                    {props.hiddenSections ? (
-                        <ListGroup>
-                            <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
+                    {rare.length > 0 || props.hiddenSections ? (
+                        <ListGroup testID="manage-menu-rare">
+                            {rare.map((item) => (
+                                <ListRow
+                                    key={item.key}
+                                    icon={`${item.icon}-outline` as keyof typeof Ionicons.glyphMap}
+                                    iconTone="neutral"
+                                    title={t(item.label)}
+                                    onPress={() => props.onOpenManage(item)}
+                                    testID={`manage-${item.key}`}
+                                />
+                            ))}
+                            {props.hiddenSections ? (
+                                <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
+                            ) : null}
                         </ListGroup>
                     ) : null}
                 </Section>
-            ) : (
-                <Text style={styles.webHint}>{t('manager.feed.webHint')}</Text>
-            )}
+            ) : null}
 
             <Section
                 title={t('manager.feed.title')}
@@ -260,7 +273,6 @@ export function DashboardScreenSections(props: Props) {
                     iconTone="neutral"
                     title={t('staff.dashboard.openWeb')}
                     onPress={props.onOpenWeb}
-                    accessibilityHint={t('manager.feed.webHint')}
                 />
             </ListGroup>
 
@@ -284,7 +296,6 @@ const styles = StyleSheet.create({
     businessText: { flex: 1, gap: space.xxs },
     businessName: { ...typeScale.title, color: colors.text.primary },
     businessAddress: { ...typeScale.caption, color: colors.text.secondary },
-    webHint: { ...typeScale.caption, color: colors.text.secondary },
     grid: { gap: space.sm },
     gridRow: { flexDirection: 'row', gap: space.sm },
     gridCell: { flex: 1 },

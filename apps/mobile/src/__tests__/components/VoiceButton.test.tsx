@@ -74,3 +74,18 @@ test('the words go after what is typed, within the limit', () => {
     expect(withVoice('стрижка ', 'завтра', 100)).toBe('стрижка завтра');
     expect(withVoice('', 'завтра', 3)).toBe('зав');
 });
+
+test('on Home the button says «Сказать голосом» in words, and «Остановить запись» while recording (audit U10)', async () => {
+    render(
+        <QueryClientProvider client={createTestQueryClient()}><VoiceButton onText={onText} onNote={onNote} labelled /></QueryClientProvider>,
+    );
+    expect(await screen.findByText('Сказать голосом')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('voice-button'));
+    await waitFor(() => expect(screen.getByText('Остановить запись')).toBeTruthy());
+});
+
+test('elsewhere the button stays an icon with a spoken label', async () => {
+    show();
+    expect(await screen.findByLabelText('Сказать голосом')).toBeTruthy();
+    expect(screen.queryByTestId('voice-button-label')).toBeNull();
+});

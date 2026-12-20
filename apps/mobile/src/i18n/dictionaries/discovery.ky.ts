@@ -8,7 +8,7 @@ export const discoveryKy: Record<keyof typeof discoveryRu, string> = {
     'discovery.signIn.message.cabinet': 'Бул жерде сиздин жазылууларыңыз жана келүүлөрүңүздүн тарыхы болот. Каталог жана жазылуу кирбей эле жеткиликтүү.',
     'discovery.signIn.message.profile': 'Профиль жана билдирмелер киргенден кийин жеткиликтүү.',
     'discovery.signIn.message.booking': 'Жазылуу ал таризделген аккаунтка киргенден кийин ачылат.',
-    'discovery.signIn.message.workspace': 'Иш аймагы кызматкерлерге жана ээлерге киргенден кийин жеткиликтүү.',
+    'discovery.signIn.message.workspace': '«Бизнес» жана «Иш» бөлүмдөрү кызматкерлерге жана ээлерге киргенден кийин ачылат.',
     'discovery.home.openBusinessHint': 'Тейлөө жайынын баракчасын ачат: филиалдар, кызматтар, команда жана акциялар',
     'discovery.business.loading': 'Баракча жүктөлүүдө...',
     'discovery.business.errorTitle': 'Баракчаны жүктөө мүмкүн болбоду',

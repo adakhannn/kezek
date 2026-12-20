@@ -169,11 +169,11 @@ describe('ShiftsScreen', () => {
         expect(await screen.findAllByText('480 сом')).toHaveLength(2);
         expect(screen.getByText('Ваш заработок')).toBeTruthy();
         // The percent is that same amount over the services turnover.
-        expect(screen.getByText('60% от оборота услуг')).toBeTruthy();
+        expect(screen.getByText('60% от выручки за услуги')).toBeTruthy();
         expect(screen.getByText('800 сом')).toBeTruthy();
         // The salon's share is the owner's figure: the master does not see it (FINANCE_RULES glossary).
         expect(screen.queryByText('440 сом')).toBeNull();
-        expect(screen.getByText('Оборот: 800 сом')).toBeTruthy();
+        expect(screen.getByText('Выручка: 800 сом')).toBeTruthy();
         expect(screen.queryByText('Бизнесу: 440 сом')).toBeNull();
         expect(screen.getByText('Отработано: 1 ч')).toBeTruthy();
         expect(screen.queryByText(/За выход/)).toBeNull();
@@ -236,7 +236,7 @@ describe('ShiftsScreen', () => {
 
         // The stored final share (the minimum already applied) is the headline and the hero.
         expect(await screen.findAllByText('800 сом')).toHaveLength(2);
-        expect(screen.getByText('80% от оборота услуг')).toBeTruthy();
+        expect(screen.getByText('80% от выручки за услуги')).toBeTruthy();
         expect(screen.getByText('Минимум за часы: 800 сом')).toBeTruthy();
         expect(screen.getByText('если доля меньше, бизнес доплатит до минимума')).toBeTruthy();
         expect(screen.getByText('По проценту: 600 сом')).toBeTruthy();
@@ -273,8 +273,8 @@ describe('ShiftsScreen', () => {
 
         renderWithProviders(<ShiftsScreen />);
 
-        expect(await screen.findByText('60% от оборота услуг')).toBeTruthy();
-        expect(screen.queryByText(/от выручки/)).toBeNull();
+        expect(await screen.findByText('60% от выручки за услуги')).toBeTruthy();
+        expect(screen.queryByText(/от выручки$/)).toBeNull();
     });
 
     test('renders successful empty state when selected period has no shifts', async () => {

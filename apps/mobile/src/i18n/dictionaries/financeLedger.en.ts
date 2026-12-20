@@ -34,7 +34,7 @@ export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'finance.payouts.empty': 'Nothing accrued or paid in the period',
     'finance.payouts.inactive': 'No longer works here',
     'finance.packages.title': 'Visit packages: sales and advance',
-    'finance.packages.description': 'A package with a price is a prepayment: service turnover counts the visits (price / visits), the sale is a separate line.',
+    'finance.packages.description': 'A package with a price is a prepayment: service revenue counts the visits (price / visits), the sale is a separate line.',
     'finance.packages.sales': 'Package sales',
     'finance.packages.salesCount': 'Packages sold: {count}',
     'finance.packages.advance': 'Package advance (balance)',

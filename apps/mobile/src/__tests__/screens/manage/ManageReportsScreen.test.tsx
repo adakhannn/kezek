@@ -73,7 +73,7 @@ describe('«Отчёты»', () => {
         expect(reportCalls()[0]).toBe('/api/dashboard/reports?locale=ru');
         expect(screen.getByText('Онлайн: 8 · Через кабинет: 10\nИсточник неизвестен для старых записей: 2')).toBeTruthy();
         expect(screen.getByLabelText(/^Не пришли, 2, Доля неявок: 14%/)).toBeTruthy();
-        expect(screen.getByLabelText(/^Оборот, 15\s000 сом/)).toBeTruthy();
+        expect(screen.getByLabelText(/^Выручка салона, 15\s000 сом/)).toBeTruthy();
         expect(screen.getByText('Стрижка')).toBeTruthy();
         expect(screen.getByTestId('reports-staff-st-1')).toBeTruthy();
         // The load grid: Monday's 10:00 is the busiest cell, Sunday is empty.

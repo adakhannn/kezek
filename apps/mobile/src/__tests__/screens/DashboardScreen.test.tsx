@@ -68,7 +68,7 @@ describe('DashboardScreen (O1)', () => {
     test('a failed businesses read is an error with retry, not "no business"', async () => {
         mockApi({ fail: '/api/mobile/manager/businesses' });
         renderScreen();
-        expect(await screen.findByText('Не удалось загрузить кабинет бизнеса')).toBeTruthy();
+        expect(await screen.findByText('Не удалось загрузить раздел «Бизнес»')).toBeTruthy();
         expect(screen.getByText('Повторить')).toBeTruthy();
     });
 

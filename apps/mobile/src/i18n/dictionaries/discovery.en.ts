@@ -8,7 +8,7 @@ export const discoveryEn: Record<keyof typeof discoveryRu, string> = {
     'discovery.signIn.message.cabinet': 'Your bookings and visit history will be here. The catalog and booking work without signing in.',
     'discovery.signIn.message.profile': 'The profile and notifications are available after signing in.',
     'discovery.signIn.message.booking': 'The booking opens after you sign in to the account it was made with.',
-    'discovery.signIn.message.workspace': 'The workspace is available to staff and owners after signing in.',
+    'discovery.signIn.message.workspace': 'Business and Work open to staff and owners after signing in.',
     'discovery.home.openBusinessHint': 'Opens the business page: branches, services, team and promotions',
     'discovery.business.loading': 'Loading the page...',
     'discovery.business.errorTitle': 'Could not load the page',

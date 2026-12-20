@@ -22,7 +22,6 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
-import { openWebAsCurrentUser } from '../../lib/webLinks';
 import type { RootStackParamList } from '../../navigation/types';
 import { cancelStaffInvitation, fetchStaffList, runStaffAction } from './api';
 import { staffLimitLine } from '../manage/billing/billingData';
@@ -125,13 +124,8 @@ export default function ManageStaffListScreen() {
         }
     };
 
-    const openApplications = async () => {
-        try {
-            await openWebAsCurrentUser('/dashboard/role-applications');
-        } catch {
-            showToast(t('staff.dashboard.webErrorMessage'), 'error');
-        }
-    };
+    // The app has its own «Заявки в команду» screen (audit U9): no detour to the website.
+    const openApplications = () => navigation.navigate('ManageRoleApplications', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
 
     if (list.isLoading) {
         return (
@@ -201,8 +195,7 @@ export default function ManageStaffListScreen() {
                         trailing={applications.pending !== null && applications.pending > 0
                             ? <Badge label={String(applications.pending)} tone="accent" size="md" />
                             : undefined}
-                        onPress={() => void openApplications()}
-                        accessibilityHint={t('manageStaff.opensWebsite')}
+                        onPress={openApplications}
                         numberOfLines={1}
                     />
                 </ListGroup>

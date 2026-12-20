@@ -191,8 +191,8 @@ export const cabinetRu = {
     'cabinet.details.client': 'Клиент',
     'cabinet.details.visitor': 'Кто придёт',
     'cabinet.details.clientFallback': 'Клиент не указан',
-    'cabinet.details.staffViewNotice': 'Вы видите запись как сотрудник. Изменить её можно в кабинете сотрудника или бизнеса.',
-    'cabinet.details.manageInBusiness': 'Управлять в кабинете бизнеса',
+    'cabinet.details.staffViewNotice': 'Вы видите запись как сотрудник. Изменить её можно во вкладке «Работа» или «Бизнес».',
+    'cabinet.details.manageInBusiness': 'Открыть во вкладке «Бизнес»',
     // Reviews (C9)
     'cabinet.review.create': 'Оставить отзыв',
     'cabinet.review.edit': 'Редактировать отзыв',
@@ -231,8 +231,8 @@ export const cabinetRu = {
     'cabinet.invitations.decline': 'Отклонить',
     'cabinet.invitations.declineTitle': 'Отклонить приглашение?',
     'cabinet.invitations.declineMessage': 'Бизнес сможет пригласить вас снова.',
-    'cabinet.invitations.accepted': 'Вы в команде. Кабинет сотрудника открыт.',
-    'cabinet.invitations.acceptedInactive': 'Вы в команде. Кабинет сотрудника откроется, когда бизнес активирует вашу карточку.',
+    'cabinet.invitations.accepted': 'Вы в команде. Вкладка «Работа» открыта.',
+    'cabinet.invitations.acceptedInactive': 'Вы в команде. Вкладка «Работа» откроется, когда бизнес активирует вашу карточку.',
     'cabinet.invitations.declined': 'Приглашение отклонено',
     'cabinet.invitations.error': 'Не удалось обработать приглашение',
     // Cabinet cards and history paging (C11, B11)

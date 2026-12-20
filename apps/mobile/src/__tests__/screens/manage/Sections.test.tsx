@@ -83,11 +83,18 @@ beforeEach(() => {
 
 describe('the menu of the Business tab', () => {
     it('every item is either always there or belongs to a section', () => {
-        const always = ['overview', 'bookings', 'clients', 'messages', 'services', 'staff', 'schedule', 'branches', 'roleApplications', 'billing', 'settings'];
+        const always = ['bookings', 'clients', 'messages', 'staff', 'schedule', 'overview', 'roleApplications', 'services', 'branches', 'settings', 'billing'];
         expect(MANAGE_MENU.filter((item) => !item.section).map((item) => item.key)).toEqual(always);
         expect(Object.fromEntries(MANAGE_MENU.filter((item) => item.section).map((item) => [item.key, item.section]))).toEqual({
             supplies: 'supplies', finance: 'finance', analytics: 'reports', assistant: 'assistant', visitPackages: 'visit_packages',
         });
+    });
+
+    it('keeps the website menu order; what is set up once is a list under the tiles (audit U8)', () => {
+        expect(MANAGE_MENU.filter((item) => !item.rare).map((item) => item.key)).toEqual(
+            ['bookings', 'clients', 'messages', 'staff', 'schedule', 'finance', 'supplies', 'analytics', 'assistant']);
+        expect(MANAGE_MENU.filter((item) => item.rare).map((item) => item.key)).toEqual(
+            ['overview', 'roleApplications', 'services', 'branches', 'visitPackages', 'settings', 'billing']);
     });
 
     it('hides what the owner switched off and leads back to it', async () => {
