@@ -563,7 +563,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             ) : null}
                         </div>
                     ) : null}
-                    <div ref={endRef} />
+                    {/* The margin keeps the last lines above the sticky input of the dialog. */}
+                    <div ref={endRef} className="scroll-mb-40" />
                 </div>
             </Dialog>
         </>
