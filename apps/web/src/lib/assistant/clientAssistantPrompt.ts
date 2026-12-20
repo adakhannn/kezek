@@ -48,7 +48,8 @@ export function clientAssistantContextMessage(params: { today: string; tz: strin
         // The history outlives a booking: it may have been cancelled or moved on its page since.
         'Bookings named earlier in the conversation may have been cancelled or moved since. Never say that the client has a booking unless my_bookings returned it for this message, and do not bring up past bookings yourself.',
         params.guest
-            ? 'The client is not signed in to Kezek. You can do everything except my_bookings; never ask them to sign in to get an answer. The button on the booking card will ask them to sign in and then book.'
+            ? 'The client is not signed in to Kezek. You can do everything except my_bookings; never ask them to sign in to get an answer. '
+                + 'On the booking card their button is "Sign in and book" (call it by that name in the language of the answer, not "Book"); after signing in the same chat is open again and one more press books.'
             : '',
         answerLanguageLine(params.locale),
     ].filter(Boolean).join('\n');
