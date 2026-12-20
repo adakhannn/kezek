@@ -6,5 +6,6 @@ export const footerKy = {
     'footer.dataDeletion': 'Маалыматтарды өчүрүү',
     'footer.privacy': 'Купуялык саясаты',
     'footer.rights': 'Бардык укуктар корголгон.',
+    'footer.support': "WhatsApp'тагы колдоо",
     'footer.terms': 'Пайдалануучу келишими',
 } as const;

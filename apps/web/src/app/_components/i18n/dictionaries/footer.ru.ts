@@ -6,5 +6,6 @@ export const footerRu = {
     'footer.dataDeletion': 'Удаление данных',
     'footer.privacy': 'Политика конфиденциальности',
     'footer.rights': 'Все права защищены.',
+    'footer.support': 'Поддержка в WhatsApp',
     'footer.terms': 'Пользовательское соглашение',
 } as const;

@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 
 import { useLanguage } from './i18n/LanguageProvider';
 
+import { SUPPORT_WHATSAPP_URL } from '@/lib/support';
+
 const LINK_CLASS =
     'kz-select inline-flex min-h-11 items-center text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--radius-sm)]';
 
@@ -43,6 +45,9 @@ export function Footer() {
                     <Link href="/terms" className={LINK_CLASS}>
                         {t('footer.terms', 'Пользовательское соглашение')}
                     </Link>
+                    <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+                        {t('footer.support')}
+                    </a>
                     <Link href="/data-deletion" className={LINK_CLASS}>
                         {t('footer.dataDeletion', 'Удаление данных')}
                     </Link>
