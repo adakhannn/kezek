@@ -12,7 +12,7 @@ export async function runTelegramMobileStatusHttp(
     request: NextRequest,
 ): Promise<NextResponse> {
     const identifier = getRateLimitIdentifier(request);
-    const blocked = isNonceProbeBlocked(identifier);
+    const blocked = await isNonceProbeBlocked(identifier);
     if (blocked.blocked) {
         return createErrorResponse(
             'rate_limit',
@@ -31,7 +31,7 @@ export async function runTelegramMobileStatusHttp(
     }
 
     if (result.payload.status === 'failed') {
-        registerInvalidNonceProbe(identifier);
+        await registerInvalidNonceProbe(identifier);
     }
 
     return createSuccessResponse(result.payload);

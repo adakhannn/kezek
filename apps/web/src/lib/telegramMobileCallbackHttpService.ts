@@ -15,7 +15,7 @@ function getMobileBotSecret() {
 
 export async function runTelegramMobileCallbackHttp(request: Request): Promise<NextResponse> {
     const identifier = getRateLimitIdentifier(request);
-    const blocked = isNonceProbeBlocked(identifier);
+    const blocked = await isNonceProbeBlocked(identifier);
     if (blocked.blocked) {
         return createErrorResponse(
             'rate_limit',
@@ -55,7 +55,7 @@ export async function runTelegramMobileCallbackHttp(request: Request): Promise<N
 
     if (!result.ok) {
         if (result.error === 'not_found') {
-            registerInvalidNonceProbe(identifier);
+            await registerInvalidNonceProbe(identifier);
         }
         return createErrorResponse(result.error, result.message, undefined, result.status);
     }
