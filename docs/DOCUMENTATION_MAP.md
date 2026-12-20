@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 138.
+Документов: 139.
 
 | Документ | Путь |
 | --- | --- |
@@ -71,6 +71,7 @@
 | [Администратор салона](ADMINISTRATOR.md) | `docs/ADMINISTRATOR.md` |
 | [Application anti-abuse policy](APPLICATION_ANTI_ABUSE_POLICY.md) | `docs/APPLICATION_ANTI_ABUSE_POLICY.md` |
 | [Для кого: услуги и салоны для женщин и для мужчин](AUDIENCE_SPLIT.md) | `docs/AUDIENCE_SPLIT.md` |
+| [Критический аудит проекта, 21 декабря 2026](AUDIT_2026-12-21.md) | `docs/AUDIT_2026-12-21.md` |
 | [Отмена и перенос записи салоном: причина и история](BOOKING_CANCELLATION.md) | `docs/BOOKING_CANCELLATION.md` |
 | [Реестр багов](BUGS.md) | `docs/BUGS.md` |
 | [Разделы кабинета: владелец скрывает ненужное](BUSINESS_SECTIONS.md) | `docs/BUSINESS_SECTIONS.md` |
