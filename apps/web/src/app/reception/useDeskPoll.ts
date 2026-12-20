@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { deskGet, oneAtATime, onComeback, READ_LIMIT_MS, type DeskAnswer, type Why } from './deskApi';
 
+import { onActiveAgain, shouldPollNow } from '@/lib/userActivity';
+
 export const POLL_MS = 20_000;
 /** While the connection is alive nothing on the screen is older than one poll and one answer. Older is said aloud. */
 export const STALE_MS = POLL_MS + READ_LIMIT_MS;
@@ -25,7 +27,7 @@ export function useLate(at: number | null): boolean {
 }
 
 /**
- * One screen of the desk, read again every 20 seconds while it is visible. What was read last stays when there is no connection, with its time; a read
+ * One screen of the desk, read again every 20 seconds while it is visible and in use. What was read last stays when there is no connection, with its time; a read
  * never keeps the screen open on the server.
  */
 export function useDeskPoll<T>(request: typeof fetch, path: string): DeskPoll<T> {
@@ -46,9 +48,11 @@ export function useDeskPoll<T>(request: typeof fetch, path: string): DeskPoll<T>
     }, [path, reads, request]);
     useEffect(() => {
         const first = setTimeout(() => void load('now'), 0);
-        const timer = setInterval(() => { if (document.visibilityState === 'visible') void load('tick'); }, POLL_MS);
+        // Hidden or untouched for 10 minutes: no reads (audit A4); the screen says how old its data is.
+        const timer = setInterval(() => { if (shouldPollNow()) void load('tick'); }, POLL_MS);
         const forget = onComeback(() => void load('wake'));
-        return () => { clearTimeout(first); clearInterval(timer); forget(); };
+        const back = onActiveAgain(() => void load('wake'));
+        return () => { clearTimeout(first); clearInterval(timer); forget(); back(); };
     }, [load]);
     useEffect(() => () => reads.stop(), [reads]);
     const reload = useCallback(() => load('now'), [load]);

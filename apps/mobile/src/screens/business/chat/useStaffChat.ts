@@ -2,6 +2,7 @@ import { STAFF_CHAT_LIMITS, staffChatLastAt, staffChatPollMs, type StaffChatThre
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { useScreenFocused } from '../../../hooks/useScreenFocused';
 import { callStaff, leaveStaffChat, readOwnStaffChat, staffChatError, staffChatKeys, writeToStaff } from '../../../lib/assistant/staffChatApi';
 
 /**
@@ -11,6 +12,7 @@ import { callStaff, leaveStaffChat, readOwnStaffChat, staffChatError, staffChatK
 export function useStaffChat({ slug, userId, active, failedText }: { slug: string; userId: string | null; active: boolean; failedText: string }) {
     const queryClient = useQueryClient();
     const key = staffChatKeys.own(slug, userId);
+    const focused = useScreenFocused();
     const query = useQuery({
         queryKey: key,
         queryFn: async (): Promise<StaffChatThread | null> => {
@@ -22,7 +24,8 @@ export function useStaffChat({ slug, userId, active, failedText }: { slug: strin
         enabled: active,
         retry: false,
         staleTime: 0,
-        refetchInterval: (state) => (state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
+        // Only while this screen is the visible one (audit M3).
+        refetchInterval: (state) => (focused && state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
     });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

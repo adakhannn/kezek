@@ -39,7 +39,7 @@ export function ConnectScreen({ onConnected }: { onConnected: () => Promise<void
     }, [claims, onConnected, t]);
     useEffect(() => {
         if (!code) return undefined;
-        const timer = setInterval(() => void ask(), ASK_MS);
+        const timer = setInterval(() => { if (document.visibilityState === 'visible') void ask(); }, ASK_MS);
         return () => clearInterval(timer);
     }, [code, ask]);
 

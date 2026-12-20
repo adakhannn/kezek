@@ -11,6 +11,7 @@ import {
 } from '@core-domain/finance';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { useCurrentStaff } from '../../hooks/useCurrentStaff';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
@@ -34,6 +35,7 @@ export function useShiftQuickScreenData() {
     const { user } = useAuth();
     const { showToast } = useToast();
     const { t } = useLanguage();
+    const focused = useScreenFocused();
     const reviewMessage = t('staff.shiftQuick.reviewMessage');
     // The owner switched «Финансы» off meanwhile: the rows stay on the phone, and the master reads why.
     const reviewReason = useCallback((error: unknown) => isBookingRowLockedError(error) ? t('finance.bookingRowLocked')
@@ -188,11 +190,13 @@ export function useShiftQuickScreenData() {
             // Storage failure is visible and blocks writes; leave persisted data intact.
         }
     }, [owner, financeQuery.data, runLocked, readQueue, assertOwner, persistQueue, sendOperation, reviewReason, t]);
+    // The queue is retried every 30 s only while the shift screen is the visible one (audit M18); coming back to it retries at once.
     useEffect(() => {
+        if (!focused) return undefined;
         void processOfflineQueue();
         const interval = setInterval(() => void processOfflineQueue(), 30000);
         return () => clearInterval(interval);
-    }, [processOfflineQueue]);
+    }, [processOfflineQueue, focused]);
 
     const executeCommand = async (type: 'close' | 'addItem' | 'updateItem' | 'deleteItem', payload: ShiftLedgerSnapshot,
         edit?: ShiftItemEdit): Promise<MutationResult> => runLocked(async () => {

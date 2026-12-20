@@ -11,6 +11,7 @@ import EmptyState from '../../../components/ui/EmptyState';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import { SkeletonList } from '../../../components/ui/Skeleton';
+import { useScreenFocused } from '../../../hooks/useScreenFocused';
 import { useLanguage } from '../../../i18n';
 import { readClientChats, staffChatKeys } from '../../../lib/assistant/staffChatApi';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -25,12 +26,14 @@ export default function ManageMessagesScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageMessages'>>();
     const { t, locale } = useLanguage();
     const [refreshing, setRefreshing] = useState(false);
+    const focused = useScreenFocused();
     const query = useQuery({
         queryKey: staffChatKeys.inbox(params.bizId),
         queryFn: () => readClientChats(params.bizId),
         retry: false,
         refetchOnMount: 'always',
-        refetchInterval: (state) => staffChatPollMs('list', staffChatListLastAt(state.state.data?.threads)),
+        // The list under an open conversation does not ask (audit M3).
+        refetchInterval: (state) => (focused ? staffChatPollMs('list', staffChatListLastAt(state.state.data?.threads)) : false),
     });
     const inbox = query.data;
     const onRefresh = async () => {

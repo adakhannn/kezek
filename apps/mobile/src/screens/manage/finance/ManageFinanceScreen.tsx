@@ -16,6 +16,7 @@ import Section from '../../../components/ui/Section';
 import StatTile, { StatGrid } from '../../../components/ui/StatTile';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale, type Tone } from '../../../constants/theme';
+import { useScreenFocused } from '../../../hooks/useScreenFocused';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useCurrentBusinessReady } from '../opsKit/format';
@@ -64,13 +65,15 @@ export default function ManageFinanceScreen() {
     const [anchor, setAnchor] = useState<string | null>(null);
     const [branchId, setBranchId] = useState('all');
     const [refreshing, setRefreshing] = useState(false);
+    const focused = useScreenFocused();
     const query = useQuery({
         queryKey: ['manage-finance-all', params.bizId, period, anchor, branchId],
         queryFn: () => fetchAllStaffFinance(period, anchor, branchId),
         enabled: business.ready,
         placeholderData: keepPreviousData,
-        // Today's shifts change while the screen is open, as the website reloads them every minute.
-        refetchInterval: period === 'day' ? 60_000 : false,
+        // Today's shifts change while the screen is open, as the website reloads them every minute;
+        // a screen covered by another one does not ask (audit M3).
+        refetchInterval: period === 'day' && focused ? 60_000 : false,
     });
 
     const financeDay = anchor ?? query.data?.dateFrom ?? '';

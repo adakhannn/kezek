@@ -12,6 +12,7 @@ import FormField from '../../../components/ui/FormField';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
 import { SkeletonList } from '../../../components/ui/Skeleton';
+import { useScreenFocused } from '../../../hooks/useScreenFocused';
 import { useLanguage } from '../../../i18n';
 import { answerClient, finishClientChat, readClientChat, staffChatError, staffChatKeys } from '../../../lib/assistant/staffChatApi';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -23,12 +24,13 @@ export default function ManageMessageThreadScreen() {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const key = staffChatKeys.thread(params.threadId);
+    const focused = useScreenFocused();
     const query = useQuery({
         queryKey: key,
         queryFn: () => readClientChat(params.threadId),
         retry: false,
         refetchOnMount: 'always',
-        refetchInterval: (state) => (state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
+        refetchInterval: (state) => (focused && state.state.data?.status === 'open' ? staffChatPollMs('thread', staffChatLastAt(state.state.data)) : false),
     });
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);

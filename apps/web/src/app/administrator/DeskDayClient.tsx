@@ -21,10 +21,11 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { AdministratorBranch } from '@/lib/administrator/access';
 import type { DeskBooking } from '@/lib/administrator/desk';
 import { shiftDay } from '@/lib/administrator/deskDay';
+import { onActiveAgain, shouldPollNow } from '@/lib/userActivity';
 
 const REFRESH_MS = 60_000;
 
-/** The day of one branch: the masters' requests first, then the bookings in the order of time. Read again every minute while visible. */
+/** The day of one branch: the masters' requests first, then the bookings in the order of time. Read again every minute while visible and in use. */
 export function DeskDayClient({ branches, branch, day, today, bookings, closed = null }: {
     branches: AdministratorBranch[]; branch: AdministratorBranch; day: string; today: string; bookings: DeskBooking[];
     /** The branch is closed on this day: there are no free times to book, and the bookings below still have to be settled. */
@@ -33,10 +34,12 @@ export function DeskDayClient({ branches, branch, day, today, bookings, closed =
     const { t, locale } = useLanguage();
     const router = useRouter();
     useEffect(() => {
-        const refresh = () => { if (document.visibilityState === 'visible') router.refresh(); };
+        // A refresh renders the page on the server: only for a visible page in use (audit A4).
+        const refresh = () => { if (shouldPollNow()) router.refresh(); };
         const timer = setInterval(refresh, REFRESH_MS);
         document.addEventListener('visibilitychange', refresh);
-        return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+        const back = onActiveAgain(() => router.refresh());
+        return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); back(); };
     }, [router]);
 
     const clock = (iso: string) => formatInTimeZone(iso, branch.timeZone, 'HH:mm');

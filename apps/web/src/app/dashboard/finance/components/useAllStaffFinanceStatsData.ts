@@ -6,6 +6,7 @@ import type { BranchOption, Period, StaffStat, TotalStats } from './allStaffFina
 import { financePeriodDate } from './financePeriodDate';
 
 import { logError } from '@/lib/log';
+import { onActiveAgain, shouldPollNow } from '@/lib/userActivity';
 
 export function useAllStaffFinanceStatsData({
     t,
@@ -94,11 +95,13 @@ export function useAllStaffFinanceStatsData({
     useEffect(() => {
         if (period !== 'day') return;
 
+        // Today's figures every minute, only while the page is visible and in use (audit A4).
         const interval = setInterval(() => {
-            void loadStats();
+            if (shouldPollNow()) void loadStats();
         }, 60000);
+        const back = onActiveAgain(() => void loadStats());
 
-        return () => clearInterval(interval);
+        return () => { clearInterval(interval); back(); };
     }, [loadStats, period]);
 
     return {
