@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizePersonName } from '@core-domain/booking';
 import { formatFreeRanges, freeRanges } from '@shared-client/availability';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -11,7 +12,7 @@ import { GuestBookingModal } from './components/GuestBookingModal';
 import { BookingFlowFrame } from './flow/BookingFlowFrame';
 import { BranchSheet, MasterSheet, SHEET_CLOSE_DELAY_MS, StepNotice, type BranchOption } from './flow/ChoiceSteps';
 import { ClosedDaysNotice, ClosedDayText } from './flow/ClosedBranch';
-import { ReviewStep } from './flow/ReviewStep';
+import { ReviewStep, type Visitor } from './flow/ReviewStep';
 import { ExistingVisitsNotice, NearestDayButton, slotKey, TimeStep } from './flow/TimeStep';
 import { dayName, priceLabel, whenLine, type FlowLocale } from './flow/bookingFormat';
 import {
@@ -268,6 +269,7 @@ export default function BookingForm({ data }: { data: Data }) {
     const [authChoiceModalOpen, setAuthChoiceModalOpen] = useState(false);
     const [authSlot, setAuthSlot] = useState<{ time: Date; staffId: string | null } | null>(null);
     const [exitOpen, setExitOpen] = useState(false);
+    const [visitor, setVisitor] = useState<Visitor>(null);
 
     const { createBooking, loading: bookingLoading } = useBookingCreation({
         businessTz,
@@ -730,6 +732,8 @@ export default function BookingForm({ data }: { data: Data }) {
                     if (row === 'master') setSheet('master');
                     if (row === 'where') setSheet('branch');
                 }}
+                visitor={visitor}
+                onVisitorChange={(name) => setVisitor(name === null ? null : { name, error: null })}
                 promotions={branchPromotions}
                 signedIn={isAuthed}
                 guestNote={isAuthed ? null : t('booking.review.guestNote', 'После «Записаться» войдите в аккаунт или продолжите без регистрации — понадобятся имя и телефон.')}
@@ -744,7 +748,13 @@ export default function BookingForm({ data }: { data: Data }) {
             loading: bookingLoading,
             disabled: !selectedSlot,
             onClick: () => {
-                if (selectedSlot && !bookingLoading) void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId);
+                if (!selectedSlot || bookingLoading) return;
+                const visitorName = isAuthed && visitor ? normalizePersonName(visitor.name) : undefined;
+                if (visitorName === null) {
+                    setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid', 'Укажите имя буквами, без цифр') });
+                    return;
+                }
+                void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId, visitorName);
             },
             testId: 'booking-submit',
         };

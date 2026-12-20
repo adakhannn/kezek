@@ -4,9 +4,11 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
+import { PERSON_NAME_MAX } from '@core-domain/booking';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import Avatar from '../../components/ui/Avatar';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
+import Input from '../../components/ui/Input';
 import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
@@ -39,6 +41,8 @@ export default function BookingStep6Confirm() {
         isAnyStaff,
         priceLabel,
         promotionNotes,
+        visitor,
+        changeVisitor,
         handleCreateBooking,
         isOffline,
         isPending,
@@ -82,7 +86,7 @@ export default function BookingStep6Confirm() {
 
     return (
         // A new account state starts the step at the top (the sign-in note above the button goes away).
-        <BookingStepScreen key={isSignedOut ? 'signed-out' : 'signed-in'} step="review" next={next} contextDetail={null}>
+        <BookingStepScreen key={isSignedOut ? 'signed-out' : 'signed-in'} step="review" next={next} contextDetail={null} keyboard>
             {isOffline ? (
                 <OfflineBanner message={t('booking.step6.offline')} style={bookingStepStyles.banner} />
             ) : null}
@@ -128,12 +132,41 @@ export default function BookingStep6Confirm() {
                     label={t('booking.review.where')}
                     // One branch: nothing to change here.
                     onChange={severalBranches ? () => navigation.popTo('BookingStep5Time', { sheet: 'branch' }) : undefined}
-                    last
+                    last={isSignedOut !== false}
                     testID="booking-review-where"
                 >
                     {where[0] ? <Text style={styles.value}>{where[0]}</Text> : null}
                     {where[1] ? <Text style={styles.hint}>{where[1]}</Text> : null}
                 </ReviewRow>
+                {isSignedOut === false ? (
+                    <ReviewRow
+                        icon="people-outline"
+                        label={t('booking.review.visitor')}
+                        onChange={() => changeVisitor(visitor ? null : '')}
+                        changeText={visitor ? t('booking.review.visitorMe') : t('booking.review.visitorSomeone')}
+                        changeLabel={visitor ? t('booking.review.visitorMe') : t('booking.review.visitorOtherLabel')}
+                        last
+                        testID="booking-review-visitor"
+                    >
+                        <Text style={styles.value}>{visitor ? t('booking.review.visitorSomeone') : t('booking.review.visitorYou')}</Text>
+                    </ReviewRow>
+                ) : null}
+                {isSignedOut === false && visitor ? (
+                    <Input
+                        label={t('booking.review.visitorName')}
+                        accessibilityLabel={t('booking.review.visitorName')}
+                        value={visitor.name}
+                        onChangeText={changeVisitor}
+                        error={visitor.error ?? undefined}
+                        helperText={t('booking.review.visitorHint')}
+                        maxLength={PERSON_NAME_MAX}
+                        autoCapitalize="words"
+                        autoComplete="off"
+                        autoFocus
+                        containerStyle={styles.visitor}
+                        testID="booking-visitor-name"
+                    />
+                ) : null}
             </View>
 
             <View style={styles.price}>
@@ -173,10 +206,13 @@ export default function BookingStep6Confirm() {
     );
 }
 
-function ReviewRow({ icon, label, onChange, last = false, children, testID }: {
+function ReviewRow({ icon, label, onChange, changeText, changeLabel, last = false, children, testID }: {
     icon: keyof typeof Ionicons.glyphMap;
     label: string;
     onChange?: () => void;
+    /** Another action than «Изменить», with its spoken name. */
+    changeText?: string;
+    changeLabel?: string;
     last?: boolean;
     children: ReactNode;
     testID?: string;
@@ -194,11 +230,11 @@ function ReviewRow({ icon, label, onChange, last = false, children, testID }: {
                     onPress={onChange}
                     scale="subtle"
                     accessibilityRole="button"
-                    accessibilityLabel={t('booking.review.changeLabel', { item: label })}
+                    accessibilityLabel={changeLabel ?? t('booking.review.changeLabel', { item: label })}
                     style={styles.change}
                     testID={testID ? `${testID}-change` : undefined}
                 >
-                    <Text style={styles.changeText}>{t('booking.review.change')}</Text>
+                    <Text style={styles.changeText}>{changeText ?? t('booking.review.change')}</Text>
                 </MotionPressable>
             ) : null}
         </View>
@@ -231,6 +267,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     changeText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
+    visitor: { paddingBottom: space.md },
     price: { gap: space.xs },
     priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
     priceLabel: { ...typeScale.body, color: colors.text.secondary },

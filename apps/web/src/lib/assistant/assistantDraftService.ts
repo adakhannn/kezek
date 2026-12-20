@@ -1,3 +1,5 @@
+import { normalizePersonName } from '@core-domain/booking';
+
 import { clientsRu } from '@/app/_components/i18n/dictionaries/clients.ru';
 import type { DraftPayload } from '@/lib/assistant/assistantBookingEngine';
 import { createInternalBookingRequest, isFinalBookingFailure, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
@@ -39,13 +41,8 @@ export function normalizeContactPhone(raw: string): string | null {
     return E164.test(phone) ? phone : null;
 }
 
-const NAME = /^\p{L}[\p{L}\p{M}' \u2019-]*$/u;
-
 /** A client's full name as typed on the card: letters, spaces, hyphen and apostrophe, at most 60; null when invalid. */
-export function normalizeClientName(raw: string): string | null {
-    const name = raw.trim().replace(/\s+/g, ' ');
-    return name.length >= 1 && name.length <= 60 && NAME.test(name) ? name : null;
-}
+export const normalizeClientName = normalizePersonName;
 
 /** A guest card name that is really a phone or an e-mail (or empty) is never booked as the name. */
 export function guestBookingName(name: string | null | undefined): string {

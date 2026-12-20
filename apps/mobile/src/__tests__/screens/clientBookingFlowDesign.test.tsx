@@ -242,6 +242,22 @@ describe('«Проверка»', () => {
         expect(screen.getByText(/Действует одна акция на визит[\s\S]*Войдите, чтобы получить скидку по акции$/)).toBeTruthy();
     });
 
+    test('«Другой человек»: the name is required and goes with the booking', async () => {
+        renderStep(<BookingStep6Confirm />, seed);
+        fireEvent.press(await screen.findByTestId('booking-review-visitor-change'));
+        fireEvent.press(screen.getByTestId('booking-book'));
+        expect(mockCreate).not.toHaveBeenCalled();
+        expect(screen.getByText('Укажите имя буквами, без цифр')).toBeTruthy();
+        fireEvent.changeText(screen.getByTestId('booking-visitor-name'), ' Айша  эже ');
+        fireEvent.press(screen.getByTestId('booking-book'));
+        expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ visitor_name: 'Айша эже' }));
+        mockCreate.mockClear();
+        // «Приду я»: the typed name is not sent.
+        fireEvent.press(screen.getByTestId('booking-review-visitor-change'));
+        fireEvent.press(screen.getByTestId('booking-book'));
+        expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('visitor_name');
+    });
+
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {
         renderStep(<BookingStep6Confirm />, seed);
         fireEvent.press(await screen.findByTestId('booking-book'));

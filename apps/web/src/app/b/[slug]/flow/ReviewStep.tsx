@@ -1,14 +1,19 @@
 'use client';
 
+import { PERSON_NAME_MAX } from '@core-domain/booking';
 import type { ReactNode } from 'react';
 
 import type { Promotion, Service, Staff } from '../types';
 
 import { durationLabel, priceLabel, type FlowLocale } from './bookingFormat';
 
+import { Input } from '@/components/ui/Input';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
 import { promotionLine } from '@/lib/promotionCondition';
+
+/** The booking is for someone else: their name as typed. Null = the client comes. */
+export type Visitor = { name: string; error: string | null } | null;
 
 type T = (key: string, fallback?: string) => string;
 
@@ -26,6 +31,9 @@ type ReviewStepProps = {
     /** «Изменить» on «Где» only when there is a branch to change to. */
     canChangeBranch: boolean;
     onChange: (row: 'when' | 'service' | 'master' | 'where') => void;
+    /** «Кто придёт»: only with an account, a guest gives the visitor's name as their own. */
+    visitor?: Visitor;
+    onVisitorChange?: (name: string | null) => void;
     promotions: Promotion[];
     /** A guest is told to sign in: promotions apply only to clients with an account (R9). */
     signedIn?: boolean;
@@ -80,7 +88,7 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
  */
 export function ReviewStep({
     when, services, totalDuration, priceFrom, priceTo, master, salonName, branchName, branchAddress, canChangeBranch,
-    onChange, promotions, signedIn = true, guestNote, locale, t,
+    onChange, visitor = null, onVisitorChange, promotions, signedIn = true, guestNote, locale, t,
 }: ReviewStepProps) {
     const promotionLines = promotions
         .map((promotion) => ({ id: promotion.id, text: promotionText(promotion, t, locale) }))
@@ -143,6 +151,33 @@ export function ReviewStep({
                     <span className="block">{[salonName, branchName].filter(Boolean).join(' · ')}</span>
                     {branchAddress ? <span className="block text-sm text-[var(--text-secondary)]">{branchAddress}</span> : null}
                 </Row>
+                {signedIn && onVisitorChange ? (
+                    <Row
+                        testId="review-visitor"
+                        label={t('booking.review.visitor', 'Кто придёт')}
+                        change={visitor ? t('booking.review.visitorMe', 'Приду я') : t('booking.review.visitorOtherLabel', 'Записать другого человека')}
+                        changeWord={visitor ? t('booking.review.visitorMe', 'Приду я') : t('booking.review.visitorSomeone', 'Другой человек')}
+                        onChange={() => onVisitorChange(visitor ? null : '')}
+                        icon={<path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-1a4 4 0 00-5-3.9M9 12a4 4 0 100-8 4 4 0 000 8zm7-7.7a4 4 0 010 7.4M2 20v-1a5 5 0 015-5h4a5 5 0 015 5v1H2z" />}
+                    >
+                        {visitor ? t('booking.review.visitorSomeone', 'Другой человек') : t('booking.review.visitorYou', 'Вы')}
+                    </Row>
+                ) : null}
+                {signedIn && onVisitorChange && visitor ? (
+                    <div className="px-4 py-3">
+                        <Input
+                            label={t('booking.review.visitorName', 'Имя того, кто придёт')}
+                            value={visitor.name}
+                            onChange={(event) => onVisitorChange(event.target.value)}
+                            error={visitor.error ?? undefined}
+                            helperText={t('booking.review.visitorHint', 'Имя увидит салон. Сообщения о записи придут вам, отменить и перенести её сможете тоже вы.')}
+                            maxLength={PERSON_NAME_MAX}
+                            autoComplete="off"
+                            autoFocus
+                            data-testid="booking-visitor-name"
+                        />
+                    </div>
+                ) : null}
             </div>
 
             {price ? (

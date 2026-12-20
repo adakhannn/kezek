@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { normalizePersonName } from '@core-domain/booking';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useBooking } from '../../contexts/BookingContext';
@@ -34,6 +36,9 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
     const { isOffline } = useNetworkStatus();
     const { locale, t } = useLanguage();
     const session = useBookingSessionUser();
+
+    /** «Кто придёт»: the typed name of someone else; null = the client comes. */
+    const [visitor, setVisitor] = useState<{ name: string; error: string | null } | null>(null);
 
     const serviceIds = bookingData.serviceIds ?? (bookingData.serviceId ? [bookingData.serviceId] : []);
     const selectedServices = pickSelectedServices(bookingData.services, serviceIds);
@@ -107,6 +112,12 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             showToast(t('booking.confirm.incomplete'), 'error');
             return;
         }
+        const visitorName = visitor ? normalizePersonName(visitor.name) : undefined;
+        if (visitorName === null) {
+            errorHaptic();
+            setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid') });
+            return;
+        }
         // This step is the summary the client confirms; a second «Создать запись?» dialog only added a tap.
         createBooking(buildBookingPayload({
             bizId: bookingData.business.id,
@@ -114,6 +125,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             staffId: bookingStaffId,
             startAt: bookingData.selectedSlot.start_at,
             services: selectedServices,
+            visitorName,
         }));
     };
 
@@ -127,6 +139,8 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         dateLabel,
         priceLabel,
         promotionNotes,
+        visitor,
+        changeVisitor: (name: string | null) => setVisitor(name === null ? null : { name, error: null }),
         handleCreateBooking,
         isOffline,
         isPending,

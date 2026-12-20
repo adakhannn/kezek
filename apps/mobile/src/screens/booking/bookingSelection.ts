@@ -130,6 +130,8 @@ export type BookingRequestPayload = {
     start_at: string;
     service_id?: string;
     services?: BookingServiceItem[];
+    /** The client books for someone else: the name of the person who comes. */
+    visitor_name?: string;
 };
 
 /**
@@ -142,12 +144,14 @@ export function buildBookingPayload(params: {
     staffId: string;
     startAt: string;
     services: { id: string; duration_min: number }[];
+    visitorName?: string;
 }): BookingRequestPayload {
     const base = {
         biz_id: params.bizId,
         branch_id: params.branchId,
         staff_id: params.staffId,
         start_at: params.startAt,
+        ...(params.visitorName ? { visitor_name: params.visitorName } : {}),
     };
     if (params.services.length === 1) return { ...base, service_id: params.services[0].id };
     return {

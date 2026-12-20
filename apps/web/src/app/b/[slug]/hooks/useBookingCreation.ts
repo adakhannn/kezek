@@ -45,7 +45,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
     const [loading, setLoading] = useState(false);
     const inFlight = useRef(false);
 
-    async function createBooking(slotTime: Date, slotStaffId?: string) {
+    async function createBooking(slotTime: Date, slotStaffId?: string, visitorName?: string) {
         if (inFlight.current) return;
         if (!services.length) {
             feedback.showError(
@@ -108,6 +108,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 businessTz,
                 "yyyy-MM-dd'T'HH:mm:ssXXX",
             );
+            const visitor = visitorName ? { visitor_name: visitorName } : {};
             const requestBody =
                 services.length === 1
                     ? {
@@ -116,12 +117,14 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                           service_id: services[0].id,
                           staff_id: actualStaffId,
                           start_at: startISO,
+                          ...visitor,
                       }
                     : {
                           biz_id: bizId,
                           branch_id: branchId,
                           staff_id: actualStaffId,
                           start_at: startISO,
+                          ...visitor,
                           services: services.map((service, index) => ({
                               service_id: service.id,
                               duration_min: service.duration_min,

@@ -47,6 +47,9 @@ export {
 export type { BookingLimitErrorCode } from './limits';
 export { BOOKING_HORIZON_DAYS, BOOKING_LIMIT_ERROR_KEYS, bookingLimitErrorKey } from './limits';
 
+// The person a booking is made for
+export { PERSON_NAME_MAX, normalizePersonName } from './visitor';
+
 // The reason of a cancellation by the business
 export type { CancelReason, CancelReasonCode, CancelledBy } from './cancellation';
 export {

@@ -9,6 +9,8 @@ export type QuickHoldClientInput = {
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
     start_at: string;
+    /** The client books for someone else: the name of the person who comes. */
+    visitor_name?: string;
 };
 
 type QuickHoldSuccessPayload = {

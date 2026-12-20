@@ -1,3 +1,4 @@
+import { normalizePersonName } from '@core-domain/booking';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, ru } from 'date-fns/locale';
 
@@ -67,10 +68,8 @@ export function formatClientDraft(summary: DraftSummary, locale: Locale, t: Tran
 }
 
 /** The same rule as the server (normalizeClientName): letters, spaces, hyphen, apostrophe; at most 60. */
-const NAME = /^\p{L}[\p{L}\p{M}' \u2019-]*$/u;
 export function draftNameOk(raw: string): boolean {
-    const name = raw.trim().replace(/\s+/g, ' ');
-    return name.length >= 1 && name.length <= 60 && NAME.test(name);
+    return normalizePersonName(raw) !== null;
 }
 
 /** «1 января» / «1-январь» / «January 1»: the day a monthly limit renews ({date} of the quota texts). */
