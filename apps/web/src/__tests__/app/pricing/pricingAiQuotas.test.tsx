@@ -144,40 +144,63 @@ describe('/pricing', () => {
         ai: { prelaunch: { assistant: 50, clientAssistant: 100 }, trial: { assistant: 40, clientAssistant: 80 } },
         ...patch,
     });
+    const text = () => document.body.textContent ?? '';
 
-    test('before launch: every card shows both AI features, and the facts give the prelaunch and trial values', async () => {
+    test('launch period: free for everyone at the top, prices «после периода запуска», Q&A instead of the long paragraph', async () => {
         jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog());
         render(await PricingPage());
-        expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов (сайт и мессенджеры): не входит');
-        expect(screen.getByTestId('plan-card-network').textContent).toContain(`ИИ-помощник: 1${NBSP}000 вопросов в месяц`);
-        expect(screen.getByTestId('plan-card-network').textContent).toContain(`Чат-запись для клиентов (сайт и мессенджеры): 3${NBSP}000 сообщений в месяц`);
-        expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
-        expect(screen.getByText(ru['pricing.facts.ai'])).toBeTruthy();
-        // Not deployed: the page does not promise Telegram.
-        expect(screen.queryByText(ru['pricing.facts.telegram'])).toBeNull();
-        expect(screen.getByText('Пока тарифы не запущены, ИИ-помощник отвечает на 50 вопросов в месяц, а чат-запись для клиентов принимает 100 сообщений в месяц.')).toBeTruthy();
-        expect(screen.getByText('В пробный период ИИ-помощник отвечает на 40 вопросов в месяц, а чат-запись для клиентов принимает 80 сообщений в месяц.')).toBeTruthy();
-        // The banner agrees with the facts: free, but the AI features are limited.
-        expect(screen.getByRole('status').textContent).toBe(ru['pricing.prelaunch'].replace('{days}', '90'));
-        expect(ru['pricing.prelaunch']).not.toMatch(/полностью бесплатен/);
-        expect(document.body.textContent).not.toMatch(/\$|USD/);
+        const status = screen.getByRole('status');
+        expect(status.textContent).toContain('Сейчас Kezek бесплатен для всех бизнесов — период запуска');
+        expect(status.textContent).toContain(ru['pricing.launch.body'].replace('{days}', '90'));
+        expect(screen.getByTestId('plan-card-studio').textContent).toContain('в месяц, после периода запуска');
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('навсегда');
+        expect(screen.getByText(ru['pricing.faq.nowQ'])).toBeTruthy();
+        expect(screen.getByText(ru['pricing.faq.launchA'].replace('{days}', '90'))).toBeTruthy();
+        expect(screen.queryByText(ru['pricing.faq.trialQ'])).toBeNull();
+        expect(screen.getByText('По счёту: банковским переводом или по QR. Деньги сами не списываются. НДС не облагается.')).toBeTruthy();
+        expect(screen.getByTestId('pricing-faq').querySelectorAll('dt').length).toBeLessThanOrEqual(6);
     });
 
-    test('after launch the prelaunch fact is gone, the trial fact stays', async () => {
-        jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog({ launched: true }));
+    test('nothing that does not work now is promised: no WhatsApp quota, e-mail, AI quotas or reception; channels are «скоро»', async () => {
+        jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog());
         render(await PricingPage());
-        expect(screen.queryByText(/Пока тарифы не запущены/)).toBeNull();
-        expect(screen.getByText(/В пробный период ИИ-помощник/)).toBeTruthy();
+        expect(text()).not.toMatch(/WhatsApp клиентам|на почту:|e-mail|ИИ|вопросов в месяц|сообщений в месяц|Ресепшен|ресепшен|\$|USD/);
+        expect(screen.getByTestId('plan-soon').textContent).toBe('Скоро: сообщения клиентам в WhatsApp и письма на почту.');
     });
 
-    test('a value of 0 reads «не входит» in its fact; with both at 0 the fact is gone', async () => {
+    test('a card shows at most 5 key lines (plus a pointer to the comparison); the full comparison is behind «Сравнить тарифы» with labelled marks', async () => {
         jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog({
-            ai: { prelaunch: { assistant: 0, clientAssistant: 100 }, trial: { assistant: 0, clientAssistant: 0 } },
+            plans: PLANS.map(plan => (plan.code === 'network' ? { ...plan, features: ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics'] } : plan)) as PublicPlanCatalog['plans'],
         }));
         render(await PricingPage());
-        expect(screen.getByText('Пока тарифы не запущены, чат-запись для клиентов принимает 100 сообщений в месяц; ИИ-помощник не входит.')).toBeTruthy();
-        expect(screen.queryByText(/В пробный период/)).toBeNull();
-        expect(document.body.textContent).not.toMatch(/на 0 вопросов|принимает 0 сообщений/);
+        for (const code of ['start', 'studio', 'salon', 'network']) {
+            expect(screen.getByTestId(`plan-card-${code}`).querySelectorAll('li').length).toBeLessThanOrEqual(6);
+        }
+        const salon = screen.getByTestId('plan-card-salon').textContent;
+        expect(salon).toContain('Всё из «Студия», а также:');
+        expect(salon).not.toContain(ru['billing.feature.finance']);
+        // Network adds four features to Salon: three are named, the rest points to the comparison.
+        expect(screen.getByTestId('plan-card-network').textContent).toContain('И ещё 1 — в сравнении тарифов');
+        const compare = screen.getByTestId('plan-compare');
+        expect(compare.tagName).toBe('DETAILS');
+        expect(compare.querySelector('summary')?.textContent).toContain('Сравнить тарифы');
+        expect(compare.querySelectorAll('[role="img"][aria-label="Входит"]').length).toBeGreaterThan(0);
+        expect(compare.querySelectorAll('[role="img"][aria-label="Не входит"]').length).toBeGreaterThan(0);
+        expect(text()).not.toMatch(/Входит:|Не входит:/);
+    });
+
+    test('after launch: no launch banner, plain prices, the trial answer instead of the launch answers', async () => {
+        jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog({ launched: true }));
+        render(await PricingPage());
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(text()).not.toContain('после периода запуска');
+        expect(screen.getByText(ru['pricing.faq.trialA'].replace('{days}', '14'))).toBeTruthy();
+        expect(screen.queryByText(ru['pricing.faq.nowQ'])).toBeNull();
+    });
+
+    test('ru, ky and en have the same pricing keys', () => {
+        const keys = (dictionary: Dictionary) => Object.keys(dictionary).filter(key => key.startsWith('pricing.')).sort();
+        expect(keys(ky as Dictionary)).toEqual(keys(ru as Dictionary));
+        expect(keys(en as Dictionary)).toEqual(keys(ru as Dictionary));
     });
 });

@@ -363,7 +363,8 @@ it.each([[undefined, SECRET, false], ['1', SECRET, false], ['true', '', false], 
     expect(receptionLaunched()).toBe(shown);
     delete process.env.RECEPTION_LAUNCHED;
     const page = readFileSync(path.join(SRC, 'app/pricing/page.tsx'), 'utf8');
-    expect(page).toContain("receptionLaunched() ? [t('pricing.facts.reception')]");
+    // The public tariffs do not promise the desk until it is launched (docs/AUDIT_2026-12-21.md U12).
+    expect(page).not.toMatch(/receptionLaunched|pricing\.facts\.reception/);
 });
 
 describe('the accounts', () => {
