@@ -1,0 +1,86 @@
+# Nightly copy of the production database (audit 2026-12-21, P16; supabase/BACKUP_AND_RESTORE.md).
+# pg_dump in the custom format, encrypted with AES-256 (gpg, symmetric) before it leaves the runner,
+# kept as a workflow artifact for 30 days. The job checks the copy can be read back (pg_restore --list).
+# Needs two repository secrets the owner adds once (docs/OWNER_ACTIONS.md, row 32):
+#   SUPABASE_DB_URL      — Supabase → Connect → «Session pooler» connection string (IPv4), with the password;
+#   BACKUP_PASSPHRASE    — a long random passphrase kept outside GitHub; without it the copy cannot be opened.
+# Until both exist the job only prints a notice and succeeds.
+name: Database backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 02:30 in Bishkek, the quietest hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check the secrets
+        id: secrets
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::Backup skipped: add SUPABASE_DB_URL and BACKUP_PASSPHRASE (docs/OWNER_ACTIONS.md, row 32)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 24 characters."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the PostgreSQL 17 client
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump and encrypt
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp="$(date -u +%Y%m%dT%H%MZ)"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          mkdir -p backup
+          # The plain dump never touches the disk: it goes straight into gpg.
+          /usr/lib/postgresql/17/bin/pg_dump --dbname="$SUPABASE_DB_URL" --format=custom --compress=6 \
+              --no-owner \
+              --exclude-table-data='public.api_request_metrics' \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 \
+                --output "backup/kezek-$stamp.dump.gpg" 3<<<"$BACKUP_PASSPHRASE"
+          ls -l backup
+
+      - name: Check the copy opens
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          gpg --batch --quiet --decrypt --passphrase-fd 3 "backup/kezek-$STAMP.dump.gpg" 3<<<"$BACKUP_PASSPHRASE" \
+            | /usr/lib/postgresql/17/bin/pg_restore --list > backup/contents.txt
+          tables=$(grep -c ' TABLE DATA public ' backup/contents.txt || true)
+          echo "Tables with data in public: $tables"
+          if [ "$tables" -lt 50 ]; then echo "::error::The copy has only $tables public tables."; exit 1; fi
+          rm backup/contents.txt
+
+      - name: Keep the encrypted copy
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kezek-db-${{ env.STAMP }}
+          path: backup/kezek-${{ env.STAMP }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
