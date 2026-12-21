@@ -527,6 +527,7 @@ jobs:
           - test-whatsapp-assistant-isolated.cjs
           - test-telegram-assistant-isolated.cjs
           - test-business-sections-isolated.cjs
+          - test-public-catalog-rpc-isolated.cjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4
