@@ -69,8 +69,10 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: |
           set -euo pipefail
+          # pg_restore --list stops after the table of contents; the rest of the stream is drained, so gpg
+          # decrypts the whole file (and checks its integrity) instead of failing with "Broken pipe".
           gpg --batch --quiet --decrypt --passphrase-fd 3 "backup/kezek-$STAMP.dump.gpg" 3<<<"$BACKUP_PASSPHRASE" \
-            | /usr/lib/postgresql/17/bin/pg_restore --list > backup/contents.txt
+            | { /usr/lib/postgresql/17/bin/pg_restore --list > backup/contents.txt && cat > /dev/null; }
           tables=$(grep -c ' TABLE DATA public ' backup/contents.txt || true)
           echo "Tables with data in public: $tables"
           if [ "$tables" -lt 50 ]; then echo "::error::The copy has only $tables public tables."; exit 1; fi
