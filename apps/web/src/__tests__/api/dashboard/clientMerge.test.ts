@@ -166,7 +166,7 @@ describe('client merge routes', () => {
         const ADMIN_ROLE = '123e4567-e89b-42d3-a456-426614174004';
         const CLIENT_ROLE = '123e4567-e89b-42d3-a456-426614174005';
         const admin = adminMock({ staff: [{ user_id: STAFF_USER }], businesses: [{ owner_id: USER }], profiles: [{ id: OTHER, full_name: ' Нурлан ' }], bookings: [],
-            user_roles: [{ user_id: ADMIN_ROLE, roles: { key: 'admin' } }, { user_id: OTHER, roles: { key: 'client' } }, { user_id: CLIENT_ROLE, roles: [{ key: 'client' }] }] },
+            user_roles: [{ user_id: ADMIN_ROLE, roles: { key: 'owner' } }, { user_id: OTHER, roles: { key: 'client' } }, { user_id: CLIENT_ROLE, roles: [{ key: 'client' }] }] },
             [{ id: OTHER, email: 'hidden@example.test', phone: '996700111222', full_name: null }, { id: STAFF_USER }, { id: USER }, { id: ADMIN_ROLE }]);
         (getServiceClient as jest.Mock).mockReturnValue(admin);
         const res = await lookup({ bizId: BIZ, q: '0700 111 222' });

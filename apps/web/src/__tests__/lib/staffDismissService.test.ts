@@ -122,7 +122,8 @@ describe('staff dismissal', () => {
         ['dismiss', dismiss], ['switch off in the form', switchOff], ['delete', remove],
     ] as const)('%s: an admin cannot remove a person with rights, a second admin included', async (_name, command) => {
         for (const who of ['admin2', 'admin']) {
-            for (const target of ['owner', 'admin', 'admin2', 'desk']) {
+            // A leftover row of the retired role admin is no right (audit A11): owners and branch administrators stay protected.
+            for (const target of ['owner', 'desk']) {
                 const db = database();
                 await expect(command(db, actor(who), target)).resolves.toMatchObject({ ok: false, status: 403, error: 'forbidden' });
                 expect(db.active(target)).toBe(true);
@@ -150,7 +151,7 @@ describe('staff dismissal', () => {
             await expect(dismiss(db, actor('admin2'), 'master')).resolves.toMatchObject({ ok: false, status: 503 });
             expect(db.active('master')).toBe(true);
         }
-        await expect(dismiss(database(), actor('admin2', 'error'), 'admin')).resolves.toMatchObject({ ok: false, status: 503 });
+        await expect(dismiss(database(), actor('admin2', 'error'), 'desk')).resolves.toMatchObject({ ok: false, status: 503 });
     });
 
     test('a failed removal of the administrator role leaves the card active, so the owner can repeat it', async () => {
