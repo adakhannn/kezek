@@ -95,8 +95,26 @@ ${darkCss}
 }
 
 /**
+ * The exact origin of an http(s) address, or null. An address with a user name or password is
+ * refused: `https://kezek.vercel.app@evil.com` names evil.com as its host.
+ */
+export function exactHttpOrigin(url: string | undefined): string | null {
+    if (!url) return null;
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+        if (parsed.username || parsed.password) return null;
+        return parsed.origin && parsed.origin !== 'null' ? parsed.origin : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * WebView navigation of a map page: the page itself and the API's frames load; a tapped link
  * (Yandex terms, the logo) leaves the app. Returns whether the WebView may load the request.
+ * The page's own address is matched by its exact origin (audit M16): a prefix match let
+ * `kezek.vercel.app.evil.com` through.
  */
 export function mapPageMayLoad(
     request: { url: string; isTopFrame?: boolean },
@@ -104,7 +122,8 @@ export function mapPageMayLoad(
     openExternal: (url: string) => void,
 ): boolean {
     if (request.isTopFrame === false || !/^https?:/i.test(request.url)) return true;
-    if (baseUrl && request.url.startsWith(baseUrl)) return true;
+    const allowedOrigin = exactHttpOrigin(baseUrl);
+    if (allowedOrigin && exactHttpOrigin(request.url) === allowedOrigin) return true;
     openExternal(request.url);
     return false;
 }

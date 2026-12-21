@@ -18,7 +18,7 @@ import {
     type BranchMapItem,
 } from '../../screens/map/branchMapBridge';
 import { buildBranchMapHtml } from '../../screens/map/branchMapHtml';
-import { mapPageMayLoad } from '../../lib/yandexMaps/shared';
+import { exactHttpOrigin, mapPageMayLoad } from '../../lib/yandexMaps/shared';
 
 const row = (over: Partial<BranchMapItem> = {}): BranchMapItem => ({
     id: 'br-1',
@@ -184,6 +184,51 @@ describe('map page navigation', () => {
         expect(mapPageMayLoad({ url: 'about:blank' }, base, open)).toBe(true);
         expect(mapPageMayLoad({ url: 'https://yandex.ru/legal/maps_termsofuse' }, base, open)).toBe(false);
         expect(open).toHaveBeenCalledWith('https://yandex.ru/legal/maps_termsofuse');
+    });
+
+    test.each(['https://kezek.vercel.app', 'https://kezek.vercel.app/'])(
+        'only the exact origin of the page stays in the WebView (audit M16, base %s)', (base) => {
+            const open = jest.fn();
+            for (const url of [
+                'https://kezek.vercel.app',
+                'https://kezek.vercel.app/top?x=1',
+                'https://KEZEK.vercel.app/',
+                'https://kezek.vercel.app:443/',
+            ]) {
+                expect(mapPageMayLoad({ url }, base, open)).toBe(true);
+            }
+            for (const url of [
+                'https://kezek.vercel.app.evil.com/',
+                'https://kezek.vercel.app.evil.com',
+                'https://kezek.vercel.app@evil.com/',
+                'https://user:pass@kezek.vercel.app/',
+                'https://evil.com/?https://kezek.vercel.app/',
+                'http://kezek.vercel.app/',
+                'https://kezek.vercel.app:8443/',
+                'https://evilkezek.vercel.app/',
+            ]) {
+                expect(mapPageMayLoad({ url }, base, open)).toBe(false);
+                expect(open).toHaveBeenLastCalledWith(url);
+            }
+        });
+
+    test('without a page address every top-level http link leaves the app', () => {
+        const open = jest.fn();
+        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, undefined, open)).toBe(false);
+        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, 'not a url', open)).toBe(false);
+        expect(open).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('exactHttpOrigin', () => {
+    test('gives the origin of http(s) addresses only, never one with credentials', () => {
+        expect(exactHttpOrigin('https://kezek.vercel.app/path')).toBe('https://kezek.vercel.app');
+        expect(exactHttpOrigin('http://localhost:8081/')).toBe('http://localhost:8081');
+        expect(exactHttpOrigin('https://a@kezek.vercel.app/')).toBeNull();
+        expect(exactHttpOrigin('javascript:alert(1)')).toBeNull();
+        expect(exactHttpOrigin('file:///data/index.html')).toBeNull();
+        expect(exactHttpOrigin('')).toBeNull();
+        expect(exactHttpOrigin(undefined)).toBeNull();
     });
 });
 
