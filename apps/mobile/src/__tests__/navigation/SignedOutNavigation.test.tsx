@@ -23,7 +23,7 @@ jest.mock('../../navigation/useRootNavigationSession', () => ({
 }));
 
 jest.mock('../../hooks/useUserRole', () => ({
-    useUserRole: () => ({ isOwner: false, isStaff: false, isSuperAdmin: false, isLoading: false, loadError: null }),
+    useUserRole: () => ({ isBusinessManager: false, isStaff: false, isSuperAdmin: false, isLoading: false, loadError: null }),
 }));
 
 jest.mock('../../lib/pushNotifications', () => ({

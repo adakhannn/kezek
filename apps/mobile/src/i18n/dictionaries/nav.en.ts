@@ -17,6 +17,8 @@ export const navEn: Record<keyof typeof navRu, string> = {
     'nav.shifts': 'Shifts and statistics',
     'nav.shiftQuick': 'My shift',
     'nav.checkingAccess': 'Checking access...',
+    'nav.rolesError': 'Could not check your workspaces',
+    'nav.rolesErrorHint': 'If you have the Business or Work tab, it will appear after another check.',
     'nav.businessPage': 'About the business',
     'nav.eyebrow.booking': 'Booking',
     'nav.eyebrow.discovery': 'Discovery',

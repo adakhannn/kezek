@@ -1,145 +1,139 @@
 import React from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
 
 import { useUserRole } from '../../hooks/useUserRole';
-import { logWarn } from '../../lib/log';
+import { apiRequest } from '../../lib/api';
+import { lastKnownRolesKey } from '../../lib/lastKnownRoles';
 import { supabase } from '../../lib/supabase';
 import { createTestQueryClient } from '../testQueryClient';
 
-jest.mock('../../lib/log', () => ({ ...jest.requireActual('../../lib/log'), logWarn: jest.fn() }));
+jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 
-const from = supabase.from as jest.Mock;
-const rpc = supabase.rpc as jest.Mock;
+const api = apiRequest as jest.Mock;
+const auth = supabase.auth as unknown as { getUser: jest.Mock; getSession: jest.Mock };
+const store = new Map<string, string>();
 
-type Result = { data: unknown; error: Error | null; count?: number | null };
+const roles = (over: object = {}) => ({ ok: true, data: { isBusinessManager: false, isStaff: false, isSuperAdmin: false, ...over } });
 
-/** An awaited query builder: every filter returns it, awaiting it yields the result. */
-function query(result: Result) {
-    const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'not', 'in', 'order']) builder[method] = jest.fn(() => builder);
-    builder.then = (resolve: (value: Result) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
-    return builder as Record<'select' | 'eq' | 'not' | 'in' | 'order', jest.Mock>;
+/** Who is signed in: the shared ['user'] read and the session the request's token comes from. */
+function signedInAs(id: string) {
+    auth.getUser.mockResolvedValue({ data: { user: { id } }, error: null });
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id }, access_token: 'test' } }, error: null });
 }
 
-function mountHook() {
-    const client = createTestQueryClient();
+function mountHook(client: QueryClient = createTestQueryClient()) {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    return renderHook(() => useUserRole(), { wrapper });
+    return { client, ...renderHook(() => useUserRole(), { wrapper }) };
 }
-
-type Setup = {
-    businesses?: number;
-    staff?: number;
-    staffError?: Error;
-    ownerError?: Error;
-    roleRows?: Array<{ biz_id: string; role_id: number }>;
-    roleKeys?: Array<{ id: number; key: string }>;
-    rolesError?: Error;
-};
-
-function mockTables(setup: Setup) {
-    from.mockImplementation((table: string) => {
-        if (table === 'staff') return query({ data: null, count: setup.staffError ? null : setup.staff ?? 0, error: setup.staffError ?? null });
-        if (table === 'businesses') return query({ data: null, count: setup.ownerError ? null : setup.businesses ?? 0, error: setup.ownerError ?? null });
-        if (table === 'user_roles') return query({ data: setup.rolesError ? null : setup.roleRows ?? [], error: setup.rolesError ?? null });
-        if (table === 'roles') return query({ data: setup.roleKeys ?? [], error: null });
-        throw new Error(`unexpected table ${table}`);
-    });
-}
-
-const KEYS = [{ id: 1, key: 'owner' }, { id: 2, key: 'admin' }, { id: 3, key: 'manager' }, { id: 4, key: 'staff' }];
 
 beforeEach(() => {
-    (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
-    rpc.mockResolvedValue({ data: false, error: null });
-    from.mockReset();
-    jest.mocked(logWarn).mockClear();
+    store.clear();
+    jest.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => store.get(key) ?? null);
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => { store.set(key, value); });
+    api.mockReset();
+    signedInAs('user-1');
 });
 
-describe('useUserRole', () => {
-    test('a master with active cards in two businesses is staff (ARCH-02)', async () => {
-        mockTables({ staff: 2 });
+afterEach(() => onlineManager.setOnline(true));
+
+describe('useUserRole (audit M8)', () => {
+    test('one request names every role; the phone queries no tables', async () => {
+        api.mockResolvedValue(roles({ isBusinessManager: true, isStaff: true, isSuperAdmin: true }));
         const { result } = mountHook();
 
         await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isStaff: true, isOwner: false, isBusinessManager: false, isSuperAdmin: false });
-        const staffQuery = from.mock.results[from.mock.calls.findIndex(([table]) => table === 'staff')].value;
-        expect(staffQuery.select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
-        expect(staffQuery.eq).toHaveBeenCalledWith('user_id', 'user-1');
-        expect(staffQuery.eq).toHaveBeenCalledWith('is_active', true);
+        expect(result.current).toMatchObject({ isBusinessManager: true, isStaff: true, isSuperAdmin: true, loadError: null });
+        expect(api.mock.calls).toEqual([['/me/roles']]);
+        expect(supabase.from).not.toHaveBeenCalled();
     });
 
-    test('no active card is not staff', async () => {
-        mockTables({ staff: 0 });
+    test('a client has no roles and no error', async () => {
+        api.mockResolvedValue(roles());
         const { result } = mountHook();
 
         await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current.isStaff).toBe(false);
+        expect(result.current).toMatchObject({ isBusinessManager: false, isStaff: false, loadError: null });
     });
 
-    test('a failed staff check keeps the owner role', async () => {
-        mockTables({ businesses: 1, staffError: new Error('staff count failed') });
+    test('a failed refetch keeps the roles already known', async () => {
+        api.mockResolvedValueOnce(roles({ isBusinessManager: true }));
         const { result } = mountHook();
+        await waitFor(() => expect(result.current.isBusinessManager).toBe(true));
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isOwner: true, isBusinessManager: true, isStaff: false, isSuperAdmin: false });
+        api.mockRejectedValue(new Error('HTTP 503'));
+        await act(async () => { await result.current.refetch(); });
+
+        expect(result.current).toMatchObject({ isBusinessManager: true, loadError: null, isLoading: false });
     });
 
-    test.each([['admin', 2], ['owner', 1]])('a user_roles %s of a business is a business manager (O3/B10)', async (_key, roleId) => {
-        mockTables({ roleRows: [{ biz_id: 'biz-1', role_id: roleId }], roleKeys: KEYS });
+    test('a failed read after a restart keeps the last roles of this account', async () => {
+        store.set(lastKnownRolesKey('user-1'), JSON.stringify({ isBusinessManager: true, isStaff: false, isSuperAdmin: false }));
+        api.mockRejectedValue(new Error('HTTP 503'));
         const { result } = mountHook();
 
+        await waitFor(() => expect(api).toHaveBeenCalled());
         await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isOwner: false, isBusinessManager: true });
-        const rolesQuery = from.mock.results[from.mock.calls.findIndex(([table]) => table === 'user_roles')].value;
-        expect(rolesQuery.eq).toHaveBeenCalledWith('user_id', 'user-1');
-        expect(rolesQuery.not).toHaveBeenCalledWith('biz_id', 'is', null);
+        expect(result.current).toMatchObject({ isBusinessManager: true, loadError: null });
     });
 
-    test('the retired role manager opens no Business tab (20261231330100)', async () => {
-        mockTables({ roleRows: [{ biz_id: 'biz-1', role_id: 3 }], roleKeys: KEYS });
+    test('another account never gets them: a failed read is an error, and a retry clears it', async () => {
+        store.set(lastKnownRolesKey('user-1'), JSON.stringify({ isBusinessManager: true, isStaff: true, isSuperAdmin: false }));
+        signedInAs('user-2');
+        api.mockRejectedValueOnce(new Error('HTTP 503'));
         const { result } = mountHook();
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isOwner: false, isBusinessManager: false });
+        await waitFor(() => expect(result.current.loadError).toBeTruthy());
+        expect(result.current).toMatchObject({ isBusinessManager: false, isStaff: false, isLoading: false });
+
+        api.mockResolvedValue(roles({ isStaff: true }));
+        await act(async () => { await result.current.refetch(); });
+        await waitFor(() => expect(result.current).toMatchObject({ isStaff: true, isBusinessManager: false, loadError: null }));
     });
 
-    test('a staff role alone opens no Business tab', async () => {
-        mockTables({ staff: 1, roleRows: [{ biz_id: 'biz-1', role_id: 4 }], roleKeys: KEYS });
+    test('an answer that came under another session is dropped and not saved', async () => {
+        auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-2' } } }, error: null });
+        api.mockResolvedValue(roles({ isBusinessManager: true }));
         const { result } = mountHook();
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isBusinessManager: false, isStaff: true });
+        await waitFor(() => expect(result.current.loadError).toBeTruthy());
+        expect(result.current.isBusinessManager).toBe(false);
+        expect(store.size).toBe(0);
     });
 
-    test('a super admin gets the tabs of their own roles, not every tab (O3)', async () => {
-        rpc.mockResolvedValue({ data: true, error: null });
-        mockTables({ staff: 1 });
+    test('an answer that is not ours (a captive portal) is a failed read, not "no roles"', async () => {
+        api.mockResolvedValue({});
         const { result } = mountHook();
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isSuperAdmin: true, isOwner: false, isBusinessManager: false, isStaff: true });
+        await waitFor(() => expect(result.current.loadError).toBeTruthy());
     });
 
-    test('a failed super admin check is logged, not ignored, and the other roles still load', async () => {
-        rpc.mockResolvedValue({ data: null, error: new Error('rpc down') });
-        mockTables({ businesses: 1, staff: 1 });
+    test('the server taking a role away does remove it, also from the saved roles', async () => {
+        store.set(lastKnownRolesKey('user-1'), JSON.stringify({ isBusinessManager: true, isStaff: true, isSuperAdmin: false }));
+        api.mockResolvedValue(roles({ isStaff: true }));
         const { result } = mountHook();
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isSuperAdmin: false, isOwner: true, isStaff: true });
-        expect(logWarn).toHaveBeenCalledWith('useUserRole', 'Super admin check failed', { message: 'rpc down' });
+        await waitFor(() => expect(result.current).toMatchObject({ isBusinessManager: false, isStaff: true, isLoading: false }));
+        expect(JSON.parse(store.get(lastKnownRolesKey('user-1'))!)).toMatchObject({ isBusinessManager: false, isStaff: true });
     });
 
-    test('a failed role read keeps the staff role and is logged', async () => {
-        mockTables({ staff: 1, rolesError: new Error('roles down') });
-        const { result } = mountHook();
+    test('without a connection the saved roles are used; with none it is an error, not a wait', async () => {
+        const client = createTestQueryClient();
+        client.setQueryData(['user'], { id: 'user-1' });
+        onlineManager.setOnline(false);
+        const { result, unmount } = mountHook(client);
+        await waitFor(() => expect(result.current.loadError).toBeTruthy());
+        expect(result.current.isLoading).toBe(false);
+        unmount();
 
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current).toMatchObject({ isBusinessManager: false, isStaff: true });
-        expect(logWarn).toHaveBeenCalledWith('useUserRole', 'Manager role check failed', { message: 'roles down' });
+        store.set(lastKnownRolesKey('user-1'), JSON.stringify({ isBusinessManager: false, isStaff: true, isSuperAdmin: false }));
+        const next = createTestQueryClient();
+        next.setQueryData(['user'], { id: 'user-1' });
+        const second = mountHook(next);
+        await waitFor(() => expect(second.result.current).toMatchObject({ isStaff: true, loadError: null, isLoading: false }));
+        expect(api).not.toHaveBeenCalled();
     });
 });

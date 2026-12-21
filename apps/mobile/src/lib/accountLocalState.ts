@@ -4,6 +4,7 @@ import { resetCurrentBusiness } from '../screens/manage/currentBusiness';
 import { clearShiftCache, clearShiftOfflineData } from '../screens/shiftQuick/offlineStorage';
 import { clearChatHistories } from './assistant/chatHistory';
 import { TRANSIENT_AUTH_STORAGE_KEYS } from './authStorageKeys';
+import { clearLastKnownRoles } from './lastKnownRoles';
 import { clearOfflineBookings } from './offlineBookingsStorage';
 import { clearPushRegistrationRecord } from './pushNotifications';
 import { queryClient } from './queryClient';
@@ -77,5 +78,6 @@ async function clearAccountCaches(userId?: string): Promise<void> {
     await settleAll('account caches', [
         attempt(() => clearOfflineBookings(userId)),
         attempt(() => clearStaffSelection(userId)),
+        attempt(() => clearLastKnownRoles(userId)),
     ]);
 }

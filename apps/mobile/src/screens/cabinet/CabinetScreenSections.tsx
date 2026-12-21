@@ -142,7 +142,7 @@ export function CabinetScreenSections({
     // Audit P2: «Лучшие мастера» only once some city has a public top.
     const rankingsOpen = useRankingsOpen();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-    const { isBusinessManager, isStaff, isLoading: rolesLoading } = useUserRole();
+    const { isBusinessManager, isStaff, isLoading: rolesLoading, loadError: rolesError } = useUserRole();
     const isHistory = activeTab === 'history';
     const visibleBookings = isHistory ? pastBookings : upcomingBookings;
     const featuredBooking = upcomingBookings[0] ?? null;
@@ -301,7 +301,7 @@ export function CabinetScreenSections({
             ) : null}
 
             {/* Somebody with no workspace yet finds how to start one here too; the others have it in Profile. */}
-            {!rolesLoading && !isBusinessManager && !isStaff ? (
+            {!rolesLoading && !rolesError && !isBusinessManager && !isStaff ? (
                 <Section title={t('cabinet.forBusiness.title')}>
                     <BusinessEntryRows testID="cabinet-for-business" />
                 </Section>

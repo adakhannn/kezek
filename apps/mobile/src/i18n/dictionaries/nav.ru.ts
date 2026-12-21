@@ -16,6 +16,8 @@ export const navRu = {
     'nav.shifts': 'Смены и статистика',
     'nav.shiftQuick': 'Моя смена',
     'nav.checkingAccess': 'Проверяем доступ...',
+    'nav.rolesError': 'Не удалось проверить доступ к кабинетам',
+    'nav.rolesErrorHint': 'Если у вас есть вкладка «Бизнес» или «Работа», она появится после повторной проверки.',
     'nav.businessPage': 'О бизнесе',
     'nav.eyebrow.booking': 'Запись',
     'nav.eyebrow.discovery': 'Каталог',

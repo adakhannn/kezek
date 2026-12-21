@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { useUserRole } from '../../hooks/useUserRole';
 import { withStaffRouteGuard } from '../../navigation/StaffRouteGuard';
@@ -32,12 +32,13 @@ describe('StaffRouteGuard', () => {
 
     test('renders the protected screen for staff users', () => {
         mockedUseUserRole.mockReturnValue({
-            isOwner: false,
             isBusinessManager: false,
             isStaff: true,
             isSuperAdmin: false,
             isLoading: false,
             loadError: null,
+            isRefetching: false,
+            refetch: jest.fn(),
         });
 
         render(<GuardedScreen />);
@@ -48,12 +49,13 @@ describe('StaffRouteGuard', () => {
 
     test('does not render protected content while role lookup is loading', () => {
         mockedUseUserRole.mockReturnValue({
-            isOwner: false,
             isBusinessManager: false,
             isStaff: false,
             isSuperAdmin: false,
             isLoading: true,
             loadError: null,
+            isRefetching: false,
+            refetch: jest.fn(),
         });
 
         render(<GuardedScreen />);
@@ -65,12 +67,13 @@ describe('StaffRouteGuard', () => {
 
     test('redirects non-staff users to Home without rendering protected content', async () => {
         mockedUseUserRole.mockReturnValue({
-            isOwner: true,
             isBusinessManager: true,
             isStaff: false,
             isSuperAdmin: false,
             isLoading: false,
             loadError: null,
+            isRefetching: false,
+            refetch: jest.fn(),
         });
 
         render(<GuardedScreen />);
@@ -79,5 +82,19 @@ describe('StaffRouteGuard', () => {
         await waitFor(() => {
             expect(mockReplace).toHaveBeenCalledWith('Main', { screen: 'Home' });
         });
+    });
+
+    test('a failed role read is an error with a retry, not a redirect (audit M8)', () => {
+        const refetch = jest.fn();
+        mockedUseUserRole.mockReturnValue({
+            isBusinessManager: false, isStaff: false, isSuperAdmin: false,
+            isLoading: false, loadError: new Error('503'), isRefetching: false, refetch,
+        });
+
+        render(<GuardedScreen />);
+
+        fireEvent.press(screen.getByTestId('staff-guard-error-retry'));
+        expect(refetch).toHaveBeenCalledTimes(1);
+        expect(mockReplace).not.toHaveBeenCalled();
     });
 });

@@ -1,4 +1,4 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 import { useUserRole } from '../hooks/useUserRole';
 import { useLanguage } from '../i18n';
@@ -14,6 +14,7 @@ import {
     renderTabIcon,
 } from './mainNavigatorConfig';
 import { useNavigationSession } from './NavigationSessionContext';
+import { RolesErrorBanner } from './RolesErrorBanner';
 import { withSessionGate } from './SessionGate';
 import type { MainTabParamList } from './types';
 
@@ -22,13 +23,28 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 const GuardedDashboardScreen = withSessionGate(DashboardScreen, 'workspace');
 const GuardedStaffScreen = withSessionGate(StaffScreen, 'workspace');
 
+/** The tab bar, with the notice about unread roles above it: the missing tab is missed here. */
+function renderTabBar(props: BottomTabBarProps) {
+    return (
+        <>
+            <RolesErrorBanner />
+            <BottomTabBar {...props} />
+        </>
+    );
+}
+
 export default function MainNavigator() {
     const { isBusinessManager, isStaff } = useUserRole();
     const { hasSession } = useNavigationSession();
     const { t } = useLanguage();
 
     return (
-        <Tab.Navigator backBehavior="history" screenOptions={mainTabScreenOptions} screenLayout={screenErrorLayout}>
+        <Tab.Navigator
+            backBehavior="history"
+            screenOptions={mainTabScreenOptions}
+            screenLayout={screenErrorLayout}
+            tabBar={renderTabBar}
+        >
             <Tab.Screen
                 name="Home"
                 component={HomeScreen}

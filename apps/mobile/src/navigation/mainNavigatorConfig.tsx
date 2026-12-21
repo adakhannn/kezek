@@ -13,6 +13,11 @@ const TAB_BAR_HEIGHT = Platform.select({
     default: 74,
 });
 
+const TAB_BAR_BOTTOM = 12;
+
+/** The tab bar floats over the page: what stands above it leaves this much room below. */
+export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + TAB_BAR_BOTTOM;
+
 type HeaderTitleProps = {
     title: string;
     eyebrow?: string;
@@ -59,7 +64,7 @@ export const mainTabScreenOptions: BottomTabNavigationOptions = {
         position: 'absolute',
         left: 14,
         right: 14,
-        bottom: 12,
+        bottom: TAB_BAR_BOTTOM,
         height: TAB_BAR_HEIGHT,
         paddingTop: 10,
         paddingBottom: Platform.OS === 'ios' ? 20 : 10,
