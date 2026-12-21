@@ -55,7 +55,8 @@ describe('offlineBookingsStorage', () => {
         await saveOfflineBookings(payload);
 
         expect(storage.has(`${key}__chunks_meta`)).toBe(true);
-        expect(storage.has(`${key}__chunk_0`)).toBe(true);
+        // Chunks of the current generation (lib/chunkedSecureStore.ts, audit M7).
+        expect(storage.has(`${key}__chunk_a_0`)).toBe(true);
         expect(storage.has(key)).toBe(false);
 
         const loaded = await loadOfflineBookings('chunk-user');
@@ -74,7 +75,7 @@ describe('offlineBookingsStorage', () => {
             items: [],
         };
         storage.set(key, JSON.stringify(fallbackPayload));
-        storage.delete(`${key}__chunk_0`);
+        storage.delete(`${key}__chunk_a_0`);
 
         const loaded = await loadOfflineBookings('fallback-user');
         expect(loaded).toEqual(fallbackPayload);

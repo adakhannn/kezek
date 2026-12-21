@@ -194,7 +194,7 @@ describe('shift cache', () => {
 });
 
 describe('long values are chunked (audit M7)', () => {
-    test('a queue and a cache over 2 KB round-trip through chunks of at most 1800 characters', async () => {
+    test('a queue and a cache over 2 KB round-trip through chunks of at most 1800 bytes', async () => {
         const items = Array.from({ length: 40 }, (_, index) => ({ id: `item-${index}`, clientName: `Клиент ${index}`, serviceAmount: 1500 }));
         const big = [op(ownerA, 'big', { data: { expectedShiftId: 'shift', expectedRevision: 3, items } })];
         await saveOfflineQueue(ownerA, big);
@@ -202,7 +202,7 @@ describe('long values are chunked (audit M7)', () => {
         await saveShiftCache(data, ownerA);
 
         expect(JSON.stringify(big).length).toBeGreaterThan(2048);
-        for (const value of storage.values()) expect(value.length).toBeLessThanOrEqual(1800);
+        for (const value of storage.values()) expect(Buffer.byteLength(value, 'utf8')).toBeLessThanOrEqual(1800);
         expect(storage.has(`${shiftQueueKey(ownerA)}__chunks_meta`)).toBe(true);
         expect(await getOfflineQueue(ownerA)).toEqual(big);
         expect(await getShiftCache(ownerA)).toEqual(data);
