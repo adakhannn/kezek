@@ -64,9 +64,73 @@ export function toProxiedSupabaseUrl(url: string, config: SupabaseProxyConfig | 
     return config.proxyBase + rest;
 }
 
-/** A stored public file URL (staff photo) for display: through the proxy when it is on, else unchanged. */
+/** How long one reachability check of the direct address may take before the route counts as blocked. */
+export const SUPABASE_DIRECT_PROBE_TIMEOUT_MS = 4000;
+/** While on the proxy, the direct address is checked again in the background this often. */
+export const SUPABASE_DIRECT_RECHECK_MS = 10 * 60 * 1000;
+
+type RouteState = 'unknown' | 'direct' | 'proxy';
+type Route = { state: RouteState; checkedAt: number; probe: Promise<void> | null };
+
+/** One route per Supabase project for the whole app or page: the data client and the photos share it. */
+const routes = new Map<string, Route>();
+
+function routeFor(origin: string): Route {
+    let route = routes.get(origin);
+    if (!route) {
+        route = { state: 'unknown', checkedAt: 0, probe: null };
+        routes.set(origin, route);
+    }
+    return route;
+}
+
+/** Where requests to this project go now: unknown before the first check, then direct or proxy. */
+export function supabaseRouteState(config: SupabaseProxyConfig | null): RouteState {
+    return config ? routeFor(config.supabaseOrigin).state : 'direct';
+}
+
+/** Tests only. */
+export function resetSupabaseRoutesForTests(): void {
+    routes.clear();
+}
+
+/**
+ * Any HTTP answer from the project (even 401 without a key) means it is reachable; a network error or no
+ * answer within SUPABASE_DIRECT_PROBE_TIMEOUT_MS means it is blocked here. `no-cors`: the browser does not need
+ * to read the answer, only to get one. One check at a time per project.
+ */
+function checkDirect(route: Route, config: SupabaseProxyConfig, baseFetch: typeof fetch, now: () => number): Promise<void> {
+    if (route.probe) return route.probe;
+    const controller = typeof AbortController === 'undefined' ? null : new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            controller?.abort();
+            reject(new Error('direct check timed out'));
+        }, SUPABASE_DIRECT_PROBE_TIMEOUT_MS);
+    });
+    const probe = Promise.race([
+        baseFetch(`${config.supabaseOrigin}/auth/v1/health`, { method: 'GET', mode: 'no-cors', cache: 'no-store', signal: controller?.signal }),
+        timeout,
+    ]).then(
+        () => { route.state = 'direct'; },
+        () => { route.state = 'proxy'; },
+    ).finally(() => {
+        clearTimeout(timer);
+        route.checkedAt = now();
+        route.probe = null;
+    });
+    route.probe = probe;
+    return probe;
+}
+
+/**
+ * A stored public file URL (a photo, a logo, a cover) for display: direct, and through the proxy only once the
+ * direct address was found blocked here (audit A3: photos do not cost proxy calls for everyone). Server
+ * rendering has not checked anything and keeps the direct address.
+ */
 export function toDisplayStorageUrl<T extends string | null | undefined>(url: T, config: SupabaseProxyConfig | null): T {
-    if (!url || !config) return url;
+    if (!url || !config || supabaseRouteState(config) !== 'proxy') return url;
     return toProxiedSupabaseUrl(url, config) as T;
 }
 
@@ -75,19 +139,24 @@ function isAbortError(error: unknown): boolean {
 }
 
 /**
- * `fetch` for `createClient(..., { global: { fetch } })`. Requests to the Supabase project go to the proxy.
- * Falls back to the direct address
- * - for the rest of the session when the server answers that the proxy is switched off (nothing was sent
- *   to Supabase, so any method is safe to repeat);
- * - for one GET/HEAD whose proxy request failed at the network level (a write is not repeated: it may have
- *   reached Supabase).
+ * `fetch` for `createClient(..., { global: { fetch } })`, direct first (audit A3). The first request to the project
+ * checks the direct address (at most SUPABASE_DIRECT_PROBE_TIMEOUT_MS); it and requests that come meanwhile wait
+ * for the answer. Reachable: requests go to Supabase as without a proxy. Blocked: they go to the proxy, and the direct
+ * address is checked again every SUPABASE_DIRECT_RECHECK_MS in the background.
+ * - A direct request that fails at the network level triggers a new check; a read then goes to the proxy if
+ *   the address is blocked, a write is not repeated (it may have reached Supabase) and fails as before.
+ * - A proxy request that fails at the network level fails, and the next request checks again (offline).
+ * - When the server answers that the proxy is switched off, this and later requests go direct.
  * A caller's abort (timeouts included) is never retried.
  */
 export function createSupabaseProxyFetch(
     config: SupabaseProxyConfig | null,
     baseFetch: typeof fetch = fetch,
+    options: { now?: () => number } = {},
 ): typeof fetch {
     if (!config) return baseFetch;
+    const now = options.now ?? Date.now;
+    const route = routeFor(config.supabaseOrigin);
     let proxyDisabled = false;
     return async (input, init) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : null;
@@ -95,12 +164,29 @@ export function createSupabaseProxyFetch(
         const proxied = toProxiedSupabaseUrl(url, config);
         if (proxied === url) return baseFetch(input, init);
         const method = (init?.method ?? 'GET').toUpperCase();
+        const isRead = method === 'GET' || method === 'HEAD';
+
+        if (route.state === 'unknown') await checkDirect(route, config, baseFetch, now);
+        else if (route.state === 'proxy' && now() - route.checkedAt >= SUPABASE_DIRECT_RECHECK_MS) void checkDirect(route, config, baseFetch, now);
+
+        if (route.state === 'direct') {
+            try {
+                return await baseFetch(input, init);
+            } catch (error) {
+                if (isAbortError(error)) throw error;
+                route.state = 'unknown';
+                await checkDirect(route, config, baseFetch, now);
+                // Read again: the check above changed it (TypeScript keeps the narrowed 'unknown').
+                if (supabaseRouteState(config) !== 'proxy' || !isRead) throw error;
+            }
+        }
+
         let response: Response;
         try {
             response = await baseFetch(proxied, init);
         } catch (error) {
-            if (isAbortError(error) || (method !== 'GET' && method !== 'HEAD')) throw error;
-            return baseFetch(input, init);
+            if (!isAbortError(error)) route.state = 'unknown';
+            throw error;
         }
         if (response.status === 404 && response.headers.get(SUPABASE_PROXY_STATUS_HEADER) === SUPABASE_PROXY_DISABLED) {
             proxyDisabled = true;
