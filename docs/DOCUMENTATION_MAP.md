@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 140.
+Документов: 135.
 
 | Документ | Путь |
 | --- | --- |
@@ -17,13 +17,11 @@
 | [Contributing To Kezek](../CONTRIBUTING.md) | `CONTRIBUTING.md` |
 | [Cron: Vercel, выполнение и восстановление](../CRON_SETUP.md) | `CRON_SETUP.md` |
 | [Хранение, очистка и анонимизация данных](../DATA_RETENTION.md) | `DATA_RETENTION.md` |
-| [Указатель документации Kezek](../DOCUMENTS_OVERVIEW.md) | `DOCUMENTS_OVERVIEW.md` |
 | [Генератор API-заготовки](../DX_GENERATORS.md) | `DX_GENERATORS.md` |
 | [E2E-проверки WEB](../E2E_TESTING.md) | `E2E_TESTING.md` |
 | [Переменные окружения Kezek](../ENV_GUIDE.md) | `ENV_GUIDE.md` |
 | [Настройка среды Kezek](../GETTING_STARTED.md) | `GETTING_STARTED.md` |
 | [HOWTO: добавить новую сущность (пример: `Coupons`)](../HOWTO_NEW_ENTITY_COUPONS.md) | `HOWTO_NEW_ENTITY_COUPONS.md` |
-| [Исторические задачи](../IMPROVEMENT_TASKS.md) | `IMPROVEMENT_TASKS.md` |
 | [Kezek — продукты и их назначение](../KEZEK_PRODUCTS.md) | `KEZEK_PRODUCTS.md` |
 | [Health checks и уведомления об ошибках](../MONITORING_AND_ALERTS.md) | `MONITORING_AND_ALERTS.md` |
 | [API-метрики, финансовые логи и бизнес-аналитика](../MONITORING_AND_ANALYTICS.md) | `MONITORING_AND_ANALYTICS.md` |
@@ -32,12 +30,9 @@
 | [Архитектура Kezek](../PROJECT_DOCUMENTATION.md) | `PROJECT_DOCUMENTATION.md` |
 | [Ограничение частоты API-запросов](../RATE_LIMITING.md) | `RATE_LIMITING.md` |
 | [Kezek](../README.md) | `README.md` |
-| [Исторические задачи](../REFACTOR_TASKS.md) | `REFACTOR_TASKS.md` |
-| [HTTP security headers](../SECURITY_HEADERS.md) | `SECURITY_HEADERS.md` |
 | [Staging-окружение](../STAGING_ENVIRONMENT.md) | `STAGING_ENVIRONMENT.md` |
 | [Swagger и OpenAPI в Kezek](../SWAGGER_SETUP.md) | `SWAGGER_SETUP.md` |
 | [Kezek — функциональная модель системы](../SYSTEM_FEATURES_DOCUMENTATION.md) | `SYSTEM_FEATURES_DOCUMENTATION.md` |
-| [Исторические задачи](../TASKS.md) | `TASKS.md` |
 | [Telegram: реализованные сценарии и настройка](../TELEGRAM_AUTH_IMPLEMENTATION.md) | `TELEGRAM_AUTH_IMPLEMENTATION.md` |
 | [Проверки Kezek](../TESTING_GUIDE.md) | `TESTING_GUIDE.md` |
 | [WhatsApp: конфигурация текущих интеграций](../WHATSAPP_SETUP.md) | `WHATSAPP_SETUP.md` |
@@ -182,7 +177,6 @@
 
 | Документ | Путь |
 | --- | --- |
-| [Аудит доступности (a11y)](../A11Y_AUDIT.md) | `A11Y_AUDIT.md` |
 | [Карта филиалов для клиентов — план реализации](../BRANCHES_MAP_FEATURE_PLAN.md) | `BRANCHES_MAP_FEATURE_PLAN.md` |
 | [Витрина бизнес‑аналитики и конверсионных метрик](../BUSINESS_ANALYTICS_DASHBOARD_PLAN.md) | `BUSINESS_ANALYTICS_DASHBOARD_PLAN.md` |
 | [CHANGELOG.md — история значимых изменений Kezek](../CHANGELOG.md) | `CHANGELOG.md` |
@@ -204,7 +198,6 @@
 | [План покрытия тестами API Routes](../apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md) | `apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md` |
 | [Аудит проверки прав доступа в API endpoints](../apps/web/src/lib/API_AUTH_AUDIT.md) | `apps/web/src/lib/API_AUTH_AUDIT.md` |
 | [Рефакторинг дублирования кода](../apps/web/src/lib/DUPLICATION_REFACTORING.md) | `apps/web/src/lib/DUPLICATION_REFACTORING.md` |
-| [Accessibility Audit (UI-27)](A11Y_AUDIT.md) | `docs/A11Y_AUDIT.md` |
 | [Аудит терминологии кабинетов в UI](CABINET_TERMINOLOGY_AUDIT.md) | `docs/CABINET_TERMINOLOGY_AUDIT.md` |
 | [Cleanup And Next Phase Plan](CLEANUP_AND_NEXT_PHASE_PLAN.md) | `docs/CLEANUP_AND_NEXT_PHASE_PLAN.md` |
 | [Domain Expansion Plan](DOMAIN_EXPANSION_PLAN.md) | `docs/DOMAIN_EXPANSION_PLAN.md` |
@@ -235,6 +228,8 @@
 | [История UI и UX задач](UI_UX_REDESIGN_ROADMAP.md) | `docs/UI_UX_REDESIGN_ROADMAP.md` |
 | [Web Presentation Hardening Plan](WEB_PRESENTATION_HARDENING_PLAN.md) | `docs/WEB_PRESENTATION_HARDENING_PLAN.md` |
 | [Web WhatsApp Auth Parity Tasks](WEB_WHATSAPP_AUTH_PARITY_TASKS.md) | `docs/WEB_WHATSAPP_AUTH_PARITY_TASKS.md` |
+| [Аудит доступности (a11y)](archive/A11Y_AUDIT_PAGES.md) | `docs/archive/A11Y_AUDIT_PAGES.md` |
+| [Accessibility Audit (UI-27)](archive/A11Y_AUDIT_UI27.md) | `docs/archive/A11Y_AUDIT_UI27.md` |
 | [Сравнение страниц `/staff/finance` и `/dashboard/staff/id/finance` (архив)](archive/COMPARISON_STAFF_FINANCE_PAGES.md) | `docs/archive/COMPARISON_STAFF_FINANCE_PAGES.md` |
 | [Миграция console.log на безопасное логирование (архив)](archive/CONSOLE_LOG_MIGRATION.md) | `docs/archive/CONSOLE_LOG_MIGRATION.md` |
 | [Прогресс миграции console.log (архив)](archive/CONSOLE_LOG_MIGRATION_PROGRESS.md) | `docs/archive/CONSOLE_LOG_MIGRATION_PROGRESS.md` |

@@ -880,7 +880,7 @@ Reference:
 
 Progress:
 
-- created [A11Y_AUDIT.md](A11Y_AUDIT.md) as the source-of-truth audit snapshot for public booking, cabinet, dashboard, staff, and mobile equivalents
+- created [A11Y_AUDIT.md](archive/A11Y_AUDIT_UI27.md) as the source-of-truth audit snapshot for public booking, cabinet, dashboard, staff, and mobile equivalents
 - hardened shared web dialog accessibility in [Dialog.tsx](../apps/web/src/components/ui/Dialog.tsx) with focus trap, focus restore, initial focus on open, and unique ARIA ids
 - improved booking-flow semantics and keyboard/screen-reader clarity across [BookingDateCalendar.tsx](../apps/web/src/app/b/[slug]/components/BookingDateCalendar.tsx), [BookingSteps.tsx](../apps/web/src/app/b/[slug]/components/BookingSteps.tsx), [BranchSelector.tsx](../apps/web/src/app/b/[slug]/components/BranchSelector.tsx), [ServiceSelector.tsx](../apps/web/src/app/b/[slug]/components/ServiceSelector.tsx), and [SlotPicker.tsx](../apps/web/src/app/b/[slug]/components/SlotPicker.tsx)
 - tightened workspace a11y details in [BookingsViewSections.tsx](../apps/web/src/app/dashboard/bookings/components/BookingsViewSections.tsx), [StaffDetailPageClient.tsx](../apps/web/src/app/dashboard/staff/[id]/StaffDetailPageClient.tsx), and [BookingFormClient.tsx](../apps/web/src/app/b/[slug]/booking/BookingFormClient.tsx)

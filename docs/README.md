@@ -58,7 +58,7 @@
 
 [Индекс истории](archive/README.md) объединяет прежние roadmap, backlog, аудиты и завершённые волны. Некоторые файлы сохранены по старым путям ради ссылок. Их `[x]`, `completed`, `active` и «все проблемы закрыты» описывают историческую волну, а не состояние всего проекта сегодня.
 
-[DOCUMENTS_OVERVIEW.md](../DOCUMENTS_OVERVIEW.md), [TASKS.md](../TASKS.md), [IMPROVEMENT_TASKS.md](../IMPROVEMENT_TASKS.md) и [REFACTOR_TASKS.md](../REFACTOR_TASKS.md) — указатели совместимости. Новые очереди задач в них не ведутся.
+Старые корневые указатели DOCUMENTS_OVERVIEW, TASKS, IMPROVEMENT_TASKS и REFACTOR_TASKS удалены 22.12.2026 (аудит D8); исходные списки — в архиве: [TASKS](archive/TASKS.md), [IMPROVEMENT_TASKS](archive/IMPROVEMENT_TASKS.md), [REFACTOR_TASKS](archive/REFACTOR_TASKS.md). Новые очереди задач в них не ведутся.
 
 ## Правила обновления
 

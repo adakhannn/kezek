@@ -56,7 +56,7 @@ Result on 2026-03-30:
 
 Tasks:
 
-- Align [C:/projects/kezek/docs/README.md](README.md), [C:/projects/kezek/DOCUMENTS_OVERVIEW.md](../DOCUMENTS_OVERVIEW.md), and [C:/projects/kezek/README.md](../README.md) around the same set of “sources of truth”.
+- Align [C:/projects/kezek/docs/README.md](README.md), [C:/projects/kezek/DOCUMENTS_OVERVIEW.md](README.md), and [C:/projects/kezek/README.md](../README.md) around the same set of “sources of truth”.
 - Remove stale references to documents that are now historical-only.
 - Make the cleanup/next-phase document discoverable from the main docs index.
 
@@ -67,7 +67,7 @@ Done when:
 
 Result on 2026-03-30:
 
-- [docs/README.md](README.md), [DOCUMENTS_OVERVIEW.md](../DOCUMENTS_OVERVIEW.md), and [README.md](../README.md) now point to the same planning and documentation sources of truth.
+- [docs/README.md](README.md), [DOCUMENTS_OVERVIEW.md](README.md), and [README.md](../README.md) now point to the same planning and documentation sources of truth.
 - Archive and historical files are now described as context, not operational guidance.
 - The cleanup plan is visible from both the root README and the docs index.
 
@@ -92,7 +92,7 @@ Result on 2026-03-30:
 - The highest-value index and planning docs were rewritten into clean readable UTF-8 text:
   - [README.md](../README.md)
   - [docs/README.md](README.md)
-  - [DOCUMENTS_OVERVIEW.md](../DOCUMENTS_OVERVIEW.md)
+  - [DOCUMENTS_OVERVIEW.md](README.md)
   - [PROJECT_IMPROVEMENT_PLAN.md](PROJECT_IMPROVEMENT_PLAN.md)
 
 ## Phase B. Choose The Next Architecture Package

@@ -417,10 +417,10 @@ Tasks:
 
 Progress:
 
-- aligned [DOCUMENTS_OVERVIEW.md](../DOCUMENTS_OVERVIEW.md) and [docs/README.md](README.md) so the current execution backlog is [PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md](PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md)
+- aligned [DOCUMENTS_OVERVIEW.md](README.md) and [docs/README.md](README.md) so the current execution backlog is [PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md](PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md)
 - explicitly marked [FUTURE_IMPROVEMENTS_TASKS.md](../FUTURE_IMPROVEMENTS_TASKS.md) as historical context in the active docs indexes
 - confirmed older root task stubs still exist only as archive pointers and no longer need to be treated as the primary working backlog
-- rewrote the archived root backlog pointers in [TASKS.md](../TASKS.md), [IMPROVEMENT_TASKS.md](../IMPROVEMENT_TASKS.md), and [REFACTOR_TASKS.md](../REFACTOR_TASKS.md) so they point to the current execution backlog first
+- rewrote the archived root backlog pointers in [TASKS.md](archive/TASKS.md), [IMPROVEMENT_TASKS.md](archive/IMPROVEMENT_TASKS.md), and [REFACTOR_TASKS.md](archive/REFACTOR_TASKS.md) so they point to the current execution backlog first
 
 Done when:
 

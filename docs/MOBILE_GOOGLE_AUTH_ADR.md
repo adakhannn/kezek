@@ -1,5 +1,7 @@
 # ADR: Mobile Google Auth Without Web Callback
 
+> **Адрес устарел (22.12.2026).** Домен kezek.kg потерян; сайт работает на https://kezek.vercel.app. Что меняется в настройках входа и ссылках приложения при переезде — [DOMAIN_LOSS_RUNBOOK](DOMAIN_LOSS_RUNBOOK.md).
+
 Date: 2026-04-25  
 Status: accepted  
 Scope: `apps/mobile`
