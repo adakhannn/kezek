@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 139.
+Документов: 140.
 
 | Документ | Путь |
 | --- | --- |
@@ -106,6 +106,7 @@
 | [Просьба об отзыве после визита](REVIEW_REQUESTS.md) | `docs/REVIEW_REQUESTS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
+| [Начать за 10 минут](START_HERE.md) | `docs/START_HERE.md` |
 | [Доступ к Supabase из сетей, где он заблокирован (R25-31)](SUPABASE_ACCESS_OPTIONS.md) | `docs/SUPABASE_ACCESS_OPTIONS.md` |
 | [Подключение другого Telegram к текущему профилю](TELEGRAM_PROFILE_LINK.md) | `docs/TELEGRAM_PROFILE_LINK.md` |
 | [Telegram bot login с привязкой к браузеру](TELEGRAM_WEB_LOGIN.md) | `docs/TELEGRAM_WEB_LOGIN.md` |
