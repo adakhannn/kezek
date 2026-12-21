@@ -25,6 +25,7 @@ import { PinnedMark } from '../manage/clients/PinnedNotesNotice';
 import type { PinnedByBooking } from '../manage/clients/clientNotes';
 import { BookingStatusPill } from './bookingStatusPill';
 import { canMarkOwnVisit } from './ownVisit';
+import { ReviewQrButton } from './ReviewQrButton';
 import { StaffAvatarEditor } from './StaffAvatarEditor';
 import { StaffRankingBlock } from './StaffRankingBlock';
 import type { StaffBookingsTab, StaffInfo, UpcomingBooking } from './types';
@@ -287,6 +288,7 @@ function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }:
                 </View>
             </Pressable>
             {onMark ? <Button title={t('sections.ownVisit.mark')} onPress={onMark} loading={marking} variant="outline" fullWidth testID={`own-visit-mark-${booking.id}`} /> : null}
+            {booking.status === 'paid' ? <ReviewQrButton bookingId={booking.id} /> : null}
             <ClientContactActions phone={booking.client_phone} />
         </View>
     );

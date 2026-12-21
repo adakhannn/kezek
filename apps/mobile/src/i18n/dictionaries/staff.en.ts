@@ -264,4 +264,9 @@ export const staffEn: Record<keyof typeof staffRu, string> = {
     'staff.shiftQuick.deleteError': 'Could not remove the client',
     'staff.unit.som': 'som',
     'staff.workspace.placeTitle': 'Workplace',
+    'staff.reviewQr.button': 'Review QR',
+    'staff.reviewQr.title': 'Review of the visit',
+    'staff.reviewQr.loading': 'Preparing the code…',
+    'staff.reviewQr.hint': 'Show the code to the client: they point the camera and rate the visit without signing in. The link works for 14 days.',
+    'staff.reviewQr.error': 'Could not get the link. Please try again.',
 };

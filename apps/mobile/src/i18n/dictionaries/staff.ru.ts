@@ -273,4 +273,9 @@ export const staffRu = {
     'staff.shiftQuick.deleteError': 'Не удалось удалить клиента',
     'staff.unit.som': 'сом',
     'staff.workspace.placeTitle': 'Место работы',
+    'staff.reviewQr.button': 'QR для отзыва',
+    'staff.reviewQr.title': 'Отзыв о визите',
+    'staff.reviewQr.loading': 'Готовим код…',
+    'staff.reviewQr.hint': 'Покажите код клиенту: он наведёт камеру и оценит визит без входа в аккаунт. Ссылка действует 14 дней.',
+    'staff.reviewQr.error': 'Не удалось получить ссылку. Попробуйте ещё раз.',
 } as const;

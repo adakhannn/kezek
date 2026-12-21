@@ -225,7 +225,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/bookings/[id]/review-link/route.ts) → [HTTP](../../apps/web/src/lib/reviewRequests/reviewLinkHttpService.ts) → [сервис](../../apps/web/src/lib/reviewRequests/reviewLinkOnSite.ts); SQL `issue_review_request_token` ([20261212090100](../../supabase/migrations/20261212090100_review_requests.sql)). Аудит 2026-12-21, P28.
 
-Зачем: просьба об отзыве доходит только при канале (приложение, Telegram, WhatsApp, e-mail), а у большинства клиентов его нет. Мастер показывает клиенту QR прямо на месте: кнопка «QR для отзыва» у выполненного визита в «Мои записи» мастера на сайте. Ссылка та же, что в просьбе ([REVIEW_REQUESTS](../REVIEW_REQUESTS.md)): `/r/<токен>`, без входа, один отзыв, 14 дней; в базе только SHA-256 токена, не больше пяти ссылок на визит.
+Зачем: просьба об отзыве доходит только при канале (приложение, Telegram, WhatsApp, e-mail), а у большинства клиентов его нет. Мастер показывает клиенту QR прямо на месте: кнопка «QR для отзыва» у выполненного визита в «Мои записи» мастера на сайте и на вкладке «Работа» в приложении (со следующей сборкой). Ссылка та же, что в просьбе ([REVIEW_REQUESTS](../REVIEW_REQUESTS.md)): `/r/<токен>`, без входа, один отзыв, 14 дней; в базе только SHA-256 токена, не больше пяти ссылок на визит.
 
 Доступ: cookie-сессия или `Authorization: Bearer`. Мастер этой записи (`staff.user_id`) или тот, кто управляет её бизнесом ([managerAccessToBusiness](../../apps/web/src/lib/businessManagerAccess.ts)). Тело не нужно.
 
@@ -450,7 +450,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/services/create/route.ts) → [HTTP](../../apps/web/src/lib/serviceCreateHttpService.ts) → [service и ServiceCreateBody](../../apps/web/src/lib/serviceCreateRouteService.ts).
 
-Типовые услуги (аудит P15б, 21.12.2026): пока у бизнеса нет услуг, страница «Услуги» предлагает список по его категориям ([serviceTemplates](../../packages/shared-client/src/serviceTemplates.ts), шесть категорий `public.categories`). Отмеченные создаются этим же маршрутом по одной, с `active: false` и всеми активными филиалами; цена и время — только пример, клиенты видят услугу после проверки и включения владельцем. Сбой останавливает добавление, уже созданные остаются. В приложении — позже.
+Типовые услуги (аудит P15б, 21.12.2026): пока у бизнеса нет услуг, страница «Услуги» предлагает список по его категориям ([serviceTemplates](../../packages/shared-client/src/serviceTemplates.ts), шесть категорий `public.categories`). Отмеченные создаются этим же маршрутом по одной, с `active: false` и всеми активными филиалами; цена и время — только пример, клиенты видят услугу после проверки и включения владельцем. Сбой останавливает добавление, уже созданные остаются. В приложении то же на пустом экране «Услуги» — со следующей сборкой.
 
 Доступ: management context; limiter `normal`. `req.json()` при ошибке превращается в `{}`. Валидация ручная; наличие других service-схем в репозитории не делает их частью этого route.
 

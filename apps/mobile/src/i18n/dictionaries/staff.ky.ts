@@ -264,4 +264,9 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.shiftQuick.deleteError': 'Кардарды өчүрүү мүмкүн болгон жок',
     'staff.unit.som': 'сом',
     'staff.workspace.placeTitle': 'Иш орду',
+    'staff.reviewQr.button': 'Пикир үчүн QR',
+    'staff.reviewQr.title': 'Келүү тууралуу пикир',
+    'staff.reviewQr.loading': 'Код даярдалууда…',
+    'staff.reviewQr.hint': 'Кодду кардарга көрсөтүңүз: ал камераны буруп, аккаунтка кирбей эле келүүнү баалайт. Шилтеме 14 күн иштейт.',
+    'staff.reviewQr.error': 'Шилтемени алуу болбой калды. Кайра аракет кылыңыз.',
 };
