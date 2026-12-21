@@ -32,4 +32,5 @@ export const serverCommonEn = {
     'server.common.rankingConsentInvalid': 'Send optIn: true or false',
     'server.common.branchCityInvalid': 'Unknown city: use osh, bishkek, other or null',
     'server.common.businessMismatch': 'Another business is open. Refresh the screen and try again.',
+    'server.common.staffNotInServiceBranch': 'This staff member does not work at the branch of this service',
 } as const;

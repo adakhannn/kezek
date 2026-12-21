@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -84,8 +85,8 @@ export default function StaffForm({
             }
 
             // Валидация процентов
-            const masterPercent = form.percent_master ?? 60;
-            const salonPercent = form.percent_salon ?? 40;
+            const masterPercent = form.percent_master ?? DEFAULT_PERCENT_MASTER;
+            const salonPercent = form.percent_salon ?? DEFAULT_PERCENT_SALON;
 
             const masterPercentValidation = validatePercent(masterPercent);
             if (!masterPercentValidation.valid) {
@@ -237,7 +238,7 @@ export default function StaffForm({
                                 type="number"
                                 min={0}
                                 max={100}
-                                value={form.percent_master ?? 60}
+                                value={form.percent_master ?? DEFAULT_PERCENT_MASTER}
                                 onChange={e => {
                                     const master = Number(e.target.value) || 0;
                                     set('percent_master', master);
@@ -245,7 +246,7 @@ export default function StaffForm({
                                 }}
                             />
                             <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">
-                                {form.percent_master ?? 60}%
+                                {form.percent_master ?? DEFAULT_PERCENT_MASTER}%
                             </div>
                         </div>
                     </div>
@@ -259,7 +260,7 @@ export default function StaffForm({
                                 type="number"
                                 min={0}
                                 max={100}
-                                value={form.percent_salon ?? 40}
+                                value={form.percent_salon ?? DEFAULT_PERCENT_SALON}
                                 onChange={e => {
                                     const salon = Number(e.target.value) || 0;
                                     set('percent_salon', salon);
@@ -267,7 +268,7 @@ export default function StaffForm({
                                 }}
                             />
                             <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">
-                                {form.percent_salon ?? 40}%
+                                {form.percent_salon ?? DEFAULT_PERCENT_SALON}%
                             </div>
                         </div>
                     </div>

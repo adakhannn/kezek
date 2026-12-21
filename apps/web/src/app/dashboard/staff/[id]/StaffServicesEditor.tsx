@@ -6,6 +6,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { saveServiceMaster } from '@/lib/serviceMasterClient';
 import { supabase } from '@/lib/supabaseClient';
 
 type Service = {
@@ -76,32 +77,18 @@ export default function StaffServicesEditor({
     }, [staffId, staffBranchId]);
 
     async function toggle(serviceId: string) {
-        const has = allowed.has(serviceId);
-        if (has) {
-            const { error } = await supabase
-                .from('service_staff')
-                .delete()
-                .eq('service_id', serviceId)
-                .eq('staff_id', staffId);
-            if (error) {
-                toast.showError(error.message);
-                return;
-            }
-            setAllowed((prev) => {
-                const cp = new Set(prev);
-                cp.delete(serviceId);
-                return cp;
-            });
-        } else {
-            const { error } = await supabase
-                .from('service_staff')
-                .insert({ service_id: serviceId, staff_id: staffId, is_active: true });
-            if (error) {
-                toast.showError(error.message);
-                return;
-            }
-            setAllowed((prev) => new Set(prev).add(serviceId));
+        const enabled = !allowed.has(serviceId);
+        const message = await saveServiceMaster(serviceId, staffId, enabled, t('audience.saveError', 'Не удалось сохранить выбор. Попробуйте ещё раз.'));
+        if (message) {
+            toast.showError(message);
+            return;
         }
+        setAllowed((prev) => {
+            const next = new Set(prev);
+            if (enabled) next.add(serviceId);
+            else next.delete(serviceId);
+            return next;
+        });
     }
 
     const getServiceName = (service: Service): string => {

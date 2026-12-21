@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { saveServiceMaster } from '@/lib/serviceMasterClient';
 import { supabase } from '@/lib/supabaseClient';
 
 type Staff = { id: string; full_name: string; branch_id: string; is_active: boolean | null };
@@ -72,32 +73,18 @@ export default function ServiceMastersEditor({
     }, [serviceId, serviceBranchId]);
 
     async function toggle(staffId: string) {
-        const has = allowed.has(staffId);
-        if (has) {
-            const { error } = await supabase
-                .from('service_staff')
-                .delete()
-                .eq('service_id', serviceId)
-                .eq('staff_id', staffId);
-            if (error) {
-                toast.showError(error.message);
-                return;
-            }
-            setAllowed((prev) => {
-                const cp = new Set(prev);
-                cp.delete(staffId);
-                return cp;
-            });
-        } else {
-            const { error } = await supabase
-                .from('service_staff')
-                .insert({ service_id: serviceId, staff_id: staffId, is_active: true });
-            if (error) {
-                toast.showError(error.message);
-                return;
-            }
-            setAllowed((prev) => new Set(prev).add(staffId));
+        const enabled = !allowed.has(staffId);
+        const message = await saveServiceMaster(serviceId, staffId, enabled, t('audience.saveError', 'Не удалось сохранить выбор. Попробуйте ещё раз.'));
+        if (message) {
+            toast.showError(message);
+            return;
         }
+        setAllowed((prev) => {
+            const next = new Set(prev);
+            if (enabled) next.add(staffId);
+            else next.delete(staffId);
+            return next;
+        });
     }
 
     if (loading) {

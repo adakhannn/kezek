@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { formatInTimeZone } from 'date-fns-tz';
 import Link from 'next/link';
 
@@ -100,8 +101,8 @@ export default function StaffDetailPageClient({
     const activeBranches = branches.filter((branch) => branch.is_active);
     const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
     const effectiveRatingScore = typeof ratingScore === 'number' ? ratingScore : null;
-    const masterPercent = Number(staff.percent_master ?? 60);
-    const salonPercent = Number(staff.percent_salon ?? 40);
+    const masterPercent = Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER);
+    const salonPercent = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
     const reviewAverage =
         reviews.length > 0
             ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length

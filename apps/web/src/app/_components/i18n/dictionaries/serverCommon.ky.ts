@@ -32,4 +32,5 @@ export const serverCommonKy = {
     'server.common.rankingConsentInvalid': 'optIn: true же false деп көрсөтүңүз',
     'server.common.branchCityInvalid': 'Белгисиз шаар: osh, bishkek, other же null гана болот',
     'server.common.businessMismatch': 'Башка бизнес ачык. Экранды жаңыртып, кайра аракет кылыңыз.',
+    'server.common.staffNotInServiceBranch': 'Кызматкер бул кызматтын филиалында иштебейт',
 } as const;

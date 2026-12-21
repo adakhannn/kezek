@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { calculateTotalConsumables, calculateTotalDiscount, calculateTotalServiceAmount, calculateTotalTips } from '@core-domain/finance/items';
 import { calculateShiftFinancials, type ShiftFinancials } from '@core-domain/finance/shift';
 
@@ -31,8 +32,8 @@ export function previewOpenShift(shift: PreviewShift, staff: PreviewStaff, now =
         totalConsumables: calculateTotalConsumables(lines),
         totalDiscount: calculateTotalDiscount(lines),
         totalTips: calculateTotalTips(lines),
-        percentMaster: Number(shift.percent_master ?? staff?.percent_master ?? 60),
-        percentSalon: Number(shift.percent_salon ?? staff?.percent_salon ?? 40),
+        percentMaster: Number(shift.percent_master ?? staff?.percent_master ?? DEFAULT_PERCENT_MASTER),
+        percentSalon: Number(shift.percent_salon ?? staff?.percent_salon ?? DEFAULT_PERCENT_SALON),
         hoursWorked,
         hourlyRate,
     });

@@ -57,7 +57,7 @@ it.each([
     expect(result.current.slotStartISO).toBe('');
     expect(result.current.slotsLoading).toBe(true);
     expect(fetchSlots).toHaveBeenCalledTimes(2);
-    expect(fetchSlots).toHaveBeenLastCalledWith({ bizId: updated.bizId, serviceId: updated.serviceId, staffId: updated.staffId, day: updated.date, perStaff: 400, stepMinutes: 15 });
+    expect(fetchSlots).toHaveBeenLastCalledWith({ bizId: updated.bizId, serviceId: updated.serviceId, staffId: updated.staffId, day: updated.date });
     await act(async () => next.resolve([slot(updated)]));
     expect(result.current.slots).toEqual([slot(updated)]);
     expect(result.current.slotsLoading).toBe(false);

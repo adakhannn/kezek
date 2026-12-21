@@ -1,4 +1,5 @@
-﻿import { calculateTopupAmount } from '@core-domain/finance/guarantee';
+﻿import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
+import { calculateTopupAmount } from '@core-domain/finance/guarantee';
 import { isShiftPaymentMethod } from '@core-domain/finance/items';
 import { sumMoney } from '@core-domain/finance/money';
 import { calculateBaseShares } from '@core-domain/finance/shares';
@@ -307,7 +308,7 @@ function mapShiftForStats({
     const discount = preview ? preview.totalDiscount : Number(shift.discount_amount ?? sumMoney(shiftItems.map((item) => item.discount_amount)));
     const base = preview
         ? { masterShare: preview.baseMasterShare, salonShare: preview.baseSalonShare }
-        : calculateBaseShares(totalAmount, consumables, Number(shift.percent_master ?? 60), Number(shift.percent_salon ?? 40), discount);
+        : calculateBaseShares(totalAmount, consumables, Number(shift.percent_master ?? DEFAULT_PERCENT_MASTER), Number(shift.percent_salon ?? DEFAULT_PERCENT_SALON), discount);
     const hourlyRate = shift.hourly_rate == null ? (preview && shift.staff?.hourly_rate != null && !shift.terms_frozen_at ? Number(shift.staff.hourly_rate) : null) : Number(shift.hourly_rate);
 
     return {

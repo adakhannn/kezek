@@ -73,6 +73,18 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Нужен мастеру нескольких бизнесов (ARCH-02): экран выбора и переключатель кабинета сотрудника. Записи в БД не изменяются. Источники: [route](../../apps/web/src/app/api/me/current-staff/route.ts), [HTTP](../../apps/web/src/lib/currentStaffHttpService.ts), [staffRoleSync](../../apps/web/src/lib/staffRoleSync.ts).
 
+### GET `/api/me/roles`
+
+<!-- api-contract: GET /api/me/roles -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Bearer приложения или cookie-сессия; query/body нет; limiter отсутствует |
+| Успех | `data: { isBusinessManager, isStaff, isSuperAdmin }`: владеет бизнесом или совладелец (то же правило, что у кабинета); есть активная карточка сотрудника; супер-админ платформы |
+| Ошибки | 401 auth; 503 service_unavailable, если не прочиталась хотя бы одна роль: неполный ответ не отдаётся |
+
+По ролям приложение решает, какие вкладки показать (аудит M8). Источники: [route](../../apps/web/src/app/api/me/roles/route.ts), [HTTP](../../apps/web/src/lib/myRolesHttpService.ts), [listManagedBusinessRoles](../../apps/web/src/lib/businessManagerAccess.ts).
+
 ### GET `/api/dashboard/branches/list`
 
 <!-- api-contract: GET /api/dashboard/branches/list -->

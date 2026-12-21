@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { databaseErrorMessage } from '@/lib/apiErrorHandler';
@@ -42,8 +43,8 @@ export async function runStaffShiftToday({
         logError('StaffShiftToday', 'Error loading staff for percent', staffError);
     }
 
-    const staffPercentMaster = Number(staffData?.percent_master ?? 60);
-    const staffPercentSalon = Number(staffData?.percent_salon ?? 40);
+    const staffPercentMaster = Number(staffData?.percent_master ?? DEFAULT_PERCENT_MASTER);
+    const staffPercentSalon = Number(staffData?.percent_salon ?? DEFAULT_PERCENT_SALON);
     const hourlyRate = staffData?.hourly_rate ? Number(staffData.hourly_rate) : null;
 
     const scheduled = explicitSchedulingEnabled() ? await readScheduledDay(staffId, bizId, now) : null;

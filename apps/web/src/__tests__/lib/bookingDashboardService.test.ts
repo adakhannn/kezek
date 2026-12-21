@@ -270,8 +270,6 @@ describe('bookingDashboardService', () => {
                 staffId: 'staff-1',
                 serviceId: 'service-1',
                 day: '2026-03-26',
-                perStaff: 10,
-                stepMinutes: 10,
             }),
         ).resolves.toEqual([]);
     });
@@ -314,8 +312,6 @@ describe('bookingDashboardService', () => {
                 staffId: 'staff-2',
                 day: '2026-03-26',
                 totalDurationMin: 75,
-                perStaff: 25,
-                stepMinutes: 5,
             }),
         ).resolves.toEqual(slots);
 
@@ -325,8 +321,8 @@ describe('bookingDashboardService', () => {
             p_staff_id: 'staff-2',
             p_day: '2026-03-26',
             p_duration_min: 75,
-            p_step_min: 5,
-            p_per_staff: 25,
+            p_step_min: 15,
+            p_per_staff: 400,
         });
     });
 

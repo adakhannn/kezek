@@ -94,8 +94,6 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                         serviceId: singleServiceId,
                         staffId: selectedStaffId,
                         day: date,
-                        perStaff: 400,
-                        stepMinutes: 15,
                     })) as RpcSlot[];
                 } else {
                     // Комплекс услуг: считаем суммарную длительность и используем get_free_slots_complex_day_v1
@@ -117,8 +115,6 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                         staffId: selectedStaffId,
                         day: date,
                         totalDurationMin,
-                        perStaff: 200,
-                        stepMinutes: 15,
                     })) as RpcSlot[];
                 }
                 if (ignore) return;

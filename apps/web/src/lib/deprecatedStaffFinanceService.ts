@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage } from '@/lib/apiErrorHandler';
@@ -73,8 +74,8 @@ export async function runDeprecatedStaffFinance({
     const ymd = formatDateInTz(targetDate, tz);
     const today = todayStringInTz(tz);
 
-    const staffPercentMaster = Number(staff.percent_master ?? 60);
-    const staffPercentSalon = Number(staff.percent_salon ?? 40);
+    const staffPercentMaster = Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER);
+    const staffPercentSalon = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
     const hourlyRate = staff.hourly_rate ? Number(staff.hourly_rate) : null;
 
     const isDayOff = await resolveIsDayOff({

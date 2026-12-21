@@ -30,6 +30,7 @@
 | `POST /api/services/create` | Контекст управления бизнесом | `normal` |
 | `POST /api/services/[id]/update` | Контекст управления бизнесом | `normal` |
 | `POST /api/services/[id]/delete` | Контекст управления бизнесом | Нет wrapper |
+| `PUT /api/dashboard/services/[id]/masters` | Контекст управления бизнесом | `normal` |
 | `POST /api/reviews/create` | Bearer мобильного приложения или cookie-сессия, собственная бронь | `normal` |
 | `POST /api/reviews/update` | Bearer мобильного приложения или cookie-сессия, собственный отзыв | `normal` |
 | `POST /api/profile/update` | Cookie-сессия | `normal` |
@@ -513,6 +514,15 @@ Browser сохраняет только request ID под хешем actor/actio
 Всю правку выполняет одна SQL-команда [`update_service_group`](../../supabase/migrations/20261119130000_service_group_update_command.sql) (с `p_audience` — [20261209090000](../../supabase/migrations/20261209090000_audience_split.sql)) в одной транзакции (ARCH-07). Она проверяет target `[id]` в бизнесе и блокирует **все услуги этого бизнеса с исходным `name_ru` target**. Затем обновляет выбранные филиалы, добавляет отсутствующие записи и удаляет отвязанные. Отвязанная копия, на которую ссылаются брони или план пакета визитов, выключается (`active: false`), как при удалении услуги. Это групповая операция по совпадению имени, а не изменение единственной строки `[id]`. Одновременные правки одной услуги ждут друг друга.
 
 Ошибки: вход и нарушение ограничений БД — `400 / validation`; target не найден или чужой — `403 / forbidden`; отсутствующие или чужие филиалы — `403 / forbidden` с `details.missing`; будущие неотменённые брони (обычные или комплексные) в отвязываемых филиалах — `409 / conflict` с `details.branches`; правка, ждавшая другую дольше 5 секунд, — `503 / service_unavailable`; прочий сбой команды — `500 / internal`; общие ошибки context и `429`. Любая ошибка означает, что не сохранено ничего.
+
+<!-- api-contract: PUT /api/dashboard/services/[id]/masters -->
+### PUT `/api/dashboard/services/[id]/masters`
+
+Источники: [route](../../apps/web/src/app/api/dashboard/services/[id]/masters/route.ts) → [HTTP](../../apps/web/src/lib/serviceMasterHttpService.ts).
+
+Выполняет ли мастер услугу (аудит M19). Тело: `{ staff_id: uuid, enabled: boolean }` — желаемое состояние, повтор ничего не меняет. Услуга и мастер ищутся внутри бизнеса из контекста. Включить можно только активного мастера того же филиала; выключить — любого. Успех: `data: { enabled }`.
+
+Ошибки: `400 / validation`; услуга или мастер не найдены либо чужие — `404 / not_found`; мастер неактивен или из другого филиала — `409 / conflict` с `details.code = STAFF_NOT_IN_BRANCH`; сбой БД — `500 / internal`; общие ошибки context и `429`.
 
 <!-- api-contract: POST /api/services/[id]/delete -->
 ### POST `/api/services/[id]/delete`

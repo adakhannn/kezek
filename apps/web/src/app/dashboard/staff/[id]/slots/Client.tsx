@@ -99,8 +99,6 @@ export default function Client({
                     serviceId,
                     staffId,
                     day: date,
-                    perStaff: 400,
-                    stepMinutes: 15,
                 });
                 if (ignore) return;
                 const all = (raw ?? []) as ScheduleSlot[];

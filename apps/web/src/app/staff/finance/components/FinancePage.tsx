@@ -5,6 +5,7 @@
 
 'use client';
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { useState, useCallback, memo, useRef, lazy } from 'react';
 
 import { useFinanceClientAutosave } from '../hooks/useFinanceClientAutosave';
@@ -196,8 +197,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         shift,
         isOpen ?? false,
         // The same fallback as the SQL shift commands; the page says when the percent is not set.
-        financeData.data?.staffPercentMaster ?? 60,
-        financeData.data?.staffPercentSalon ?? 40,
+        financeData.data?.staffPercentMaster ?? DEFAULT_PERCENT_MASTER,
+        financeData.data?.staffPercentSalon ?? DEFAULT_PERCENT_SALON,
         financeData.data?.hourlyRate ?? null,
         financeData.data?.currentGuaranteedAmount ?? null,
     );

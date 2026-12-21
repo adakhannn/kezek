@@ -22,6 +22,7 @@
     "./supplies": "./src/supplies.ts",
     "./sections": "./src/sections.ts",
     "./serviceTemplates": "./src/serviceTemplates.ts",
+    "./slots": "./src/slots.ts",
     "./clientChat": "./src/clientChat.ts",
     "./favorites": "./src/favorites.ts",
     "./returnReminders": "./src/returnReminders.ts",

@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { isShiftDurationWithinDay } from '@core-domain/finance/guarantee';
 
 import { calculateShiftFinancials } from '@/lib/financeDomain/shift';
@@ -38,7 +39,7 @@ export async function updateDashboardShiftHours({ admin, bizId, shiftId, actorId
     if (amounts.some(value => value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0))) return failure({});
     const financials = calculateShiftFinancials({ totalAmount: Number(shift.total_amount ?? 0), totalConsumables: Number(shift.consumables_amount ?? 0),
         totalDiscount: Number(shift.discount_amount ?? 0), totalTips: Number(shift.tips_amount ?? 0),
-        percentMaster: Number(shift.percent_master ?? 60), percentSalon: Number(shift.percent_salon ?? 40), hoursWorked,
+        percentMaster: Number(shift.percent_master ?? DEFAULT_PERCENT_MASTER), percentSalon: Number(shift.percent_salon ?? DEFAULT_PERCENT_SALON), hoursWorked,
         hourlyRate: shift.hourly_rate === null ? null : Number(shift.hourly_rate) });
     const { data: receipt, error: commitError } = await admin.rpc('adjust_closed_shift_hours_command', {
         ...scope, p_expected_revision: expectedRevision, p_hours_worked: hoursWorked, p_calculation: financials,

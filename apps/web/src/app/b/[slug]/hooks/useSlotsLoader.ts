@@ -1,4 +1,5 @@
 import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
+import { loadAnyMasterSlotsPage, loadMasterDaySlots, type SlotsCursor } from '@shared-client/slots';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { logDebug, logWarn } from '@/lib/log';
@@ -16,7 +17,7 @@ type Params = {
 };
 type RpcError = { message: string; code?: string };
 type RequestIdentity = { key: string };
-type Cursor = { v: 1; scope: string; staff_id: string; start_at: string | null };
+type Cursor = SlotsCursor;
 type Page = { slots: ScheduleSlot[]; nextCursor: Cursor | null };
 type Snapshot = Page & { request: RequestIdentity; error: RpcError | null; loadingMore?: boolean; moreError?: RpcError | null };
 type CacheEntry = Page & { timestamp: number; refreshKey: number };
@@ -66,30 +67,15 @@ async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signa
     if (signal.aborted) return { slots: [], nextCursor: null };
     const complex = isComplex && duration > 0;
     const paged = staffId === 'any';
-    const { data, error } = await measurePerformance(
+    const selected = complex ? serviceIdsKey.split(',').filter(Boolean) : [serviceId];
+    const page = await measurePerformance(
         paged ? 'get_free_slots_page_v1' : complex ? 'get_free_slots_complex_day_v1' : 'get_free_slots_service_day_v2',
-        async () => paged
-            ? await supabase.rpc('get_free_slots_page_v1', {
-                p_biz_id: bizId, p_branch_id: targetBranchId || branchId, p_day: dayStr,
-                p_service_id: complex ? null : serviceId, p_duration_min: complex ? duration : null,
-                p_staff_id: null, p_cursor: cursor, p_limit: 100,
-                // R25-11: only masters who perform every selected service.
-                p_service_ids: complex ? serviceIdsKey.split(',').filter(Boolean) : null,
-            })
-            : complex
-            ? await supabase.rpc('get_free_slots_complex_day_v1', {
-                p_biz_id: bizId, p_branch_id: null, p_staff_id: staffId === 'any' ? null : staffId,
-                p_day: dayStr, p_duration_min: duration, p_step_min: 15, p_per_staff: 400,
-            })
-            : await supabase.rpc('get_free_slots_service_day_v2', {
-                p_biz_id: bizId, p_service_id: serviceId, p_day: dayStr, p_per_staff: 400, p_step_min: 15,
-                p_staff_id: staffId === 'any' ? null : staffId,
-            }),
+        async (): Promise<Page> => paged
+            ? await loadAnyMasterSlotsPage(supabase, { bizId, branchId: targetBranchId || branchId, day: dayStr, serviceIds: selected, durationMin: duration, cursor })
+            : { slots: await loadMasterDaySlots(supabase, { bizId, staffId, day: dayStr, serviceIds: selected, durationMin: duration }), nextCursor: null },
         { bizId, dayStr, staffId, serviceId },
     );
     if (signal.aborted) return { slots: [], nextCursor: null };
-    if (error) throw error;
-    const page = paged ? parsePage(data) : { slots: (data ?? []) as ScheduleSlot[], nextCursor: null };
     const slots = filterSlotsByContext(page.slots, {
         staffId, branchId, targetBranchId, isTemporaryTransfer, minStart: new Date(Date.now() + BOOKING_MIN_LEAD_MIN * 60_000),
     }).sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
@@ -100,15 +86,6 @@ async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signa
     if (!cursor) cache.set(cacheKey, { slots, nextCursor: page.nextCursor, timestamp: Date.now(), refreshKey });
     logDebug('Booking', 'Slots loaded', { total: page.slots.length, filtered: slots.length, isTemporaryTransfer });
     return { slots, nextCursor: page.nextCursor };
-}
-
-function parsePage(value: unknown): Page {
-    const page = value as { slots?: unknown; next_cursor?: unknown } | null;
-    if (!page || !Array.isArray(page.slots) || page.slots.length > 100 || !('next_cursor' in page)) throw new Error('INVALID_SLOTS_PAGE');
-    const cursor = page.next_cursor as Cursor | null;
-    if (cursor !== null && (!cursor || cursor.v !== 1 || typeof cursor.scope !== 'string' || typeof cursor.staff_id !== 'string' || (cursor.start_at !== null && typeof cursor.start_at !== 'string'))) throw new Error('INVALID_SLOTS_CURSOR');
-    if (page.slots.some(slot => !slot || typeof slot.staff_id !== 'string' || typeof slot.branch_id !== 'string' || !Number.isFinite(Date.parse(slot.start_at)) || !Number.isFinite(Date.parse(slot.end_at)))) throw new Error('INVALID_SLOTS_PAGE');
-    return { slots: page.slots, nextCursor: cursor };
 }
 
 function describeError(error: RpcError, t: Params['t']) {
@@ -163,7 +140,6 @@ export function useSlotsLoader({ serviceIds, staffId, dayStr, branchId, bizId, s
         void loadSlots({ bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey, cacheKey, refreshKey: slotsRefreshKey }, cacheRef.current, controller.signal, cursor)
             .then(page => {
                 if (controller.signal.aborted) return;
-                if (page.nextCursor && JSON.stringify(page.nextCursor) === JSON.stringify(cursor)) throw new Error('SLOTS_CURSOR_DID_NOT_ADVANCE');
                 const slots = [...new Map([...current.slots, ...page.slots].map(slot => [`${slot.staff_id}:${slot.start_at}`, slot])).values()]
                     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
                 const cached = cacheRef.current.get(cacheKey);

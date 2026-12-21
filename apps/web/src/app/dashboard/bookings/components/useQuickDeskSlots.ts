@@ -49,7 +49,7 @@ export function useQuickDeskSlots({ bizId, branchId, staffId, serviceId, date, s
         if (!enabled) return;
         let ignore = false;
         const generation = ++requestGeneration.current;
-        void loadSlots({ bizId, serviceId, staffId, day: date, perStaff: 400, stepMinutes: 15 })
+        void loadSlots({ bizId, serviceId, staffId, day: date })
             .then(raw => {
                 if (ignore || requestGeneration.current !== generation) return;
                 const filtered = filterSlotsByContext(raw, { staffId: staffId || 'any', branchId, targetBranchId,

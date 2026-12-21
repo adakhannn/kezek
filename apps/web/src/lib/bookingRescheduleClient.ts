@@ -1,3 +1,4 @@
+import { loadMasterDaySlots, type SlotsRpcClient } from '@shared-client/slots';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from '@/lib/bookingRequestClient';
@@ -9,9 +10,6 @@ export function rescheduleDays(timeZone: string, count = 30, now: Date = new Dat
 }
 
 export type RescheduleSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
-type SlotsRpc = {
-    rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-};
 
 /** Slots offered from 30 minutes ahead, as the booking form does. */
 const MIN_LEAD_MS = 30 * 60_000;
@@ -22,19 +20,17 @@ const MIN_LEAD_MS = 30 * 60_000;
  * The booking's own time counts as taken there: starts overlapping it are not offered.
  */
 export async function loadRescheduleSlots(
-    supabase: SlotsRpc,
+    supabase: SlotsRpcClient,
     booking: { bizId: string; branchId: string; staffId: string; startAt: string; durationMin: number },
     day: string,
     now: Date = new Date(),
 ): Promise<RescheduleSlot[]> {
-    const { data, error } = await supabase.rpc('get_free_slots_complex_day_v1', {
-        p_biz_id: booking.bizId, p_branch_id: null, p_staff_id: booking.staffId, p_day: day,
-        p_duration_min: booking.durationMin, p_step_min: 15, p_per_staff: 400,
-    });
-    if (error) throw new Error(error.message);
+    // No service ids: the booked duration decides, whatever the services last now.
+    const slots = await loadMasterDaySlots(supabase, { bizId: booking.bizId, staffId: booking.staffId, day, serviceIds: [], durationMin: booking.durationMin })
+        .catch((error: { message?: string }) => { throw new Error(error?.message); });
     const minStart = now.getTime() + MIN_LEAD_MS;
     const current = Date.parse(booking.startAt);
-    return ((data ?? []) as RescheduleSlot[])
+    return slots
         .filter((slot) => slot.staff_id === booking.staffId && slot.branch_id === booking.branchId &&
             Date.parse(slot.start_at) >= minStart && Date.parse(slot.start_at) !== current)
         .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));

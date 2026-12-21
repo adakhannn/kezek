@@ -3,6 +3,7 @@
  * Унифицированная логика для использования в разных API endpoints
  */
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { isShiftPaymentMethod, type ShiftPaymentMethod } from '@core-domain/finance/items';
 import { fromMoneyCents, sumMoney, toMoneyCents } from '@core-domain/finance/money';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -308,8 +309,8 @@ export async function getShiftData({
 
     // 60/40 is the SQL shift commands' fallback; percentConfigured tells the page it is not the card's.
     const percentConfigured = staffData?.percent_master != null && staffData?.percent_salon != null;
-    const staffPercentMaster = Number(staffData?.percent_master ?? 60);
-    const staffPercentSalon = Number(staffData?.percent_salon ?? 40);
+    const staffPercentMaster = Number(staffData?.percent_master ?? DEFAULT_PERCENT_MASTER);
+    const staffPercentSalon = Number(staffData?.percent_salon ?? DEFAULT_PERCENT_SALON);
     const hourlyRate = staffData?.hourly_rate ? Number(staffData.hourly_rate) : null;
 
     const { data: shiftRaw, error: shiftError } = shiftResult;

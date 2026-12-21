@@ -3,6 +3,7 @@ import {
     type BookingCommandsPort,
     type CancelReason,
 } from '@core-domain/booking';
+import { loadMasterDaySlots, type MasterDaySlotsInput } from '@shared-client/slots';
 
 import { postInternalBooking } from '@/lib/internalBookingClient';
 import { logError } from '@/lib/log';
@@ -110,64 +111,24 @@ export async function createInternalComplexBooking(params: CreateInternalComplex
             duration_min: service.durationMin, order_index: service.orderIndex ?? index })) }, params.t);
 }
 
-export type GetFreeSlotsParams = {
-    bizId: string;
-    serviceId: string;
-    staffId: string;
-    day: string;
-    perStaff?: number;
-    stepMinutes?: number;
-};
+export type GetFreeSlotsParams = { bizId: string; serviceId: string; staffId: string; day: string };
 
-export async function getFreeSlotsForServiceDay(params: GetFreeSlotsParams): Promise<DashboardSlot[]> {
-    const { bizId, serviceId, staffId, day, perStaff = 400, stepMinutes = 15 } = params;
-    if (!staffId || staffId === 'any') throw new Error('USE_PAGED_SLOTS');
-
-    const { data, error } = await supabase.rpc('get_free_slots_service_day_v2', {
-        p_biz_id: bizId,
-        p_service_id: serviceId,
-        p_day: day,
-        p_per_staff: perStaff,
-        p_step_min: stepMinutes,
-        p_staff_id: staffId,
-    });
-
-    if (error) {
-        logError('BookingDashboardService', 'get_free_slots_service_day_v2 error', { params, error });
-        throw error;
-    }
-
-    return (data ?? []) as DashboardSlot[];
+export async function getFreeSlotsForServiceDay({ bizId, serviceId, staffId, day }: GetFreeSlotsParams): Promise<DashboardSlot[]> {
+    return loadDaySlots({ bizId, staffId, day, serviceIds: [serviceId] });
 }
 
-export type GetFreeSlotsComplexParams = {
-    bizId: string;
-    branchId: string | null;
-    staffId: string;
-    day: string;
-    totalDurationMin: number;
-    perStaff?: number;
-    stepMinutes?: number;
-};
+export type GetFreeSlotsComplexParams = { bizId: string; branchId: string | null; staffId: string; day: string; totalDurationMin: number };
 
-export async function getFreeSlotsForComplexDay(params: GetFreeSlotsComplexParams): Promise<DashboardSlot[]> {
-    const { bizId, branchId, staffId, day, totalDurationMin, perStaff = 200, stepMinutes = 15 } = params;
+export async function getFreeSlotsForComplexDay({ bizId, branchId, staffId, day, totalDurationMin }: GetFreeSlotsComplexParams): Promise<DashboardSlot[]> {
+    return loadDaySlots({ bizId, branchId, staffId, day, serviceIds: [], durationMin: totalDurationMin });
+}
 
-    const { data, error } = await supabase.rpc('get_free_slots_complex_day_v1', {
-        p_biz_id: bizId,
-        p_branch_id: branchId,
-        p_staff_id: staffId,
-        p_day: day,
-        p_duration_min: totalDurationMin,
-        p_step_min: stepMinutes,
-        p_per_staff: perStaff,
-    });
-
-    if (error) {
-        logError('BookingDashboardService', 'get_free_slots_complex_day_v1 error', { params, error });
+async function loadDaySlots(input: MasterDaySlotsInput): Promise<DashboardSlot[]> {
+    try {
+        return await loadMasterDaySlots(supabase, input);
+    } catch (error) {
+        logError('BookingDashboardService', 'Free slots read failed', { input, error });
         throw error;
     }
-
-    return (data ?? []) as DashboardSlot[];
 }
 

@@ -3,6 +3,7 @@
  * Заменяет useShiftData с улучшенным кэшированием и производительностью
  */
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useMemo, useRef } from 'react';
 
@@ -259,8 +260,8 @@ export function useFinanceData({
             bookings: response.bookings ?? [],
             services: response.services ?? [],
             allShifts: response.allShifts ?? [],
-            staffPercentMaster: response.staffPercentMaster ?? 60,
-            staffPercentSalon: response.staffPercentSalon ?? 40,
+            staffPercentMaster: response.staffPercentMaster ?? DEFAULT_PERCENT_MASTER,
+            staffPercentSalon: response.staffPercentSalon ?? DEFAULT_PERCENT_SALON,
             percentConfigured: response.percentConfigured ?? true,
             hourlyRate: response.hourlyRate ?? null,
             currentHoursWorked: response.currentHoursWorked ?? null,

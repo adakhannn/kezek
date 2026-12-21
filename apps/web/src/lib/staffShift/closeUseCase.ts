@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { calculateTotalConsumables, calculateTotalDiscount, calculateTotalServiceAmount, calculateTotalTips } from '@core-domain/finance/items';
 
 import { calculateShiftFinancials, type ShiftFinancials } from '@/lib/financeDomain/shift';
@@ -78,8 +79,8 @@ export function closeStaffShiftUseCase(
         };
     }
 
-    const percentMaster = Number(staff.percentMaster ?? 60);
-    const percentSalon = Number(staff.percentSalon ?? 40);
+    const percentMaster = Number(staff.percentMaster ?? DEFAULT_PERCENT_MASTER);
+    const percentSalon = Number(staff.percentSalon ?? DEFAULT_PERCENT_SALON);
     const hourlyRate = staff.hourlyRate != null ? Number(staff.hourlyRate) : null;
 
     const safeItems = Array.isArray(items) ? items : [];
