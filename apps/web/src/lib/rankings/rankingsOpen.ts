@@ -1,6 +1,6 @@
 import { RANKING_CITIES, isRankingCity, type RankingCity } from '@shared-client/rankings';
-import { unstable_cache } from 'next/cache';
 
+import { isSupabaseServiceRoleConfigured } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbTableClient } from '@/lib/supabaseTypes';
@@ -53,16 +53,31 @@ export async function readOpenRankingCitiesUncached(admin: DbTableClient): Promi
     return openCitiesFromBranches((branches ?? []) as BranchCityRow[]);
 }
 
-const cachedOpenCities = unstable_cache(
-    () => readOpenRankingCitiesUncached(getServiceClient()),
-    ['rankings-open-cities-v1'],
-    { revalidate: 3600, tags: ['rankings-open-cities'] },
-);
+let cachedOpenCities: (() => Promise<RankingCity[]>) | null = null;
+
+/**
+ * next/cache is loaded on the first call, not at import: cabinet services that import this module are also
+ * loaded by jsdom component tests, where next/cache cannot be evaluated (no TextEncoder).
+ */
+async function openCitiesReader(): Promise<() => Promise<RankingCity[]>> {
+    if (!cachedOpenCities) {
+        const { unstable_cache } = await import('next/cache');
+        cachedOpenCities = unstable_cache(
+            () => readOpenRankingCitiesUncached(getServiceClient()),
+            ['rankings-open-cities-v1'],
+            { revalidate: 3600, tags: ['rankings-open-cities'] },
+        );
+    }
+    return cachedOpenCities;
+}
 
 /** Open ranking cities, cached for about an hour. A failed read counts as «nothing open» (hidden). */
 export async function readOpenRankingCities(): Promise<RankingCity[]> {
+    // Public pages also run without server configuration (CI smoke, previews): nothing to read, nothing open.
+    // The layout calls this on every page, so the missing key must not raise a console error each time.
+    if (!isSupabaseServiceRoleConfigured()) return [];
     try {
-        return await cachedOpenCities();
+        return await (await openCitiesReader())();
     } catch (error) {
         logError('RankingsOpen', 'Failed to read the open ranking cities', error);
         return [];

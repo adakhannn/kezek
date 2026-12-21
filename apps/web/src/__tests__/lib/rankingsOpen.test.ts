@@ -36,7 +36,14 @@ function fakeDb(results: Record<string, Result>) {
 
 const ids = (count: number, prefix = 'b') => Array.from({ length: count }, (_, index) => `${prefix}${index}`);
 
-beforeEach(() => jest.clearAllMocks());
+const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+});
+afterAll(() => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+});
 
 describe('openCitiesFromBranches', () => {
     it('counts distinct businesses per city, in RANKING_CITIES order', () => {
@@ -81,6 +88,13 @@ describe('readOpenRankingCitiesUncached', () => {
         await expect(readOpenRankingCitiesUncached(db.client)).rejects.toThrow('boom');
         jest.mocked(getServiceClient).mockReturnValue(db.client);
         await expect(readOpenRankingCities()).resolves.toEqual([]);
+    });
+
+    it('without the service key (smoke, previews) nothing is read and nothing is open, without an error log', async () => {
+        delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        await expect(readOpenRankingCities()).resolves.toEqual([]);
+        expect(getServiceClient).not.toHaveBeenCalled();
+        expect(jest.requireMock('@/lib/log').logError).not.toHaveBeenCalled();
     });
 });
 
