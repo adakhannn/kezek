@@ -66,18 +66,12 @@ describe('GET /api/mobile/businesses', () => {
         expect(listMobileBusinesses).not.toHaveBeenCalled();
     });
 
-    it('lists the side-aware ids and returns each salon\'s audience', async () => {
-        const range = jest.fn().mockResolvedValue({ data: [{ id: 'b', name: 'Barber', slug: 'barber', audience: 'men' }], error: null });
-        const order = jest.fn().mockReturnValue({ range });
-        const inIds = jest.fn().mockReturnValue({ order });
-        const select = jest.fn().mockReturnValue({ eq: () => ({ in: inIds }) });
-        const rpc = jest.fn().mockResolvedValue({ data: ['b'], error: null });
+    it('asks the SQL catalog for the side and returns each salon\'s audience', async () => {
+        const rpc = jest.fn().mockResolvedValue({ data: { total: 1, rows: [{ id: 'b', name: 'Barber', slug: 'barber', audience: 'men' }] }, error: null });
 
-        const result = await realListMobileBusinesses({ supabase: { rpc, from: () => ({ select }) } as never, audience: 'men' });
+        const result = await realListMobileBusinesses({ supabase: { rpc } as never, audience: 'men' });
 
-        expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids_for', { p_audience: 'men' });
-        expect(select.mock.calls[0][0]).toContain('audience');
-        expect(inIds).toHaveBeenCalledWith('id', ['b']);
+        expect(rpc).toHaveBeenCalledWith('public_catalog_businesses', expect.objectContaining({ p_audience: 'men' }));
         expect(result.ok && result.data[0].audience).toBe('men');
     });
 });

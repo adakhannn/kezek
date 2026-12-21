@@ -49,15 +49,26 @@ const SPECIALTY_SERVICES: Row[] = [
 ];
 
 function setupDb({ salons = SALONS, failCatalog = false, services = SPECIALTY_SERVICES } = {}) {
-    const rpc = jest.fn().mockResolvedValue(failCatalog
-        ? { data: null, error: { message: 'down' } }
-        : { data: salons.map((row) => row.id), error: null });
+    // The catalog page and the tile counts are SQL functions since audit A8; this stand-in answers them
+    // from the rows above (a specialty keeps the salons with a service of it).
+    const bySpecialty = (slug: string) => new Set(services
+        .filter((row) => (row.specialty as { slug: string }).slug === slug).map((row) => row.biz_id));
+    const rpc = jest.fn(async (name: string, args: Record<string, unknown> = {}) => {
+        if (failCatalog) return { data: null, error: { message: 'down' } };
+        if (name === 'public_catalog_businesses') {
+            const rows = args.p_specialty ? salons.filter((row) => bySpecialty(String(args.p_specialty)).has(row.id)) : salons;
+            return { data: { total: rows.length, rows }, error: null };
+        }
+        if (name === 'public_specialty_counts') {
+            const slugs = [...new Set(services.map((row) => (row.specialty as { slug: string }).slug))];
+            return { data: slugs.map((slug) => ({ slug, salon_count: bySpecialty(slug).size })), error: null };
+        }
+        throw new Error(`Unexpected rpc ${name}`);
+    });
     (createSupabaseAnonClient as jest.Mock).mockReturnValue({
         rpc,
         from: (table: string) => {
-            if (table === 'businesses') return query(salons, salons.length);
             if (table === 'branches') return query(BRANCHES);
-            if (table === 'services') return query(services);
             throw new Error(`Unexpected table ${table}`);
         },
     });

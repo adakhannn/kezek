@@ -19776,6 +19776,84 @@ AS $function$
 $function$
 ;
 
+-- signature: public.public_catalog_businesses(text,text,text,text,text,integer,integer)
+CREATE OR REPLACE FUNCTION public.public_catalog_businesses(p_audience text DEFAULT NULL::text, p_q text DEFAULT NULL::text, p_cat text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text, p_order text DEFAULT 'rating'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+    with ids as (
+        select unnest(case when p_audience is null then public.public_bookable_business_ids()
+                           else public.public_bookable_business_ids_for(p_audience) end) as id
+    ), pattern as (
+        select case when nullif(pg_catalog.btrim(coalesce(p_q, '')), '') is null then null
+                    else '%' || pg_catalog.replace(pg_catalog.replace(pg_catalog.replace(
+                             pg_catalog.left(pg_catalog.btrim(p_q), 100), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+               end as p
+    ), matched as (
+        select b.id, b.slug, b.name, b.address, b.phones, b.categories, b.review_avg,
+               coalesce(b.review_count, 0) as review_count, b.logo_url, b.cover_url, b.audience
+        from public.businesses b
+        join ids on ids.id = b.id
+        cross join pattern
+        where b.is_approved = true
+          and (pattern.p is null or b.name ilike pattern.p or b.address ilike pattern.p)
+          and (nullif(p_cat, '') is null or b.categories @> array[p_cat])
+          and (nullif(p_specialty, '') is null or exists (
+                select 1
+                from public.services s
+                join public.specialties sp on sp.id = s.specialty_id
+                join public.branches br on br.id = s.branch_id
+                where s.biz_id = b.id and s.active = true and br.is_active = true and sp.slug = p_specialty
+                  and (p_audience is null
+                       or (case when coalesce(b.audience, 'all') = 'all' then coalesce(s.audience, 'all')
+                                else b.audience end) in (p_audience, 'all'))))
+    ), page as (
+        select m.*,
+               row_number() over (order by
+                   case when p_order = 'name' then null else m.review_avg end desc nulls last,
+                   case when p_order = 'name' then null else m.review_count end desc,
+                   m.name, m.id) as position
+        from matched m
+    )
+    select jsonb_build_object(
+        'total', (select count(*) from matched),
+        'rows', coalesce((
+            select jsonb_agg(to_jsonb(p) - 'position' order by p.position)
+            from page p
+            where p.position > greatest(coalesce(p_offset, 0), 0)
+              and p.position <= greatest(coalesce(p_offset, 0), 0) + greatest(least(coalesce(p_limit, 20), 50), 1)
+        ), '[]'::jsonb));
+$function$
+;
+
+-- signature: public.public_specialty_counts(text)
+CREATE OR REPLACE FUNCTION public.public_specialty_counts(p_audience text DEFAULT NULL::text)
+ RETURNS TABLE(slug text, salon_count bigint)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+    with ids as (
+        select unnest(case when p_audience is null then public.public_bookable_business_ids()
+                           else public.public_bookable_business_ids_for(p_audience) end) as id
+    )
+    select sp.slug::text, count(distinct s.biz_id)
+    from public.services s
+    join ids on ids.id = s.biz_id
+    join public.specialties sp on sp.id = s.specialty_id
+    join public.branches br on br.id = s.branch_id
+    join public.businesses b on b.id = s.biz_id
+    where s.active = true and br.is_active = true and sp.slug <> 'other'
+      and (p_audience is null
+           or (case when coalesce(b.audience, 'all') = 'all' then coalesce(s.audience, 'all') else b.audience end)
+              in (p_audience, 'all'))
+    group by sp.slug, sp.sort
+    order by coalesce(sp.sort, 0), sp.slug;
+$function$
+;
+
 -- signature: public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)
 CREATE OR REPLACE FUNCTION public.publish_staff_schedule(p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb, p_cycle_length smallint DEFAULT NULL::smallint)
  RETURNS jsonb

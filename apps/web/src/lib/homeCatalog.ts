@@ -4,9 +4,8 @@ import { unstable_cache } from 'next/cache';
 
 import { HOME_TILE_SLUGS, type HomeSalon } from '@/app/_components/home/homeModel';
 import { logWarn } from '@/lib/log';
-import { publicBusinessSearchFilter } from '@/lib/publicBusinessSearchFilter';
-import { loadBookableBusinessIds } from '@/lib/publicCatalog';
-import { specialtiesAmong, specialtyBusinessIds } from '@/lib/publicSpecialties';
+import { loadCatalogPage } from '@/lib/publicCatalog';
+import { loadSpecialtyCounts } from '@/lib/publicSpecialties';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 /**
@@ -25,45 +24,25 @@ export const HOME_PAGE_SIZE = 20;
 export type HomeCatalogQuery = { audience: ClientAudience | null; q: string; cat: string; specialty: SpecialtySlug | null; page: number };
 export type HomeCatalog = { salons: HomeSalon[]; pages: number };
 
-type BusinessRow = {
-    id: string; slug: string; name: string; address: string | null;
-    review_avg: number | null; review_count: number | null; logo_url?: string | null; cover_url?: string | null;
-};
 type BranchRow = { id: string; biz_id: string; name: string | null; address: string | null };
-
-async function bookableIds(audience: ClientAudience | null): Promise<string[]> {
-    const bookable = await loadBookableBusinessIds(createSupabaseAnonClient(), audience);
-    if (!bookable.ok) throw bookable.error;
-    return bookable.ids;
-}
 
 export async function readHomeCatalog(query: HomeCatalogQuery): Promise<HomeCatalog> {
     const supabase = createSupabaseAnonClient();
-    let catalogIds = await bookableIds(query.audience);
-    if (query.specialty) {
-        const narrowed = await specialtyBusinessIds(supabase, catalogIds, query.specialty, query.audience);
-        if (!narrowed.ok) throw narrowed.error;
-        catalogIds = narrowed.ids;
-    }
+    const page = await loadCatalogPage(supabase, {
+        audience: query.audience,
+        q: query.q,
+        cat: query.cat,
+        specialty: query.specialty,
+        order: 'rating',
+        limit: HOME_PAGE_SIZE,
+        offset: (query.page - 1) * HOME_PAGE_SIZE,
+    });
+    if (!page.ok) throw page.error;
 
-    let request = supabase
-        .from('businesses')
-        .select('id,slug,name,address,review_avg,review_count,logo_url,cover_url', { count: 'exact' })
-        .eq('is_approved', true)
-        .in('id', catalogIds);
-    if (query.q) request = request.or(publicBusinessSearchFilter(query.q));
-    if (query.cat) request = request.contains('categories', [query.cat]);
-    const from = (query.page - 1) * HOME_PAGE_SIZE;
-    const { data: businesses, count, error } = await request
-        .range(from, from + HOME_PAGE_SIZE - 1)
-        .order('review_avg', { ascending: false, nullsFirst: false })
-        .order('review_count', { ascending: false })
-        .order('name', { ascending: true });
-    if (error) throw error;
-
-    const rows = (businesses as BusinessRow[] | null) ?? [];
+    const rows = page.rows;
     const branchesByBiz = new Map<string, BranchRow[]>();
     if (rows.length > 0) {
+        // At most HOME_PAGE_SIZE ids: the page's own businesses.
         const { data: branches, error: branchesError } = await supabase
             .from('branches')
             .select('id, biz_id, name, address')
@@ -77,13 +56,13 @@ export async function readHomeCatalog(query: HomeCatalogQuery): Promise<HomeCata
     }
 
     return {
-        pages: Math.max(1, Math.ceil((count ?? 0) / HOME_PAGE_SIZE)),
+        pages: Math.max(1, Math.ceil(page.total / HOME_PAGE_SIZE)),
         salons: rows.map((row) => ({
             id: row.id,
             slug: row.slug,
             name: row.name,
             address: row.address,
-            review_avg: row.review_avg,
+            review_avg: row.review_avg === null || row.review_avg === undefined ? null : Number(row.review_avg),
             review_count: row.review_count ?? 0,
             logo_url: row.logo_url ?? null,
             cover_url: row.cover_url ?? null,
@@ -94,7 +73,7 @@ export async function readHomeCatalog(query: HomeCatalogQuery): Promise<HomeCata
 
 /** Tiles: specialties with a bookable business for this side. A failed read throws (the page shows no tiles). */
 export async function readHomeTiles(audience: ClientAudience | null): Promise<SpecialtySlug[]> {
-    const result = await specialtiesAmong(createSupabaseAnonClient(), await bookableIds(audience), audience);
+    const result = await loadSpecialtyCounts(createSupabaseAnonClient(), audience);
     if (!result.ok) throw result.error;
     const available = new Set(result.data.map((item) => item.slug));
     return HOME_TILE_SLUGS.filter((slug) => available.has(slug));

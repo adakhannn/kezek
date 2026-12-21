@@ -2,10 +2,8 @@ import { toBusinessAudience, type ClientAudience } from '@shared-client/audience
 import type { SpecialtySlug } from '@shared-client/rankings';
 import type { PublicBusinessDto } from '@shared-client/types';
 
-import { reportDatabaseError } from '@/lib/apiErrorHandler';
-import { loadBookableBusinessIds } from '@/lib/publicCatalog';
-import { specialtyBusinessIds } from '@/lib/publicSpecialties';
-import type { DbQueryClient } from '@/lib/supabaseTypes';
+import { loadCatalogPage } from '@/lib/publicCatalog';
+import type { DbRpcClient } from '@/lib/supabaseTypes';
 
 const LOAD_FAILED = 'Не удалось загрузить список бизнесов';
 
@@ -45,7 +43,7 @@ export async function listMobileBusinesses({
     audience = null,
     specialty = null,
 }: {
-    supabase: DbQueryClient;
+    supabase: DbRpcClient;
     search?: string;
     category?: string;
     page?: number;
@@ -60,64 +58,29 @@ export async function listMobileBusinesses({
     const safePage = Math.max(1, Math.floor(page));
     const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
     const from = (safePage - 1) * safeLimit;
-    const to = from + safeLimit - 1;
 
-    // Only businesses a client can really book (package 3), the same rule as the website catalog.
-    const bookable = await loadBookableBusinessIds(supabase, audience);
-    if (!bookable.ok) {
+    // Only businesses a client can really book (package 3), the same rule as the website catalog, filtered
+    // and paged in one SQL call (audit A8).
+    const result = await loadCatalogPage(supabase, {
+        audience,
+        q: rawSearch,
+        cat: rawCategory,
+        specialty,
+        order: 'name',
+        limit: safeLimit,
+        offset: from,
+    });
+    if (!result.ok) {
         return {
             ok: false,
             error: 'internal',
-            // loadBookableBusinessIds already logged the database error.
+            // loadCatalogPage already logged the database error.
             message: LOAD_FAILED,
             status: 500,
         };
     }
 
-    let catalogIds = bookable.ids;
-    if (specialty) {
-        const narrowed = await specialtyBusinessIds(supabase, catalogIds, specialty, audience);
-        if (!narrowed.ok) {
-            return {
-                ok: false,
-                error: 'internal',
-                message: reportDatabaseError('MobileBusinesses', narrowed.error, LOAD_FAILED),
-                status: 500,
-            };
-        }
-        catalogIds = narrowed.ids;
-    }
-
-    let query = supabase
-        .from('businesses')
-        .select('id,name,slug,address,phones,categories,review_avg,review_count,logo_url,cover_url,audience')
-        .eq('is_approved', true)
-        .in('id', catalogIds);
-
-    if (rawSearch) {
-        const safeQ = rawSearch.slice(0, 100).replace(/[%_\\]/g, (char) => `\\${char}`);
-        const searchPattern = `%${safeQ}%`;
-        query = query.or(`name.ilike.${searchPattern},address.ilike.${searchPattern}`);
-    }
-
-    if (rawCategory) {
-        query = query.contains('categories', [rawCategory]);
-    }
-
-    const { data, error } = await query
-        .order('name', { ascending: true })
-        .range(from, to);
-
-    if (error) {
-        return {
-            ok: false,
-            error: 'internal',
-            message: reportDatabaseError('MobileBusinesses', error, LOAD_FAILED),
-            status: 500,
-        };
-    }
-
-    const rows = (data ?? []) as BusinessRow[];
+    const rows: BusinessRow[] = result.rows;
 
     return {
         ok: true,

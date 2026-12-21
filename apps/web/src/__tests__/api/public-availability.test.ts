@@ -391,18 +391,16 @@ describe('GET /api/public/availability/days', () => {
 });
 
 describe('GET /api/public/specialties', () => {
-    const services = (rows: unknown[]): Result => ({ data: rows, error: null });
-
-    test('specialties with bookable salons for the side, by sort, without «other»', async () => {
-        const fake = fakeClient({
-            services: services([
-                { biz_id: BIZ_A, audience: 'all', specialty: { slug: 'nails', sort: 30 }, business: { audience: 'all' } },
-                { biz_id: BIZ_A, audience: 'women', specialty: { slug: 'hair', sort: 10 }, business: { audience: 'all' } },
-                { biz_id: BIZ_B, audience: 'all', specialty: { slug: 'hair', sort: 10 }, business: { audience: 'all' } },
-                { biz_id: BIZ_B, audience: 'men', specialty: { slug: 'barber', sort: 20 }, business: { audience: 'all' } },
-                { biz_id: BIZ_B, audience: 'all', specialty: { slug: 'other', sort: 100 }, business: { audience: 'all' } },
-            ]),
-        }, ({ name }) => ({ data: name.startsWith('public_bookable_business_ids') ? [BIZ_A, BIZ_B] : null, error: null }));
+    test('specialties with bookable salons for the side, by sort, from one SQL call', async () => {
+        // public_specialty_counts (audit A8) already filters, counts and sorts; the route maps the rows.
+        const fake = fakeClient({}, ({ name, args }) => ({
+            data: name === 'public_specialty_counts'
+                ? (args.p_audience === 'women'
+                    ? [{ slug: 'hair', salon_count: 2 }, { slug: 'nails', salon_count: 1 }]
+                    : [{ slug: 'hair', salon_count: 2 }, { slug: 'barber', salon_count: 1 }, { slug: 'nails', salon_count: '1' }])
+                : null,
+            error: null,
+        }));
         (createSupabaseAnonClient as jest.Mock).mockReturnValue(fake.client);
 
         const all = await specialtiesGET(request('/api/public/specialties'));
@@ -413,10 +411,12 @@ describe('GET /api/public/specialties', () => {
             { slug: 'barber', salonCount: 1 },
             { slug: 'nails', salonCount: 1 },
         ]);
+        expect(fake.rpcCalls.at(-1)).toEqual({ name: 'public_specialty_counts', args: {} });
 
         const women = await (await specialtiesGET(request('/api/public/specialties?audience=women'))).json();
         expect(women.data).toEqual([{ slug: 'hair', salonCount: 2 }, { slug: 'nails', salonCount: 1 }]);
-        expect(fake.rpcCalls.at(-1)).toEqual({ name: 'public_bookable_business_ids_for', args: { p_audience: 'women' } });
+        expect(fake.rpcCalls.at(-1)).toEqual({ name: 'public_specialty_counts', args: { p_audience: 'women' } });
+        expect(fake.tableCalls).toHaveLength(0);
     });
 
     test('400 for a wrong audience; 500 when the catalogue fails', async () => {

@@ -10709,6 +10709,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.public_catalog_businesses(text,text,text,text,text,integer,integer)": {
+      "arguments": "p_audience text DEFAULT NULL::text, p_q text DEFAULT NULL::text, p_cat text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text, p_order text DEFAULT 'rating'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0",
+      "body": "4bb5c386e4a067bcebd9838f0b3bb2b1",
+      "config": [
+        "search_path=\"\""
+      ],
+      "definer": false,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.public_specialty_counts(text)": {
+      "arguments": "p_audience text DEFAULT NULL::text",
+      "body": "33bab92349bfdd71c409df30c6d88112",
+      "config": [
+        "search_path=\"\""
+      ],
+      "definer": false,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(slug text, salon_count bigint)",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb, p_cycle_length smallint DEFAULT NULL::smallint",
       "body": "61fd1bda2830d18458a2ab627d3e3f8f",

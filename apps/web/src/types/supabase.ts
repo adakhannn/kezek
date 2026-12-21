@@ -12698,6 +12698,27 @@ export type Database = {
                 };
                 Returns: (string)[];
             };
+            "public_catalog_businesses": {
+                Args: {
+                    "p_audience"?: string;
+                    "p_cat"?: string;
+                    "p_limit"?: number;
+                    "p_offset"?: number;
+                    "p_order"?: string;
+                    "p_q"?: string;
+                    "p_specialty"?: string;
+                };
+                Returns: Json;
+            };
+            "public_specialty_counts": {
+                Args: {
+                    "p_audience"?: string;
+                };
+                Returns: {
+                    "salon_count": number;
+                    "slug": string;
+                }[];
+            };
             "publish_staff_schedule": {
                 Args: {
                     "p_actor": string;

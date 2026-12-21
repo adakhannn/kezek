@@ -33,7 +33,10 @@ function setup(businesses: unknown[]) {
     (getServerLocale as jest.Mock).mockResolvedValue('ru');
     (getT as jest.Mock).mockReturnValue(t);
     (useLanguage as jest.Mock).mockReturnValue({ locale: 'ru', t });
-    const rpc = jest.fn().mockResolvedValue({ data: businesses.map((row) => (row as { id: string }).id), error: null });
+    // The catalog page and the tiles are SQL functions since audit A8.
+    const rpc = jest.fn(async (name: string) => (name === 'public_catalog_businesses'
+        ? { data: { total: businesses.length, rows: businesses }, error: null }
+        : { data: [], error: null }));
     (createSupabaseAnonClient as jest.Mock).mockReturnValue({
         rpc,
         from: (table: string) => responseQuery(table === 'businesses' ? businesses : [], businesses.length),
@@ -65,7 +68,7 @@ it('first visit: the whole catalogue and the question; an answer is saved in the
 
     await renderHome();
 
-    expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids');
+    expect(rpc.mock.calls.find(([name]) => name === 'public_catalog_businesses')?.[1]).not.toHaveProperty('p_audience');
     const prompt = screen.getByTestId('audience-prompt');
     expect(prompt.textContent).toContain(ru['audience.prompt.title']);
     expect(screen.queryByTestId('audience-dropdown')).toBeNull();
@@ -95,7 +98,7 @@ it('with a side: the list is narrowed in SQL; the dropdown sheet switches it and
 
     await renderHome();
 
-    expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids_for', { p_audience: 'men' });
+    expect(rpc).toHaveBeenCalledWith('public_catalog_businesses', expect.objectContaining({ p_audience: 'men' }));
     expect(screen.queryByTestId('audience-prompt')).toBeNull();
     fireEvent.click(screen.getByTestId('audience-dropdown'));
     const sheet = screen.getByRole('dialog', { name: ru['audience.prompt.title'] });

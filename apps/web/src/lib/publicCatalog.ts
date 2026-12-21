@@ -1,4 +1,5 @@
 import type { ClientAudience } from '@shared-client/audience';
+import type { SpecialtySlug } from '@shared-client/rankings';
 
 import { logError } from '@/lib/log';
 import type { DbRpcClient } from '@/lib/supabaseTypes';
@@ -16,6 +17,54 @@ import type { DbRpcClient } from '@/lib/supabaseTypes';
  */
 
 export type BookableIdsResult = { ok: true; ids: string[] } | { ok: false; error: unknown };
+
+/** One business of a catalog page (public_catalog_businesses). */
+export type CatalogBusinessRow = {
+    id: string;
+    slug: string;
+    name: string;
+    address: string | null;
+    phones: string[] | null;
+    categories: string[] | null;
+    review_avg: number | string | null;
+    review_count: number | null;
+    logo_url: string | null;
+    cover_url: string | null;
+    audience: string | null;
+};
+
+export type CatalogPageQuery = {
+    audience: ClientAudience | null;
+    q?: string;
+    cat?: string;
+    specialty?: SpecialtySlug | null;
+    /** rating: rating, then review count, then name (website home); name: by name (app catalog). */
+    order: 'rating' | 'name';
+    limit: number;
+    offset: number;
+};
+
+export type CatalogPageResult = { ok: true; total: number; rows: CatalogBusinessRow[] } | { ok: false; error: unknown };
+
+/**
+ * One page of the public catalog in one database call (audit A8): bookable for the side, approved, search,
+ * category and specialty are filtered in SQL (public_catalog_businesses, 20261231500000), so no list of ids
+ * travels in a request URL however many businesses there are.
+ */
+export async function loadCatalogPage(supabase: DbRpcClient, query: CatalogPageQuery): Promise<CatalogPageResult> {
+    const args: Record<string, string | number> = { p_order: query.order, p_limit: query.limit, p_offset: query.offset };
+    if (query.audience) args.p_audience = query.audience;
+    if (query.q) args.p_q = query.q;
+    if (query.cat) args.p_cat = query.cat;
+    if (query.specialty) args.p_specialty = query.specialty;
+    const { data, error } = await supabase.rpc('public_catalog_businesses', args);
+    if (error) {
+        logError('PublicCatalog', 'Failed to read a catalog page', error);
+        return { ok: false, error };
+    }
+    const answer = (data ?? {}) as { total?: number; rows?: CatalogBusinessRow[] };
+    return { ok: true, total: Number(answer.total ?? 0), rows: Array.isArray(answer.rows) ? answer.rows : [] };
+}
 
 export async function loadBookableBusinessIds(
     supabase: DbRpcClient,
