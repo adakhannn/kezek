@@ -71,7 +71,7 @@ const off = (...sections: string[]) => ({ data: sections.map((section) => ({ sec
 
 beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...ENV, SUPPLIES_ENABLED: 'true', ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real', RETURN_REMINDERS_ENABLED: 'true' };
+    process.env = { ...ENV, SUPPLIES_ENABLED: 'true', ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real', RETURN_REMINDERS_ENABLED: 'true' };
     tables = {
         business_sections: { data: [] },
         businesses: { data: {

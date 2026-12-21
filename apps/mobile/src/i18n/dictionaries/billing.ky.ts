@@ -101,7 +101,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.plans.noClientChat': 'Кардарлар үчүн чатта жазылуу (сайт жана WhatsApp): кирбейт',
     'billing.plans.weeklyDigest': 'Жуманын жыйынтыгы почтага: кирет (курамы тарифке жараша)',
     'billing.plans.sectionsNote': 'Керексиз бөлүмдөрдү кабинеттен жашырса болот; тарифтин баасы өзгөрбөйт.',
-    'billing.plans.aiNote': 'ИИ-жардамчынын жана чатта жазылуунун лимиттери календардык ай боюнча эсептелет. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
+    'billing.plans.aiNote': 'ИИнин лимиттери календардык ай боюнча эсептелет. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
     'billing.count.questions.one': '{count} суроо',
     'billing.count.questions.few': '{count} суроо',
     'billing.count.questions.many': '{count} суроо',

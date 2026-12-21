@@ -74,7 +74,7 @@ API-адрес из заголовка, ответ 2xx) выключают пи�
    Если в эту или прошлую неделю раздел «Финансы» был выключен хотя бы день, вместо выручки, визитов и сравнения сводка
    называет эти дни (`finance_off`), а совет не строится на деньгах. Не прочитали эти дни — сборка повторится, а не пришлёт нули.
 3. Совет ([weeklyDigestAdvice](../../apps/web/src/lib/weeklyDigest/weeklyDigestAdvice.ts)) — только при
-   `ASSISTANT_ENABLED=true` и ключе Anthropic. `weekly_digest_reserve_advice` резервирует вызов под общим потолком месяца
+   `ASSISTANT_ENABLED=true`, `CABINET_ASSISTANT_ENABLED=true` и ключе Anthropic. `weekly_digest_reserve_advice` резервирует вызов под общим потолком месяца
    (UTC): потрачено + незакрытые резервы по худшей цене ($0,10) + $0,10 ≤ потолка; иначе `refused` (`cost_cap`).
    Вызов — как у «Помощника»: `ASSISTANT_MODEL` (по умолчанию `claude-opus-5-5`), замороженный system prompt с
    кешированием, adaptive thinking, effort `low`, `max_tokens` 1024, таймаут 30 с, 1 повтор, server-side fallback при

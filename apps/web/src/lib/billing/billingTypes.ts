@@ -16,8 +16,8 @@ export type BillingCatalogPlan = BillingPlanName & {
     max_active_staff: number | null;
     max_branches: number;
     whatsapp_monthly_quota: number;
-    /** Questions to the AI assistant «Помощник» per calendar month (0 = not included). */
-    assistant_monthly_quota: number;
+    /** Questions to the AI assistant «Помощник» per calendar month (0 = not included; absent while «Помощник» is off for everyone). */
+    assistant_monthly_quota?: number;
     /** Client messages of «Чат-запись для клиентов» per calendar month (0 = not included). */
     client_assistant_monthly_quota: number;
     features: string[];

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
-import { PLAN_CATALOG_COLUMNS, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
+import { PLAN_CATALOG_COLUMNS, publicEntitlements, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
 import { billingFailure, type BillingFailure } from '@/lib/billing/billingErrors';
 import { offerUrlOrDefault, tariffRulesUrlOrDefault } from '@/lib/billing/billingLinks';
 import { checkImageUpload } from '@/lib/imageUpload';
@@ -126,7 +126,7 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             can_manage: role === 'owner',
             can_cancel_renewal: role === 'owner' || role === 'super_admin',
             can_report_payment: true,
-            entitlements: entitlements.data,
+            entitlements: publicEntitlements(entitlements.data),
             // Effective AI quotas (a cost cap of 0 reads «не входит»); the caps themselves stay here.
             plans: (plans.data ?? []).map(row => publicPlanRow(row as Parameters<typeof publicPlanRow>[0])),
             offer: {
@@ -269,7 +269,7 @@ export async function reportBillingPayment(admin: Admin, params: {
 export async function setBillingRenewal(admin: Admin, bizId: string, userId: string, cancel: boolean): Promise<BillingResult<unknown>> {
     const { data, error } = await admin.rpc('set_billing_cancel_at_period_end', { p_biz: bizId, p_cancel: cancel, p_actor: userId });
     if (error) return billingFailure('BillingRenewal', error);
-    return { ok: true, data: { entitlements: data } };
+    return { ok: true, data: { entitlements: publicEntitlements(data) } };
 }
 
 export const onlineStaffSchema = z.object({ staff_ids: z.array(z.string().uuid()).max(1000) }).strict();
@@ -286,7 +286,7 @@ export const downgradeSchema = z.object({ plan_code: z.string().trim().regex(/^[
 export async function setBillingDowngrade(admin: Admin, bizId: string, userId: string, planCode: string | null): Promise<BillingResult<unknown>> {
     const { data, error } = await admin.rpc('set_billing_pending_downgrade', { p_biz: bizId, p_plan: nullableArg(planCode), p_actor: userId });
     if (error) return billingFailure('BillingDowngrade', error);
-    return { ok: true, data: { entitlements: data } };
+    return { ok: true, data: { entitlements: publicEntitlements(data) } };
 }
 
 /** GET /api/dashboard/billing/invoices/[id]: the printable invoice (snapshots as issued) and its payments. */

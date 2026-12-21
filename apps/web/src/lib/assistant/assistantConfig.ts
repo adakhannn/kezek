@@ -1,6 +1,8 @@
 /**
  * The deployment gate and the bounds of the AI business assistant «Помощник» (docs/assistant/ASSISTANT.md).
- * On only when ASSISTANT_ENABLED === 'true' AND ANTHROPIC_API_KEY is set (the owner sets both in Vercel); off, the chat
+ * ASSISTANT_ENABLED === 'true' AND ANTHROPIC_API_KEY switch on the model for every feature (the client booking chats
+ * too). «Помощник» in the cabinet and «Совет ИИ» of the weekly digest also need CABINET_ASSISTANT_ENABLED === 'true':
+ * they stay off until the paid plans start (audit P6). Off, the chat
  * answers 503 assistant_unavailable, the quota endpoint says enabled:false and the dashboard shows no nav item.
  */
 
@@ -33,6 +35,11 @@ export const ASSISTANT_LIMITS = {
 
 export function assistantEnabled(): boolean {
     return process.env.ASSISTANT_ENABLED === 'true' && Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+}
+
+/** «Помощник» of the cabinet and «Совет ИИ»; the client booking chats do not depend on it. */
+export function cabinetAssistantEnabled(): boolean {
+    return assistantEnabled() && process.env.CABINET_ASSISTANT_ENABLED === 'true';
 }
 
 export function assistantModel(): string {

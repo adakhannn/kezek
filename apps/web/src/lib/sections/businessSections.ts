@@ -8,7 +8,7 @@ import { cache } from 'react';
 import { SECTION_OFF_MESSAGES } from './sectionOff';
 
 import { createErrorResponse } from '@/lib/apiErrorHandler';
-import { assistantEnabled } from '@/lib/assistant/assistantConfig';
+import { cabinetAssistantEnabled } from '@/lib/assistant/assistantConfig';
 import { logError, logWarn } from '@/lib/log';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -42,7 +42,7 @@ export const sectionOff = (rows: readonly SectionRow[] | null, section: Business
 
 /** What this deployment has. A section without its own deployment switch is always there. */
 export function deploymentSections() {
-    return { supplies: suppliesEnabled(), assistant: assistantEnabled() };
+    return { supplies: suppliesEnabled(), assistant: cabinetAssistantEnabled() };
 }
 
 /** What clients hold now: the numbers of the dialog and the «closing» state. null = not read (logged; never throws). */

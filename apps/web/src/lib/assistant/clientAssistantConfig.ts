@@ -2,7 +2,7 @@ import { ASSISTANT_DEFAULT_MODEL, assistantEnabled } from '@/lib/assistant/assis
 
 /**
  * The client booking chat «Записаться в чате» (AI assistant v3, docs/assistant/ASSISTANT.md §v3). The deployment gate is
- * the owner assistant's (ASSISTANT_ENABLED + ANTHROPIC_API_KEY); a salon also has to opt in
+ * ASSISTANT_ENABLED + ANTHROPIC_API_KEY (CABINET_ASSISTANT_ENABLED does not matter here); a salon also has to opt in
  * (businesses.client_assistant_enabled) and have messages of its tariff left.
  */
 export function clientAssistantEnabled(): boolean {

@@ -9,7 +9,7 @@ import { createErrorResponse, createSuccessResponse, featureDisabledResponse } f
 import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
-import { ASSISTANT_LIMITS, assistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
+import { ASSISTANT_LIMITS, cabinetAssistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
 import { assistantText, serverAssistantRu as M } from '@/lib/assistant/assistantMessages';
 import { assistantContextMessage } from '@/lib/assistant/assistantPrompt';
 import { readAssistantQuota, reserveAssistantQuestion, settleAssistantQuestion } from '@/lib/assistant/assistantQuotaService';
@@ -76,8 +76,8 @@ const unavailable = () => featureDisabledResponse(M['server.assistant.unavailabl
 export async function runAssistantQuotaHttp(req?: Request): Promise<NextResponse> {
     const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
-    const sectionOff = assistantEnabled() && await sectionDenial(ctx.admin, ctx.manager.bizId, 'assistant') !== null;
-    if (!assistantEnabled() || sectionOff) {
+    const sectionOff = cabinetAssistantEnabled() && await sectionDenial(ctx.admin, ctx.manager.bizId, 'assistant') !== null;
+    if (!cabinetAssistantEnabled() || sectionOff) {
         return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null, exhausted_reason: null, ...(sectionOff ? { section_off: true } : {}) });
     }
     const quota = await readAssistantQuota(ctx.admin, ctx.manager.bizId, ctx.manager.userId);
@@ -180,7 +180,7 @@ function keepAliveUntil(done: Promise<unknown>) {
 
 /** POST /api/dashboard/assistant/chat */
 export async function runAssistantChatHttp(req: Request): Promise<Response> {
-    if (!assistantEnabled()) return unavailable();
+    if (!cabinetAssistantEnabled()) return unavailable();
     const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
     const { bizId, userId } = ctx.manager;

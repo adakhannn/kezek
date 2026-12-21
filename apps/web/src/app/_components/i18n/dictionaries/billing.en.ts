@@ -222,7 +222,7 @@ export const billingEn = {
     'billing.plans.noAssistant': 'AI assistant: not included',
     'billing.plans.clientChat': 'Chat booking for clients (site and messengers): {value} per month',
     'billing.plans.noClientChat': 'Chat booking for clients (site and messengers): not included',
-    'billing.plans.aiNote': 'AI assistant and chat booking limits count per calendar month. With very long questions, the limit may run out sooner.',
+    'billing.plans.aiNote': 'AI limits count per calendar month. With very long questions, the limit may run out sooner.',
     'billing.count.questions.one': '{count} question',
     'billing.count.questions.few': '{count} questions',
     'billing.count.questions.many': '{count} questions',

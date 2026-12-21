@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
-import { assistantEnabled } from '@/lib/assistant/assistantConfig';
+import { cabinetAssistantEnabled } from '@/lib/assistant/assistantConfig';
 import {
     cancelAssistantDraft, confirmAssistantDraft, normalizeClientName, normalizeContactPhone, type DraftContact, type DraftRpc,
 } from '@/lib/assistant/assistantDraftService';
@@ -33,7 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Scope = { bizId: string; userId: string; draftId: string; admin: ReturnType<typeof getServiceClient> };
 
 async function resolveScope(req: Request, context: unknown): Promise<Scope | NextResponse> {
-    if (!assistantEnabled()) return featureDisabledResponse(M['server.assistant.unavailable'], 'assistant_unavailable');
+    if (!cabinetAssistantEnabled()) return featureDisabledResponse(M['server.assistant.unavailable'], 'assistant_unavailable');
     let manager: Awaited<ReturnType<typeof getBizContextForManagers>>;
     try {
         manager = await getBizContextForManagers();

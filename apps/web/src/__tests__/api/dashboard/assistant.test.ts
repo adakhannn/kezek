@@ -96,7 +96,7 @@ const settleCall = () => rpc.mock.calls.find(([name]) => name === 'assistant_set
 beforeEach(() => {
     jest.clearAllMocks();
     sent.length = 0;
-    process.env = { ...ENV, ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' };
+    process.env = { ...ENV, ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' };
     delete process.env.ASSISTANT_MODEL;
     getBizContextForManagers.mockResolvedValue({
         supabase: {}, userId: 'user-1', bizId: 'biz-1', business: { id: 'biz-1', name: 'Салон', tz: 'Asia/Bishkek' },
@@ -126,6 +126,12 @@ describe('GET /api/dashboard/assistant/quota', () => {
         process.env.ASSISTANT_ENABLED = 'false';
         expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ ok: true, enabled: false });
         delete process.env.ASSISTANT_ENABLED;
+        expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ enabled: false });
+        // The model is on for the client chats, the cabinet assistant is not (audit P6).
+        process.env.ASSISTANT_ENABLED = 'true';
+        delete process.env.CABINET_ASSISTANT_ENABLED;
+        expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ enabled: false });
+        process.env.CABINET_ASSISTANT_ENABLED = 'true';
         process.env.ANTHROPIC_API_KEY = '';
         expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ enabled: false });
         expect(rpc).not.toHaveBeenCalled();

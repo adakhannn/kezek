@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
-import { assistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
+import { cabinetAssistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
 import { getRecipient, type AdminClient } from '@/lib/businessRoleApplicationNotificationService';
 import { getEmailFrom, getResendApiKey, getSiteOrigin } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
@@ -104,7 +104,7 @@ async function ownerLocale(admin: Admin, ownerId: string): Promise<'ru' | 'ky' |
 /** The advice under the cost guard; null when it is refused, off or fails. The digest never waits on it beyond one call. */
 async function adviceFor(admin: Admin, claim: BuildClaim, data: WeeklyDigestData, deps: WeeklyDigestDeps, result: WeeklyDigestRunResult): Promise<string | null> {
     if (claim.advice) return claim.advice;
-    const client = deps.anthropic ? deps.anthropic() : (assistantEnabled() ? createAssistantClient() : null);
+    const client = deps.anthropic ? deps.anthropic() : (cabinetAssistantEnabled() ? createAssistantClient() : null);
     if (!client) return null;
     const { data: reserved, error } = await admin.rpc('weekly_digest_reserve_advice', { p_id: claim.id, p_lease: claim.lease_token });
     if (error) {

@@ -20,7 +20,7 @@ jest.mock('@/lib/senders/telegram', () => ({ sendTelegram: jest.fn() }));
 jest.mock('@/lib/env', () => ({
     getEmailFrom: () => 'Kezek <noreply@example.test>', getResendApiKey: () => 're_test', getSiteOrigin: () => 'https://kezek.vercel.app',
 }));
-jest.mock('@/lib/assistant/assistantConfig', () => ({ assistantEnabled: () => false, assistantModel: () => 'claude-opus-5-5' }));
+jest.mock('@/lib/assistant/assistantConfig', () => ({ cabinetAssistantEnabled: () => false, assistantModel: () => 'claude-opus-5-5' }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
 const { buildWeeklyDigestData } = jest.requireMock('@/lib/weeklyDigest/weeklyDigestData');

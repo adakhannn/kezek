@@ -128,7 +128,7 @@ export function PlanCards({
             })}
             {plans.some(plan => aiPlanLines(plan, t, locale).length > 0) ? (
                 <p className="type-caption text-[var(--text-muted)] sm:col-span-2 xl:col-span-4" data-testid="plan-cards-ai-note">
-                    {t('billing.plans.aiNote', 'Лимиты ИИ-помощника и чат-записи считаются по календарному месяцу. При очень длинных вопросах лимит может закончиться раньше.')}
+                    {t('billing.plans.aiNote', 'Лимиты ИИ считаются по календарному месяцу. При очень длинных вопросах лимит может закончиться раньше.')}
                 </p>
             ) : null}
         </div>

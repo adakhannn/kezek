@@ -54,7 +54,7 @@ const cancel = (id = DRAFT) => cancelPOST(new Request(`http://localhost/api/dash
 
 beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...ENV, ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' };
+    process.env = { ...ENV, ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' };
     getBizContextForManagers.mockResolvedValue({ supabase: {}, userId: 'user-1', bizId: BIZ, business: { id: BIZ, tz: 'Asia/Bishkek' } });
     getServiceClient.mockReturnValue({ rpc });
     checkVerifiedPrincipalRateLimit.mockResolvedValue({ success: true });

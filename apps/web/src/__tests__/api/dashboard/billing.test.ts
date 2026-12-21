@@ -147,7 +147,10 @@ describe('GET /api/dashboard/billing', () => {
         };
         admin.rpc.mockImplementation(async (name: string) => ({ data: name === 'business_entitlements' ? entitlements : [], error: null }));
 
-        const body = await (await overview(read())).json();
+        // «Помощник» is on for the deployment; off, its quota and limit are left out (pricingAiQuotas.test.tsx).
+        const env = process.env;
+        process.env = { ...env, ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' };
+        const body = await (await overview(read())).json().finally(() => { process.env = env; });
         const columns = String((tables.billing_plans.select as jest.Mock).mock.calls[0][0]);
         expect(columns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_quota', 'client_assistant_monthly_quota']));
         expect(columns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_cost_cap_micro_usd', 'client_assistant_monthly_cost_cap_micro_usd']));

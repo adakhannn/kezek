@@ -5,7 +5,7 @@ import { en } from '@/app/_components/i18n/dictionaries/en';
 import { ky } from '@/app/_components/i18n/dictionaries/ky';
 import { ru } from '@/app/_components/i18n/dictionaries/ru';
 import PricingPage from '@/app/pricing/page';
-import { effectiveAiQuota, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
+import { effectiveAiQuota, publicEntitlements, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
 import { aiCountText, aiPlanLines, planLimitLines } from '@/lib/billing/aiQuotaText';
 import { formatCount } from '@/lib/billing/billingFormat';
 import { readPublicPlanCatalog, type PublicPlanCatalog } from '@/lib/billing/publicCatalog';
@@ -34,6 +34,10 @@ jest.mock('@/app/_components/i18n/server', () => {
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 
 type Dictionary = Record<string, string>;
+
+const ENV = process.env;
+beforeEach(() => { process.env = { ...ENV, ASSISTANT_ENABLED: 'true', CABINET_ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real' }; });
+afterAll(() => { process.env = ENV; });
 const translator = (dictionary: Dictionary) => (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key;
 const NBSP = ' ';
 
@@ -100,6 +104,16 @@ describe('effective AI quotas (server side)', () => {
         const row = publicPlanRow({ ...withCaps(PLANS)[1], client_assistant_monthly_cost_cap_micro_usd: 0 });
         expect([row.assistant_monthly_quota, row.client_assistant_monthly_quota]).toEqual([100, 0]);
         expect(Object.keys(row).some(key => key.includes('cost_cap'))).toBe(false);
+    });
+
+    test('«Помощник» off for the deployment: no quota of it anywhere, the client chat stays', () => {
+        delete process.env.CABINET_ASSISTANT_ENABLED;
+        const row = publicPlanRow(withCaps(PLANS)[1]);
+        expect(Object.keys(row).some(key => key.includes('cost_cap'))).toBe(false);
+        expect(aiPlanLines(row, translator(ru as Dictionary), 'ru')).toEqual(['Чат-запись для клиентов (сайт и мессенджеры): 200 сообщений в месяц']);
+        const limits = { active_staff: 5, assistant_monthly: 50, client_assistant_monthly: 100 };
+        expect(publicEntitlements({ launched: false, limits })).toEqual({ launched: false, limits: { active_staff: 5, client_assistant_monthly: 100 } });
+        expect(publicEntitlements(null)).toBeNull();
     });
 });
 

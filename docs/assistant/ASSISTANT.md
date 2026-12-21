@@ -14,7 +14,8 @@ API — [BUSINESS_WORKFLOWS](../api/BUSINESS_WORKFLOWS.md#get-apidashboardassist
 
 | Переменная | Смысл |
 | --- | --- |
-| `ASSISTANT_ENABLED` | Только точное `true` включает помощника |
+| `ASSISTANT_ENABLED` | Только точное `true` включает модель ИИ: чат-запись для клиентов и, вместе со следующей переменной, помощника |
+| `CABINET_ASSISTANT_ENABLED` | Только точное `true` показывает «Помощника» в кабинете и «Совет ИИ» в «Итогах недели». До запуска тарифов не задаётся (аудит P6, 22.12.2026) |
 | `ANTHROPIC_API_KEY` | Ключ Anthropic, только сервер. Без него помощник выключен, даже если `ASSISTANT_ENABLED=true` |
 | `ASSISTANT_MODEL` | Модель, по умолчанию `claude-opus-5-5`; значение не похожее на id модели (строчные буквы, цифры, `.`, `-`) заменяется умолчанием |
 | `CLIENT_ASSISTANT_MODEL` | Модель клиентского чата v3 «Записаться в чате», по умолчанию `claude-opus-5-5`; та же проверка, что у `ASSISTANT_MODEL` (от `ASSISTANT_MODEL` не зависит) |
@@ -259,7 +260,7 @@ RLS включён, доступ только service role, функции `SECU
 
 ### Включение и что видит страница
 
-- Развёртывание: тот же шлюз, что у «Помощника» (`ASSISTANT_ENABLED` + `ANTHROPIC_API_KEY`); модель — своя,
+- Развёртывание: `ASSISTANT_ENABLED` + `ANTHROPIC_API_KEY` (`CABINET_ASSISTANT_ENABLED` на чат не влияет); модель — своя,
   `CLIENT_ASSISTANT_MODEL` (по умолчанию `claude-opus-5-5`).
 - Салон: `businesses.client_assistant_enabled` (по умолчанию выключено), переключает владелец или платформенный админ.
 - Страница спрашивает `GET /api/public/salons/[slug]/assistant`; вход в чат появляется, только если ответ `enabled: true`.

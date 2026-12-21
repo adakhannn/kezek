@@ -222,7 +222,7 @@ export const billingKy = {
     'billing.plans.noAssistant': 'ИИ-жардамчы: кирбейт',
     'billing.plans.clientChat': 'Кардарлар үчүн чатта жазылуу (сайт жана мессенджерлер): айына {value}',
     'billing.plans.noClientChat': 'Кардарлар үчүн чатта жазылуу (сайт жана мессенджерлер): кирбейт',
-    'billing.plans.aiNote': 'ИИ-жардамчынын жана чатта жазылуунун лимиттери календардык ай боюнча эсептелет. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
+    'billing.plans.aiNote': 'ИИнин лимиттери календардык ай боюнча эсептелет. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
     'billing.count.questions.one': '{count} суроо',
     'billing.count.questions.few': '{count} суроо',
     'billing.count.questions.many': '{count} суроо',
