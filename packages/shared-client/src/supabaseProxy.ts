@@ -89,6 +89,16 @@ export function supabaseRouteState(config: SupabaseProxyConfig | null): RouteSta
     return config ? routeFor(config.supabaseOrigin).state : 'direct';
 }
 
+/**
+ * The last answer about the direct address may no longer hold: the next request checks it again. For a caller whose
+ * own timeout aborted a request: an address that is dropped silently never fails at the network level, so without
+ * this every later request would wait out the timeout too. Nothing is sent or repeated here.
+ */
+export function forgetSupabaseRoute(config: SupabaseProxyConfig | null): void {
+    const route = config ? routes.get(config.supabaseOrigin) : undefined;
+    if (route && !route.probe) route.state = 'unknown';
+}
+
 /** Tests only. */
 export function resetSupabaseRoutesForTests(): void {
     routes.clear();
@@ -147,7 +157,8 @@ function isAbortError(error: unknown): boolean {
  *   the address is blocked, a write is not repeated (it may have reached Supabase) and fails as before.
  * - A proxy request that fails at the network level fails, and the next request checks again (offline).
  * - When the server answers that the proxy is switched off, this and later requests go direct.
- * A caller's abort (timeouts included) is never retried.
+ * A caller's abort (timeouts included) is never retried; a caller with its own timeout reports it with
+ * forgetSupabaseRoute, so that the next request checks the address again.
  */
 export function createSupabaseProxyFetch(
     config: SupabaseProxyConfig | null,

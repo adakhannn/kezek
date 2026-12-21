@@ -10,9 +10,9 @@ export const SUPABASE_REQUEST_TIMEOUT_MS = 20_000;
 /**
  * `fetch` for createClient({ global: { fetch } }): aborts after `timeoutMs` with TimeoutError, which
  * the screens already map to the localized "check your connection" message. An abort by the caller
- * (supabase-js cancelling its own request) stays an AbortError.
+ * (supabase-js cancelling its own request) stays an AbortError. `onTimeout` runs when the bound was hit.
  */
-export function createSupabaseFetch(timeoutMs = SUPABASE_REQUEST_TIMEOUT_MS, baseFetch: typeof fetch = fetch): typeof fetch {
+export function createSupabaseFetch(timeoutMs = SUPABASE_REQUEST_TIMEOUT_MS, baseFetch: typeof fetch = fetch, onTimeout?: () => void): typeof fetch {
     return async (input, init = {}) => {
         const controller = new AbortController();
         let timedOut = false;
@@ -29,7 +29,10 @@ export function createSupabaseFetch(timeoutMs = SUPABASE_REQUEST_TIMEOUT_MS, bas
         try {
             return await baseFetch(input, { ...init, signal: controller.signal });
         } catch (error) {
-            if (timedOut) throw new TimeoutError('Supabase request timed out');
+            if (timedOut) {
+                onTimeout?.();
+                throw new TimeoutError('Supabase request timed out');
+            }
             throw error;
         } finally {
             clearTimeout(timer);

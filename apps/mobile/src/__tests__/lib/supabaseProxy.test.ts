@@ -1,7 +1,7 @@
 import { createSupabaseProxyFetch, resetSupabaseRoutesForTests, SUPABASE_PROXY_STATUS_HEADER } from '@shared-client/supabaseProxy';
 
-import { createSupabaseFetch } from '../../lib/supabaseFetch';
 import {
+    appSupabaseClientFetch,
     appSupabaseProxyConfig,
     appSupabaseProxyFetch,
     displayStorageUrl,
@@ -62,16 +62,90 @@ describe('app Supabase proxy (R25-31)', () => {
 
     test('set and blocked: requests are rewritten inside the timeout-bounded fetch, the client URL stays the same', async () => {
         const base = blockedNetwork();
-        const proxyFetch = appSupabaseProxyFetch(appSupabaseProxyConfig(SUPABASE, PROXY))!;
         const realFetch = global.fetch;
         global.fetch = base as unknown as typeof fetch;
         try {
-            await createSupabaseFetch(20_000, proxyFetch)(`${SUPABASE}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' });
+            await appSupabaseClientFetch(appSupabaseProxyConfig(SUPABASE, PROXY))(`${SUPABASE}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' });
         } finally {
             global.fetch = realFetch;
         }
         expect(base.mock.calls.map(([url]) => String(url))).toEqual([HEALTH, `${PROXY}/auth/v1/token?grant_type=refresh_token`]);
         expect((base.mock.calls[1] as unknown as [string, RequestInit])[1].signal).toBeDefined();
+    });
+
+    describe('the app client: direct first, writes never repeated (audit A3)', () => {
+        const REST = `${SUPABASE}/rest/v1`;
+        const realFetch = global.fetch;
+        /** open: Supabase answers; blocked: a network error; silent: packets are dropped, nothing ever answers. */
+        let direct: 'open' | 'blocked' | 'silent';
+        let sent: string[];
+        beforeEach(() => {
+            direct = 'open';
+            sent = [];
+            global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
+                const url = String(input);
+                sent.push(`${init?.method ?? 'GET'} ${url}`);
+                if (!url.startsWith(SUPABASE) || direct === 'open') return Promise.resolve(new Response('{}'));
+                if (direct === 'blocked') return Promise.reject(new TypeError('Network request failed'));
+                return new Promise((_, reject) => {
+                    init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })));
+                });
+            }) as unknown as typeof fetch;
+        });
+        afterEach(() => {
+            jest.useRealTimers();
+            global.fetch = realFetch;
+        });
+        const client = () => appSupabaseClientFetch(appSupabaseProxyConfig(SUPABASE, PROXY));
+
+        test('an open network never touches the proxy, photos included', async () => {
+            process.env[PROXY_ENV] = PROXY;
+            process.env[URL_ENV] = SUPABASE;
+            const request = client();
+            await request(`${REST}/bookings`);
+            await request(`${REST}/bookings`, { method: 'POST', body: '{}' });
+            expect(sent).toEqual([`GET ${HEALTH}`, `GET ${REST}/bookings`, `POST ${REST}/bookings`]);
+            const photo = `${SUPABASE}/storage/v1/object/public/avatars/1.jpg`;
+            expect(displayStorageUrl(photo)).toBe(photo);
+        });
+
+        test.each(['POST', 'PATCH', 'DELETE'])('a %s that failed after it was sent is not replayed through the proxy', async (method) => {
+            const request = client();
+            await request(`${REST}/a`);
+            direct = 'blocked';
+            sent.length = 0;
+            await expect(request(`${REST}/bookings`, { method })).rejects.toThrow('Network request failed');
+            expect(sent).toEqual([`${method} ${REST}/bookings`, `GET ${HEALTH}`]);
+            // The person's own next attempt goes to the proxy at once.
+            await request(`${REST}/bookings`, { method });
+            expect(sent.at(-1)).toBe(`${method} ${PROXY}/rest/v1/bookings`);
+        });
+
+        test('a read that failed mid-session moves to the proxy by itself', async () => {
+            const request = client();
+            await request(`${REST}/a`);
+            direct = 'blocked';
+            sent.length = 0;
+            await expect(request(`${REST}/b`)).resolves.toBeInstanceOf(Response);
+            expect(sent).toEqual([`GET ${REST}/b`, `GET ${HEALTH}`, `GET ${PROXY}/rest/v1/b`]);
+        });
+
+        test('dropped silently: the timed-out request is not repeated, the next one finds the proxy', async () => {
+            jest.useFakeTimers();
+            const request = client();
+            await request(`${REST}/a`);
+            direct = 'silent';
+            sent.length = 0;
+            const write = expect(request(`${REST}/bookings`, { method: 'POST' })).rejects.toThrow('Supabase request timed out');
+            await jest.advanceTimersByTimeAsync(20_000);
+            await write;
+            expect(sent).toEqual([`POST ${REST}/bookings`]);
+
+            const read = request(`${REST}/bookings`);
+            await jest.advanceTimersByTimeAsync(4_000);
+            await expect(read).resolves.toBeInstanceOf(Response);
+            expect(sent.slice(1)).toEqual([`GET ${HEALTH}`, `GET ${PROXY}/rest/v1/bookings`]);
+        });
     });
 
     test('server proxy switched off: falls back to the direct address', async () => {
