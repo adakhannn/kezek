@@ -8,6 +8,8 @@ const historicalSnapshots = new Map([
     ['docs/SCHEDULE_REMOTE_ROLLOUT.md', 'История включения расписаний: 1–9 октября 2026'],
     ['docs/STAFF_SCHEDULE_ROLLBACK.md', 'Исторический откат расписаний: 18 сентября 2026'],
 ]);
+// Written by `next dev` into the working copy and not committed: a map made next to it would list a file the repository lacks.
+const generatedLocalFiles = new Set(['apps/web/AGENTS.md']);
 export const slash = value => value.split(path.sep).join('/');
 
 export function walkFiles(relativeDirectory, accept) {
@@ -27,7 +29,7 @@ export function walkFiles(relativeDirectory, accept) {
 
 export function documentationFiles() {
     const roots = fs.readdirSync(repoRoot, { withFileTypes: true }).filter(entry => entry.isFile() && entry.name.endsWith('.md')).map(entry => entry.name);
-    const nested = ['docs', 'apps', 'packages', 'supabase'].flatMap(directory => walkFiles(directory, file => file.endsWith('.md')));
+    const nested = ['docs', 'apps', 'packages', 'supabase'].flatMap(directory => walkFiles(directory, file => file.endsWith('.md') && !generatedLocalFiles.has(file)));
     return [...new Set([...roots, ...nested])].sort().map(file => {
         if (file === 'AGENTS.md') return { file, kind: 'instructions', title: 'Инструкции агента' };
         if (historicalSnapshots.has(file)) return { file, kind: 'history', title: historicalSnapshots.get(file) };
