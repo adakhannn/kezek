@@ -14,9 +14,8 @@ export class SessionUserMismatchError extends Error {
 
 /**
  * The signed-in account for an account screen (cabinet, profile), consistent with the session the
- * app shows. These screens mount the moment RootNavigator sees the sign-in; the shared ['user']
- * read may still hold the answer given before it ("nobody", or a read that raced the sign-in, as
- * the first screen after a Google sign-in did on 2 Dec). When the cached user is not the session's
+ * app shows. Every auth event writes the shared ['user'] query (setCurrentUser, audit M9), so the two
+ * agree; this is the guard for a later read that disagrees. When the cached user is not the session's
  * user the read is asked again once for that session (the auth state change), and the screen waits
  * instead of showing a load error; only a read that still disagrees afterwards is an error.
  *

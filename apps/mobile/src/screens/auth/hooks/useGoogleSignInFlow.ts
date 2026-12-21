@@ -4,16 +4,19 @@ import * as SecureStore from 'expo-secure-store';
 
 import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
+import { hasActiveSession, waitForSession } from '../../../lib/authSession';
 import { GOOGLE_ACTIVE_FLOW_STORAGE_KEY } from '../../../lib/authStorageKeys';
 import { logDebug, logError, logWarn } from '../../../lib/log';
 import { supabase } from '../../../lib/supabase';
 import {
     handleDeepLinkAuth,
+    settleAuthCallbacks,
 } from '../../../navigation/useRootNavigationSession';
 import { type AuthUiState, transitionAuthUiState } from './authUiState';
 
 const GOOGLE_NATIVE_REDIRECT = 'kezek://auth/callback';
-const GOOGLE_SESSION_SYNC_DELAY_MS = 500;
+/** The browser may close a moment before its callback link reaches the app. */
+const GOOGLE_CALLBACK_GRACE_MS = 500;
 const GOOGLE_AUTH_FLOW_NAME = 'mobile_google_oauth';
 const GOOGLE_ACTIVE_FLOW_TTL_MS = 10 * 60 * 1000;
 
@@ -55,13 +58,6 @@ export function useGoogleSignInFlow({
     const googleSessionResolveInFlightRef = useRef(false);
     const googleSuccessMetricSentRef = useRef(false);
     const googleCallbackMetricSentRef = useRef(false);
-
-    const hasActiveSession = async () => {
-        const {
-            data: { session },
-        } = await supabase.auth.getSession();
-        return Boolean(session);
-    };
 
     const persistActiveGoogleFlow = async () => {
         await SecureStore.setItemAsync(
@@ -121,13 +117,15 @@ export function useGoogleSignInFlow({
 
                 await handleDeepLinkAuth(callbackUrl, apiUrl);
                 googleLastProcessedCallbackRef.current = callbackUrl;
+                // The exchange is over: the session is stored or there is none.
+                return await hasActiveSession();
             }
 
-            if (await hasActiveSession()) {
-                return true;
-            }
-
-            await new Promise((resolve) => setTimeout(resolve, GOOGLE_SESSION_SYNC_DELAY_MS));
+            // No link here: the app's own listener may have it, or be about to get it.
+            await settleAuthCallbacks();
+            if (await hasActiveSession()) return true;
+            if (await waitForSession(GOOGLE_CALLBACK_GRACE_MS)) return true;
+            await settleAuthCallbacks();
             return await hasActiveSession();
         } finally {
             googleSessionResolveInFlightRef.current = false;

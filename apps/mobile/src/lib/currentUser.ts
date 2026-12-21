@@ -1,10 +1,32 @@
 import type { User } from '@supabase/supabase-js';
 
 import { TimeoutError } from './fetchWithTimeout';
+import { queryClient } from './queryClient';
 import { supabase } from './supabase';
 
 /** A stuck account read (a held auth lock, a dead connection) becomes an error with a retry. */
 export const CURRENT_USER_TIMEOUT_MS = 10000;
+
+export const CURRENT_USER_QUERY_KEY = ['user'] as const;
+
+/** Grows with every change of the account: a read that began before it answers for the past. */
+let accountVersion = 0;
+let signedInUser: User | null = null;
+
+/**
+ * Puts the account of the session into the shared ['user'] query: the one place that says who is signed
+ * in (audit M9). useRootNavigationSession calls it for every auth event, so the screens see a sign-in, a
+ * sign-out or another account at once and nobody polls for it. The same account is left as it is (its
+ * stored copy may be older than what getUser() answered) unless the event brought a `fresh` one.
+ * It only writes the cache: safe inside onAuthStateChange, where supabase-js must not be called.
+ */
+export function setCurrentUser(user: User | null, { fresh = false }: { fresh?: boolean } = {}): void {
+    const cached = queryClient.getQueryData<User | null>(CURRENT_USER_QUERY_KEY);
+    if (cached !== undefined && (cached?.id ?? null) === (user?.id ?? null) && !(fresh && user)) return;
+    accountVersion += 1;
+    signedInUser = user;
+    queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user);
+}
 
 function withTimeout<T>(operation: PromiseLike<T>): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,9 +51,21 @@ export function isSessionMissingError(error: unknown): boolean {
 
 /**
  * The signed-in user, or null when nobody is signed in. Other auth errors and a read that does not
- * answer in time are thrown. The one queryFn of the shared ['user'] query.
+ * answer in time are thrown. The one queryFn of the shared ['user'] query. When the account changed
+ * while the read was on its way, the answer (or the failure) is the previous one's: the new account wins.
  */
 export async function fetchCurrentUser(): Promise<User | null> {
+    const version = accountVersion;
+    try {
+        const user = await readCurrentUser();
+        return version === accountVersion ? user : signedInUser;
+    } catch (error) {
+        if (version !== accountVersion) return signedInUser;
+        throw error;
+    }
+}
+
+async function readCurrentUser(): Promise<User | null> {
     const {
         data: { user },
         error,

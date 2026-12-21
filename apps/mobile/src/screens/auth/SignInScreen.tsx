@@ -10,12 +10,8 @@ import { colors } from '../../constants/colors';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { loadAppleAuthentication } from '../../lib/appleAuth';
-import { supabase } from '../../lib/supabase';
 import { webPageUrl } from '../../lib/webLinks';
-import {
-  getMobileApiUrl,
-  handleDeepLinkAuth,
-} from '../../navigation/useRootNavigationSession';
+import { getMobileApiUrl } from '../../navigation/useRootNavigationSession';
 import AuthHeroBadge from './components/AuthHeroBadge';
 import { useAuthAppStateRecovery } from './hooks/useAuthAppStateRecovery';
 import { type AuthUiState, isBusyAuthState } from './hooks/authUiState';
@@ -85,25 +81,6 @@ export default function SignInScreen() {
   const { t } = useLanguage();
   const apiUrl = getMobileApiUrl();
 
-  const ensureSessionRestored = async (callbackUrl?: string, attempts = 4) => {
-    if (callbackUrl) {
-      await handleDeepLinkAuth(callbackUrl, apiUrl);
-    }
-
-    for (let i = 0; i < attempts; i += 1) {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session) {
-        return true;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 700));
-    }
-
-    return false;
-  };
-
   const { googleLoading, googleState, handleGoogleSignIn, recoverGoogleOnAppActive } =
     useGoogleSignInFlow({
       apiUrl,
@@ -122,7 +99,6 @@ export default function SignInScreen() {
   } = useTelegramSignInFlow({
     apiUrl,
     showToast,
-    ensureSessionRestored,
   });
 
   const { whatsAppMobileAuthEnabled, openWhatsAppSignIn } = useWhatsAppSignInFlow();

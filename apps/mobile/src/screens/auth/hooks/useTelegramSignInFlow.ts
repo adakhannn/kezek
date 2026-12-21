@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
 import { useLanguage, type Translate } from '../../../i18n';
+import { hasActiveSession } from '../../../lib/authSession';
 import { TELEGRAM_ACTIVE_FLOW_STORAGE_KEY } from '../../../lib/authStorageKeys';
 import { createMobileAuthProof } from '../../../lib/authCrypto';
 import { fetchWithTimeout, isTimeoutError } from '../../../lib/fetchWithTimeout';
@@ -81,11 +82,9 @@ function mapTelegramError(error: unknown, t: Translate): string {
 export function useTelegramSignInFlow({
     apiUrl,
     showToast,
-    ensureSessionRestored,
 }: {
     apiUrl: string;
     showToast: ShowToast;
-    ensureSessionRestored: (callbackUrl?: string, attempts?: number) => Promise<boolean>;
 }) {
     const { t } = useLanguage();
     const [telegramLoading, setTelegramLoading] = useState(false);
@@ -179,8 +178,8 @@ export function useTelegramSignInFlow({
                     const verifier = telegramFlowRef.current?.codeVerifier;
                     if (!verifier) throw new Error(t('auth.telegram.error.restart'));
                     await exchangeViaMobileApi(exchangeCode, apiUrl, verifier);
-                    const restored = await ensureSessionRestored(undefined, 5);
-                    if (!restored) {
+                    // The exchange has stored the session (or thrown): nothing to wait for (audit M9).
+                    if (!(await hasActiveSession())) {
                         throw new Error(t('auth.telegram.error.noSession'));
                     }
 

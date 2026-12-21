@@ -49,6 +49,7 @@ jest.mock('../../../navigation/useRootNavigationSession', () => ({
     exchangeViaMobileApi: (...args: unknown[]) => mockExchangeViaMobileApi(...args),
     getMobileApiUrl: () => mockGetMobileApiUrl(),
     handleDeepLinkAuth: jest.fn(),
+    settleAuthCallbacks: jest.fn(async () => undefined),
 }));
 
 jest.mock('../../../lib/analytics', () => ({
@@ -336,11 +337,13 @@ describe('SignInScreen', () => {
     });
 
     test('google integration: happy-path OAuth success establishes session', async () => {
-        mockedSupabase.auth.getSession
-            .mockResolvedValueOnce({ data: { session: null } })
-            .mockResolvedValueOnce({
+        // The exchange stores the session before it answers: one look is enough.
+        mockedHandleDeepLinkAuth.mockImplementationOnce(async () => {
+            mockedSupabase.auth.getSession.mockResolvedValue({
                 data: { session: { access_token: 'access', refresh_token: 'refresh' } },
             });
+            return true;
+        });
 
         mockOpenAuthSessionAsync.mockResolvedValueOnce({
             type: 'success',

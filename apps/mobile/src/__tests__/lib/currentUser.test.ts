@@ -1,4 +1,7 @@
-import { accountDisplayName, fetchCurrentUser } from '../../lib/currentUser';
+import type { User } from '@supabase/supabase-js';
+
+import { accountDisplayName, fetchCurrentUser, setCurrentUser } from '../../lib/currentUser';
+import { queryClient } from '../../lib/queryClient';
 import { supabase } from '../../lib/supabase';
 
 const getUser = supabase.auth.getUser as jest.Mock;
@@ -12,6 +15,34 @@ describe('the signed-in account', () => {
 
         getUser.mockResolvedValueOnce({ data: { user: null }, error: new Error('network unavailable') });
         await expect(fetchCurrentUser()).rejects.toThrow('network unavailable');
+    });
+
+    test('a read that began before the account changed never brings the previous answer back (audit M9)', async () => {
+        const user = (id: string, email?: string) => ({ id, email }) as User;
+        let answer!: (value: unknown) => void;
+        getUser.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+        const slow = fetchCurrentUser();
+        setCurrentUser(user('user-2'));
+        answer({ data: { user: user('user-1') }, error: null });
+        await expect(slow).resolves.toEqual({ id: 'user-2' });
+
+        let fail!: (reason: unknown) => void;
+        getUser.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+        const failing = fetchCurrentUser();
+        setCurrentUser(null);
+        fail(new Error('network unavailable'));
+        await expect(failing).resolves.toBeNull();
+        expect(queryClient.getQueryData(['user'])).toBeNull();
+    });
+
+    test('the stored copy of the same account does not replace what the server answered; a fresh one does', () => {
+        const user = (email: string) => ({ id: 'user-1', email }) as User;
+        queryClient.setQueryData(['user'], user('server@example.com'));
+        setCurrentUser(user('stored@example.com'));
+        expect(queryClient.getQueryData(['user'])).toMatchObject({ email: 'server@example.com' });
+        setCurrentUser(user('fresh@example.com'), { fresh: true });
+        expect(queryClient.getQueryData(['user'])).toMatchObject({ email: 'fresh@example.com' });
+        queryClient.clear();
     });
 
     test('a read that never answers becomes a timeout error', async () => {

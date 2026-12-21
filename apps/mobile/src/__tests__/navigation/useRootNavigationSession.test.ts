@@ -7,6 +7,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { clearLocalStateOnSessionEnd } from '../../lib/accountLocalState';
 import { syncPushRegistration } from '../../lib/pushNotifications';
+import { queryClient } from '../../lib/queryClient';
 import { resetAccountSuspendedNoticeForTests } from '../../lib/accountSuspended';
 import { logError, logWarn } from '../../lib/log';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -329,6 +330,26 @@ describe('useRootNavigationSession helpers', () => {
 
             expect(clearLocalStateOnSessionEnd).toHaveBeenCalledWith('user-1');
             expect(result.current.session?.user.id).toBe('user-2');
+        });
+
+        test('every auth event says who is signed in, before the clean-up and after it (audit M9)', async () => {
+            const seen: unknown[] = [];
+            queryClient.clear();
+            const { emit } = await renderSignedIn('user-1');
+            expect(queryClient.getQueryData(['user'])).toEqual({ id: 'user-1' });
+            jest.mocked(clearLocalStateOnSessionEnd).mockImplementation(async () => {
+                seen.push(queryClient.getQueryData(['user']));
+                queryClient.clear();
+            });
+
+            emit('SIGNED_IN', sessionOf('user-2'));
+            expect(queryClient.getQueryData(['user'])).toEqual({ id: 'user-2' });
+            emit('USER_UPDATED', { access_token: 'a', user: { id: 'user-2', email: 'new@example.com' } });
+            expect(queryClient.getQueryData(['user'])).toEqual({ id: 'user-2', email: 'new@example.com' });
+            emit('SIGNED_OUT', null);
+            expect(queryClient.getQueryData(['user'])).toBeNull();
+            // The screens on display were told of the new account before their query was removed.
+            expect(seen).toEqual([{ id: 'user-2' }, null]);
         });
 
         test('push registration follows the signed-in account, after the previous one is cleared', async () => {

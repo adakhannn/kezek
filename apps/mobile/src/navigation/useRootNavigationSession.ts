@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 
 import { clearLocalStateOnSessionEnd } from '../lib/accountLocalState';
 import { endSuspendedSession } from '../lib/accountSuspended';
+import { setCurrentUser } from '../lib/currentUser';
 import { isAccountSuspendedError } from '../lib/errors';
 import { syncPushRegistration } from '../lib/pushNotifications';
 import { getMobileApiUrl } from '../lib/apiUrl';
@@ -21,6 +22,11 @@ const processedAuthCallbacks = new Map<string, number>();
  * concurrent exchange got flow_state_not_found (KEZEK-MOBILE-4). Concurrent callers share one exchange.
  */
 const inFlightAuthCallbacks = new Map<string, Promise<boolean>>();
+
+/** Resolves when the callback links being exchanged now are done, whoever received them. */
+export async function settleAuthCallbacks(): Promise<void> {
+    await Promise.allSettled([...inFlightAuthCallbacks.values()]);
+}
 
 function getAuthErrorCode(error: unknown): string | undefined {
     const code = (error as { code?: unknown } | null)?.code;
@@ -190,10 +196,13 @@ export function useRootNavigationSession() {
     const [loading, setLoading] = useState(true);
     const sessionRef = useRef<Session | null>(null);
 
-    const updateSession = (nextSession: Session | null) => {
+    const updateSession = (nextSession: Session | null, fresh = false) => {
         const previousUserId = sessionRef.current?.user?.id;
         const nextUserId = nextSession?.user?.id;
+        const nextUser = nextSession?.user ?? null;
         sessionRef.current = nextSession;
+        // Told before the clean-up below: the screens on display still read the query it removes.
+        setCurrentUser(nextUser, { fresh });
         // The session ended or another account took its place, by any route — not only the
         // sign-out button (R25-05). Cleared before the next account's screens render.
         let cleared: Promise<void> = Promise.resolve();
@@ -201,6 +210,8 @@ export function useRootNavigationSession() {
             cleared = clearLocalStateOnSessionEnd(previousUserId).catch((error: unknown) => {
                 logWarn('RootNavigatorSession', 'Failed to clear the previous account state', error);
             });
+            // The clean-up emptied the cache: whoever reads it next finds the new account.
+            setCurrentUser(nextUser);
         }
         // A signed-in account on this install (start, sign-in, another account): its push token is
         // registered without a permission prompt, after the previous account's record is gone.
@@ -294,7 +305,8 @@ export function useRootNavigationSession() {
             });
 
             if (isMounted) {
-                updateSession(nextSession);
+                // These two bring the account as the server has it now; the others, the stored copy.
+                updateSession(nextSession, event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED');
             }
         });
 

@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useQueryClient } from '@tanstack/react-query';
 
 import { screenErrorLayout } from '../components/ScreenErrorBoundary';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
@@ -25,18 +24,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function RootNavigator() {
     const { loading, hasSession, session } = useRootNavigationSession();
     const { t, ready: languageReady } = useLanguage();
-    const queryClient = useQueryClient();
     const userId = session?.user?.id ?? null;
-    const previousUserIdRef = useRef(userId);
     const navigationSession = useMemo(() => ({ session, hasSession }), [session, hasSession]);
-
-    // The shared ['user'] query was answered "nobody" while browsing signed out: after a sign-in
-    // it is asked again, so the role tabs, the home bookings and the cabinet see the account.
-    useEffect(() => {
-        if (previousUserIdRef.current === userId) return;
-        previousUserIdRef.current = userId;
-        void queryClient.invalidateQueries({ queryKey: ['user'] });
-    }, [queryClient, userId]);
 
     // Waits for the stored language too, so the first screen is not drawn in Russian first.
     if (loading || !languageReady) {
