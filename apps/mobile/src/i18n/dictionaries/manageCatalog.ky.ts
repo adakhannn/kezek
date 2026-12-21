@@ -389,4 +389,11 @@ export const manageCatalogKy: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.services.form.audienceHint': 'Кардарлар кызматты, ал алардын тандоосуна туура келсе көрүшөт.',
     'catalog.services.form.audienceInherited.women': 'Аялдар үчүн, бизнес үчүн көрсөтүлгөндөй',
     'catalog.services.form.audienceInherited.men': 'Эркектер үчүн, бизнес үчүн көрсөтүлгөндөй',
+    'catalog.services.templates.title': 'Типтүү кызматтар',
+    'catalog.services.templates.text': 'Эмне кыларыңызды белгилеңиз — кызматтар тизмеге өчүк абалда кошулат. Ар биринин баасын жана убактысын текшерип, күйгүзүңүз: ошондо гана кардарлар көрөт.',
+    'catalog.services.templates.meta': '{minutes} мүн · {from}–{to} сом (мисал)',
+    'catalog.services.templates.add': 'Белгиленгендерди кошуу ({count})',
+    'catalog.services.templates.adding': 'Кошулууда… {total} ичинен {done}',
+    'catalog.services.templates.off': 'Өчүк абалда, бардык филиалдарга кошулат.',
+    'catalog.services.templates.failed': 'Кызматты кошуу болбой калды. Кошулгандары тизмеде калды.',
 };

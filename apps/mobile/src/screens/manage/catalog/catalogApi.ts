@@ -270,6 +270,7 @@ export type Promotion = {
 export const catalogKeys = {
     all: (bizId: string) => ['manage', bizId] as const,
     services: (bizId: string, branchFilter: string) => ['manage', bizId, 'services', branchFilter] as const,
+    categories: (bizId: string) => ['manage', bizId, 'categories'] as const,
     service: (bizId: string, serviceId: string) => ['manage', bizId, 'service', serviceId] as const,
     serviceMasters: (bizId: string, serviceId: string) => ['manage', bizId, 'serviceMasters', serviceId] as const,
     branches: (bizId: string) => ['manage', bizId, 'branches'] as const,

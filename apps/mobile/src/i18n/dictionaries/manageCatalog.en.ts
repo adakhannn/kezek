@@ -389,4 +389,11 @@ export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.services.form.audienceHint': 'Clients see the service when it fits their choice.',
     'catalog.services.form.audienceInherited.women': 'For women, as set for the business',
     'catalog.services.form.audienceInherited.men': 'For men, as set for the business',
+    'catalog.services.templates.title': 'Typical services',
+    'catalog.services.templates.text': 'Tick what you offer: the services are added switched off. Check the price and time of each and switch it on — only then clients see it.',
+    'catalog.services.templates.meta': '{minutes} min · {from}–{to} som (example)',
+    'catalog.services.templates.add': 'Add the ticked ones ({count})',
+    'catalog.services.templates.adding': 'Adding… {done} of {total}',
+    'catalog.services.templates.off': 'Added switched off, to every branch.',
+    'catalog.services.templates.failed': 'Could not add a service. The ones already added stay in the list.',
 };

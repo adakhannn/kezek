@@ -392,4 +392,11 @@ export const manageCatalogRu = {
     'catalog.services.form.audienceHint': 'Клиенты видят услугу, если она подходит под их выбор.',
     'catalog.services.form.audienceInherited.women': 'Для женщин, как указано для бизнеса',
     'catalog.services.form.audienceInherited.men': 'Для мужчин, как указано для бизнеса',
+    'catalog.services.templates.title': 'Типовые услуги',
+    'catalog.services.templates.text': 'Отметьте, что вы делаете, — услуги появятся в списке выключенными. Проверьте цену и время у каждой и включите: только тогда клиенты их увидят.',
+    'catalog.services.templates.meta': '{minutes} мин · {from}–{to} сом (пример)',
+    'catalog.services.templates.add': 'Добавить отмеченные ({count})',
+    'catalog.services.templates.adding': 'Добавляем… {done} из {total}',
+    'catalog.services.templates.off': 'Добавятся выключенными, во все филиалы.',
+    'catalog.services.templates.failed': 'Не удалось добавить услугу. Уже добавленные остались в списке.',
 } as const;

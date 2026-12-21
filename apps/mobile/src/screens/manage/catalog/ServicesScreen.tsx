@@ -21,6 +21,7 @@ import { getServiceName } from '../../../utils/i18n';
 import { catalogApi, catalogKeys, type ManagedService } from './catalogApi';
 import { catalogErrorText, hasBookingsMessage } from './catalogErrors';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
+import { ServiceTemplatesCard } from './ServiceTemplatesCard';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageServices'>;
 
@@ -87,6 +88,10 @@ export default function ServicesScreen({ navigation, route }: Props) {
                             leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                             fullWidth
                         />
+
+                        {data.services.length === 0 && !branchFilter ? (
+                            <ServiceTemplatesCard bizId={bizId} branchIds={data.branches.map((branch) => branch.id)} />
+                        ) : null}
 
                         <Section>
                             {data.branches.length > 1 ? (

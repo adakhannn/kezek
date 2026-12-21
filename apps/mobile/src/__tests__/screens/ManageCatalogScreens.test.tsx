@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 import BranchesScreen from '../../screens/manage/catalog/BranchesScreen';
 import BusinessSettingsScreen from '../../screens/manage/catalog/BusinessSettingsScreen';
 import ServiceEditScreen from '../../screens/manage/catalog/ServiceEditScreen';
@@ -84,6 +85,79 @@ describe('ServicesScreen (/dashboard/services)', () => {
         renderWith(<ServicesScreen {...props(params)} />);
         fireEvent.press(await screen.findByLabelText('Удалить: Борода'));
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Всего записей: 2'), 'error'));
+    });
+});
+
+describe('«Типовые услуги» on an empty services list (audit P15б)', () => {
+    const empty = { ...overview, services: [] };
+    const categories = (result: { data: unknown; error: unknown }) => {
+        const builder: Record<string, jest.Mock> = {};
+        for (const method of ['select', 'eq']) builder[method] = jest.fn(() => builder);
+        builder.maybeSingle = jest.fn(async () => result);
+        (supabase.from as jest.Mock).mockReturnValue(builder);
+    };
+    const created = () => api.mock.calls.filter(([path]) => path === '/services/create').map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+    test('the ticked ones of the business category are created switched off in every branch, then the list is read again', async () => {
+        categories({ data: { categories: ['massazh'] }, error: null });
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/services/create'
+            ? { ok: true, data: { id: 'new' } }
+            : { ok: true, data: created().length === 3 ? overview : empty }));
+        renderWith(<ServicesScreen {...props(params)} />);
+
+        expect(await screen.findByText('Типовые услуги')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('service-template-back'));
+        const add = screen.getByTestId('service-templates-add');
+        expect(screen.getByText('Добавить отмеченные (3)')).toBeTruthy();
+        fireEvent.press(add);
+        // A second tap at once does not start a second run.
+        fireEvent.press(add);
+
+        expect(await screen.findByText('Стрижка')).toBeTruthy();
+        expect(created()).toHaveLength(3);
+        expect(created()[0]).toEqual({
+            name_ru: 'Классический массаж', name_ky: 'Классикалык массаж', name_en: 'Classic massage',
+            duration_min: 60, price_from: 1000, price_to: 1500, active: false, branch_ids: ['b1', 'b2'],
+        });
+        expect(created().map((body) => body.name_ru)).not.toContain('Массаж спины');
+        expect(screen.queryByTestId('service-templates')).toBeNull();
+    });
+
+    test('a refusal stops the run, says why, and what was added is not offered again', async () => {
+        categories({ data: { categories: ['massazh'] }, error: null });
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint !== '/services/create') return { ok: true, data: empty };
+            if (created().length < 2) return { ok: true, data: { id: 'new' } };
+            throw Object.assign(new Error('Нет доступа'), { status: 403, details: { ok: false, error: 'forbidden', message: 'Нет доступа' } });
+        });
+        renderWith(<ServicesScreen {...props(params)} />);
+        fireEvent.press(await screen.findByTestId('service-templates-add'));
+
+        expect(await screen.findByText('Нет доступа')).toBeTruthy();
+        await waitFor(() => expect(screen.getByText('Добавить отмеченные (3)')).toBeTruthy());
+        expect(created()).toHaveLength(2);
+        expect(screen.queryByTestId('service-template-classic')).toBeNull();
+        expect(mockShowToast).toHaveBeenCalledWith('Нет доступа', 'error');
+    });
+
+    test.each([
+        ['a category without templates', { data: { categories: ['tatu'] }, error: null }],
+        ['categories that could not be read', { data: null, error: { message: 'boom' } }],
+    ])('%s: only the usual empty list', async (_name, result) => {
+        categories(result);
+        api.mockResolvedValue({ ok: true, data: empty });
+        renderWith(<ServicesScreen {...props(params)} />);
+        expect(await screen.findByTestId('services-empty-add')).toBeTruthy();
+        await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('businesses'));
+        expect(screen.queryByTestId('service-templates')).toBeNull();
+    });
+
+    test('a business with services is not offered them', async () => {
+        categories({ data: { categories: ['massazh'] }, error: null });
+        api.mockResolvedValue({ ok: true, data: overview });
+        renderWith(<ServicesScreen {...props(params)} />);
+        expect(await screen.findByText('Стрижка')).toBeTruthy();
+        expect(supabase.from).not.toHaveBeenCalled();
     });
 });
 
