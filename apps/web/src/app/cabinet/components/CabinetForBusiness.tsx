@@ -53,7 +53,7 @@ export function CabinetForBusiness() {
                 const roles = Array.isArray(roleKeys) ? (roleKeys as string[]) : [];
                 if (cancelled) return;
                 setAccess({
-                    dashboard: hasBusinessDashboardAccess(!!isSuper, roles.some((r) => ['owner', 'admin'].includes(r))),
+                    dashboard: hasBusinessDashboardAccess(!!isSuper, roles.includes('owner')),
                     staff: roles.includes('staff'),
                     admin: !!isSuper,
                 });

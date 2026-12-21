@@ -1,8 +1,8 @@
 -- Probe of 20261231330000_retire_manager_role_rights and 20261231330100_retire_manager_role: for the live database after both, and in CI on the
 -- full chain (scripts/test-booking-events-db.mjs). Safe to run any time: short timeouts, only rows it creates itself (one synthetic business and
 -- its people), always rolled back at the end; it locks no existing row and sends nothing.
--- It shows that the role manager cannot be given or created again, and that owners, the old role admin, administrators of branches, masters
--- and clients keep the rights they had. Prints «PROBE OK …» as a notice and as the result row, or stops at the first failed check.
+-- It shows that the role manager cannot be given or created again, and that owners (by the business and by the role), administrators of branches,
+-- masters and clients keep the rights they had. Prints «PROBE OK …» as a notice and as the result row, or stops at the first failed check.
 --   docker exec -i <db> psql -X -U postgres -v ON_ERROR_STOP=1 -f - < scripts/sql/probe-retire-manager-role.sql
 begin;
 set local lock_timeout = '800ms';
@@ -37,7 +37,8 @@ begin
     if v_text <> '23514' then raise exception 'PROBE: a new role manager was answered %', v_text; end if;
     v_text := pg_temp.said($$update public.roles set key = 'manager' where key = 'client' returning key$$);
     if v_text <> '23514' then raise exception 'PROBE: renaming a role to manager was answered %', v_text; end if;
-    if (select count(*) from public.roles where key in ('owner', 'admin', 'staff', 'client', 'super_admin')) <> 5 then
+    -- The old role admin went too, in 20261231510000 (scripts/sql/probe-retire-admin-role.sql).
+    if (select count(*) from public.roles where key in ('owner', 'staff', 'client', 'super_admin')) <> 4 then
         raise exception 'PROBE: another role went with manager';
     end if;
 
@@ -53,7 +54,8 @@ begin
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit)
         values (v_biz, v_owner, 'Probe retire manager', 'probe-' || left(v_biz::text, 13), false, 'Asia/Bishkek', 5);
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_admin, v_biz, r.id from public.roles r where r.key = 'admin';
+    -- v_admin: a second owner by the role owner, the business-wide manager that remains after 20261231510000 retired the role admin.
+    insert into public.user_roles(user_id, biz_id, role_id) select v_admin, v_biz, r.id from public.roles r where r.key = 'owner';
     insert into public.business_admins(biz_id, user_id, all_branches, granted_by) values (v_biz, v_desk, false, v_owner);
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_desk);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values (v_staff, v_biz, v_branch, 'Probe Master', v_master, true);
@@ -68,7 +70,7 @@ begin
     -- 4. The rights of everyone else, as before the migration.
     for v_case in select * from (values
         ('owner', v_owner, true, true, true, true, 'owner', true),
-        ('admin', v_admin, true, true, true, true, 'admin', true),
+        ('co-owner', v_admin, true, true, true, true, 'owner', true),
         ('administrator', v_desk, false, false, true, true, 'branch_admin', false),
         ('master', v_master, false, false, false, true, 'master', true),
         ('client', v_client, false, false, false, false, 'client', false),
@@ -99,9 +101,9 @@ begin
         raise exception 'PROBE: the sections answer other people than before';
     end if;
 
-    raise notice 'PROBE OK: the role manager is gone and refused; owner, admin, administrator, master and client keep their rights';
+    raise notice 'PROBE OK: the role manager is gone and refused; owner, co-owner, administrator, master and client keep their rights';
 end;
 $probe$;
 
-select 'PROBE OK: the role manager is gone and refused; owner, admin, administrator, master and client keep their rights' as result;
+select 'PROBE OK: the role manager is gone and refused; owner, co-owner, administrator, master and client keep their rights' as result;
 rollback;

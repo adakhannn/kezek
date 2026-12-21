@@ -3,7 +3,8 @@ import { BusinessAccessReadError, managerAccessToBusiness } from './businessMana
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import type { DbAuthClient, DbTableClient } from '@/lib/supabaseTypes';
 
-const ALLOWED_ROLE_KEYS = new Set(['owner', 'admin']);
+// The business-wide role admin was retired (20261231510000, audit A11): an owner by the role only.
+const ALLOWED_ROLE_KEYS = new Set(['owner']);
 
 const readFailure = (details: unknown): Failure => ({
     ok: false,

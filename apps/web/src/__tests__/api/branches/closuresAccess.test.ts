@@ -48,9 +48,9 @@ beforeEach(() => {
         roles: ROLES,
         businesses: [{ id: BIZ, owner_id: 'owner', slug: 'salon', name: 'Салон' }],
         branch_admins: [{ user_id: 'administrator', branch_id: BRANCH }, { user_id: 'administrator-master', branch_id: BRANCH }],
-        user_roles: [['role-admin', 'admin'], ['manager', 'manager'], ['administrator-master', 'staff'], ['master', 'staff'], ['client', 'client']]
+        user_roles: [['co-owner', 'owner'], ['role-admin', 'admin'], ['manager', 'manager'], ['administrator-master', 'staff'], ['master', 'staff'], ['client', 'client']]
             .map(([user_id, key]) => ({ user_id, biz_id: BIZ, role_id: `role-${key}` })),
-        user_current_business: ['owner', 'role-admin', 'manager', 'administrator', 'administrator-master', 'master', 'client', 'stranger'].map((user_id) => ({ user_id, biz_id: BIZ })),
+        user_current_business: ['owner', 'co-owner', 'role-admin', 'manager', 'administrator', 'administrator-master', 'master', 'client', 'stranger'].map((user_id) => ({ user_id, biz_id: BIZ })),
     };
     const client = { from, rpc, auth: { getUser: async () => ({ data: { user: user ? { id: user } : null }, error: null }) } };
     jest.mocked(getServiceClient).mockReturnValue(client as never);
@@ -66,13 +66,14 @@ const CALLS: Array<[string, () => Promise<Response>]> = [
 ];
 
 describe.each(CALLS)('%s', (_name, run) => {
-    test.each(['owner', 'role-admin'])('%s', async (who) => {
+    test.each(['owner', 'co-owner'])('%s', async (who) => {
         user = who;
         expect((await run()).status).toBe(200);
         expect(commands).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ p_actor: who, p_biz: BIZ }));
     });
 
-    test.each([['manager', 403], ['administrator', 403], ['administrator-master', 403], ['master', 403], ['client', 403], ['stranger', 403], [null, 401]])('%s is refused', async (who, status) => {
+    // role-admin: the business-wide role admin, retired in 20261231510000 (audit A11), like manager before it.
+    test.each([['role-admin', 403], ['manager', 403], ['administrator', 403], ['administrator-master', 403], ['master', 403], ['client', 403], ['stranger', 403], [null, 401]])('%s is refused', async (who, status) => {
         user = who;
         expect((await run()).status).toBe(status);
         expect(commands).not.toHaveBeenCalled();

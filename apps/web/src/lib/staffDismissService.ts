@@ -95,7 +95,8 @@ export async function runStaffDismiss({
 
     // Before the card: if this fails, nothing has changed and the owner repeats the dismissal.
     if (userId && !removal.targetIsOwner) {
-        const taken = await removeRoles(admin, userId, bizId, ['admin']);
+        // The business-wide role admin was retired (20261231510000, audit A11): once its row is gone there is nothing to take.
+        const taken = await removeRoles(admin, userId, bizId, ['admin'], { retired: true });
         if (!taken.ok) return taken;
     }
 
@@ -123,14 +124,19 @@ export async function runStaffDismiss({
     return { ok: true };
 }
 
-/** Named roles only: a role this command does not know about, the owner's first of all, stays. */
+/**
+ * Named roles only: a role this command does not know about, the owner's first of all, stays. A missing role row is a
+ * failure, except for a retired role (`retired`), whose row the database no longer has.
+ */
 async function removeRoles(
     admin: SupabaseClient,
     userId: string,
     bizId: string,
     keys: Array<'admin' | 'staff'>,
+    { retired = false }: { retired?: boolean } = {},
 ): Promise<StaffDismissResult> {
     const { data: roles, error: rolesError } = await admin.from('roles').select('id').in('key', keys);
+    if (!rolesError && roles && roles.length === 0 && retired) return { ok: true };
     if (rolesError || !roles || roles.length !== keys.length) {
         return {
             ok: false,

@@ -160,6 +160,18 @@ describe('staff dismissal', () => {
         expect(db.active('admin')).toBe(true);
     });
 
+    test('after the role admin is retired (20261231510000) a master is still dismissed; a missing staff role still fails', async () => {
+        const db = database();
+        db.tables.roles = db.tables.roles.filter((row) => row.key !== 'admin');
+        db.tables.user_roles = db.tables.user_roles.filter((row) => row.role_id !== 'role-admin');
+        await expect(dismiss(db, actor('owner'), 'master')).resolves.toEqual({ ok: true });
+        expect(db.active('master')).toBe(false);
+        expect(db.keys('master')).toEqual(['client']);
+        const broken = database();
+        broken.tables.roles = broken.tables.roles.filter((row) => row.key !== 'staff');
+        await expect(dismiss(broken, actor('owner'), 'master')).resolves.toMatchObject({ ok: false, status: 500 });
+    });
+
     test('a card of another business is not found, and future bookings stop the dismissal', async () => {
         const db = database();
         db.tables.staff[4].biz_id = 'other';

@@ -39,7 +39,7 @@ describe('currentBusinessService', () => {
                     select: jest.fn().mockReturnThis(),
                     eq: jest.fn().mockReturnThis(),
                     not: jest.fn().mockResolvedValue({
-                        data: [{ biz_id: 'biz-2', role_id: 'role-admin' }],
+                        data: [{ biz_id: 'biz-2', role_id: 'role-owner' }],
                     }),
                 };
             }
@@ -47,7 +47,7 @@ describe('currentBusinessService', () => {
             if (table === 'roles') {
                 return {
                     select: jest.fn().mockResolvedValue({
-                        data: [{ id: 'role-admin', key: 'admin' }],
+                        data: [{ id: 'role-owner', key: 'owner' }],
                     }),
                 };
             }
@@ -102,7 +102,7 @@ describe('currentBusinessService', () => {
             if (table === 'roles') {
                 return {
                     select: jest.fn().mockResolvedValue({
-                        data: [{ id: 'role-admin', key: 'admin' }],
+                        data: [{ id: 'role-owner', key: 'owner' }],
                         error: null,
                     }),
                 };
@@ -130,7 +130,7 @@ describe('currentBusinessService', () => {
                                 eqCalls += 1;
                                 if (eqCalls >= 2) {
                                     return Promise.resolve({
-                                        data: [{ role_id: 'role-admin' }],
+                                        data: [{ role_id: 'role-owner' }],
                                     });
                                 }
                                 return this;

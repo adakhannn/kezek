@@ -21,7 +21,7 @@ end $$;
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_admin2 uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_admin2 uuid := gen_random_uuid();
     v_master uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid(); v_user uuid; v_role text; v_fn text;
     v_biz uuid := gen_random_uuid(); v_far uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid(); v_branch3 uuid := gen_random_uuid();
     v_staff uuid := gen_random_uuid(); v_legacy uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid(); v_cut2 uuid := gen_random_uuid();
@@ -44,7 +44,7 @@ begin
     end loop;
     if not (select relrowsecurity from pg_class where oid = 'public.branch_closures'::regclass) then raise exception 'PROBE: RLS is off'; end if;
 
-    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_admin2, v_master, v_stranger] loop
+    foreach v_user in array array[v_owner, v_coowner, v_admin, v_admin2, v_master, v_stranger] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit) values
@@ -54,7 +54,8 @@ begin
         select b, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p cross join unnest(array[v_biz, v_far]) b where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true), (v_branch3, v_far, 'Probe 3', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, id from public.roles where key = 'admin';
+    -- A second owner by the role owner (the business-wide role admin was retired in 20261231510000).
+    insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, id from public.roles where key = 'owner';
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_admin), (v_branch2, v_admin2);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_legacy, v_biz, v_branch, 'Probe Legacy', null, true);
@@ -95,7 +96,7 @@ begin
     if v_text <> 'SCHEDULE_BOOKING_CONFLICT' or exists (select 1 from public.branch_closures where biz_id = v_biz) then raise exception 'PROBE: closed over bookings: %', v_text; end if;
 
     -- 2. A manager closes one branch for two days: the visits stay as they were, no message is queued.
-    v_json := public.close_branches(v_role_admin, v_biz, array[v_branch], v_day, v_day + 1, 'Probe repair', true);
+    v_json := public.close_branches(v_coowner, v_biz, array[v_branch], v_day, v_day + 1, 'Probe repair', true);
     if v_json ->> 'open_bookings' <> '4' or jsonb_array_length(v_json -> 'ids') <> 1 then raise exception 'PROBE: closing %', v_json; end if;
     v_ids := array(select x::uuid from jsonb_array_elements_text(v_json -> 'ids') x);
     if v_before <> (select string_agg(md5(b::text), ',' order by b.id) from public.bookings b where b.biz_id = v_biz)
@@ -140,7 +141,7 @@ begin
     if jsonb_array_length(v_json -> 'ids') <> 2 or v_json ->> 'open_bookings' <> '1' then raise exception 'PROBE: all branches %', v_json; end if;
     v_ids := v_ids || array(select x::uuid from jsonb_array_elements_text(v_json -> 'ids') x);
     if pg_temp.refusal(format(c_close, v_owner, v_biz, array[v_branch], v_day, v_day + 2, null, true)) <> 'BRANCH_ALREADY_CLOSED' then raise exception 'PROBE: closed twice'; end if;
-    if jsonb_array_length(public.branch_closures_for_manager(v_role_admin, v_biz) -> 'items') <> 3 or jsonb_array_length(public.branch_closures_ahead(array[v_branch], v_day)) <> 2
+    if jsonb_array_length(public.branch_closures_for_manager(v_coowner, v_biz) -> 'items') <> 3 or jsonb_array_length(public.branch_closures_ahead(array[v_branch], v_day)) <> 2
        or pg_temp.refusal(format('select public.branch_closures_for_manager(%L, %L)', v_admin, v_biz)) <> 'SCHEDULE_FORBIDDEN'
        or (public.schedule_effective_day(v_legacy, v_day) ->> 'branch_closed_until')::date <> v_day + 2 then raise exception 'PROBE: the lists of closures'; end if;
 
@@ -150,7 +151,7 @@ begin
     if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '2' then raise exception 'PROBE: settled visits stay in the list'; end if;
     if pg_temp.refusal(format('select public.open_branch_closures(%L, %L, %L)', v_stranger, v_far, v_ids)) <> 'BRANCH_CLOSURE_NOT_FOUND'
        or pg_temp.refusal(format('select public.open_branch_closures(%L, %L, %L)', v_admin, v_biz, v_ids)) <> 'SCHEDULE_FORBIDDEN' then raise exception 'PROBE: opened by somebody else'; end if;
-    v_json := public.open_branch_closures(v_role_admin, v_biz, v_ids);
+    v_json := public.open_branch_closures(v_coowner, v_biz, v_ids);
     if v_json ->> 'opened' <> '3' or public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '0'
        or v_days <> (select string_agg(public.schedule_effective_day(s, v_today + i)::text, '|' order by s, i) from unnest(array[v_staff, v_legacy]) s, generate_series(0, 9) i)
        or not public.schedule_contains_booking(v_staff, v_branch, (v_day + time '12:00') at time zone 'Asia/Bishkek', (v_day + time '12:30') at time zone 'Asia/Bishkek') then

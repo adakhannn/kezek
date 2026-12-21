@@ -21,7 +21,7 @@ $$;
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_here uuid := gen_random_uuid(); v_there uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_here uuid := gen_random_uuid(); v_there uuid := gen_random_uuid();
     v_foreign uuid := gen_random_uuid(); v_gone uuid := gen_random_uuid(); v_master uuid := gen_random_uuid(); v_client uuid := gen_random_uuid(); v_other_owner uuid := gen_random_uuid();
     v_user uuid; v_biz uuid := gen_random_uuid(); v_other_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid();
     v_branch3 uuid := gen_random_uuid(); v_other_branch uuid := gen_random_uuid(); v_staff uuid := gen_random_uuid(); v_gone_card uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
@@ -51,7 +51,7 @@ begin
         raise exception 'PROBE: rights can still be given without consent';
     end if;
 
-    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_here, v_there, v_foreign, v_gone, v_master, v_client, v_other_owner, v_both] loop
+    foreach v_user in array array[v_owner, v_coowner, v_here, v_there, v_foreign, v_gone, v_master, v_client, v_other_owner, v_both] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit) values
@@ -61,7 +61,8 @@ begin
         select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true), (v_other_branch, v_other_biz, 'Probe other', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select x.u, v_biz, r.id from (values (v_role_admin, 'admin'), (v_admin, 'admin')) x(u, k) join public.roles r on r.key = x.k;
+    -- A second owner by the role owner (the business-wide role admin was retired in 20261231510000).
+    insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, r.id from public.roles r where r.key = 'owner';
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_gone_card, v_biz, v_branch, 'Probe Gone', v_gone, true);
     insert into public.services(id, biz_id, branch_id, name_ru, duration_min, price_from, price_to, active) values (v_cut, v_biz, v_branch, 'Стрижка', 15, 100, 100, true);
@@ -71,7 +72,7 @@ begin
     insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select v_biz, v_staff, d, v_open, '[]' from generate_series(0, 6) d;
 
     -- Only the owner invites, reads the list, limits and removes.
-    for v_case in select * from (values ('role admin', v_role_admin), ('admin', v_admin), ('master', v_master), ('client', v_client), ('another owner', v_other_owner), ('nobody', null::uuid)) c(who, actor) loop
+    for v_case in select * from (values ('master', v_master), ('client', v_client), ('another owner', v_other_owner), ('nobody', null::uuid)) c(who, actor) loop
         foreach v_text in array array[format('select public.business_administrators(%L, %L)::text', v_biz, v_case.actor),
             format('select public.create_administrator_invitation(%L, %L, %L, true, null, null)::text', v_biz, v_case.actor, v_hash[12]),
             format('select public.cancel_administrator_invitation(%L, %L, %L)::text', v_biz, v_case.actor, gen_random_uuid()),
@@ -92,7 +93,7 @@ begin
     perform public.create_administrator_invitation(v_other_biz, v_other_owner, v_hash[7], true, null, null);
     if pg_temp.said(format('select public.create_administrator_invitation(%L, %L, %L, false, array[%L]::uuid[], null)::text', v_biz, v_owner, v_hash[8], v_other_branch)) <> 'ADMINISTRATOR_BRANCHES_INVALID'
        or pg_temp.said(format('select public.create_administrator_invitation(%L, %L, %L, true, null, %L)::text', v_biz, v_owner, v_hash[8], v_client)) <> 'ADMINISTRATOR_TARGET_INVALID'
-       or pg_temp.said(format('select public.create_administrator_invitation(%L, %L, %L, true, null, %L)::text', v_biz, v_owner, v_hash[8], v_role_admin)) <> 'ADMINISTRATOR_ALREADY_MANAGES'
+       or pg_temp.said(format('select public.create_administrator_invitation(%L, %L, %L, true, null, %L)::text', v_biz, v_owner, v_hash[8], v_coowner)) <> 'ADMINISTRATOR_ALREADY_MANAGES'
        or public.cancel_administrator_invitation(v_other_biz, v_other_owner, v_invitation)
        or not public.cancel_administrator_invitation(v_biz, v_owner, v_invitation) or public.cancel_administrator_invitation(v_biz, v_owner, v_invitation) then
         raise exception 'PROBE: an invitation that should be refused was not';
@@ -105,7 +106,7 @@ begin
         ('a wrong token', v_hash[11], v_here, 'ADMINISTRATOR_LINK_INVALID'), ('a cancelled link', v_hash[3], v_here, 'ADMINISTRATOR_LINK_CANCELLED'),
         ('an expired link', v_hash[4], v_here, 'ADMINISTRATOR_LINK_EXPIRED'), ('a replaced link', v_hash[5], v_gone, 'ADMINISTRATOR_LINK_CANCELLED'),
         ('a link of another person', v_hash[6], v_here, 'ADMINISTRATOR_LINK_FOREIGN'), ('the owner', v_hash[1], v_owner, 'ADMINISTRATOR_ALREADY_MANAGES'),
-        ('a manager', v_hash[1], v_role_admin, 'ADMINISTRATOR_ALREADY_MANAGES'), ('nobody', v_hash[1], null, 'ADMINISTRATOR_FORBIDDEN'),
+        ('a co-owner', v_hash[1], v_coowner, 'ADMINISTRATOR_ALREADY_MANAGES'), ('nobody', v_hash[1], null, 'ADMINISTRATOR_FORBIDDEN'),
         ('the first press', v_hash[1], v_here, 'ok {"already": false, "business_name": "Probe desk"}'), ('the second press', v_hash[1], v_here, 'ok {"already": true, "business_name": "Probe desk"}'),
         ('a used link', v_hash[1], v_client, 'ADMINISTRATOR_LINK_USED'), ('a second link of the business', v_hash[2], v_here, 'ADMINISTRATOR_ALREADY'),
         ('the second branch', v_hash[2], v_there, 'ok {"already": false, "business_name": "Probe desk"}'), ('the team', v_hash[6], v_gone, 'ok {"already": false, "business_name": "Probe desk"}'),
@@ -165,8 +166,8 @@ begin
             if pg_temp.said(v_text) not in ('BOOKING_FORBIDDEN', 'BOOKING_NOT_FOUND', 'WALK_IN_FORBIDDEN', 'INVALID_WALK_IN_REQUEST') then raise exception 'PROBE: % runs % : %', v_case.who, v_text, pg_temp.said(v_text); end if;
         end loop;
     end loop;
-    -- The owner, a manager and a master do not open numbers here: they have their own screens.
-    foreach v_user in array array[v_owner, v_role_admin, v_master] loop
+    -- The owner, a co-owner and a master do not open numbers here: they have their own screens.
+    foreach v_user in array array[v_owner, v_coowner, v_master] loop
         if pg_temp.said(format('select public.administrator_client_phone(%L, %L)', v_past, v_user)) <> 'BOOKING_NOT_FOUND' then raise exception 'PROBE: the phone of an administrator is open to others'; end if;
     end loop;
 
@@ -236,7 +237,7 @@ begin
     -- Whose account a booking may name: an administrator nobody's, a master who was booked here, the management anybody's (found by the phone).
     for v_case in select * from (values ('an administrator, a stranger', v_here, v_staff, v_other_owner, 'BOOKING_CLIENT_NOT_ALLOWED'), ('an administrator, a client of the salon', v_here, v_staff, v_client, 'BOOKING_CLIENT_NOT_ALLOWED'),
         ('an administrator on the own card', v_both, v_own, v_client, 'BOOKING_CLIENT_NOT_ALLOWED'), ('a master, a stranger', v_master, v_staff, v_other_owner, 'BOOKING_CLIENT_NOT_ALLOWED'),
-        ('a master, a client of the salon', v_master, v_staff, v_client, 'ok'), ('a manager, an account found by its phone', v_role_admin, v_own, v_other_owner, 'ok')) c(what, actor, staff, client, answer) loop
+        ('a master, a client of the salon', v_master, v_staff, v_client, 'ok'), ('a co-owner, an account found by its phone', v_coowner, v_own, v_other_owner, 'ok')) c(what, actor, staff, client, answer) loop
         v_text := pg_temp.said(format('select public.create_internal_booking_request(%L, %L, %L)::text', gen_random_uuid(),
             v_payload || jsonb_build_object('staff_id', v_case.staff, 'client_id', v_case.client, 'start_at', v_start + interval '104 hours'), v_case.actor));
         if split_part(v_text, ' ', 1) <> v_case.answer then raise exception 'PROBE: % was answered %', v_case.what, v_text; end if;

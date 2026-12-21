@@ -177,7 +177,23 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
         await expect(resolveBizContextForManagers()).rejects.toBeInstanceOf(BizAccessError);
     });
 
-    test('выбирает бизнес только по user_roles (роль admin, без owner_id)', async () => {
+    test('выбирает бизнес только по user_roles (роль owner, без owner_id)', async () => {
+        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
+            if (table === 'user_current_business') return mockAdmin;
+            if (table === 'user_roles')
+                return makeThenable([{ biz_id: 'biz-by-role', role_id: 'role-owner' }]);
+            if (table === 'roles')
+                return makeThenable([{ id: 'role-owner', key: 'owner' }]);
+            return mockAdmin;
+        });
+        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });
+
+        const result = await resolveBizContextForManagers();
+        expect(result.bizId).toBe('biz-by-role');
+        expect(result.userId).toBe('user-1');
+    });
+
+    test('старая роль admin (снята в 20261231510000) бизнес не открывает', async () => {
         (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
             if (table === 'user_current_business') return mockAdmin;
             if (table === 'user_roles')
@@ -186,11 +202,9 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
                 return makeThenable([{ id: 'role-admin', key: 'admin' }]);
             return mockAdmin;
         });
-        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });
+        (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: { biz_id: 'biz-by-role' }, error: null });
 
-        const result = await resolveBizContextForManagers();
-        expect(result.bizId).toBe('biz-by-role');
-        expect(result.userId).toBe('user-1');
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
     });
 
     test('super_admin с current_biz возвращает выбранный бизнес из user_current_business', async () => {
@@ -214,7 +228,7 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
                     { biz_id: 'biz-zzz', role_id: 'r1' },
                     { biz_id: 'biz-aaa', role_id: 'r1' },
                 ]);
-            if (table === 'roles') return makeThenable([{ id: 'r1', key: 'admin' }]);
+            if (table === 'roles') return makeThenable([{ id: 'r1', key: 'owner' }]);
             return mockAdmin;
         });
         (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: null });

@@ -119,7 +119,9 @@ async function main() {
                 (${lit(A)}, ${lit(B1)}, 'Центр', true, st_setsrid(st_makepoint(72.7985, 40.5283), 4326)::geography),
                 (${lit(BR2)}, ${lit(B1)}, 'Второй', true, null),
                 (${lit(OTHER)}, ${lit(B2)}, 'Чужой', true, null);
-            insert into public.user_roles(user_id, biz_id, role_id) select ${lit(id('admin1'))}, ${lit(B1)}, r.id from public.roles r where r.key = 'admin';
+            -- The desk: an administrator of all branches (20261231300000), not the retired business-wide role admin (20261231510000).
+            insert into public.business_admins(biz_id, user_id, all_branches, granted_by) values (${lit(B1)}, ${lit(id('admin1'))}, true, ${lit(id('owner1'))});
+            insert into public.branch_admins(branch_id, user_id) values (${lit(A)}, ${lit(id('admin1'))}), (${lit(BR2)}, ${lit(id('admin1'))});
             insert into public.staff(id, biz_id, branch_id, full_name, is_active, user_id, created_at) values
                 ${masters.map((m, i) => `(${lit(id(m))}, ${lit(B1)}, ${lit(m === 'm7' ? BR2 : A)}, 'Мастер ${m}', true, ${m === 'm1' ? lit(id('master1')) : m === 'm2' ? lit(id('master2')) : 'null'}, now() - interval '${10 - i} days')`).join(',\n')},
                 (${lit(id('x1'))}, ${lit(B2)}, ${lit(OTHER)}, 'Чужой мастер', true, null, now());

@@ -41,7 +41,7 @@ $$;
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
     v_ann uuid := gen_random_uuid(); v_bek uuid := gen_random_uuid(); v_cyc uuid := gen_random_uuid(); v_user uuid; v_role text;
     v_biz uuid := gen_random_uuid(); v_north uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
     v_a uuid := gen_random_uuid(); v_b uuid := gen_random_uuid(); v_c uuid := gen_random_uuid();
@@ -63,7 +63,7 @@ begin
     end loop;
     if not (select relrowsecurity from pg_class where oid = 'public.staff_time_off_requests'::regclass) then raise exception 'PROBE: RLS is off'; end if;
 
-    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_ann, v_bek, v_cyc] loop
+    foreach v_user in array array[v_owner, v_coowner, v_admin, v_ann, v_bek, v_cyc] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit) values
@@ -72,7 +72,8 @@ begin
         select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_north, v_biz, 'Probe North', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, id from public.roles where key = 'admin';
+    -- A second owner by the role owner (the business-wide role admin was retired in 20261231510000).
+    insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, id from public.roles where key = 'owner';
     insert into public.branch_admins(branch_id, user_id) values (v_north, v_admin);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_a, v_biz, v_north, 'Probe Ann', v_ann, true), (v_b, v_biz, v_north, 'Probe Bek', v_bek, true), (v_c, v_biz, v_north, 'Probe Cycle', v_cyc, true);
@@ -120,8 +121,8 @@ begin
     if v_json ->> 'status' <> 'pending' or v_json ->> 'comment' <> 'Свадьба сестры' then raise exception 'PROBE: request %', v_json; end if;
     v_text := pg_temp.refusal(format(c_request, v_ann, v_biz, v_a, v_today + 7, v_today + 8, null));
     if v_text <> 'PT409 TIME_OFF_REQUEST_OVERLAP' then raise exception 'PROBE: an overlapping request: %', v_text; end if;
-    -- The owner (and the old role admin) are told; nobody else.
-    if pg_temp.notices(v_biz, 'time_off_requested') <> (select array_to_string(array(select u from unnest(array[v_owner, v_role_admin]) u order by u), ','))
+    -- The owner and a co-owner by the role are told; nobody else.
+    if pg_temp.notices(v_biz, 'time_off_requested') <> (select array_to_string(array(select u from unnest(array[v_owner, v_coowner]) u order by u), ','))
             || ' ' || (v_today + 5) || '..' || (v_today + 7) then
         raise exception 'PROBE: request notice %', pg_temp.notices(v_biz, 'time_off_requested');
     end if;
@@ -130,9 +131,9 @@ begin
     execute format(c_request, v_bek, v_biz, v_b, v_today + 10, v_today + 10, null) into v_json;
     v_req2 := (v_json ->> 'id')::uuid;
     if pg_temp.visible(v_ann, v_biz) <> 1 or pg_temp.visible(v_bek, v_biz) <> 1 or pg_temp.visible(v_owner, v_biz) <> 2
-       or pg_temp.visible(v_role_admin, v_biz) <> 2 or pg_temp.visible(v_admin, v_biz) <> 0 then
+       or pg_temp.visible(v_coowner, v_biz) <> 2 or pg_temp.visible(v_admin, v_biz) <> 0 then
         raise exception 'PROBE: RLS % % % % %', pg_temp.visible(v_ann, v_biz), pg_temp.visible(v_bek, v_biz), pg_temp.visible(v_owner, v_biz),
-            pg_temp.visible(v_role_admin, v_biz), pg_temp.visible(v_admin, v_biz);
+            pg_temp.visible(v_coowner, v_biz), pg_temp.visible(v_admin, v_biz);
     end if;
     if (select count(*) from public.staff_time_off_requests r where r.id = v_req and r.staff_id = v_a and r.biz_id = v_biz) <> 1 then
         raise exception 'PROBE: request row';

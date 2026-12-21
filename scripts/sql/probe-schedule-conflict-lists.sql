@@ -11,7 +11,7 @@ set local idle_in_transaction_session_timeout = '30s';
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
     v_admin2 uuid := gen_random_uuid(); v_master uuid := gen_random_uuid(); v_client uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid();
     v_biz uuid := gen_random_uuid(); v_other_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid();
     v_staff uuid := gen_random_uuid(); v_legacy uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid(); v_color uuid := gen_random_uuid();
@@ -30,7 +30,7 @@ begin
         raise exception 'PROBE: grants differ';
     end if;
 
-    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_admin2, v_master, v_client, v_stranger] loop
+    foreach v_user in array array[v_owner, v_coowner, v_admin, v_admin2, v_master, v_client, v_stranger] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.profiles(id, full_name) values (v_client, 'Probe Client') on conflict (id) do update set full_name = excluded.full_name;
@@ -42,7 +42,8 @@ begin
         select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_branch, v_biz, 'Probe 1', true), (v_branch2, v_biz, 'Probe 2', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, id from public.roles where key = 'admin';
+    -- A second owner by the role owner (the business-wide role admin was retired in 20261231510000).
+    insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, id from public.roles where key = 'owner';
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_admin), (v_branch2, v_admin2);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_legacy, v_biz, v_branch, 'Probe Legacy', null, true);
@@ -126,7 +127,7 @@ begin
        or v_rows::text like '%996555%' then
         raise exception 'PROBE: rows %', left(v_rows::text, 900);
     end if;
-    if jsonb_array_length(public.schedule_conflict_bookings(v_role_admin, v_biz, v_ids[1:3])) <> 3
+    if jsonb_array_length(public.schedule_conflict_bookings(v_coowner, v_biz, v_ids[1:3])) <> 3
        or jsonb_array_length(public.schedule_conflict_bookings(v_admin, v_biz, v_ids[1:3])) <> 3 then
         raise exception 'PROBE: a manager or the branch admin does not see the list';
     end if;

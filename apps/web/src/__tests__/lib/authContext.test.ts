@@ -171,15 +171,17 @@ describe('authContext', () => {
             ]);
         });
 
-        it('includes admin businesses from user_roles and roles lookup', async () => {
+        it('includes co-owned businesses from user_roles and roles lookup; the retired role admin counts for nothing', async () => {
             const supabase = createSupabaseMock({
-                roleKeys: ['admin'],
+                roleKeys: ['owner', 'admin'],
                 userRolesRows: [
-                    { biz_id: 'biz-3', role_id: 'role-admin' },
+                    { biz_id: 'biz-3', role_id: 'role-owner' },
                     { biz_id: 'biz-4', role_id: 'role-staff' },
-                    { biz_id: 'biz-3', role_id: 'role-admin' },
+                    { biz_id: 'biz-3', role_id: 'role-owner' },
+                    { biz_id: 'biz-6', role_id: 'role-admin' },
                 ],
                 roles: [
+                    { id: 'role-owner', key: 'owner' },
                     { id: 'role-admin', key: 'admin' },
                     { id: 'role-staff', key: 'staff' },
                 ],
@@ -188,7 +190,18 @@ describe('authContext', () => {
             const profile = await getUserRoleProfile(supabase as never);
 
             expect(profile?.hasManagerRoles).toBe(true);
-            expect(profile?.businesses).toEqual([{ id: 'biz-3', role: 'admin' }]);
+            expect(profile?.businesses).toEqual([{ id: 'biz-3', role: 'owner' }]);
+        });
+
+        it('a leftover row of the retired role admin (20261231510000) opens no business', async () => {
+            const profile = await getUserRoleProfile(createSupabaseMock({
+                roleKeys: ['admin'],
+                userRolesRows: [{ biz_id: 'biz-3', role_id: 'role-admin' }],
+                roles: [{ id: 'role-admin', key: 'admin' }],
+            }) as never);
+
+            expect(profile?.hasManagerRoles).toBe(false);
+            expect(profile?.businesses).toEqual([]);
         });
 
         it('an administrator of a branch gets the administrator cabinet and no business dashboard', async () => {

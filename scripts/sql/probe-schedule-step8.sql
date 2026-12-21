@@ -27,7 +27,7 @@ $$;
 
 do $probe$
 declare
-    v_owner uuid := gen_random_uuid(); v_role_admin uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
+    v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
     v_master uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid(); v_user uuid; v_role text;
     v_biz uuid := gen_random_uuid(); v_north uuid := gen_random_uuid(); v_south uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
     v_saver uuid := gen_random_uuid(); v_mover uuid := gen_random_uuid(); v_sick uuid := gen_random_uuid();
@@ -44,7 +44,7 @@ begin
         end if;
     end loop;
 
-    foreach v_user in array array[v_owner, v_role_admin, v_admin, v_master, v_stranger] loop
+    foreach v_user in array array[v_owner, v_coowner, v_admin, v_master, v_stranger] loop
         insert into auth.users(id, aud, role, email) values (v_user, 'authenticated', 'authenticated', 'probe-' || v_user || '@example.invalid');
     end loop;
     insert into public.businesses(id, owner_id, name, slug, is_approved, tz, branch_limit) values
@@ -54,7 +54,8 @@ begin
         select v_biz, p.code, 'trialing', now() + interval '1 day' from public.billing_plans p where p.code = 'salon'
         on conflict (biz_id) do update set plan_code = excluded.plan_code, status = excluded.status, trial_ends_at = excluded.trial_ends_at;
     insert into public.branches(id, biz_id, name, is_active) values (v_north, v_biz, 'Probe North', true), (v_south, v_biz, 'Probe South', true);
-    insert into public.user_roles(user_id, biz_id, role_id) select v_role_admin, v_biz, id from public.roles where key = 'admin';
+    -- A second owner by the role owner (the business-wide role admin was retired in 20261231510000).
+    insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, id from public.roles where key = 'owner';
     insert into public.branch_admins(branch_id, user_id) values (v_north, v_admin), (v_south, v_admin);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
         (v_saver, v_biz, v_north, 'Probe Saver', null, true), (v_mover, v_biz, v_north, 'Probe Mover', v_master, true),
@@ -157,12 +158,12 @@ begin
     end loop;
     v_text := pg_temp.refusal(format(c_end, v_owner, v_biz, v_mover, v_absence));
     if v_text <> 'ABSENCE_NOT_FOUND' then raise exception 'PROBE: another master''s absence: %', v_text; end if;
-    v_json := public.end_staff_absence_early(v_role_admin, v_biz, v_sick, v_absence);
+    v_json := public.end_staff_absence_early(v_coowner, v_biz, v_sick, v_absence);
     v_rest := (v_json -> 'remainder' ->> 'id')::uuid;
     if (v_json ->> 'works_from')::date <> v_today or (v_json -> 'remainder' ->> 'date_from')::date <> v_today - 3
        or (v_json -> 'remainder' ->> 'date_to')::date <> v_today - 1 then raise exception 'PROBE: ended early %', v_json; end if;
-    if not exists (select 1 from public.staff_time_off where id = v_absence and cancelled_by = v_role_admin and cancelled_at is not null)
-       or not exists (select 1 from public.staff_time_off where id = v_rest and ended_early_from = v_absence and created_by = v_role_admin
+    if not exists (select 1 from public.staff_time_off where id = v_absence and cancelled_by = v_coowner and cancelled_at is not null)
+       or not exists (select 1 from public.staff_time_off where id = v_rest and ended_early_from = v_absence and created_by = v_coowner
                           and reason = 'Probe sick' and cancelled_at is null) then raise exception 'PROBE: the history of the early end'; end if;
     if public.schedule_effective_day(v_sick, v_today) ->> 'source' = 'absence' or public.schedule_effective_day(v_sick, v_today + 5) ->> 'source' = 'absence'
        or public.schedule_effective_day(v_sick, v_today - 1) ->> 'source' <> 'absence' then raise exception 'PROBE: the days after the early end'; end if;

@@ -1,8 +1,10 @@
 -- Checks of the booking history and of who may cancel (20261231160000, 20261231170000) on the full schema: who, how and why for every path that changes a
 -- booking, access, refusals and erasure. Run INSIDE a transaction that is rolled back (scripts/test-booking-events-db.mjs,
 -- or the probe of docs/BOOKING_CANCELLATION.md): it creates synthetic accounts and one business and keeps nothing.
+-- coowner is a second owner by the role owner of user_roles: the business-wide manager these checks used to make with the role admin,
+-- retired in 20261231510000 (audit A11).
 create temporary table t_ids (name text primary key, id uuid not null default gen_random_uuid()) on commit drop;
-insert into t_ids (name) select unnest(array['owner', 'admin', 'branchadmin', 'master', 'other', 'client', 'stranger', 'leaver',
+insert into t_ids (name) select unnest(array['owner', 'coowner', 'branchadmin', 'master', 'other', 'client', 'stranger', 'leaver',
     'biz', 'biz2', 'branch', 'staff', 'staff2', 'service']);
 create function pg_temp.i(p_name text) returns uuid language sql stable as $$ select id from pg_temp.t_ids where name = p_name $$;
 
@@ -47,12 +49,12 @@ create function pg_temp.cancel_by(p_booking uuid, p_actor uuid, p_code text, p_t
     select pg_temp.as_user(null, format('select public.cancel_booking_by_business(%L, %L, %L, %L, %L)', p_booking, coalesce(p_biz, pg_temp.i('biz')), p_actor, p_code, p_text)) $$;
 
 insert into auth.users (id, email) select id, name || '-' || left(id::text, 8) || '@booking-events.kezek.test' from t_ids
- where name in ('owner', 'admin', 'branchadmin', 'master', 'other', 'client', 'stranger', 'leaver');
+ where name in ('owner', 'coowner', 'branchadmin', 'master', 'other', 'client', 'stranger', 'leaver');
 insert into public.businesses (id, name, slug, tz, owner_id, is_approved)
 values (pg_temp.i('biz'), 'Events check', 'events-check-' || left(pg_temp.i('biz')::text, 8), 'Asia/Bishkek', pg_temp.i('owner'), true),
        (pg_temp.i('biz2'), 'Events check 2', 'events-check-' || left(pg_temp.i('biz2')::text, 8), 'Asia/Bishkek', pg_temp.i('other'), true);
 insert into public.branches (id, biz_id, name, is_active) values (pg_temp.i('branch'), pg_temp.i('biz'), 'Центр', true);
-insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i('admin'), pg_temp.i('biz'), id from public.roles where key = 'admin';
+insert into public.user_roles (user_id, biz_id, role_id) select pg_temp.i('coowner'), pg_temp.i('biz'), id from public.roles where key = 'owner';
 insert into public.branch_admins (branch_id, user_id) values (pg_temp.i('branch'), pg_temp.i('branchadmin'));
 insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id)
 values (pg_temp.i('staff'), pg_temp.i('biz'), pg_temp.i('branch'), 'Айгуль', true, pg_temp.i('master')),
@@ -71,13 +73,13 @@ declare b uuid; v text;
 begin
     foreach v in array array['master_unavailable', 'client_asked', 'business_closed', 'mistake'] loop
         b := pg_temp.book();
-        perform pg_temp.same('cancel ' || v, pg_temp.cancel_by(b, pg_temp.i('admin'), v, 'ignored'), '');
-        perform pg_temp.same('event ' || v, pg_temp.ev(b), 'cancelled/admin/cabinet/' || v || '/-');
+        perform pg_temp.same('cancel ' || v, pg_temp.cancel_by(b, pg_temp.i('coowner'), v, 'ignored'), '');
+        perform pg_temp.same('event ' || v, pg_temp.ev(b), 'cancelled/owner/cabinet/' || v || '/-');
     end loop;
     b := pg_temp.book();
     perform pg_temp.same('other', pg_temp.cancel_by(b, pg_temp.i('owner'), 'other', E'  Отключили\n  воду '), '');
     perform pg_temp.same('other event', pg_temp.ev(b), 'cancelled/owner/cabinet/other/Отключили воду');
-    perform pg_temp.same('repeat', pg_temp.cancel_by(b, pg_temp.i('admin'), 'mistake'), '');
+    perform pg_temp.same('repeat', pg_temp.cancel_by(b, pg_temp.i('coowner'), 'mistake'), '');
     perform pg_temp.same('a repeat keeps the first reason', pg_temp.ev(b), 'cancelled/owner/cabinet/other/Отключили воду');
     perform pg_temp.same('one message', (select count(*)::text from public.booking_notification_outbox where booking_id = b and event_type = 'cancel'), '1');
     perform pg_temp.same('the message and the event share a revision', (select (o.booking_revision = e.notification_revision)::text
@@ -86,8 +88,8 @@ begin
     perform pg_temp.same('branch admin', pg_temp.cancel_by(b, pg_temp.i('branchadmin'), 'business_closed'), '');
     perform pg_temp.same('branch admin event', pg_temp.ev(b), 'cancelled/branch_admin/cabinet/business_closed/-');
     b := pg_temp.book();
-    perform pg_temp.same('an app of before the change sends no reason', pg_temp.cancel_by(b, pg_temp.i('admin'), null), '');
-    perform pg_temp.same('not stated', pg_temp.ev(b), 'cancelled/admin/cabinet/-/-');
+    perform pg_temp.same('an app of before the change sends no reason', pg_temp.cancel_by(b, pg_temp.i('coowner'), null), '');
+    perform pg_temp.same('not stated', pg_temp.ev(b), 'cancelled/owner/cabinet/-/-');
     b := pg_temp.book();
     perform pg_temp.same('master', pg_temp.cancel_by(b, pg_temp.i('master'), 'mistake'), 'BOOKING_FORBIDDEN');
     perform pg_temp.same('client', pg_temp.cancel_by(b, pg_temp.i('client'), 'mistake'), 'BOOKING_FORBIDDEN');
@@ -181,8 +183,8 @@ do $$
 declare b uuid; v_old timestamptz;
 begin
     b := pg_temp.book(-3);
-    perform pg_temp.same('no-show', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, false)', b, pg_temp.i('biz'), pg_temp.i('admin'))), '');
-    perform pg_temp.same('no-show event', pg_temp.ev(b), 'no_show/admin/cabinet/-/-');
+    perform pg_temp.same('no-show', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, false)', b, pg_temp.i('biz'), pg_temp.i('coowner'))), '');
+    perform pg_temp.same('no-show event', pg_temp.ev(b), 'no_show/owner/cabinet/-/-');
     b := pg_temp.book(-6);
     perform pg_temp.same('attended', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('owner'))), '');
     perform pg_temp.same('attended event', pg_temp.ev(b), 'attended/owner/cabinet/-/-');
@@ -207,14 +209,14 @@ begin
     update public.bookings set start_at = v_today::timestamp at time zone 'Asia/Bishkek', end_at = (v_today::timestamp at time zone 'Asia/Bishkek') + interval '30 minutes' where id = b;
     delete from public.booking_events where booking_id = b;
     perform pg_temp.same('shift', pg_temp.as_user(null, format('select public.save_staff_shift_command(%L, %L, %L, %L, %L, true)', pg_temp.i('staff'), pg_temp.i('biz'), v_today,
-        json_build_array(json_build_object('bookingId', b, 'clientName', 'Проверка', 'serviceName', 'Стрижка', 'serviceAmount', 500, 'consumablesAmount', 0)), pg_temp.i('admin'))), '');
+        json_build_array(json_build_object('bookingId', b, 'clientName', 'Проверка', 'serviceName', 'Стрижка', 'serviceAmount', 500, 'consumablesAmount', 0)), pg_temp.i('coowner'))), '');
     select * into sh from public.staff_shifts where staff_id = pg_temp.i('staff') and shift_date = v_today;
     snap := public.read_staff_shift_close_snapshot(pg_temp.i('biz'), pg_temp.i('staff'), sh.id);
-    perform pg_temp.same('shift close', pg_temp.as_user(null, format('select public.close_staff_shift_command(%L, %L, %s, %L, %L)', sh.id, pg_temp.i('admin'), sh.ledger_revision, snap -> 'staff',
+    perform pg_temp.same('shift close', pg_temp.as_user(null, format('select public.close_staff_shift_command(%L, %L, %s, %L, %L)', sh.id, pg_temp.i('coowner'), sh.ledger_revision, snap -> 'staff',
         json_build_object('totalAmount', 500, 'totalConsumables', 0, 'normalizedPercentMaster', 60, 'normalizedPercentSalon', 40, 'finalMasterShare', 300, 'finalSalonShare', 200,
             'hoursWorked', 1, 'hourlyRate', null, 'guaranteedAmount', 0, 'topupAmount', 0, 'closedAt', greatest(now(), sh.opened_at)))), '');
     -- Who closed it: booking-cancel-requests-checks.sql (20261231200000).
-    perform pg_temp.same('shift event', pg_temp.ev(b), 'attended/admin/shift/-/-');
+    perform pg_temp.same('shift event', pg_temp.ev(b), 'attended/owner/shift/-/-');
 end $$;
 
 -- A reason is for one booking: another booking changed in the same transaction does not inherit it.
@@ -246,13 +248,13 @@ do $$
 declare b uuid; e uuid; r record;
 begin
     update public.businesses set walk_in_queue_mode = 'staff' where id = pg_temp.i('biz');
-    for r in select * from (values ('remove', 'admin', 'reception', 'client_asked', 'cancelled/admin/queue/client_asked/-'),
-                                   ('remove', 'admin', 'reception', null, 'cancelled/admin/queue/-/-'),
+    for r in select * from (values ('remove', 'coowner', 'reception', 'client_asked', 'cancelled/owner/queue/client_asked/-'),
+                                   ('remove', 'coowner', 'reception', null, 'cancelled/owner/queue/-/-'),
                                    ('skip', 'master', 'staff', 'mistake', 'no_show/master/queue/-/-'),
                                    ('leave', 'client', 'client', null, 'cancelled/client/queue/-/-')) x(action, actor, as_role, code, want) loop
         b := pg_temp.book(null, pg_temp.i('client'), 'confirmed', 'walk_in');
         insert into public.walk_in_queue_entries (biz_id, branch_id, staff_id, booking_id, queue_day, client_id, origin, created_by, request_id)
-        select biz_id, branch_id, staff_id, id, (start_at at time zone 'Asia/Bishkek')::date, client_id, 'reception', pg_temp.i('admin'), gen_random_uuid() from public.bookings where id = b
+        select biz_id, branch_id, staff_id, id, (start_at at time zone 'Asia/Bishkek')::date, client_id, 'reception', pg_temp.i('coowner'), gen_random_uuid() from public.bookings where id = b
         returning id into e;
         perform pg_temp.same('queue ' || r.action, pg_temp.as_user(null, format('select public.walk_in_command_recorded(%L, %L, %L, %L, %L)', e, r.action, pg_temp.i(r.actor), r.as_role, r.code)), '');
         perform pg_temp.same('queue event ' || r.action, pg_temp.ev(b), r.want);
@@ -265,10 +267,10 @@ declare b uuid; h jsonb; r record;
 begin
     b := pg_temp.book(null, pg_temp.i('client'));
     perform pg_temp.same('not cancelled', public.booking_cancellation(b)::text, null);
-    perform pg_temp.cancel_by(b, pg_temp.i('admin'), 'other', 'Отключили воду');
+    perform pg_temp.cancel_by(b, pg_temp.i('coowner'), 'other', 'Отключили воду');
     h := public.booking_cancellation(b);
-    perform pg_temp.same('cancellation', concat_ws('/', h ->> 'actor_role', h ->> 'reason_code', h ->> 'reason_text', h ->> 'actor_id' = pg_temp.i('admin')::text, h ->> 'biz_slug' is not null), 'admin/other/Отключили воду/t/t');
-    for r in select * from (values ('owner', ''), ('admin', ''), ('branchadmin', ''), ('master', ''), ('client', 'BOOKING_FORBIDDEN'), ('stranger', 'BOOKING_FORBIDDEN'), ('other', 'BOOKING_FORBIDDEN')) x(who, want) loop
+    perform pg_temp.same('cancellation', concat_ws('/', h ->> 'actor_role', h ->> 'reason_code', h ->> 'reason_text', h ->> 'actor_id' = pg_temp.i('coowner')::text, h ->> 'biz_slug' is not null), 'owner/other/Отключили воду/t/t');
+    for r in select * from (values ('owner', ''), ('coowner', ''), ('branchadmin', ''), ('master', ''), ('client', 'BOOKING_FORBIDDEN'), ('stranger', 'BOOKING_FORBIDDEN'), ('other', 'BOOKING_FORBIDDEN')) x(who, want) loop
         perform pg_temp.same('history for ' || r.who, pg_temp.as_user(null, format('select public.booking_history(%L, %L)', b, pg_temp.i(r.who))), r.want);
     end loop;
     h := public.booking_history(b, pg_temp.i('owner'));
@@ -285,17 +287,17 @@ end $$;
 do $$
 declare b uuid; r record;
 begin
-    for r in select * from (values ('owner', 'BOOKING_CHANGED'), ('admin', 'BOOKING_CHANGED'), ('branchadmin', 'BOOKING_CHANGED'),
+    for r in select * from (values ('owner', 'BOOKING_CHANGED'), ('coowner', 'BOOKING_CHANGED'), ('branchadmin', 'BOOKING_CHANGED'),
                                    ('master', 'BOOKING_CHANGED'), ('stranger', 'BOOKING_FORBIDDEN'), ('other', 'BOOKING_FORBIDDEN')) x(who, want) loop
         b := pg_temp.book();
         perform pg_temp.same('direct call by ' || r.who, pg_temp.as_user(pg_temp.i(r.who), format('select public.cancel_booking(%L)', b)), r.want);
         perform pg_temp.same('untouched by ' || r.who, (select status::text from public.bookings where id = b) || coalesce(pg_temp.ev(b), ''), 'confirmed');
     end loop;
-    perform pg_temp.same('the command still cancels it', pg_temp.cancel_by(b, pg_temp.i('admin'), 'client_asked'), '');
-    perform pg_temp.same('a repeat from a session is silent', pg_temp.as_user(pg_temp.i('admin'), format('select public.cancel_booking(%L)', b)), '');
-    -- The admin's own visit to the salon, also after its start (20261125150000).
-    b := pg_temp.book(-2, pg_temp.i('admin'));
-    perform pg_temp.same('a admin cancels an own visit', pg_temp.as_user(pg_temp.i('admin'), format('select public.cancel_booking(%L)', b)), '');
+    perform pg_temp.same('the command still cancels it', pg_temp.cancel_by(b, pg_temp.i('coowner'), 'client_asked'), '');
+    perform pg_temp.same('a repeat from a session is silent', pg_temp.as_user(pg_temp.i('coowner'), format('select public.cancel_booking(%L)', b)), '');
+    -- The co-owner's own visit to the salon, also after its start (20261125150000).
+    b := pg_temp.book(-2, pg_temp.i('coowner'));
+    perform pg_temp.same('a co-owner cancels an own visit', pg_temp.as_user(pg_temp.i('coowner'), format('select public.cancel_booking(%L)', b)), '');
     perform pg_temp.same('the server without a session', pg_temp.as_user(null, format('select public.cancel_booking(%L)', pg_temp.book())), '');
 end $$;
 
@@ -304,7 +306,7 @@ do $$
 declare b uuid; r record;
 begin
     b := pg_temp.book(null, pg_temp.i('client'));
-    for r in select * from (values ('owner'), ('admin'), ('master'), ('stranger')) x(who) loop
+    for r in select * from (values ('owner'), ('coowner'), ('master'), ('stranger')) x(who) loop
         perform pg_temp.same('not the booking of ' || r.who, pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, %L)', b, pg_temp.i(r.who))), 'BOOKING_NOT_FOUND');
     end loop;
     perform pg_temp.same('nobody', pg_temp.as_user(null, format('select public.cancel_booking_by_client(%L, null)', b)), 'BOOKING_NOT_FOUND');
@@ -322,28 +324,28 @@ do $$
 declare b uuid; guest uuid; old uuid;
 begin
     guest := pg_temp.book();
-    perform pg_temp.cancel_by(guest, pg_temp.i('admin'), 'other', 'Личный текст');
+    perform pg_temp.cancel_by(guest, pg_temp.i('coowner'), 'other', 'Личный текст');
     update public.bookings set client_name = 'Удалённый пользователь', client_phone = null where id = guest;
-    perform pg_temp.same('guest data deleted', pg_temp.ev(guest), 'cancelled/admin/cabinet/other/-');
+    perform pg_temp.same('guest data deleted', pg_temp.ev(guest), 'cancelled/owner/cabinet/other/-');
 
     b := pg_temp.book(null, pg_temp.i('leaver'));
-    perform pg_temp.cancel_by(b, pg_temp.i('admin'), 'other', 'Личный текст');
+    perform pg_temp.cancel_by(b, pg_temp.i('coowner'), 'other', 'Личный текст');
     insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) values (pg_temp.i('leaver'), 'pending', now() - interval '31 days', now() - interval '1 day');
     perform public.finalize_due_account_deletions(200);
     perform pg_temp.same('the account is gone', (select count(*)::text from auth.users where id = pg_temp.i('leaver')), '0');
-    perform pg_temp.same('account deleted', pg_temp.ev(b), 'cancelled/admin/cabinet/other/-');
+    perform pg_temp.same('account deleted', pg_temp.ev(b), 'cancelled/owner/cabinet/other/-');
 
     old := pg_temp.book();
-    perform pg_temp.cancel_by(old, pg_temp.i('admin'), 'other', 'Старый текст');
+    perform pg_temp.cancel_by(old, pg_temp.i('coowner'), 'other', 'Старый текст');
     update public.bookings set client_name = null, client_phone = null where id = old;
-    perform pg_temp.same('text before retention', pg_temp.ev(old), 'cancelled/admin/cabinet/other/Старый текст');
+    perform pg_temp.same('text before retention', pg_temp.ev(old), 'cancelled/owner/cabinet/other/Старый текст');
     perform public.anonymize_old_bookings_pii(-400);
-    perform pg_temp.same('retention', pg_temp.ev(old), 'cancelled/admin/cabinet/other/-');
+    perform pg_temp.same('retention', pg_temp.ev(old), 'cancelled/owner/cabinet/other/-');
 
     perform pg_temp.same('author named', (select count(*)::text from public.booking_events where booking_id = old and actor_id is not null), '1');
     update public.booking_events set actor_id = pg_temp.i('stranger') where booking_id = old;
     delete from public.profiles where id = pg_temp.i('stranger');
     insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) values (pg_temp.i('stranger'), 'pending', now() - interval '31 days', now() - interval '1 day');
     delete from auth.users where id = pg_temp.i('stranger');
-    perform pg_temp.same('author erased, role kept', (select concat_ws('/', actor_role, (actor_id is null)::text) from public.booking_events where booking_id = old), 'admin/true');
+    perform pg_temp.same('author erased, role kept', (select concat_ws('/', actor_role, (actor_id is null)::text) from public.booking_events where booking_id = old), 'owner/true');
 end $$;

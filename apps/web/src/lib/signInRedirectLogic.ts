@@ -77,6 +77,5 @@ export async function decideSignInRedirect(
     const roles = await deps.fetchMyRoles();
     if (roles.includes('owner')) return '/dashboard';
     if (roles.includes('staff')) return '/staff';
-    if (roles.includes('admin')) return '/dashboard';
     return safeFallback;
 }

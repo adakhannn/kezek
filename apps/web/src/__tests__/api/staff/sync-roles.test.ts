@@ -169,7 +169,7 @@ describe('/api/staff/sync-roles', () => {
         });
 
         mockSupabase.from.mockReturnValueOnce(
-            createRolesAccessQuery([{ roles: { key: 'admin' } }])
+            createRolesAccessQuery([{ roles: { key: 'owner' } }])
         );
 
         mockAdmin.from
