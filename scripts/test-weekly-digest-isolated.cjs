@@ -128,6 +128,8 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
             'public.update_billing_settings(jsonb,uuid)',
         ].map(liveFunctionSql).join('\n'));
         await sql(read('20261231120000_weekly_digest.sql'));
+        // 20261231490000 (P18): the worker also records the Telegram channel.
+        await sql(read('20261231490000_weekly_digest_telegram.sql'));
         // 20261231130000 («Запись через WhatsApp») recreates update_billing_settings again with its kill switch: the live one,
         // so the parity check compares the function production has (this suite does not call it).
         await sql(liveFunctionSql('public.update_billing_settings(jsonb,uuid)'));
@@ -295,6 +297,9 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
         state = await row(A.id);
         assert.deepEqual([state.status, state.channels, state.unsubscribe_token, state.unsubscribe_token_hash, state.last_error, state.sent_at !== null],
             ['sent', ['email', 'push'], null, sha(TOKEN), null, true], 'channels merged; the token goes, its hash stays');
+        // `telegram` passes the argument check (the stale lease is what refuses it); an unknown channel does not.
+        await fails(`set role service_role; select public.weekly_digest_finish_delivery('${A.id}', '${d3.lease_token}', 'sent', null, '{telegram}');`, /WEEKLY_DIGEST_LEASE_LOST/);
+        await fails(`set role service_role; select public.weekly_digest_finish_delivery('${A.id}', '${d3.lease_token}', 'sent', null, '{sms}');`, /WEEKLY_DIGEST_ARGUMENT_INVALID/);
         // A worker that died on the 8th attempt: failed by the next claim, not retried forever.
         await sql(`update public.weekly_digests set status = 'processing', lease_token = gen_random_uuid(), lease_expires_at = now() - interval '1 second',
             attempts = 8, unsubscribe_token = '${TOKEN}', last_error = null where id = '${A.id}';`);
