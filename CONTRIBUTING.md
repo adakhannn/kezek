@@ -164,7 +164,7 @@ Main active documents:
 - [docs/RUNBOOKS.md](docs/RUNBOOKS.md)
 - [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
 
-Historical wave plans are catalogued in [docs/archive/README.md](docs/archive/README.md). They do not assign current work. New code-review findings go in [docs/ENGINEERING_FINDINGS.md](docs/ENGINEERING_FINDINGS.md); WEB acceptance facts remain in the campaign ledger, following its handoff.
+Historical wave plans are catalogued in [docs/archive/README.md](docs/archive/README.md). They do not assign current work. New code-review findings go in [docs/BUGS.md](docs/BUGS.md); [docs/ENGINEERING_FINDINGS.md](docs/ENGINEERING_FINDINGS.md) is closed history that explains the ENG ids; WEB acceptance facts remain in the campaign ledger, following its handoff.
 
 ## Review Checklist
 

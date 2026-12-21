@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-17
 Owner: User + Codex  
-Status: Active
+Status: Closed 2026-12-22, history only. Live list: [BUGS.md](./BUGS.md); the last open entries were rechecked, see [audit D6](./AUDIT_2026-12-21.md)
 
 ## Purpose
 

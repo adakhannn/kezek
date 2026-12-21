@@ -2,7 +2,7 @@
 
 Last updated: 2026-06-19
 Owner: QA flow (User + Codex)  
-Status: Active baseline
+Status: Closed 2026-12-22, history only; current checks: [TESTING_GUIDE](../TESTING_GUIDE.md)
 
 ## Progress snapshot (2026-06-03)
 - [x] A1 App launch and bootstrapping

@@ -1,6 +1,6 @@
 # MOBILE BUG REGISTRY
 
-Last updated: 2026-06-01  
+Last updated: 2026-06-01. Closed 2026-12-22, history only; live list: [BUGS.md](./BUGS.md)  
 Owner: QA flow (User + Codex)
 
 Use this file to log bugs discovered during mobile test sessions from `docs/MOBILE_TESTING_AREAS_CATALOG.md`.
