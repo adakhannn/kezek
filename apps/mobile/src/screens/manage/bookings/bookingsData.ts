@@ -1,3 +1,5 @@
+import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
+
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import { dayBoundsInTz } from '../opsKit/dates';
@@ -7,7 +9,7 @@ import { parseDashboardBookingsPage, type BookingsRpcArgs, type DashboardBooking
  * The reads of the website's /dashboard/bookings, from the same sources: the option lists of the
  * page (RLS-scoped tables), the calendar day and the list page (the browser's own Supabase reads
  * on the website), the masters' work places (GET /api/staff/work-locations) and free times
- * (get_free_slots_service_day_v2).
+ * (shared-client/slots).
  */
 
 export type ServiceOption = {
@@ -155,18 +157,9 @@ export async function fetchWorkLocations(bizId: string, date: string): Promise<W
     );
 }
 
-export type DashboardSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
+export type DashboardSlot = FreeSlot;
 
 /** Free starts of one service with one master on `day` (the website's getFreeSlotsForServiceDay). */
 export async function fetchFreeSlots(params: { bizId: string; serviceId: string; staffId: string; day: string }): Promise<DashboardSlot[]> {
-    const { data, error } = await supabase.rpc('get_free_slots_service_day_v2', {
-        p_biz_id: params.bizId,
-        p_service_id: params.serviceId,
-        p_day: params.day,
-        p_per_staff: 400,
-        p_step_min: 15,
-        p_staff_id: params.staffId,
-    });
-    if (error) throw error;
-    return (data ?? []) as DashboardSlot[];
+    return loadMasterDaySlots(supabase, { bizId: params.bizId, staffId: params.staffId, day: params.day, serviceIds: [params.serviceId] });
 }

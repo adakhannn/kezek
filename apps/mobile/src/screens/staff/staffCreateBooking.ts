@@ -5,6 +5,7 @@
  */
 import { addMinutes } from 'date-fns';
 import { filterSlotsByContext } from '@core-domain/schedule';
+import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
 
 import { apiRequest } from '../../lib/api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from '../../lib/bookingRequest';
@@ -21,7 +22,7 @@ export type StaffBookingService = {
 
 export type StaffBookingBranch = { id: string; name: string };
 
-export type FreeSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
+export type { FreeSlot };
 
 /**
  * The business's active branches and the active services this master performs (an active
@@ -81,32 +82,9 @@ export async function fetchFreeSlots(params: {
     services: StaffBookingService[];
 }): Promise<FreeSlot[]> {
     const { bizId, branchId, staffId, day, services } = params;
-    if (!services.length) return [];
-    if (services.length === 1) {
-        const { data, error } = await supabase.rpc('get_free_slots_service_day_v2', {
-            p_biz_id: bizId,
-            p_service_id: services[0].id,
-            p_day: day,
-            p_per_staff: 400,
-            p_step_min: 15,
-            p_staff_id: staffId,
-        });
-        if (error) throw error;
-        return (data ?? []) as FreeSlot[];
-    }
-    const duration = totalDuration(services);
-    if (duration <= 0) return [];
-    const { data, error } = await supabase.rpc('get_free_slots_complex_day_v1', {
-        p_biz_id: bizId,
-        p_branch_id: branchId,
-        p_staff_id: staffId,
-        p_day: day,
-        p_duration_min: duration,
-        p_step_min: 15,
-        p_per_staff: 200,
-    });
-    if (error) throw error;
-    return (data ?? []) as FreeSlot[];
+    const durationMin = totalDuration(services);
+    if (!services.length || (services.length > 1 && durationMin <= 0)) return [];
+    return loadMasterDaySlots(supabase, { bizId, staffId, day, serviceIds: services.map((service) => service.id), durationMin, branchId });
 }
 
 export type InternalBookingInput =

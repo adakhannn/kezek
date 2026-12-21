@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { filterSlotsByContext } from '@core-domain/schedule';
+import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import SegmentedTabs from '../../components/SegmentedTabs';
@@ -42,7 +43,6 @@ import { staffQueryKeys } from './queryKeys';
 import { canSubmitSlotClient, internalBookingInput, slotClientPayload, uniqueSlots, type SlotClientMode } from './slots';
 import { DateStepper, OptionList, dmy, ui } from './ui';
 
-type Slot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
 type SlotService = { id: string; name: string; duration_min: number; branch_id: string };
 
 /**
@@ -114,23 +114,15 @@ export default function ManageStaffSlotsScreen() {
         queryKey: [...staffQueryKeys.business(params.bizId), 'slots', params.staffId, branchId, serviceId, date, reloadKey],
         enabled: !!branchId && !!serviceId && !!date,
         queryFn: async () => {
-            const { data, error } = await supabase.rpc('get_free_slots_service_day_v2', {
-                p_biz_id: params.bizId,
-                p_service_id: serviceId,
-                p_day: date,
-                p_per_staff: 400,
-                p_step_min: 15,
-                p_staff_id: params.staffId,
-            });
             // A failed load is an error, not "no free slots".
-            if (error) throw error;
-            const filtered = filterSlotsByContext((data ?? []) as Slot[], {
+            const free = await loadMasterDaySlots(supabase, { bizId: params.bizId, staffId: params.staffId, day: date, serviceIds: [serviceId] });
+            const filtered = filterSlotsByContext(free, {
                 staffId: params.staffId,
                 branchId,
                 isTemporaryTransfer: false,
                 minStart: new Date(Date.now() + 30 * 60 * 1000),
             });
-            return uniqueSlots(filtered as Slot[]);
+            return uniqueSlots(filtered as FreeSlot[]);
         },
     });
 

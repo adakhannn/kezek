@@ -1,10 +1,11 @@
+import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { apiRequest } from './api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from './bookingRequest';
 import { supabase } from './supabase';
 
-export type RescheduleSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
+export type RescheduleSlot = FreeSlot;
 
 export type RescheduleTarget = {
     bizId: string;
@@ -34,19 +35,12 @@ export function rescheduleDays(timeZone: string, count = 30, now: Date = new Dat
  * the booking's own time counts as taken there.
  */
 export async function loadRescheduleSlots(target: RescheduleTarget, day: string, now: Date = new Date()): Promise<RescheduleSlot[]> {
-    const { data, error } = await supabase.rpc('get_free_slots_complex_day_v1', {
-        p_biz_id: target.bizId,
-        p_branch_id: null,
-        p_staff_id: target.staffId,
-        p_day: day,
-        p_duration_min: bookedDurationMin(target),
-        p_step_min: 15,
-        p_per_staff: 400,
+    const free = await loadMasterDaySlots(supabase, {
+        bizId: target.bizId, staffId: target.staffId, day, serviceIds: [], durationMin: bookedDurationMin(target),
     });
-    if (error) throw error;
     const minStart = now.getTime() + MIN_LEAD_MS;
     const current = Date.parse(target.startAt);
-    return ((data ?? []) as RescheduleSlot[])
+    return free
         .filter((slot) => slot.staff_id === target.staffId && slot.branch_id === target.branchId &&
             Date.parse(slot.start_at) >= minStart && Date.parse(slot.start_at) !== current)
         .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));

@@ -6,20 +6,14 @@ import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext } fr
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { loadAnyMasterSlotsPage, loadMasterDaySlots, type FreeSlot, type SlotsCursor, type SlotsPage } from '@shared-client/slots';
 import type { Slot } from '@shared-client/types';
 import { ANY_STAFF, temporaryTransfersOf } from './bookingSelection';
 import { useBookingWorkLocations } from './useBookingWorkLocations';
 
 const NETWORK_ERROR_RE = /network request failed|failed to fetch|network/i;
-/** get_free_slots_page_v1 answers at most 100 slots a page. */
-const PAGE_LIMIT = 100;
 
-type TimeSlot = Slot & {
-    start_at: string;
-    end_at: string;
-    staff_id: string;
-    branch_id: string;
-};
+type TimeSlot = Slot & FreeSlot;
 
 type SlotsErrorKind =
     | 'MASTER_NOT_ASSIGNED'
@@ -31,10 +25,6 @@ type SlotsErrorKind =
 type SlotsResult =
     | { ok: true; slots: TimeSlot[] }
     | { ok: false; error: { kind: SlotsErrorKind; messageKey: MobileI18nKey } };
-
-/** The keyset cursor of get_free_slots_page_v1 (web useSlotsLoader). */
-type Cursor = { v: 1; scope: string; staff_id: string; start_at: string | null };
-type Page = { slots: TimeSlot[]; nextCursor: Cursor | null };
 
 type BookingDataShape = {
     business?: { id?: string | null; tz?: string | null } | null;
@@ -77,41 +67,8 @@ function isNetworkFailure(error: unknown): boolean {
     return NETWORK_ERROR_RE.test(message);
 }
 
-/** Validates a get_free_slots_page_v1 answer like the website does (parsePage). */
-export function parseSlotsPage(value: unknown): Page {
-    const page = value as { slots?: unknown; next_cursor?: unknown } | null;
-    if (!page || !Array.isArray(page.slots) || page.slots.length > PAGE_LIMIT || !('next_cursor' in page)) {
-        throw new Error('INVALID_SLOTS_PAGE');
-    }
-    const cursor = page.next_cursor as Cursor | null;
-    if (
-        cursor !== null &&
-        (!cursor ||
-            cursor.v !== 1 ||
-            typeof cursor.scope !== 'string' ||
-            typeof cursor.staff_id !== 'string' ||
-            (cursor.start_at !== null && typeof cursor.start_at !== 'string'))
-    ) {
-        throw new Error('INVALID_SLOTS_CURSOR');
-    }
-    const slots = page.slots as TimeSlot[];
-    if (
-        slots.some(
-            (slot) =>
-                !slot ||
-                typeof slot.staff_id !== 'string' ||
-                typeof slot.branch_id !== 'string' ||
-                !Number.isFinite(Date.parse(slot.start_at)) ||
-                !Number.isFinite(Date.parse(slot.end_at)),
-        )
-    ) {
-        throw new Error('INVALID_SLOTS_PAGE');
-    }
-    return { slots, nextCursor: cursor };
-}
-
 /**
- * Free times of the chosen day, as the website loads them (useSlotsLoader): one service of a
+ * Free times of the chosen day, by the loader the website uses (shared-client/slots): one service of a
  * master — get_free_slots_service_day_v2; several services of a master — get_free_slots_complex_day_v1
  * with the total duration (C3); "any master" — get_free_slots_page_v1 in pages, with p_service_ids
  * for several services so only masters performing every one of them are offered (C4).
@@ -143,30 +100,8 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
         queryKey: ['slots', bizId, serviceIdsKey, duration, day, staffId, branchId],
         queryFn: async () => {
             try {
-                const { data, error } = isComplex
-                    ? await supabase.rpc('get_free_slots_complex_day_v1', {
-                          p_biz_id: bizId,
-                          p_branch_id: null,
-                          p_staff_id: staffId,
-                          p_day: day,
-                          p_duration_min: duration,
-                          p_step_min: 15,
-                          p_per_staff: 400,
-                      })
-                    : await supabase.rpc('get_free_slots_service_day_v2', {
-                          p_biz_id: bizId,
-                          p_service_id: serviceIds[0],
-                          p_staff_id: staffId,
-                          p_day: day,
-                          p_per_staff: 400,
-                          p_step_min: 15,
-                      });
-
-                if (error) {
-                    throw error;
-                }
-
-                return { ok: true, slots: (data || []) as TimeSlot[] };
+                const slots = await loadMasterDaySlots(supabase, { bizId: bizId!, staffId: staffId!, day: day!, serviceIds, durationMin: duration });
+                return { ok: true, slots };
             } catch (error: unknown) {
                 if (isNetworkFailure(error)) {
                     throw error;
@@ -182,28 +117,12 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
 
     const anyQuery = useInfiniteQuery({
         queryKey: ['slots', 'any', bizId, serviceIdsKey, duration, day, branchId],
-        initialPageParam: null as Cursor | null,
-        queryFn: async ({ pageParam }): Promise<Page> => {
-            const { data, error } = await supabase.rpc('get_free_slots_page_v1', {
-                p_biz_id: bizId,
-                p_branch_id: branchId,
-                p_day: day,
-                p_service_id: isComplex ? null : serviceIds[0],
-                p_duration_min: isComplex ? duration : null,
-                p_staff_id: null,
-                p_cursor: pageParam,
-                p_limit: PAGE_LIMIT,
-                // R25-11: only masters who perform every selected service.
-                p_service_ids: isComplex ? serviceIdsKey.split(',') : null,
-            });
-            if (error) throw error;
-            const page = parseSlotsPage(data);
-            if (page.nextCursor && pageParam && JSON.stringify(page.nextCursor) === JSON.stringify(pageParam)) {
-                throw new Error('SLOTS_CURSOR_DID_NOT_ADVANCE');
-            }
-            return page;
-        },
-        getNextPageParam: (last: Page) => last.nextCursor ?? undefined,
+        initialPageParam: null as SlotsCursor | null,
+        // R25-11: several services — only masters who perform every one of them.
+        queryFn: ({ pageParam }) => loadAnyMasterSlotsPage(supabase, {
+            bizId: bizId!, branchId: branchId!, day: day!, serviceIds: serviceIdsKey.split(','), durationMin: duration, cursor: pageParam,
+        }),
+        getNextPageParam: (last: SlotsPage) => last.nextCursor ?? undefined,
         enabled: hasInputs && isAny,
         staleTime: 0,
     });

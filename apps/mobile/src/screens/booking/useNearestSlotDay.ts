@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addMinutes } from 'date-fns';
-import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
+import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext } from '@core-domain/schedule';
+import { loadMasterDaySlots } from '@shared-client/slots';
 
 import { logWarn } from '../../lib/log';
 import { supabase } from '../../lib/supabase';
@@ -74,27 +75,9 @@ export function useNearestSlotDay({ enabled, bizId, branchId, staffId, serviceId
         const ids = serviceKey.split(',');
 
         const probe = async (day: string) => {
-            const { data, error } = ids.length > 1
-                ? await supabase.rpc('get_free_slots_complex_day_v1', {
-                      p_biz_id: bizId,
-                      p_branch_id: null,
-                      p_staff_id: staffId,
-                      p_day: day,
-                      p_duration_min: durationKey,
-                      p_step_min: 15,
-                      p_per_staff: 400,
-                  })
-                : await supabase.rpc('get_free_slots_service_day_v2', {
-                      p_biz_id: bizId,
-                      p_service_id: ids[0],
-                      p_staff_id: staffId,
-                      p_day: day,
-                      p_per_staff: 400,
-                      p_step_min: 15,
-                  });
-            // A day the master cannot be booked (no schedule, another branch) is simply skipped.
-            if (error) return false;
-            const slots = filterSlotsByContext((data ?? []) as ScheduleSlot[], {
+            // A day the master cannot be booked (no schedule, another branch) is refused and simply skipped (findNearestSlotDay).
+            const free = await loadMasterDaySlots(supabase, { bizId: bizId!, staffId: staffId!, day, serviceIds: ids, durationMin: durationKey });
+            const slots = filterSlotsByContext(free, {
                 staffId: staffId!,
                 branchId: branchId!,
                 targetBranchId: branchId!,
