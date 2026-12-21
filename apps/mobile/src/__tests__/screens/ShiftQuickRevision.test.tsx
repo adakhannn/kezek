@@ -368,6 +368,22 @@ test('a queued command is replayed as the staff card that created it (ARCH-02)',
     expect(api).toHaveBeenCalledWith('/api/staff/finance', { headers: { 'x-kezek-staff-id': owner.staffId } });
 });
 
+test('a queue another person left on this phone neither blocks nor loses anything (audit M6, M21)', async () => {
+    const otherOwner = { userId: 'user-2', staffId: 'staff-9', bizId: 'biz-1' };
+    const foreign: ShiftOfflineOperation = { type: 'addItem', owner: { userId: 'user-2', staffId: 'staff-9' }, timestamp: 'foreign', state: 'review',
+        data: { expectedShiftId: 'shift-9', expectedRevision: 1, items: [item] }, edit: { item } };
+    await saveOfflineQueue(otherOwner, [foreign]);
+    const { result } = await mountHook();
+    expect(result.current.pendingQueueCount).toBe(0);
+    expect(result.current.reviewOperation).toBeUndefined();
+
+    await act(async () => { await result.current.addClientMutation.mutateAsync({ base: captureShiftLedger(result.current.financeData), item }); });
+
+    expect(payloads()).toHaveLength(1);
+    expect(result.current.financeData?.today.shift?.ledger_revision).toBe(4);
+    expect(await getOfflineQueue(otherOwner)).toEqual([foreign]);
+});
+
 test('a command queued by another business card is neither shown nor sent as the selected card (ARCH-02, M6)', async () => {
     (supabase.from as jest.Mock).mockReturnValue(staffCardsQuery([
         staffCard({ id: 'staff-1', biz_id: 'biz-1', created_at: '2026-01-01T08:00:00Z' }),
