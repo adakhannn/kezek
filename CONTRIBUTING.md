@@ -143,6 +143,16 @@ When adding a current guide, link it from the relevant index and regenerate [the
 
 Every explicit HTTP method must have one source-reviewed `api-contract` marker in a [thematic API guide](API_DOCUMENTATION.md). After reviewing an API change, regenerate `node scripts/generate-api-catalog.mjs --write`; this updates the export map and the fingerprint of directly linked source files. Do not treat regeneration alone as contract review. Documentation tooling changes also require `node --test scripts/docs-tools.test.mjs`. The AST catalog uses the TypeScript devDependency and does not load application modules.
 
+### Как писать справочник
+
+Справочник отвечает на вопросы читателя, а не отчитывается о проверке. Порядок (аудит D25):
+
+1. **Что это** — одно-два предложения: для кого и зачем.
+2. **Как работает** — правила, условия, числа и исключения настоящим временем.
+3. **Где в коде** — ссылки на файлы, миграции, маршруты.
+
+Дата последней сверки — одна строка в начале. Ход проверки, номера прогонов, списки «сделано/не сделано» и история решений живут в коммите, [BUGS](docs/BUGS.md), аудите или архиве. Старые документы переписывают по этому порядку, когда их всё равно меняют.
+
 Main active documents:
 
 - [README.md](README.md)
@@ -151,6 +161,7 @@ Main active documents:
 - [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)
 - [TESTING_GUIDE.md](TESTING_GUIDE.md)
 - [docs/OPERATIONS.md](docs/OPERATIONS.md)
+- [docs/RUNBOOKS.md](docs/RUNBOOKS.md)
 - [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
 
 Historical wave plans are catalogued in [docs/archive/README.md](docs/archive/README.md). They do not assign current work. New code-review findings go in [docs/ENGINEERING_FINDINGS.md](docs/ENGINEERING_FINDINGS.md); WEB acceptance facts remain in the campaign ledger, following its handoff.

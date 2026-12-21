@@ -33,4 +33,4 @@ pnpm typecheck && pnpm lint      # то же, что первым делом п�
 
 1. Прочитать [CONTRIBUTING](../CONTRIBUTING.md): окончания строк, i18n на трёх языках, контракты API, порядок миграций, правило копирования SQL-функций.
 2. Найти задачу: ошибка — [BUGS](BUGS.md), доработка — [аудит](AUDIT_2026-12-21.md).
-3. Миграции на прод и откат — [APPLY_MIGRATIONS](../supabase/APPLY_MIGRATIONS.md); выкатка, кроны, резервные копии — [эксплуатация](OPERATIONS.md).
+3. Миграции на прод и откат — [APPLY_MIGRATIONS](../supabase/APPLY_MIGRATIONS.md); выкатка, откат и сбои — [руководства](RUNBOOKS.md); кроны и лимиты — [эксплуатация](OPERATIONS.md).

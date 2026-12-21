@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 135.
+Документов: 136.
 
 | Документ | Путь |
 | --- | --- |
@@ -99,6 +99,7 @@
 | [Ресепшен: общий ноутбук у стойки](RECEPTION_DESK.md) | `docs/RECEPTION_DESK.md` |
 | [Пора вернуться: напоминание о повторном визите](RETURN_REMINDERS.md) | `docs/RETURN_REMINDERS.md` |
 | [Просьба об отзыве после визита](REVIEW_REQUESTS.md) | `docs/REVIEW_REQUESTS.md` |
+| [Руководства: выкатка, миграция, откат, сбой](RUNBOOKS.md) | `docs/RUNBOOKS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
 | [Начать за 10 минут](START_HERE.md) | `docs/START_HERE.md` |

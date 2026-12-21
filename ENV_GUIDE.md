@@ -83,6 +83,31 @@
 
 При добавлении переменной обновляют потребителя, шаблон и тематический документ, указывая публичность, обязательность, default/fallback и эффект отсутствия. Перечень в этом файле не следует выдавать за автоматически сгенерированный контракт.
 
+## Секреты: где хранятся и кто меняет
+
+Меняет значения только владелец. Здесь — места хранения; сами значения не записывают ни в документ, ни в issue, ни в чат. После замены в Vercel нужен новый деплой.
+
+| Секрет | Где хранится | Где выпустить новый | Что ещё сделать при замене |
+| --- | --- | --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Vercel | Supabase → API Keys | Проверить кроны и админку |
+| `CRON_SECRET`, `VERCEL_CRON_SECRET` | Vercel; то же значение `CRON_SECRET` — в Supabase Vault как `kezek_cron_secret` | Случайная строка | Сменить в обоих местах, иначе частые кроны получат 401 ([CRON_SETUP](CRON_SETUP.md)) |
+| `DESK_PIN_SECRET` | Vercel | Случайная строка от 32 символов | Прежние PIN ресепшена перестанут подходить |
+| `UPSTASH_REDIS_REST_TOKEN` (или `KV_REST_API_TOKEN`) | Vercel | Upstash | Проверить, что нет массовых 503 |
+| `TURNSTILE_SECRET_KEY` | Vercel | Cloudflare Turnstile | Менять в паре с публичным ключом сайта |
+| `TELEGRAM_BOT_TOKEN` | Vercel | @BotFather | Заново зарегистрировать webhook |
+| `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_MOBILE_BOT_SECRET` | Vercel | Случайная строка | Webhook регистрируют с новым секретом ([TELEGRAM_AUTH_IMPLEMENTATION](TELEGRAM_AUTH_IMPLEMENTATION.md)) |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_OTP_HASH_SECRET` | Vercel | Meta for Developers; два последних — случайные строки | [WHATSAPP_SETUP](WHATSAPP_SETUP.md) |
+| `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY` | Vercel | Панель провайдера | Проверить помощника и голосовую запись |
+| `RESEND_API_KEY` | Vercel | Resend | Нужен подтверждённый домен отправителя |
+| `EXPO_ACCESS_TOKEN` | Vercel | expo.dev | Только при enhanced push security |
+| `SENTRY_AUTH_TOKEN` | Vercel, секреты GitHub Actions, секреты EAS | Sentry | Сменить во всех местах, где задан |
+| `EXPO_TOKEN` | Секреты GitHub Actions | expo.dev | — |
+| `SUPABASE_DB_URL` (содержит пароль базы) | Секреты GitHub Actions | Supabase → Database → Reset password | Проверить следующий запуск ночной копии |
+| `BACKUP_PASSPHRASE` | Секреты GitHub Actions и личное хранилище владельца вне GitHub | Случайная фраза от 24 символов | Старую фразу хранить, пока нужны старые копии: ими открываются только они |
+| Ключ подписи Android | EAS | Не менять | Без него нельзя обновить опубликованное приложение |
+
+«Vercel» — переменные окружения проекта. Таблица называет место, а не подтверждает, что значение сейчас задано. Утечка — [что делать](docs/RUNBOOKS.md#утечка-секрета).
+
 ## Тематические ссылки
 
 - [WhatsApp setup](WHATSAPP_SETUP.md), [mobile provider setup](docs/MOBILE_WHATSAPP_PROVIDER_SETUP.md).
