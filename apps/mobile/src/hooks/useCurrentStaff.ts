@@ -6,7 +6,7 @@ import { useLanguage, type Translate } from '../i18n';
 import { logWarn } from '../lib/log';
 import { getStaffSelection, setStaffSelection } from '../lib/staffSelectionStorage';
 import { supabase } from '../lib/supabase';
-import { getOfflineQueue, type ShiftOfflineOperation } from '../screens/shiftQuick/offlineStorage';
+import { listQueuedOperations, type ShiftOfflineOperation } from '../screens/shiftQuick/offlineStorage';
 import type { StaffInfo } from '../screens/staff/types';
 import { useAuth } from './useAuth';
 
@@ -112,15 +112,14 @@ export function useCurrentStaff(): CurrentStaff {
 
         let queue: ShiftOfflineOperation[];
         try {
-            queue = await getOfflineQueue();
+            queue = await listQueuedOperations(userId);
         } catch (error) {
             logWarn('useCurrentStaff', 'Offline shift queue is unreadable; the staff card was not switched', error);
             throw new Error(t('staff.selection.queueUnreadable'));
         }
         // A queued shift command is replayed only as the card that created it, so leaving another
-        // active card with unsent commands would strand them. Commands that no card of this account
-        // can send (another account's, an older build's without an owner, a deactivated card's)
-        // already wait for manual review under any card and do not block the switch.
+        // active card with unsent commands would strand them. Queues are kept per person and card
+        // (audit M6): another account's never reach this list, and a deactivated card's do not block.
         const blocking = queue.find((operation) => operation.owner?.userId === userId
             && operation.owner.staffId !== staffId
             && cards.some((card) => card.id === operation.owner?.staffId));

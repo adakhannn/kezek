@@ -8,7 +8,7 @@ import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useShiftQuickScreenData } from '../../screens/shiftQuick/useShiftQuickScreenData';
 import { captureShiftLedger } from '../../screens/shiftQuick/commandProtocol';
-import { getOfflineQueue, saveOfflineQueue } from '../../screens/shiftQuick/offlineStorage';
+import { getOfflineQueue, saveOfflineQueue, shiftQueueKey } from '../../screens/shiftQuick/offlineStorage';
 import type { ShiftOfflineOperation } from '../../screens/shiftQuick/offlineStorage';
 import type { FinanceData, ShiftItem, ShiftLedgerSnapshot } from '../../screens/shiftQuick/types';
 import ShiftQuickScreen from '../../screens/ShiftQuickScreen';
@@ -25,6 +25,8 @@ jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.setTimeout(30000);
 
 const owner = { userId: 'user-1', staffId: 'staff-1' };
+// The queue is kept per person, business and staff card (audit M6).
+const queueOwner = { ...owner, bizId: 'biz-1' };
 const item: ShiftItem = { clientName: 'Draft client', serviceName: 'Haircut', serviceAmount: 500, consumablesAmount: 50, bookingId: null };
 const finance = (revision = 3, items: ShiftItem[] = []): FinanceData => ({
     today: { exists: true, status: 'open', items, shift: { id: 'shift-1', ledger_revision: revision,
@@ -116,7 +118,7 @@ test('late save acknowledgement cannot replace an already observed newer ledger'
 test('review-required operation remains paused after the screen remounts', async () => {
     const operation: ShiftOfflineOperation = { type: 'addItem', owner, timestamp: 'retained', state: 'review',
         data: { expectedShiftId: 'shift-1', expectedRevision: 2, items: [item] }, edit: { item } };
-    await saveOfflineQueue([operation]);
+    await saveOfflineQueue(queueOwner, [operation]);
     const first = await mountHook();
     await waitFor(() => expect(first.result.current.reviewOperation).toBeDefined());
     first.unmount();
@@ -124,17 +126,17 @@ test('review-required operation remains paused after the screen remounts', async
     await waitFor(() => expect(second.result.current.reviewOperation).toBeDefined());
     await act(async () => { await second.result.current.onRefresh(); });
     expect(payloads()).toHaveLength(0);
-    expect(await getOfflineQueue()).toEqual([operation]);
+    expect(await getOfflineQueue(queueOwner)).toEqual([operation]);
 });
 
 test('queue storage read failure blocks a write instead of assuming no pending command', async () => {
     const { result } = await mountHook();
-    storage.set('shift_offline_queue', '{broken');
+    storage.set(shiftQueueKey(queueOwner), '{broken');
     await act(async () => {
         await expect(result.current.addClientMutation.mutateAsync({ base: captureShiftLedger(result.current.financeData), item })).rejects.toThrow();
     });
     expect(payloads()).toHaveLength(0);
-    expect(storage.get('shift_offline_queue')).toBe('{broken');
+    expect(storage.get(shiftQueueKey(queueOwner))).toBe('{broken');
     expect(result.current.queueError).toBeTruthy();
 });
 
@@ -146,7 +148,7 @@ test('unknown outcome retries the exact original command, then 409 freezes it ac
         throw new Error('Network request failed');
     });
     await act(async () => { expect(await result.current.addClientMutation.mutateAsync({ base, item })).toEqual({ queued: true }); });
-    const original = (await getOfflineQueue())[0];
+    const original = (await getOfflineQueue(queueOwner))[0];
     expect(original).toMatchObject({ owner, state: 'pending', data: { expectedRevision: 3 } });
     server = finance(8, [{ ...item, id: 'other-device' }]);
     api.mockImplementation(async path => {
@@ -156,11 +158,11 @@ test('unknown outcome retries the exact original command, then 409 freezes it ac
     await act(async () => { await result.current.onRefresh(); });
     expect(payloads()).toHaveLength(2);
     expect(payloads()[1]).toEqual(payloads()[0]);
-    expect((await getOfflineQueue())[0]).toMatchObject({ state: 'review', data: original.data });
+    expect((await getOfflineQueue(queueOwner))[0]).toMatchObject({ state: 'review', data: original.data });
     await act(async () => { await result.current.onRefresh(); await result.current.onRefresh(); });
     expect(payloads()).toHaveLength(2);
     expect(result.current.financeData?.today.shift?.ledger_revision).toBe(8);
-    expect((await getOfflineQueue())[0].data).toEqual(original.data);
+    expect((await getOfflineQueue(queueOwner))[0].data).toEqual(original.data);
 });
 
 test('409 keeps the immutable draft and rejects another unrelated write', async () => {
@@ -168,7 +170,7 @@ test('409 keeps the immutable draft and rejects another unrelated write', async 
     const base = captureShiftLedger(result.current.financeData);
     api.mockRejectedValue(conflict());
     await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Ваши изменения сохранены на телефоне'); });
-    const queue = await getOfflineQueue();
+    const queue = await getOfflineQueue(queueOwner);
     expect(queue[0]).toMatchObject({ state: 'review', edit: { item }, data: { expectedShiftId: 'shift-1', expectedRevision: 3 } });
     await act(async () => { await expect(result.current.closeShiftMutation.mutateAsync(base)).rejects.toThrow('Сначала разберитесь'); });
     expect(payloads()).toHaveLength(1);
@@ -179,11 +181,11 @@ test.each([
     ['other account', { type: 'addItem', data: { expectedShiftId: 'shift-1', expectedRevision: 3, items: [item] }, owner: { userId: 'other', staffId: 'staff-1' }, timestamp: 'foreign' }],
     ['legacy open', { type: 'open', data: {}, owner, timestamp: 'old-open' }],
 ] as const)('%s is retained for review and never automatically sent', async (_label, operation) => {
-    await saveOfflineQueue([operation as ShiftOfflineOperation]);
+    await saveOfflineQueue(queueOwner, [operation as ShiftOfflineOperation]);
     const { result } = await mountHook();
     await waitFor(() => expect(result.current.reviewOperation).toBeDefined());
     expect(api.mock.calls.every(([path]) => path === '/api/staff/finance')).toBe(true);
-    expect((await getOfflineQueue())[0].data).toEqual(operation.data);
+    expect((await getOfflineQueue(queueOwner))[0].data).toEqual(operation.data);
     expect(result.current.canRestoreDraft).toBe(false);
 });
 
@@ -195,7 +197,7 @@ test('the owner switched «Финансы» off: the rows stay on the phone, wit
         await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Они останутся на этом телефоне для справки. Отправить их позже обычно нельзя.');
     });
     const sent = payloads().length;
-    const [operation] = await getOfflineQueue();
+    const [operation] = await getOfflineQueue(queueOwner);
     expect(operation).toMatchObject({ type: 'addItem', state: 'review', edit: { item } });
     expect(operation.reason).toContain('Раздел «Финансы» выключен, поэтому эти данные смены не отправлены.');
     await act(async () => { await result.current.onRefresh(); });
@@ -209,7 +211,7 @@ test('malformed success is an uncertain outcome, not a successful save or an aut
     await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Ваши изменения сохранены на телефоне'); });
     await act(async () => { await result.current.onRefresh(); });
     expect(payloads()).toHaveLength(1);
-    expect((await getOfflineQueue())[0].state).toBe('review');
+    expect((await getOfflineQueue(queueOwner))[0].state).toBe('review');
     expect(result.current.financeData?.today.shift?.ledger_revision).toBe(3);
 });
 
@@ -295,7 +297,7 @@ test('explicit review reloads fresh data and requires a new Save before replacin
     fireEvent.press(screen.getByText('Обновить смену'));
     await screen.findByText('Remote client');
     expect(payloads()).toHaveLength(1);
-    expect((await getOfflineQueue())[0]).toMatchObject({ data: { expectedRevision: 3 } });
+    expect((await getOfflineQueue(queueOwner))[0]).toMatchObject({ data: { expectedRevision: 3 } });
     fireEvent.press(screen.getByText('Открыть мои изменения'));
     await waitFor(() => expect(screen.getByPlaceholderText('Имя клиента').props.value).toBe('Kept draft'));
     await act(async () => {});
@@ -304,7 +306,7 @@ test('explicit review reloads fresh data and requires a new Save before replacin
     fireEvent.press(screen.getByText('Сохранить'));
     await waitFor(() => expect(payloads()).toHaveLength(2));
     expect(payloads()[1]).toMatchObject({ expectedRevision: 8, items: [expect.objectContaining({ id: 'remote' }), expect.objectContaining({ clientName: 'Kept draft' })] });
-    await waitFor(async () => expect(await getOfflineQueue()).toEqual([]));
+    await waitFor(async () => expect(await getOfflineQueue(queueOwner)).toEqual([]));
 });
 
 test('explicit reconciliation recognizes a previously committed new draft by its client ID', async () => {
@@ -312,7 +314,7 @@ test('explicit reconciliation recognizes a previously committed new draft by its
     const draft = { ...item, clientId, clientName: 'Recovered draft' };
     const operation: ShiftOfflineOperation = { type: 'addItem', owner, timestamp: 'uncertain', state: 'review',
         data: { expectedShiftId: 'shift-1', expectedRevision: 2, items: [draft] }, edit: { item: draft } };
-    await saveOfflineQueue([operation]);
+    await saveOfflineQueue(queueOwner, [operation]);
     server = finance(3, [{ ...draft, id: clientId }]);
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
@@ -325,7 +327,7 @@ test('explicit reconciliation recognizes a previously committed new draft by its
     expect(payloads()[0].items).toHaveLength(1);
     expect(payloads()[0].items[0].id).toBe(clientId);
     expect(payloads()[0].expectedRevision).toBe(3);
-    await waitFor(async () => expect(await getOfflineQueue()).toEqual([]));
+    await waitFor(async () => expect(await getOfflineQueue(queueOwner)).toEqual([]));
 });
 
 test('invalid money text is retained in the editor and never converted to a zero write', async () => {
@@ -343,30 +345,30 @@ test('invalid money text is retained in the editor and never converted to a zero
 test('explicit review cannot silently transfer yesterday\'s draft into a different shift', async () => {
     const operation: ShiftOfflineOperation = { type: 'addItem', owner, timestamp: 'old-day', state: 'review',
         data: { expectedShiftId: 'old-shift', expectedRevision: 2, items: [item] }, edit: { item } };
-    await saveOfflineQueue([operation]);
+    await saveOfflineQueue(queueOwner, [operation]);
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Открыть мои изменения'));
     await act(async () => {});
     expect(screen.queryByPlaceholderText('Имя клиента')).toBeNull();
     expect(payloads()).toHaveLength(0);
-    expect(await getOfflineQueue()).toEqual([operation]);
+    expect(await getOfflineQueue(queueOwner)).toEqual([operation]);
 });
 
 test('a queued command is replayed as the staff card that created it (ARCH-02)', async () => {
     const operation: ShiftOfflineOperation = { type: 'addItem', owner, timestamp: 'queued', state: 'pending',
         data: { expectedShiftId: 'shift-1', expectedRevision: 3, items: [item] } };
-    await saveOfflineQueue([operation]);
+    await saveOfflineQueue(queueOwner, [operation]);
     const { wrapper } = createWrapper();
     renderHook(() => useShiftQuickScreenData(), { wrapper });
-    await waitFor(async () => expect(await getOfflineQueue()).toEqual([]));
+    await waitFor(async () => expect(await getOfflineQueue(queueOwner)).toEqual([]));
     const replay = api.mock.calls.filter(([path]) => path === '/api/staff/shift/items');
     expect(replay).toHaveLength(1);
     expect(replay[0][1]?.headers).toEqual({ 'Content-Type': 'application/json', 'x-kezek-staff-id': owner.staffId });
     expect(api).toHaveBeenCalledWith('/api/staff/finance', { headers: { 'x-kezek-staff-id': owner.staffId } });
 });
 
-test('a command queued by another business card is never sent as the selected card (ARCH-02)', async () => {
+test('a command queued by another business card is neither shown nor sent as the selected card (ARCH-02, M6)', async () => {
     (supabase.from as jest.Mock).mockReturnValue(staffCardsQuery([
         staffCard({ id: 'staff-1', biz_id: 'biz-1', created_at: '2026-01-01T08:00:00Z' }),
         staffCard({ id: 'staff-2', biz_id: 'biz-2', created_at: '2026-02-01T08:00:00Z' }),
@@ -374,15 +376,18 @@ test('a command queued by another business card is never sent as the selected ca
     storage.set('kezek_staff_selection_user-1', 'staff-2');
     const operation: ShiftOfflineOperation = { type: 'addItem', owner, timestamp: 'other-business', state: 'pending',
         data: { expectedShiftId: 'shift-1', expectedRevision: 3, items: [item] } };
-    await saveOfflineQueue([operation]);
+    await saveOfflineQueue(queueOwner, [operation]);
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useShiftQuickScreenData(), { wrapper });
-    await waitFor(() => expect(result.current.reviewOperation).toBeDefined());
-    expect(result.current.staffInfo?.id).toBe('staff-2');
+    await waitFor(() => expect(result.current.staffInfo?.id).toBe('staff-2'));
+    await waitFor(() => expect(result.current.financeData).toBeDefined());
+    expect(result.current.pendingQueueCount).toBe(0);
+    expect(result.current.reviewOperation).toBeUndefined();
     expect(payloads()).toHaveLength(0);
     expect(api.mock.calls.every(([path, options]) => path === '/api/staff/finance'
         && JSON.stringify(options?.headers) === JSON.stringify({ 'x-kezek-staff-id': 'staff-2' }))).toBe(true);
-    expect((await getOfflineQueue())[0]).toMatchObject({ owner, state: 'review', data: operation.data });
+    // The first card's queue stays as it was, for that card.
+    expect(await getOfflineQueue(queueOwner)).toEqual([operation]);
 });
 
 describe('removing a client added by mistake (S4)', () => {
@@ -422,14 +427,14 @@ describe('removing a client added by mistake (S4)', () => {
             return response(JSON.parse(String(options?.body)));
         });
         await act(async () => { expect(await result.current.deleteClientMutation.mutateAsync({ base, itemId: 'manual-1' })).toEqual({ queued: true }); });
-        const [queued] = await getOfflineQueue();
+        const [queued] = await getOfflineQueue(queueOwner);
         expect(queued).toMatchObject({ type: 'deleteItem', owner, state: 'pending', data: { expectedRevision: 3, items: [] } });
         expect(queued.edit).toBeUndefined();
 
         await act(async () => { await result.current.onRefresh(); });
         expect(payloads()).toHaveLength(2);
         expect(payloads()[1]).toEqual(payloads()[0]);
-        expect(await getOfflineQueue()).toEqual([]);
+        expect(await getOfflineQueue(queueOwner)).toEqual([]);
     });
 
     test('a conflict freezes the removal for review; it cannot be restored as a draft, only discarded', async () => {
@@ -444,7 +449,7 @@ describe('removing a client added by mistake (S4)', () => {
         await waitFor(() => expect(result.current.reviewOperation?.type).toBe('deleteItem'));
         expect(result.current.canRestoreDraft).toBe(false);
         await act(async () => { await result.current.discardReviewedQueue(); });
-        expect(await getOfflineQueue()).toEqual([]);
+        expect(await getOfflineQueue(queueOwner)).toEqual([]);
     });
 
     test('the screen asks before removing and offers no removal for booking rows', async () => {
@@ -562,7 +567,7 @@ describe('the next client can be typed while the previous one is being saved (B-
             throw conflict();
         });
         fireEvent.press(screen.getByText('Сохранить'));
-        await waitFor(async () => expect((await getOfflineQueue())[0]?.state).toBe('review'));
+        await waitFor(async () => expect((await getOfflineQueue(queueOwner))[0]?.state).toBe('review'));
         await waitFor(() => expect(screen.queryByTestId(/shift-quick-draft-/)).toBeNull());
         expect(screen.queryByPlaceholderText('Имя клиента')).toBeNull();
     });

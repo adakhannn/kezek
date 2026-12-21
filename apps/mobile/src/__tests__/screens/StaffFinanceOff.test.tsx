@@ -70,7 +70,7 @@ it('steps back: nothing is sent', async () => {
 });
 
 it('rows of a shift that were not sent are named, not dropped', async () => {
-    await saveOfflineQueue([{ type: 'addItem', owner: { userId: 'user-1', staffId: 'staff-1' }, timestamp: 't', state: 'pending',
+    await saveOfflineQueue({ userId: 'user-1', staffId: 'staff-1', bizId: 'biz-1' }, [{ type: 'addItem', owner: { userId: 'user-1', staffId: 'staff-1' }, timestamp: 't', state: 'pending',
         data: { expectedShiftId: 'shift-1', expectedRevision: 1, items: [] } } as never]);
     open();
     expect(await screen.findByText(/Они останутся на этом телефоне для справки\. Отправить их позже обычно нельзя\./, {}, { timeout: 10000 })).toBeTruthy();

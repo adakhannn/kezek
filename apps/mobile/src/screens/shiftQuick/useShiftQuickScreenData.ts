@@ -52,8 +52,10 @@ export function useShiftQuickScreenData() {
     // Every /api/staff/* request names the staff card it acts as (ARCH-02).
     const currentStaff = useCurrentStaff();
     const staffInfo: StaffInfo | null = currentStaff.staffInfo;
+    // The queue and cache are kept per person, business and staff card (audit M6).
+    const bizId = staffInfo?.biz_id || undefined;
     const owner = useMemo<ShiftOwner | null>(() => user?.id && staffInfo?.id
-        ? { userId: user.id, staffId: staffInfo.id } : null, [user?.id, staffInfo?.id]);
+        ? { userId: user.id, staffId: staffInfo.id, ...(bizId ? { bizId } : {}) } : null, [user?.id, staffInfo?.id, bizId]);
     const ownerRef = useRef(owner);
     ownerRef.current = owner;
     const queryKey = useMemo(() => ['staff-finance', user?.id, staffInfo?.id], [user?.id, staffInfo?.id]);
@@ -85,9 +87,9 @@ export function useShiftQuickScreenData() {
         // Every save puts the confirmed rows here itself; returning to the screen need not load the day again at once.
         staleTime: 30_000,
     });
-    const readQueue = useCallback(async () => {
+    const readQueue = useCallback(async (queueOwner: ShiftOwner) => {
         try {
-            const value = await getOfflineQueue();
+            const value = await getOfflineQueue(queueOwner);
             setQueue(value);
             setQueueError(null);
             return value;
@@ -96,8 +98,8 @@ export function useShiftQuickScreenData() {
             throw error;
         }
     }, [t]);
-    const persistQueue = useCallback(async (value: ShiftOfflineOperation[]) => {
-        await saveOfflineQueue(value);
+    const persistQueue = useCallback(async (queueOwner: ShiftOwner, value: ShiftOfflineOperation[]) => {
+        await saveOfflineQueue(queueOwner, value);
         setQueue(value);
         setQueueError(null);
     }, []);
@@ -158,16 +160,16 @@ export function useShiftQuickScreenData() {
     const processOfflineQueue = useCallback(async () => {
         if (!owner || !financeQuery.data || lock.current) return;
         try {
-            if (!(await readQueue()).length || lock.current) return;
+            if (!(await readQueue(owner)).length || lock.current) return;
             await runLocked(async () => {
-                let pending = await readQueue();
+                let pending = await readQueue(owner);
                 while (pending.length) {
                     const operation = pending[0];
                     assertOwner();
                     if (operation.state === 'review') break;
                     if (!ownsOperation(operation, owner) || !isShiftLedgerSnapshot(operation.data)
                         || !LEDGER_COMMANDS.includes(operation.type)) {
-                        await persistQueue([{ ...operation, state: 'review', reason: t('staff.shiftQuick.foreignOperation') }, ...pending.slice(1)]);
+                        await persistQueue(owner, [{ ...operation, state: 'review', reason: t('staff.shiftQuick.foreignOperation') }, ...pending.slice(1)]);
                         break;
                     }
                     try {
@@ -178,18 +180,29 @@ export function useShiftQuickScreenData() {
                         const status = errorStatus(error);
                         assertOwner();
                         if ((status !== undefined && status < 500) || error instanceof UnconfirmedShiftCommandError) {
-                            await persistQueue([{ ...operation, state: 'review', reason: reviewReason(error) }, ...pending.slice(1)]);
+                            await persistQueue(owner, [{ ...operation, state: 'review', reason: reviewReason(error) }, ...pending.slice(1)]);
                         }
                         break;
                     }
                     pending = pending.slice(1);
-                    await persistQueue(pending);
+                    await persistQueue(owner, pending);
                 }
             });
         } catch {
             // Storage failure is visible and blocks writes; leave persisted data intact.
         }
     }, [owner, financeQuery.data, runLocked, readQueue, assertOwner, persistQueue, sendOperation, reviewReason, t]);
+    // Another person or card: their queue is never shown here; this owner's is read afresh.
+    useEffect(() => {
+        let cancelled = false;
+        setQueue([]);
+        setQueueError(null);
+        if (owner) {
+            getOfflineQueue(owner).then((value) => { if (!cancelled) setQueue(value); },
+                () => { if (!cancelled) setQueueError(t('staff.shiftQuick.queueUnreadable')); });
+        }
+        return () => { cancelled = true; };
+    }, [owner, t]);
     // The queue is retried every 30 s only while the shift screen is the visible one (audit M18); coming back to it retries at once.
     useEffect(() => {
         if (!focused) return undefined;
@@ -201,7 +214,7 @@ export function useShiftQuickScreenData() {
     const executeCommand = async (type: 'close' | 'addItem' | 'updateItem' | 'deleteItem', payload: ShiftLedgerSnapshot,
         edit?: ShiftItemEdit): Promise<MutationResult> => runLocked(async () => {
         const currentOwner = assertOwner();
-        const pending = await readQueue();
+        const pending = await readQueue(currentOwner);
         const replacing = edit?.replacesQueuedAt;
         if (pending.length && !(pending.length === 1 && pending[0].timestamp === replacing
             && pending[0].state === 'review' && ownsOperation(pending[0], currentOwner))) {
@@ -221,17 +234,17 @@ export function useShiftQuickScreenData() {
             // not help, so the person reads why instead of a queued conflict.
             if (isBookingRowLockedError(error)) throw new Error(t('finance.bookingRowLocked'));
             const review = status === 409 || error instanceof UnconfirmedShiftCommandError;
-            await persistQueue([{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewReason(error) : undefined }]);
+            await persistQueue(currentOwner, [{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewReason(error) : undefined }]);
             if (review) throw new ShiftCommandInReviewError(reviewReason(error));
             return { queued: true };
         }
-        if (replacing) await persistQueue([]);
+        if (replacing) await persistQueue(currentOwner, []);
         return { queued: false };
     });
     const openShiftMutation = useMutation({
         mutationFn: () => runLocked(async () => {
             const currentOwner = assertOwner();
-            if ((await readQueue()).length) throw new Error(t('staff.shiftQuick.checkQueueFirst'));
+            if ((await readQueue(currentOwner)).length) throw new Error(t('staff.shiftQuick.checkQueueFirst'));
             await queryClient.cancelQueries({ queryKey });
             // Opening has no revision precondition; never automatically replay an unknown outcome.
             const open = (position?: ShiftPosition) => apiRequest<{ ok: boolean }>('/api/staff/shift/open', {
@@ -275,11 +288,13 @@ export function useShiftQuickScreenData() {
         queryClient.setQueryData(queryKey, fresh);
         return fresh;
     });
+    // «Сбросить» touches only this person's queue of this card (audit M6).
     const discardReviewedQueue = () => runLocked(async () => {
-        const pending = await readQueue();
+        const currentOwner = assertOwner();
+        const pending = await readQueue(currentOwner);
         assertOwner();
         if (pending[0]?.state !== 'review') throw new Error(t('staff.shiftQuick.waitQueue'));
-        await persistQueue(pending.slice(1));
+        await persistQueue(currentOwner, pending.slice(1));
     });
     const onRefresh = async () => {
         setRefreshing(true);

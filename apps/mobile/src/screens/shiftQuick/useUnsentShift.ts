@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useAuth } from '../../hooks/useAuth';
-import { getOfflineQueue, ownsOperation } from './offlineStorage';
+import { listQueuedOperations, ownsOperation } from './offlineStorage';
 
 /**
  * Whether this phone still holds shift rows of the card that never reached the server. They are kept while the owner has
@@ -12,7 +12,7 @@ export function useUnsentShift(staffId: string | undefined, enabled: boolean): b
     const userId = user?.id;
     const { data } = useQuery({
         queryKey: ['shift-unsent', userId, staffId],
-        queryFn: async () => (await getOfflineQueue()).some((operation) => ownsOperation(operation, { userId: userId as string, staffId: staffId as string })),
+        queryFn: async () => (await listQueuedOperations(userId as string)).some((operation) => ownsOperation(operation, { userId: userId as string, staffId: staffId as string })),
         enabled: enabled && !!userId && !!staffId,
         // The phone's own storage: read without a connection too.
         networkMode: 'always',

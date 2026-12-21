@@ -34,7 +34,7 @@ function attempt(work: () => Promise<unknown>): Promise<unknown> {
 }
 
 /**
- * What the sign-out button removes (signOut.ts): the whole shift queue, after the
+ * What the sign-out button removes (signOut.ts): this person's shift queues (another person's stay), after the
  * confirmation has named the unsent changes, and any half-finished sign-in flow. The push token
  * was already removed on the server while the session existed; here its local record goes.
  */
@@ -42,7 +42,7 @@ export async function clearLocalStateOnSignOut(userId?: string): Promise<void> {
     await settleAll('sign-out', [
         ...TRANSIENT_AUTH_STORAGE_KEYS.map((key) => attempt(() => SecureStore.deleteItemAsync(key))),
         attempt(clearPushRegistrationRecord),
-        attempt(clearShiftOfflineData),
+        attempt(() => clearShiftOfflineData(userId)),
         clearAccountCaches(userId),
     ]);
     queryClient.clear();

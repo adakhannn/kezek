@@ -177,7 +177,11 @@ describe('useCurrentStaff (ARCH-02)', () => {
     });
 
     test.each([
-        ['broken', () => storage.set(QUEUE_KEY, '{broken')],
+        ['broken', () => {
+            // A keyed queue of this person (audit M6) that cannot be parsed.
+            storage.set('kezek.shift.owners', JSON.stringify([{ userId: 'user-1', staffId: 'staff-a', bizId: 'biz-a' }]));
+            storage.set('kezek.shift.queue.user-1.biz-a.staff-a', '{broken');
+        }],
         ['locked', () => jest.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
             if (key === QUEUE_KEY) throw new Error('keychain locked');
             return storage.get(key) ?? null;

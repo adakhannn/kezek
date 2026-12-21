@@ -1,6 +1,6 @@
 import { translatePlural } from '../i18n/plural';
 import { createTranslate, type Translate } from '../i18n/translate';
-import { getOfflineQueue } from '../screens/shiftQuick/offlineStorage';
+import { listQueuedOperations } from '../screens/shiftQuick/offlineStorage';
 import { clearLocalStateOnSignOut } from './accountLocalState';
 import { logWarn } from './log';
 import { unregisterPushTokenOnSignOut } from './pushNotifications';
@@ -26,11 +26,13 @@ export type SignOutResult = {
 /**
  * Shift changes saved offline and not yet sent. Sign-out deletes them with the rest of the
  * account's local data (another account must not inherit them), so the confirmation names
- * them first instead of deleting them silently (MOB-02).
+ * them first instead of deleting them silently (MOB-02). Only the person's own queues count: another
+ * person's queue on the phone stays after this sign-out (audit M6).
  */
-export async function countPendingShiftOperations(): Promise<number | null> {
+export async function countPendingShiftOperations(userId: string | undefined): Promise<number | null> {
+    if (!userId) return null;
     try {
-        return (await getOfflineQueue()).length;
+        return (await listQueuedOperations(userId)).length;
     } catch {
         // Unreadable or damaged queue: something may be pending; never report it as empty.
         return null;

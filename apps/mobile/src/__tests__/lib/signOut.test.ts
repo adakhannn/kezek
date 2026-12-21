@@ -12,6 +12,7 @@ describe('signOutSafely', () => {
         _removeSession?: jest.Mock;
     };
     const secureStore = new Map<string, string>();
+    const USER_1_LEGACY_QUEUE = JSON.stringify([{ type: 'addItem', data: {}, timestamp: 't', owner: { userId: 'user-1', staffId: 'staff-1' } }]);
 
     beforeEach(() => {
         secureStore.clear();
@@ -44,6 +45,8 @@ describe('signOutSafely', () => {
             'kezek.offline.bookings.user-1',
             'kezek_staff_selection_user-1',
         ].forEach((key) => secureStore.set(key, 'sensitive'));
+        // The legacy queue provably belongs to the person signing out (audit M6).
+        secureStore.set('shift_offline_queue', USER_1_LEGACY_QUEUE);
         auth.signOut.mockResolvedValue({ error: null });
 
         await expect(signOutSafely()).resolves.toEqual({ usedLocalFallback: false });
@@ -87,6 +90,7 @@ describe('signOutSafely', () => {
         ['kezek.offline.bookings.user-1', 'kezek_staff_selection_user-1', 'shift_offline_queue'].forEach((key) =>
             secureStore.set(key, 'sensitive'),
         );
+        secureStore.set('shift_offline_queue', USER_1_LEGACY_QUEUE);
         auth.signOut.mockResolvedValue({ error: null });
         (SecureStore.deleteItemAsync as jest.Mock).mockImplementation(async (key: string) => {
             if (key === 'kezek_staff_selection_user-1') throw new Error('keystore unavailable');
@@ -141,16 +145,22 @@ describe('sign-out confirmation (MOB-02)', () => {
         expect(signOutConfirmationText(21, ky).message).toContain('21 смена өзгөртүүсү серверге али жөнөтүлө элек.');
     });
 
-    test('counts the offline shift queue; an unreadable queue is unknown, not empty', async () => {
-        const operation = { type: 'save_items', timestamp: '2026-11-18T10:00:00.000Z', data: {} };
-        (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(JSON.stringify([operation, operation]));
-        await expect(countPendingShiftOperations()).resolves.toBe(2);
-        (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(null);
-        await expect(countPendingShiftOperations()).resolves.toBe(0);
-        (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(JSON.stringify([{ id: 'damaged' }]));
-        await expect(countPendingShiftOperations()).resolves.toBeNull();
+    test('counts the person\'s own shift queues; an unreadable queue or an unknown person is unknown, not empty', async () => {
+        const operation = { type: 'addItem', timestamp: '2026-11-18T10:00:00.000Z', data: {}, owner: { userId: 'user-1', staffId: 'staff-1' } };
+        const owners = JSON.stringify([{ userId: 'user-1', staffId: 'staff-1', bizId: 'biz-1' }, { userId: 'user-2', staffId: 'staff-2', bizId: 'biz-1' }]);
+        const store = new Map<string, string>([
+            ['kezek.shift.owners', owners],
+            ['kezek.shift.queue.user-1.biz-1.staff-1', JSON.stringify([operation, operation])],
+            ['kezek.shift.queue.user-2.biz-1.staff-2', JSON.stringify([{ ...operation, owner: { userId: 'user-2', staffId: 'staff-2' } }])],
+        ]);
+        (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) => store.get(key) ?? null);
+        await expect(countPendingShiftOperations('user-1')).resolves.toBe(2);
+        await expect(countPendingShiftOperations('user-3')).resolves.toBe(0);
+        await expect(countPendingShiftOperations(undefined)).resolves.toBeNull();
+        store.set('kezek.shift.queue.user-1.biz-1.staff-1', JSON.stringify([{ id: 'damaged' }]));
+        await expect(countPendingShiftOperations('user-1')).resolves.toBeNull();
         (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error('locked'));
-        await expect(countPendingShiftOperations()).resolves.toBeNull();
+        await expect(countPendingShiftOperations('user-1')).resolves.toBeNull();
         expect(signOutConfirmationText(null).confirmLabel).toBe('Выйти и удалить');
     });
 });

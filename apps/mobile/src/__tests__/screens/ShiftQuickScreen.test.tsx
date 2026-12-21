@@ -7,7 +7,10 @@ import ShiftQuickScreen from '../../screens/ShiftQuickScreen';
 import { readShiftPosition } from '../../lib/shiftPosition';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
-import { getOfflineQueue } from '../../screens/shiftQuick/offlineStorage';
+import { getOfflineQueue, shiftQueueKey } from '../../screens/shiftQuick/offlineStorage';
+
+// The queue is kept per person, business and staff card (audit M6).
+const queueOwner = { userId: 'test-user-id', staffId: 'staff-1', bizId: 'biz-1' };
 import type { StaffInfo } from '../../screens/staff/types';
 import { staffCard, staffCardsQuery, supabaseQueryStub } from '../staffCards';
 import { createTestQueryClient } from '../testQueryClient';
@@ -334,7 +337,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.save));
 
         await waitFor(async () => {
-            expect(await getOfflineQueue()).toEqual([
+            expect(await getOfflineQueue(queueOwner)).toEqual([
                 expect.objectContaining({
                     type: 'addItem',
                 }),
@@ -346,7 +349,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.retry));
 
         await waitFor(async () => {
-            expect(await getOfflineQueue()).toEqual([]);
+            expect(await getOfflineQueue(queueOwner)).toEqual([]);
         });
         const itemCalls = mockedApiRequest.mock.calls.filter(([endpoint]) => endpoint === '/api/staff/shift/items');
         expect(itemCalls).toHaveLength(2);
@@ -393,7 +396,7 @@ describe('ShiftQuickScreen', () => {
         });
         (SecureStore.setItemAsync as jest.Mock).mockImplementation(
             async (key: string, value: string) => {
-                if (key === 'shift_offline_queue') {
+                if (key.startsWith(shiftQueueKey(queueOwner))) {
                     throw new Error('secure store unavailable');
                 }
                 secureStorage.set(key, value);
@@ -410,7 +413,7 @@ describe('ShiftQuickScreen', () => {
         expect(
             await screen.findAllByText('Не удалось добавить клиента. Попробуйте снова.'),
         ).not.toHaveLength(0);
-        expect(await getOfflineQueue()).toEqual([]);
+        expect(await getOfflineQueue(queueOwner)).toEqual([]);
         expect(screen.queryByText(/сохранён в очередь/i)).toBeNull();
     });
 
@@ -603,7 +606,7 @@ describe('ShiftQuickScreen', () => {
             fireEvent.press(screen.getByText(TEXT.saveChanges));
 
             expect(await screen.findByText(locked)).toBeTruthy();
-            expect(await getOfflineQueue()).toEqual([]);
+            expect(await getOfflineQueue(queueOwner)).toEqual([]);
         });
     });
 
