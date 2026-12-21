@@ -422,4 +422,9 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.qrHide': 'QR-кодду жашыруу',
     'ops.home.bookingLink.qrAlt': 'Жазылуу шилтемесинин QR-коду',
     'ops.home.bookingLink.qrSaveHint': 'QR-кодду сактоо үчүн экрандын сүрөтүн тартыңыз же аны сайттан жүктөп алыңыз: «Бизнес» → «Башкы» → «Кардарлар үчүн шилтемеңиз» → «QR-кодду жүктөп алуу».',
+    'ops.home.kezekMonth.title': 'Kezek бул айда',
+    'ops.home.kezekMonth.online': 'онлайн жазылуу',
+    'ops.home.kezekMonth.newClients': 'жаңы кардар',
+    'ops.home.kezekMonth.reviews': 'жаңы пикир',
+    'ops.home.kezekMonth.hint': 'Айдын 1-күнүнөн бери. Жаңы кардарлар — бул айда сизге биринчи жолу келгендер.',
 };

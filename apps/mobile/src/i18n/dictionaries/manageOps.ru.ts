@@ -424,4 +424,9 @@ export const manageOpsRu = {
     'ops.home.bookingLink.qrHide': 'Скрыть QR-код',
     'ops.home.bookingLink.qrAlt': 'QR-код ссылки для записи',
     'ops.home.bookingLink.qrSaveHint': 'Сделайте снимок экрана, чтобы сохранить QR-код, или скачайте его на сайте: «Бизнес» → «Главная» → «Ваша ссылка для клиентов» → «Скачать QR-код».',
+    'ops.home.kezekMonth.title': 'Kezek в этом месяце',
+    'ops.home.kezekMonth.online': 'онлайн-записей',
+    'ops.home.kezekMonth.newClients': 'новых клиентов',
+    'ops.home.kezekMonth.reviews': 'новых отзывов',
+    'ops.home.kezekMonth.hint': 'С 1-го числа. Новые клиенты — те, кто впервые пришёл к вам в этом месяце.',
 } as const;

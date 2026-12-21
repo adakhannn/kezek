@@ -38,6 +38,9 @@ export type LaunchChecklist = {
     scheduleModel: 'explicit' | 'legacy';
 };
 
+/** «Kezek в этом месяце» (audit P18): online bookings, clients who came for the first time and reviews since the 1st (`from`). */
+export type KezekMonthStats = { from: string; onlineBookings: number; newClients: number; reviews: number };
+
 export type DashboardOverview = {
     staffApplications: { pending: number | null } | null;
     bizName: string | null;
@@ -58,6 +61,8 @@ export type DashboardOverview = {
     reviewRequests?: { asked: number; answered: number; days: number } | null;
     /** Distinct clients with any branch in favorites (favorites CONTRACT §3A); null when off or unread, missing on an older server. */
     favoritesTotal?: number | null;
+    /** null when the server could not read it, missing on an older server: no card. */
+    kezekMonth?: KezekMonthStats | null;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;

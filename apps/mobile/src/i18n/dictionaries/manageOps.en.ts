@@ -422,4 +422,9 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.bookingLink.qrHide': 'Hide QR code',
     'ops.home.bookingLink.qrAlt': 'QR code of the booking link',
     'ops.home.bookingLink.qrSaveHint': 'Take a screenshot to save the QR code, or download it on the website: Business → Home → Your link for clients → Download QR code.',
+    'ops.home.kezekMonth.title': 'Kezek this month',
+    'ops.home.kezekMonth.online': 'online bookings',
+    'ops.home.kezekMonth.newClients': 'new clients',
+    'ops.home.kezekMonth.reviews': 'new reviews',
+    'ops.home.kezekMonth.hint': 'Since the 1st. New clients are those who came to you for the first time this month.',
 };

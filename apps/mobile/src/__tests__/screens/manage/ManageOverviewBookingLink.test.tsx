@@ -110,6 +110,28 @@ describe('owner home: «Ваша ссылка для клиентов» (the web
     });
 });
 
+describe('owner home: «Kezek в этом месяце» (audit P18, the website card)', () => {
+    test('three numbers of the month with the website wording', async () => {
+        serve(overview({ kezekMonth: { from: '2026-12-01', onlineBookings: 14, newClients: 0, reviews: 3 } }));
+        renderScreen();
+
+        expect(await screen.findByText('Kezek в этом месяце', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByTestId('overview-kezek-month-onlineBookings').props.accessibilityLabel).toBe('14 онлайн-записей');
+        // A real zero is shown: it is what the month brought so far.
+        expect(screen.getByTestId('overview-kezek-month-newClients').props.accessibilityLabel).toBe('0 новых клиентов');
+        expect(screen.getByTestId('overview-kezek-month-reviews').props.accessibilityLabel).toBe('3 новых отзывов');
+        expect(screen.getByText(t('ops.home.kezekMonth.hint'))).toBeTruthy();
+    });
+
+    test.each([['null (the server could not read it)', null], ['missing (an older server)', undefined]])('%s: no card, the page stays', async (_name, kezekMonth) => {
+        serve(overview({ kezekMonth }));
+        renderScreen();
+
+        expect(await screen.findByTestId('overview-metric-bookingsToday', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('overview-kezek-month')).toBeNull();
+    });
+});
+
 describe('qrRows', () => {
     test('encodes the link as a square matrix with the three finder patterns', () => {
         const { size, rows } = qrRows(LINK);

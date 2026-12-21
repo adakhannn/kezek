@@ -28,6 +28,7 @@ import { useCurrentBusinessReady } from '../opsKit/format';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { openLaunchTarget } from './launchNav';
 import { BookingLinkSection } from './BookingLinkSection';
+import { KezekMonthCard } from './KezekMonthCard';
 import { LaunchChecklistSection } from './LaunchChecklistSection';
 import { OwnerRankingsSection } from './OwnerRankingsSection';
 import { fetchOverview, homeFocus, quickActions, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
@@ -141,6 +142,8 @@ export default function ManageOverviewScreen() {
                     />
                 ))}
             </StatGrid>
+
+            <KezekMonthCard stats={data.kezekMonth} />
 
             <Card variant="plain" padding="md" style={styles.focus} testID={`overview-focus-${focus.kind}`}>
                 <View style={styles.focusHead}>
