@@ -115,6 +115,12 @@ Migrations in `supabase/migrations` are applied by their 14-digit prefix. A new 
 one (`pnpm check:migrations`, in the pre-commit hook and in CI; audit A9): prefixes already reach `20261231…`, so the
 next file continues the sequence (`2026123150…`) or starts with `2027…`. Applied migrations are never renamed.
 
+A migration that changes an existing function copies it from
+[`supabase/generated/function-definitions.sql`](supabase/generated/function-definitions.sql) — the body the whole chain
+produces — never from an older migration, which may miss later fixes (audit A10). Regenerate the definitions and the
+catalog in the same commit (`pnpm generate:function-catalog`; `pnpm check:function-catalog` in CI fails otherwise): the
+commit diff of that file is the real change of the function, and a line that disappears there is a fix the copy lost.
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);
