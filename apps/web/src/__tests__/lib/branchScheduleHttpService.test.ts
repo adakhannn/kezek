@@ -80,4 +80,20 @@ describe('branchScheduleHttpService', () => {
     expect(response.status).toBe(200);
     expect(body.ok).toBe(true);
   });
+
+  test('with the new schedules a branch of another business is not found', async () => {
+    const previous = process.env.SCHEDULE_V2_ENABLED;
+    process.env.SCHEDULE_V2_ENABLED = 'true';
+    try {
+      const rpc = jest.fn().mockResolvedValue({ error: { message: 'SCHEDULE_INVALID_BRANCH' } });
+      (getServiceClient as jest.Mock).mockReturnValue({ rpc });
+      const save = () => runSaveBranchScheduleHttp(new Request('http://localhost', { method: 'POST', body: '{"schedule":[]}' }), context);
+      expect((await save()).status).toBe(404);
+      rpc.mockResolvedValue({ error: { message: 'SCHEDULE_INVALID' } });
+      expect((await save()).status).toBe(400);
+    } finally {
+      if (previous === undefined) delete process.env.SCHEDULE_V2_ENABLED;
+      else process.env.SCHEDULE_V2_ENABLED = previous;
+    }
+  });
 });

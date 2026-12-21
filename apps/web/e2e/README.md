@@ -45,6 +45,7 @@ Specs меняют данные (брони, смены, пакеты); на о�
 | `pnpm -C apps/web test:e2e:auth-required` | QuickDesk, ratings-admin, role-switching, shift-management |
 | `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, promotions, packages, visual |
 | `pnpm -C apps/web test:e2e:full-seeded` | Все функциональные seeded/auth specs и webhook, `--workers=1` (specs делят смену одного мастера); visual и smoke не входят |
+| `playwright test e2e/business-isolation.spec.ts` | Изоляция бизнесов: владелец одного салона вызывает маршруты кабинета с id другого ([isolationMatrix.ts](isolationMatrix.ts)); входит в `full-seeded`. Маршруты за `SCHEDULE_V2_ENABLED`, `DAY_OFF_PICKS_ENABLED`, `SUPPLIES_ENABLED`, `RETURN_REMINDERS_ENABLED` вызываются, только если переменная равна `true` у запуска; в CI они выключены, поэтому после правок этих разделов запустите spec локально с ними |
 | `pnpm -C apps/web test:e2e` | Все обнаруженные specs |
 
 ## Env (печатает e2e-seed)

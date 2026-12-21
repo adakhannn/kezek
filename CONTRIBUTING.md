@@ -111,6 +111,8 @@ In `apps/web`, routes should stay thin:
 
 Do not grow route handlers into large orchestration files.
 
+A route that takes the id of a record from the path is added to the isolation matrix ([apps/web/e2e/isolationMatrix.ts](apps/web/e2e/isolationMatrix.ts)): the owner of another business must get 403 or 404. `isolationMatrix.test.ts` fails until the route is there or is named with the reason it cannot be called.
+
 Migrations in `supabase/migrations` are applied by their 14-digit prefix. A new one must sort after every existing
 one (`pnpm check:migrations`, in the pre-commit hook and in CI; audit A9): prefixes already reach `20261231…`, so the
 next file continues the sequence (`2026123150…`) or starts with `2027…`. Applied migrations are never renamed.

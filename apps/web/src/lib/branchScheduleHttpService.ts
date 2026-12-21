@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import {
@@ -47,6 +48,9 @@ export async function runSaveBranchScheduleHttp(
     if (error?.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
       return bookingConflictResponse('validation', 'Новые часы конфликтуют с записями клиентов. Изменение не применено.',
         { actorId: userId, bizId, blocking: blockingFromError(error) });
+    }
+    if (error?.message.includes('SCHEDULE_INVALID_BRANCH')) {
+      return createErrorResponse('not_found', serverBookingRu['server.booking.planBranchInvalid'], undefined, 404);
     }
     if (error) return createErrorResponse('validation', 'Не удалось сохранить график. Проверьте все семь дней, интервалы и перерывы.', undefined, 400);
     return createSuccessResponse();
