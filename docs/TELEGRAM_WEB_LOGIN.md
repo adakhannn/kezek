@@ -8,7 +8,7 @@
 
 ## Назначение и включение
 
-Flow входит в **существующий профиль с verified Telegram binding**. В этой цепочке нет создания нового пользователя, переназначения Telegram, reset password или изменения notification preferences. Если Telegram не связан, пользователь должен войти другим доступным способом и отдельно подключить его в профиле.
+Flow входит в профиль с verified Telegram binding. **С 21.12.2026 он и регистрирует**, как legacy Widget: если `finish` вернул `not_linked`, HTTP handler проверяет, что попытка в этом браузере одобрена ботом именно для этого Telegram, и `createAccountForNewTelegram` ([telegramLoginService](../apps/web/src/lib/telegramLoginService.ts)) создаёт пользователя `telegram_<id>@telegram.local` с профилем `telegram_verified = true` и именем из Telegram; второй `finish` поглощает попытку и выдаёт сессию. Если id уже стоит в чужом профиле без подтверждения, аккаунт не создаётся и не захватывается: остаётся ответ «не подключён». Профиль без созданной строки не остаётся (auth user удаляется). Переназначения Telegram, reset password и изменения notification preferences в цепочке нет. Включено на production 21.12.2026 (`NEXT_PUBLIC_TELEGRAM_BOT_LOGIN_ENABLED=true`).
 
 [HTTP handler](../apps/web/src/lib/telegramWebLoginHttpService.ts) включается только при `NEXT_PUBLIC_TELEGRAM_BOT_LOGIN_ENABLED === 'true'`; отсутствие/другое значение даёт 503. [SignInPageView](../apps/web/src/app/auth/sign-in/SignInPageView.tsx) при выключенном flag показывает legacy Widget. Это кодовое поведение, не подтверждение фактического production flag. Mobile auth и profile link сохраняют отдельные протоколы и gates.
 

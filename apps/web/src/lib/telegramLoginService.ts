@@ -134,6 +134,54 @@ async function createNewTelegramUser(
     };
 }
 
+/**
+ * Bot sign-in (docs/TELEGRAM_WEB_LOGIN.md): a new account for a Telegram that no profile uses yet, as the
+ * legacy widget does. The bot has proved the person controls this Telegram. A profile that already carries
+ * the id unverified is left alone (returns false), so nobody is signed in to an account someone else typed it into.
+ * Returns true when a verified profile with this id exists afterwards (created now or by a parallel request).
+ */
+export async function createAccountForNewTelegram(
+    admin: TelegramLoginAdminClient,
+    telegramId: number,
+    fullName: string | null,
+    randomHex: (size: number) => string = defaultRandomHex,
+): Promise<boolean> {
+    const lookup = async () => {
+        const { data, error } = await admin.from('profiles').select('id, telegram_verified').eq('telegram_id', telegramId).maybeSingle();
+        if (error) throw new Error('Profile lookup failed');
+        return data as { id: string; telegram_verified: boolean | null } | null;
+    };
+    const taken = await lookup();
+    if (taken) return taken.telegram_verified === true;
+
+    const { data: authUser, error: authError } = await admin.auth.admin.createUser({
+        email: `telegram_${telegramId}@telegram.local`,
+        password: randomHex(32),
+        email_confirm: true,
+        user_metadata: { telegram_id: telegramId, auth_provider: 'telegram' },
+    });
+    if (authError || !authUser?.user) {
+        // A parallel request may have created the same account a moment ago.
+        const again = await lookup();
+        if (again?.telegram_verified === true) return true;
+        logError('TelegramWebLogin', 'Auth createUser error', authError);
+        throw new Error('Account creation failed');
+    }
+    const { error: profileError } = await admin.from('profiles').insert({
+        id: authUser.user.id,
+        full_name: fullName?.trim() ? fullName.trim().slice(0, 160) : null,
+        telegram_id: telegramId,
+        telegram_verified: true,
+    });
+    if (profileError) {
+        logError('TelegramWebLogin', 'Profile insert error', profileError);
+        // No half-made account: without a profile the next attempt could never sign in.
+        await admin.auth.admin.deleteUser(authUser.user.id);
+        throw new Error('Account creation failed');
+    }
+    return true;
+}
+
 /** Identity resolution shared with the PKCE grant flow; never rotates credentials. */
 export async function resolveTelegramIdentity({
     admin,

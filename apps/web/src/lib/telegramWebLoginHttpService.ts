@@ -8,6 +8,7 @@ import { routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
+import { createAccountForNewTelegram } from '@/lib/telegramLoginService';
 import { createWebLogin, readWebLogin, transitionWebLogin, WEB_LOGIN_TOKEN, webLoginSecret } from '@/lib/telegramWebLoginService';
 
 export const WEB_LOGIN_COOKIE = '__Host-kezek-telegram-login';
@@ -51,7 +52,16 @@ export const runTelegramWebLoginHttp = withLocalizedMessages(async function runT
                 return data ? reply({ ok: true, data }) : fail('Этот запрос недоступен в данном браузере. Начните заново.', 404);
             }
             if (body.action === 'finish' && (!Number.isSafeInteger(body.telegramId) || body.telegramId <= 0)) return fail('Сначала подтвердите аккаунт.');
-            const result = await transitionWebLogin(body.token, body.action, browser, body.telegramId);
+            let result = await transitionWebLogin(body.token, body.action, browser, body.telegramId);
+            if (result.error === 'not_linked' && body.action === 'finish') {
+                // A Telegram new to Kezek gets an account, as with the legacy widget. Only for the account the bot
+                // approved in this browser; the attempt is still open, the second transition consumes it.
+                const attempt = await readWebLogin(body.token, browser!);
+                if (attempt?.status === 'approved' && Number(attempt.account?.id) === body.telegramId
+                    && await createAccountForNewTelegram(getServiceClient(), body.telegramId, attempt.account?.name ?? null)) {
+                    result = await transitionWebLogin(body.token, body.action, browser, body.telegramId);
+                }
+            }
             if (result.error) return fail(result.error === 'not_linked'
                 ? 'Этот Telegram ещё не подключён к профилю Kezek. Войдите другим способом и подключите Telegram в личном кабинете.'
                 : 'Запрос истёк, отменён или уже использован. Начните вход заново.', 409);

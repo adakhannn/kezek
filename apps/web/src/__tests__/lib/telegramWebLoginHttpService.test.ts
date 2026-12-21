@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { runTelegramWebLoginHttp, WEB_LOGIN_COOKIE } from '@/lib/telegramWebLoginHttpService';
 import { createWebLogin, readWebLogin, transitionWebLogin } from '@/lib/telegramWebLoginService';
+import { createAccountForNewTelegram } from '@/lib/telegramLoginService';
 const mockGetUser = jest.fn();
 const mockGenerate = jest.fn();
 const mockGetTarget = jest.fn();
@@ -10,6 +11,7 @@ jest.mock('@/lib/rateLimit', () => ({ routeRateLimit: (_: string, c: object) => 
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: () => ({ auth: { getUser: mockGetUser } }) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({ auth: { admin: { getUserById: mockGetTarget, generateLink: mockGenerate } } }) }));
 jest.mock('@supabase/ssr', () => ({ createServerClient: () => ({ auth: { verifyOtp: mockVerify } }) }));
+jest.mock('@/lib/telegramLoginService', () => ({ createAccountForNewTelegram: jest.fn() }));
 jest.mock('@/lib/telegramWebLoginService', () => ({
     WEB_LOGIN_TOKEN: /^[A-Za-z0-9_-]{32}$/, webLoginSecret: () => 's'.repeat(32),
     createWebLogin: jest.fn(), readWebLogin: jest.fn(), transitionWebLogin: jest.fn(),
@@ -58,6 +60,30 @@ describe('browser-bound Telegram login API', () => {
             (transitionWebLogin as jest.Mock).mockResolvedValue({ error });
             expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(409);
         }
+        expect(mockGenerate).not.toHaveBeenCalled();
+    });
+    test('a Telegram new to Kezek gets an account and is signed in', async () => {
+        (transitionWebLogin as jest.Mock).mockResolvedValueOnce({ error: 'not_linked' }).mockResolvedValueOnce({ user_id: 'user1', status: 'consumed' });
+        (readWebLogin as jest.Mock).mockResolvedValue({ status: 'approved', account: { id: 123, name: 'Aibek' } });
+        (createAccountForNewTelegram as jest.Mock).mockResolvedValue(true);
+        const res = await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
+        expect(res.status).toBe(200);
+        expect(createAccountForNewTelegram).toHaveBeenCalledWith(expect.anything(), 123, 'Aibek');
+        expect(transitionWebLogin).toHaveBeenCalledTimes(2);
+    });
+    test('creates no account for another Telegram, an unapproved attempt or a taken id', async () => {
+        const cases: [object | null, boolean][] = [
+            [{ status: 'approved', account: { id: 999, name: 'X' } }, true],
+            [{ status: 'pending', account: null }, true],
+            [{ status: 'approved', account: { id: 123, name: 'X' } }, false],
+        ];
+        for (const [attempt, created] of cases) {
+            (transitionWebLogin as jest.Mock).mockResolvedValue({ error: 'not_linked' });
+            (readWebLogin as jest.Mock).mockResolvedValue(attempt);
+            (createAccountForNewTelegram as jest.Mock).mockResolvedValue(created);
+            expect((await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }))).status).toBe(409);
+        }
+        expect(createAccountForNewTelegram).toHaveBeenCalledTimes(1);
         expect(mockGenerate).not.toHaveBeenCalled();
     });
     test('mints server-side session for exactly the consumed profile, no tokens in JSON', async () => {
