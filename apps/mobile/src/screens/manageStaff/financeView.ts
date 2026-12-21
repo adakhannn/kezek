@@ -6,6 +6,7 @@ import {
     calculateTotalDiscount,
     calculateTotalServiceAmount,
     calculateTotalTips,
+    knownSharePercents,
 } from '@core-domain/finance';
 
 import type { Locale } from '../../i18n/locale';
@@ -30,6 +31,8 @@ import type {
  */
 
 export type ShiftCalculations = {
+    /** False for an open shift whose percent is unknown: the shares show «нет данных» (audit M17). */
+    sharesKnown: boolean;
     totalAmount: number;
     totalConsumables: number;
     masterShare: number;
@@ -47,8 +50,8 @@ export function shiftCalculations(
     items: ManagedShiftItem[],
     shift: ManagedShift | null,
     isOpen: boolean,
-    staffPercentMaster: number,
-    staffPercentSalon: number,
+    staffPercentMaster: number | null | undefined,
+    staffPercentSalon: number | null | undefined,
     currentGuaranteedAmount: number | null,
 ): ShiftCalculations {
     const totalAmount = calculateTotalServiceAmount(items);
@@ -61,6 +64,7 @@ export function shiftCalculations(
         const masterShare = typeof shift.master_share === 'number' && !Number.isNaN(shift.master_share) ? shift.master_share : 0;
         const salonShare = typeof shift.salon_share === 'number' && !Number.isNaN(shift.salon_share) ? shift.salon_share : 0;
         return {
+            sharesKnown: true,
             totalAmount,
             totalConsumables,
             masterShare: Math.round(masterShare * 100) / 100,
@@ -72,12 +76,16 @@ export function shiftCalculations(
         };
     }
 
-    // Terms frozen at open live on the shift (wave 2a); the staff card is the fallback.
-    const percentMaster = typeof shift?.percent_master === 'number' ? shift.percent_master : staffPercentMaster;
-    const percentSalon = typeof shift?.percent_salon === 'number' ? shift.percent_salon : staffPercentSalon;
-    const base = calculateBaseShares(totalAmount, totalConsumables, percentMaster, percentSalon, totalDiscount);
+    // Terms frozen at open live on the shift (wave 2a); the staff card is the fallback; neither known: no split.
+    const percents = knownSharePercents(shift, staffPercentMaster, staffPercentSalon);
+    if (!percents) {
+        return { sharesKnown: false, totalAmount, totalConsumables, masterShare: 0, salonShare: 0,
+            displayTotalAmount: totalAmount, totalDiscount, totalTips, topupAmount: 0 };
+    }
+    const base = calculateBaseShares(totalAmount, totalConsumables, percents.master, percents.salon, totalDiscount);
     const shares = calculateDisplayShares(base.masterShare, base.salonShare, currentGuaranteedAmount, isOpen);
     return {
+        sharesKnown: true,
         totalAmount,
         totalConsumables,
         masterShare: shares.masterShare,

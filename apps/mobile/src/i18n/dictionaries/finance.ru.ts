@@ -12,6 +12,8 @@ export const financeRu = {
     'finance.payment.transferHint': 'Перевод — Mbank, O!Dengi, QR.',
     'finance.payment.packageHint': 'Оплачено пакетом визитов — способ ставит система.',
     'finance.tips': 'Чаевые',
+    // The real percent of the split is unknown: shown instead of an invented 60/40 split (audit M17).
+    'finance.noData': 'нет данных',
     'finance.tipHint': '100% мастеру, в выручку салона не входят',
     'finance.tipLine': 'Чаевые: {amount}',
     'finance.discountLine': 'Скидка по акции: {amount} — оплачивает бизнес',

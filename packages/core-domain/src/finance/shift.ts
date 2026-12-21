@@ -6,6 +6,7 @@ import { calculateGuaranteedAmount, calculateTopupAmount } from './guarantee';
 import { fromMoneyCents, toMoneyCents } from './money';
 import type { PaymentMode } from './modes';
 import { calculateBaseShares } from './shares';
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from './defaults';
 
 export interface ShiftFinancials {
     totalAmount: number;
@@ -51,8 +52,8 @@ export function calculateShiftFinancials(
     const totalDiscount = fromMoneyCents(Math.max(0, toMoneyCents(options.totalDiscount ?? 0)));
     const totalTips = fromMoneyCents(Math.max(0, toMoneyCents(options.totalTips ?? 0)));
 
-    const safeMaster = Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : 60;
-    const safeSalon = Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : 40;
+    const safeMaster = Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : DEFAULT_PERCENT_MASTER;
+    const safeSalon = Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : DEFAULT_PERCENT_SALON;
     const percentSum = safeMaster + safeSalon || 100;
     const normalizedPercentMaster = (safeMaster / percentSum) * 100;
     const normalizedPercentSalon = (safeSalon / percentSum) * 100;

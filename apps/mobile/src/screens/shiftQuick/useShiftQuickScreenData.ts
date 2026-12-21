@@ -8,6 +8,7 @@ import {
     calculateTotalDiscount,
     calculateTotalServiceAmount,
     calculateTotalTips,
+    knownSharePercents,
 } from '@core-domain/finance';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
@@ -321,7 +322,8 @@ export function useShiftQuickScreenData() {
  * The live split of an open shift, from the shared finance domain the website and the close command
  * use (@core-domain/finance): base shares by percent of turnover + promotion discount, with the terms
  * frozen when the shift opened, then the hourly minimum tops the master up (the salon share may go
- * below zero). Tips stay apart.
+ * below zero). Tips stay apart. Without known terms the shares are not computed (sharesKnown false):
+ * the screen shows «нет данных» instead of an invented 60/40 split (audit M17).
  */
 export function computeShiftQuickMetrics(data: FinanceData | undefined): ShiftQuickMetrics {
     const items = data?.today.items || [];
@@ -329,12 +331,16 @@ export function computeShiftQuickMetrics(data: FinanceData | undefined): ShiftQu
     const totalAmount = calculateTotalServiceAmount(items);
     const totalConsumables = calculateTotalConsumables(items);
     const totalDiscount = calculateTotalDiscount(items);
-    const percentMaster = typeof shift?.percent_master === 'number' ? shift.percent_master : data?.staffPercentMaster ?? 60;
-    const percentSalon = typeof shift?.percent_salon === 'number' ? shift.percent_salon : data?.staffPercentSalon ?? 40;
-    const base = calculateBaseShares(totalAmount, totalConsumables, percentMaster, percentSalon, totalDiscount);
+    const percents = knownSharePercents(shift, data?.staffPercentMaster, data?.staffPercentSalon);
     const currentGuaranteed = data?.currentGuaranteedAmount ?? 0;
+    if (!percents) {
+        return { sharesKnown: false, totalAmount, totalConsumables, finalMasterShare: 0, finalSalonShare: 0, topupAmount: 0,
+            baseMasterShare: 0, currentGuaranteed, totalTips: calculateTotalTips(items), totalDiscount };
+    }
+    const base = calculateBaseShares(totalAmount, totalConsumables, percents.master, percents.salon, totalDiscount);
     const shares = calculateDisplayShares(base.masterShare, base.salonShare, data?.currentGuaranteedAmount ?? null, true);
     return {
+        sharesKnown: true,
         totalAmount,
         totalConsumables,
         finalMasterShare: shares.masterShare,

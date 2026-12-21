@@ -1,3 +1,5 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from './defaults';
+
 /**
  * Нормализация процентов мастера и салона.
  */
@@ -17,8 +19,8 @@ export function normalizePercentages(
     percentMaster: number,
     percentSalon: number,
 ): NormalizedPercentages {
-    const safeMaster = Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : 60;
-    const safeSalon = Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : 40;
+    const safeMaster = Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : DEFAULT_PERCENT_MASTER;
+    const safeSalon = Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : DEFAULT_PERCENT_SALON;
     const sum = safeMaster + safeSalon || 100;
 
     return {

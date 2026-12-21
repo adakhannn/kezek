@@ -103,6 +103,8 @@ export type ShiftClientDraft = { clientId: string; base: ShiftLedgerSnapshot; it
 export type SavedShiftLedger = { shiftId: string; revision: number; items: ShiftItem[] };
 
 export type ShiftQuickMetrics = {
+    /** False when neither the shift nor the staff card gives the percent: the shares show «нет данных» (audit M17). */
+    sharesKnown: boolean;
     totalAmount: number;
     totalConsumables: number;
     finalMasterShare: number;

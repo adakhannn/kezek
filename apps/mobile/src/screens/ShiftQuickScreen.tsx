@@ -217,7 +217,7 @@ export default function ShiftQuickScreen() {
         const totals = t('staff.shiftQuick.closeConfirmTotals', {
             clients: String(base.items.length),
             turnover: formatPrice(metrics.totalAmount, locale),
-            earned: formatPrice(metrics.finalMasterShare, locale),
+            earned: metrics.sharesKnown ? formatPrice(metrics.finalMasterShare, locale) : t('finance.noData'),
         });
         const shouldClose = await confirm({
             title: t('staff.shiftQuick.closeConfirmTitle'),

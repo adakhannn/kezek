@@ -87,8 +87,10 @@ export default function ManageStaffDetailScreen() {
     const { staff, branches, reviews, ratingScore, ratingWeights, explicitScheduling } = detail.data;
     const activeBranches = branches.filter((branch) => branch.is_active);
     const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
-    const masterPercent = Number(staff.percent_master ?? 60);
-    const salonPercent = Number(staff.percent_salon ?? 40);
+    // An unknown percent shows «нет данных», never an invented 60/40 split (audit M17).
+    const percentsKnown = staff.percent_master != null && staff.percent_salon != null;
+    const masterPercent = Number(staff.percent_master);
+    const salonPercent = Number(staff.percent_salon);
     const reviewAverage = reviews.length > 0 ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
     const latestReviewDate = reviews[0]?.created_at ?? null;
     const routeParams: ManageStaffRouteParams = {
@@ -133,7 +135,7 @@ export default function ManageStaffDetailScreen() {
                     <KeyValueRow label={t('manageStaff.staff.detail.contact.email')} value={staff.email || '—'} />
                     <KeyValueRow
                         label={t('manageStaff.staff.detail.finance.share')}
-                        value={`${masterPercent}% / ${salonPercent}%${staff.hourly_rate ? ` · ${formatNumber(staff.hourly_rate, locale)} ${t('manageStaff.form.perHour')}` : ''}`}
+                        value={`${percentsKnown ? `${masterPercent}% / ${salonPercent}%` : t('finance.noData')}${staff.hourly_rate ? ` · ${formatNumber(staff.hourly_rate, locale)} ${t('manageStaff.form.perHour')}` : ''}`}
                     />
                 </View>
             </Card>
@@ -173,8 +175,10 @@ export default function ManageStaffDetailScreen() {
                 <KitStatTile
                     icon="pie-chart-outline"
                     label={t('manageStaff.staff.detail.overview.finance')}
-                    value={`${masterPercent}%`}
-                    hint={`${t('manageStaff.staff.detail.overview.masterShare')} · ${salonPercent}% ${t('manageStaff.staff.detail.overview.salonShare')}`}
+                    value={percentsKnown ? `${masterPercent}%` : t('finance.noData')}
+                    hint={percentsKnown
+                        ? `${t('manageStaff.staff.detail.overview.masterShare')} · ${salonPercent}% ${t('manageStaff.staff.detail.overview.salonShare')}`
+                        : undefined}
                 />
                 <KitStatTile
                     icon="pulse-outline"

@@ -373,7 +373,7 @@ describe('«Важно» badges', () => {
                 isOpening={false}
                 isClosing={false}
                 isAddingClient={false}
-                metrics={{ totalAmount: 1200, totalConsumables: 0, finalMasterShare: 720, finalSalonShare: 480, topupAmount: 0, baseMasterShare: 720, currentGuaranteed: 0, totalTips: 0, totalDiscount: 0 }}
+                metrics={{ sharesKnown: true, totalAmount: 1200, totalConsumables: 0, finalMasterShare: 720, finalSalonShare: 480, topupAmount: 0, baseMasterShare: 720, currentGuaranteed: 0, totalTips: 0, totalDiscount: 0 }}
                 addClientForm={{ showAddClient: false, newClientName: '', newServiceName: '', newServiceAmount: '', newConsumablesAmount: '', newPaymentMethod: 'cash', newTipAmount: '' }}
                 addClientActions={{ setShowAddClient: noop, setNewClientName: noop, setNewServiceName: noop, setNewServiceAmount: noop, setNewConsumablesAmount: noop, setNewPaymentMethod: noop, setNewTipAmount: noop, resetForm: noop, submit: noop }}
                 onRefresh={async () => undefined}

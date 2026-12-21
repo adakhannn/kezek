@@ -165,6 +165,20 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
         expect(screen.getByText('Перевод доступен при 2+ активных филиалах')).toBeTruthy();
     });
 
+    test('the split is shown as stored; an unknown percent reads «нет данных», not an invented 60/40 (audit M17)', async () => {
+        const view = renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByText('60% / 40%')).toBeTruthy();
+        view.unmount();
+
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff/staff-1'
+            ? { ...DETAIL, data: { ...DETAIL.data, staff: { ...DETAIL.data.staff, percent_master: null, percent_salon: null } } }
+            : { ok: true }));
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect((await screen.findAllByText('нет данных')).length).toBeGreaterThanOrEqual(2);
+        expect(screen.queryByText('60% / 40%')).toBeNull();
+        expect(screen.queryByText('60%')).toBeNull();
+    });
+
     test('permanent delete is confirmed and posts /delete', async () => {
         renderWithClient(<ManageStaffDetailScreen />);
         fireEvent.press(await screen.findByText('Удалить навсегда'));

@@ -6,6 +6,8 @@
  * Everything here works on integers: amounts in tyiyn (1/100 som), percentages scaled by 10^6.
  */
 
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from './defaults';
+
 const PERCENT_SCALE = 1_000_000;
 
 function finiteOrZero(value: number | null | undefined): number {
@@ -42,8 +44,8 @@ export function effectivePercentages(
     percentMaster: number | null | undefined,
     percentSalon: number | null | undefined,
 ): { master: number; salon: number; sum: number } {
-    const master = typeof percentMaster === 'number' && Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : 60;
-    const salon = typeof percentSalon === 'number' && Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : 40;
+    const master = typeof percentMaster === 'number' && Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : DEFAULT_PERCENT_MASTER;
+    const salon = typeof percentSalon === 'number' && Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : DEFAULT_PERCENT_SALON;
     return { master, salon, sum: master + salon === 0 ? 100 : master + salon };
 }
 

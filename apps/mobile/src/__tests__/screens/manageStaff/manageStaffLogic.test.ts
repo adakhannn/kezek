@@ -246,7 +246,7 @@ describe('finance display (same ledger and domain as the website)', () => {
 
     test('a closed shift shows the stored shares and total', () => {
         expect(shiftCalculations(items, shift, false, 60, 40, null)).toEqual({
-            totalAmount: 1501, totalConsumables: 100, masterShare: 900.6, salonShare: 700.4, displayTotalAmount: 1501,
+            sharesKnown: true, totalAmount: 1501, totalConsumables: 100, masterShare: 900.6, salonShare: 700.4, displayTotalAmount: 1501,
             totalDiscount: 0, totalTips: 0, topupAmount: 0,
         });
         // Wave 2a: the stored top-up, tips and discounts of a closed shift, the salon share as stored (may be negative).
@@ -267,6 +267,9 @@ describe('finance display (same ledger and domain as the website)', () => {
         expect(shiftCalculations(items, open, true, 60, 40, null)).toMatchObject({ masterShare: 901, salonShare: 700 });
         expect(shiftCalculations(items, open, true, 60, 40, 1200)).toMatchObject({ masterShare: 1200, salonShare: 401 });
         expect(guaranteeLine(open, true, 100, 8, 1200)).toBe(1200);
+        // Neither the shift nor the card gives the percent: no invented 60/40 split (audit M17).
+        expect(shiftCalculations(items, { ...open, percent_master: null as unknown as number, percent_salon: null as unknown as number }, true, null, undefined, 1200))
+            .toMatchObject({ sharesKnown: false, masterShare: 0, salonShare: 0, topupAmount: 0, totalAmount: 1501 });
         expect(guaranteeLine(shift, false, null, null, null)).toBe(800);
         expect(guaranteeLine({ ...shift, hourly_rate: null }, false, null, null, null)).toBeNull();
     });

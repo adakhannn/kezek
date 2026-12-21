@@ -14,7 +14,7 @@ const data = (items: ShiftItem[], currentGuaranteedAmount: number | null, percen
 describe('my shift: the live split comes from the shared finance domain (@core-domain/finance)', () => {
     test('the share by percent when there is no hourly minimum', () => {
         expect(computeShiftQuickMetrics(data([item(700, 100), item(300, 0)], null))).toEqual({
-            totalAmount: 1000, totalConsumables: 100, baseMasterShare: 600, currentGuaranteed: 0,
+            sharesKnown: true, totalAmount: 1000, totalConsumables: 100, baseMasterShare: 600, currentGuaranteed: 0,
             finalMasterShare: 600, finalSalonShare: 500, topupAmount: 0, totalTips: 0, totalDiscount: 0,
         });
     });
@@ -31,8 +31,15 @@ describe('my shift: the live split comes from the shared finance domain (@core-d
         });
     });
 
-    test('no data is an empty shift', () => {
-        expect(computeShiftQuickMetrics(undefined)).toMatchObject({ totalAmount: 0, finalMasterShare: 0, finalSalonShare: 0 });
+    test('no data is an empty shift with unknown shares', () => {
+        expect(computeShiftQuickMetrics(undefined)).toMatchObject({ sharesKnown: false, totalAmount: 0, finalMasterShare: 0, finalSalonShare: 0 });
+    });
+
+    test('without the percent from the shift or the staff card the shares are unknown, never an invented 60/40 (audit M17)', () => {
+        const unknown = { ...data([item(1000, 0)], 800), staffPercentMaster: null, staffPercentSalon: null } as unknown as FinanceData;
+        expect(computeShiftQuickMetrics(unknown)).toMatchObject({
+            sharesKnown: false, totalAmount: 1000, finalMasterShare: 0, finalSalonShare: 0, topupAmount: 0, baseMasterShare: 0,
+        });
     });
 
     test('wave 2a: the percent is taken from turnover + promotion discount, with the terms frozen at open; tips stay apart', () => {

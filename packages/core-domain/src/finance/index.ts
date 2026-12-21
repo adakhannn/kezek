@@ -8,6 +8,7 @@
 export * from './modes';
 export * from './normalize';
 export * from './money';
+export * from './defaults';
 export * from './shares';
 export * from './guarantee';
 export * from './items';

@@ -1,3 +1,4 @@
+import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance';
 import {
     validateEmail,
     validateName,
@@ -25,8 +26,8 @@ export type StaffFormState = {
 };
 
 export function staffFormFromCard(staff: StaffCard): StaffFormState {
-    const master = Number(staff.percent_master ?? 60);
-    const salon = Number(staff.percent_salon ?? 40);
+    const master = Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER);
+    const salon = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
     return {
         id: staff.id,
         full_name: staff.full_name,
@@ -69,8 +70,8 @@ export function validateStaffForm(form: StaffFormState, savedPhone = ''): StaffF
     if (form.email.trim() && !validateEmail(form.email).valid) return { ok: false, error: 'manageStaff.staff.form.errors.emailInvalid' };
     if (form.phone !== savedPhone && !validatePhone(form.phone, false).valid) return { ok: false, error: 'ui.phone.invalid' };
 
-    const master = form.percent_master.trim() === '' ? 60 : Number(decimal(form.percent_master));
-    const salon = form.percent_salon.trim() === '' ? 40 : Number(decimal(form.percent_salon));
+    const master = form.percent_master.trim() === '' ? DEFAULT_PERCENT_MASTER : Number(decimal(form.percent_master));
+    const salon = form.percent_salon.trim() === '' ? DEFAULT_PERCENT_SALON : Number(decimal(form.percent_salon));
     if (!validatePercent(master).valid) return { ok: false, error: 'manageStaff.staff.form.errors.percentMasterInvalid' };
     if (!validatePercent(salon).valid) return { ok: false, error: 'manageStaff.staff.form.errors.percentSalonInvalid' };
     if (!validatePercentSum(master, salon).valid) return { ok: false, error: 'manageStaff.staff.form.errors.percentSumInvalid' };

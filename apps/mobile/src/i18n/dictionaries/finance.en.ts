@@ -9,6 +9,8 @@ export const financeEn: Record<keyof typeof financeRu, string> = {
     'finance.payment.transferHint': 'Transfer: Mbank, O!Dengi, QR.',
     'finance.payment.packageHint': 'Paid with a visit package; the system sets the method.',
     'finance.tips': 'Tips',
+    // The real percent of the split is unknown: shown instead of an invented 60/40 split (audit M17).
+    'finance.noData': 'no data',
     'finance.tipHint': '100% to the master, not part of the salon revenue',
     'finance.tipLine': 'Tips: {amount}',
     'finance.discountLine': 'Promotion discount: {amount}, paid by the business',

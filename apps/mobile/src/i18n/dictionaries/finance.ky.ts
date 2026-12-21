@@ -9,6 +9,8 @@ export const financeKy: Record<keyof typeof financeRu, string> = {
     'finance.payment.transferHint': 'Которуу — Mbank, O!Dengi, QR.',
     'finance.payment.packageHint': 'Визиттер пакети менен төлөндү — ыкманы система коёт.',
     'finance.tips': 'Чайпулдар',
+    // The real percent of the split is unknown: shown instead of an invented 60/40 split (audit M17).
+    'finance.noData': 'маалымат жок',
     'finance.tipHint': '100% чеберге, салондун түшкөн акчасына кирбейт',
     'finance.tipLine': 'Чайпулдар: {amount}',
     'finance.discountLine': 'Акция боюнча арзандатуу: {amount} — бизнес төлөйт',

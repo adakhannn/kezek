@@ -275,9 +275,9 @@ export function ShiftQuickSections({
                     <View style={styles.kpis}>
                         <StatTile
                             label={t('staff.shiftQuick.master')}
-                            value={money(metrics.finalMasterShare)}
+                            value={metrics.sharesKnown ? money(metrics.finalMasterShare) : t('finance.noData')}
                             hint={
-                                metrics.currentGuaranteed > metrics.baseMasterShare
+                                metrics.sharesKnown && metrics.currentGuaranteed > metrics.baseMasterShare
                                     ? [
                                         t('staff.shiftQuick.guarantee', { amount: money(metrics.currentGuaranteed) }),
                                         metrics.topupAmount > 0 ? `${t('finance.topup.master')}: ${money(metrics.topupAmount)}` : null,
