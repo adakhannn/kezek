@@ -661,7 +661,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: GET /api/rankings/periods -->
 ### GET `/api/rankings/periods`
 
-Публичный; limiter `public`; тот же `Cache-Control`. Успех: `{"ok":true,"data":{"periods":[{"period_kind","period_start","computed_at","groups":[{"city","specialty","participants","reviews_count","published"}]}],"cities":["osh","bishkek","other"],"specialties":["hair",...]}}` — подсчитанные периоды, новые первыми (до 24 месяцев и 5 лет), и группы с хотя бы одним засчитанным отзывом. Ошибки: `500 / internal`, `429`.
+Публичный; limiter `public`; тот же `Cache-Control`. Успех: `{"ok":true,"data":{"periods":[{"period_kind","period_start","computed_at","groups":[{"city","specialty","participants","reviews_count","published"}]}],"cities":["osh","bishkek","other"],"specialties":["hair",...],"rankingsOpen":false,"openCities":[]}}` — подсчитанные периоды, новые первыми (до 24 месяцев и 5 лет), и группы с хотя бы одним засчитанным отзывом. `rankingsOpen` (аудит P2) — есть ли город с публичным рейтингом (не меньше 10 одобренных бизнесов с отзывами, [rankingsOpen.ts](../../apps/web/src/lib/rankings/rankingsOpen.ts)); `openCities` — такие города. Приложение без `rankingsOpen: true` (и на старом сервере без поля) прячет входы в топ, как сайт прячет /top. Ошибки: `500 / internal`, `429`.
 
 Публичный мастер на странице салона и в шаге выбора мастера получает `review_avg`, `review_count` и `badge` — лучшее место за 12 месяцев `{place, period_kind, period_start, city, specialty}` или `null` (RPC `staff_ranking_badges(uuid[])`, доступна anon; [чтение](../../apps/web/src/lib/rankings/rankingBadges.ts)).
 

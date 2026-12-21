@@ -10,7 +10,7 @@ import { isAuthorizedCronRequest } from '@/lib/cronAuthorization';
 import { trackCronExecution } from '@/lib/cronExecutionTracking';
 import { computeStaffRankings, notifyNewRankingPlaces, runStaffRankingsCron } from '@/lib/rankings/rankingComputeService';
 import { readOwnerRankingState, readStaffRankingState, setStaffRankingConsent } from '@/lib/rankings/rankingPlacesService';
-import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
+import { isBusinessInOpenRankingCity, readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { parseRankingTopQuery, readRankingPeriods, readRankingTop } from '@/lib/rankings/rankingsReadService';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -47,9 +47,14 @@ export async function runRankingTopHttp(req: Request): Promise<NextResponse> {
     return respond(await readRankingTop(getServiceClient(), query.data), PUBLIC_CACHE);
 }
 
-/** GET /api/rankings/periods */
+/**
+ * GET /api/rankings/periods, with `rankingsOpen` and `openCities` (audit P2): whether some city has a public
+ * ranking yet, and which. The app hides its entries to the top without it, as the site hides /top.
+ */
 export async function runRankingPeriodsHttp(): Promise<NextResponse> {
-    return respond(await readRankingPeriods(getServiceClient()), PUBLIC_CACHE);
+    const [periods, openCities] = await Promise.all([readRankingPeriods(getServiceClient()), readOpenRankingCities()]);
+    if (!periods.ok) return respond(periods);
+    return respond({ ok: true, data: { ...periods.data, rankingsOpen: openCities.length > 0, openCities } }, PUBLIC_CACHE);
 }
 
 const consentSchema = z.object({ optIn: z.boolean() }).strict();

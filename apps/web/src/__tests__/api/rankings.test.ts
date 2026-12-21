@@ -14,13 +14,16 @@ import { createMockRequest, expectErrorResponse, expectSuccessResponse } from '.
 
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
-import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
+import { isBusinessInOpenRankingCity, readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getStaffContextForRequest: jest.fn(), getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/adminHttpAccess', () => ({ requireCurrentSuperAdmin: jest.fn() }));
-jest.mock('@/lib/rankings/rankingsOpen', () => ({ isBusinessInOpenRankingCity: jest.fn(async () => false) }));
+jest.mock('@/lib/rankings/rankingsOpen', () => ({
+    isBusinessInOpenRankingCity: jest.fn(async () => false),
+    readOpenRankingCities: jest.fn(async () => []),
+}));
 jest.mock('@/lib/cronExecutionTracking', () => ({ trackCronExecution: jest.fn((_job: string, action: () => unknown) => action()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn(), logInfo: jest.fn() }));
 
@@ -164,6 +167,17 @@ describe('GET /api/rankings/periods', () => {
             { period_kind: 'year', period_start: '2025-01-01', computed_at: '2025-12-31T21:00:00Z', groups: [] },
         ]);
         expect(data.cities).toEqual(['osh', 'bishkek', 'other']);
+        // Audit P2: no city has 10+ businesses with reviews yet, so the app hides its top entries.
+        expect(data.rankingsOpen).toBe(false);
+        expect(data.openCities).toEqual([]);
+    });
+
+    test('rankingsOpen and openCities follow the open ranking cities (audit P2)', async () => {
+        const admin = fakeAdmin({ staff_ranking_periods: { data: [], error: null }, staff_ranking_groups: { data: [], error: null } });
+        jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
+        jest.mocked(readOpenRankingCities).mockResolvedValueOnce(['osh']);
+        const data = await expectSuccessResponse(await periodsGET(createMockRequest('http://localhost/api/rankings/periods')));
+        expect(data).toMatchObject({ rankingsOpen: true, openCities: ['osh'] });
     });
 });
 
