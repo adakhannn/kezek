@@ -1,4 +1,5 @@
 import type { HoursInterval } from '@shared-client/availability';
+import { unstable_cache } from 'next/cache';
 
 import { logWarn } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -24,6 +25,13 @@ function parseIntervals(value: unknown): HoursInterval[] {
  * scoped to this business and the branches the page already shows. A failed read answers an empty map:
  * the page then says nothing about opening hours instead of failing.
  */
+/** Audit A1: the same hours for every visitor, kept for a minute like the page data (publicBusinessPageData). */
+export const loadBranchWeekHours = unstable_cache(
+    (bizId: string, branchIds: string[]) => readBranchWeekHours(bizId, branchIds),
+    ['public-branch-week-hours-v1'],
+    { revalidate: 60, tags: ['public-business-page'] },
+);
+
 export async function readBranchWeekHours(
     bizId: string,
     branchIds: readonly string[],

@@ -15,7 +15,7 @@ jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn().m
 jest.mock('@/lib/analyticsTrackEvent', () => ({ BusinessPageViewTracker: () => null }));
 jest.mock('@/lib/publicBusinessViewer', () => ({ viewerManagesBusiness: jest.fn() }));
 jest.mock('@/lib/publicBusinessPageData', () => ({ loadPublicBusinessPage: jest.fn() }));
-jest.mock('@/lib/publicBranchHours', () => ({ readBranchWeekHours: jest.fn().mockResolvedValue({}) }));
+jest.mock('@/lib/publicBranchHours', () => ({ loadBranchWeekHours: jest.fn().mockResolvedValue({}) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/scheduling/branchClosuresPublic', () => ({ readClosuresAhead: jest.fn().mockResolvedValue({}) }));
 jest.mock('@/app/b/[slug]/BusinessInfo', () => ({ __esModule: true, default: () => <div data-testid="business-info" /> }));

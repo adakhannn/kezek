@@ -11,7 +11,7 @@ import { parseSalonParams } from './salon/salonModel';
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { BusinessPageViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
-import { readBranchWeekHours } from '@/lib/publicBranchHours';
+import { loadBranchWeekHours } from '@/lib/publicBranchHours';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
@@ -85,7 +85,7 @@ export default async function Page({
     const today = formatInTimeZone(new Date(), resolveBusinessTimeZone(data.biz.tz), 'yyyy-MM-dd');
     const [viewer, branchHours, closures, query] = await Promise.all([
         resolveViewerAudience(),
-        readBranchWeekHours(data.biz.id, branchIds),
+        loadBranchWeekHours(data.biz.id, branchIds),
         readClosuresAhead(getServiceClient(), branchIds, today),
         searchParams ?? Promise.resolve({}),
     ]);
