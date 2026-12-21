@@ -17,8 +17,8 @@ describe('PUT /api/dashboard/services/[id]/masters (audit M19)', () => {
     const upsert = jest.fn();
     const remove = jest.fn();
 
-    const put = (body: unknown, id = SERVICE) => runServiceMasterHttp(
-        new Request('http://localhost/x', { method: 'PUT', body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+    const put = (body: unknown, id = SERVICE, headers: Record<string, string> = {}) => runServiceMasterHttp(
+        new Request('http://localhost/x', { method: 'PUT', body: JSON.stringify(body), headers }), { params: Promise.resolve({ id }) });
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -68,6 +68,16 @@ describe('PUT /api/dashboard/services/[id]/masters (audit M19)', () => {
         const response = await put({ staff_id: STAFF, enabled: true });
         expect(response.status).toBe(409);
         expect(upsert).not.toHaveBeenCalled();
+    });
+
+    test('the business on screen is another than the current one: 409 and nothing is read or written', async () => {
+        const BIZ = '33333333-3333-4333-8333-333333333333';
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: BIZ });
+        const refused = await put({ staff_id: STAFF, enabled: true }, SERVICE, { 'X-Kezek-Biz-Id': SERVICE });
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ error: 'business_mismatch' });
+        expect(filters).not.toHaveBeenCalled();
+        expect((await put({ staff_id: STAFF, enabled: true }, SERVICE, { 'X-Kezek-Biz-Id': BIZ })).status).toBe(200);
     });
 
     test.each([[{}], [{ staff_id: 'x', enabled: true }], [{ staff_id: STAFF }], [{ staff_id: STAFF, enabled: 'yes' }]])('a bad body is 400: %j', async (body) => {

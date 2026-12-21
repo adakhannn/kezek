@@ -3,6 +3,7 @@ import type { NextResponse } from 'next/server';
 
 import { serverCommonRu as M } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
@@ -16,6 +17,9 @@ import { getServiceClient } from '@/lib/supabaseService';
 export async function runServiceMasterHttp(req: Request, context: unknown): Promise<NextResponse> {
     const serviceId = await getRouteParamRequired(context, 'id');
     const { bizId } = await getBizContextForManagers();
+    // X-Kezek-Biz-Id: the app names the business on screen; another one may be current by now.
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
     const body = (await req.json().catch(() => null)) as { staff_id?: unknown; enabled?: unknown } | null;
     const staffId = body?.staff_id;
     const enabled = body?.enabled;

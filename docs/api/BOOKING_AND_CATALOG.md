@@ -520,9 +520,9 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/dashboard/services/[id]/masters/route.ts) → [HTTP](../../apps/web/src/lib/serviceMasterHttpService.ts).
 
-Выполняет ли мастер услугу (аудит M19). Тело: `{ staff_id: uuid, enabled: boolean }` — желаемое состояние, повтор ничего не меняет. Услуга и мастер ищутся внутри бизнеса из контекста. Включить можно только активного мастера того же филиала; выключить — любого. Успех: `data: { enabled }`.
+Выполняет ли мастер услугу (аудит M19). Тело: `{ staff_id: uuid, enabled: boolean }` — желаемое состояние, повтор ничего не меняет. Услуга и мастер ищутся внутри бизнеса из контекста. Включить можно только активного мастера того же филиала; выключить — любого. Сайт входит по cookie, приложение — по Bearer-токену. Успех: `data: { enabled }`.
 
-Ошибки: `400 / validation`; услуга или мастер не найдены либо чужие — `404 / not_found`; мастер неактивен или из другого филиала — `409 / conflict` с `details.code = STAFF_NOT_IN_BRANCH`; сбой БД — `500 / internal`; общие ошибки context и `429`.
+Ошибки: `400 / validation`; услуга или мастер не найдены либо чужие — `404 / not_found`; мастер неактивен или из другого филиала — `409 / conflict` с `details.code = STAFF_NOT_IN_BRANCH`; необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес — `409 / business_mismatch`, ничего не меняется; сбой БД — `500 / internal`; общие ошибки context и `429`.
 
 <!-- api-contract: POST /api/services/[id]/delete -->
 ### POST `/api/services/[id]/delete`

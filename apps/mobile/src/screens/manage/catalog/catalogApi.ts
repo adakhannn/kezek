@@ -192,6 +192,9 @@ export const catalogApi = {
     createService: (bizId: string, payload: unknown) => call(bizId, '/services/create', post(payload)),
     updateService: (bizId: string, serviceId: string, payload: unknown) =>
         call(bizId, `/services/${id(serviceId)}/update`, post(payload)),
+    /** Whether the master performs the service (audit M19): the wanted state, so a repeat changes nothing. */
+    setServiceMaster: (bizId: string, serviceId: string, staffId: string, enabled: boolean) =>
+        command(bizId, `/dashboard/services/${id(serviceId)}/masters`, post({ staff_id: staffId, enabled }, 'PUT')),
     /** `archived`: the service had bookings, so it was switched off instead of deleted (DB-14). */
     deleteService: async (bizId: string, serviceId: string) =>
         !!(await call(bizId, `/services/${id(serviceId)}/delete`, { method: 'POST' })).archived,

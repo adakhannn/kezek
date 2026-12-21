@@ -21,6 +21,7 @@ import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { supabase } from '../../lib/supabase';
+import { catalogApi } from '../manage/catalog/catalogApi';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import { runStaffAction, transferStaff, updateStaff } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
@@ -147,7 +148,7 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
 const serviceName = (service: StaffService, locale: string) =>
     (locale === 'ky' && service.name_ky) || (locale === 'en' && service.name_en) || service.name_ru;
 
-/** The website's StaffServicesEditor: the services of the staff's branch the person performs. */
+/** The website's StaffServicesEditor: the services of the staff's branch the person performs; written by the website's route (audit M19). */
 export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: string; staffId: string; branchId: string }) {
     const { t, locale } = useLanguage();
     const { showToast } = useToast();
@@ -175,10 +176,7 @@ export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: strin
         const has = query.data.allowed.has(serviceId);
         setPendingId(serviceId);
         try {
-            const { error } = has
-                ? await supabase.from('service_staff').delete().eq('service_id', serviceId).eq('staff_id', staffId)
-                : await supabase.from('service_staff').insert({ service_id: serviceId, staff_id: staffId, is_active: true });
-            if (error) throw error;
+            await catalogApi.setServiceMaster(bizId, serviceId, staffId, !has);
             await query.refetch();
         } catch (error) {
             showToast(staffErrorMessage(error, t('manageStaff.saveFailed'), t), 'error');

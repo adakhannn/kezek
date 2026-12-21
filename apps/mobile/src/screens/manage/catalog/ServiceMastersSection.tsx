@@ -11,9 +11,9 @@ import { SkeletonList } from '../../../components/ui/Skeleton';
 import { space } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
-import { getErrorMessage } from '../../../lib/errors';
+import { getApiErrorStatus, getErrorMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
-import { catalogKeys } from './catalogApi';
+import { catalogApi, catalogKeys } from './catalogApi';
 import { ui } from './catalogUi';
 
 type Staff = { id: string; full_name: string; branch_id: string; is_active: boolean | null; avatar_url?: string | null };
@@ -21,8 +21,7 @@ type Masters = { staff: Staff[]; allowed: string[] };
 
 /**
  * "Who performs this service" (the website's ServiceMastersEditor): the active staff of the
- * service's branch, each switched on or off in service_staff. Like the website it writes the
- * table directly as the signed-in user, so row-level security decides who may change it.
+ * service's branch, each switched on or off through the route the website uses (audit M19).
  */
 export function ServiceMastersSection({ bizId, serviceId, branchId }: { bizId: string; serviceId: string; branchId: string }) {
     const { t } = useLanguage();
@@ -50,16 +49,15 @@ export function ServiceMastersSection({ bizId, serviceId, branchId }: { bizId: s
     const toggle = async (staffId: string, has: boolean) => {
         setPending(staffId);
         try {
-            const { error } = has
-                ? await supabase.from('service_staff').delete().eq('service_id', serviceId).eq('staff_id', staffId)
-                : await supabase.from('service_staff').insert({ service_id: serviceId, staff_id: staffId, is_active: true });
-            if (error) throw error;
+            await catalogApi.setServiceMaster(bizId, serviceId, staffId, !has);
             queryClient.setQueryData<Masters>(key, (current) => current && ({
                 ...current,
                 allowed: has ? current.allowed.filter((id) => id !== staffId) : [...current.allowed, staffId],
             }));
         } catch (error) {
             showToast(getErrorMessage(error, t('catalog.app.saveError'), t), 'error');
+            // Refused because the master left the branch meanwhile (409): the list is read again.
+            if (getApiErrorStatus(error) === 409) void query.refetch();
         } finally {
             setPending(null);
         }
