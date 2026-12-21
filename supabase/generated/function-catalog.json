@@ -4151,6 +4151,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.viewer_booked_service(uuid)": {
+      "arguments": "p_service_id uuid",
+      "body": "78f35432330431649ccc74d9ba658feb",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.viewer_booked_staff(uuid)": {
       "arguments": "p_staff_id uuid",
       "body": "74fcd849aa8ffe5941489a579d820812",

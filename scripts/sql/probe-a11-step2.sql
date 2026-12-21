@@ -11,6 +11,7 @@
 -- B:read/update/delete»; it must equal the expected matrix below, which spells out who may do what (for example the owner and the
 -- co-owner manage A only, the super administrator everything, a master reads the services and masters of A, a client only own rows).
 -- Then the 20 functions are asked the same questions as in probe-retire-admin-role.sql.
+-- Since 20261231540000 a client also reads the services of their own bookings («services client A:1»); before that file the line was A:0.
 -- Prints «PROBE OK …» as a notice and as the result row, or stops with the lines that differ.
 --   docker exec -i <db> psql -X -U postgres -v ON_ERROR_STOP=1 -f - < scripts/sql/probe-a11-step2.sql
 begin;
@@ -281,7 +282,7 @@ client_visit_package_uses client A:1/42501/42501 B:1/42501/42501
 client_visit_packages client A:1/42501/42501 B:1/42501/42501
 finance_settings_audit_log client A:0/0/0 B:0/0/0
 service_staff client A:0/0/0 B:1/0/0
-services client A:0/0/0 B:1/0/0
+services client A:1/0/0 B:1/0/0
 staff client A:1/0/42501 B:1/0/42501
 staff_branch_assignments client A:0/0/0 B:0/0/0
 staff_schedule_rules client A:0/0/0 B:0/0/0

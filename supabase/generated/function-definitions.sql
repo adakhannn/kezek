@@ -4958,6 +4958,19 @@ AS $function$
 $function$
 ;
 
+-- signature: private.viewer_booked_service(uuid)
+CREATE OR REPLACE FUNCTION private.viewer_booked_service(p_service_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from public.bookings b where b.client_id = auth.uid() and b.service_id = p_service_id)
+        or exists (select 1 from public.bookings b join public.booking_services bs on bs.booking_id = b.id
+                    where b.client_id = auth.uid() and bs.service_id = p_service_id);
+$function$
+;
+
 -- signature: private.viewer_booked_staff(uuid)
 CREATE OR REPLACE FUNCTION private.viewer_booked_staff(p_staff_id uuid)
  RETURNS boolean
