@@ -81,6 +81,24 @@ describe('/api/funnel-events (API-09)', () => {
         expect(insert).not.toHaveBeenCalled();
     });
 
+    test('a batch: every event checked and stored, the answer counts them (audit A14)', async () => {
+        const res = await post({ events: [event(), event({ event_type: 'service_select' }), event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174010' })] });
+        expect(await res.json()).toEqual({ ok: true, data: { stored: 2, skipped: 1 } });
+        expect(insert).toHaveBeenCalledTimes(2);
+        // One request, one approval read for the business.
+        expect(approved).toHaveBeenCalledTimes(1);
+    });
+
+    test('a batch is refused whole when one event is invalid, empty or too long', async () => {
+        const bad = await post({ events: [event(), event({ event_type: 'invalid' })] });
+        expect(bad.status).toBe(400);
+        expect(JSON.stringify(await bad.json())).toContain('events.1.event_type');
+        await expectErrorResponse(await post({ events: [] }), 400, 'validation');
+        await expectErrorResponse(await post({ events: Array.from({ length: 11 }, () => event()) }), 400, 'validation');
+        await expectErrorResponse(await post({ events: [event(), event({ referrer: 'x'.repeat(5000) })] }), 413, 'validation');
+        expect(insert).not.toHaveBeenCalled();
+    });
+
     test('a database failure is reported without the database text', async () => {
         insert.mockResolvedValue({ error: { code: 'XX000', message: 'relation funnel_events is broken at 10.0.0.5' } });
         const res = await post(event());
