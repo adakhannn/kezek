@@ -88,6 +88,8 @@ let created = false;
         await sql(`set check_function_bodies = off;\n${migration}`);
         // 20261231330000: the sections of a member without the retired role manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         // 20261231300000 lets an administrator mark a visit; that rule is in scripts/sql/probe-administrators.sql.
         await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)')}`);
         await sql(`insert into auth.users(id) values ${Object.values(who).map((u) => `('${u}')`).join(', ')};
@@ -158,8 +160,12 @@ let created = false;
 
         // ------------------------------------------------------------ the team reads
         const rows = [{ section: 'assistant', is_on: false }, { section: 'reports', is_on: false }, { section: 'supplies', is_on: true }];
-        for (const reader of ['owner', 'coOwner', 'platform', 'manager', 'admin', 'branchAdmin', 'master']) {
+        for (const reader of ['owner', 'coOwner', 'platform', 'branchAdmin', 'master']) {
             assert.deepEqual(await member(who[reader], biz.a), { biz_id: biz.a, can_edit: ['owner', 'coOwner', 'platform'].includes(reader), rows }, reader);
+        }
+        // A row of the retired key admin (20261231510000) opens nothing any more (20261231520000, audit A11 step 2).
+        for (const retired of ['manager', 'admin']) {
+            await fails(`set role service_role; select public.business_sections_for_member('${who[retired]}', '${biz.a}', null);`, /SECTION_FORBIDDEN/, retired);
         }
         assert.deepEqual(await member(who.master, null, card.master), { biz_id: biz.a, can_edit: false, rows }, 'by the card');
         for (const [actor, b, staff] of [[who.client, biz.a], [who.fired, biz.a], [who.ownerB, biz.a], [who.owner, biz.b], [who.fired, null, card.fired],

@@ -1,6 +1,6 @@
 /**
  * Business member mutations (grant / revoke / demote) check the caller with the session client:
- * super admin, or owner/admin of the business. 401 without a session, 403 when the caller holds none of
+ * super admin, or owner of the business. 401 without a session, 403 when the caller holds none of
  * those roles, 503 `service_unavailable` when a role lookup itself fails (an unknown answer must not
  * read as "no access"). No privileged client is touched before the gate passes.
  */
@@ -19,7 +19,7 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/sup
 const BIZ_ID = '11111111-1111-4111-8111-111111111111';
 const USER_ID = '33333333-3333-4333-8333-333333333333';
 
-type Scenario = 'no-session' | 'super-error' | 'super-throw' | 'owner-error' | 'admin-error' | 'not-a-manager';
+type Scenario = 'no-session' | 'super-error' | 'super-throw' | 'owner-error' | 'not-a-manager';
 
 function setup(scenario: Scenario) {
     const failure = { data: null, error: { message: 'connection reset', code: '08006' } };
@@ -37,7 +37,6 @@ function setup(scenario: Scenario) {
             }
             if (fn === 'has_role') {
                 if (scenario === 'owner-error' && args?.p_role_key === 'owner') return failure;
-                if (scenario === 'admin-error' && args?.p_role_key === 'admin') return failure;
                 return { data: false, error: null };
             }
             throw new Error(`unexpected rpc ${fn}`);
@@ -63,7 +62,6 @@ const expected: Array<[Scenario, number, string]> = [
     ['super-error', 503, 'service_unavailable'],
     ['super-throw', 503, 'service_unavailable'],
     ['owner-error', 503, 'service_unavailable'],
-    ['admin-error', 503, 'service_unavailable'],
     ['not-a-manager', 403, 'forbidden'],
 ];
 
@@ -83,25 +81,14 @@ describe('retired roles', () => {
         { params: Promise.resolve({ id: BIZ_ID }) },
     );
 
-    test('manager is not a role any more (20261231330100): neither given nor named', async () => {
+    test.each(['manager', 'admin'])('%s is not a role any more (20261231330100, 20261231510000): neither given nor named', async (role) => {
         const { privileged } = superAdmin();
         for (const handler of [grant, revoke]) {
-            const response = await call(handler, 'manager');
+            const response = await call(handler, role);
             expect(response.status).toBe(400);
             expect(await response.json()).toEqual({ ok: false, error: 'bad role_key' });
         }
         expect(privileged.queries).toEqual([]);
-    });
-
-    test.each(['admin'])('%s: the platform admin gives no new one and still removes an existing one', async (role) => {
-        const { privileged } = superAdmin();
-        const granted = await call(grant, role);
-        expect(granted.status).toBe(403);
-        expect(await granted.json()).toEqual({ ok: false, error: 'forbidden_role' });
-        expect(privileged.queries).toEqual([]);
-
-        expect((await call(revoke, role)).status).toBe(200);
-        expect(privileged.queries.some((query) => query.table === 'user_roles' && query.calls.some(([method]) => method === 'delete'))).toBe(true);
     });
 
     test('staff is still given', async () => {

@@ -141,7 +141,8 @@ let created = false;
                 ('${biz}', 'Salon', '${owner}', array['barber', 'spa']), ('${otherBiz}', 'Other', '${otherOwner}', array['barber', 'spa', 'nails']);
             insert into public.branches values ('${branchA}', '${biz}', 'A'), ('${branchB}', '${otherBiz}', 'B');
             insert into public.user_roles(user_id, biz_id, role_id) select '${manager}'::uuid, '${biz}'::uuid, id from public.roles where key = 'admin';
-            -- The "manager" here holds the business-wide role admin: the role manager is retired (20261231330100).
+            -- The "manager" holds the old business-wide role admin for the exposure below, then becomes a co-owner (the role owner):
+            -- the roles manager and admin are retired (20261231330100, 20261231510000; audit A11 step 2).
             insert into public.user_roles(user_id, biz_id, role_id) select '${owner}'::uuid, '${biz}'::uuid, id from public.roles where key = 'owner';
             insert into public.branch_admins values ('${branchA}', '${branchAdmin}');
             insert into public.staff(id, biz_id, branch_id, full_name, user_id, percent_master, percent_salon, hourly_rate)
@@ -160,7 +161,8 @@ let created = false;
             update auth.users set email = id || '@unit.test'; delete from public.staff where full_name = 'Ghost';
             update public.staff set percent_master = 60, percent_salon = 40, hourly_rate = 150;
             update public.businesses set branch_limit = 1;
-            delete from public.user_roles ur using public.roles r where r.id = ur.role_id and ur.user_id = '${manager}' and r.key = 'owner';`);
+            delete from public.user_roles ur using public.roles r where r.id = ur.role_id and ur.user_id = '${manager}' and r.key = 'owner';
+            update public.user_roles set role_id = (select id from public.roles where key = 'owner') where user_id = '${manager}';`);
 
         await sql(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261117200000_close_client_write_paths.sql'), 'utf8'));
         // The live staff guard is the one 20261120090000 redefines (API-06, test-staff-invitations-isolated.cjs).

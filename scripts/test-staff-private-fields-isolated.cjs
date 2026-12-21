@@ -93,8 +93,8 @@ let created = false;
             insert into public.businesses(id, name, slug, is_approved, owner_id, email_notify_to, created_by_user_id, contact_phone)
                 values ('${biz}', 'Salon', 'salon', true, '${owner}', array['owner-notify@unit.test'], '${owner}', '+996555000000'),
                        ('${otherBiz}', 'Other', 'other', true, '${otherOwner}', array['other@unit.test'], '${otherOwner}', null);
-            insert into public.user_roles(user_id, biz_id, role_id) select '${manager}'::uuid, '${biz}'::uuid, id from public.roles where key = 'admin';
-            -- The "manager" here holds the business-wide role admin: the role manager is retired (20261231330100).
+            insert into public.user_roles(user_id, biz_id, role_id) select '${manager}'::uuid, '${biz}'::uuid, id from public.roles where key = 'owner';
+            -- The "manager" here is a co-owner (the role owner): the roles manager and admin are retired (20261231330100, 20261231510000).
             insert into public.staff(id, biz_id, full_name, email, phone, user_id, percent_master, percent_salon, hourly_rate)
                 values ('${staffA}', '${biz}', 'Aida', 'aida@unit.test', '+996555111111', '${staffUser}', 60, 40, 150),
                        ('${staffB}', '${otherBiz}', 'Bek', 'bek@unit.test', '+996555222222', null, 70, 30, null);

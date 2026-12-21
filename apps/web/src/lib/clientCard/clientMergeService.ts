@@ -135,7 +135,7 @@ export async function deleteGuestData(
 // ---------------------------------------------------------------------------------------------------------------
 
 // The business's team (private.is_business_team_member): never offered as a client.
-const TEAM_ROLE_KEYS = new Set(['owner', 'admin', 'staff']);
+const TEAM_ROLE_KEYS = new Set(['owner', 'staff']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s().-]+$/;
 

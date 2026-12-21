@@ -119,9 +119,9 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
 
         await sql(`insert into auth.users values ${[ownerA, ownerB, managerA, masterA, clientA, platformAdmin].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${bizA}', '${ownerA}'), ('${bizB}', '${ownerB}');
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
+            insert into public.roles values ('${R.owner}', 'owner', 'business') /* the roles manager and admin are retired (20261231330100, 20261231510000): this person is a co-owner */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
-            insert into public.user_roles values ('${managerA}', '${R.manager}', '${bizA}'), ('${masterA}', '${R.staff}', '${bizA}'),
+            insert into public.user_roles values ('${managerA}', '${R.owner}', '${bizA}'), ('${masterA}', '${R.staff}', '${bizA}'),
                 ('${clientA}', '${R.client}', '${bizA}');
             insert into public.user_global_roles values ('${platformAdmin}', '${R.superAdmin}');
             insert into public.bookings values ('${booking}');`);

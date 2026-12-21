@@ -303,10 +303,12 @@ function applyMigrationFunctionsWhereExist(query, file) {
 /**
  * 20261231420000 (B-023): the person a prepared team message is for, after the outbox functions it replaces. The access check
  * reads tables a synthetic schema may lack, so its body is not validated here; booking-cancel-requests-checks.sql runs it.
+ * Then 20261231520000 (audit A11 step 2) for the functions the suite has: team_recipient_allowed without the retired key admin.
  */
 function applyTeamDeliveryRecipients(query) {
     const file = path.join(ROOT, 'supabase', 'migrations', '20261231420000_team_delivery_recipient_access.sql');
-    return query(`create schema if not exists private; set check_function_bodies = off;\n${fs.readFileSync(file, 'utf8')}`);
+    return query(`create schema if not exists private; set check_function_bodies = off;\n${fs.readFileSync(file, 'utf8')}\n`
+        + migrationFunctionsWhereExistSql('20261231520000_retire_admin_manager_functions.sql'));
 }
 
 /**

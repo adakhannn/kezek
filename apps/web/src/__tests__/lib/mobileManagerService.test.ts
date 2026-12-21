@@ -61,14 +61,14 @@ describe('managerBookingsWindow', () => {
 
 describe('listManagedBusinesses', () => {
     test('the managed businesses with the caller\'s role and a valid time zone', async () => {
-        jest.mocked(listManagedBusinessRoles).mockResolvedValue(new Map([['biz-1', 'owner'], ['biz-2', 'admin']]));
+        jest.mocked(listManagedBusinessRoles).mockResolvedValue(new Map([['biz-1', 'owner'], ['biz-2', 'owner']]));
         const { admin, calls } = fakeAdmin({ businesses: { data: [
             { id: 'biz-2', name: 'A', slug: 'a', address: null, phones: null, tz: 'Bad/Zone' },
             { id: 'biz-1', name: 'B', slug: 'b', address: 'Street', phones: ['+996'], tz: 'Asia/Almaty' },
         ], error: null } });
         const result = await listManagedBusinesses({ admin, userId: 'user-1' });
         expect(result).toEqual({ ok: true, data: [
-            { id: 'biz-2', name: 'A', slug: 'a', address: null, phones: null, tz: 'Asia/Bishkek', role: 'admin' },
+            { id: 'biz-2', name: 'A', slug: 'a', address: null, phones: null, tz: 'Asia/Bishkek', role: 'owner' },
             { id: 'biz-1', name: 'B', slug: 'b', address: 'Street', phones: ['+996'], tz: 'Asia/Almaty', role: 'owner' },
         ] });
         expect(calls[0].filters).toContainEqual(['in', 'id', ['biz-1', 'biz-2']]);

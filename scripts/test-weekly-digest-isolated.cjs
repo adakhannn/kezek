@@ -14,8 +14,8 @@
 //     release gives up after 5 attempts;
 //   * delivery outbox: backoff 5 min × 2^(n-1), failed after 8 attempts (also a lease that expired on the 8th),
 //     channels merged, wrong lease refused;
-//   * latest / set_channels: Reports readers (owner, admin, manager, platform admin) read both switches; only the owner
-//     or a platform admin switch the e-mail or the push; another business, a master or a client are refused;
+//   * latest / set_channels: Reports readers (the owner, a co-owner, a platform admin) read both switches; only an owner
+//     (also a co-owner by the role, since the roles admin and manager are retired) or a platform admin switch the e-mail or the push; another business, a master or a client are refused;
 //   * unsubscribe: reading changes nothing, applying turns the e-mail off, unknown or old links are not found;
 //   * month_stats for the super-admin; forget_client and retention empty the names of overdue regulars (30 days, or a
 //     client with a pending account deletion) and keep the counts;
@@ -141,9 +141,9 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
                 ('${biz.utc}', '${owners.utc}', 'UTC', 'Salon UTC', true),
                 ('${biz.draft}', '${owners.draft}', 'Asia/Bishkek', 'Salon Draft', false),
                 ('${biz.orphan}', null, 'Asia/Bishkek', 'Salon Orphan', true);
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
+            insert into public.roles values ('${R.owner}', 'owner', 'business') /* the roles manager and admin are retired (20261231330100, 20261231510000): this person is a co-owner */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
-            insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}'), ('${master}', '${R.staff}', '${biz.a}'),
+            insert into public.user_roles values ('${manager}', '${R.owner}', '${biz.a}'), ('${master}', '${R.staff}', '${biz.a}'),
                 ('${client}', '${R.client}', '${biz.a}');
             insert into public.user_global_roles values ('${platformAdmin}', '${R.superAdmin}');`);
 
@@ -337,7 +337,7 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
         const both = await json(`select public.weekly_digest_latest('${biz.a}', '${owners.a}');`);
         assert.deepEqual([both.email_enabled, both.push_enabled], [false, false]);
         assert.deepEqual(await channels(biz.a, platformAdmin, true, true), { email_enabled: true, push_enabled: true }, 'platform admin');
-        for (const outsider of [manager, master, client, owners.b]) {
+        for (const outsider of [master, client, owners.b]) {
             await fails(`set role service_role; select public.weekly_digest_set_channels('${biz.a}', '${outsider}', false, null);`, /WEEKLY_DIGEST_FORBIDDEN/);
             await fails(`set role service_role; select public.weekly_digest_set_channels('${biz.a}', '${outsider}', null, false);`, /WEEKLY_DIGEST_FORBIDDEN/);
         }

@@ -7,24 +7,21 @@ import { logError } from '@/lib/log';
  * Role hierarchy for business membership mutations (grant / revoke / invite / demote).
  *
  * - super_admin (global) may manage every business role, including `owner`.
- * - owner may manage admin, staff and client, but not `owner`.
- * - admin may manage staff and client only.
+ * - owner (and a co-owner by the role owner) may manage staff and client, but not `owner`.
  *
- * A member who holds `owner` can be changed only by a super admin; a member who
- * holds `admin` can be changed only by an owner or a super admin.
- * `admin` is only removed: no new ones are given (businessMemberRoleKeys.ts). `manager` is not a role any more
- * (20261231330100): a request that names it is refused as an unknown role.
+ * A member who holds `owner` can be changed only by a super admin.
+ * `admin` (20261231510000) and `manager` (20261231330100) are not roles any more: the database has no such row and
+ * refuses both keys, so a request that names either is refused as an unknown role (audit A11 step 2).
  */
-export const BUSINESS_MEMBER_ROLE_KEYS = ['owner', 'admin', 'staff', 'client'] as const;
+export const BUSINESS_MEMBER_ROLE_KEYS = ['owner', 'staff', 'client'] as const;
 
 export type BusinessMemberRoleKey = (typeof BUSINESS_MEMBER_ROLE_KEYS)[number];
 
-export type BusinessMemberActorLevel = 'super_admin' | 'owner' | 'admin';
+export type BusinessMemberActorLevel = 'super_admin' | 'owner';
 
 const ASSIGNABLE_BY: Record<BusinessMemberActorLevel, ReadonlySet<BusinessMemberRoleKey>> = {
     super_admin: new Set(BUSINESS_MEMBER_ROLE_KEYS),
-    owner: new Set<BusinessMemberRoleKey>(['admin', 'staff', 'client']),
-    admin: new Set<BusinessMemberRoleKey>(['staff', 'client']),
+    owner: new Set<BusinessMemberRoleKey>(['staff', 'client']),
 };
 
 export function parseBusinessMemberRoleKey(value: unknown): BusinessMemberRoleKey | null {
@@ -48,9 +45,7 @@ export function canChangeBusinessMember(
     targetRoleKeys: readonly string[],
 ): boolean {
     if (actor === 'super_admin') return true;
-    if (targetRoleKeys.includes('owner')) return false;
-    if (targetRoleKeys.includes('admin')) return actor === 'owner';
-    return true;
+    return !targetRoleKeys.includes('owner');
 }
 
 /** Result of the caller lookup: `lookup_failed` means a role RPC errored, so access is unknown (503, not 403). */
@@ -75,7 +70,7 @@ export async function resolveBusinessMemberActor(
     }
     if (superCheck.isSuperAdmin) return { ok: true, actor: 'super_admin' };
 
-    for (const level of ['owner', 'admin'] as const) {
+    for (const level of ['owner'] as const) {
         try {
             const { data, error } = await userClient.rpc('has_role', { p_role_key: level, p_biz_id: bizId });
             if (error) {

@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // The business-wide role admin was retired (20261231510000, audit A11) and manager before it: only an owner by the role manages.
-// ManagerRoleKey keeps 'admin' for the shape the app reads (role of a business) until the app stops expecting it.
+// The app's contract (mobileManagerService) still types the role 'owner' | 'admin'; the site only ever produces 'owner'.
 export const MANAGER_ROLE_KEYS = new Set(['owner']);
 const STAFF_ROLE_KEY = 'staff';
 
-export type ManagerRoleKey = 'owner' | 'admin';
+export type ManagerRoleKey = 'owner';
 
 export type BusinessWithRole = { id: string; role: ManagerRoleKey };
 

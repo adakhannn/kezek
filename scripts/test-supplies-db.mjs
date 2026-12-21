@@ -64,6 +64,8 @@ alter table staff_branch_assignments add constraint staff_branch_assignments_sta
     await sql(await migration('20261231180000_business_sections.sql'));
     // 20261231330000: the sections of a member without the retired role manager.
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+    // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+    await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
     // 20261231210000 redefined it last (packages and promotions, tested in their own suites).
     await sql(liveFunctionSql('public.set_business_section(uuid,text,boolean,uuid)'));
     await sql(`create table private.test_clock(t timestamptz);
@@ -80,7 +82,7 @@ insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values
 insert into staff_branch_assignments(biz_id,staff_id,branch_id,valid_from,valid_to) values
     ('${biz}','${MB}','${B1}','2099-03-01','2099-03-31'), ('${biz}','${MC}','${B1}','2099-02-01','2099-02-28');
 insert into roles(key) values ('owner'), ('admin'), ('client'), ('super_admin');
-insert into user_roles(user_id,biz_id,role_id) select '${ADMIN}','${biz}',id from roles where key = 'admin';
+insert into user_roles(user_id,biz_id,role_id) select '${ADMIN}','${biz}',id from roles where key = 'owner'; -- a co-owner: admin is retired (A11)
 insert into profiles(id, full_name, phone) values ('${owner}', 'Владелец', '${PHONE}'), ('${ADMIN}', 'Админ', '${PHONE}'),
     ('${U.MA}', 'Айбек П.', '${PHONE}');
 insert into auth.users(id, email, phone) values ('${owner}', '${EMAIL}', '${PHONE}');

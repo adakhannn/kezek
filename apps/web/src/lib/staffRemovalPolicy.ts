@@ -27,7 +27,8 @@ export type StaffRemovalFailure = {
 
 export type StaffRemovalDecision = { ok: true; targetIsOwner: boolean } | StaffRemovalFailure;
 
-const PROTECTED_ROLES = ['owner', 'admin'];
+// Only an owner by the role is protected here: the business-wide role admin was retired (20261231510000, audit A11).
+const PROTECTED_ROLES = ['owner'];
 
 const unavailable = (): StaffRemovalFailure => ({
     ok: false, status: 503, error: 'service_unavailable', message: serverStaffRu['server.staff.accessCheckUnavailable'],

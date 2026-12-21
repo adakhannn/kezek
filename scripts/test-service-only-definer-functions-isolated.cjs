@@ -10,7 +10,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationWhereObjectsExist, assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -140,6 +140,8 @@ let created = false;
 
         await sql(cron);
         for (const file of later) await sql(read(file));
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         for (const fn of ['get_failed_api_requests(text, integer, integer)', 'get_slow_api_requests(text, integer, integer)']) {
             assert.equal(await sql(`select to_regprocedure('public.${fn}') is null`), 't', `${fn} is dropped`);
         }

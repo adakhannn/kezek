@@ -452,7 +452,7 @@
     },
     "private.booking_actor_role(uuid,uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_branch uuid, p_client uuid",
-      "body": "d4fd6a9437cf07104443d3056e49b9dc",
+      "body": "b65f1e7b50e8cc7d644fc9b0c371b3c1",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1572,7 +1572,7 @@
     },
     "private.client_card_resolve(uuid,text)": {
       "arguments": "p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[]",
-      "body": "7eeb6158cdb548598f88e5aeae9253db",
+      "body": "c34900371caaea88fa4d1f7a7c1359fb",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1632,7 +1632,7 @@
     },
     "private.client_chat_can_answer(uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid",
-      "body": "c860e0518d6f60439faf887a01302537",
+      "body": "23808abb2503c80e63302d11de0a2692",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1952,7 +1952,7 @@
     },
     "private.day_off_manager_ids(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "b238c0df8ad2dc24c0eb6fa993ce364c",
+      "body": "45dd23bad5c2cf1a5b555c114d2fbeb4",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2692,7 +2692,7 @@
     },
     "private.is_business_team_member(uuid,uuid,text)": {
       "arguments": "p_biz_id uuid, p_client_id uuid, p_phone text",
-      "body": "58be55119eef8194b46a51065e488c2d",
+      "body": "dc292c2db35352b9913a954fb5f0f4ae",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2712,7 +2712,7 @@
     },
     "private.is_business_team_phone(uuid,text)": {
       "arguments": "p_biz_id uuid, p_phone text",
-      "body": "6a74626618fe95b217252b6cc2011a77",
+      "body": "9816bda2b82126b4caed6e601072e54c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3052,7 +3052,7 @@
     },
     "private.report_client_keys(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "68b5acf36fb711e31d5f3e3ed13d02b7",
+      "body": "29ee686b682d33bef368d86b1386caa2",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3593,7 +3593,7 @@
     },
     "private.staff_removal_guard()": {
       "arguments": "",
-      "body": "13fe09c5f200b488a3f81bb0fec74fd8",
+      "body": "10d967399929e584e40f14828ec842c7",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3613,7 +3613,7 @@
     },
     "private.staff_rights_follow_card()": {
       "arguments": "",
-      "body": "5139e95fb9b1583ca900f0b528b678ac",
+      "body": "ca75ff9dd859e5ebd72dc861c6c9704f",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4093,7 +4093,7 @@
     },
     "private.team_recipient_allowed(uuid,text,uuid,uuid)": {
       "arguments": "p_user_id uuid, p_access text, p_biz_id uuid, p_branch_id uuid",
-      "body": "197044a74144c305458b6e6aebe861a3",
+      "body": "ad99e84f0aa8ae70e11487b3dfacff3c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5695,7 +5695,7 @@
     },
     "public.booking_cancel_request_notice(uuid)": {
       "arguments": "p_event_id uuid",
-      "body": "1750c2e324b580a6ce24a88d550bf4b0",
+      "body": "177b67f8bfed91a23eb067e3005ef0cd",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5815,7 +5815,7 @@
     },
     "public.booking_move_notice(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "84f261761e865d1e13b2da89b411d52a",
+      "body": "81c9d2c75b5b07628ff4985eb0dae35b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5955,7 +5955,7 @@
     },
     "public.branch_admins_effective(uuid)": {
       "arguments": "p_branch_id uuid",
-      "body": "e887d385983ab5d9497a54dd2f4a25bf",
+      "body": "b09452cfccb0044ba327c1329a27b588",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6255,7 +6255,7 @@
     },
     "public.business_clients_page(uuid,text,text,integer,integer)": {
       "arguments": "p_biz_id uuid, p_search text DEFAULT NULL::text, p_sort text DEFAULT 'lastVisit'::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0",
-      "body": "edb482bf6715f804de0369ca08219976",
+      "body": "a123cc579abba8deb9c123af16220dc1",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6415,7 +6415,7 @@
     },
     "public.business_sections_for_member(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid DEFAULT NULL::uuid, p_staff uuid DEFAULT NULL::uuid",
-      "body": "19781245fc401a4ea8c7fd51d4709cb0",
+      "body": "ec8113d517ff9a0b16e004e9c15cbddd",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7953,7 +7953,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "4e139887f7b695d8cc0212c76d2c784d",
+      "body": "030ae928b26bcd4bb1d99c44e2f620de",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -9235,7 +9235,7 @@
     },
     "public.finance_can_manage_business(uuid,uuid)": {
       "arguments": "p_actor_id uuid, p_biz_id uuid",
-      "body": "5213e0bd4741d2272980f0fbfd79be7b",
+      "body": "f3dd2b2c44a8a3c4de809f4d830f7f32",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -9817,7 +9817,7 @@
     },
     "public.has_branch_admin(uuid)": {
       "arguments": "p_branch_id uuid",
-      "body": "0797b7988f4b8b93a5f9bc9457e3c885",
+      "body": "590a2651083392b99bf4f44e7b46ed9b",
       "config": [
         "search_path=public"
       ],
@@ -10289,7 +10289,7 @@
     },
     "public.members_of_biz(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "56b5ed175c392f28f27b3da6e90c978f",
+      "body": "454fd7673818303e69fb0fc963a692e1",
       "config": [
         "search_path=public"
       ],
@@ -12197,7 +12197,7 @@
     },
     "public.schedule_actor_can_manage(uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid",
-      "body": "99c45e2850cd753f208d78ab20553fef",
+      "body": "2c87a11e25992b302e70ee7116ee0545",
       "config": [
         "search_path=public"
       ],

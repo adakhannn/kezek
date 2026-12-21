@@ -369,7 +369,7 @@ let created = false;
             ('${id(31001)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(24101)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31002)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9003)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31003)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9100)}', ${inPrevMonth(20)} - interval '1 hour', 'paid');
-            insert into public.user_roles(user_id, biz_id, role_id) select '${id(9100)}', '${id(3)}', id from public.roles where key = 'admin';
+            insert into public.user_roles(user_id, biz_id, role_id) select '${id(9100)}', '${id(3)}', id from public.roles where key = 'owner'; -- a co-owner: admin is retired (A11)
             -- A real client with a client role row of the business (desk bookings, an ex-master): still counted.
             insert into public.user_roles(user_id, biz_id, role_id) select '${id(24201)}', '${id(3)}', id from public.roles where key = 'client';
             insert into public.reviews(booking_id, client_id, rating, created_at) values
@@ -484,6 +484,8 @@ let created = false;
         await sql(guestMigration);
         // 20261231330000: the team rules without the retired role manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         const groupReviews = () => sql(`select reviews_count from public.staff_ranking_groups where period_kind = 'month' and period_start = ${prevMonth} and city = 'osh'`);
         const reviewsBefore = Number(await groupReviews());
         const publicBefore = Number(await sql(`select review_count from public.staff where id = '${id(42)}'`));
@@ -522,6 +524,8 @@ let created = false;
         await sql(guestMigration);
         // 20261231330000: the team rules without the retired role manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         assert.equal(await state(), before);
 
         await assertLiveFunctions(sql, { suite: 'test-ratings-v2-isolated.cjs' });

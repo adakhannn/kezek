@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -125,6 +125,8 @@ let created = false;
             await sql(fs.readFileSync(path.join(__dirname, '../supabase/migrations', migration), 'utf8'));
         }
 
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         // Shape and grants are unchanged, so PostgREST clients and generated types keep working.
         assert.deepEqual({ auth: await columns('auth_users_view'), roles: await columns('user_roles_with_user'), legacy: await columns('user_roles_legacy') }, before);
         for (const view of ['auth_users_view', 'user_roles_with_user', 'user_roles_legacy']) {

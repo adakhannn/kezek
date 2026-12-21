@@ -129,9 +129,9 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
 
         // ---------------------------------------------------------------- fixture
         await sql(`${Object.entries(biz).map(([key, value]) => `insert into public.businesses values ('${value}', '${owners[key]}', '${key === 'utc' ? 'UTC' : TZ}', 'Salon ${key}');`).join('\n')}
-            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'admin', 'business') /* the role manager is retired (20261231330100): this person holds admin */,
+            insert into public.roles values ('${R.owner}', 'owner', 'business') /* the roles manager and admin are retired (20261231330100, 20261231510000): this person is a co-owner */,
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
-            insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.data}'), ('${masterUser}', '${R.staff}', '${biz.data}'),
+            insert into public.user_roles values ('${manager}', '${R.owner}', '${biz.data}'), ('${masterUser}', '${R.staff}', '${biz.data}'),
                 ('${clientUser}', '${R.client}', '${biz.data}');
             insert into public.user_global_roles values ('${platformAdmin}', '${R.superAdmin}');
             insert into public.branches values ('${branch1}', '${biz.data}', 'Центр'), ('${branch2}', '${biz.data}', 'Юг'), ('${branchOther}', '${biz.other}', 'X');

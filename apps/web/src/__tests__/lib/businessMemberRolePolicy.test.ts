@@ -12,8 +12,9 @@ describe('businessMemberRolePolicy', () => {
             expect(parseBusinessMemberRoleKey('owner')).toBe('owner');
             expect(parseBusinessMemberRoleKey('staff')).toBe('staff');
             expect(parseBusinessMemberRoleKey('super_admin')).toBeNull();
-            // The role manager is retired (20261231330100): the key is unknown.
+            // The roles manager (20261231330100) and admin (20261231510000) are retired: the keys are unknown.
             expect(parseBusinessMemberRoleKey('manager')).toBeNull();
+            expect(parseBusinessMemberRoleKey('admin')).toBeNull();
             expect(parseBusinessMemberRoleKey('OWNER')).toBeNull();
             expect(parseBusinessMemberRoleKey(1)).toBeNull();
             expect(parseBusinessMemberRoleKey(undefined)).toBeNull();
@@ -24,16 +25,10 @@ describe('businessMemberRolePolicy', () => {
         it('lets only a super admin assign owner', () => {
             expect(canAssignBusinessRole('super_admin', 'owner')).toBe(true);
             expect(canAssignBusinessRole('owner', 'owner')).toBe(false);
-            expect(canAssignBusinessRole('admin', 'owner')).toBe(false);
-        });
-
-        it('lets an owner but not an admin assign admin', () => {
-            expect(canAssignBusinessRole('owner', 'admin')).toBe(true);
-            expect(canAssignBusinessRole('admin', 'admin')).toBe(false);
         });
 
         it('lets every manager level assign lower roles', () => {
-            for (const actor of ['super_admin', 'owner', 'admin'] as const) {
+            for (const actor of ['super_admin', 'owner'] as const) {
                 expect(canAssignBusinessRole(actor, 'staff')).toBe(true);
                 expect(canAssignBusinessRole(actor, 'client')).toBe(true);
             }
@@ -44,17 +39,11 @@ describe('businessMemberRolePolicy', () => {
         it('protects owners from everyone except a super admin', () => {
             expect(canChangeBusinessMember('super_admin', ['owner'])).toBe(true);
             expect(canChangeBusinessMember('owner', ['owner', 'staff'])).toBe(false);
-            expect(canChangeBusinessMember('admin', ['owner'])).toBe(false);
-        });
-
-        it('protects admins from admins', () => {
-            expect(canChangeBusinessMember('owner', ['admin'])).toBe(true);
-            expect(canChangeBusinessMember('admin', ['admin'])).toBe(false);
         });
 
         it('allows changing lower members', () => {
-            expect(canChangeBusinessMember('admin', ['staff'])).toBe(true);
-            expect(canChangeBusinessMember('admin', [])).toBe(true);
+            expect(canChangeBusinessMember('owner', ['staff'])).toBe(true);
+            expect(canChangeBusinessMember('owner', [])).toBe(true);
         });
     });
 
@@ -77,8 +66,9 @@ describe('businessMemberRolePolicy', () => {
 
         it('returns the highest level the caller holds', async () => {
             await expect(resolve({ is_super_admin: true })).resolves.toEqual({ ok: true, actor: 'super_admin' });
-            await expect(resolve({ 'has_role:owner': true, 'has_role:admin': true })).resolves.toEqual({ ok: true, actor: 'owner' });
-            await expect(resolve({ 'has_role:admin': true })).resolves.toEqual({ ok: true, actor: 'admin' });
+            await expect(resolve({ 'has_role:owner': true })).resolves.toEqual({ ok: true, actor: 'owner' });
+            // The retired key admin is not asked for (audit A11 step 2).
+            await expect(resolve({ 'has_role:admin': true })).resolves.toEqual({ ok: true, actor: null });
         });
 
         it('reports a caller without a managing role as allowed-nothing, not as a failure', async () => {
@@ -89,7 +79,7 @@ describe('businessMemberRolePolicy', () => {
             ['is_super_admin error', { is_super_admin: 'error' }],
             ['is_super_admin throw', { is_super_admin: 'throw' }],
             ['owner check error', { 'has_role:owner': 'error' }],
-            ['admin check throw', { 'has_role:admin': 'throw' }],
+            ['owner check throw', { 'has_role:owner': 'throw' }],
         ] as Array<[string, Record<string, Outcome>]>)('a failed lookup (%s) is lookup_failed, never a denial', async (_name, results) => {
             await expect(resolve(results)).resolves.toEqual({ ok: false, reason: 'lookup_failed' });
         });

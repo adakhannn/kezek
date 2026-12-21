@@ -82,7 +82,7 @@ export async function planTeamDeliveries(admin: SupabaseClient, recipients: Team
         }
     }
     if (planned.size === 0 && options.fallback && from) {
-        for (const address of normalizeEmails(options.fallback.emails ?? [])) email(address, null, 'ru', 'admin', options.fallback.details);
+        for (const address of normalizeEmails(options.fallback.emails ?? [])) email(address, null, 'ru', 'administrator', options.fallback.details);
     }
     return [...planned.values()];
 }

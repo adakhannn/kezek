@@ -76,7 +76,8 @@ let created = false;
                 status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null);
             create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null,
                 service_id uuid not null, duration_min integer not null, order_index integer default 0 not null);
-            insert into public.roles values ('00000000-0000-0000-0000-000000000001', 'admin', 'business'),
+            -- The managers are co-owners (the role owner): the roles manager and admin are retired (20261231330100, 20261231510000).
+            insert into public.roles values ('00000000-0000-0000-0000-000000000001', 'owner', 'business'),
                 ('00000000-0000-0000-0000-000000000002', 'super_admin', 'platform'), ('00000000-0000-0000-0000-000000000003', 'client', 'business');
             insert into public.businesses values ('${bizA}', '${owner}'), ('${bizB}', '${managerB}');
             insert into public.user_roles values ('${manager}', '00000000-0000-0000-0000-000000000001', '${bizA}'),

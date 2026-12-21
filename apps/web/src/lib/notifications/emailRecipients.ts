@@ -70,7 +70,7 @@ export function buildEmailRecipients(
                 continue;
             }
             // A business notification address has no profile, so no stored language: Russian.
-            recipients.push({ email: em, name: null, role: 'admin', locale: 'ru' });
+            recipients.push({ email: em, name: null, role: 'administrator', locale: 'ru' });
         }
 
         // Дедуп по email (оставляем первый встретившийся вариант)

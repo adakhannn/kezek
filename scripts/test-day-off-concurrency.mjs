@@ -75,6 +75,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     // 20261231330000: who decides days off, without the retired role manager.
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+    // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+    await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
     // 20261231340000: the second copy of the plan takes the last saved of the weeks that have started.
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
     // 20261231350100: both copies count a shift cycle's days from its start.

@@ -150,20 +150,25 @@ describe.each([
     { name: 'member list', run: () => MembersPage(params()), marker: 'members' },
     { name: 'new member', run: () => NewMemberPage(params()), marker: 'new-member' },
 ])('$name business alternatives', ({ run, marker }) => {
-    test.each(['owner', 'admin'])('retains exact-business %s access without a platform role', async role => {
+    test('retains exact-business owner access without a platform role', async () => {
         superRole = result(false);
-        if (role === 'owner') ownerRole = result(true); else adminRole = result(true);
+        ownerRole = result(true);
         await visit(run);
         expect(screen.getByTestId(marker)).toBeTruthy();
         if (marker === 'members') expect(screen.getByTestId(marker).textContent).toBe('manage');
-        expect(rpc).toHaveBeenCalledWith('has_role', { p_role_key: role, p_biz_id: bizId });
+        expect(rpc).toHaveBeenCalledWith('has_role', { p_role_key: 'owner', p_biz_id: bizId });
+    });
+    test('does not ask for the retired role admin (audit A11 step 2)', async () => {
+        superRole = result(false);
+        adminRole = result(true);
+        await visit(run);
+        expect(screen.queryByTestId(marker)).toBeNull();
+        expect(rpc).not.toHaveBeenCalledWith('has_role', { p_role_key: 'admin', p_biz_id: bizId });
     });
     test.each([
         ['owner error', result(true, new Error('DB unavailable')), result(true)],
-        ['admin error', result(true), result(true, new Error('DB unavailable'))],
         ['string owner', result('true'), result(false)],
-        ['string admin', result(false), result('true')],
-        ['null owner despite admin', result(null), result(true)],
+        ['null owner', result(null), result(true)],
     ])('rejects %s instead of treating an unknown role result as permission', async (_label, owner, admin) => {
         superRole = result(false); ownerRole = owner as RpcResult; adminRole = admin as RpcResult;
         await visit(run);

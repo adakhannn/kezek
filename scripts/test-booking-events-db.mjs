@@ -7,7 +7,8 @@
 // scripts/sql/probe-booking-author.sql (who made a booking),
 // scripts/sql/probe-login-code-delivery.sql (whether a WhatsApp sign-in code was delivered),
 // scripts/sql/probe-administrators.sql (who invites an administrator and what one may do),
-// scripts/sql/probe-branch-closures.sql (a branch closed for dates) scripts/sql/probe-reception-desk.sql (the laptop of a salon) and scripts/sql/probe-retire-admin-role.sql (the old role admin), each in a
+// scripts/sql/probe-branch-closures.sql (a branch closed for dates) scripts/sql/probe-reception-desk.sql (the laptop of a salon) and scripts/sql/probe-retire-admin-role.sql (the old role admin) and
+// scripts/sql/probe-a11-step2.sql (the rights of every role after the old keys left the policies), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
@@ -35,7 +36,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
-    ['sql/probe-reception-desk.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-login-code-delivery.sql', true],
+    ['sql/probe-reception-desk.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-login-code-delivery.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

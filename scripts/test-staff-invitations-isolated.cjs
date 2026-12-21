@@ -111,7 +111,7 @@ insert into auth.users values ('${MANAGER}'), ('${INVITEE}'), ('${SECOND}'), ('$
 insert into public.roles(key, scope) values ('owner', 'business'), ('admin', 'business'), ('staff', 'business'), ('super_admin', 'platform');
 insert into public.businesses values ('${BIZ}', 'Salon', null), ('${OTHER_BIZ}', 'Other', null);
 insert into public.branches(id, biz_id, name) values ('${BRANCH}', '${BIZ}', 'Center'), ('${OTHER_BRANCH}', '${OTHER_BIZ}', 'Far');
-insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}'::uuid, '${BIZ}'::uuid, id from public.roles where key = 'admin';
+insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}'::uuid, '${BIZ}'::uuid, id from public.roles where key = 'owner'; -- a co-owner: the roles admin and manager are retired (A11)
 -- MANAGER holds the business-wide role admin: the role manager is retired (20261231330100).
 insert into public.staff(id, biz_id, branch_id, full_name) values
     ('${CARD}', '${BIZ}', '${BRANCH}', 'Invited'), ('${CARD_DECLINED}', '${BIZ}', '${BRANCH}', 'Declined'),

@@ -20,7 +20,7 @@ export interface CabinetAccessProfile {
     canStaff: boolean;
     canAdminister?: boolean;
     canCabinet: boolean;
-    businesses: Array<{ id: string; role: 'owner' | 'admin' }>;
+    businesses: Array<{ id: string; role: 'owner' }>;
 }
 
 export type DefaultDashboardResult =

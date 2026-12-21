@@ -658,6 +658,8 @@ async function stepThree({ sql, as, page, R }) {
         await sql(read('20261228110000_business_client_merge.sql'));
         // 20261231330000: the team rules without the retired role manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);
@@ -700,7 +702,8 @@ async function stepThree({ sql, as, page, R }) {
         booking({ biz: bizB, branch: branchB, service: serviceB, staff: staffB, name: 'Айгерим', phone: '+996555123456', status: 'paid', day: -1 });
 
         const q = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
-        await sql(`insert into public.roles values ('${R.admin}', 'admin', 'business'),
+        // The managers are co-owners (the role owner): the roles admin and manager are retired (20261231510000, 20261231330100; A11).
+        await sql(`insert into public.roles values ('${R.admin}', 'owner', 'business'),
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
             insert into public.businesses values ('${bizA}', '${owner}', 'Asia/Bishkek'), ('${bizB}', '${managerB}', null);
             insert into public.branches values ('${branchA}', '${bizA}', 'Центр'), ('${branchB}', '${bizB}', 'B');

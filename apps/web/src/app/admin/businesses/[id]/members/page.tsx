@@ -41,14 +41,13 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
     const { isSuperAdmin, error: superError } = await checkCurrentUserIsSuperAdmin(supa, user.id);
     if (superError) return <main className="p-4">{t('admin.catalog.common.accessCheckFailed', 'Не удалось проверить права доступа')}</main>;
 
-    // право на просмотр: супер или владелец/админ
+    // View: a super admin or an owner (co-owner) of the business. The role admin is retired (20261231510000, audit A11).
     const { data: isOwner, error: ownerError } = await supa.rpc('has_role', { p_role_key: 'owner', p_biz_id: id });
-    const { data: isAdmin, error: adminError } = await supa.rpc('has_role', { p_role_key: 'admin', p_biz_id: id });
-    if (ownerError || adminError || typeof isOwner !== 'boolean' || typeof isAdmin !== 'boolean') {
+    if (ownerError || typeof isOwner !== 'boolean') {
         return <main className="p-4">{t('admin.catalog.common.accessCheckFailed', 'Не удалось проверить права доступа')}</main>;
     }
 
-    const canView = isSuperAdmin || isOwner === true || isAdmin === true;
+    const canView = isSuperAdmin || isOwner === true;
     if (!canView) {
         return (
             <main className="p-4">
@@ -57,8 +56,8 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
         );
     }
 
-    // право на управление: только владелец/админ (без супера)
-    const canManage = isOwner === true || isAdmin === true;
+    // Manage: only an owner (not the super admin).
+    const canManage = isOwner === true;
 
     // Получаем информацию о бизнесе для заголовка
     const admin = createSupabaseAdminClient();

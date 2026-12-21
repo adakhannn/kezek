@@ -150,6 +150,8 @@ let created = false;
         await sql(read('20261212090000_guest_reviews.sql'));
         // 20261231330000: the retired role manager leaves the team rules (the suite has none of that role).
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, rating) values ('${guestPaid}', 5)`), /reviews_author_check/);
         await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '0555123456', 5)`), /reviews_author_check/);
         assert.equal(await asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '+996555123456', 5)

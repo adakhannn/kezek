@@ -23,18 +23,17 @@ export default async function NewMemberPage({ params }: { params: Promise<{ id: 
     const { data: { user }, error: authError } = await supa.auth.getUser();
     if (authError || !user) return <main className="p-4">{t('admin.catalog.common.notAuthorized', 'Не авторизован')}</main>;
 
-    // доступ: super_admin (global) ИЛИ owner/admin конкретного бизнеса
+    // Access: a super admin (global) or an owner of this business; the role admin is retired (20261231510000, audit A11).
     const { isSuperAdmin, error: superError } = await checkCurrentUserIsSuperAdmin(supa, user.id);
     if (superError) return <main className="p-4">{t('admin.catalog.common.accessCheckFailed', 'Не удалось проверить права доступа')}</main>;
 
     let allowed = isSuperAdmin;
     if (!allowed) {
         const { data: isOwner, error: ownerError } = await supa.rpc('has_role', { p_role_key: 'owner', p_biz_id: id });
-        const { data: isAdmin, error: adminError } = await supa.rpc('has_role', { p_role_key: 'admin', p_biz_id: id });
-        if (ownerError || adminError || typeof isOwner !== 'boolean' || typeof isAdmin !== 'boolean') {
+        if (ownerError || typeof isOwner !== 'boolean') {
             return <main className="p-4">{t('admin.catalog.common.accessCheckFailed', 'Не удалось проверить права доступа')}</main>;
         }
-        allowed = isOwner === true || isAdmin === true;
+        allowed = isOwner === true;
     }
     if (!allowed) return <main className="p-4">{t('admin.catalog.common.noAccess', 'Нет доступа')}</main>;
 

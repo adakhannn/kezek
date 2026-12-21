@@ -74,7 +74,7 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     const cancellation = type === 'cancel' ? await readBookingCancellation(admin, booking.id) : null;
     details.cancellation = cancellation;
     const didIt = (userId: string | null | undefined) => cancellation?.by === 'business' && !!userId && userId === cancellation.actorId;
-    const own = { client: false, staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id), admin: false };
+    const own = { client: false, staff: didIt(details.staff?.user_id), owner: didIt(biz?.owner_id), administrator: false };
     const staffData = own.staff || move ? NO_RECIPIENT : team.staffData;
     const ownerData = own.owner || move ? NO_RECIPIENT : team.ownerData;
     // An empty EMAIL_FROM means e-mail notifications are off (env.ts): plan no e-mail deliveries
@@ -121,7 +121,7 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     }
     // Push to the app (owner decision 2026-11-25): the client for confirm, cancel and both reminders,
     // the master's linked account for confirm and cancel; a hold is not pushed. For confirm and cancel
-    // also the owner and the owner/admin/manager accounts of the business (O2, 2026-11-26), so a new or
+    // also the owner and the co-owner accounts of the business (O2, 2026-11-26), so a new or
     // cancelled booking reaches whoever manages it from the app. No profile flag exists for push; a
     // registered token is the opt-in, and the app's Profile switch removes it. One delivery per install;
     // a shared install gets one message in the language of the first recipient, like a shared Telegram chat.
@@ -169,7 +169,7 @@ async function planMoveForTeam(admin: SupabaseClient, details: BookingDetails, m
         ...(move.oldMaster ? [{ ...move.oldMaster, role: 'staff' as const, details: { ...details, moveFor: 'old_master' as const } }] : []),
         ...move.managerIds.map((userId) => {
             const { details: own, access } = detailsFor(userId);
-            return { userId, access, role: userId === ownerId ? 'owner' as const : 'admin' as const, details: { ...own, moveFor: 'manager' as const } };
+            return { userId, access, role: userId === ownerId ? 'owner' as const : 'administrator' as const, details: { ...own, moveFor: 'manager' as const } };
         }),
     ].filter(({ userId }) => !userId || (userId !== move.actorId && userId !== booking.client_id));
     return planTeamDeliveries(admin, recipients, 'confirm', {

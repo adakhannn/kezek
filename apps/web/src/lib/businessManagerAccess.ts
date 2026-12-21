@@ -14,8 +14,8 @@ type AdminLike = DbTableClient;
 
 /**
  * The one rule for choosing (POST /api/me/current-business) and resolving (manager cabinet) the
- * current business (ARCH-06): the account owns it (businesses.owner_id) or holds an owner or admin role
- * in it (user_roles); the role manager was retired on 18 December 2026. The setter and the resolver used different rules, so an owner
+ * current business (ARCH-06): the account owns it (businesses.owner_id) or holds the role owner
+ * in it (user_roles, a co-owner); the roles manager (18 December 2026) and admin (21 December 2026) were retired. The setter and the resolver used different rules, so an owner
  * without a role row could select a business that the cabinet then refused.
  */
 export async function managerAccessToBusiness(
@@ -54,13 +54,13 @@ async function managerRoleKeysById(admin: AdminLike): Promise<Map<string, string
 
 /**
  * Every business `userId` manages, by the same rule as managerAccessToBusiness: owned
- * (businesses.owner_id, role 'owner') or held through an owner or admin user_roles row.
+ * (businesses.owner_id, role 'owner') or held through an owner user_roles row (a co-owner).
  * Super admin is not a business role here: the platform admin works on the website.
  */
 export async function listManagedBusinessRoles(
     admin: AdminLike,
     userId: string,
-): Promise<Map<string, 'owner' | 'admin'>> {
+): Promise<Map<string, 'owner'>> {
     const [{ data: owned, error: ownedError }, { data: roleRows, error: roleError }, keyById] = await Promise.all([
         admin.from('businesses').select('id').eq('owner_id', userId),
         admin.from('user_roles').select('biz_id, role_id').eq('user_id', userId).not('biz_id', 'is', null),
@@ -69,19 +69,19 @@ export async function listManagedBusinessRoles(
     if (ownedError) throw new BusinessAccessReadError('businesses', ownedError);
     if (roleError) throw new BusinessAccessReadError('user_roles', roleError);
 
-    const roles = new Map<string, 'owner' | 'admin'>();
+    const roles = new Map<string, 'owner'>();
     for (const row of owned ?? []) roles.set(String((row as { id: string }).id), 'owner');
     for (const row of (roleRows ?? []) as Array<{ biz_id: string | null; role_id: string | number }>) {
         const key = keyById.get(String(row.role_id));
         if (!row.biz_id || !key || roles.has(String(row.biz_id))) continue;
-        roles.set(String(row.biz_id), key as 'owner' | 'admin');
+        roles.set(String(row.biz_id), key as 'owner');
     }
     return roles;
 }
 
 /**
- * The accounts that manage `bizId` (O2 push recipients): the owner plus every owner or admin
- * user_roles row of the business. A failed read throws: an empty list would silently
+ * The accounts that manage `bizId` (O2 push recipients): the owner plus every owner
+ * user_roles row of the business (co-owners). A failed read throws: an empty list would silently
  * drop the managers' notifications.
  */
 export async function listBusinessManagerUserIds(

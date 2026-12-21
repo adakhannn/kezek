@@ -108,11 +108,14 @@ grant select, insert, update on public.reviews to authenticated;
         applyTeamDeliveryRecipients(sql);
         // 20261231330000: the team rules without the retired role manager.
         applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager (bodies unchecked, as for
+        // applyTeamDeliveryRecipients: the suite has no branch_admins).
+        applyMigrationFunctionsWhereExist((text) => sql(`set check_function_bodies = off;\n${text}`), '20261231520000_retire_admin_manager_functions.sql');
 
         sql(`insert into auth.users(id) values ('${OWNER1}'), ('${OWNER2}'), ('${MASTER_USER}'), ('${MANAGER}');
             insert into public.businesses(id, name, tz, owner_id) values ('${B1}', 'Barber <Osh>', 'Asia/Bishkek', '${OWNER1}'), ('${B2}', 'Second', 'Europe/Moscow', '${OWNER2}');
             insert into public.profiles(id, phone) values ('${OWNER1}', '0555 90-09-01'), ('${MANAGER}', '+996 555 900 903');
-            insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}', '${B1}', id from public.roles where key = 'admin';`);
+            insert into public.user_roles(user_id, biz_id, role_id) select '${MANAGER}', '${B1}', id from public.roles where key = 'owner'; -- a co-owner: admin is retired (A11)`);
         for (const biz of [B1, B2]) {
             places[biz] = { branch: randomUUID(), staff: randomUUID(), service: randomUUID() };
             sql(`insert into public.branches(id, biz_id, name) values ('${places[biz].branch}', '${biz}', 'Центр');
@@ -503,6 +506,9 @@ grant select, insert, update on public.reviews to authenticated;
         applyTeamDeliveryRecipients(sql);
         // 20261231330000: the team rules without the retired role manager.
         applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager (bodies unchecked, as for
+        // applyTeamDeliveryRecipients: the suite has no branch_admins).
+        applyMigrationFunctionsWhereExist((text) => sql(`set check_function_bodies = off;\n${text}`), '20261231520000_retire_admin_manager_functions.sql');
         assert.equal(state(), before);
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
         assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');

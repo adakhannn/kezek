@@ -44,6 +44,8 @@ alter table staff_time_off add constraint staff_time_off_staff_id_fkey foreign k
     await sql(await closeDayCommand());
     await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
+    // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+    await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
     await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
     await sql(await migration('20261231360000_staff_time_off_requests.sql'));
@@ -52,7 +54,7 @@ insert into private.test_clock values ('${TODAY} 12:00+06');
 create or replace function private.day_off_now() returns timestamptz
     language sql stable set search_path = pg_catalog as $$ select coalesce((select t from private.test_clock), now()) $$;
 insert into roles(key) values ('owner'), ('admin'), ('client');
-insert into user_roles(user_id, biz_id, role_id) select '${ADMIN}', '${biz}', id from roles where key = 'admin';
+insert into user_roles(user_id, biz_id, role_id) select '${ADMIN}', '${biz}', id from roles where key = 'owner'; -- a co-owner: admin is retired (A11)
 insert into staff(id, biz_id, branch_id, user_id, is_active, full_name) values
     ('${M1}', '${biz}', '${branch}', '${U1}', true, 'Айбек'), ('${M2}', '${biz}', '${branch}', '${U2}', true, 'Бека'),
     ('${M3}', '${biz}', '${branch}', '${U3}', true, 'Сменный');

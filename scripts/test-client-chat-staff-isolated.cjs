@@ -1,9 +1,9 @@
 // Integration fixture for 20261231390000_client_chat_staff («Позвать сотрудника», docs/assistant/ASSISTANT.md §v7). A disposable
 // PostgreSQL with the tables the functions read and the live access predicates:
 //   * RLS on, no table grants at all (service_role included); the functions are for service_role only;
-//   * off by default: no conversation until the owner turns it on; only the owner (or a platform admin) has the switch;
+//   * off by default: no conversation until the owner turns it on; only an owner (also a co-owner) or a platform admin has the switch;
 //   * one open conversation per client and business, three a day; the history said to the bot is marked before_call;
-//   * the owner, an admin and an administrator of an open branch answer; a master, a client, another owner, a platform
+//   * the owner, a co-owner and an administrator of an open branch answer; a master, a client, another owner, a platform
 //     admin and an administrator of a closed branch do not, and a foreign conversation answers as not found;
 //   * notices: the team once per 10 minutes until somebody answers, the client only when the answer was not read;
 //   * lease, retry, quiet-hours delay; the sweep closes idle conversations and deletes old ones; the account deletion cascades.
@@ -14,7 +14,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, bookingChatCompletionSql, liveFunctionSql } = require('./lib/live-schema.cjs');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
 const container = `kezek-client-chat-${randomUUID()}`;
@@ -82,13 +82,15 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
             .map(liveFunctionSql).join('\n'));
         await sql(read('20261231390000_client_chat_staff.sql'));
         await sql(bookingChatCompletionSql(2));
+        // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
+        await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         await sql(`insert into auth.users values ${Object.values(people).map((u) => `('${u}')`).join(', ')};
             insert into public.profiles values ('${client}', 'Айша'), ('${client2}', 'Нурлан'), ('${desk}', 'Айгуль');
             insert into public.businesses(id, owner_id, name) values ('${bizA}', '${ownerA}', 'A'), ('${bizB}', '${ownerB}', 'B');
             insert into public.branches values ('${branchOpen}', '${bizA}', true), ('${branchClosed}', '${bizA}', false);
             insert into public.branch_admins values ('${branchOpen}', '${desk}'), ('${branchClosed}', '${deskClosed}');
             insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.admin}', 'admin', 'business'), ('${R.staff}', 'staff', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
-            insert into public.user_roles values ('${admin}', '${R.admin}', '${bizA}'), ('${master}', '${R.staff}', '${bizA}');
+            insert into public.user_roles values ('${admin}', '${R.owner}', '${bizA}') /* a co-owner: the role admin is retired (A11) */, ('${master}', '${R.staff}', '${bizA}');
             insert into public.user_global_roles values ('${platform}', '${R.superAdmin}');`);
 
         // ---------------------------------------------------------------- grants
@@ -110,7 +112,8 @@ const pending = () => sql(`select coalesce(string_agg(audience || ':' || status,
         // ---------------------------------------------------------------- the switch
         assert.deepEqual(await json(`select public.client_chat_status('${bizA}', '${client}');`), { enabled: false, open: false });
         await fails(`select public.client_chat_start('${bizA}', '${client}', 'x');`, /CLIENT_CHAT_DISABLED/);
-        for (const who of [admin, desk, master, client, ownerB]) {
+        // "admin" is a co-owner (the role owner; the role admin is retired, A11): like the owner, not refused here.
+        for (const who of [desk, master, client, ownerB]) {
             await fails(`select public.client_chat_set_enabled('${bizA}', '${who}', true);`, /CLIENT_ASSISTANT_FORBIDDEN/);
         }
         assert.deepEqual(await json(`select public.client_chat_set_enabled('${bizA}', '${ownerA}', true);`), { enabled: true });

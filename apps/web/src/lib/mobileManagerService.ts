@@ -19,6 +19,10 @@ export type ManagedBusinessDto = {
     address: string | null;
     phones: string[] | null;
     tz: string;
+    /**
+     * App contract: the installed app reads 'owner' | 'admin', so the type keeps both. Since the business-wide role
+     * admin was retired (20261231510000, audit A11) the value is always 'owner' (an owner or a co-owner).
+     */
     role: 'owner' | 'admin';
 };
 

@@ -62,7 +62,12 @@ export function isReviewRequestType(type: OutboxEventType): type is ReviewReques
     return type === 'review_request' || type === 'review_reminder';
 }
 
-export type RoleKey = 'client' | 'staff' | 'owner' | 'admin';
+/**
+ * The recipient's label in an e-mail greeting. 'administrator' is anyone of the business side who is not its owner
+ * (an administrator of a branch, a co-owner, the business notification address); it is not the retired business role admin
+ * (20261231510000, audit A11 step 2).
+ */
+export type RoleKey = 'client' | 'staff' | 'owner' | 'administrator';
 
 export interface NotifyRequest {
     type: NotifyType;
