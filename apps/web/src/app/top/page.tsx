@@ -9,6 +9,7 @@ import {
 } from '@shared-client/rankings';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 
 import { FavoriteHeart } from '../_components/favorites/FavoriteHeart';
 import { FavoritesRoot } from '../_components/favorites/FavoritesRoot';
@@ -21,6 +22,7 @@ import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { logError } from '@/lib/log';
 import { rankingPeriodText, reviewCountText } from '@/lib/rankings/rankingText';
+import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { readRankingPeriods, readRankingTop, type RankingPeriodsView } from '@/lib/rankings/rankingsReadService';
 import { generateAlternates } from '@/lib/seo';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -55,6 +57,12 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
     const locale = await getServerLocale();
     const t = getT(locale);
     const tr = (key: string, fallback?: string) => t(key as I18nKey, fallback);
+    // Audit P2: only cities with enough businesses with reviews have a public top; no open city, no page.
+    const openCities = await readOpenRankingCities();
+    if (openCities.length === 0) notFound();
+    if (params.city !== undefined && !(isRankingCity(params.city) && openCities.includes(params.city))) notFound();
+    const city: RankingCity = isRankingCity(params.city) ? params.city : openCities[0];
+
     const admin = getServiceClient();
 
     const periods = await readRankingPeriods(admin);
@@ -63,7 +71,6 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
         return <LoadFailedNotice page />;
     }
     const period = choosePeriod(periods.data, params.period, params.start);
-    const city: RankingCity = isRankingCity(params.city) ? params.city : 'osh';
     // Without an explicit specialty: the first one with a published top in the city, else hairdressers.
     const specialty: SpecialtySlug = isSpecialtySlug(params.specialty)
         ? params.specialty
@@ -86,6 +93,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
 
             <TopFilters
                 city={city}
+                cities={openCities}
                 specialty={specialty}
                 period={period ? { period_kind: period.period_kind, period_start: period.period_start } : null}
                 periods={periods.data.periods.map((item) => ({ period_kind: item.period_kind, period_start: item.period_start }))}

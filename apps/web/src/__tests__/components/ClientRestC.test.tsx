@@ -29,9 +29,12 @@ jest.mock('next/link', () => ({
     useLinkStatus: () => ({ pending: false }),
     default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({}) }));
 jest.mock('@/lib/supabaseProxyClient', () => ({ displayAvatarUrl: (url: string) => url }));
+const mockOpenCities = jest.fn(async (): Promise<string[]> => ['osh']);
+jest.mock('@/lib/rankings/rankingsOpen', () => ({ readOpenRankingCities: () => mockOpenCities() }));
+const mockNotFound = jest.fn(() => { throw new Error('NEXT_NOT_FOUND'); });
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), notFound: () => mockNotFound() }));
 jest.mock('@/lib/rankings/rankingsReadService', () => ({
     readRankingPeriods: jest.fn(async () => ({
         ok: true,
@@ -73,6 +76,16 @@ describe('«Лучшие мастера» (§5.9)', () => {
         expect(book.getAttribute('href')).toBe('/b/salon-one?branch=branch-1&staff=staff-1');
         expect(book.className).toContain('shadow-[inset_0_0_0_1px_var(--border-default)]');
         expect(book.className).not.toContain('bg-[var(--ink-fill)]');
+        // Only open cities are offered in the city filter (audit P2).
+        expect(Array.from(screen.getByTestId('top-city').querySelectorAll('option')).map((option) => option.getAttribute('value'))).toEqual(['osh']);
+    });
+
+    it('audit P2: 404 with no open city, and for a city that is not open', async () => {
+        const { default: TopMastersPage } = await import('@/app/top/page');
+        mockOpenCities.mockResolvedValueOnce([]);
+        await expect(TopMastersPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND');
+        await expect(TopMastersPage({ searchParams: Promise.resolve({ city: 'bishkek' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+        await expect(TopMastersPage({ searchParams: Promise.resolve({ city: 'nowhere' }) })).rejects.toThrow('NEXT_NOT_FOUND');
     });
 });
 

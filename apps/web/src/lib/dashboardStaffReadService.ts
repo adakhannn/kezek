@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { logError, logWarn } from '@/lib/log';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { readLegacyScheduleContext, type LegacyScheduleContext } from '@/lib/scheduling/legacyContext';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
@@ -120,6 +121,8 @@ export type DashboardStaffDetail = {
         discipline: number;
         windowDays: number;
     } | null;
+    /** «Индекс работы» is shown (audit P2): the business has a branch in an open ranking city. */
+    workIndexOpen: boolean;
 };
 
 export type DashboardStaffDetailResult =
@@ -134,6 +137,7 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
         { data: staff, error: eStaff },
         { data: branches, error: eBr },
         { data: ratingConfig },
+        workIndexOpen,
     ] = await Promise.all([
         // Контакты и условия оплаты доступны только руководству бизнеса и самому сотруднику.
         readStaffPrivateFields(supabase, id),
@@ -155,6 +159,8 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
                 staff_discipline_weight: number;
                 window_days: number;
             }>(),
+        // The caller's own branches: readable with the manager's session.
+        isBusinessInOpenRankingCity(supabase, bizId),
     ]);
 
     if (eStaff?.code === '42501') {
@@ -243,6 +249,7 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
                       windowDays: Number(ratingConfig.window_days),
                   }
                 : null,
+            workIndexOpen,
         },
     };
 }

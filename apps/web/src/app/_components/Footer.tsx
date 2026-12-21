@@ -10,7 +10,8 @@ import { SUPPORT_WHATSAPP_URL } from '@/lib/support';
 const LINK_CLASS =
     'kz-select inline-flex min-h-11 items-center text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--radius-sm)]';
 
-export function Footer() {
+/** `topOpen`: some city has a public master ranking (audit P2, lib/rankings/rankingsOpen.ts); else no «Лучшие мастера». */
+export function Footer({ topOpen = false }: { topOpen?: boolean }) {
     const { t } = useLanguage();
     const pathname = usePathname();
     const year = new Date().getFullYear();
@@ -27,9 +28,11 @@ export function Footer() {
                     <Link href="/map" className={LINK_CLASS}>
                         {t('footer.map', 'Заведения на карте')}
                     </Link>
-                    <Link href="/top" className={LINK_CLASS}>
-                        {t('ratings.nav.top', 'Лучшие мастера')}
-                    </Link>
+                    {topOpen ? (
+                        <Link href="/top" className={LINK_CLASS}>
+                            {t('ratings.nav.top', 'Лучшие мастера')}
+                        </Link>
+                    ) : null}
                     <Link href="/business/apply" className={LINK_CLASS}>
                         {t('footer.connectBusiness')}
                     </Link>

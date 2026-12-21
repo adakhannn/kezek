@@ -15,6 +15,7 @@ import { rootMetadata } from './rootMetadata';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PerformanceTracking } from '@/components/PerformanceTracking';
+import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { ReactQueryProvider } from '@/lib/react-query';
 
 // Russian is in every client bundle; a page in English or Kyrgyz gets its dictionary from here (FE-06).
@@ -51,7 +52,7 @@ export default async function RootLayout({
 }: Readonly<{
     children: React.ReactNode;
 }>) {
-    const locale = await getServerLocale();
+    const [locale, openRankingCities] = await Promise.all([getServerLocale(), readOpenRankingCities()]);
 
     return (
         <html lang={locale}>
@@ -71,7 +72,7 @@ export default async function RootLayout({
                                     {children}
                                 </main>
 
-                                <Footer />
+                                <Footer topOpen={openRankingCities.length > 0} />
                             </div>
                         </LanguageProvider>
                     </ReactQueryProvider>

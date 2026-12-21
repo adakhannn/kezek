@@ -6,6 +6,7 @@ import { readBusinessFavoritesTotal, type FavoriteDb } from '@/lib/favorites/fav
 import { readKezekMonthStats, type KezekMonthStats } from '@/lib/kezekMonthStats';
 import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { readReviewRequestStats, type ReviewRequestStats } from '@/lib/reviewRequests/reviewRequestService';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import type { DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
@@ -47,6 +48,11 @@ export type DashboardHomeData = {
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: DashboardRatingWeights | null;
+    /**
+     * «Индекс работы» is shown (audit P2): the business has an active branch in a city with enough
+     * businesses with reviews (lib/rankings/rankingsOpen.ts). False → the home hides the rating card.
+     */
+    workIndexOpen: boolean;
     /** «Просьбы об отзыве за 30 дней: отправлено N, ответили M» (docs/REVIEW_REQUESTS.md); null if unreadable. */
     reviewRequests: ReviewRequestStats | null;
     /**
@@ -107,6 +113,7 @@ export async function loadDashboardHomeData(
         reviewRequests,
         favoritesTotal,
         kezekMonth,
+        workIndexOpen,
     ] = await Promise.all([
         Promise.all([
             count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
@@ -134,6 +141,7 @@ export async function loadDashboardHomeData(
         readHomeReviewRequestStats(admin, bizId),
         readBusinessFavoritesTotal(admin as unknown as FavoriteDb, bizId),
         readKezekMonthStats(admin, { bizId, actorId: userId, timezone: homeTz }, now),
+        isBusinessInOpenRankingCity(admin, bizId),
     ]);
 
     const biz = business as (typeof business & { city?: string | null }) | null;
@@ -187,6 +195,7 @@ export async function loadDashboardHomeData(
                   windowDays: Number(effectiveRatingConfig.window_days),
               }
             : null,
+        workIndexOpen,
         reviewRequests,
         favoritesTotal,
         kezekMonth,

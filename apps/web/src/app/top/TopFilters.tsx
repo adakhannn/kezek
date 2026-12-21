@@ -1,6 +1,6 @@
 'use client';
 
-import { RANKING_CITIES, SPECIALTY_SLUGS, type RankingCity, type RankingPeriodKind, type SpecialtySlug } from '@shared-client/rankings';
+import { SPECIALTY_SLUGS, type RankingCity, type RankingPeriodKind, type SpecialtySlug } from '@shared-client/rankings';
 import { useRouter } from 'next/navigation';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -9,14 +9,16 @@ import { rankingPeriodText } from '@/lib/rankings/rankingText';
 
 type Period = { period_kind: RankingPeriodKind; period_start: string };
 
-/** The /top filters: city, specialty and period; each change opens the matching URL. */
+/** The /top filters: city (open cities only, audit P2), specialty and period; each change opens the matching URL. */
 export function TopFilters({
     city,
+    cities,
     specialty,
     period,
     periods,
 }: {
     city: RankingCity;
+    cities: readonly RankingCity[];
     specialty: SpecialtySlug;
     period: Period | null;
     periods: Period[];
@@ -40,7 +42,7 @@ export function TopFilters({
     return (
         <div className={`grid gap-3 ${periods.length > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} data-testid="top-filters">
             <Select label={t('ratings.top.city', 'Город')} value={city} onChange={(event) => open({ city: event.target.value })} data-testid="top-city">
-                {RANKING_CITIES.map((value) => (
+                {cities.map((value) => (
                     <option key={value} value={value}>{t(`ratings.city.${value}`, value)}</option>
                 ))}
             </Select>

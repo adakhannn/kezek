@@ -17,7 +17,6 @@ import { POST as createRole } from '@/app/admin/api/roles/create/route';
 import { GET as listRoles } from '@/app/admin/api/roles/list/route';
 import { POST as updateRole } from '@/app/admin/api/roles/[id]/update/route';
 import { POST as deleteRole } from '@/app/admin/api/roles/[id]/delete/route';
-import { GET as getRatingConfig, POST as setRatingConfig } from '@/app/admin/api/rating-config/route';
 import { GET as systemHealth } from '@/app/admin/api/system-health/route';
 import { runInitializeRatingsHttp } from '@/lib/initializeRatingsHttpService';
 import { runRatingsDebugEntitiesHttp } from '@/lib/ratingsDebugEntitiesHttpService';
@@ -26,7 +25,7 @@ import { runRatingsManualRecalculateHttp } from '@/lib/ratingsManualRecalculateH
 const routes = [
     ['list users', usersList], ['update user', updateUser], ['delete user', deleteUser], ['suspend user', suspendUser],
     ['toggle super', toggleSuper], ['create role', createRole], ['list roles', listRoles], ['update role', updateRole],
-    ['delete role', deleteRole], ['read rating config', getRatingConfig], ['write rating config', setRatingConfig],
+    ['delete role', deleteRole],
     ['system health', systemHealth], ['initialize ratings', runInitializeRatingsHttp],
     ['ratings debug', runRatingsDebugEntitiesHttp], ['recalculate ratings', runRatingsManualRecalculateHttp],
 ] as const;

@@ -29,7 +29,8 @@ export function rankingPlaceText(place: Place, locale: Locale, t: Translate, tem
         .replace('{period}', rankingPeriodText(place.period_kind, place.period_start, locale, t));
 }
 
-type StaffState = { optIn: boolean; businessOptOut: boolean; places: Place[] };
+/** `rankingsOpen` false (audit P2: the business's city has no public ranking yet) hides the card. */
+type StaffState = { optIn: boolean; businessOptOut: boolean; places: Place[]; rankingsOpen?: boolean };
 
 /**
  * The master's cabinet (docs/RATINGS_V2.md §3): the consent switch «Участвовать в рейтинге лучших мастеров
@@ -79,7 +80,8 @@ export function StaffRankingCard() {
         }
     }
 
-    if (loadFailed) return null;
+    // Nothing until the answer: a card that appears and then vanishes (city not open) would only flicker.
+    if (loadFailed || !state || state.rankingsOpen === false) return null;
 
     return (
         <Card variant="elevated" className="p-4 sm:p-6" data-testid="staff-ranking-card">
@@ -124,7 +126,7 @@ export function StaffRankingCard() {
     );
 }
 
-type OwnerState = { optedOut: boolean; consenting: number; total: number; places: Array<Place & { staff_id: string; full_name: string }> };
+type OwnerState = { optedOut: boolean; consenting: number; total: number; places: Array<Place & { staff_id: string; full_name: string }>; rankingsOpen?: boolean };
 
 /** The owner's block on the cabinet home: the business's masters in the Kezek rankings. GET /api/dashboard/rankings. */
 export function OwnerRankingsCard() {
@@ -141,7 +143,7 @@ export function OwnerRankingsCard() {
         return () => { active = false; };
     }, []);
 
-    if (!state) return null;
+    if (!state || state.rankingsOpen === false) return null;
     const lineTemplate = t('ratings.owner.line', '{name}: {place} место · {specialty} · {city} · {period}');
 
     return (

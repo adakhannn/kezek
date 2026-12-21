@@ -448,7 +448,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/staff/[id] -->
 
-`data`: `explicitScheduling` (значение `SCHEDULE_V2_ENABLED`), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
+`data`: `explicitScheduling` (значение `SCHEDULE_V2_ENABLED`), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (страница сайта тогда не показывает и балл в шапке). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
 
 #### GET `/api/dashboard/staff/[id]/schedule-context`
 

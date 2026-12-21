@@ -8,6 +8,7 @@ import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadHomeCatalog, loadHomeTiles } from '@/lib/homeCatalog';
 import { logWarn } from '@/lib/log';
+import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { generateAlternates } from '@/lib/seo';
 
 /**
@@ -52,6 +53,7 @@ export default async function Home({
     let catalogFailed = false;
     // Public data, cached for every visitor with the same side and filters (audit A1, lib/homeCatalog.ts).
     const tilesRead = loadHomeTiles(viewer.audience);
+    const openRankingCitiesRead = readOpenRankingCities();
     try {
         const catalog = await loadHomeCatalog({ audience: viewer.audience, q, cat, specialty, page: pageNum });
         salons = catalog.salons;
@@ -61,7 +63,7 @@ export default async function Home({
         logWarn('Home', 'Marketplace data is unavailable', error);
     }
     // The tiles, the day switch and the search stay when only the list failed (§5.1 states).
-    const tiles = await tilesRead;
+    const [tiles, openRankingCities] = await Promise.all([tilesRead, openRankingCitiesRead]);
 
     return (
         <div className="min-h-screen">
@@ -78,6 +80,7 @@ export default async function Home({
                 audienceAsked={viewer.asked ?? viewer.audience !== null}
                 page={pageNum}
                 pages={pages}
+                topOpen={openRankingCities.length > 0}
             />
         </div>
     );

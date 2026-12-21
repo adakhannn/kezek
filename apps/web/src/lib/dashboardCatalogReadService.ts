@@ -3,6 +3,7 @@ import type { SpecialtySlug } from '@shared-client/rankings';
 
 import type { ManagerBusinessContext } from '@/lib/bizContextResolver';
 import { logError } from '@/lib/log';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { returnRemindersEnabled } from '@/lib/returnReminders/returnRemindersConfig';
 import { serviceReturnReminderField } from '@/lib/returnReminders/returnRemindersMappers';
 import { specialtySlugOf } from '@/lib/specialtyParam';
@@ -279,13 +280,15 @@ export async function loadBranchForEdit(params: {
     };
     schedule: Array<{ day_of_week: number; intervals: Array<{ start: string; end: string }>; breaks: Array<{ start: string; end: string }> }>;
     ratingWeights: BranchRatingWeights | null;
+    /** «Индекс работы» is shown (audit P2): the business has an active branch in an open ranking city. */
+    workIndexOpen: boolean;
     isSuperAdmin: boolean;
     bizSlug: string | null;
     bizName: string | null;
     businessContacts: ContactFields;
 }>> {
     const { supabase, bizId, branchId } = params;
-    const [{ data: isSuper }, { data: branch, error }, { data: ratingConfig }, { data: business, error: businessError }] = await Promise.all([
+    const [{ data: isSuper }, { data: branch, error }, { data: ratingConfig }, { data: business, error: businessError }, workIndexOpen] = await Promise.all([
         supabase.rpc('is_super_admin'),
         supabase
             .from('branches')
@@ -305,6 +308,7 @@ export async function loadBranchForEdit(params: {
             .select('slug,name,contact_phone,contact_whatsapp,contact_email,website_url')
             .eq('id', bizId)
             .maybeSingle(),
+        isBusinessInOpenRankingCity(supabase, bizId),
     ]);
     if (error) return dbFailure('Не удалось открыть филиал', error);
     if (businessError) return dbFailure('Не удалось открыть филиал', businessError);
@@ -353,6 +357,7 @@ export async function loadBranchForEdit(params: {
                 discipline: config.staff_discipline_weight,
                 windowDays: config.window_days,
             } : null,
+            workIndexOpen,
             isSuperAdmin: !!isSuper,
             bizSlug: business.slug ?? null,
             bizName: business.name ?? null,

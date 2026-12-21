@@ -14,11 +14,13 @@ import { createMockRequest, expectErrorResponse, expectSuccessResponse } from '.
 
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getStaffContextForRequest: jest.fn(), getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/adminHttpAccess', () => ({ requireCurrentSuperAdmin: jest.fn() }));
+jest.mock('@/lib/rankings/rankingsOpen', () => ({ isBusinessInOpenRankingCity: jest.fn(async () => false) }));
 jest.mock('@/lib/cronExecutionTracking', () => ({ trackCronExecution: jest.fn((_job: string, action: () => unknown) => action()) }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn(), logInfo: jest.fn() }));
 
@@ -170,6 +172,7 @@ describe('/api/staff/ranking-consent', () => {
 
     test('GET: the consent, the business opt-out and the places of the master\'s own card', async () => {
         jest.mocked(getStaffContextForRequest).mockResolvedValue(staffContext as never);
+        jest.mocked(isBusinessInOpenRankingCity).mockResolvedValueOnce(true);
         const admin = fakeAdmin({
             staff: { data: { ranking_opt_in: true }, error: null },
             businesses: { data: { ranking_opt_out: false }, error: null },
@@ -177,7 +180,9 @@ describe('/api/staff/ranking-consent', () => {
         });
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         const data = await expectSuccessResponse(await consentGET(createMockRequest('http://localhost/api/staff/ranking-consent')));
-        expect(data).toMatchObject({ optIn: true, businessOptOut: false, places: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9, returning_share: null, clients_count: 0 }] });
+        // Audit P2: the card shows only when the business has a branch in an open ranking city.
+        expect(isBusinessInOpenRankingCity).toHaveBeenCalledWith(admin.client, 'biz-1');
+        expect(data).toMatchObject({ rankingsOpen: true, optIn: true, businessOptOut: false, places: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9, returning_share: null, clients_count: 0 }] });
         expect(admin.calls).toContainEqual({ table: 'staff', method: 'eq', args: ['id', 'staff-1'] });
         expect(admin.calls).toContainEqual({ table: 'staff_rankings', method: 'eq', args: ['staff_id', 'staff-1'] });
     });
@@ -214,6 +219,7 @@ describe('GET /api/dashboard/rankings', () => {
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         const data = await expectSuccessResponse(await ownerGET());
         expect(data).toMatchObject({
+            rankingsOpen: false,
             optedOut: false, consenting: 2, total: 3,
             places: [{ staff_id: 'a', full_name: 'Aida', period_kind: 'year', period_start: '2026-01-01', city: 'bishkek', specialty: 'nails', place: 1, score: 4.9, reviews_count: 40, returning_share: 0.5, clients_count: 30 }],
         });

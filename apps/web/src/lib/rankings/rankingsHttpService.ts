@@ -10,6 +10,7 @@ import { isAuthorizedCronRequest } from '@/lib/cronAuthorization';
 import { trackCronExecution } from '@/lib/cronExecutionTracking';
 import { computeStaffRankings, notifyNewRankingPlaces, runStaffRankingsCron } from '@/lib/rankings/rankingComputeService';
 import { readOwnerRankingState, readStaffRankingState, setStaffRankingConsent } from '@/lib/rankings/rankingPlacesService';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { parseRankingTopQuery, readRankingPeriods, readRankingTop } from '@/lib/rankings/rankingsReadService';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -53,10 +54,20 @@ export async function runRankingPeriodsHttp(): Promise<NextResponse> {
 
 const consentSchema = z.object({ optIn: z.boolean() }).strict();
 
-/** GET /api/staff/ranking-consent: the master's consent, the business opt-out and the master's places. */
+/**
+ * Adds `rankingsOpen` (audit P2): the business has an active branch in a city with a public ranking.
+ * False → the cabinets hide the ranking card and its /top link.
+ */
+async function withRankingsOpen<T extends object>(admin: ReturnType<typeof getServiceClient>, bizId: string, result: Result<T>): Promise<Result<T & { rankingsOpen: boolean }>> {
+    if (!result.ok) return result;
+    return { ok: true, data: { ...result.data, rankingsOpen: await isBusinessInOpenRankingCity(admin, bizId) } };
+}
+
+/** GET /api/staff/ranking-consent: the master's consent, the business opt-out, the master's places and rankingsOpen. */
 export async function runStaffRankingStateHttp(req: Request): Promise<NextResponse> {
     const context = await getStaffContextForRequest(req, 'StaffRankingConsent');
-    return respond(await readStaffRankingState(getServiceClient(), context.staffId, context.bizId));
+    const admin = getServiceClient();
+    return respond(await withRankingsOpen(admin, context.bizId, await readStaffRankingState(admin, context.staffId, context.bizId)));
 }
 
 /** POST /api/staff/ranking-consent { optIn }: the master about themself (cookie or Bearer). */
@@ -69,10 +80,11 @@ export async function runStaffRankingConsentHttp(req: Request): Promise<NextResp
     return respond(await setStaffRankingConsent(getServiceClient(), context.staffId, context.bizId, parsed.data.optIn));
 }
 
-/** GET /api/dashboard/rankings: the owner's (manager's) block, the business's masters in the rankings. */
+/** GET /api/dashboard/rankings: the owner's (manager's) block, the business's masters in the rankings, rankingsOpen. */
 export async function runOwnerRankingsHttp(): Promise<NextResponse> {
     const { bizId } = await getBizContextForManagers();
-    return respond(await readOwnerRankingState(getServiceClient(), bizId));
+    const admin = getServiceClient();
+    return respond(await withRankingsOpen(admin, bizId, await readOwnerRankingState(admin, bizId)));
 }
 
 /** GET /api/cron/staff-rankings: the last finished month and year, computed once and frozen. */

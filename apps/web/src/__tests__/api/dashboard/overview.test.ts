@@ -10,6 +10,9 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/staffApplicationSummary', () => ({ loadStaffApplicationSummary: jest.fn(async () => ({ pending: 2 })) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/rankings/rankingsOpen', () => ({ isBusinessInOpenRankingCity: jest.fn(async () => false) }));
+
+const { isBusinessInOpenRankingCity } = jest.requireMock('@/lib/rankings/rankingsOpen');
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
@@ -140,7 +143,16 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             ? query({ data: { staff_reviews_weight: 25, staff_productivity_weight: 25, staff_loyalty_weight: 25, staff_discipline_weight: 25, window_days: 14 } })
             : query(table === 'rating_global_config' ? { data: null } : { count: 1 }));
         const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, adminWith() as never);
-        expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: false, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek' });
+        expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: false, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek', workIndexOpen: false });
+    });
+
+    test('audit P2: workIndexOpen follows the business branches in an open ranking city', async () => {
+        isBusinessInOpenRankingCity.mockResolvedValueOnce(true);
+        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const admin = adminWith();
+        const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, admin as never);
+        expect(data?.workIndexOpen).toBe(true);
+        expect(isBusinessInOpenRankingCity).toHaveBeenCalledWith(admin, 'biz-1');
     });
 
     test('review requests of 30 days (docs/REVIEW_REQUESTS.md); a failed read hides the line, not the home', async () => {

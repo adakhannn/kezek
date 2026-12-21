@@ -63,6 +63,8 @@ export type HomeViewProps = {
     audienceAsked: boolean;
     page: number;
     pages: number;
+    /** Some city has a public master ranking (audit P2); else the «Лучшие мастера» row is hidden. */
+    topOpen?: boolean;
 };
 
 const AVAILABILITY_TIMEOUT_MS = 10_000;
@@ -323,7 +325,7 @@ export function HomeView(props: HomeViewProps) {
 
                     <nav aria-label={translate('home.more.map')} className="mt-6 rounded-[var(--radius-card)] bg-[var(--surface-card)]">
                         <RowLink href="/map" label={translate('home.more.map')} />
-                        <RowLink href="/top" label={translate('ratings.nav.top', 'Лучшие мастера')} divided />
+                        {props.topOpen ? <RowLink href="/top" label={translate('ratings.nav.top', 'Лучшие мастера')} divided /> : null}
                     </nav>
 
                     <section aria-labelledby="home-for-business" className="mt-6">

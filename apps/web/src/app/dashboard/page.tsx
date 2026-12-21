@@ -39,6 +39,7 @@ export default async function DashboardHome() {
             ratingScore={data.ratingScore}
             ratingConfigScope={data.ratingConfigScope}
             ratingWeights={data.ratingWeights}
+            workIndexOpen={data.workIndexOpen}
             reviewRequests={data.reviewRequests}
             favoritesTotal={data.favoritesTotal}
             kezekMonth={data.kezekMonth}

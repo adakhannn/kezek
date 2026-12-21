@@ -25,6 +25,8 @@ export type DashboardHomeClientProps = {
         discipline: number;
         windowDays: number;
     } | null;
+    /** «Индекс работы» is shown (audit P2: a branch in an open ranking city); absent or false hides the card. */
+    workIndexOpen?: boolean;
     /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when they could not be read. */
     reviewRequests?: { asked: number; answered: number; days: number } | null;
     /**

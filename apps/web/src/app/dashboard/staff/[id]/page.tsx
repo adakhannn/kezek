@@ -33,7 +33,8 @@ export default async function Page({
             branches={detail.data.branches}
             reviews={detail.data.reviews}
             ratingScore={detail.data.ratingScore}
-            ratingWeights={detail.data.ratingWeights}
+            // Audit P2: «Индекс работы» (block and header badge) only with a branch in an open ranking city.
+            ratingWeights={detail.data.workIndexOpen ? detail.data.ratingWeights : null}
         />
     );
 }

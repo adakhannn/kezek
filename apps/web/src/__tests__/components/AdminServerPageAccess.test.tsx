@@ -10,7 +10,6 @@ import NewMemberPage from '@/app/admin/businesses/[id]/members/new/page';
 import RolesPage from '@/app/admin/roles/page';
 import RoleEditPage from '@/app/admin/roles/[id]/page';
 import NewRolePage from '@/app/admin/roles/new/page';
-import RatingConfigPage from '@/app/admin/rating-config/page';
 
 // Server pages run under jsdom here; the real runtime has no window, so the
 // browser guard in env getters is bypassed for these server-component tests.
@@ -48,7 +47,6 @@ jest.mock('@/app/admin/businesses/[id]/members/new/NewMemberExisting', () => ({
 jest.mock('@/app/admin/roles/RolesClient', () => ({ __esModule: true, default: () => <div data-testid="roles" /> }));
 jest.mock('@/app/admin/roles/[id]/EditRoleClient', () => ({ __esModule: true, default: () => <div data-testid="edit-role" /> }));
 jest.mock('@/app/admin/roles/new/RolesNewClient', () => ({ __esModule: true, default: () => <div data-testid="new-role" /> }));
-jest.mock('@/app/admin/rating-config/RatingConfigClient', () => ({ RatingConfigClient: () => <div data-testid="rating-config" /> }));
 jest.mock('@/components/admin/categories/DeleteCategoryButton', () => ({ DeleteCategoryButton: () => null }));
 
 const bizId = '10000000-0000-4000-8000-000000000001';
@@ -103,7 +101,6 @@ const pages = [
     { name: 'roles', run: () => RolesPage(), allowed: () => screen.getByTestId('roles') },
     { name: 'edit role', run: () => RoleEditPage(params()), allowed: () => screen.getByTestId('edit-role') },
     { name: 'new role', run: () => NewRolePage(), allowed: () => screen.getByTestId('new-role') },
-    { name: 'rating config', run: () => RatingConfigPage(), allowed: () => screen.getByRole('heading', { name: 'Настройки рейтингов' }) },
 ];
 
 async function visit(run: () => Promise<React.ReactNode>) {

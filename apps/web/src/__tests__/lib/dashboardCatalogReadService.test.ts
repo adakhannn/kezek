@@ -3,6 +3,8 @@ const mockServiceClient = jest.fn();
 const mockIsOwner = jest.fn();
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: () => mockContext() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => mockServiceClient() }));
+const mockWorkIndexOpen = jest.fn(async () => true);
+jest.mock('@/lib/rankings/rankingsOpen', () => ({ isBusinessInOpenRankingCity: (...args: unknown[]) => mockWorkIndexOpen(...(args as [])) }));
 jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: (...args: unknown[]) => mockIsOwner(...args) }));
 
 import { runBusinessSettingsReadHttp, runServicesOverviewHttp } from '@/lib/dashboardCatalogReadHttpService';
@@ -174,6 +176,8 @@ describe('loaders', () => {
             branch: { id: 'b1', inherit_business_contacts: true, rating_score: 71.5 },
             schedule: [{ day_of_week: 1, intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }],
             ratingWeights: { reviews: 40, windowDays: 30 },
+            // Audit P2: «Индекс работы» only with a branch in an open ranking city.
+            workIndexOpen: true,
             bizSlug: 'low-fade',
             isSuperAdmin: false,
         } });

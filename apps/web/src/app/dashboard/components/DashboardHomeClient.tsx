@@ -91,8 +91,9 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
 
             <OwnerRankingsCard />
 
+            {/* Audit P2: «Индекс работы» only once the business's city has enough businesses with reviews. */}
             <DashboardRatingCard
-                ratingWeights={props.ratingWeights}
+                ratingWeights={props.workIndexOpen ? props.ratingWeights : null}
                 ratingScore={props.ratingScore}
                 ratingConfigScope={props.ratingConfigScope}
                 ratingFactors={viewModel.ratingFactors}

@@ -32,7 +32,6 @@ import { POST as categoryUpdate } from '@/app/admin/api/categories/[id]/update/r
 import { POST as categoryCreate } from '@/app/admin/api/categories/create/route';
 import { GET as categoriesExisting } from '@/app/admin/api/categories/existing/route';
 import { GET as categoriesList } from '@/app/admin/api/categories/list/route';
-import { GET as ratingConfigGet, POST as ratingConfigPost } from '@/app/admin/api/rating-config/route';
 import { POST as roleApplicationStatus } from '@/app/admin/api/role-applications/[id]/status/route';
 import { GET as roleApplications } from '@/app/admin/api/role-applications/route';
 import { POST as roleDelete } from '@/app/admin/api/roles/[id]/delete/route';
@@ -76,8 +75,6 @@ const routes: Array<[string, unknown, string]> = [
     ['category create', categoryCreate, 'POST'],
     ['existing categories', categoriesExisting, 'GET'],
     ['category list', categoriesList, 'GET'],
-    ['rating config read', ratingConfigGet, 'GET'],
-    ['rating config write', ratingConfigPost, 'POST'],
     ['role application status', roleApplicationStatus, 'POST'],
     ['role applications', roleApplications, 'GET'],
     ['role delete', roleDelete, 'POST'],

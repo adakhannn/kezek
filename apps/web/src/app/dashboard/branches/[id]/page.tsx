@@ -5,6 +5,7 @@ import EditBranchPageClient from './EditBranchPageClient';
 
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
+import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -26,6 +27,7 @@ export default async function EditBranchPage({
         { data: branch, error },
         { data: ratingConfig },
         { data: business, error: businessError },
+        workIndexOpen,
     ] = await Promise.all([
         supabase
             .from('branches')
@@ -51,6 +53,8 @@ export default async function EditBranchPage({
             .select('slug,name,contact_phone,contact_whatsapp,contact_email,website_url')
             .eq('id', bizId)
             .maybeSingle(),
+        // Audit P2: «Индекс работы» only with a branch in an open ranking city.
+        isBusinessInOpenRankingCity(supabase, bizId),
     ]);
 
     if (error) {
@@ -99,7 +103,7 @@ export default async function EditBranchPage({
             }}
             yandexMapsApiKey={process.env.NEXT_PUBLIC_YANDEX_MAPS_API_KEY}
             ratingScore={branch.rating_score}
-            ratingWeights={ratingConfig ? {
+            ratingWeights={workIndexOpen && ratingConfig ? {
                 reviews: ratingConfig.staff_reviews_weight,
                 productivity: ratingConfig.staff_productivity_weight,
                 loyalty: ratingConfig.staff_loyalty_weight,

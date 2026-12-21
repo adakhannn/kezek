@@ -50,6 +50,7 @@ describe('DashboardHomeClient', () => {
                 launchChecklist={launchChecklist('complete')}
                 ratingScore={87.4}
                 ratingConfigScope="biz"
+                workIndexOpen
                 ratingWeights={{
                     reviews: 30,
                     productivity: 25,
@@ -75,6 +76,13 @@ describe('DashboardHomeClient', () => {
         expect(screen.queryByRole('link', { name: /Добавить филиал/i })).toBeNull();
         expect(screen.queryByTestId('launch-checklist')).toBeNull();
         expect(screen.getByText('87.4')).toBeTruthy();
+    });
+
+    test('audit P2: no «Индекс работы» card while the business city has no open ranking', () => {
+        render(<DashboardHomeClient {...emptyProps} ratingScore={87.4} workIndexOpen={false}
+            ratingWeights={{ reviews: 30, productivity: 25, loyalty: 25, discipline: 20, windowDays: 30 }} />);
+        expect(screen.queryByText('87.4')).toBeNull();
+        expect(screen.queryByText('Индекс работы, видит только команда')).toBeNull();
     });
 
     test('an empty business: every launch step is a link, the focus leads to the first one', () => {

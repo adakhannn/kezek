@@ -28,4 +28,13 @@ describe('Footer', () => {
         expect(screen.getByRole('link', { name: 'Бизнеске кошулуу' }).getAttribute('href'))
             .toBe('/business/staff-apply');
     });
+
+    it('audit P2: «Лучшие мастера» only when some city has an open ranking', () => {
+        (useLanguage as jest.Mock).mockReturnValue({ t: (key: string, fallback?: string) => fallback ?? key });
+        const { unmount } = render(<Footer />);
+        expect(screen.queryByRole('link', { name: 'Лучшие мастера' })).toBeNull();
+        unmount();
+        render(<Footer topOpen />);
+        expect(screen.getByRole('link', { name: 'Лучшие мастера' }).getAttribute('href')).toBe('/top');
+    });
 });
