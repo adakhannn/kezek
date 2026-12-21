@@ -150,12 +150,10 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 16.
+Документов: 14.
 
 | Документ | Путь |
 | --- | --- |
-| [Дизайн базового оффлайн‑режима для мобильного приложения (MOB-2)](../MOBILE_OFFLINE_DESIGN.md) | `MOBILE_OFFLINE_DESIGN.md` |
-| [Карта мобильных сценариев (MOB-1)](../MOBILE_SCENARIOS.md) | `MOBILE_SCENARIOS.md` |
 | [ADR: resolveBizContextForManagers — выбор бизнеса для кабинета менеджмента](BIZ_CONTEXT_RESOLVER_ADR.md) | `docs/BIZ_CONTEXT_RESOLVER_ADR.md` |
 | [UX выбора кабинета при первом входе (несколько ролей)](FIRST_LOGIN_ROLE_SELECTION_UX.md) | `docs/FIRST_LOGIN_ROLE_SELECTION_UX.md` |
 | [ADR: Mobile Google Auth Without Web Callback](MOBILE_GOOGLE_AUTH_ADR.md) | `docs/MOBILE_GOOGLE_AUTH_ADR.md` |
@@ -173,27 +171,11 @@
 
 ## Исторические планы и отчёты
 
-Документов: 61.
+Документов: 63.
 
 | Документ | Путь |
 | --- | --- |
-| [Карта филиалов для клиентов — план реализации](../BRANCHES_MAP_FEATURE_PLAN.md) | `BRANCHES_MAP_FEATURE_PLAN.md` |
-| [Витрина бизнес‑аналитики и конверсионных метрик](../BUSINESS_ANALYTICS_DASHBOARD_PLAN.md) | `BUSINESS_ANALYTICS_DASHBOARD_PLAN.md` |
 | [CHANGELOG.md — история значимых изменений Kezek](../CHANGELOG.md) | `CHANGELOG.md` |
-| [Глубокий анализ проекта Kezek - Проблемы и оптимизации](../DEEP_ANALYSIS_ISSUES.md) | `DEEP_ANALYSIS_ISSUES.md` |
-| [DEEP_CODE_REVIEW_2026-02-26](../DEEP_CODE_REVIEW_2026-02-26.md) | `DEEP_CODE_REVIEW_2026-02-26.md` |
-| [План эволюционных улучшений Kezek (i18n, UX, дашборд)](../EVOLUTION_I18N_UX_PLAN.md) | `EVOLUTION_I18N_UX_PLAN.md` |
-| [План эволюционных технических улучшений Kezek (архитектура, DX, мониторинг, mobile)](../EVOLUTION_TECH_PLAN.md) | `EVOLUTION_TECH_PLAN.md` |
-| [Feature Matrix — карта модулей Kezek](../FEATURE_MATRIX.md) | `FEATURE_MATRIX.md` |
-| [FINANCE_DOMAIN_TASKS](../FINANCE_DOMAIN_TASKS.md) | `FINANCE_DOMAIN_TASKS.md` |
-| [Задачи на будущее: максимальное улучшение проекта и кода](../FUTURE_IMPROVEMENTS_TASKS.md) | `FUTURE_IMPROVEMENTS_TASKS.md` |
-| [MULTI_BUSINESS_SELECTION_PLAN](../MULTI_BUSINESS_SELECTION_PLAN.md) | `MULTI_BUSINESS_SELECTION_PLAN.md` |
-| [OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS](../OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md) | `OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md` |
-| [Проблемы и оптимизации проекта Kezek](../PROJECT_REVIEW.md) | `PROJECT_REVIEW.md` |
-| [RATING_SYSTEM_ISSUES_AND_PLAN](../RATING_SYSTEM_ISSUES_AND_PLAN.md) | `RATING_SYSTEM_ISSUES_AND_PLAN.md` |
-| [Отчет об аудите и усилении RLS политик](../RLS_AUDIT_REPORT.md) | `RLS_AUDIT_REPORT.md` |
-| [System‑wide analytics для суперадмина (черновик плана)](../SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md) | `SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md` |
-| [История UI и UX задач](../UI_UX_IMPROVEMENTS.md) | `UI_UX_IMPROVEMENTS.md` |
 | [Обновление дизайна мобильного приложения](../apps/mobile/DESIGN_UPDATE.md) | `apps/mobile/DESIGN_UPDATE.md` |
 | [План покрытия тестами API Routes](../apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md) | `apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md` |
 | [Аудит проверки прав доступа в API endpoints](../apps/web/src/lib/API_AUTH_AUDIT.md) | `apps/web/src/lib/API_AUTH_AUDIT.md` |
@@ -238,6 +220,24 @@
 | [Резюме миграции console.log на безопасное логирование (архив)](archive/MIGRATION_SUMMARY.md) | `docs/archive/MIGRATION_SUMMARY.md` |
 | [Задачи рефакторинга и упрощения кода](archive/REFACTOR_TASKS.md) | `docs/archive/REFACTOR_TASKS.md` |
 | [Задачи по улучшению Kezek](archive/TASKS.md) | `docs/archive/TASKS.md` |
+| [Карта филиалов для клиентов — план реализации](archive/plans/BRANCHES_MAP_FEATURE_PLAN.md) | `docs/archive/plans/BRANCHES_MAP_FEATURE_PLAN.md` |
+| [Витрина бизнес‑аналитики и конверсионных метрик](archive/plans/BUSINESS_ANALYTICS_DASHBOARD_PLAN.md) | `docs/archive/plans/BUSINESS_ANALYTICS_DASHBOARD_PLAN.md` |
+| [Глубокий анализ проекта Kezek - Проблемы и оптимизации](archive/plans/DEEP_ANALYSIS_ISSUES.md) | `docs/archive/plans/DEEP_ANALYSIS_ISSUES.md` |
+| [DEEP_CODE_REVIEW_2026-02-26](archive/plans/DEEP_CODE_REVIEW_2026-02-26.md) | `docs/archive/plans/DEEP_CODE_REVIEW_2026-02-26.md` |
+| [План эволюционных улучшений Kezek (i18n, UX, дашборд)](archive/plans/EVOLUTION_I18N_UX_PLAN.md) | `docs/archive/plans/EVOLUTION_I18N_UX_PLAN.md` |
+| [План эволюционных технических улучшений Kezek (архитектура, DX, мониторинг, mobile)](archive/plans/EVOLUTION_TECH_PLAN.md) | `docs/archive/plans/EVOLUTION_TECH_PLAN.md` |
+| [Feature Matrix — карта модулей Kezek](archive/plans/FEATURE_MATRIX.md) | `docs/archive/plans/FEATURE_MATRIX.md` |
+| [FINANCE_DOMAIN_TASKS](archive/plans/FINANCE_DOMAIN_TASKS.md) | `docs/archive/plans/FINANCE_DOMAIN_TASKS.md` |
+| [Задачи на будущее: максимальное улучшение проекта и кода](archive/plans/FUTURE_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/FUTURE_IMPROVEMENTS_TASKS.md` |
+| [Дизайн базового оффлайн‑режима для мобильного приложения (MOB-2)](archive/plans/MOBILE_OFFLINE_DESIGN.md) | `docs/archive/plans/MOBILE_OFFLINE_DESIGN.md` |
+| [Карта мобильных сценариев (MOB-1)](archive/plans/MOBILE_SCENARIOS.md) | `docs/archive/plans/MOBILE_SCENARIOS.md` |
+| [MULTI_BUSINESS_SELECTION_PLAN](archive/plans/MULTI_BUSINESS_SELECTION_PLAN.md) | `docs/archive/plans/MULTI_BUSINESS_SELECTION_PLAN.md` |
+| [OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS](archive/plans/OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md` |
+| [Проблемы и оптимизации проекта Kezek](archive/plans/PROJECT_REVIEW.md) | `docs/archive/plans/PROJECT_REVIEW.md` |
+| [RATING_SYSTEM_ISSUES_AND_PLAN](archive/plans/RATING_SYSTEM_ISSUES_AND_PLAN.md) | `docs/archive/plans/RATING_SYSTEM_ISSUES_AND_PLAN.md` |
+| [Отчет об аудите и усилении RLS политик](archive/plans/RLS_AUDIT_REPORT.md) | `docs/archive/plans/RLS_AUDIT_REPORT.md` |
+| [System‑wide analytics для суперадмина (черновик плана)](archive/plans/SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md) | `docs/archive/plans/SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md` |
+| [История UI и UX задач](archive/plans/UI_UX_IMPROVEMENTS.md) | `docs/archive/plans/UI_UX_IMPROVEMENTS.md` |
 
 ## Учёт проверок и передача кампаний
 

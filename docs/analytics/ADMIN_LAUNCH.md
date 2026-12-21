@@ -2,7 +2,7 @@
 
 Статус: действует с 2026-12-29 (ветка `feature/admin-launch`, миграция
 [20261229110000](../../supabase/migrations/20261229110000_admin_launch_and_privacy.sql)). Заменяет
-[SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md](../../SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md) и вкладки «Обзор»,
+[SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md](../archive/plans/SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md) и вкладки «Обзор»,
 «Нагрузка», «Промо», «Система». Отчёты владельца бизнеса — отдельный документ
 `docs/analytics/REPORTS.md` (его ведёт работа над отчётами владельца).
 

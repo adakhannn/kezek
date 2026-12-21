@@ -4,7 +4,7 @@
  * при отсутствии авторизации/доступа возвращает 401/403.
  *
  * @see docs/SERVICE_CLIENT_AND_BIZ_FILTERS_AUDIT.md
- * @see OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md (блок 5.2)
+ * @see docs/archive/plans/OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md (блок 5.2)
  */
 
 import type { NextResponse } from 'next/server';

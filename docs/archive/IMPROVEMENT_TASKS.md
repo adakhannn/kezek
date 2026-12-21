@@ -1,6 +1,6 @@
 # Kezek — дорожная карта улучшений
 
-**Архив:** этот документ перенесён в docs/archive/. Текущие задачи — [FUTURE_IMPROVEMENTS_TASKS.md](../../FUTURE_IMPROVEMENTS_TASKS.md).
+**Архив:** этот документ перенесён в docs/archive/. Текущие задачи — [FUTURE_IMPROVEMENTS_TASKS.md](plans/FUTURE_IMPROVEMENTS_TASKS.md).
 
 Документ для команды: список эволюционных задач по улучшению архитектуры, качества кода, DX и операционки.  
 Критические проблемы уже закрыты (см. `DEEP_ANALYSIS_ISSUES.md`, `PROJECT_REVIEW.md`), здесь — следующий шаг развития.

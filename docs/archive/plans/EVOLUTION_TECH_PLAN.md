@@ -1,6 +1,6 @@
 # План эволюционных технических улучшений Kezek (архитектура, DX, мониторинг, mobile)
 
-> Статус: исторический план или снимок анализа; классификация уточнена 30 октября 2026. Результаты, отметки выполнения и команды ниже относятся к исходной волне и не являются текущим поручением или подтверждением готовности продукта. Текущий приоритет: [PROJECT_STATUS.md](docs/PROJECT_STATUS.md); навигация: [индекс документации](docs/README.md).
+> Статус: исторический план или снимок анализа; классификация уточнена 30 октября 2026. Результаты, отметки выполнения и команды ниже относятся к исходной волне и не являются текущим поручением или подтверждением готовности продукта. Текущий приоритет: [PROJECT_STATUS.md](../../PROJECT_STATUS.md); навигация: [индекс документации](../../README.md).
 
 **Эволюционный план;** текущие задачи для спринтов — в **[FUTURE_IMPROVEMENTS_TASKS.md](FUTURE_IMPROVEMENTS_TASKS.md)**.
 
@@ -388,4 +388,4 @@
 
 
 
-> Current execution backlog: [docs/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md](docs/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md). Historical backlog context: [FUTURE_IMPROVEMENTS_TASKS.md](FUTURE_IMPROVEMENTS_TASKS.md).
+> Current execution backlog: [docs/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md](../../PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md). Historical backlog context: [FUTURE_IMPROVEMENTS_TASKS.md](FUTURE_IMPROVEMENTS_TASKS.md).

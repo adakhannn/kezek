@@ -1,6 +1,6 @@
 # Задачи по улучшению Kezek
 
-**Архив:** этот документ перенесён в docs/archive/. Актуальный бэклог — [FUTURE_IMPROVEMENTS_TASKS.md](../../FUTURE_IMPROVEMENTS_TASKS.md).
+**Архив:** этот документ перенесён в docs/archive/. Актуальный бэклог — [FUTURE_IMPROVEMENTS_TASKS.md](plans/FUTURE_IMPROVEMENTS_TASKS.md).
 
 Документ с приоритизированным списком задач по результатам анализа проекта.  
 Обновляйте статус по мере выполнения.

@@ -140,7 +140,7 @@ salon  = round2(max(0, baseSalon - topup))
 | fixed_per_shift, custom | Значения типа PaymentMode зарезервированы; собственных формул в switch нет, текущая функция попадает в обычную ветку гарантии |
 | ShiftAdjustment | Есть утилита суммирования serviceDelta/consumablesDelta с ограничением результата снизу нулём; это не готовый журнал возвратов или API refund |
 
-Источники: [modes](packages/core-domain/src/finance/modes.ts), [shift](packages/core-domain/src/finance/shift.ts), [items/adjustments](packages/core-domain/src/finance/items.ts). Историческое предложение отдельного журнала корректировок, сохранения исходных операций и объяснимых дельт — [FINANCE_DOMAIN_TASKS](FINANCE_DOMAIN_TASKS.md); оно не считается внедрённым лишь по наличию типа/галочки плана.
+Источники: [modes](packages/core-domain/src/finance/modes.ts), [shift](packages/core-domain/src/finance/shift.ts), [items/adjustments](packages/core-domain/src/finance/items.ts). Историческое предложение отдельного журнала корректировок, сохранения исходных операций и объяснимых дельт — [FINANCE_DOMAIN_TASKS](docs/archive/plans/FINANCE_DOMAIN_TASKS.md); оно не считается внедрённым лишь по наличию типа/галочки плана.
 
 ### Закрытая смена, отчёты и поздние изменения
 

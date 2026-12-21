@@ -5,7 +5,7 @@
 
 **Легенда:** `[ ]` — не начато | `[~]` — в работе | `[x]` — сделано
 
-**Архив:** этот документ перенесён в docs/archive/. Актуальный бэклог — [FUTURE_IMPROVEMENTS_TASKS.md](../../FUTURE_IMPROVEMENTS_TASKS.md).
+**Архив:** этот документ перенесён в docs/archive/. Актуальный бэклог — [FUTURE_IMPROVEMENTS_TASKS.md](plans/FUTURE_IMPROVEMENTS_TASKS.md).
 
 ---
 
