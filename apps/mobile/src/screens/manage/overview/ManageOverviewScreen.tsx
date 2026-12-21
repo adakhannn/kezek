@@ -109,7 +109,8 @@ export default function ManageOverviewScreen() {
     const focus = homeFocus(data);
     const focusStep = focus.step;
     const tone = colors.tone[focus.tone];
-    const weights = data.ratingWeights;
+    // Audit P2: the work index only where the city's ranking is open, as the website's /dashboard.
+    const weights = data.workIndexOpen === true ? data.ratingWeights : null;
     const onRefresh = async () => {
         setRefreshing(true);
         refreshBookingsToDecide(queryClient);

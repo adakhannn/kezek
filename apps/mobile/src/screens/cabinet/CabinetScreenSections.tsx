@@ -41,6 +41,7 @@ import { FavoritesCabinetEntry } from '../favorites/FavoritesScreen';
 import { RebookBlock } from './RebookBlock';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from '../rebook/rebookApi';
 import ActiveQueueCard from '../queue/ActiveQueueCard';
+import { useRankingsOpen } from '../rankings/useRankingsOpen';
 
 export const CABINET_STACKED_HEADER_MAX_WIDTH = 420;
 
@@ -138,6 +139,8 @@ export function CabinetScreenSections({
     onProfilePress,
 }: Props) {
     const { t, locale } = useLanguage();
+    // Audit P2: «Лучшие мастера» only once some city has a public top.
+    const rankingsOpen = useRankingsOpen();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { isBusinessManager, isStaff, isLoading: rolesLoading } = useUserRole();
     const isHistory = activeTab === 'history';
@@ -305,13 +308,15 @@ export function CabinetScreenSections({
             ) : null}
 
             <ListGroup inset>
-                <ListRow
-                    icon="trophy-outline"
-                    title={t('ratings.nav.top')}
-                    subtitle={t('ratings.top.entryHint')}
-                    onPress={() => navigation.navigate('TopMasters')}
-                    testID="cabinet-top-masters"
-                />
+                {rankingsOpen ? (
+                    <ListRow
+                        icon="trophy-outline"
+                        title={t('ratings.nav.top')}
+                        subtitle={t('ratings.top.entryHint')}
+                        onPress={() => navigation.navigate('TopMasters')}
+                        testID="cabinet-top-masters"
+                    />
+                ) : null}
                 <ListRow
                     icon="settings-outline"
                     iconTone="neutral"

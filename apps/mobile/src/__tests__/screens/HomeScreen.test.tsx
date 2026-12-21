@@ -44,6 +44,7 @@ jest.mock('../../lib/api', () => ({
 
 describe('HomeScreen', () => {
     const mockedApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
+    let mockRankingsOpen = true;
     const mockedLocation = Location as jest.Mocked<typeof Location>;
 
     const renderWithProviders = (component: React.ReactElement) => {
@@ -58,6 +59,7 @@ describe('HomeScreen', () => {
 
     beforeEach(() => {
         mockIsOffline = false;
+        mockRankingsOpen = true;
         mockNavigate.mockClear();
         mockedLocation.hasServicesEnabledAsync.mockResolvedValue(true);
         mockedLocation.requestForegroundPermissionsAsync.mockResolvedValue({
@@ -107,6 +109,11 @@ describe('HomeScreen', () => {
 
             if (endpoint === '/mobile/bookings') {
                 return [];
+            }
+
+            // Audit P2: a city has a public top, so «Лучшие мастера» is offered.
+            if (endpoint === '/rankings/periods') {
+                return { ok: true, data: { periods: [], rankingsOpen: mockRankingsOpen, openCities: mockRankingsOpen ? ['osh'] : [] } };
             }
 
             if (endpoint.startsWith('/api/branches/nearby')) {
@@ -178,7 +185,7 @@ describe('HomeScreen', () => {
         renderWithProviders(<HomeScreen />);
 
         expect(await screen.findByText('Рядом со мной')).toBeTruthy();
-        expect(screen.getByTestId('home-top-masters')).toBeTruthy();
+        expect(await screen.findByTestId('home-top-masters')).toBeTruthy();
         expect(screen.getByText('Подключить бизнес')).toBeTruthy();
         expect(screen.getByText('Стать сотрудником')).toBeTruthy();
         expect(screen.getByTestId('home-search-dock')).toBeTruthy();
@@ -187,6 +194,14 @@ describe('HomeScreen', () => {
         expect(screen.getByText('Что сделаем?')).toBeTruthy();
         expect(screen.queryByText('Запишитесь онлайн')).toBeNull();
         expect(screen.queryByText('Найдите свой сервис')).toBeNull();
+    });
+
+    test('«Лучшие мастера» is hidden until some city has a public top (audit P2)', async () => {
+        mockRankingsOpen = false;
+        renderWithProviders(<HomeScreen />);
+        expect(await screen.findByText('Рядом со мной')).toBeTruthy();
+        await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/rankings/periods', undefined));
+        expect(screen.queryByTestId('home-top-masters')).toBeNull();
     });
 
     test('opens the mobile branch map from the search dock', async () => {

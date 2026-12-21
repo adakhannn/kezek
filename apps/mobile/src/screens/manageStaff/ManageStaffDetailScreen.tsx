@@ -84,7 +84,9 @@ export default function ManageStaffDetailScreen() {
         );
     }
 
-    const { staff, branches, reviews, ratingScore, ratingWeights, explicitScheduling } = detail.data;
+    const { staff, branches, reviews, ratingScore, explicitScheduling } = detail.data;
+    // Audit P2: the work index (badge and block) only where the city's ranking is open, as the website.
+    const ratingWeights = detail.data.workIndexOpen === true ? detail.data.ratingWeights : null;
     const activeBranches = branches.filter((branch) => branch.is_active);
     const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
     // An unknown percent shows «нет данных», never an invented 60/40 split (audit M17).

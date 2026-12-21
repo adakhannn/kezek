@@ -7,7 +7,6 @@ import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Section from '../../components/ui/Section';
-import { SkeletonList } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
@@ -19,7 +18,9 @@ import { rankingKeys, rankingsApi, type StaffRankingState } from '../rankings/ra
 /**
  * The master's part of the Kezek ranking (docs/RATINGS_V2.md §3), as the website's staff cabinet:
  * the consent switch «Участвовать в рейтинге лучших мастеров Kezek» and the master's places.
- * GET/POST /api/staff/ranking-consent with the master's card.
+ * GET/POST /api/staff/ranking-consent with the master's card. Shown only when the answer says
+ * rankingsOpen (audit P2: the business's city has a public top); while loading, after a failure or
+ * on an older server without the field the block stays hidden, as the website's card.
  */
 export function StaffRankingBlock({ staffId }: { staffId: string }) {
     const { t } = useLanguage();
@@ -50,11 +51,11 @@ export function StaffRankingBlock({ staffId }: { staffId: string }) {
         },
     });
 
+    if (query.data?.rankingsOpen !== true) return null;
+
     return (
         <Section title={t('ratings.staff.title')} testID="staff-ranking">
-            {query.isLoading ? (
-                <SkeletonList rows={2} avatar={false} />
-            ) : query.isError || !query.data ? (
+            {query.isError ? (
                 <ErrorState compact title={t('ratings.staff.loadError')} onRetry={() => void query.refetch()} />
             ) : (
                 <>

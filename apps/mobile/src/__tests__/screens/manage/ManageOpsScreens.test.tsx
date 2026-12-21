@@ -68,7 +68,7 @@ describe('business management screens', () => {
                 staffApplications: { pending: 0 }, bizName: 'Low Fade', bizCity: 'Бишкек', formattedDate: '2026-11-26T06:00:00Z',
                 timezone: 'Asia/Bishkek', bookingsToday: 4, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
                 launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
-                ratingScore: 72.5, ratingConfigScope: 'biz',
+                ratingScore: 72.5, ratingConfigScope: 'biz', workIndexOpen: true,
                 ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
             },
         } : { ok: true });
@@ -91,7 +91,7 @@ describe('business management screens', () => {
                         timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
                         launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
                         ratingScore: null, ratingConfigScope: 'global',
-                        reviewRequests: { asked: 12, answered: 5, days: 30 },
+                        reviewRequests: { asked: 12, answered: 5, days: 30 }, workIndexOpen: true,
                         ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
                     },
                 };
@@ -100,7 +100,7 @@ describe('business management screens', () => {
                 return {
                     ok: true,
                     data: {
-                        optedOut: false, consenting: 2, total: 3,
+                        optedOut: false, consenting: 2, total: 3, rankingsOpen: true,
                         places: [
                             { staff_id: 'st-1', full_name: 'Айгуль', period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9 },
                             // A specialty of a newer server is dropped.
@@ -122,6 +122,39 @@ describe('business management screens', () => {
         expect(screen.getByTestId('rating-index-caption').props.children).toBe('Индекс работы, видит только команда');
         fireEvent.press(screen.getByText('Открыть рейтинг'));
         expect(mockNavigate).toHaveBeenCalledWith('TopMasters');
+    });
+
+    test('the overview hides «Индекс работы» and the ranking card until the city opens (audit P2)', async () => {
+        for (const flags of [{ workIndexOpen: false, rankingsOpen: false }, {}]) {
+            mockApi((endpoint) => {
+                if (endpoint === '/api/dashboard/overview') {
+                    return {
+                        ok: true,
+                        data: {
+                            staffApplications: { pending: 0 }, bizName: 'Low Fade', bizCity: 'Ош', formattedDate: '2026-11-26T06:00:00Z',
+                            timezone: 'Asia/Bishkek', bookingsToday: 4, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
+                            launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
+                            ratingScore: 72.5, ratingConfigScope: 'biz',
+                            ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
+                            ...('workIndexOpen' in flags ? { workIndexOpen: flags.workIndexOpen } : {}),
+                        },
+                    };
+                }
+                if (endpoint === '/dashboard/rankings') {
+                    return { ok: true, data: { optedOut: false, consenting: 2, total: 3, places: [],
+                        ...('rankingsOpen' in flags ? { rankingsOpen: flags.rankingsOpen } : {}) } };
+                }
+                return { ok: true };
+            });
+            const { unmount } = renderScreen(ManageOverviewScreen);
+            expect(await screen.findByText('Сегодня кабинет уже в рабочем режиме')).toBeTruthy();
+            await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/rankings', undefined));
+            expect(screen.queryByTestId('overview-rating')).toBeNull();
+            expect(screen.queryByLabelText('Текущий балл 72.5 / 100')).toBeNull();
+            expect(screen.queryByTestId('owner-rankings')).toBeNull();
+            expect(screen.queryByText('Открыть рейтинг')).toBeNull();
+            unmount();
+        }
     });
 
     test('a failed overview read is an error with retry, never zeros', async () => {

@@ -3,7 +3,7 @@
  * the owner's settings switch, the service specialty and the branch city.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
@@ -12,7 +12,7 @@ import type { BranchForEdit, ServiceForEdit } from '../../screens/manage/catalog
 import { resetCurrentBusiness } from '../../screens/manage/currentBusiness';
 import BusinessSettingsScreen from '../../screens/manage/catalog/BusinessSettingsScreen';
 import { buildServicePayload, NEW_SERVICE_FORM, serviceFormFrom } from '../../screens/manage/catalog/serviceForm';
-import TopMastersScreen, { choosePeriod, chooseSpecialty } from '../../screens/rankings/TopMastersScreen';
+import TopMastersScreen, { choosePeriod, chooseSpecialty, openRankingCities } from '../../screens/rankings/TopMastersScreen';
 import { returningPercent, type RankingPeriod } from '../../screens/rankings/rankingsApi';
 import { StaffRankingBlock } from '../../screens/staff/StaffRankingBlock';
 import { createTestQueryClient } from '../testQueryClient';
@@ -55,6 +55,8 @@ const NOVEMBER: RankingPeriod = {
     ],
 };
 const YEAR: RankingPeriod = { period_kind: 'year', period_start: '2025-01-01', computed_at: null, groups: [] };
+/** Audit P2: a city with 10+ businesses with reviews, so the top is open. */
+const OPEN = { rankingsOpen: true, openCities: ['osh', 'bishkek', 'other'] };
 
 describe('«Лучшие мастера»', () => {
     test('the period and specialty chosen as the website /top', () => {
@@ -70,7 +72,7 @@ describe('«Лучшие мастера»', () => {
 
     test('the top-10 of the latest month; «Записаться» opens the booking with that master', async () => {
         mockApi((endpoint) => {
-            if (endpoint === '/rankings/periods') return { ok: true, data: { periods: [NOVEMBER, YEAR] } };
+            if (endpoint === '/rankings/periods') return { ok: true, data: { periods: [NOVEMBER, YEAR], ...OPEN } };
             if (endpoint.startsWith('/rankings?')) {
                 return {
                     ok: true,
@@ -107,15 +109,38 @@ describe('«Лучшие мастера»', () => {
 
     test('too few masters: «Рейтинг появится, когда наберётся больше мастеров»', async () => {
         mockApi((endpoint) => {
-            if (endpoint === '/rankings/periods') return { ok: true, data: { periods: [NOVEMBER] } };
+            if (endpoint === '/rankings/periods') return { ok: true, data: { periods: [NOVEMBER], ...OPEN } };
             return { ok: true, data: { period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', status: 'few_participants', participants: 2, items: [] } };
         });
         renderWithQuery(<TopMastersScreen />);
         expect(await screen.findByText('Рейтинг появится, когда наберётся больше мастеров')).toBeTruthy();
     });
 
+    test('closed top (audit P2): no open city, an older server without the field — nothing but «появится»', async () => {
+        for (const data of [{ periods: [NOVEMBER], rankingsOpen: false, openCities: [] }, { periods: [NOVEMBER] }]) {
+            mockApi(() => ({ ok: true, data }));
+            const { unmount } = renderWithQuery(<TopMastersScreen />);
+            expect(await screen.findByTestId('top-not-open')).toBeTruthy();
+            expect(screen.getByText('Рейтинг мастеров появится, когда в городе наберётся достаточно салонов с отзывами.')).toBeTruthy();
+            expect(api).not.toHaveBeenCalledWith(expect.stringMatching(/^\/rankings\?/), undefined);
+            unmount();
+            api.mockReset();
+        }
+    });
+
+    test('only the open cities are offered (audit P2)', async () => {
+        mockApi((endpoint) => {
+            if (endpoint === '/rankings/periods') return { ok: true, data: { periods: [NOVEMBER], rankingsOpen: true, openCities: ['bishkek', 'mars'] } };
+            return { ok: true, data: { period_kind: 'month', period_start: '2026-11-01', city: 'bishkek', specialty: 'hair', status: 'not_ready', participants: 0, items: [] } };
+        });
+        renderWithQuery(<TopMastersScreen />);
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/rankings?period=month&start=2026-11-01&city=bishkek&specialty=hair', undefined));
+        expect(screen.queryByText('Ош')).toBeNull();
+        expect(openRankingCities(['other', 'osh'])).toEqual(['osh', 'other']);
+    });
+
     test('no period yet, and a failed read with a retry', async () => {
-        mockApi(() => ({ ok: true, data: { periods: [] } }));
+        mockApi(() => ({ ok: true, data: { periods: [], ...OPEN } }));
         const { unmount } = renderWithQuery(<TopMastersScreen />);
         expect(await screen.findByTestId('top-no-periods')).toBeTruthy();
         unmount();
@@ -127,6 +152,19 @@ describe('«Лучшие мастера»', () => {
 });
 
 describe('the master\'s consent', () => {
+    test('hidden while the business\'s city has no public top, and on an older server (audit P2)', async () => {
+        for (const extra of [{ rankingsOpen: false }, {}]) {
+            mockApi(() => ({ ok: true, data: { optIn: true, businessOptOut: false, places: [], ...extra } }));
+            const { unmount } = renderWithQuery(<StaffRankingBlock staffId="st-9" />);
+            await waitFor(() => expect(api).toHaveBeenCalledWith('/staff/ranking-consent', expect.anything()));
+            await act(async () => { await Promise.resolve(); });
+            expect(screen.queryByTestId('staff-ranking')).toBeNull();
+            expect(screen.queryByTestId('staff-ranking-open-top')).toBeNull();
+            unmount();
+            api.mockReset();
+        }
+    });
+
     test('shows the places, switches the consent with the master\'s card and says when the salon opted out', async () => {
         let optIn = false;
         mockApi((endpoint, options) => {
@@ -138,7 +176,7 @@ describe('the master\'s consent', () => {
                 return {
                     ok: true,
                     data: {
-                        optIn, businessOptOut: true,
+                        optIn, businessOptOut: true, rankingsOpen: true,
                         places: [{ period_kind: 'year', period_start: '2025-01-01', city: 'osh', specialty: 'hair', place: 3, score: 4.7, reviews_count: 30 }],
                     },
                 };
@@ -163,7 +201,7 @@ describe('the master\'s consent', () => {
     test('a failed save puts the switch back', async () => {
         mockApi((endpoint, options) => {
             if (options?.method === 'POST') throw new Error('offline');
-            return { ok: true, data: { optIn: true, businessOptOut: false, places: [] } };
+            return { ok: true, data: { optIn: true, businessOptOut: false, places: [], rankingsOpen: true } };
         });
         renderWithQuery(<StaffRankingBlock staffId="st-9" />);
         expect(await screen.findByText('Пока нет мест в топ-10. Итоги подводятся 1-го числа каждого месяца.')).toBeTruthy();

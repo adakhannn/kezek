@@ -453,7 +453,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                             ) : null}
                         </ListGroup>
                     </Section>
-                    {detail.ratingWeights ? (
+                    {detail.ratingWeights && detail.workIndexOpen === true ? (
                         <BranchRatingCard score={detail.branch.rating_score} weights={detail.ratingWeights} />
                     ) : null}
                     {/* Danger zone: super admin only, as on the website; set apart at the very end. */}

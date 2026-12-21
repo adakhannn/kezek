@@ -36,6 +36,11 @@ export function choosePeriod(periods: RankingPeriod[], chosen: string | null): R
         ?? null;
 }
 
+/** The open cities in the order of RANKING_CITIES (audit P2). */
+export function openRankingCities(open: readonly RankingCity[]): RankingCity[] {
+    return RANKING_CITIES.filter((city) => open.includes(city));
+}
+
 /** Without a chosen specialty: the first one with a published top in the city, else hairdressers (as /top). */
 export function chooseSpecialty(period: RankingPeriod | null, city: RankingCity, chosen: SpecialtySlug | null): SpecialtySlug {
     if (chosen) return chosen;
@@ -50,12 +55,16 @@ export function chooseSpecialty(period: RankingPeriod | null, city: RankingCity,
 export default function TopMastersScreen() {
     const navigation = useNavigation<Navigation>();
     const { t } = useLanguage();
-    const [city, setCity] = useState<RankingCity>('osh');
+    const [chosenCity, setCity] = useState<RankingCity>('osh');
     const [chosenSpecialty, setChosenSpecialty] = useState<SpecialtySlug | null>(null);
     const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
 
     const periodsQuery = useQuery({ queryKey: rankingKeys.periods, queryFn: rankingsApi.periods });
-    const period = choosePeriod(periodsQuery.data?.periods ?? [], chosenPeriod);
+    // Audit P2: only the cities whose top is open (10+ businesses with reviews), as the site's /top.
+    const cities = openRankingCities(periodsQuery.data?.openCities ?? []);
+    const city = cities.includes(chosenCity) ? chosenCity : cities[0] ?? chosenCity;
+    const rankingsOpen = periodsQuery.data?.rankingsOpen === true && cities.length > 0;
+    const period = rankingsOpen ? choosePeriod(periodsQuery.data?.periods ?? [], chosenPeriod) : null;
     const specialty = chooseSpecialty(period, city, chosenSpecialty);
     const topQuery = useQuery({
         queryKey: rankingKeys.top(period?.period_kind ?? '', period?.period_start ?? '', city, specialty),
@@ -98,6 +107,18 @@ export default function TopMastersScreen() {
         );
     }
 
+    if (!rankingsOpen) {
+        // Every entry is hidden then; the screen is still safe to reach (an older entry, a quick tap).
+        return (
+            <Screen refreshing={periodsQuery.isRefetching} onRefresh={refresh} testID="top-masters">
+                {intro}
+                <View testID="top-not-open">
+                    <EmptyState icon="trophy-outline" title={t('ratings.top.notOpen')} />
+                </View>
+            </Screen>
+        );
+    }
+
     if (!period) {
         return (
             <Screen refreshing={periodsQuery.isRefetching} onRefresh={refresh} testID="top-masters">
@@ -118,7 +139,7 @@ export default function TopMastersScreen() {
             {intro}
             <Section title={t('ratings.top.city')}>
                 <SegmentedTabs
-                    tabs={RANKING_CITIES.map((key) => ({ key, label: cityName(t, key) }))}
+                    tabs={cities.map((key) => ({ key, label: cityName(t, key) }))}
                     value={city}
                     onChange={setCity}
                     scrollable

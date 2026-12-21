@@ -46,6 +46,8 @@ export const ratingsKy: Record<keyof typeof ratingsRu, string> = {
     'ratings.top.fewParticipants': 'Чеберлер көбөйгөндө рейтинг пайда болот',
     'ratings.top.notReady': 'Бул мезгилдин жыйынтыгы али чыгарыла элек',
     'ratings.top.noPeriods': 'Жыйынтык али чыгарыла элек. Биринчи рейтинг кийинки айдын 1-күнү чыгат.',
+    // Audit P2: no city has 10+ businesses with reviews yet, so the top is hidden.
+    'ratings.top.notOpen': 'Шаарда пикири бар салондор жетиштүү болгондо чеберлердин рейтинги пайда болот.',
     'ratings.top.book': 'Жазылуу',
     'ratings.top.returning': 'Кардарлардын {percent}% кайра келет',
     'ratings.top.howItWorks': 'Кантип эсептелет: мезгилдеги пикирлердин орточо баасы, алардын санына жараша оңдолот. Бир кардардан бир чеберге айына бир пикир эсептелет, чебердин кесиптештеринин пикирлери эсептелбейт. Жыйынтык ар айдын 1-күнү чыгарылат жана өзгөрбөйт.',

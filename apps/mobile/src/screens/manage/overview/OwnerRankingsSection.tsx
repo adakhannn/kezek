@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import ErrorState from '../../../components/ui/ErrorState';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Section from '../../../components/ui/Section';
-import { SkeletonList } from '../../../components/ui/Skeleton';
 import { useLanguage } from '../../../i18n';
 import { ownerRankingLine } from '../../../lib/ratingText';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -14,13 +13,15 @@ import { rankingKeys, rankingsApi } from '../../rankings/rankingsApi';
 /**
  * «Ваши мастера в рейтинге Kezek» (docs/RATINGS_V2.md §3), the website's OwnerRankingsCard on the
  * cabinet home: how many masters agreed and their top-10 places of the last 12 months.
- * GET /api/dashboard/rankings (owner and managers).
+ * GET /api/dashboard/rankings (owner and managers). Shown only when the answer says rankingsOpen
+ * (audit P2); while loading, after a failure or on an older server the section stays hidden, as the website.
  */
 export function OwnerRankingsSection({ bizId }: { bizId: string }) {
     const { t } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const query = useQuery({ queryKey: rankingKeys.owner(bizId), queryFn: () => rankingsApi.ownerState(bizId), enabled: !!bizId });
     const state = query.data;
+    if (state?.rankingsOpen !== true) return null;
 
     return (
         <Section
@@ -28,9 +29,7 @@ export function OwnerRankingsSection({ bizId }: { bizId: string }) {
             caption={state && !state.optedOut ? t('ratings.owner.consenting', { count: state.consenting, total: state.total }) : undefined}
             testID="owner-rankings"
         >
-            {query.isLoading ? (
-                <SkeletonList rows={2} avatar={false} />
-            ) : query.isError || !state ? (
+            {query.isError ? (
                 <ErrorState compact title={t('ratings.owner.loadError')} onRetry={() => void query.refetch()} />
             ) : (
                 <ListGroup inset>

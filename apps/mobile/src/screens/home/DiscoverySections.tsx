@@ -22,7 +22,8 @@ type DiscoveryEntriesProps = {
   status: NearbyStatus;
   error: unknown;
   onRequestNearby: () => void;
-  onOpenTopMasters: () => void;
+  /** Absent while the master top is closed (audit P2): the «Лучшие мастера» row is hidden. */
+  onOpenTopMasters?: () => void;
   onOpenBusiness: (slug: string, previewName?: string) => void;
 };
 
@@ -66,14 +67,16 @@ export function DiscoveryEntries({
           accessibilityHint={t('discovery.home.nearMeHint')}
           testID="home-nearby"
         />
-        <ListRow
-          icon="trophy-outline"
-          iconTone="neutral"
-          title={t('ratings.nav.top')}
-          subtitle={t('ratings.top.entryHint')}
-          onPress={onOpenTopMasters}
-          testID="home-top-masters"
-        />
+        {onOpenTopMasters ? (
+          <ListRow
+            icon="trophy-outline"
+            iconTone="neutral"
+            title={t('ratings.nav.top')}
+            subtitle={t('ratings.top.entryHint')}
+            onPress={onOpenTopMasters}
+            testID="home-top-masters"
+          />
+        ) : null}
       </ListGroup>
 
       {hasBranches ? (

@@ -18,7 +18,11 @@ import { ensureCurrentBusiness } from '../manage/currentBusiness';
 
 export type RankingGroup = { city: RankingCity; specialty: SpecialtySlug; participants: number; reviews_count: number; published: boolean };
 export type RankingPeriod = { period_kind: RankingPeriodKind; period_start: string; computed_at: string | null; groups: RankingGroup[] };
-export type RankingPeriods = { periods: RankingPeriod[] };
+/**
+ * Audit P2: the top shows only once a city has 10+ businesses with reviews. `rankingsOpen` false (or missing on an
+ * older server) hides every entry to the top; `openCities` are the cities whose top may be shown.
+ */
+export type RankingPeriods = { periods: RankingPeriod[]; rankingsOpen: boolean; openCities: RankingCity[] };
 
 export type RankingItem = {
     place: number;
@@ -61,8 +65,9 @@ export type RankingPlace = {
     full_name?: string;
 };
 
-export type StaffRankingState = { optIn: boolean; businessOptOut: boolean; places: RankingPlace[] };
-export type OwnerRankingState = { optedOut: boolean; consenting: number; total: number; places: RankingPlace[] };
+/** rankingsOpen (audit P2): the business's city has a public ranking; false or missing hides the card. */
+export type StaffRankingState = { optIn: boolean; businessOptOut: boolean; places: RankingPlace[]; rankingsOpen: boolean };
+export type OwnerRankingState = { optedOut: boolean; consenting: number; total: number; places: RankingPlace[]; rankingsOpen: boolean };
 
 type Envelope<T> = { ok?: boolean; data?: T };
 
@@ -91,11 +96,16 @@ export function knownPlaces(places: unknown): RankingPlace[] {
 
 export const rankingsApi = {
     periods: async (): Promise<RankingPeriods> => {
-        const data = await read<{ periods?: RankingPeriod[] }>('/rankings/periods');
+        const data = await read<{ periods?: RankingPeriod[]; rankingsOpen?: unknown; openCities?: unknown }>('/rankings/periods');
         const periods = (Array.isArray(data.periods) ? data.periods : []).filter(
             (period) => isRankingPeriodKind(period.period_kind) && typeof period.period_start === 'string',
         );
-        return { periods: periods.map((period) => ({ ...period, groups: Array.isArray(period.groups) ? period.groups : [] })) };
+        const openCities = Array.isArray(data.openCities) ? data.openCities.filter(isRankingCity) : [];
+        return {
+            periods: periods.map((period) => ({ ...period, groups: Array.isArray(period.groups) ? period.groups : [] })),
+            rankingsOpen: data.rankingsOpen === true,
+            openCities,
+        };
     },
     top: (params: { kind: RankingPeriodKind; start: string; city: RankingCity; specialty: SpecialtySlug }) => {
         const query = new URLSearchParams({ period: params.kind, start: params.start, city: params.city, specialty: params.specialty });
@@ -104,7 +114,7 @@ export const rankingsApi = {
     /** The master's card is named by X-Kezek-Staff-Id (a master of several businesses has one card per business). */
     staffState: async (staffId: string): Promise<StaffRankingState> => {
         const data = await read<StaffRankingState>('/staff/ranking-consent', { headers: { [STAFF_ID_HEADER]: staffId } });
-        return { optIn: !!data.optIn, businessOptOut: !!data.businessOptOut, places: knownPlaces(data.places) };
+        return { optIn: !!data.optIn, businessOptOut: !!data.businessOptOut, places: knownPlaces(data.places), rankingsOpen: data.rankingsOpen === true };
     },
     setStaffConsent: (staffId: string, optIn: boolean) =>
         read<{ optIn: boolean }>('/staff/ranking-consent', {
@@ -116,7 +126,8 @@ export const rankingsApi = {
     ownerState: async (bizId: string): Promise<OwnerRankingState> => {
         await ensureCurrentBusiness(bizId);
         const data = await read<OwnerRankingState>('/dashboard/rankings');
-        return { optedOut: !!data.optedOut, consenting: Number(data.consenting) || 0, total: Number(data.total) || 0, places: knownPlaces(data.places) };
+        return { optedOut: !!data.optedOut, consenting: Number(data.consenting) || 0, total: Number(data.total) || 0, places: knownPlaces(data.places),
+            rankingsOpen: data.rankingsOpen === true };
     },
 };
 

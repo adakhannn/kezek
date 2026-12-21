@@ -108,6 +108,8 @@ export type BranchForEdit = {
     };
     schedule: BranchScheduleRow[];
     ratingWeights: BranchRatingWeights | null;
+    /** Audit P2: «Индекс работы» shows only when true; missing on an older server = hidden. */
+    workIndexOpen?: boolean;
     isSuperAdmin: boolean;
     bizSlug: string | null;
     bizName: string | null;

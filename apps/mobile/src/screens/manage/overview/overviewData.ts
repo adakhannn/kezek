@@ -61,6 +61,8 @@ export type DashboardOverview = {
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;
+    /** Audit P2: «Индекс работы» shows only when true; missing on an older server = hidden. */
+    workIndexOpen?: boolean;
 };
 
 /** A website section the home links to; the app opens its screen, or the website without one. */

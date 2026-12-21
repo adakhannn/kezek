@@ -46,6 +46,8 @@ export const ratingsEn: Record<keyof typeof ratingsRu, string> = {
     'ratings.top.fewParticipants': 'The ranking will appear when more masters qualify',
     'ratings.top.notReady': 'The results of this period are not in yet',
     'ratings.top.noPeriods': 'No results yet. The first ranking appears on the 1st of next month.',
+    // Audit P2: no city has 10+ businesses with reviews yet, so the top is hidden.
+    'ratings.top.notOpen': 'The top masters list appears once a city has enough salons with reviews.',
     'ratings.top.book': 'Book',
     'ratings.top.returning': '{percent}% of clients come back',
     'ratings.top.howItWorks': 'How it works: the average review score of the period, adjusted for the number of reviews. One review per client and master counts per month; reviews by the master\'s colleagues do not count. Results are set on the 1st and do not change.',

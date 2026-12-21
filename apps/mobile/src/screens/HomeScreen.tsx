@@ -29,6 +29,7 @@ import ActiveQueueCard from './queue/ActiveQueueCard';
 import { styles } from './home/homeScreenStyles';
 import { formatShortDay, type SalonRowModel } from './home/homeAvailability';
 import { useHomeScreenData } from './home/useHomeScreenData';
+import { useRankingsOpen } from './rankings/useRankingsOpen';
 
 type HomeScreenNavigationProp = NativeStackNavigationProp<MainTabParamList, 'Home'>;
 
@@ -71,6 +72,8 @@ export default function HomeScreen() {
     } = data;
     const [searchOpen, setSearchOpen] = useState(false);
     const rootNavigation = navigation as unknown as RootNavigation;
+    // Audit P2: «Лучшие мастера» only once some city has a public top, as the site's home.
+    const rankingsOpen = useRankingsOpen();
 
     const openBusiness = useCallback((slug: string, previewName?: string) => {
         rootNavigation.navigate('Business', { slug, previewName });
@@ -191,7 +194,7 @@ export default function HomeScreen() {
                         status={data.nearbyStatus}
                         error={data.nearbyError}
                         onRequestNearby={data.requestNearbyBranches}
-                        onOpenTopMasters={() => rootNavigation.navigate('TopMasters')}
+                        onOpenTopMasters={rankingsOpen ? () => rootNavigation.navigate('TopMasters') : undefined}
                         onOpenBusiness={openBusiness}
                     />
                     {user ? <RecentPlacesSection places={data.recentPlaces} onOpenPlace={openBusiness} /> : null}
