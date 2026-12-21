@@ -13,7 +13,7 @@ import ChipGroup from '../../../components/ui/ChipGroup';
 import { DateNavigator } from '../../../components/ui/DateTimeFields';
 import EmptyState from '../../../components/ui/EmptyState';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
-import Screen from '../../../components/ui/Screen';
+import ScreenList from '../../../components/ui/ScreenList';
 import Section from '../../../components/ui/Section';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { colors } from '../../../constants/colors';
@@ -61,6 +61,8 @@ export function TimeBox({ start }: { start: string }) {
     );
 }
 
+const NO_GROUPS: { member: StaffOption; bookings: CalendarBooking[] }[] = [];
+
 export default function BookingsCalendarTab({
     bizId, timezone, options, staffNotes,
 }: { bizId: string; timezone: string; options: BookingOptions; staffNotes: ReadonlyMap<string, string> }) {
@@ -99,8 +101,50 @@ export default function BookingsCalendarTab({
         try { await query.refetch(); } finally { setRefreshing(false); }
     };
 
-    return (
-        <Screen refreshing={refreshing} onRefresh={onRefresh} testID="bookings-calendar-tab">
+    // One row of the list is a master with the day's visits.
+    const renderGroup = ({ member, bookings }: { member: StaffOption; bookings: CalendarBooking[] }) => (
+        <ListGroup testID={`calendar-staff-${member.id}`}>
+            <ListRow
+                leading={<Avatar name={member.full_name} size={40} />}
+                title={member.full_name}
+                // Namesakes always get their branch (or contact); with all branches shown, every
+                // master's branch tells apart who works where.
+                subtitle={staffNotes.get(member.id) ?? (branchId === 'all' && options.branches.length > 1
+                    ? options.branches.find((branch) => branch.id === member.branch_id)?.name
+                    : undefined)}
+                trailing={bookings.length > 0
+                    ? <Badge label={String(bookings.length)} tone="accent" size="md" />
+                    : <Badge label={t('ops.bookings.calendar.free')} tone="neutral" />}
+            />
+            {bookings.map((booking) => {
+                const start = formatInTimeZone(new Date(booking.start_at), timezone, 'HH:mm');
+                const end = formatInTimeZone(new Date(booking.end_at), timezone, 'HH:mm');
+                const client = bookingClientLabel(booking, t);
+                return (
+                    <ListRow
+                        key={booking.id}
+                        leading={<TimeBox start={start} />}
+                        // The visit (service) and who it is for, never the bare id.
+                        title={bookingServiceNames(booking, locale) || client}
+                        subtitle={`${start}–${end} · ${client}`}
+                        numberOfLines={2}
+                        trailing={pinned[booking.id] ? (
+                            <View style={styles.trailing}>
+                                <PinnedMark testID={`calendar-pinned-${booking.id}`} />
+                                <BookingStatusPill status={booking.status} />
+                            </View>
+                        ) : <BookingStatusPill status={booking.status} />}
+                        onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: booking.id })}
+                        accessibilityHint={t('ops.bookings.calendar.openBooking')}
+                        testID={`calendar-booking-${booking.id}`}
+                    />
+                );
+            })}
+        </ListGroup>
+    );
+
+    const header = (
+        <>
             <BookingsToDecideSection bizId={bizId} timezone={timezone} />
             <Section gap={space.md}>
                 <DateNavigator value={date} onChange={setDate} timeZone={timezone} testID="calendar-date" />
@@ -126,50 +170,21 @@ export default function BookingsCalendarTab({
                     <LoadError title={t('ops.bookings.calendar.loadError')} onRetry={() => void query.refetch()} />
                 ) : staff.length === 0 ? (
                     <EmptyState compact icon="people-outline" title={t('ops.bookings.calendar.noStaff')} />
-                ) : (
-                    groups.map(({ member, bookings }) => (
-                        <ListGroup key={member.id} testID={`calendar-staff-${member.id}`}>
-                            <ListRow
-                                leading={<Avatar name={member.full_name} size={40} />}
-                                title={member.full_name}
-                                // Namesakes always get their branch (or contact); with all branches shown, every
-                                // master's branch tells apart who works where.
-                                subtitle={staffNotes.get(member.id) ?? (branchId === 'all' && options.branches.length > 1
-                                    ? options.branches.find((branch) => branch.id === member.branch_id)?.name
-                                    : undefined)}
-                                trailing={bookings.length > 0
-                                    ? <Badge label={String(bookings.length)} tone="accent" size="md" />
-                                    : <Badge label={t('ops.bookings.calendar.free')} tone="neutral" />}
-                            />
-                            {bookings.map((booking) => {
-                                const start = formatInTimeZone(new Date(booking.start_at), timezone, 'HH:mm');
-                                const end = formatInTimeZone(new Date(booking.end_at), timezone, 'HH:mm');
-                                const client = bookingClientLabel(booking, t);
-                                return (
-                                    <ListRow
-                                        key={booking.id}
-                                        leading={<TimeBox start={start} />}
-                                        // The visit (service) and who it is for, never the bare id.
-                                        title={bookingServiceNames(booking, locale) || client}
-                                        subtitle={`${start}–${end} · ${client}`}
-                                        numberOfLines={2}
-                                        trailing={pinned[booking.id] ? (
-                                            <View style={styles.trailing}>
-                                                <PinnedMark testID={`calendar-pinned-${booking.id}`} />
-                                                <BookingStatusPill status={booking.status} />
-                                            </View>
-                                        ) : <BookingStatusPill status={booking.status} />}
-                                        onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: booking.id })}
-                                        accessibilityHint={t('ops.bookings.calendar.openBooking')}
-                                        testID={`calendar-booking-${booking.id}`}
-                                    />
-                                );
-                            })}
-                        </ListGroup>
-                    ))
-                )}
+                ) : null}
             </Section>
-        </Screen>
+        </>
+    );
+
+    return (
+        <ScreenList
+            data={query.isLoading || query.error ? NO_GROUPS : groups}
+            keyExtractor={(group) => group.member.id}
+            renderItem={renderGroup}
+            header={header}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            testID="bookings-calendar-tab"
+        />
     );
 }
 

@@ -20,7 +20,7 @@ import ErrorState from '../../components/ui/ErrorState';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
-import Screen from '../../components/ui/Screen';
+import ScreenList from '../../components/ui/ScreenList';
 import Section from '../../components/ui/Section';
 import { SignOutRow } from '../../components/SignOutRow';
 import { colors } from '../../constants/colors';
@@ -47,6 +47,8 @@ export const CABINET_STACKED_HEADER_MAX_WIDTH = 420;
 
 /** Distance from the bottom (px) at which the next history page starts loading (B11). */
 const LOAD_MORE_THRESHOLD = 320;
+
+const NO_BOOKINGS: Booking[] = [];
 
 const DEFAULT_TZ = 'Asia/Bishkek';
 
@@ -117,6 +119,7 @@ type Props = {
  * block, invitations, «Предстоящие | Прошедшие» with compact rows, then «Записаться снова» and the
  * packages, «Для бизнеса» for who has no workspace yet, then account links.
  * The data state shows only when it matters: an offline copy or a failed refresh.
+ * The visits are the rows of a virtualized list, everything else is its header and footer (audit M11).
  */
 export function CabinetScreenSections({
     userId,
@@ -158,15 +161,21 @@ export function CabinetScreenSections({
         }
     };
 
-    return (
-        <Screen
-            tabBar
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            onScroll={handleScroll}
-            scrollEventThrottle={200}
-            testID="cabinet-screen"
-        >
+    const renderBooking = (booking: Booking) => {
+        const target = isOfflineData ? null : rebookTargetForVisit(booking, rebookQuery.data);
+        return (
+            <BookingRow
+                booking={booking}
+                isHistory={isHistory}
+                onPress={() => onBookingPress(booking.id)}
+                onReview={!isOfflineData && onReview ? () => onReview(booking) : undefined}
+                onRebook={target ? () => openRebook(navigation, target) : undefined}
+            />
+        );
+    };
+
+    const header = (
+        <>
             <Pressable
                 onPress={onProfilePress}
                 style={({ pressed }) => [styles.hero, pressed ? styles.pressed : null]}
@@ -240,23 +249,7 @@ export function CabinetScreenSections({
                         retryLabel={t('cabinet.ui.retry')}
                         onRetry={() => void onRefresh()}
                     />
-                ) : visibleBookings.length > 0 ? (
-                    <View style={styles.bookingsList}>
-                        {visibleBookings.map((booking) => (
-                            <BookingRow
-                                key={booking.id}
-                                booking={booking}
-                                isHistory={isHistory}
-                                onPress={() => onBookingPress(booking.id)}
-                                onReview={!isOfflineData && onReview ? () => onReview(booking) : undefined}
-                                onRebook={(() => {
-                                    const target = isOfflineData ? null : rebookTargetForVisit(booking, rebookQuery.data);
-                                    return target ? () => openRebook(navigation, target) : undefined;
-                                })()}
-                            />
-                        ))}
-                    </View>
-                ) : (
+                ) : visibleBookings.length > 0 ? null : (
                     <EmptyState
                         compact
                         icon={isHistory ? 'time-outline' : 'calendar-outline'}
@@ -276,22 +269,26 @@ export function CabinetScreenSections({
                         )}
                     />
                 )}
-                {isHistory && (hasMoreBookings || isFetchingMore || loadMoreFailed) ? (
-                    <View style={styles.loadMore} testID="cabinet-load-more">
-                        {isFetchingMore ? (
-                            <Text style={styles.footerHint}>{t('cabinet.bookings.loadingMore')}</Text>
-                        ) : loadMoreFailed ? (
-                            <>
-                                <Text style={styles.footerHint}>{t('cabinet.bookings.loadMoreError')}</Text>
-                                <Button title={t('cabinet.ui.retry')} onPress={() => onLoadMore?.()} variant="outline" size="sm" />
-                            </>
-                        ) : (
-                            <Button title={t('cabinet.bookings.loadMore')} onPress={() => onLoadMore?.()} variant="outline" size="sm" />
-                        )}
-                    </View>
-                ) : null}
             </View>
+        </>
+    );
 
+    const footer = (
+        <>
+            {isHistory && (hasMoreBookings || isFetchingMore || loadMoreFailed) ? (
+                <View style={styles.loadMore} testID="cabinet-load-more">
+                    {isFetchingMore ? (
+                        <Text style={styles.footerHint}>{t('cabinet.bookings.loadingMore')}</Text>
+                    ) : loadMoreFailed ? (
+                        <>
+                            <Text style={styles.footerHint}>{t('cabinet.bookings.loadMoreError')}</Text>
+                            <Button title={t('cabinet.ui.retry')} onPress={() => onLoadMore?.()} variant="outline" size="sm" />
+                        </>
+                    ) : (
+                        <Button title={t('cabinet.bookings.loadMore')} onPress={() => onLoadMore?.()} variant="outline" size="sm" />
+                    )}
+                </View>
+            ) : null}
             {userId ? (
                 <>
                     {!isOfflineData ? <RebookBlock userId={userId} /> : null}
@@ -326,7 +323,23 @@ export function CabinetScreenSections({
             </ListGroup>
 
             <SignOutRow />
-        </Screen>
+        </>
+    );
+
+    return (
+        <ScreenList
+            data={hasBookingsError ? NO_BOOKINGS : visibleBookings}
+            keyExtractor={(booking) => booking.id}
+            renderItem={renderBooking}
+            header={header}
+            footer={footer}
+            tabBar
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            onScroll={handleScroll}
+            scrollEventThrottle={200}
+            testID="cabinet-screen"
+        />
     );
 }
 

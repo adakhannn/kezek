@@ -16,6 +16,26 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { layout, space } from '../../constants/theme';
 
+/** The safe space under the content: the home indicator, plus the floating tab bar on a tab screen. */
+export function useScreenBottomSpace(tabBar: boolean): number {
+    // The navigators provide the insets; outside them (tests, previews) there is no inset.
+    const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
+    return (tabBar ? layout.tabBarClearance : space.xxxl) + insets.bottom;
+}
+
+export function screenRefreshControl(refreshing: boolean | undefined, onRefresh: (() => void | Promise<void>) | undefined) {
+    if (!onRefresh) return undefined;
+    return (
+        <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.accent.fill}
+            colors={[colors.accent.fill]}
+            progressBackgroundColor={colors.surface.card}
+        />
+    );
+}
+
 type ScreenProps = {
     children: ReactNode;
     /** Pull to refresh: both are needed. */
@@ -29,7 +49,7 @@ type ScreenProps = {
     keyboard?: boolean;
     /** Vertical gap between the direct children (default: the section gap, 24). */
     gap?: number;
-    /** Render without a ScrollView (a screen that owns a FlatList). */
+    /** Render without a ScrollView. A page with a long list is a ScreenList. */
     scroll?: boolean;
     contentStyle?: StyleProp<ViewStyle>;
     /** Scroll events of the page (load the next page near the end). Only with `scroll`. */
@@ -57,13 +77,8 @@ export default function Screen({
     scrollEventThrottle,
     testID,
 }: ScreenProps) {
-    // The navigators provide the insets; outside them (tests, previews) there is no inset.
-    const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
-    const bottom = tabBar
-        ? layout.tabBarClearance + insets.bottom
-        : footer
-            ? space.xxl
-            : space.xxxl + insets.bottom;
+    const bottomSpace = useScreenBottomSpace(tabBar);
+    const bottom = footer && !tabBar ? space.xxl : bottomSpace;
     const content = [styles.content, { gap, paddingBottom: bottom }, contentStyle];
 
     const body = scroll ? (
@@ -76,15 +91,7 @@ export default function Screen({
             testID={testID}
             onScroll={onScroll}
             scrollEventThrottle={scrollEventThrottle}
-            refreshControl={onRefresh ? (
-                <RefreshControl
-                    refreshing={!!refreshing}
-                    onRefresh={() => void onRefresh()}
-                    tintColor={colors.accent.fill}
-                    colors={[colors.accent.fill]}
-                    progressBackgroundColor={colors.surface.card}
-                />
-            ) : undefined}
+            refreshControl={screenRefreshControl(refreshing, onRefresh)}
         >
             {children}
         </ScrollView>

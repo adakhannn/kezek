@@ -29,6 +29,7 @@ export { default as SalonLogo } from './SalonLogo';
 export { default as SalonThumb } from './SalonThumb';
 export { default as PhoneField } from './PhoneField';
 export { default as Screen } from './Screen';
+export { default as ScreenList } from './ScreenList';
 export { default as ScreenIntro } from './ScreenIntro';
 export { default as Section } from './Section';
 export { CheckboxRow, OptionRow, RadioRow, SwitchRow } from './SelectionRow';

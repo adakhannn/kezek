@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { layout, radii, space, surface, tabular, typeScale } from '../../constants/theme';
+import { radii, space, surface, tabular, typeScale } from '../../constants/theme';
 
 /** The segmented control's inner padding (home's day switch). */
 const TABS_PADDING = 3;
@@ -75,7 +75,6 @@ export const styles = StyleSheet.create({
     tabCountSelected: { backgroundColor: surface.raised },
     tabCountText: { ...typeScale.label, lineHeight: 18, color: colors.text.secondary, ...tabular },
 
-    bookingsList: { gap: layout.itemGap },
     row: { gap: space.sm, borderRadius: radii.card },
     rowMain: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     rowDate: {

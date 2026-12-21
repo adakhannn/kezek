@@ -61,6 +61,7 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | Component | When to use | Notes |
 | --- | --- | --- |
 | `Screen` | The root of every screen | Page background, 16dp gutter, 24dp gaps, pull to refresh (`refreshing` + `onRefresh`), bottom room for the floating tab bar (`tabBar`), sticky `footer`, `keyboard` for forms. `scroll={false}` when the screen owns a `FlatList`. |
+| `ScreenList` | A page whose rows can be many (history, bookings) | The same page with virtualized rows: `data` + `renderItem`, everything above and below the rows as `header` and `footer` **elements**. Never put a `FlatList` inside a `Screen` that scrolls. |
 | `ScreenIntro` | Optional first line of context | One muted line, max two lines. Not a title. |
 | `Section` | A titled group on the page | `title`, optional `caption`, a text action (`actionLabel` + `onAction`) or `right`. No box. |
 | `Card` | One grouped surface | Variants: `plain` (default for new work: filled, no border), `elevated` (legacy default), `outlined`, `accent` (the one highlighted block), `muted`. Padding `md` (16) for new work. Never nested. |

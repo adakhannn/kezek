@@ -14,7 +14,7 @@ import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
 import Input from '../../../components/ui/Input';
 import ListRow from '../../../components/ui/ListRow';
-import Screen from '../../../components/ui/Screen';
+import ScreenList from '../../../components/ui/ScreenList';
 import Section from '../../../components/ui/Section';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { colors } from '../../../constants/colors';
@@ -47,6 +47,7 @@ import {
     type BookingStatus,
     type BookingsPreset,
     type BookingsStatusFilter,
+    type DashboardBookingRow,
 } from './bookingsQuery';
 
 const STATUS_LABEL: Record<BookingsStatusFilter, MobileI18nKey> = {
@@ -66,6 +67,8 @@ const STATUS_TONE: Record<BookingStatus, Tone> = {
     cancelled: 'danger',
     no_show: 'neutral',
 };
+
+const NO_ROWS: DashboardBookingRow[] = [];
 
 /** The website's bookings list: search over the whole history, status / branch filters, presets, pages and actions. */
 export default function BookingsListTab({
@@ -168,8 +171,66 @@ export default function BookingsListTab({
         try { await listQuery.refetch(); } finally { setRefreshing(false); }
     };
 
-    return (
-        <Screen refreshing={refreshing} onRefresh={onRefresh} keyboard testID="bookings-list-tab">
+    // The rows of the page being replaced by the next one.
+    const dimmed = busy && !shownIsCurrent;
+    const failed = !!listQuery.error && shownIsCurrent;
+
+    const renderRow = (row: DashboardBookingRow) => {
+        const branchName = branches.find((branch) => branch.id === row.branch_id)?.name ?? null;
+        const serviceLabel = servicesSummary(row.booking_services, t) || (row.service ? getServiceName(row.service, t.locale) : '');
+        const clientLabel = bookingClientLabel(row, t);
+        const staffNote = row.staff_id ? staffNotes.get(row.staff_id) : undefined;
+        const start = formatInTimeZone(new Date(row.start_at), timezone, 'HH:mm');
+        const end = formatInTimeZone(new Date(row.end_at), timezone, 'HH:mm');
+        const day = shortDate(row.start_at, timezone);
+        return (
+            <View style={[styles.item, dimmed ? styles.dimmed : null]} testID={`bookings-row-${row.id}`}>
+                <ListRow
+                    leading={<TimeBox start={start} />}
+                    title={serviceLabel || '—'}
+                    subtitle={`${day} · ${start}–${end}`}
+                    numberOfLines={2}
+                    // The status sits under the card's text: as a trailing pill it squeezed the service name.
+                    onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: row.id })}
+                    accessibilityHint={`${t('ops.bookings.calendar.openBooking')} #${row.id.slice(0, 8)}`}
+                />
+                <View style={styles.people}>
+                    <View style={styles.statusRow}>
+                        <StatusPill label={t(bookingStatusLabelKey(row.status, row.start_at, now))} tone={STATUS_TONE[row.status]} />
+                        {pinned[row.id] ? <PinnedMark testID={`bookings-pinned-${row.id}`} /> : null}
+                    </View>
+                    {branchName ? (
+                        <View style={styles.person}>
+                            <Ionicons name="location-outline" size={14} color={colors.text.tertiary} />
+                            <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{branchName}</Text>
+                        </View>
+                    ) : null}
+                    <View style={styles.person}>
+                        <Ionicons name="cut-outline" size={14} color={colors.text.tertiary} />
+                        <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.list.master')}: {row.staff_name || '—'}{staffNote ? ` · ${staffNote}` : ''}</Text>
+                    </View>
+                    <View style={styles.person}>
+                        <Ionicons name="person-outline" size={14} color={colors.text.tertiary} />
+                        <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.client')}: {clientLabel}</Text>
+                    </View>
+                    <Badge label={`#${row.id.slice(0, 8)}`} style={styles.id} />
+                </View>
+                <ClientContactActions phone={row.client_phone} />
+                <BookingRowActions
+                    bookingId={row.id}
+                    status={row.status}
+                    startAt={row.start_at}
+                    timezone={timezone}
+                    now={now}
+                    pending={action.isPending && action.variables?.bookingId === row.id}
+                    onAction={(bookingId, kind, reason) => action.mutate({ bookingId, kind, reason })}
+                />
+            </View>
+        );
+    };
+
+    const header = (
+        <>
             <Section gap={space.md}>
                 <Input
                     value={searchQuery}
@@ -224,83 +285,41 @@ export default function BookingsListTab({
             >
                 {listQuery.isLoading ? (
                     <SkeletonList rows={4} testID="bookings-loading" />
-                ) : listQuery.error && shownIsCurrent ? (
+                ) : failed ? (
                     <LoadError title={t('ops.bookings.list.loadError')} onRetry={() => void listQuery.refetch()} />
                 ) : rows.length === 0 ? (
                     <EmptyState compact icon="calendar-outline" title={t('ops.bookings.list.empty')} message={t('ops.bookings.list.emptyHint')} />
-                ) : (
-                    <View style={[styles.list, { opacity: busy && !shownIsCurrent ? 0.6 : 1 }]} accessibilityState={{ busy }}>
-                        {rows.map((row) => {
-                            const branchName = branches.find((branch) => branch.id === row.branch_id)?.name ?? null;
-                            const serviceLabel = servicesSummary(row.booking_services, t) || (row.service ? getServiceName(row.service, t.locale) : '');
-                            const clientLabel = bookingClientLabel(row, t);
-                            const staffNote = row.staff_id ? staffNotes.get(row.staff_id) : undefined;
-                            const start = formatInTimeZone(new Date(row.start_at), timezone, 'HH:mm');
-                            const end = formatInTimeZone(new Date(row.end_at), timezone, 'HH:mm');
-                            const day = shortDate(row.start_at, timezone);
-                            return (
-                                <View key={row.id} style={styles.item} testID={`bookings-row-${row.id}`}>
-                                    <ListRow
-                                        leading={<TimeBox start={start} />}
-                                        title={serviceLabel || '—'}
-                                        subtitle={`${day} · ${start}–${end}`}
-                                        numberOfLines={2}
-                                        // The status sits under the card's text: as a trailing pill it squeezed the service name.
-                                        onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: row.id })}
-                                        accessibilityHint={`${t('ops.bookings.calendar.openBooking')} #${row.id.slice(0, 8)}`}
-                                    />
-                                    <View style={styles.people}>
-                                        <View style={styles.statusRow}>
-                                            <StatusPill label={t(bookingStatusLabelKey(row.status, row.start_at, now))} tone={STATUS_TONE[row.status]} />
-                                            {pinned[row.id] ? <PinnedMark testID={`bookings-pinned-${row.id}`} /> : null}
-                                        </View>
-                                        {branchName ? (
-                                            <View style={styles.person}>
-                                                <Ionicons name="location-outline" size={14} color={colors.text.tertiary} />
-                                                <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{branchName}</Text>
-                                            </View>
-                                        ) : null}
-                                        <View style={styles.person}>
-                                            <Ionicons name="cut-outline" size={14} color={colors.text.tertiary} />
-                                            <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.list.master')}: {row.staff_name || '—'}{staffNote ? ` · ${staffNote}` : ''}</Text>
-                                        </View>
-                                        <View style={styles.person}>
-                                            <Ionicons name="person-outline" size={14} color={colors.text.tertiary} />
-                                            <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.client')}: {clientLabel}</Text>
-                                        </View>
-                                        <Badge label={`#${row.id.slice(0, 8)}`} style={styles.id} />
-                                    </View>
-                                    <ClientContactActions phone={row.client_phone} />
-                                    <BookingRowActions
-                                        bookingId={row.id}
-                                        status={row.status}
-                                        startAt={row.start_at}
-                                        timezone={timezone}
-                                        now={now}
-                                        pending={action.isPending && action.variables?.bookingId === row.id}
-                                        onAction={(bookingId, kind, reason) => action.mutate({ bookingId, kind, reason })}
-                                    />
-                                </View>
-                            );
-                        })}
-                    </View>
-                )}
-
-                {total > rows.length || page > 1 ? (
-                    <View style={styles.pagination} testID="bookings-pagination">
-                        <Button title={t('ops.common.prev')} onPress={() => setPage((value) => Math.max(1, value - 1))} variant="outline" size="sm" disabled={page <= 1 || busy} />
-                        <Text style={ui.muted}>{t('ops.common.pageOf', { page, pages })}</Text>
-                        <Button title={t('ops.common.next')} onPress={() => setPage((value) => Math.min(pages, value + 1))} variant="outline" size="sm" disabled={page >= pages || busy} />
-                    </View>
                 ) : null}
             </Section>
-        </Screen>
+        </>
+    );
+
+    const footer = total > rows.length || page > 1 ? (
+        <View style={styles.pagination} testID="bookings-pagination">
+            <Button title={t('ops.common.prev')} onPress={() => setPage((value) => Math.max(1, value - 1))} variant="outline" size="sm" disabled={page <= 1 || busy} />
+            <Text style={ui.muted}>{t('ops.common.pageOf', { page, pages })}</Text>
+            <Button title={t('ops.common.next')} onPress={() => setPage((value) => Math.min(pages, value + 1))} variant="outline" size="sm" disabled={page >= pages || busy} />
+        </View>
+    ) : null;
+
+    return (
+        <ScreenList
+            data={listQuery.isLoading || failed ? NO_ROWS : rows}
+            keyExtractor={(row) => row.id}
+            renderItem={renderRow}
+            header={header}
+            footer={footer}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            keyboard
+            testID="bookings-list-tab"
+        />
     );
 }
 
 const styles = StyleSheet.create({
     search: { marginBottom: 0 },
-    list: { gap: space.md },
+    dimmed: { opacity: 0.6 },
     item: {
         backgroundColor: colors.surface.card,
         borderRadius: radii.lg,
