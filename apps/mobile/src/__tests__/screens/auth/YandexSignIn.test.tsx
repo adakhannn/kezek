@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { YANDEX_ACTIVE_FLOW_STORAGE_KEY } from '../../../lib/authStorageKeys';
 import { supabase } from '../../../lib/supabase';
+import { reportYandexRefusal, takeYandexRefusal } from '../../../lib/yandexSignIn';
 import { handleDeepLinkAuth } from '../../../navigation/useRootNavigationSession';
 import SignInScreen from '../../../screens/auth/SignInScreen';
 
@@ -27,6 +28,7 @@ let openBrowser: jest.SpyInstance;
 beforeEach(() => {
     session = null;
     stored.clear();
+    takeYandexRefusal();
     mockShowToast.mockReset();
     deepLink.mockReset().mockImplementation(async () => { session = { user: { id: 'user-1' } }; return true; });
     auth.getSession.mockReset().mockImplementation(async () => ({ data: { session }, error: null }));
@@ -80,4 +82,23 @@ test('a closed window is a cancelled sign-in, unless the session came another wa
     openBrowser.mockImplementationOnce(async () => { session = { user: { id: 'user-1' } }; return { type: 'dismiss' }; });
     await act(async () => { fireEvent.press(screen.getByTestId('sign-in-yandex')); });
     await waitFor(() => expect(mockShowToast).toHaveBeenLastCalledWith('Вход выполнен успешно', 'success'));
+});
+
+test('a refusal that reached only the root listener is said instead of «Вход отменён»', async () => {
+    openBrowser.mockImplementationOnce(async () => { reportYandexRefusal('yandex_unavailable'); return { type: 'dismiss' }; });
+    await press();
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Вход через Яндекс временно недоступен. Выберите другой способ.', 'error'));
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+});
+
+test('after a restart the refusal is said once, before or after the screen opens', async () => {
+    reportYandexRefusal('yandex_unavailable');
+    const view = render(<SignInScreen />);
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1));
+    act(() => reportYandexRefusal('failed'));
+    await waitFor(() => expect(mockShowToast).toHaveBeenLastCalledWith('Не удалось войти через Яндекс. Попробуйте снова.', 'error'));
+    view.unmount();
+    render(<SignInScreen />);
+    await act(async () => undefined);
+    expect(mockShowToast).toHaveBeenCalledTimes(2);
 });

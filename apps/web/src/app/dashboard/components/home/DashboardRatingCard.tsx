@@ -21,7 +21,6 @@ type DashboardRatingCardProps = {
     noRatingLabel: string;
     lowRatingHint: string;
     overallHint: string;
-    moreInfoLabel: string;
 };
 
 export function DashboardRatingCard({
@@ -37,7 +36,6 @@ export function DashboardRatingCard({
     noRatingLabel,
     lowRatingHint,
     overallHint,
-    moreInfoLabel,
 }: DashboardRatingCardProps) {
     if (!ratingWeights) {
         return null;
@@ -72,16 +70,6 @@ export function DashboardRatingCard({
                                     {factor.label}: {factor.value}%
                                 </span>
                             ))}
-                        </div>
-                        <div className="mt-2">
-                            <a
-                                href="/docs/RATINGS_HOW_IT_WORKS"
-                                target="_blank"
-                                rel="noreferrer"
-                                className="type-caption items-center text-[var(--status-warning-text)] max-md:inline-flex max-md:min-h-11 underline hover:no-underline"
-                            >
-                                {moreInfoLabel}
-                            </a>
                         </div>
                     </div>
                 </div>

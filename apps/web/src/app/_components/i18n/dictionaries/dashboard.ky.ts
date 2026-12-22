@@ -181,7 +181,6 @@ export const dashboardKy = {
     'dashboard.rating.factor.loyalty': 'Кардарлардын кайтып келиши',
     'dashboard.rating.factor.discipline': 'Тартип',
     'dashboard.rating.hint': 'Рейтинг жогору болгон сайын бизнес, филиалдар жана кызматкерлер издөөдө жогору чыгат.',
-    'dashboard.rating.moreInfo': 'Рейтинг кантип эсептелет →',
     'dashboard.rating.scope.biz': 'Бул бизнес үчүн өзүнчө рейтинг формуласы колдонулат.',
     'dashboard.rating.scope.global': 'Платформанын жалпы рейтинг формуласы колдонулууда.',
     'dashboard.rating.scoreLabel': 'Учурдагы упай',

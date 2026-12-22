@@ -254,7 +254,6 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.rating.factor.productivity': 'Clients count',
     'ops.home.rating.factor.reviews': 'Reviews',
     'ops.home.rating.lowRatingHint': 'low rating',
-    'ops.home.rating.moreInfo': 'Learn more',
     'ops.home.rating.scope.biz': 'This business uses its own rating formula.',
     'ops.home.rating.scope.global': 'The global platform rating formula is used now.',
     'ops.home.rating.scoreLabel': 'Current score',

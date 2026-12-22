@@ -152,7 +152,6 @@ export const dashboardRu = {
     'dashboard.rating.hint': 'Чем выше рейтинг, тем выше позиция бизнеса, филиалов и сотрудников в выдаче.',
     'dashboard.rating.scope.biz': 'Для этого бизнеса действует своя формула рейтинга.',
     'dashboard.rating.scope.global': 'Сейчас используется глобальная формула рейтинга платформы.',
-    'dashboard.rating.moreInfo': 'Как считается рейтинг →',
     'dashboard.kpi.activeServicesHint': 'доступны для записи',
     'dashboard.kpi.branchesHint': 'рабочие точки бизнеса',
     'dashboard.nav.roleApplications': 'Заявки в команду',

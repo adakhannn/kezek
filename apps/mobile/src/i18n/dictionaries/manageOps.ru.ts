@@ -256,7 +256,6 @@ export const manageOpsRu = {
     'ops.home.rating.factor.productivity': 'Количество клиентов',
     'ops.home.rating.factor.reviews': 'Отзывы',
     'ops.home.rating.lowRatingHint': 'низкий рейтинг',
-    'ops.home.rating.moreInfo': 'Подробнее',
     'ops.home.rating.scope.biz': 'Для этого бизнеса действует своя формула рейтинга.',
     'ops.home.rating.scope.global': 'Сейчас используется глобальная формула рейтинга платформы.',
     'ops.home.rating.scoreLabel': 'Текущий балл',

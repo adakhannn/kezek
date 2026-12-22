@@ -152,7 +152,6 @@ export const dashboardEn = {
     'dashboard.rating.hint': 'The higher the rating, the higher the position of the business, branches and staff in listings.',
     'dashboard.rating.scope.biz': 'This business uses its own rating formula.',
     'dashboard.rating.scope.global': 'The global platform rating formula is used now.',
-    'dashboard.rating.moreInfo': 'How the rating is calculated →',
     'dashboard.kpi.activeServicesHint': 'available for booking',
     'dashboard.kpi.branchesHint': 'business locations',
     'dashboard.nav.roleApplications': 'Requests to join the team',

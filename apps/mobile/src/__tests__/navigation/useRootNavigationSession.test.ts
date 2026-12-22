@@ -10,6 +10,7 @@ import { syncPushRegistration } from '../../lib/pushNotifications';
 import { queryClient } from '../../lib/queryClient';
 import { resetAccountSuspendedNoticeForTests } from '../../lib/accountSuspended';
 import { logError, logWarn } from '../../lib/log';
+import { takeYandexRefusal } from '../../lib/yandexSignIn';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Alert, AppState, Linking } from 'react-native';
@@ -258,6 +259,16 @@ describe('useRootNavigationSession helpers', () => {
             expect(store.deleteItemAsync).not.toHaveBeenCalled();
             await expect(handleDeepLinkAuth('kezek://auth/yandex?code=ya-3', 'https://kezek.kg')).resolves.toBe(true);
             expect(store.deleteItemAsync).toHaveBeenCalledTimes(1);
+        });
+
+        test('a refusal is kept for the sign-in screen only when the attempt began here', async () => {
+            const refused = 'kezek://auth/yandex?error=email_taken';
+            await expect(handleDeepLinkAuth(refused, 'https://kezek.kg')).resolves.toBe(false);
+            expect(takeYandexRefusal()).toBeNull();
+            keep(Date.now());
+            await expect(handleDeepLinkAuth(refused, 'https://kezek.kg')).resolves.toBe(false);
+            expect(takeYandexRefusal()).toBe('email_taken');
+            expect(global.fetch).not.toHaveBeenCalled();
         });
 
         test('tokens in the link are never accepted', async () => {

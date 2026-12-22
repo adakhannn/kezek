@@ -51,6 +51,31 @@ export async function readYandexVerifier(): Promise<string | null> {
     }
 }
 
+/**
+ * Why the attempt of this device failed, when its link came through the root listener: the browser window closed
+ * without it (Android), or the app was closed meanwhile. The sign-in screen says it once.
+ */
+let refusal: string | null = null;
+let refusalListener: (() => void) | null = null;
+
+export function reportYandexRefusal(error: string): void {
+    refusal = error;
+    refusalListener?.();
+}
+
+export function takeYandexRefusal(): string | null {
+    const taken = refusal;
+    refusal = null;
+    return taken;
+}
+
+export function onYandexRefusal(listener: () => void): () => void {
+    refusalListener = listener;
+    return () => {
+        if (refusalListener === listener) refusalListener = null;
+    };
+}
+
 export async function forgetYandexSignIn(): Promise<void> {
     await SecureStore.deleteItemAsync(YANDEX_ACTIVE_FLOW_STORAGE_KEY);
 }

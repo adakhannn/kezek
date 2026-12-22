@@ -114,7 +114,6 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 noRatingLabel={t('ratings.index.noData', 'Пока нет данных')}
                 lowRatingHint={t('common.rating.lowRatingHint', 'низкий рейтинг')}
                 overallHint={t('ratings.index.caption', 'Индекс работы, видит только команда')}
-                moreInfoLabel={t('dashboard.rating.moreInfo', 'Как считается рейтинг →')}
             />
         </main>
     );

@@ -214,8 +214,6 @@ export default function ManageOverviewScreen() {
                 <Section
                     title={t('ops.home.rating.title')}
                     caption={t('ops.home.rating.subtitle', { period: translatePlural(t, 'common.days', weights.windowDays) })}
-                    actionLabel={t('ops.home.rating.moreInfo')}
-                    onAction={() => void openWebAsCurrentUser('/docs/RATINGS_HOW_IT_WORKS').catch(() => undefined)}
                     testID="overview-rating"
                 >
                     <Card variant="plain" padding="md">

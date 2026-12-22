@@ -254,7 +254,6 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.home.rating.factor.productivity': 'Кардарлардын саны',
     'ops.home.rating.factor.reviews': 'Пикирлер',
     'ops.home.rating.lowRatingHint': 'төмөн рейтинг',
-    'ops.home.rating.moreInfo': 'Толугураак',
     'ops.home.rating.scope.biz': 'Бул бизнес үчүн өзүнчө рейтинг формуласы колдонулат.',
     'ops.home.rating.scope.global': 'Платформанын жалпы рейтинг формуласы колдонулууда.',
     'ops.home.rating.scoreLabel': 'Учурдагы упай',

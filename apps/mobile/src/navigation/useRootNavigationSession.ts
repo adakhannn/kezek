@@ -11,7 +11,7 @@ import { getMobileApiUrl } from '../lib/apiUrl';
 import { fetchWithTimeout } from '../lib/fetchWithTimeout';
 import { supabase } from '../lib/supabase';
 import { logDebug, logError, logWarn, maskUrl } from '../lib/log';
-import { forgetYandexSignIn, isYandexReturnUrl, readYandexVerifier, yandexReturnParam } from '../lib/yandexSignIn';
+import { forgetYandexSignIn, isYandexReturnUrl, readYandexVerifier, reportYandexRefusal, takeYandexRefusal, yandexReturnParam } from '../lib/yandexSignIn';
 
 const AUTH_CALLBACK_DEDUP_TTL_MS = 2 * 60 * 1000;
 export { getMobileApiUrl };
@@ -122,14 +122,24 @@ async function processYandexReturnUrl(url: string, apiUrl: string): Promise<bool
     const code = yandexReturnParam(url, 'code');
     try {
         const codeVerifier = await readYandexVerifier();
-        if (!code || !codeVerifier) return false;
+        // No attempt of this device: a link made by somebody else says nothing on the screen either.
+        if (!codeVerifier) return false;
+        if (!code) {
+            const error = yandexReturnParam(url, 'error');
+            if (error) reportYandexRefusal(error);
+            return false;
+        }
         await exchangeViaMobileApi(code, apiUrl, codeVerifier);
         await forgetYandexSignIn().catch(() => undefined);
+        takeYandexRefusal();
         markAuthCallbackProcessed(url);
         return true;
     } catch (error) {
         if (isAccountSuspendedError(error)) await endSuspendedSession('RootNavigatorSession', error);
-        else logError('RootNavigatorSession', 'Failed to finish the Yandex sign-in', error);
+        else {
+            logError('RootNavigatorSession', 'Failed to finish the Yandex sign-in', error);
+            reportYandexRefusal('failed');
+        }
         return false;
     }
 }
