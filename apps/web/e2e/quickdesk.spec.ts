@@ -58,7 +58,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен создать бронирование через QuickDesk (новый клиент)', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         const time = await fillDeskVisit(page);
         await time.selectOption({ index: 1 });
 
@@ -77,7 +77,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен создать бронирование для существующего клиента', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         const time = await fillDeskVisit(page, 'Укладка');
         await time.selectOption({ index: 1 });
 
@@ -93,7 +93,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('должен корректно обработать быстрое создание нескольких бронирований', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         const run = Date.now();
         for (const name of [`Быстрое бронирование 1 ${run}`, `Быстрое бронирование 2 ${run}`]) {
             const time = await fillDeskVisit(page);
@@ -115,7 +115,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('без мастера услуга и время недоступны', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
 
         await expect(page.getByLabel('Услуга', { exact: true })).toBeDisabled();
@@ -125,7 +125,7 @@ test.describe('QuickDesk - управление бронированиями', (
     });
 
     test('прошедшая дата не выбирается', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         const date = page.getByLabel('Дата', { exact: true });
         await expect(date).toHaveAttribute('min', businessDate(0));
         await expect(date).toHaveValue(businessDate(0));

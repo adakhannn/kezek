@@ -125,7 +125,7 @@ test.describe('Visual regressions: workspace pages', () => {
     });
 
     test('dashboard bookings quickdesk stays stable', async ({ page }) => {
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         await expect(page.getByRole('button', { name: 'Создать запись' })).toBeVisible();
         await takeStablePageScreenshot(page, 'workspace-dashboard-bookings-quickdesk.png');
     });
@@ -167,7 +167,7 @@ test.describe('Visual regressions: workspace pages', () => {
 
     test('mobile quickdesk stays stable', async ({ page }) => {
         await setMobileViewport(page);
-        await openBookingsTab(page, 'Быстрая запись');
+        await openBookingsTab(page, 'Новая запись');
         await expect(page.getByRole('button', { name: 'Создать запись' })).toBeVisible();
         await takeStablePageScreenshot(page, 'workspace-mobile-quickdesk.png');
     });

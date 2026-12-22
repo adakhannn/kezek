@@ -59,7 +59,7 @@ test.describe('Пакеты визитов: план → продажа → бр
         });
 
         await test.step('2. Продать пакет клиенту в QuickDesk', async () => {
-            await openBookingsTab(page, 'Быстрая запись');
+            await openBookingsTab(page, 'Новая запись');
             await page.getByRole('button', { name: /Существующий/ }).click();
             await page.getByPlaceholder(/Поиск: \+996/).fill(clientSearch);
             await page.getByRole('button', { name: /E2E Клиент/ }).click();

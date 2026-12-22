@@ -38,7 +38,6 @@ export function BookingsViewTabs({
             items={[
                 { key: 'calendar', label: t('bookings.tabs.calendar', 'День') },
                 { key: 'list', label: t('bookings.tabs.list', 'Все записи') },
-                { key: 'desk', label: t('bookings.tabs.desk', 'Быстрая запись') },
                 ...(showQueue ? [{ key: 'queue', label: t('queue.tab', 'Живая очередь') }] : []),
             ]}
         />

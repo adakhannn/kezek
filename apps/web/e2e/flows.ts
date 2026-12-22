@@ -145,12 +145,21 @@ export async function expectBookingCreated(page: Page, texts = RUSSIAN_TEXTS): P
     return id;
 }
 
-/** Opens a tab of the dashboard bookings workspace (День / Все записи / Быстрая запись). */
+/** Opens a tab of the dashboard bookings workspace (День / Все записи), or its form «Новая запись». */
 export async function openBookingsTab(
     page: Page,
-    tab: 'День' | 'Все записи' | 'Быстрая запись',
+    tab: 'День' | 'Все записи' | 'Новая запись',
 ): Promise<void> {
     await page.goto('/dashboard/bookings');
+    if (tab === 'Новая запись') {
+        const open = page.getByRole('button', { name: tab, exact: true });
+        await expect(open).toBeVisible({ timeout: 30_000 });
+        await expect(async () => {
+            if (await open.isVisible()) await open.click();
+            await expect(page.getByRole('heading', { name: tab, exact: true })).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
+        return;
+    }
     const button = page.getByRole('tab', { name: tab, exact: true });
     await expect(button).toBeVisible({ timeout: 30_000 });
     // Clicks before hydration under `next dev` are lost; repeat until the tab is selected.
@@ -270,7 +279,7 @@ export async function shiftSummaryAmount(page: Page, label: string): Promise<num
 
 /** The owner books a client for tomorrow with «E2E Мастер»: a new guest, or (null) the account of the seed. Returns the start of the booking id. */
 export async function bookForMaster(page: Page, clientName: string | null): Promise<string> {
-    await openBookingsTab(page, 'Быстрая запись');
+    await openBookingsTab(page, 'Новая запись');
     await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
     await page.getByRole('button', { name: 'Завтра', exact: true }).click();
     await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));
