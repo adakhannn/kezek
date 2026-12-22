@@ -54,7 +54,6 @@
 | `CABINET_ASSISTANT_ENABLED` | «Помощник» в кабинете бизнеса и «Совет ИИ» в «Итогах недели» | Точное `true` вместе с двумя переменными выше. До запуска тарифов не задаётся (аудит P6): пункта меню, страницы и квоты в тарифах нет; чат-запись для клиентов работает |
 | `SCHEDULE_V2_ENABLED` | Явная модель расписания сотрудников | Только точное `true` |
 | `LOCAL_AUTH_PUBLIC_ORIGIN` (старое имя `YANDEX_OAUTH_PUBLIC_ORIGIN`) | HTTPS-туннель для OAuth callback в разработке | Вне `NODE_ENV=production`; в production берётся origin запроса |
-| `SMS_PROVIDER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | Старый SMS-отправитель (`twilio` по умолчанию или `webhook`) | Только сервер |
 | `E2E_*`, `PLAYWRIGHT_TEST_BASE_URL` | Запуск Playwright и тестовые фикстуры | Только тестовая среда, обычно `apps/web/e2e/.e2e.env`: [Playwright reference](apps/web/e2e/README.md) |
 | Yandex OAuth и прочие flows | Зависит от конкретного auth/notification flow | Тематические документы ниже и текущий код; не переносить старые значения между окружениями |
 

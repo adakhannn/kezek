@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **390 route-файлов, 472 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **389 route-файлов, 471 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 966 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `34445175ae53fde8e254a7ddce3f00dd76a4acc73d698175afe05b716685ad24`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 965 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `d5b10b106f48bbb307c875201dedcb30d039945355a35f6d331122bc25ec0e02`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -47,7 +47,6 @@
 | `/admin/api/businesses/[id]/branches/[branchId]/update` | POST, PUT, PATCH, OPTIONS | [route](../../apps/web/src/app/admin/api/businesses/[id]/branches/[branchId]/update/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/branches/create` | POST, OPTIONS | [route](../../apps/web/src/app/admin/api/businesses/[id]/branches/create/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/delete` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/delete/route.ts) | [runBusinessDelete](../../apps/web/src/lib/businessDeleteService.ts) | [справочник](ADMIN_API.md) |
-| `/admin/api/businesses/[id]/members/add` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/members/add/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/members/demote` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/members/demote/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/members/grant` | POST | [route](../../apps/web/src/app/admin/api/businesses/[id]/members/grant/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/businesses/[id]/members/list` | GET | [route](../../apps/web/src/app/admin/api/businesses/[id]/members/list/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |

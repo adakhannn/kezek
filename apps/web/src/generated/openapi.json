@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 450,
+  "x-explicit-operation-count": 449,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -1460,35 +1460,6 @@
         },
         "x-next-route": "/admin/api/businesses/[id]/delete",
         "x-source-file": "apps/web/src/app/admin/api/businesses/[id]/delete/route.ts",
-        "x-manual-contract": "docs/api/ADMIN_API.md"
-      }
-    },
-    "/admin/api/businesses/{id}/members/add": {
-      "post": {
-        "tags": [
-          "Inventory only"
-        ],
-        "summary": "Inventory only — see the source-reviewed manual contract",
-        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
-        "x-contract-status": "inventory-only",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Route segment only; semantic validation is not modeled."
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "Unmodeled response. Consult the linked manual contract and source."
-          }
-        },
-        "x-next-route": "/admin/api/businesses/[id]/members/add",
-        "x-source-file": "apps/web/src/app/admin/api/businesses/[id]/members/add/route.ts",
         "x-manual-contract": "docs/api/ADMIN_API.md"
       }
     },

@@ -4,7 +4,6 @@
   "apps/mobile/src/screens/booking/useBookingStep5Slots.ts": 3,
   "apps/mobile/src/utils/clientName.ts": 4,
   "src/app/_components/i18n/LanguageSwitcher.tsx": 2,
-  "src/app/admin/api/businesses/[id]/members/add/route.ts": 2,
   "src/app/api/business-applications/route.ts": 1,
   "src/app/auth/verify/VerifyPage.tsx": 3,
   "src/app/b/[slug]/hooks/useSlotsLoader.ts": 3,
@@ -38,7 +37,6 @@
   "src/lib/promotionsDebugService.ts": 4,
   "src/lib/ratingsManualRecalculateService.ts": 3,
   "src/lib/recalculateRatingsCronService.ts": 2,
-  "src/lib/senders/email.ts": 2,
   "src/lib/senders/whatsapp.ts": 26,
   "src/lib/staffAvatarRemoveService.ts": 1,
   "src/lib/staffCreateFromUserService.ts": 1,
@@ -71,6 +69,5 @@
   "src/lib/whatsAppSendOtpService.ts": 3,
   "src/lib/whatsAppTestService.ts": 13,
   "src/lib/whatsAppVerifyOtpService.ts": 1,
-  "src/lib/whatsAppWebhookHttpService.ts": 7,
-  "src/lib/yandexAuthCallbackService.ts": 3
+  "src/lib/whatsAppWebhookHttpService.ts": 7
 }

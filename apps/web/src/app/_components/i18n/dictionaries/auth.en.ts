@@ -115,5 +115,6 @@ export const authEn = {
     'auth.error.rateLimited': 'Too many attempts. Please wait a moment and try again.',
     'auth.error.sessionMissing': 'The session was not found or has expired. Request a new link and try again.',
     'auth.oauth.cancelled': 'Sign-in was cancelled. Try again or choose another sign-in method.',
+    'auth.oauth.emailTaken': 'An account with this email already exists, but the email is not confirmed there. Sign in the way you signed up.',
     'auth.oauth.failed': 'Could not complete sign-in. Try again or choose another sign-in method.',
 } as const;

@@ -22,7 +22,6 @@ import { POST as branchDelete } from '@/app/admin/api/businesses/[id]/branches/[
 import { GET as branchScheduleGet, POST as branchSchedulePost } from '@/app/admin/api/businesses/[id]/branches/[branchId]/schedule/route';
 import { POST as branchCreate } from '@/app/admin/api/businesses/[id]/branches/create/route';
 import { POST as businessDelete } from '@/app/admin/api/businesses/[id]/delete/route';
-import { POST as membersAdd } from '@/app/admin/api/businesses/[id]/members/add/route';
 import { POST as ownerSave } from '@/app/admin/api/businesses/[id]/owner/save/route';
 import { PATCH as businessUpdate } from '@/app/admin/api/businesses/[id]/update/route';
 import { POST as businessCreate } from '@/app/admin/api/businesses/create/route';
@@ -60,7 +59,6 @@ const routes: Array<[string, unknown, string]> = [
     ['branch schedule write', branchSchedulePost, 'POST'],
     ['branch create', branchCreate, 'POST'],
     ['business delete', businessDelete, 'POST'],
-    ['business member add', membersAdd, 'POST'],
     ['business owner save', ownerSave, 'POST'],
     ['business update', businessUpdate, 'PATCH'],
     ['business create', businessCreate, 'POST'],

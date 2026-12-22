@@ -70,7 +70,7 @@
 ### 1.4. Как получить роль и что потерялось
 
 - Владелец: заявка на бизнес, супер-админ, передача.
-- admin и manager: **только супер-админ** (`admin/api/businesses/[id]/members/add/route.ts`, `.../grant/route.ts`).
+- admin и manager: **только супер-админ** (`admin/api/businesses/[id]/members/grant/route.ts`).
 - Мастер: приглашение или заявка. Связь с аккаунтом — только с согласия человека (`20261120090000`).
 - Заявка на роль принимает лишь owner и staff (`businessRoleApplicationService.ts:16`). Сообщения для admin и manager остались, путь закрыт.
 - Администратор филиала: API живой (`/dashboard/api/branches/[id]/admins/*`), экран написан (`BranchAdminsPanel.tsx`),

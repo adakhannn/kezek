@@ -50,8 +50,9 @@ function newProfilePayload(yandexUser: YandexUserInfo) {
     };
 }
 
-function redirectWithError(origin: string, message: string) {
-    return `${origin}/auth/sign-in?error=${encodeURIComponent(message)}`;
+/** The sign-in page shows the text for the code (oauthErrorMessage.ts). */
+function redirectWithError(origin: string, code: 'email_taken' | 'yandex_failed') {
+    return `${origin}/auth/sign-in?error=${code}`;
 }
 
 async function findExistingProfile(admin: YandexAuthAdminClient, yandexUser: YandexUserInfo) {
@@ -151,10 +152,7 @@ async function resolveUserViaEmailDuplicate(
     return {
         ok: false as const,
         emailTaken: true,
-        redirectUrl: redirectWithError(
-            origin,
-            'Пользователь с таким email уже существует. Попробуйте войти через email.'
-        ),
+        redirectUrl: redirectWithError(origin, 'email_taken'),
     };
 }
 
@@ -192,7 +190,7 @@ async function createOrFindUser(
         logError('YandexAuth', 'Create user error', authError);
         return {
             ok: false as const,
-            redirectUrl: redirectWithError(origin, `Ошибка создания пользователя: ${authError.message || 'Failed to create user'}`),
+            redirectUrl: redirectWithError(origin, 'yandex_failed'),
         };
     }
 
@@ -200,7 +198,7 @@ async function createOrFindUser(
         logError('YandexAuth', 'Create user returned no user data');
         return {
             ok: false as const,
-            redirectUrl: redirectWithError(origin, 'Ошибка создания пользователя: нет данных пользователя'),
+            redirectUrl: redirectWithError(origin, 'yandex_failed'),
         };
     }
 

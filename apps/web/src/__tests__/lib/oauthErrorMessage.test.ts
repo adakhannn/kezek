@@ -15,6 +15,11 @@ describe('getOAuthErrorMessage', () => {
         expect(getOAuthErrorMessage('access_denied', en)).toContain('Sign-in was cancelled');
     });
 
+    test('an address that belongs to another account: says how to sign in, not «try again»', () => {
+        expect(getOAuthErrorMessage('email_taken', ru)).toContain('Войдите тем способом, которым регистрировались');
+        expect(getOAuthErrorMessage('email_taken', en)).toBe(authEn['auth.oauth.emailTaken']);
+    });
+
     test('does not expose unknown raw provider errors', () => {
         expect(getOAuthErrorMessage('secret_provider_detail', ru)).not.toContain('secret_provider_detail');
         expect(getOAuthErrorMessage('secret_provider_detail', en)).toBe(authEn['auth.oauth.failed']);

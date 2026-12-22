@@ -259,7 +259,7 @@ describe('yandexAuthCallbackService', () => {
             const result = await run(admin);
 
             expect(issueSessionForVerifiedUser).not.toHaveBeenCalled();
-            expect(result.redirectUrl).toContain('/auth/sign-in?error=');
+            expect(result.redirectUrl).toMatch(/\/auth\/sign-in\?error=email_taken$/);
         });
     });
 });
