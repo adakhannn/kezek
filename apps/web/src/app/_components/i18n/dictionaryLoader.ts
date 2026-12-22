@@ -1,10 +1,10 @@
 /**
- * Which dictionaries a browser holds (FE-06). Russian ships with every page: it is the fallback
- * for missing keys and the default locale. English and Kyrgyz come from the server layout for a
- * page rendered in them, or as separate chunks when the visitor switches language - every page
- * used to carry all three (~790 KB of source).
+ * Which dictionaries a browser holds (FE-06). The client part of the Russian one ships with every page: it is
+ * the fallback for missing keys and the default locale. English and Kyrgyz come from the server layout for a
+ * page rendered in them (the client part too), or whole, as separate chunks, when the visitor switches
+ * language. The texts of the work cabinets come with their pages only (WorkTexts).
  */
-import { ru } from './dictionaries/ru';
+import { clientRu as ru } from './dictionaries/ru.client';
 
 export type DictionaryLocale = 'ru' | 'en' | 'ky';
 type Translations = Record<string, string>;
@@ -18,7 +18,7 @@ export function loadedDictionary(locale: DictionaryLocale): Translations | undef
     return cache[locale];
 }
 
-/** Keeps a dictionary the server sent (or a test preloads) for later providers. */
+/** Preloads a whole dictionary (tests). The part a server layout sends is never kept: a later page may need the rest. */
 export function rememberDictionary(locale: DictionaryLocale, dictionary: Translations): void {
     cache[locale] = dictionary;
 }

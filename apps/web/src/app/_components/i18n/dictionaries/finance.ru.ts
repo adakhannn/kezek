@@ -1,6 +1,5 @@
 export const financeRu = {
     'finance.biz.context': 'Бизнес',
-    'finance.money': '{amount} сом',
     'finance.branch.all': 'Все филиалы',
     'finance.shifts.openCount': 'Открытые: {count}',
     'finance.shifts.closedCount': 'Закрытые: {count}',
@@ -114,7 +113,6 @@ export const financeRu = {
     'finance.staffStats.discardHoursReload': 'Отменить ввод и загрузить смену заново',
     'finance.incompleteReport': 'Неполный финансовый отчёт',
     'finance.loadError': 'Не удалось загрузить статистику',
-    'finance.hoursValue': '{hours} ч',
     'finance.turnover': 'Выручка',
     'finance.yourEarnings': 'Ваш заработок',
     'finance.toYou': 'Вам',

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import DashboardLayout from '@/app/dashboard/layout';
 import { getBizContextForManagers } from '@/lib/authBiz';
 
+jest.mock('@/app/_components/i18n/WorkTexts', () => ({ WorkTexts: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('@/lib/authBiz', () => ({
     getBizContextForManagers: jest.fn(),
     BizAccessError: class extends Error {},

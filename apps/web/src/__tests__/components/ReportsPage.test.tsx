@@ -9,9 +9,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import ReportsPageClient from '@/app/dashboard/analytics/ReportsPageClient';
 import { presetRange, rangeError } from '@/app/dashboard/analytics/reportsPeriod';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { financeEn } from '@/app/_components/i18n/dictionaries/finance.en';
-import { financeKy } from '@/app/_components/i18n/dictionaries/finance.ky';
-import { financeRu } from '@/app/_components/i18n/dictionaries/finance.ru';
+import { en as financeEn } from '@/app/_components/i18n/dictionaries/en';
+import { ky as financeKy } from '@/app/_components/i18n/dictionaries/ky';
+import { ru as financeRu } from '@/app/_components/i18n/dictionaries/ru';
 import { reportsEn } from '@/app/_components/i18n/dictionaries/reports.en';
 import { reportsKy } from '@/app/_components/i18n/dictionaries/reports.ky';
 import { reportsRu } from '@/app/_components/i18n/dictionaries/reports.ru';

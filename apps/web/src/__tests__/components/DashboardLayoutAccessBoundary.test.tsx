@@ -10,6 +10,8 @@ import { MobileSidebar } from '@/app/dashboard/components/MobileSidebar';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 
+// The cabinet's texts are added around the layout; what the layout itself answers is inside.
+jest.mock('@/app/_components/i18n/WorkTexts', () => ({ WorkTexts: ({ children }: { children: ReactNode }) => children }));
 jest.mock('@/lib/authBiz', () => ({
     ...jest.requireActual('@/lib/authDiagnostics'),
     getBizContextForManagers: jest.fn(),
@@ -30,7 +32,7 @@ const protectedText = 'UNIT private applications child';
 const ProtectedChild = jest.fn(() => <div>{protectedText}</div>);
 
 async function layout() {
-    return DashboardLayout({ children: <ProtectedChild /> });
+    return (await DashboardLayout({ children: <ProtectedChild /> })).props.children;
 }
 
 beforeEach(() => {

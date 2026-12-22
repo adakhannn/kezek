@@ -1,6 +1,5 @@
 export const financeEn = {
     'finance.biz.context': 'Business',
-    'finance.money': '{amount} som',
     'finance.branch.all': 'All branches',
     'finance.shifts.openCount': 'Open: {count}',
     'finance.shifts.closedCount': 'Closed: {count}',
@@ -114,7 +113,6 @@ export const financeEn = {
     'finance.staffStats.discardHoursReload': 'Discard input and reload the shift',
     'finance.incompleteReport': 'Incomplete financial report',
     'finance.loadError': 'Could not load statistics',
-    'finance.hoursValue': '{hours} h',
     'finance.turnover': 'Revenue',
     'finance.yourEarnings': 'Your earnings',
     'finance.toYou': 'To you',

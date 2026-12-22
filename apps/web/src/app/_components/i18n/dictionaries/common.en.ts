@@ -112,4 +112,6 @@ export const commonEn = {
     'phoneField.invalidForeign': 'Check the number: it needs the country code and the whole number, for example +7 701 123 45 67.',
     'phoneField.foreignHint': 'Start a number from another country with “+”.',
     'phoneField.codeShown': 'The country code +996 is already filled in.',
+    'finance.money': '{amount} som',
+    'finance.hoursValue': '{hours} h',
 } as const;

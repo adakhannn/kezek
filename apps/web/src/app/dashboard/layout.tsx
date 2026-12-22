@@ -7,6 +7,7 @@ import { DashboardBizProvider } from './components/DashboardBizContext';
 import { DashboardLayoutClient } from './components/DashboardLayoutClient';
 import { MobileSidebar } from './components/MobileSidebar';
 
+import { WorkTexts } from '@/app/_components/i18n/WorkTexts';
 import { getT } from '@/app/_components/i18n/server';
 import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -24,6 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+    return <WorkTexts>{await DashboardLayoutContent({ children })}</WorkTexts>;
+}
+
+async function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     let bizId: string;
     let businessTz: string | null = null;
     let sections: SectionStates;

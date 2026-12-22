@@ -11,9 +11,9 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import type { BookingMessageType } from './types';
 
-import { financeEn } from '@/app/_components/i18n/dictionaries/finance.en';
-import { financeKy } from '@/app/_components/i18n/dictionaries/finance.ky';
-import { financeRu } from '@/app/_components/i18n/dictionaries/finance.ru';
+import { commonEn } from '@/app/_components/i18n/dictionaries/common.en';
+import { commonKy } from '@/app/_components/i18n/dictionaries/common.ky';
+import { commonRu } from '@/app/_components/i18n/dictionaries/common.ru';
 import { serverNotificationsEn } from '@/app/_components/i18n/dictionaries/serverNotifications.en';
 import { serverNotificationsKy } from '@/app/_components/i18n/dictionaries/serverNotifications.ky';
 import { serverNotificationsRu } from '@/app/_components/i18n/dictionaries/serverNotifications.ru';
@@ -104,9 +104,9 @@ export function formatNotificationDate(value: string, timezone: string, locale: 
 }
 
 const MONEY: Record<NotificationLocale, string> = {
-    ru: financeRu['finance.money'],
-    ky: financeKy['finance.money'],
-    en: financeEn['finance.money'],
+    ru: commonRu['finance.money'],
+    ky: commonKy['finance.money'],
+    en: commonEn['finance.money'],
 };
 
 /** An amount with two decimals in the finance.money style of `locale` ("1500.00 сом", "1500.00 som"). */

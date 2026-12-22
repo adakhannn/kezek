@@ -112,4 +112,6 @@ export const commonRu = {
     'phoneField.invalidForeign': 'Проверьте номер: нужен код страны и весь номер, например +7 701 123 45 67.',
     'phoneField.foreignHint': 'Номер другой страны начните с «+».',
     'phoneField.codeShown': 'Код страны +996 уже указан.',
+    'finance.money': '{amount} сом',
+    'finance.hoursValue': '{hours} ч',
 } as const;

@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server';
 import StaffLayout from '@/app/staff/layout';
 import { StaffSelectionRequiredError } from '@/lib/authDiagnostics';
 
+// The cabinet's texts are added around the layout; what the layout itself answers is inside.
+jest.mock('@/app/_components/i18n/WorkTexts', () => ({ WorkTexts: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('next/navigation', () => ({ usePathname: () => '/staff' }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
     useLanguage: () => ({ locale: 'ru', t: (_key: string, fallback?: string) => fallback ?? _key }),

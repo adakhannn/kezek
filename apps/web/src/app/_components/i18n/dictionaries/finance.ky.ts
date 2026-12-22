@@ -1,6 +1,5 @@
 export const financeKy = {
     'finance.biz.context': 'Бизнес',
-    'finance.money': '{amount} сом',
     'finance.branch.all': 'Бардык филиалдар',
     'finance.shifts.openCount': 'Ачык: {count}',
     'finance.shifts.closedCount': 'Жабык: {count}',
@@ -114,7 +113,6 @@ export const financeKy = {
     'finance.staffStats.discardHoursReload': 'Киргизилгенди жокко чыгарып, сменаны кайра жүктөө',
     'finance.incompleteReport': 'Каржы отчету толук эмес',
     'finance.loadError': 'Статистиканы жүктөө мүмкүн болгон жок',
-    'finance.hoursValue': '{hours} саат',
     'finance.turnover': 'Киреше',
     'finance.yourEarnings': 'Сиздин тапканыңыз',
     'finance.toYou': 'Сизге',

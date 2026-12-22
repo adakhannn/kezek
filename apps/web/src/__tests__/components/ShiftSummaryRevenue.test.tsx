@@ -2,9 +2,9 @@
 import { render, screen } from '@testing-library/react';
 import { ShiftSummary } from '@/app/staff/finance/components/ShiftSummary';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { financeRu } from '@/app/_components/i18n/dictionaries/finance.ru';
-import { financeKy } from '@/app/_components/i18n/dictionaries/finance.ky';
-import { financeEn } from '@/app/_components/i18n/dictionaries/finance.en';
+import { ru as financeRu } from '@/app/_components/i18n/dictionaries/ru';
+import { ky as financeKy } from '@/app/_components/i18n/dictionaries/ky';
+import { en as financeEn } from '@/app/_components/i18n/dictionaries/en';
 import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
 import { staffKy } from '@/app/_components/i18n/dictionaries/staff.ky';
 import { staffEn } from '@/app/_components/i18n/dictionaries/staff.en';

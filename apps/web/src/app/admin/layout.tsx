@@ -3,11 +3,16 @@ import { redirect } from 'next/navigation';
 
 import { AdminNav } from './_components/AdminNav';
 
+import { WorkTexts } from '@/app/_components/i18n/WorkTexts';
 import { getT } from '@/app/_components/i18n/server';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+    return <WorkTexts>{await AdminLayoutContent({ children })}</WorkTexts>;
+}
+
+async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
     const supabase = await createSupabaseServerClient();
     const t = await getT();

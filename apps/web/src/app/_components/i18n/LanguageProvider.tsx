@@ -3,7 +3,7 @@
 import {createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 
 import type { I18nKey } from './dictionaries';
-import { loadDictionary, loadedDictionary, rememberDictionary, russianDictionary } from './dictionaryLoader';
+import { loadDictionary, loadedDictionary, russianDictionary } from './dictionaryLoader';
 
 import { getLocaleFromCookie, setLocaleInCookie } from '@/lib/cookies';
 import { logWarn } from '@/lib/log';
@@ -29,6 +29,9 @@ interface LanguageContextValue {
     setLocale: (locale: Locale) => void;
     t: <K extends I18nKey>(key: K, fallback?: string) => string;
 }
+
+const hasText = (dictionary: Translations | undefined, key: string): dictionary is Translations =>
+    !!dictionary && Object.prototype.hasOwnProperty.call(dictionary, key);
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
 
@@ -123,10 +126,6 @@ export function LanguageProvider({children, initialLocale = defaultLocale, initi
     const current = dictionaries[locale];
 
     useEffect(() => {
-        if (initialDictionary) rememberDictionary(initialLocale, initialDictionary);
-    }, [initialDictionary, initialLocale]);
-
-    useEffect(() => {
         if (current) return;
         let cancelled = false;
         loadDictionary(locale).then(
@@ -150,11 +149,41 @@ export function LanguageProvider({children, initialLocale = defaultLocale, initi
         locale,
         setLocale: store.setLocale,
         t: <K extends I18nKey>(key: K, fallback?: string): string => {
-            if (current && Object.prototype.hasOwnProperty.call(current, key)) return current[key];
-            if (Object.prototype.hasOwnProperty.call(russianDictionary, key)) return russianDictionary[key];
+            if (hasText(current, key)) return current[key];
+            if (hasText(russianDictionary, key)) return russianDictionary[key];
             return fallback ?? key;
         },
     }), [current, locale, store]);
+
+    return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+/** What the outer provider answers for a text it does not have. */
+const NO_TEXT = '\u0000';
+
+/**
+ * Adds the texts of a work cabinet to the client ones for the pages inside. Other languages than the page's
+ * own come whole with a language switch, so only Russian and the page's language are given here.
+ */
+export function ExtraTextsProvider({ children, russian, locale: pageLocale, dictionary }: {
+    children: React.ReactNode;
+    russian: Translations;
+    locale: Locale;
+    dictionary?: Translations;
+}) {
+    const outer = useLanguage();
+    const value = useMemo<LanguageContextValue>(() => {
+        const own = outer.locale === 'ru' ? russian : outer.locale === pageLocale ? dictionary : undefined;
+        return {
+            ...outer,
+            t: (key, fallback) => {
+                if (hasText(own, key)) return own[key];
+                const text = outer.t(key, NO_TEXT);
+                if (text !== NO_TEXT) return text;
+                return hasText(russian, key) ? russian[key] : fallback ?? key;
+            },
+        };
+    }, [outer, russian, pageLocale, dictionary]);
 
     return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

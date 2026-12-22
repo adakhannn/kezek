@@ -112,4 +112,6 @@ export const commonKy = {
     'phoneField.invalidForeign': 'Номерди текшериңиз: өлкө коду жана толук номер керек, мисалы +7 701 123 45 67.',
     'phoneField.foreignHint': 'Башка өлкөнүн номерин «+» белгисинен баштаңыз.',
     'phoneField.codeShown': 'Өлкө коду +996 мурунтан эле жазылган.',
+    'finance.money': '{amount} сом',
+    'finance.hoursValue': '{hours} саат',
 } as const;

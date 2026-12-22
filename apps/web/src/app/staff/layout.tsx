@@ -7,6 +7,7 @@ import { StaffBusinessChooser } from './StaffBusinessChooser';
 import StaffLayoutClient from './StaffLayoutClient';
 
 import { ErrorDisplay, type ErrorDisplayProps } from '@/app/_components/ErrorDisplay';
+import { WorkTexts } from '@/app/_components/i18n/WorkTexts';
 import { getT } from '@/app/_components/i18n/server';
 import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -30,6 +31,10 @@ type LayoutState =
     | { error: ErrorDisplayProps };
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
+    return <WorkTexts>{await StaffLayoutContent({ children })}</WorkTexts>;
+}
+
+async function StaffLayoutContent({ children }: { children: React.ReactNode }) {
     let result: LayoutState;
     try {
         const { staffId, bizId, staffOptions } = await getStaffContext();

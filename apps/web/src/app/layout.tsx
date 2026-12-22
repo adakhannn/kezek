@@ -8,7 +8,8 @@ import { AuthStatusUpdater } from './_components/AuthStatusWrapper';
 import { Footer } from './_components/Footer';
 import { ReminderBanners } from './_components/ReminderBanners';
 import { LanguageProvider } from './_components/i18n/LanguageProvider';
-import { en as enDictionary, ky as kyDictionary } from './_components/i18n/dictionaries';
+import { clientEn } from './_components/i18n/dictionaries/en.client';
+import { clientKy } from './_components/i18n/dictionaries/ky.client';
 import { EARLY_LANGUAGE_TAP_SCRIPT } from './_components/i18n/earlyLanguageTap';
 import { getServerLocale } from './_components/i18n/server';
 import { rootMetadata } from './rootMetadata';
@@ -18,9 +19,10 @@ import { PerformanceTracking } from '@/components/PerformanceTracking';
 import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { ReactQueryProvider } from '@/lib/react-query';
 
-// Russian is in every client bundle; a page in English or Kyrgyz gets its dictionary from here (FE-06).
+// Russian is in every client bundle; a page in English or Kyrgyz gets its dictionary from here (FE-06). Only the
+// client part: it travels inside every HTML page. The work cabinets add theirs (WorkTexts).
 function pageDictionary(locale: string) {
-    return locale === 'en' ? enDictionary : locale === 'ky' ? kyDictionary : undefined;
+    return locale === 'en' ? clientEn : locale === 'ky' ? clientKy : undefined;
 }
 
 const geistSans = localFont({
