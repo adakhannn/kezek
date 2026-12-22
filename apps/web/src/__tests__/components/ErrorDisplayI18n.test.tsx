@@ -31,7 +31,7 @@ describe('ErrorDisplay localization', () => {
         render(<LanguageProvider><ErrorDisplay errorType="NO_STAFF_RECORD" context="staff" /></LanguageProvider>);
         expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
         expect(screen.getByRole('link', { name: home, exact: true }).getAttribute('href')).toBe('/');
-        expect(screen.getByRole('link', { name: signIn, exact: true }).getAttribute('href')).toBe('/auth/sign-in');
+        expect(screen.getByRole('link', { name: signIn, exact: true }).getAttribute('href')).toBe('/auth/sign-in?switch=1');
         expect(screen.getByRole('link', { name: /Стать сотрудником|Кызматкер болуп кошулуу|Join as staff/ }).getAttribute('href')).toBe('/business/staff-apply');
         if (locale !== 'ru') {
             expect(screen.queryByText('Что делать:', { exact: true })).toBeNull();
@@ -57,6 +57,8 @@ describe('ErrorDisplay localization', () => {
             expect(screen.getByText(help, { exact: true })).toBeTruthy();
             expect(screen.getByRole('link', { name: /Мои записи|Менин жазылыштарым|My bookings/, exact: true }).getAttribute('href')).toBe('/cabinet');
             expect(screen.getByRole('link', { name: /Подключить бизнес|Бизнести кошуу|Add your business/ }).getAttribute('href')).toBe('/business/apply');
+            // The plain sign-in page sends a signed-in person straight back to the cabinet; ?switch=1 lets them change the account.
+            expect(screen.getByRole('link', { name: /Войти под другой учётной записью|Башка аккаунт менен кирүү|Sign in with another account/ }).getAttribute('href')).toBe('/auth/sign-in?switch=1');
             expect(container.textContent).not.toMatch(/user_roles|businesses\.owner_id|user\.id|checkedUserRoles|userRolesFound/);
             expect(container.querySelector('pre')).toBeNull();
         } finally {
