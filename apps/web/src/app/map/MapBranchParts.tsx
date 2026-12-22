@@ -3,7 +3,6 @@
 import { publicReviewRating } from '@shared-client/reviewRating';
 import type { VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 
 import { branchBookingHref } from './branchBookingHref';
 import type { MapBranchAvailability } from './mapAvailability';
@@ -11,6 +10,7 @@ import type { MapBranchAvailability } from './mapAvailability';
 import { FavoriteHeart } from '@/app/_components/favorites/FavoriteHeart';
 import { NearestTimeBlock, nearestStartLabels } from '@/app/_components/home/SalonRow';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 import { SalonCover } from '@/components/ui/SalonCover';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { buttonStyles } from '@/components/ui/buttonStyles';

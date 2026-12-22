@@ -1,12 +1,12 @@
 'use client';
 
 import { conflictServiceNames, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
-import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /**

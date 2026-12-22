@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 import { hasBusinessDashboardAccess } from '@/lib/authContext';
 import { supabase } from '@/lib/supabaseClient';
 

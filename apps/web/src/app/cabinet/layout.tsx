@@ -1,11 +1,11 @@
 // apps/web/src/app/cabinet/layout.tsx
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useFavorites } from '@/app/_components/favorites/favoritesStore';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 const tabClass = (active: boolean) =>
     `inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${

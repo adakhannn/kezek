@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -8,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { type BusinessRoleKey } from '@/lib/businessRoleApplicationService';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 

@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 
 import type { DashboardHomeFocus, DashboardQuickAction } from './types';
+
+import Link from '@/components/ui/IntentLink';
 
 type DashboardQuickActionsCardProps = {
     actions: DashboardQuickAction[];

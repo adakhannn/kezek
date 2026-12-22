@@ -3,10 +3,10 @@
 import { requestReasonLabel } from '@shared-client/bookingHistory';
 import type { BookingCancelRequestRowDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useOpenCancelRequests } from '@/components/dashboard/useOpenCancelRequests';
+import Link from '@/components/ui/IntentLink';
 import { getServiceName } from '@/lib/i18nHelpers';
 
 /** «Мастера не смогут принять»: the visits that wait for a manager's decision, the soonest first; absent when none do. */

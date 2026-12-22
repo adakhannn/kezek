@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
+import Link from '@/components/ui/IntentLink';
 import type { Block, Inline } from '@/lib/legal/legalMarkdown';
 
 /** Inline Markdown as React elements (server component: no client code, no raw HTML). */

@@ -1,10 +1,10 @@
 'use client';
 
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type KeyboardEvent, type ReactNode, useRef } from 'react';
 
+import Link from '@/components/ui/IntentLink';
 export type TabItem = {
     key: string;
     label: ReactNode;

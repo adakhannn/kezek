@@ -2,7 +2,6 @@
 
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { DayHoursEditor } from './DayHoursEditor';
@@ -17,6 +16,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
 import { validateScheduleDay, type EffectiveDay, type ScheduleDay } from '@/lib/scheduling/model';
 import type { TimeOffItem } from '@/lib/scheduling/timeOffServer';

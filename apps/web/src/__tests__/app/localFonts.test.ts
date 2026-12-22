@@ -24,6 +24,8 @@ describe('self-hosted Geist delivery', () => {
         expect(layout.split('adjustFontFallback: false')).toHaveLength(3);
         expect(layout).toContain("fallback: ['Geist Fallback']");
         expect(layout).toContain("fallback: ['Geist Mono Fallback']");
+        expect(layout.split('preload: false')).toHaveLength(2);
+        expect(layout.indexOf('preload: false')).toBeGreaterThan(layout.indexOf('const geistMono'));
         expect(layout).toContain('${geistSans.variable} ${geistMono.variable}');
     });
 

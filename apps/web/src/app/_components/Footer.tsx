@@ -1,10 +1,10 @@
 ﻿'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useLanguage } from './i18n/LanguageProvider';
 
+import Link from '@/components/ui/IntentLink';
 import { SUPPORT_WHATSAPP_URL } from '@/lib/support';
 
 const LINK_CLASS =

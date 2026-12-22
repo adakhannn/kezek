@@ -1,9 +1,9 @@
-import Link from 'next/link';
 
 import TeamDaysOffClient from './TeamDaysOffClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 
 export const dynamic = 'force-dynamic';

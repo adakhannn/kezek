@@ -1,7 +1,7 @@
-import Link from 'next/link';
 
 import { getT } from './_components/i18n/server';
 
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 /**

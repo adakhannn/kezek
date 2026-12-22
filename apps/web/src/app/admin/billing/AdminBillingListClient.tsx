@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { AdminDataTable } from '../_components/AdminDataTable';
@@ -14,6 +13,7 @@ import { cycleLabel } from '@/components/billing/InvoiceDocument';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { buttonStyles } from '@/components/ui/buttonStyles';

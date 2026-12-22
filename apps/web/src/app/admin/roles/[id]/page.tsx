@@ -1,10 +1,10 @@
-import Link from 'next/link';
 
 import { AdminEntityFlowTabs } from '../../_components/AdminEntityFlowTabs';
 
 import EditRoleClient from './EditRoleClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 

@@ -1,9 +1,10 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 
 import { useLanguage } from './i18n/LanguageProvider';
+
+import Link from '@/components/ui/IntentLink';
 
 /**
  * The Kezek wordmark without the «CRM система» tagline (client design §4.7). The tagline asset

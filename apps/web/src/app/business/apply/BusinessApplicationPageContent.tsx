@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 
 import type { BusinessApplicationInitialValues, BusinessCategoryOption } from './BusinessApplicationForm';
 import { BusinessApplicationFlow } from './BusinessApplicationStatus';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 export function BusinessApplicationPageContent({

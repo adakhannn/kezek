@@ -1,9 +1,9 @@
-import Link from 'next/link';
 
 import { SectionsSettingsClient } from './SectionsSettingsClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { canEditSections } from '@/lib/sections/businessSections';

@@ -1,10 +1,10 @@
-import Link from 'next/link';
 
 import SuppliesHistoryClient from './SuppliesHistoryClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { SectionGate } from '@/app/dashboard/components/SectionGate';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
 export const dynamic = 'force-dynamic';

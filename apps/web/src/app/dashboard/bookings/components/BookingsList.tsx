@@ -2,7 +2,6 @@
 
 import type { CancelReason } from '@core-domain/booking';
 import { formatVisitDate, formatVisitRange, formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 
 import { QuickActions } from './QuickActions';
 
@@ -14,6 +13,7 @@ import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContex
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
 

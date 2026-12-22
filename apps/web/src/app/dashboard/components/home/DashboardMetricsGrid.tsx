@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 
 import type { DashboardMetricCard } from './types';
+
+import Link from '@/components/ui/IntentLink';
 
 type DashboardMetricsGridProps = {
     cards: DashboardMetricCard[];

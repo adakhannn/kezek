@@ -1,13 +1,13 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 
 import { useLanguage } from '../i18n/LanguageProvider';
 
 import { VoiceButton, withVoice } from '@/components/VoiceButton';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { saveHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
 

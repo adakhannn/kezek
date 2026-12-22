@@ -2,9 +2,10 @@
 
 import { clsx } from 'clsx';
 import { Map as MapIcon, Search } from 'lucide-react';
-import Link from 'next/link';
 
 import { useLanguage } from '../i18n/LanguageProvider';
+
+import Link from '@/components/ui/IntentLink';
 
 type Translate = (key: string, fallback?: string) => string;
 

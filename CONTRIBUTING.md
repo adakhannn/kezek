@@ -127,6 +127,10 @@ A changed function is checked on the full chain too, not only in the disposable 
 (all scenarios of `supabase/tests_critical_scenarios.sql`), `pnpm test:sql:walk-in` and `pnpm test:sql:booking-events`.
 Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker exec -i <db container> psql -v ON_ERROR_STOP=1`.
 
+Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced by ESLint in `src/app`): it prefetches
+a page when somebody reaches for the link. A plain `next/link` prefetches every visible link, and each of those is a
+server call here: the home page made 28 of them, the owner's cabinet about 40.
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);

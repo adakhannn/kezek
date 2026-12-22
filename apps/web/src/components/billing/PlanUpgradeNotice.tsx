@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Dialog } from '@/components/ui/Dialog';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { BILLING_PAGE_HREF, planUpgradeMessage, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 

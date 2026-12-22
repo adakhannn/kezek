@@ -4,7 +4,6 @@ import { formatFreeRanges, freeRanges, nowTickPosition } from '@shared-client/av
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { formatCalendarDayShort, formatVisitTime, type VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
 import { FavoriteHeart } from '../favorites/FavoriteHeart';
@@ -14,6 +13,7 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { nearestDayKind, type HomeRow } from './homeModel';
 
 import { AvailabilityStrip } from '@/components/ui/AvailabilityStrip';
+import Link from '@/components/ui/IntentLink';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { shortAddress } from '@/lib/shortAddress';

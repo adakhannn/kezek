@@ -1,5 +1,4 @@
 import { toBusinessAudience } from '@shared-client/audience';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { AdminDangerZone } from '../../_components/AdminDangerZone';
@@ -13,6 +12,7 @@ import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { DeleteBizButton } from '@/components/admin/DeleteBizButton';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { readAdminBusinessDetail } from '@/lib/adminPanelReadService';

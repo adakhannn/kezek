@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { getT } from '@/app/_components/i18n/server';
@@ -8,6 +7,7 @@ import { UserBasicForm } from '@/components/admin/users/UserBasicForm';
 import { UserPageRedirect } from '@/components/admin/users/UserPageRedirect';
 import { UserSecurityActions } from '@/components/admin/users/UserSecurityActions';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { readAdminUserDetail } from '@/lib/adminPanelReadService';
 import { logError } from '@/lib/log';

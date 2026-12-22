@@ -1,8 +1,8 @@
 // apps/web/src/app/terms/page.tsx
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { aroundSlot, formatLegalUpdatedAt, getLegalT, type LegalKey } from '@/app/_components/i18n/legal';
+import Link from '@/components/ui/IntentLink';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 
 export async function generateMetadata(): Promise<Metadata> {

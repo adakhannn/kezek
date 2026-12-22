@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { ReportPaymentForm } from '../../components/ReportPaymentForm';
@@ -10,6 +9,7 @@ import { InvoiceDocument } from '@/components/billing/InvoiceDocument';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { billingRequest } from '@/lib/billing/billingClient';
 import { planDisplayName } from '@/lib/billing/billingFormat';

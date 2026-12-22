@@ -1,10 +1,10 @@
-import Link from 'next/link';
 
 import { ApplicationStatusButton } from './ApplicationStatusButton';
 
 import { getServerLocale, getT, type I18nKey } from '@/app/_components/i18n/server';
 import { ApplicationReviewHistory } from '@/components/admin/ApplicationReviewHistory';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { readAdminBusinessApplications } from '@/lib/adminPanelReadService';
 import { canModerateBusinessRegistrationApplication } from '@/lib/businessApplicationStatus';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

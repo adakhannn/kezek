@@ -1,11 +1,11 @@
 'use client';
 
 import { financeOffBlocked, type FinanceObligations } from '@shared-client/sections';
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import Link from '@/components/ui/IntentLink';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 

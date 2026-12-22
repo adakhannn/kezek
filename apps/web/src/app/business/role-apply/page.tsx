@@ -1,8 +1,8 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';

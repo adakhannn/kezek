@@ -1,7 +1,6 @@
 'use client';
 
 import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -10,6 +9,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
 import type { DeskOverview } from '@/lib/reception/ownerHttp';
 

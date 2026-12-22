@@ -8,11 +8,11 @@
 
 import { clsx } from 'clsx';
 import { formatInTimeZone } from 'date-fns-tz';
-import Link from 'next/link';
 
 import { bookingStatusColors, BookingStatus } from './tokens';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 
 interface BookingCardProps {

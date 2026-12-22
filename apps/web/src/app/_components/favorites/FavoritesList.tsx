@@ -8,7 +8,6 @@ import {
 } from '@shared-client/favorites';
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { FavoriteHeart } from './FavoriteHeart';
@@ -16,6 +15,7 @@ import { mergeFavoriteIds, useFavorites } from './favoritesStore';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { SalonThumb } from '@/components/ui/SalonThumb';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';

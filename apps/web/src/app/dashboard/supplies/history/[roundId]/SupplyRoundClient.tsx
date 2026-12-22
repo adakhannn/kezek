@@ -1,7 +1,6 @@
 'use client';
 
 import type { SupplyItem, SupplyRoundDetail } from '@shared-client/supplies';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -9,6 +8,7 @@ import { SupplyItemRow, SupplyList, SupplySection } from '@/app/_components/supp
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { fetchSupplyRound } from '@/lib/supplies/suppliesClient';
 import {

@@ -1,7 +1,6 @@
 'use client';
 
 import type { SupplyHistoryRound } from '@shared-client/supplies';
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -10,6 +9,7 @@ import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { fetchSupplyHistory } from '@/lib/supplies/suppliesClient';
 import { historyRoundLines, suppliesHidden, type SuppliesLocale, type SuppliesT } from '@/lib/supplies/suppliesView';

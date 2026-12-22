@@ -103,6 +103,7 @@ const eslintConfig = [
         paths: [
           { name: "@supabase/ssr", message: "Используйте createSupabaseServerClient() из @/lib/supabaseHelpers." },
           { name: "@supabase/supabase-js", importNames: ["createClient"], message: "Используйте фабрики из @/lib/supabaseHelpers (createSupabaseAdminClient / createSupabaseAnonClient)." },
+          { name: "next/link", importNames: ["default"], message: "Используйте @/components/ui/IntentLink: он подгружает страницу по наведению, а не для каждой видимой ссылки." },
         ],
       }],
     },

@@ -1,11 +1,11 @@
 'use client';
 
 import type { DayOffLogItem, DayOffMode, DayOffOccupant, DayOffSettings, DayOffTeamBoard, DayOffTeamGroup, DayOffTeamStaff } from '@shared-client/dayOff';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import {
     dayLabel,
     dayMonthLabel,

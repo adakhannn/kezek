@@ -1,11 +1,11 @@
 'use client';
 
 import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { PhoneField } from '@/components/ui/PhoneField';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

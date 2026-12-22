@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { AdminFormSection } from '../../_components/AdminFormSection';
@@ -20,6 +19,7 @@ import { InvoiceStatusBadge, PaymentStatusBadge, SubscriptionStatusBadge } from 
 import { cycleLabel, paymentMethodLabel, periodKindLabel } from '@/components/billing/InvoiceDocument';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { billingErrorMessage, billingRequest } from '@/lib/billing/billingClient';

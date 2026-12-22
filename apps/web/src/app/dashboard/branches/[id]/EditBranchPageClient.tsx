@@ -2,7 +2,6 @@
 
 import { isRankingCity } from '@shared-client/rankings';
 import { sectionVisible } from '@shared-client/sections';
-import Link from 'next/link';
 
 import BranchForm from '../BranchForm';
 import DeleteBranchButton from '../DeleteBranchButton';
@@ -13,6 +12,7 @@ import BranchRatingCard, { type BranchRatingWeights } from './BranchRatingCard';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { BranchScheduleEditor } from '@/components/admin/branches/BranchScheduleEditor';
+import Link from '@/components/ui/IntentLink';
 import type { PublicContactFields } from '@/lib/businessContacts';
 
 

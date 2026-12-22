@@ -1,7 +1,6 @@
 'use client';
 
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { CreateBookingForm } from './CreateBookingForm';
@@ -18,6 +17,7 @@ import { useOpenCancelRequests } from '@/components/dashboard/useOpenCancelReque
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

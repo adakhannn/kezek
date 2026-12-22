@@ -1,8 +1,8 @@
 import { ArrowLeft, FolderPlus } from 'lucide-react';
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import { CategoryForm } from '@/components/admin/categories/CategoryForm';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 

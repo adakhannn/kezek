@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 /** The first block of the settings: the way to «Разделы» (docs/BUSINESS_SECTIONS.md). */

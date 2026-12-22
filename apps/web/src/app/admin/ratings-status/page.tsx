@@ -1,8 +1,8 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { getT } from '@/app/_components/i18n/server';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 import { formatDateTime } from '@/lib/dateFormat';
 import { readRatingsStatusForCaller, readRatingsJobsForCaller } from '@/lib/ratingsAdminReadService';
 

@@ -2,7 +2,6 @@
 
 import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
 import { formatInTimeZone } from 'date-fns-tz';
-import Link from 'next/link';
 
 import StaffForm from '../StaffForm';
 
@@ -15,6 +14,7 @@ import { useDashboardSections } from '@/app/dashboard/components/DashboardBizCon
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatusChip } from '@/components/ui/StatusChip';
 

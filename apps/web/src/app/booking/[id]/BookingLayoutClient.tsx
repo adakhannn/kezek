@@ -4,7 +4,6 @@ import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus 
 import { moveReason } from '@shared-client/bookingHistory';
 import type { BookingCancellationDto, BookingHistoryDto, BookingMoveDto } from '@shared-client/types';
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -21,6 +20,7 @@ import RescheduleDialog from '@/app/cabinet/components/RescheduleDialog';
 import ReviewDialog from '@/app/cabinet/components/ReviewDialog';
 import { buttonStyles } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import Link from '@/components/ui/IntentLink';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { formatMoneyAmount } from '@/lib/finance/financeFormat';

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { PricingPlans } from './PricingPlans';
 
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { taxWording } from '@/lib/billing/billingFormat';
 import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';

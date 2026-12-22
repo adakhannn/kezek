@@ -1,7 +1,6 @@
 'use client';
 
 import type { BookingStatus } from '@core-domain/booking';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import ActiveQueueCard from './components/ActiveQueueCard';
@@ -12,6 +11,7 @@ import StaffInvitationsBlock from './components/StaffInvitationsBlock';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayParts, shortMonth, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';

@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 
 import type { DashboardLaunchItem } from './types';
+
+import Link from '@/components/ui/IntentLink';
 
 type DashboardLaunchChecklistProps = {
     items: DashboardLaunchItem[];

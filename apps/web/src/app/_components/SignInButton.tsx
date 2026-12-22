@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import type { MouseEventHandler } from 'react';
 
 import { useLanguage } from './i18n/LanguageProvider';
 
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 /**

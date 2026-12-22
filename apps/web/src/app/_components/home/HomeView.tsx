@@ -6,7 +6,6 @@ import type { SpecialtySlug } from '@shared-client/rankings';
 import { formatCalendarDayShort, type VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
 import { ChevronRight, X } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 
@@ -37,6 +36,7 @@ import {
 } from './homeModel';
 
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { AvailabilityResponse } from '@/lib/publicAvailability';
 

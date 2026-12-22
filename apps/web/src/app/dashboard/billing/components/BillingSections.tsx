@@ -1,7 +1,6 @@
 'use client';
 
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { ReportPaymentForm } from './ReportPaymentForm';
@@ -13,6 +12,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import Link from '@/components/ui/IntentLink';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { aiCountText } from '@/lib/billing/aiQuotaText';

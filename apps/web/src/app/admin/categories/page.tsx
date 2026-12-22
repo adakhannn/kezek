@@ -1,9 +1,9 @@
 import { ArrowLeft, Building2, CheckCircle2, Pencil, Plus, Tag, TrendingUp } from 'lucide-react';
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import { DeleteCategoryButton } from '@/components/admin/categories/DeleteCategoryButton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';

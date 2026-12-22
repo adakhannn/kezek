@@ -1,8 +1,8 @@
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import TeamSchedule from '@/components/scheduling/TeamSchedule';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 

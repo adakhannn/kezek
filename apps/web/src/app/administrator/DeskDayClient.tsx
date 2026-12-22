@@ -2,7 +2,6 @@
 
 import { type ClosedDay, closedDayText, closureSentences } from '@shared-client/branchClosures';
 import { formatInTimeZone } from 'date-fns-tz';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { AdministratorBranch } from '@/lib/administrator/access';

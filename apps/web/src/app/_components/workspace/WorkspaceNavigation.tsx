@@ -1,11 +1,11 @@
 'use client';
 
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
 
 import { SignOutButton } from '../SignOutButton';
 
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 export type WorkspaceNavItem = {

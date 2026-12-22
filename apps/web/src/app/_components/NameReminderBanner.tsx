@@ -1,10 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from './i18n/LanguageProvider';
+
+import Link from '@/components/ui/IntentLink';
 
 /**
  * Висящее уведомление, напоминающее пользователю заполнить имя. Показывать ли его, решает сервер

@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { useLanguage, type I18nKey } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 type NavItem = {
     href: string;

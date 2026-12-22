@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AdminNav } from './_components/AdminNav';
 
 import { WorkTexts } from '@/app/_components/i18n/WorkTexts';
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 

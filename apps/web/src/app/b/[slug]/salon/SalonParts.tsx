@@ -3,11 +3,11 @@
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { sameText } from '@shared-client/sameText';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { type CSSProperties, useState } from 'react';
 
 import { RankingBadgeChip } from '@/components/ReviewRating';
 import { Dialog } from '@/components/ui/Dialog';
+import Link from '@/components/ui/IntentLink';
 import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { SalonThumb } from '@/components/ui/SalonThumb';

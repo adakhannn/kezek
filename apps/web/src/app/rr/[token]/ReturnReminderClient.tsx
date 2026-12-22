@@ -8,7 +8,6 @@ import {
     type ReturnReminderView,
 } from '@shared-client/returnReminders';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -17,6 +16,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { jsonInit, suppliesFetch as apiFetch } from '@/lib/supplies/suppliesView';

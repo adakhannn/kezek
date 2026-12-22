@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { PublicContactActions } from '@/components/business/PublicContactActions';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { type PublicContactFields, resolvePublicContacts } from '@/lib/businessContacts';
 

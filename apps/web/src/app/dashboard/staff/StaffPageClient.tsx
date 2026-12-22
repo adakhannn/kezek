@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 
 import { AdministratorsSection } from './AdministratorsSection';
 import FlashBanner from './FlashBanner';
@@ -8,6 +7,7 @@ import { ReceptionSection } from './ReceptionSection';
 import StaffListClient from './StaffListClient';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 import type { AdministratorsView } from '@/lib/administrator/team';
 import type { DeskOverview } from '@/lib/reception/ownerHttp';
 

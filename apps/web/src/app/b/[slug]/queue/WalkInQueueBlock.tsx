@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
 import { QueueJoinForm, type QueueJoinBranch, type QueueJoinService, type QueueJoinStaff } from './QueueJoinForm';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { parseQueueAvailability, queueBranches, type QueueAvailability } from '@/lib/walkInQueue/clientQueueModel';
 

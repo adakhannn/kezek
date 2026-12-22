@@ -1,10 +1,10 @@
-import Link from 'next/link';
 
 import { AdminEntityFlowTabs } from '../../_components/AdminEntityFlowTabs';
 
 import { getT } from '@/app/_components/i18n/server';
 import {CategoryForm} from '@/components/admin/categories/CategoryForm';
 import {Button} from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';

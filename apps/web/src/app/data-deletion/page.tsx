@@ -1,8 +1,8 @@
 // apps/web/src/app/data-deletion/page.tsx
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { formatLegalUpdatedAt, getLegalT, type LegalKey } from '@/app/_components/i18n/legal';
+import Link from '@/components/ui/IntentLink';
 import { getPublicSiteHost, getPublicSiteOrigin } from '@/lib/siteOrigin';
 
 export async function generateMetadata(): Promise<Metadata> {

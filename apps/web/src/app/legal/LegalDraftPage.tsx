@@ -1,7 +1,7 @@
-import Link from 'next/link';
 
 import { getLegalT, type LegalKey } from '@/app/_components/i18n/legal';
 import { LegalMarkdown } from '@/components/legal/LegalMarkdown';
+import Link from '@/components/ui/IntentLink';
 import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';
 import { legalDraftBody, parseMarkdown } from '@/lib/legal/legalMarkdown';
 

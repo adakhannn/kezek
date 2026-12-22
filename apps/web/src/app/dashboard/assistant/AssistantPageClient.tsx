@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { useDashboardBizId } from '../components/DashboardBizContext';
@@ -11,6 +10,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ChatText } from '@/components/ChatText';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { BILLING_TIME_ZONE } from '@/lib/billing/billingFormat';

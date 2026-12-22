@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 /** «Мои записи» without a session: one invitation to sign in (client design §4.6, solid primary). */

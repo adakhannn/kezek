@@ -1,9 +1,9 @@
 // apps/web/src/app/admin/businesses/[id]/branches/page.tsx
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { DeleteBranchButton } from '@/components/admin/branches/DeleteBranchButton';
+import Link from '@/components/ui/IntentLink';
 import { readAdminBusinessBranches } from '@/lib/adminPanelReadService';
 import { readPlanAccess } from '@/lib/billing/planAccess';
 import { logError } from '@/lib/log';

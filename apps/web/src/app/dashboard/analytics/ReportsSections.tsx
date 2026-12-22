@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { DayBars, LoadHeatmap } from './ReportsCharts';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { financeIntlLocale, formatMoney } from '@/lib/finance/financeFormat';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import type { ReportSection, ReportsResponse } from '@/lib/reports/reportsTypes';

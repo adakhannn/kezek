@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { BookingsClientWrapper } from './BookingsClientWrapper';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import Link from '@/components/ui/IntentLink';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz'; // <-- твой рабочий хелпер
 import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError } from '@/lib/log';

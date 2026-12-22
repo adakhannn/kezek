@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Fragment, useState, type ReactNode } from 'react';
 
 import {
@@ -20,6 +19,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { planLimitLines } from '@/lib/billing/aiQuotaText';
 import { billingErrorMessage, billingSend, type BillingApiFailure } from '@/lib/billing/billingClient';

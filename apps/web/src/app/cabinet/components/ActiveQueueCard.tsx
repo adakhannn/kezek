@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useMyQueue } from '../queue/useMyQueue';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { fill, isActiveEntry, ticketHeadline, ticketTime } from '@/lib/walkInQueue/clientQueueModel';
 
 /** The active ticket as the first card of «Мои записи» with the «Очередь» label (docs/WALK_IN_QUEUE.md §11). */

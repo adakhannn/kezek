@@ -1,8 +1,8 @@
 // apps/web/src/app/privacy/page.tsx
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { formatLegalUpdatedAt, getLegalT, PRIVACY_UPDATED_AT, type LegalKey } from '@/app/_components/i18n/legal';
+import Link from '@/components/ui/IntentLink';
 import { getPublicSiteHost, getPublicSiteOrigin } from '@/lib/siteOrigin';
 
 export async function generateMetadata(): Promise<Metadata> {

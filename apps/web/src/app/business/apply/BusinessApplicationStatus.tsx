@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import {
@@ -13,6 +12,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

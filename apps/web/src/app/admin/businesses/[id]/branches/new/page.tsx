@@ -1,9 +1,9 @@
 // apps/web/src/app/admin/businesses/[id]/branches/new/page.tsx
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import { BranchForm } from '@/components/admin/branches/BranchForm';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { readPlanAccess } from '@/lib/billing/planAccess';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 

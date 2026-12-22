@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useReportFormat } from './ReportsSections';
 
 import { useFinanceOffText } from '@/app/_components/sections/FinanceOffNote';
+import Link from '@/components/ui/IntentLink';
 import { planDisplayName } from '@/lib/billing/billingFormat';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import type { DigestMetric, DigestPlanRef, WeeklyDigest, WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';

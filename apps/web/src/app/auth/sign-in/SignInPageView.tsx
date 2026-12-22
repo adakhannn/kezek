@@ -1,6 +1,5 @@
 ﻿'use client';
 
-import Link from 'next/link';
 
 import { AuthShell } from '../_components/AuthShell';
 
@@ -10,6 +9,7 @@ import { TelegramBotLogin } from '@/components/auth/TelegramBotLogin';
 import { TelegramLoginWidget } from '@/components/auth/TelegramLoginWidget';
 import { authMethodClass } from '@/components/auth/authMethodStyles';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 
 type SignInPageViewProps = {
     t: (key: string, fallback?: string) => string;

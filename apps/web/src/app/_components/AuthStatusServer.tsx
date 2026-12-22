@@ -1,11 +1,11 @@
 import { unstable_noStore as noStore } from 'next/cache';
-import Link from 'next/link';
 
 import { BUSINESS_APPLY_HREF } from './BusinessEntryLinks';
 import { RoleAndBusinessSwitcher } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
 import { getT } from './i18n/server';
 
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { ShellAccount } from '@/lib/shellAccount';
 import { getShellViewer } from '@/lib/shellViewer';

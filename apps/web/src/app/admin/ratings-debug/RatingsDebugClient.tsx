@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { isValidElement, useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 import { formatDateTime } from '@/lib/dateFormat';
 
 type DebugEntity = {

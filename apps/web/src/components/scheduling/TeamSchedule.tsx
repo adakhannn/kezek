@@ -5,7 +5,6 @@ import {
     type TeamCellState, type TeamDay, type TeamMember, type TeamWeek,
 } from '@shared-client/teamWeek';
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DayEditDialog } from './DayEditDialog';
@@ -19,6 +18,7 @@ import { useBookingsToDecide } from '@/components/dashboard/useBookingsToDecide'
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';

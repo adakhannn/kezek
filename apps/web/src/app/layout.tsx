@@ -43,6 +43,8 @@ const geistMono = localFont({
     display: 'swap',
     adjustFontFallback: false,
     fallback: ['Geist Mono Fallback'],
+    // Codes and ids of the work pages only: a page that shows none of them does not download it.
+    preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {

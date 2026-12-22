@@ -1,11 +1,12 @@
 'use client';
 
 import { clsx } from 'clsx';
-import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { LinkPendingIndicator } from './LinkPendingIndicator';
 import { buttonStyles } from './buttonStyles';
+
+import Link from '@/components/ui/IntentLink';
 
 /**
  * The bottom bar that carries the screen's one primary action (client design §3.5, §3.7).

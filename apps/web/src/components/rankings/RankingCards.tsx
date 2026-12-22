@@ -1,12 +1,12 @@
 'use client';
 
 import type { RankingCity, RankingPeriodKind, SpecialtySlug } from '@shared-client/rankings';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { rankingPeriodText } from '@/lib/rankings/rankingText';
 
 type Place = {

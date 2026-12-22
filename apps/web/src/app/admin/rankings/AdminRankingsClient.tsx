@@ -1,7 +1,6 @@
 'use client';
 
 import { lastFinishedPeriods, type RankingCity, type RankingPeriodKind, type SpecialtySlug } from '@shared-client/rankings';
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -9,6 +8,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
 import { rankingPeriodText } from '@/lib/rankings/rankingText';
 

@@ -1,10 +1,10 @@
 'use client';
 
 import { publicReviewRating } from '@shared-client/reviewRating';
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

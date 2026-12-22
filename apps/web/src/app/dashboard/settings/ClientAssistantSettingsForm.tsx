@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { BILLING_TIME_ZONE, planDisplayName } from '@/lib/billing/billingFormat';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';

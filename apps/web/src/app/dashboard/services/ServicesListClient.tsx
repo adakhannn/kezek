@@ -2,7 +2,6 @@
 
 import { getServiceName } from '@shared-client/i18n';
 import type { ServiceTemplate } from '@shared-client/serviceTemplates';
-import Link from 'next/link';
 
 import DeleteServiceButton from './DeleteServiceButton';
 import { ServiceTemplatesCard } from './ServiceTemplatesCard';
@@ -10,6 +9,7 @@ import { ServiceTemplatesCard } from './ServiceTemplatesCard';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import { buttonStyles } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 
 type Branch = { id: string; name: string };
 

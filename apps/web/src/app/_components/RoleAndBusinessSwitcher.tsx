@@ -2,7 +2,6 @@
 
 import { clsx } from 'clsx';
 import { CircleUser } from 'lucide-react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -10,6 +9,7 @@ import { BusinessEntryLinks } from './BusinessEntryLinks';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
+import Link from '@/components/ui/IntentLink';
 import type { ShellAccount, ShellRoles } from '@/lib/shellAccount';
 import { supabase } from '@/lib/supabaseClient';
 

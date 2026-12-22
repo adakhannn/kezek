@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 
 import { useStaffFinanceOn } from '../staffSelectionContext';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 
 const STORAGE_KEY = 'staff_onboarding_dismissed_v1';
 const DISMISSED = 'kezek-staff-onboarding-dismissed';

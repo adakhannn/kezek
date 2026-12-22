@@ -1,9 +1,9 @@
 import {headers} from 'next/headers';
-import Link from 'next/link';
 
 import NewMemberExisting from './NewMemberExisting';
 
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { isUuid } from '@/lib/validation';

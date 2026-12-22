@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { WalkInQueueAddForm } from './WalkInQueueAddForm';
@@ -30,6 +29,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';

@@ -2,11 +2,11 @@
 
 import { conflictServiceNames, type BookingToDecide, type BookingsToDecide } from '@shared-client/scheduleConflicts';
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 
 import { useBookingsToDecide } from './useBookingsToDecide';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 const ACTION = 'inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
 

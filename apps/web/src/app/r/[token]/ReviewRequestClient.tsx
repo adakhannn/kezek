@@ -1,13 +1,13 @@
 'use client';
 
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import type { ReviewRequestService, ReviewRequestView } from '@/lib/reviewRequests/reviewRequestService';
 
 const COMMENT_MAX = 1000;

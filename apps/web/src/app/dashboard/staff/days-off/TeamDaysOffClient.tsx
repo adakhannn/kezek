@@ -10,7 +10,6 @@ import type {
     DayOffTeamGroup,
     DayOffTeamStaff,
 } from '@shared-client/dayOff';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ConflictsSection, GroupBoard, LogSection, SettingsSection, StaffSection } from './TeamDaysOffSections';
@@ -22,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {

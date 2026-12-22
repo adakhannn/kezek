@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 
@@ -8,6 +7,7 @@ import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
+import Link from '@/components/ui/IntentLink';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';

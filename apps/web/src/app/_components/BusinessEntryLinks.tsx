@@ -2,9 +2,10 @@
 
 import { clsx } from 'clsx';
 import { Store, UserPlus } from 'lucide-react';
-import Link from 'next/link';
 
 import { useLanguage } from './i18n/LanguageProvider';
+
+import Link from '@/components/ui/IntentLink';
 
 /** Where the two applications live; the owner of a listed business is asked on both pages. */
 export const BUSINESS_APPLY_HREF = '/business/apply';

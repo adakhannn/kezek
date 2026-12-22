@@ -1,9 +1,9 @@
-import Link from 'next/link';
 
 import BranchForm from '../BranchForm';
 
 import { getT } from '@/app/_components/i18n/server';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { readPlanAccess } from '@/lib/billing/planAccess';

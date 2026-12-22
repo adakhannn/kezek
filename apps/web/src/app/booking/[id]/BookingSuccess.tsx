@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { whenLine, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
 import { buttonStyles } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { SuccessCheck } from '@/components/ui/SuccessCheck';
 import { formatDateInTz, getBusinessTimezone } from '@/lib/time';

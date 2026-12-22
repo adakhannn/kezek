@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardBizId, useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import Link from '@/components/ui/IntentLink';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { formatMoney } from '@/lib/finance/financeFormat';

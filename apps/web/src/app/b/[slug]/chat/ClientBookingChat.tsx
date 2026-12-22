@@ -1,7 +1,6 @@
 'use client';
 
 import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { staffTalkForBot, useStaffChat } from './useStaffChat';
@@ -12,6 +11,7 @@ import { VoiceButton, withVoice } from '@/components/VoiceButton';
 import { StaffChatMessages } from '@/components/clientChat/StaffChatMessages';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { parseSseFrames, spreadSlots, type BookingsEvent, type SlotsEvent } from '@/lib/assistant/assistantSse';

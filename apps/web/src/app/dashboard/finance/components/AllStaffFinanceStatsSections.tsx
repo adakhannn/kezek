@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 
 
 import type { BranchOption, FinancePreliminary, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
 
 import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
+import Link from '@/components/ui/IntentLink';
 import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
 
 

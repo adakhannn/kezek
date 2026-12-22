@@ -1,11 +1,11 @@
 // apps/web/src/app/admin/businesses/[id]/branches/[branchId]/page.tsx
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { BranchForm } from '@/components/admin/branches/BranchForm';
 import { BranchScheduleEditor } from '@/components/admin/branches/BranchScheduleEditor';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { readAdminBranchDetail } from '@/lib/adminPanelReadService';
 import { logError } from '@/lib/log';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';

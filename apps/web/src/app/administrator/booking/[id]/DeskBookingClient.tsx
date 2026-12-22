@@ -2,7 +2,6 @@
 
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { formatInTimeZone } from 'date-fns-tz';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -13,6 +12,7 @@ import { BookingHistoryBlock } from '@/app/booking/[id]/BookingHistoryBlock';
 import { BookingTeamActions } from '@/app/booking/[id]/BookingTeamActions';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusChip } from '@/components/ui/StatusChip';
 import type { DeskBookingCard } from '@/lib/administrator/desk';

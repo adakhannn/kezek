@@ -1,11 +1,11 @@
 // apps/web/src/app/admin/businesses/[id]/members/page.tsx
-import Link from 'next/link';
 
 import MembersClient from './MembersClient';
 
 export const dynamic = 'force-dynamic';
 
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { isUuid } from '@/lib/validation';

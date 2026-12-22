@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 
 import StaffAvatarUpload from './avatar/StaffAvatarUpload';
 import { StaffOnboarding } from './components/StaffOnboarding';
@@ -9,6 +8,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { StaffRankingCard } from '@/components/rankings/RankingCards';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import Link from '@/components/ui/IntentLink';
 import { transliterate } from '@/lib/transliterate';
 
 

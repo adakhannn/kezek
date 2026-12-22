@@ -1,6 +1,5 @@
 // apps/web/src/app/admin/users/page.tsx
 import {cookies, headers} from 'next/headers';
-import Link from 'next/link';
 import {redirect} from 'next/navigation';
 
 import { AdminEntityFlowTabs } from '../_components/AdminEntityFlowTabs';
@@ -9,6 +8,7 @@ import UsersClient from './UsersClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import {Button} from '@/components/ui/Button';
+import Link from '@/components/ui/IntentLink';
 import { readAdminUserStats } from '@/lib/adminPanelReadService';
 import type { AdminUserStats } from '@/lib/adminUserStats';
 import { logWarn } from '@/lib/log';

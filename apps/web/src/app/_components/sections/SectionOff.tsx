@@ -1,7 +1,6 @@
 'use client';
 
 import type { SwitchableSection } from '@shared-client/sections';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -11,6 +10,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import Link from '@/components/ui/IntentLink';
 
 /** «Включить» right where the owner meets a section that is off. */
 function useTurnOn(section: SwitchableSection) {

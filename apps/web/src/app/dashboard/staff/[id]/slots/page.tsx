@@ -1,9 +1,9 @@
 import { formatInTimeZone } from 'date-fns-tz';
-import Link from 'next/link';
 
 import { getT } from '@/app/_components/i18n/server';
 import Client from '@/app/dashboard/staff/[id]/slots/Client';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import Link from '@/components/ui/IntentLink';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { getBusinessTimezone } from '@/lib/time';

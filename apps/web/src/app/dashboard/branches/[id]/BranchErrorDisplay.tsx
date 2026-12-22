@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 export default function BranchErrorDisplay() {
     const { t } = useLanguage();

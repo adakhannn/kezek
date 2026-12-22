@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { launchStepTitle } from './home/dashboardHomeViewModel';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 import type { LaunchChecklist } from '@/lib/launchChecklist';
 
 /** The query flag a create form adds to the list it returns to. */

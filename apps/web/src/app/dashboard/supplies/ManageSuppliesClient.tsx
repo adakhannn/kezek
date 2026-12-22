@@ -1,7 +1,6 @@
 'use client';
 
 import { SUPPLY_LIMITS, type SupplyFinishResult, type SupplyRound, type SupplySettings } from '@shared-client/supplies';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import {
@@ -23,6 +22,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
     MANAGER_SUPPLIES,

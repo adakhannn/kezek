@@ -8,7 +8,6 @@ import {
     type SpecialtySlug,
 } from '@shared-client/rankings';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { FavoriteHeart } from '../_components/favorites/FavoriteHeart';
@@ -18,6 +17,7 @@ import { getServerLocale, getT, type I18nKey } from '../_components/i18n/server'
 import { TopFilters } from './TopFilters';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import Link from '@/components/ui/IntentLink';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { logError } from '@/lib/log';

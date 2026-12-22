@@ -1,12 +1,12 @@
 // apps/web/src/app/admin/roles/page.tsx
 import {headers} from 'next/headers';
-import Link from 'next/link';
 
 import { AdminEntityFlowTabs } from '../_components/AdminEntityFlowTabs';
 
 import RolesClient from './RolesClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import Link from '@/components/ui/IntentLink';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 

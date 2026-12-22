@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo, useState, useCallback } from 'react';
 
 import ActionButtons from './ActionButtons';
 import CancelInvitationButton from './CancelInvitationButton';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import Link from '@/components/ui/IntentLink';
 
 type StaffRow = {
     id: string;
