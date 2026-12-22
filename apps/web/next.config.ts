@@ -94,6 +94,8 @@ const nextConfig: NextConfig = {
     
     // Оптимизации для bundle size
     compiler: {
+        // Errors only (ARCH-04): the unused tracing code of the Sentry SDK is left out of the bundles.
+        define: { __SENTRY_TRACING__: false },
         // Удаляем console.log в production
         removeConsole: process.env.NODE_ENV === 'production' ? {
             exclude: ['error', 'warn'],

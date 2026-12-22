@@ -4,7 +4,8 @@
  * ARCH-04: только ошибки, без трассировки и Session Replay; события очищаются (sentryMonitoring.ts),
  * залогированные ошибки и ErrorBoundary уходят через репортёр логгера.
  */
-import * as Sentry from '@sentry/nextjs';
+// By name, never `import * as Sentry`: an object with the whole SDK keeps Session Replay in the script of every page.
+import { addBreadcrumb, captureException, captureMessage, flush, getIsolationScope, init, isInitialized, withScope } from '@sentry/nextjs';
 
 import { setMonitoringReporter } from './lib/monitoring';
 import { createSentryReporter, safeBeforeSend, scrubBreadcrumb } from './lib/sentryMonitoring';
@@ -12,7 +13,7 @@ import { createSentryReporter, safeBeforeSend, scrubBreadcrumb } from './lib/sen
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
 if (dsn) {
-    Sentry.init({
+    init({
         dsn,
         enabled: process.env.NODE_ENV === 'production',
         sendDefaultPii: false,
@@ -25,5 +26,8 @@ if (dsn) {
         beforeSend: (event) => safeBeforeSend(event, { dropConsole: false }),
         beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb, { dropConsole: false }),
     });
-    setMonitoringReporter(createSentryReporter(Sentry, { server: false }));
+    setMonitoringReporter(createSentryReporter(
+        { addBreadcrumb, captureException, captureMessage, flush, getIsolationScope, isInitialized, withScope },
+        { server: false },
+    ));
 }

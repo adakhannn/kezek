@@ -1,6 +1,6 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
+import { captureException } from '@sentry/nextjs';
 import { useEffect } from 'react';
 
 import { LanguageProvider, useLanguage } from './_components/i18n/LanguageProvider';
@@ -19,7 +19,7 @@ export default function GlobalError({
 }) {
     useEffect(() => {
         if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-            Sentry.captureException(error);
+            captureException(error);
         }
     }, [error]);
 

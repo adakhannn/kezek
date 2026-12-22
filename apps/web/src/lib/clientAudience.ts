@@ -1,5 +1,6 @@
 import { AUDIENCE_STORAGE_KEY, isClientAudience, type ClientAudience } from '@shared-client/audience';
 import { cookies } from 'next/headers';
+import { unstable_rethrow } from 'next/navigation';
 
 import { logWarn } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -58,6 +59,7 @@ export async function resolveViewerAudience(): Promise<ViewerAudience> {
         const { data } = await supabase.auth.getUser();
         userId = data.user?.id ?? null;
     } catch (error) {
+        unstable_rethrow(error); // Next.js: cookies read during a prerender
         logWarn('ClientAudience', 'Could not read the session; using the cookie choice', error);
         return { audience: cookieAudience, signedIn: false, asked: cookieAsked };
     }

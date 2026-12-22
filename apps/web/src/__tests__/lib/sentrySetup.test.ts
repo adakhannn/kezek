@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 jest.mock('@sentry/nextjs', () => ({
@@ -42,6 +42,13 @@ describe('Sentry setup', () => {
         const src = path.join(process.cwd(), 'src');
         expect(existsSync(path.join(src, 'instrumentation-client.ts'))).toBe(true);
         expect(existsSync(path.join(src, 'sentry.client.config.ts'))).toBe(false);
+    });
+
+    // An object with the whole SDK kept Session Replay (about 100 KB gzip) in the script of every page.
+    test.each(['instrumentation-client.ts', 'app/global-error.tsx'])('%s imports the Sentry functions by name', (file) => {
+        const source = readFileSync(path.join(process.cwd(), 'src', file), 'utf8');
+        expect(source).toContain("from '@sentry/nextjs'");
+        expect(source).not.toMatch(/^import (\* as|Sentry)/m);
     });
 
     test('browser: errors only, no replay, scrubbing hooks, reporter only with a DSN', () => {

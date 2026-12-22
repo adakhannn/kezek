@@ -37,6 +37,13 @@ test('an invalid Supabase configuration is "unavailable", a missing session is "
     expect(mockGetUserRoleProfile).not.toHaveBeenCalled();
 });
 
+test('the signal Next throws for cookies during a prerender is passed on, not logged as an error', async () => {
+    const signal = Object.assign(new Error('Dynamic server usage'), { digest: 'DYNAMIC_SERVER_USAGE' });
+    mockCreateServerClient.mockRejectedValueOnce(signal);
+    await expect(getShellViewer()).rejects.toBe(signal);
+    expect(logWarn).not.toHaveBeenCalled();
+});
+
 test('one profile query gives the label and the reminder; roles come from the role profile', async () => {
     const supabase = client({ id: 'u1', email: 'u1@example.test' }, { full_name: '  Aida ', telegram_id: null, telegram_verified: null });
     mockCreateServerClient.mockResolvedValueOnce(supabase);

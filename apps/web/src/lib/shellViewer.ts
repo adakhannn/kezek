@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { unstable_rethrow } from 'next/navigation';
 import { cache } from 'react';
 
 import { getUserRoleProfile } from '@/lib/authContext';
@@ -31,6 +32,8 @@ async function loadShellViewer(): Promise<ShellViewer> {
     try {
         supabase = await createSupabaseServerClient();
     } catch (error) {
+        // Reading cookies while a page is prerendered throws Next's own signal, not a configuration error.
+        unstable_rethrow(error);
         logWarn('ShellViewer', 'Supabase runtime configuration is invalid', error);
         return { status: 'unavailable' };
     }
