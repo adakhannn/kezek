@@ -39,7 +39,6 @@ export const staffDaysOffKy: Record<keyof typeof staffDaysOffRu, string> = {
     'staffDaysOff.bookingsHint': 'Жетекчиден жазылууларды башка убакытка которууну сураныңыз, андан кийин күндү тандаңыз.',
     'staffDaysOff.groupNote': 'Бул филиалдар менен жалпы дем алыш: {branches}',
     'staffDaysOff.takenToast': 'Бул күндү азыр эле {name} алды',
-    'staffDaysOff.updated': 'Экран жаңыланды',
     'staffDaysOff.picked': 'Дем алыш күнүңүз: {date}',
     'staffDaysOff.cancelled': '{date} дем алышы жокко чыгарылды',
     'staffDaysOff.loadError': 'Дем алыш күндөрдү жүктөө мүмкүн болгон жок',

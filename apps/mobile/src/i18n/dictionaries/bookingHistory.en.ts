@@ -45,7 +45,6 @@ export const bookingHistoryEn: Record<keyof typeof bookingHistoryRu, string> = {
     'cancelRequest.settingMasters': 'Masters too',
     'cancelRequest.settingMastersHint': 'A master cancels their own bookings before the visit starts. You get a message.',
     'cancelRequest.settingOwnerOnly': 'Only the owner can change this.',
-    'cancelRequest.settingSaved': 'Saved.',
     'cancelRequest.settingError': 'Could not save the setting.',
     'cancelRequest.settingLoadError': 'Could not load the setting.',
     'bookingCancelled.byBusiness': 'The salon cancelled the booking',

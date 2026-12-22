@@ -4,8 +4,6 @@
  */
 export const manageDaysOffRu = {
     'manageDaysOff.title': 'Выходные команды',
-    'manageDaysOff.entryOn': 'Мастера выбирают сами',
-    'manageDaysOff.entryOff': 'Выключено',
     'manageDaysOff.week.prev': 'Прошлая',
     'manageDaysOff.week.current': 'Текущая',
     'manageDaysOff.week.next': 'Следующая',

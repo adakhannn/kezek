@@ -2,8 +2,6 @@ import type { manageDaysOffRu } from './manageDaysOff.ru';
 
 export const manageDaysOffKy: Record<keyof typeof manageDaysOffRu, string> = {
     'manageDaysOff.title': 'Команданын дем алыштары',
-    'manageDaysOff.entryOn': 'Чеберлер өздөрү тандашат',
-    'manageDaysOff.entryOff': 'Өчүрүлгөн',
     'manageDaysOff.week.prev': 'Өткөн',
     'manageDaysOff.week.current': 'Ушул',
     'manageDaysOff.week.next': 'Кийинки',

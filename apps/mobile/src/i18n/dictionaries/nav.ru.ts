@@ -12,7 +12,6 @@ export const navRu = {
     'nav.staff': 'Работа',
     'nav.staffTab': 'Работа',
     'nav.map': 'Карта филиалов',
-    'nav.booking': 'Запись',
     'nav.shifts': 'Смены и статистика',
     'nav.shiftQuick': 'Моя смена',
     'nav.checkingAccess': 'Проверяем доступ...',

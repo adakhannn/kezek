@@ -2,8 +2,6 @@ import type { favoritesRu } from './favorites.ru';
 
 export const favoritesEn: Record<keyof typeof favoritesRu, string> = {
     'favorites.title': 'Favorites',
-    'favorites.add': 'Add to favorites',
-    'favorites.remove': 'Remove from favorites',
     'favorites.added': 'Added to favorites',
     'favorites.removed': 'Removed from favorites',
     'favorites.pickBranch': 'Which branch to add?',

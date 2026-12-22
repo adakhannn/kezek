@@ -16,7 +16,6 @@ export const timeOffRequestsEn: Record<keyof typeof timeOffRequestsRu, string> =
     'timeOffRequests.invalid.long': 'At most 93 days in a row.',
     'timeOffRequests.invalid.text': 'The comment is up to 240 characters.',
     'timeOffRequests.mine': 'My requests',
-    'timeOffRequests.mineEmpty': 'No requests yet.',
     'timeOffRequests.withdraw': 'Withdraw',
     'timeOffRequests.withdrawn': 'Request withdrawn',
     'timeOffRequests.status.pending': 'Waiting for an answer',

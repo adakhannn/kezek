@@ -42,7 +42,6 @@ export const financeEn: Record<keyof typeof financeRu, string> = {
     'finance.cash.emptyHint': 'Visits appear when masters add clients to their shift.',
     'finance.cash.previousDay': 'Previous day',
     'finance.cash.failed': 'Could not load the daily cash',
-    'finance.cash.tipsNote': 'Tips go to the master and are not counted in the register.',
     'finance.cash.tipsLine': 'Tips for masters: {amount}',
     'finance.cash.openShifts': 'Open shifts: {count} — the sums are preliminary',
     'finance.cash.lines': 'Visits: {count}',

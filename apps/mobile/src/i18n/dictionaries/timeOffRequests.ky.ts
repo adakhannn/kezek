@@ -16,7 +16,6 @@ export const timeOffRequestsKy: Record<keyof typeof timeOffRequestsRu, string> =
     'timeOffRequests.invalid.long': 'Катары менен 93 күндөн ашпасын.',
     'timeOffRequests.invalid.text': 'Комментарий 240 белгиге чейин.',
     'timeOffRequests.mine': 'Менин суроолорум',
-    'timeOffRequests.mineEmpty': 'Азырынча суроо жок.',
     'timeOffRequests.withdraw': 'Кайтарып алуу',
     'timeOffRequests.withdrawn': 'Суроо кайтарылып алынды',
     'timeOffRequests.status.pending': 'Жооп күтүүдө',

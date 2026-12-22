@@ -45,7 +45,6 @@ export const financeRu = {
     'finance.cash.emptyHint': 'Визиты появляются, когда мастера добавляют клиентов в смену.',
     'finance.cash.previousDay': 'Предыдущий день',
     'finance.cash.failed': 'Не удалось загрузить кассу за день',
-    'finance.cash.tipsNote': 'Чаевые отдаются мастеру и в кассу не входят.',
     'finance.cash.tipsLine': 'Чаевые мастерам: {amount}',
     'finance.cash.openShifts': 'Открытых смен: {count} — суммы предварительные',
     'finance.cash.lines': 'Визиты: {count}',

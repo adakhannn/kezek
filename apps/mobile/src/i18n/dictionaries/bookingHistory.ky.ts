@@ -45,7 +45,6 @@ export const bookingHistoryKy: Record<keyof typeof bookingHistoryRu, string> = {
     'cancelRequest.settingMasters': 'Мастерлер да',
     'cancelRequest.settingMastersHint': 'Мастер өз жазылууларын визит башталганга чейин өзү жокко чыгарат. Сизге билдирүү келет.',
     'cancelRequest.settingOwnerOnly': 'Ээси гана өзгөртө алат.',
-    'cancelRequest.settingSaved': 'Сакталды.',
     'cancelRequest.settingError': 'Жөндөөнү сактоо мүмкүн болгон жок.',
     'cancelRequest.settingLoadError': 'Жөндөөнү жүктөө мүмкүн болгон жок.',
     'bookingCancelled.byBusiness': 'Салон жазылууну жокко чыгарды',

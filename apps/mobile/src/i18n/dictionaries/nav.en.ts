@@ -13,7 +13,6 @@ export const navEn: Record<keyof typeof navRu, string> = {
     'nav.staff': 'Work',
     'nav.staffTab': 'Work',
     'nav.map': 'Branches map',
-    'nav.booking': 'Booking',
     'nav.shifts': 'Shifts and statistics',
     'nav.shiftQuick': 'My shift',
     'nav.checkingAccess': 'Checking access...',

@@ -13,7 +13,6 @@ export const navKy: Record<keyof typeof navRu, string> = {
     'nav.staff': 'Иш',
     'nav.staffTab': 'Иш',
     'nav.map': 'Филиалдар картасы',
-    'nav.booking': 'Жазылуу',
     'nav.shifts': 'Сменалар жана статистика',
     'nav.shiftQuick': 'Менин сменам',
     'nav.checkingAccess': 'Кирүү укугун текшерип жатабыз...',

@@ -45,7 +45,6 @@ export const bookingHistoryRu = {
     'cancelRequest.settingMasters': 'Ещё и мастера',
     'cancelRequest.settingMastersHint': 'Мастер сам отменяет свои записи до начала визита. Вы получите сообщение.',
     'cancelRequest.settingOwnerOnly': 'Изменить может только владелец.',
-    'cancelRequest.settingSaved': 'Сохранено.',
     'cancelRequest.settingError': 'Не удалось сохранить настройку.',
     'cancelRequest.settingLoadError': 'Не удалось загрузить настройку.',
     'bookingCancelled.byBusiness': 'Салон отменил запись',

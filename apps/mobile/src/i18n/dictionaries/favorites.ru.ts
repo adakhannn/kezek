@@ -4,8 +4,6 @@
  */
 export const favoritesRu = {
     'favorites.title': 'Избранное',
-    'favorites.add': 'Добавить в избранное',
-    'favorites.remove': 'Убрать из избранного',
     'favorites.added': 'Добавлено в избранное',
     'favorites.removed': 'Убрано из избранного',
     'favorites.pickBranch': 'Какой филиал добавить?',

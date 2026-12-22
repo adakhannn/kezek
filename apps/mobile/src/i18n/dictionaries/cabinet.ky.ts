@@ -50,11 +50,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.codeDigits': 'Кодда цифралар гана болушу керек',
 
     // utils/format.ts
-    'cabinet.format.justNow': 'азыр эле',
-    'cabinet.format.minutesAgo': '{count} мүн. мурун',
-    'cabinet.format.hoursAgo': '{count} саат мурун',
-    'cabinet.format.yesterday': 'кечээ',
-    'cabinet.format.daysAgo': '{count} күн мурун',
     'cabinet.format.currency': 'сом',
 
     // lib/signOut.ts

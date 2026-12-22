@@ -2,8 +2,6 @@ import type { favoritesRu } from './favorites.ru';
 
 export const favoritesKy: Record<keyof typeof favoritesRu, string> = {
     'favorites.title': 'Тандалгандар',
-    'favorites.add': 'Тандалгандарга кошуу',
-    'favorites.remove': 'Тандалгандардан алып салуу',
     'favorites.added': 'Тандалгандарга кошулду',
     'favorites.removed': 'Тандалгандардан алынды',
     'favorites.pickBranch': 'Кайсы филиалды кошосуз?',

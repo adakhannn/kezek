@@ -50,11 +50,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.codeDigits': 'The code must contain digits only',
 
     // utils/format.ts
-    'cabinet.format.justNow': 'just now',
-    'cabinet.format.minutesAgo': '{count} min ago',
-    'cabinet.format.hoursAgo': '{count} h ago',
-    'cabinet.format.yesterday': 'yesterday',
-    'cabinet.format.daysAgo': '{count} d ago',
     'cabinet.format.currency': 'som',
 
     // lib/signOut.ts

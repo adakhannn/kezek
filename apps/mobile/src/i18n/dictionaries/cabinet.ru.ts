@@ -53,11 +53,6 @@ export const cabinetRu = {
     'cabinet.validation.codeDigits': 'Код должен содержать только цифры',
 
     // utils/format.ts
-    'cabinet.format.justNow': 'только что',
-    'cabinet.format.minutesAgo': '{count} мин. назад',
-    'cabinet.format.hoursAgo': '{count} ч. назад',
-    'cabinet.format.yesterday': 'вчера',
-    'cabinet.format.daysAgo': '{count} дн. назад',
     'cabinet.format.currency': 'сом',
 
     // lib/signOut.ts

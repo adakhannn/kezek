@@ -39,7 +39,6 @@ export const staffDaysOffEn: Record<keyof typeof staffDaysOffRu, string> = {
     'staffDaysOff.bookingsHint': 'Ask the owner to move the bookings, then pick the day.',
     'staffDaysOff.groupNote': 'Shared day off with branches: {branches}',
     'staffDaysOff.takenToast': '{name} has just taken this day',
-    'staffDaysOff.updated': 'Screen updated',
     'staffDaysOff.picked': 'Your day off: {date}',
     'staffDaysOff.cancelled': 'Day off {date} cancelled',
     'staffDaysOff.loadError': 'Could not load days off',

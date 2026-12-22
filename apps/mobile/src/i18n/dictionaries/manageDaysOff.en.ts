@@ -2,8 +2,6 @@ import type { manageDaysOffRu } from './manageDaysOff.ru';
 
 export const manageDaysOffEn: Record<keyof typeof manageDaysOffRu, string> = {
     'manageDaysOff.title': 'Team days off',
-    'manageDaysOff.entryOn': 'Staff pick their own',
-    'manageDaysOff.entryOff': 'Off',
     'manageDaysOff.week.prev': 'Last',
     'manageDaysOff.week.current': 'This',
     'manageDaysOff.week.next': 'Next',
