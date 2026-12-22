@@ -10464,6 +10464,7 @@ export type Database = {
                 Returns: {
                     "end_at": string;
                     "id": string;
+                    "salon": Json;
                     "services": Json;
                     "staff_name": string;
                     "start_at": string;

@@ -67,6 +67,7 @@ export const serverNotificationsRu = {
     'server.notifications.link': 'Ссылка',
     'server.notifications.openBookingInSystem': 'Открыть бронь в системе',
     'server.notifications.openBooking': 'Открыть бронь',
+    'server.notifications.calendarNote': 'Если салон перенесёт запись, новое время будет на её странице.',
     'server.notifications.emailFooter': 'Письмо отправлено автоматически системой Kezek',
     'server.notifications.durationMinutes': '{minutes} мин',
     'server.notifications.price': '{amount} сом',

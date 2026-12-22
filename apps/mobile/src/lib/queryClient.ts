@@ -9,12 +9,21 @@ import { shouldRetryQuery } from './retryPolicy';
  * pause instead of failing and retrying, and `refetchOnReconnect` fires when it comes back.
  * Offline only on an explicit `false`, as useNetworkStatus decides (M4).
  */
-export function connectOnlineManager(network: Pick<typeof Network, 'addNetworkStateListener'> = Network): void {
+export function connectOnlineManager(network: Pick<typeof Network, 'addNetworkStateListener'> & Partial<Pick<typeof Network, 'getNetworkStateAsync'>> = Network): void {
     if (typeof network.addNetworkStateListener !== 'function') return;
     onlineManager.setEventListener((setOnline) => {
-        const subscription = network.addNetworkStateListener((state) => {
+        const apply = (state: Pick<Network.NetworkState, 'isConnected' | 'isInternetReachable'>) =>
             setOnline(state.isConnected !== false && state.isInternetReachable !== false);
+        let changed = false;
+        const subscription = network.addNetworkStateListener((state) => {
+            changed = true;
+            apply(state);
         });
+        // The listener tells only changes. Opened without a connection, the app stayed «online», its queries
+        // failed instead of waiting, and the connection coming back refetched nothing (B-039).
+        void network.getNetworkStateAsync?.().then((state) => {
+            if (!changed) apply(state);
+        }).catch(() => undefined);
         return () => subscription.remove();
     });
 }

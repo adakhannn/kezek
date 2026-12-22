@@ -41,11 +41,11 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.current.toPay': 'Төлөө керек: {amount}',
 
     'billing.over.title': 'Тарифтин чеги ашты',
-    'billing.over.message': 'Чектен ашык устаттарды жана филиалдарды кошууга жана иштетүүгө болбойт. Ылайыктуу тарифти тандаңыз же ашыкча устаттарды өчүрүңүз. Онлайн жазылуу лимиттин чегиндеги чеберлерде гана калат — кимди калтырууну төмөндө тандаңыз (болбосо эрте кошулгандар калат). Калгандарына ресепшн аркылуу жазса болот.',
+    'billing.over.message': 'Чектен ашык устаттарды жана филиалдарды кошууга жана иштетүүгө болбойт. Ылайыктуу тарифти тандаңыз же ашыкча устаттарды өчүрүңүз. Онлайн жазылуу лимиттин чегиндеги чеберлерде гана калат — кимди калтырууну төмөндө тандаңыз (болбосо эрте кошулгандар калат). Калгандарына кардарларды календарда өзүңүз жазасыз.',
     'billing.onlineStaff.title': 'Онлайн жазылууну ким кабыл алат',
-    'billing.onlineStaff.description': 'Тарифте онлайн жазылуу {limit} чеберге жеткиликтүү. Кимге калтырууну белгилеңиз; калгандары ресепшн аркылуу иштейт.',
+    'billing.onlineStaff.description': 'Тарифте онлайн жазылуу {limit} чеберге жеткиликтүү. Кимге калтырууну белгилеңиз; калгандарына кардарларды календарда өзүңүз жазасыз.',
     'billing.onlineStaff.online': 'онлайн',
-    'billing.onlineStaff.deskOnly': 'ресепшн гана',
+    'billing.onlineStaff.deskOnly': 'онлайн жазылуусуз',
     'billing.onlineStaff.count': '{limit} ичинен {count} тандалды',
     'billing.onlineStaff.save': 'Сактоо',
     'billing.onlineStaff.saved': 'Сакталды: онлайн жазылуу тандалган чеберлерде.',
@@ -85,7 +85,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.usage.aiPrelaunchTitle': 'Тарифтер ишке киргенге чейинки ИИ-функциялар',
 
     'billing.plans.title': 'Тарифтер',
-    'billing.plans.includes': 'Бардык тарифтерде: онлайн жазылуу, календарь, ресепшен, кызматтар, сменалар, рейтингдер, Telegram, e-mail жана push билдирүүлөр, негизги аналитика.',
+    'billing.plans.includes': 'Бардык тарифтерде: онлайн жазылуу, календарь, кызматтар, сменалар, рейтингдер, Telegram, e-mail жана push билдирүүлөр, негизги аналитика.',
     'billing.plans.month': 'Ай',
     'billing.plans.year': 'Жыл',
     'billing.plans.perMonth': 'айына {price}',

@@ -108,6 +108,18 @@ describe('booking details (§4.5)', () => {
         openURL.mockRestore();
     });
 
+    // docs/BUGS.md B-041: the WhatsApp number may differ, and it may be the only contact.
+    test('WhatsApp has its own number; a salon with WhatsApp only has no «Позвонить»', async () => {
+        const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        details({ business: { ...upcoming.business, phones: [], whatsapp: '+996 700 222 333' } });
+        withClient(<BookingDetailsScreen />);
+
+        fireEvent.press(await screen.findByLabelText('Написать в WhatsApp'));
+        await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://wa.me/996700222333'));
+        expect(screen.queryByLabelText('Позвонить')).toBeNull();
+        openURL.mockRestore();
+    });
+
     test('the track starts at «В ожидании»; the details are salon, master and branch (short address, tap → map)', async () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
         details({ status: 'hold' });

@@ -67,6 +67,7 @@ export const serverNotificationsEn = {
     'server.notifications.link': 'Link',
     'server.notifications.openBookingInSystem': 'Open the booking in Kezek',
     'server.notifications.openBooking': 'Open the booking',
+    'server.notifications.calendarNote': 'If the salon moves the booking, its page shows the new time.',
     'server.notifications.emailFooter': 'This email was sent automatically by Kezek',
     'server.notifications.durationMinutes': '{minutes} min',
     'server.notifications.price': '{amount} som',

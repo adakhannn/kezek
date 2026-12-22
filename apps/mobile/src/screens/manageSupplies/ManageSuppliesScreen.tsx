@@ -359,7 +359,6 @@ export default function ManageSuppliesScreen() {
                         title={t('supplies.emptyTitle')}
                         message={inactive ? undefined : t('manageSupplies.emptyMessage')}
                         compact
-                        action={inactive ? undefined : <Button title={t('supplies.add')} onPress={flow.openAdd} variant="outline" />}
                     />
                 )}
             </Section>

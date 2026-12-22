@@ -15,7 +15,8 @@ import { loadBranchWeekHours } from '@/lib/publicBranchHours';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
-import { generateAlternates } from '@/lib/seo';
+import { generateAlternates, getBaseUrl } from '@/lib/seo';
+import { salonPreviewImage, socialPreview } from '@/lib/socialPreview';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export async function generateMetadata({
@@ -44,11 +45,14 @@ export async function generateMetadata({
     const businessName = data.biz.name || fallbackName;
     const titleTemplate = t('business.seo.title');
     const descTemplate = t('business.seo.description');
+    const title = titleTemplate.replace('{businessName}', businessName);
+    const description = descTemplate.replace('{businessName}', businessName);
 
     return {
-        title: titleTemplate.replace('{businessName}', businessName),
-        description: descTemplate.replace('{businessName}', businessName),
+        title,
+        description,
         alternates: generateAlternates(`/b/${slug}`),
+        openGraph: socialPreview({ title, description, url: `${getBaseUrl()}/b/${slug}`, image: salonPreviewImage(data.biz) }),
     };
 }
 

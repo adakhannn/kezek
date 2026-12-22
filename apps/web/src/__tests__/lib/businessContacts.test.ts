@@ -1,4 +1,4 @@
-import { resolvePublicContacts, validatePublicContacts, whatsAppHref } from '@/lib/businessContacts';
+import { resolvePublicContacts, validatePublicContacts, visitContacts, whatsAppHref } from '@/lib/businessContacts';
 
 describe('businessContacts', () => {
     it('normalizes business-owned public contacts', () => {
@@ -86,6 +86,17 @@ describe('businessContacts', () => {
             website: null,
             source: 'none',
         });
+    });
+
+    // docs/BUGS.md B-041: the visit page, the app and the messages knew only the old businesses.phones.
+    it.each([
+        ['the branch first, then the old list', { contact_phone: '+1', phones: ['+2', '+1'] }, { contact_phone: '+3' }, { phone: '+3', whatsapp: '+3', phones: ['+3', '+2', '+1'] }],
+        ['the business\'s own number and WhatsApp', { contact_phone: '+1', contact_whatsapp: '+9', phones: null }, null, { phone: '+1', whatsapp: '+9', phones: ['+1'] }],
+        ['an old business: its list', { phones: [' +2 ', ''] }, { inherit_business_contacts: true }, { phone: '+2', whatsapp: '+2', phones: ['+2'] }],
+        ['a branch on its own: nothing of the business', { contact_phone: '+1', phones: ['+2'] }, { inherit_business_contacts: false }, { phone: null, whatsapp: null, phones: [] }],
+        ['no business read', null, null, { phone: null, whatsapp: null, phones: [] }],
+    ])('visitContacts: %s', (_name, business, branch, expected) => {
+        expect(visitContacts(business, branch)).toEqual(expected);
     });
 
     it('builds a WhatsApp deep link without formatting symbols', () => {

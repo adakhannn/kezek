@@ -52,6 +52,12 @@ describe('buildIcs', () => {
         expect(ics).toContain('\r\nSEQUENCE:3\r\n');
     });
 
+    it('reminds before the start only when asked', () => {
+        expect(unfold(buildIcs({ ...base, reminderMinutes: 120 }))).toContain(
+            '\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Стрижка — Low Fade\r\nTRIGGER:-PT120M\r\nEND:VALARM\r\nEND:VEVENT\r\n');
+        expect(buildIcs(base)).not.toContain('VALARM');
+    });
+
     it('rejects invalid dates instead of emitting NaN', () => {
         expect(() => buildIcs({ ...base, startISO: 'not-a-date' })).toThrow('ICS_INVALID_DATE');
     });

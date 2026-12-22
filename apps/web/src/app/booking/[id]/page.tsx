@@ -8,6 +8,8 @@ import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { holdsBookingBranch } from '@/lib/administrator/branchHeld';
 import { publicCancellation, publicMove, readBookingCancellation, readBookingHistory, readBookingMove } from '@/lib/bookingHistoryService';
+import { receiptSalon } from '@/lib/bookingReceipt';
+import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
 import { logError } from '@/lib/log';
 import { canWaitForDecision, readBookingDayClosed } from '@/lib/scheduling/bookingDayClosed';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -74,8 +76,8 @@ export default async function BookingPage({
       id,status,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,biz_id,branch_id,staff_id,service_id,
       services:services!bookings_service_id_fkey(id, name_ru, name_ky, name_en, duration_min, price_from, price_to),
       staff:staff!bookings_staff_id_fkey(full_name, avatar_url),
-      biz:businesses!bookings_biz_id_fkey(tz, name, slug, phones),
-      branch:branches!bookings_branch_id_fkey(name, address, lat, lon),
+      biz:businesses!bookings_biz_id_fkey(tz, name, slug, phones, contact_phone, contact_whatsapp),
+      branch:branches!bookings_branch_id_fkey(name, address, lat, lon, contact_phone, contact_whatsapp, inherit_business_contacts),
       booking_services (
         service_id,
         order_index,
@@ -135,8 +137,9 @@ export default async function BookingPage({
               ]
             : null;
     const master = single(data.staff as { full_name?: string | null; avatar_url?: string | null } | null);
-    const biz = single(data.biz as { tz?: string | null; name?: string | null; slug?: string | null; phones?: string[] | null } | null);
-    const branch = single(data.branch as { name?: string | null; address?: string | null; lat?: number | null; lon?: number | null } | null);
+    const biz = single(data.biz as (PublicContactFields & { tz?: string | null; name?: string | null; slug?: string | null; phones?: string[] | null }) | null);
+    const branch = single(data.branch as (BranchContactFields & { name?: string | null; address?: string | null; lat?: number | null; lon?: number | null }) | null);
+    const contacts = visitContacts(biz, branch);
     const review = single(data.reviews as { id: string; rating: number; comment: string | null } | null);
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
@@ -175,7 +178,8 @@ export default async function BookingPage({
                 created={created}
                 salonName={biz?.name ?? null}
                 salonSlug={biz?.slug ?? null}
-                phones={Array.isArray(biz?.phones) ? biz.phones.filter((p): p is string => typeof p === 'string' && p.trim() !== '') : []}
+                phone={contacts.phone}
+                whatsapp={contacts.whatsapp}
                 ids={{ bizId: data.biz_id ?? null, branchId: data.branch_id ?? null, staffId: data.staff_id ?? null }}
                 review={viewer === 'client' ? review : null}
                 clientCard={viewer === 'staff' && data.biz_id
@@ -222,21 +226,29 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     const dayClosed = canWaitForDecision(row.status, row.start_at)
         ? await optional('Failed to check the closed day', id, () => readBookingDayClosed(getServiceClient(), id))
         : null;
+    // A guest has only this page: it names the salon, the address and the phone, as the salon's own page does.
+    const salon = receiptSalon(row);
+    const branch = salon?.branch ?? null;
+    const contacts = visitContacts(salon, branch);
 
     return (
             <BookingLayoutClient
                 bookingId={id}
-                services={Array.isArray(row.services) ? (row.services as Array<{ name_ru: string; name_ky: string | null; name_en: string | null; duration_min: number | null }>) : null}
+                services={Array.isArray(row.services) ? (row.services as BookingVisitService[]) : null}
                 masterName={row.staff_name}
                 startAt={new Date(row.start_at)}
                 endAt={row.end_at ? new Date(row.end_at) : null}
                 status={row.status}
+                branch={branch ? { name: branch.name ?? null, address: branch.address ?? null, lat: finiteOrNull(branch.lat), lon: finiteOrNull(branch.lon) } : null}
                 promotionApplied={(bookingData?.promotion_applied as Record<string, unknown> | null | undefined) || null}
                 timeZone={row.tz ?? null}
                 viewer="guest"
                 created={created}
                 cancellation={publicCancellation(cancelled)}
-                salonSlug={cancelled?.bizSlug ?? null}
+                salonName={salon?.name ?? null}
+                salonSlug={salon?.slug ?? cancelled?.bizSlug ?? null}
+                phone={contacts.phone}
+                whatsapp={contacts.whatsapp}
                 move={move}
                 dayClosed={dayClosed === true}
             />

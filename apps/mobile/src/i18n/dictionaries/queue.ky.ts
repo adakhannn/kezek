@@ -90,7 +90,7 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.settings.caption': 'Жазылбаган кардар чеберге эң жакын бош убакытка турат. Башка жазылуулар жылбайт.',
     'queue.settings.mode.off': 'Өчүк',
     'queue.settings.mode.staff': 'Администратор жана чеберлер гана',
-    'queue.settings.mode.staffHint': 'Кезекке ресепшен жана чеберлер коёт',
+    'queue.settings.mode.staffHint': 'Кезекке администратор жана чеберлер коёт',
     'queue.settings.mode.clients': 'Администратор, чеберлер жана кардарлар',
     'queue.settings.mode.clientsHint': 'Филиалдын жанындагы кардарлар кезекке өздөрү турат',
     'queue.settings.limits': 'Чектөөлөр',

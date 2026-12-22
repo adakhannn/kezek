@@ -49,8 +49,10 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         bookingData.staffId === ANY_STAFF ? bookingData.selectedSlot?.staff_id ?? '' : bookingData.staffId;
     const selectedStaff = bookingData.staff.find((staff) => staff.id === bookingStaffId);
     const dateLabel = bookingData.selectedDate ? formatBookingDateLabel(bookingData.selectedDate, locale) : null;
-    const priceLabel =
-        selectedServices.length > 1 ? formatBookingPrice(total, t) : formatBookingPrice(selectedService, t);
+    const priced = selectedServices.length > 1 ? total : selectedService;
+    const priceLabel = formatBookingPrice(priced, t);
+    // «500–800»: the salon's own range, so the step says who names the exact price (as the website).
+    const priceIsRange = priced?.price_from != null && priced.price_to != null && priced.price_to > priced.price_from;
     // Read-only, as on the website (BookingSummary): the server applies the benefits.
     const promotionNotes = bookingData.promotions
         .filter((promotion) => promotion.branch_id === bookingData.branchId)
@@ -138,6 +140,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         isAnyStaff: bookingData.staffId === ANY_STAFF,
         dateLabel,
         priceLabel,
+        priceIsRange,
         promotionNotes,
         visitor,
         changeVisitor: (name: string | null) => setVisitor(name === null ? null : { name, error: null }),

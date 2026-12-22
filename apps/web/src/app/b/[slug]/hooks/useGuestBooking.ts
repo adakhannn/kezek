@@ -10,7 +10,7 @@ import { getTurnstileSiteKey } from '@/components/TurnstileWidget';
 import { getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
 import { createGuestBookingRequest } from '@/lib/quickBookGuestClient';
-import { validateEmail, validateName, validatePhone } from '@/lib/validation';
+import { validateName, validatePhone } from '@/lib/validation';
 
 type BookingFeedbackApi = {
     showError: (message: string, duration?: number) => string;
@@ -19,7 +19,6 @@ type BookingFeedbackApi = {
 type GuestBookingForm = {
     client_name: string;
     client_phone: string;
-    client_email: string;
 };
 
 type UseGuestBookingParams = {
@@ -44,7 +43,6 @@ export function useGuestBooking(params: UseGuestBookingParams) {
     const [form, setForm] = useState<GuestBookingForm>({
         client_name: '',
         client_phone: '',
-        client_email: '',
     });
     const [loading, setLoading] = useState(false);
     const inFlight = useRef(false);
@@ -66,7 +64,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
 
     function closeModal() {
         setModalOpen(false);
-        setForm({ client_name: '', client_phone: '', client_email: '' });
+        setForm({ client_name: '', client_phone: '' });
         setSlotTime(null);
         setSlotStaffId(null);
         setCaptchaToken(null);
@@ -138,7 +136,6 @@ export function useGuestBooking(params: UseGuestBookingParams) {
 
         const name = form.client_name.trim();
         const phone = phoneToSend(form.client_phone);
-        const email = form.client_email.trim();
 
         const nameValidation = validateName(name, true);
         if (!nameValidation.valid) {
@@ -158,16 +155,6 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                     : t('booking.guest.phoneRequired', 'Введите номер телефона.'),
             );
             return;
-        }
-
-        if (email) {
-            const emailValidation = validateEmail(email);
-            if (!emailValidation.valid) {
-                feedback.showError(
-                    t('booking.guest.emailInvalid', 'Введите корректный email длиной не более 255 символов.'),
-                );
-                return;
-            }
         }
 
         if (captchaRequired && !captchaToken) {
@@ -225,7 +212,6 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                           start_at: startISO,
                           client_name: name,
                           client_phone: phone,
-                          client_email: email || null,
                           service_id: services[0].id,
                       }
                     : {
@@ -235,7 +221,6 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                           start_at: startISO,
                           client_name: name,
                           client_phone: phone,
-                          client_email: email || null,
                           services: services.map((service, index) => ({
                               service_id: service.id,
                               duration_min: service.duration_min,

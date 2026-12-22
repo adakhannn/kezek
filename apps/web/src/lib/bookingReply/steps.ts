@@ -11,6 +11,7 @@ import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import type { BookingOwner } from '@/lib/bookingChat/handler';
 import { loadRescheduleSlots, type RescheduleSlot } from '@/lib/bookingRescheduleClient';
 import { moveGuestBooking, rescheduleBooking } from '@/lib/bookingRescheduleService';
+import { visitContacts } from '@/lib/businessContacts';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -49,7 +50,7 @@ const dayName = (day: string, locale: ReportsLocale) =>
 
 /** The refusal that only the business can settle, with its phone. */
 function refused({ booking, locale }: Pick<Context, 'booking' | 'locale'>, key: 'started' | 'notPossible'): StepReply {
-    const phone = booking.biz?.phones?.find((item) => item?.trim());
+    const { phone } = visitContacts(booking.biz, booking.branch);
     return { text: [bookingReplyText(locale, key), phone ? bookingReplyText(locale, 'phone', { phone }) : null].filter(Boolean).join('\n'), keyboard: [], outcome: key };
 }
 

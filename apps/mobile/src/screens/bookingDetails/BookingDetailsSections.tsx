@@ -39,6 +39,7 @@ type Props = {
     startedNotice: boolean;
     benefitRescheduleNotice: boolean;
     primaryPhone: string | null;
+    whatsapp?: string | null;
     onRepeat: () => void;
     /** «Записаться снова» of a completed visit instead of «Повторить запись» (docs/REBOOK.md). */
     repeatLabel?: string;
@@ -82,6 +83,7 @@ export function BookingDetailsSections({
     startedNotice,
     benefitRescheduleNotice,
     primaryPhone,
+    whatsapp = null,
     onRepeat,
     repeatLabel,
     onCancel,
@@ -145,7 +147,8 @@ export function BookingDetailsSections({
 
     const clientActions = !isStaffView && !isOffline;
     const showDirections = clientActions && canShowMap && !!onDirections;
-    const showContacts = clientActions && !!primaryPhone;
+    const showCall = clientActions && !!primaryPhone;
+    const showWhatsApp = clientActions && !!whatsapp;
     const showReview = canReview && !!onReview;
     // A visit that is over (or cancelled) is repeated; an upcoming one is managed instead.
     const showRepeat = clientActions && !canCancel && !canReschedule;
@@ -177,12 +180,12 @@ export function BookingDetailsSections({
                 {waitsForSalon ? <Text style={styles.heroMeta} testID="booking-details-day-closed">{t('cabinet.details.dayClosed.hint')}</Text> : null}
             </View>
 
-            {showDirections || showContacts ? (
+            {showDirections || showCall || showWhatsApp ? (
                 <View style={styles.quickRow} testID="booking-details-quick">
                     {showDirections ? (
                         <QuickAction icon="navigate-outline" label={t('cabinet.details.directions')} onPress={onDirections} testID="booking-quick-directions" />
                     ) : null}
-                    {showContacts ? (
+                    {showCall ? (
                         <QuickAction
                             icon="call-outline"
                             label={t('cabinet.details.quick.call')}
@@ -191,7 +194,7 @@ export function BookingDetailsSections({
                             testID="booking-quick-call"
                         />
                     ) : null}
-                    {showContacts ? (
+                    {showWhatsApp ? (
                         <QuickAction
                             icon="logo-whatsapp"
                             label={t('cabinet.details.quick.whatsapp')}

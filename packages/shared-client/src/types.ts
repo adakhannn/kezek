@@ -438,7 +438,10 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     business: {
         name: string;
         slug?: string;
+        /** The branch's phone first, else the business's. */
         phones: string[];
+        /** The WhatsApp number of the branch or the business; absent without one and from older servers (then `phones[0]`). */
+        whatsapp?: string;
         /** IANA zone of the business (businesses.tz, validated; Asia/Bishkek when unset). Absent from older servers. */
         tz?: string;
     } | null;

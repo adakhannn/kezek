@@ -205,11 +205,30 @@ describe('mobileBookingsService', () => {
                 package: { name: null, name_ky: null, name_en: null, kind: 'discount_card', prepaid: false, final_amount: null, payable_amount: null, discount_amount: null, remaining_after: null, visits_total: null },
                 staff: { full_name: 'Master' },
                 branch: { name: 'Branch', address: 'Addr', lat: null, lon: null },
-                business: { name: 'Biz', slug: 'biz', phones: ['+996555123456'], tz: 'Asia/Bishkek' },
+                business: { name: 'Biz', slug: 'biz', phones: ['+996555123456'], whatsapp: '+996555123456', tz: 'Asia/Bishkek' },
                 review: null,
                 can_review: false,
             },
         });
+    });
+
+    // docs/BUGS.md B-041: installed apps call and write to phones[0], so the branch's own number stands first.
+    test('details carry the contacts of the branch, else of the business', async () => {
+        const contacts = async (business: object, branch: object) => {
+            const { client } = detailsClient({
+                ...baseDetailsRow,
+                business: { name: 'Biz', slug: 'biz', phones: null, ...business },
+                branch: { name: 'Branch', address: 'Addr', ...branch },
+            });
+            const result = await getMobileBookingDetails({ client, userId: 'user-1', bookingId: 'booking-1', now: NOW });
+            return result.ok ? result.data.business : null;
+        };
+        await expect(contacts({ contact_phone: '+1', phones: ['+2'] }, { contact_phone: '+3', contact_whatsapp: '+4', inherit_business_contacts: true }))
+            .resolves.toMatchObject({ phones: ['+3', '+2'], whatsapp: '+4' });
+        await expect(contacts({ contact_phone: '+1' }, { inherit_business_contacts: true })).resolves.toMatchObject({ phones: ['+1'], whatsapp: '+1' });
+        const alone = await contacts({ contact_phone: '+1', phones: ['+2'] }, { inherit_business_contacts: false });
+        expect(alone).toMatchObject({ phones: [] });
+        expect(alone).not.toHaveProperty('whatsapp');
     });
 
     test('details carry branch coordinates for the map and the client review', async () => {
@@ -362,7 +381,7 @@ describe('mobileBookingsService', () => {
 
         const result = await getMobileBookingDetails({ client, userId: 'user-1', bookingId: 'b' });
 
-        expect(select.mock.calls[0][0]).toContain('business:businesses(name, slug, phones, tz)');
+        expect(select.mock.calls[0][0]).toContain('business:businesses(name, slug, phones, contact_phone, contact_whatsapp, tz)');
         expect(result.ok && result.data.business?.tz).toBe(expected);
     });
 

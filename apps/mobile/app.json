@@ -144,7 +144,21 @@
           "locationAlwaysPermission": false
         }
       ],
-      "@react-native-community/datetimepicker",
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": { "light": "#4f46e5" },
+              "colorControlActivated": { "light": "#4f46e5" }
+            },
+            "timePicker": {
+              "headerBackground": { "light": "#4f46e5" },
+              "numbersSelectorColor": { "light": "#4f46e5" }
+            }
+          }
+        }
+      ],
       [
         "expo-image-picker",
         {

@@ -14,7 +14,7 @@
 | `cleanup_old_finance_logs` / финансовые логи | 365 дней | Удаляет старые строки с log_level != error; error этим job не удаляется |
 | `cleanup_old_funnel_events` / события воронки | 400 дней | Удаляет старые строки |
 | `anonymize_old_bookings_pii` / bookings | 2555 дней от start_at | Заменяет непустое client_name на Anonymized, обнуляет client_phone/client_email; стирает набранный текст причины отмены в `booking_events` и в запросах «Не смогу принять» `booking_cancel_requests` ([20261231200000](supabase/migrations/20261231200000_booking_cancel_requests.sql)); остальные данные остаются |
-| `anonymize_inactive_profiles_pii` / profiles | 1095 дней | Проверяет возраст аккаунта, последний sign-in и брони; исключает staff, владельцев бизнеса, пользователей с business/global ролями |
+| `anonymize_inactive_profiles_pii` / profiles | 1095 дней | Обнуляет имя и телефон (до 23.12.2026 вместо имени писалось «Anonymized», [20261231590000](supabase/migrations/20261231590000_anonymised_profile_has_no_name.sql)). Проверяет возраст аккаунта, последний sign-in и брони; исключает staff, владельцев бизнеса, пользователей с business/global ролями |
 | `cleanup_expired_telegram_mobile_auth_attempts` | 1440 минут после expires_at | Удаляет давно истёкшие попытки |
 | `finalize_due_account_deletions` | batch_limit = 50 | Завершает due pending заявки с повторной проверкой блокеров; может удалять Auth/profile/reviews и обезличивать связанные bookings |
 | `prune_booking_notifications` | p_limit = 100 | Удаляет eligible payloads доставки после 30 дней, сохраняя deduplication tombstones; независимо от enabled flag outbox worker |

@@ -51,6 +51,7 @@ export default function BookingDetailsScreen() {
         cancelBooking,
         isCancelling,
         primaryPhone,
+        whatsapp,
         canCancel,
         rescheduleBooking,
         isRescheduling,
@@ -200,6 +201,7 @@ export default function BookingDetailsScreen() {
                 canCancel={canCancel}
                 isCancelling={isCancelling}
                 primaryPhone={primaryPhone}
+                whatsapp={whatsapp}
                 onRepeat={handleRepeat}
                 repeatLabel={rebookCandidate ? t('cabinet.bookings.card.actions.bookAgain') : undefined}
                 onCancel={handleCancel}

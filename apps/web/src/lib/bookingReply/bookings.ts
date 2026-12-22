@@ -14,12 +14,14 @@ export type ReplyBooking = {
     service: { name_ru: string | null; name_ky: string | null; name_en: string | null } | null;
     booking_services: Array<{ order_index: number | null; service: ReplyBooking['service'] }> | null;
     staff: { full_name: string | null } | null;
-    biz: { name: string | null; tz: string | null; slug: string | null; phones: string[] | null } | null;
+    biz: { name: string | null; tz: string | null; slug: string | null; phones: string[] | null; contact_phone?: string | null } | null;
+    branch?: { contact_phone: string | null; inherit_business_contacts: boolean | null } | null;
 };
 
 const COLUMNS = 'id,status,source,start_at,end_at,biz_id,branch_id,staff_id,'
     + 'service:services!bookings_service_id_fkey(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),'
-    + 'staff:staff!bookings_staff_id_fkey(full_name),biz:businesses!bookings_biz_id_fkey(name,tz,slug,phones)';
+    + 'staff:staff!bookings_staff_id_fkey(full_name),biz:businesses!bookings_biz_id_fkey(name,tz,slug,phones,contact_phone),'
+    + 'branch:branches!bookings_branch_id_fkey(contact_phone,inherit_business_contacts)';
 const LISTED = 5;
 
 /** The bookings a sender without an account made in the bot's chat (finished drafts are kept for 30 days). */

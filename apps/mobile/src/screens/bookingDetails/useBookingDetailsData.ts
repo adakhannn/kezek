@@ -112,6 +112,8 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
     const isStaffView = !!booking?.viewer_role && booking.viewer_role !== 'client';
     const clientActionsAllowed = !!booking && !isStaffView && !isOffline;
     const primaryPhone = booking?.business?.phones?.[0] || null;
+    // The branch or the salon may write from another number than the one it answers.
+    const whatsapp = booking?.business?.whatsapp || primaryPhone;
     // R25-10: the client's cancel and reschedule end at the start; then only the business changes it.
     const ownActions = clientActionsAllowed && booking
         ? clientBookingActions({
@@ -180,6 +182,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
         startedNotice: !!ownActions?.started,
         benefitRescheduleNotice: !!ownActions?.rescheduleNeedsBusiness,
         primaryPhone,
+        whatsapp,
         canCancel,
         timelineSteps,
         canShowMap: canShowOnMap(branchPlace),
@@ -195,8 +198,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
             void openUrl(`tel:${digits}`, t('cabinet.details.callError'));
         },
         openWhatsApp: () => {
-            if (!primaryPhone) return;
-            const digits = primaryPhone.replace(/[^\d]/g, '');
+            const digits = whatsapp?.replace(/[^\d]/g, '');
             if (!digits) return;
             void openUrl(`https://wa.me/${digits}`, t('cabinet.details.whatsappError'));
         },

@@ -9,7 +9,6 @@ import { PhoneField } from '@/components/ui/PhoneField';
 type GuestBookingForm = {
     client_name: string;
     client_phone: string;
-    client_email: string;
 };
 
 type GuestBookingModalProps = {
@@ -78,7 +77,7 @@ export function GuestBookingModal({
 
                 <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
                     <p className="type-caption text-[var(--text-secondary)]">
-                        {t('booking.guest.info', 'Нам нужны только имя и телефон, чтобы создать и подтвердить запись. Email можно оставить по желанию.')}
+                        {t('booking.guest.info')}
                     </p>
                 </div>
 
@@ -95,16 +94,7 @@ export function GuestBookingModal({
                     label={t('booking.guest.phone', 'Телефон') + ' *'}
                     value={form.client_phone}
                     onChange={(phone) => onFormChange({ ...form, client_phone: phone })}
-                    helperText={t('booking.guest.phoneHelper', 'На этот номер придёт подтверждение или с вами свяжутся при необходимости.')}
-                    disabled={loading}
-                />
-                <Input
-                    label={t('booking.guest.optionalField', '{label} (необязательно)').replace('{label}', t('booking.guest.email', 'Email'))}
-                    type="email"
-                    value={form.client_email}
-                    onChange={(e) => onFormChange({ ...form, client_email: e.target.value })}
-                    helperText={t('booking.guest.emailHelper', 'Можно оставить, если хотите получить дополнительное подтверждение на почту.')}
-                    placeholder={t('booking.guest.emailPlaceholder', 'you@example.com')}
+                    helperText={t('booking.guest.phoneHelper')}
                     disabled={loading}
                 />
 

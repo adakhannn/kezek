@@ -194,6 +194,7 @@ export const bookingRu = {
     'booking.review.changeLabel': 'Изменить: {item}',
     'booking.review.price': 'Стоимость',
     'booking.review.payAtSalon': 'Оплата на месте после визита',
+    'booking.review.priceRange': 'Точную сумму назовёт мастер: она зависит от объёма работы.',
     'booking.done.title': 'Вы записаны',
     'booking.done.check': 'Запись создана',
     'booking.done.pending': 'Ждём подтверждения записи — мы сообщим.',

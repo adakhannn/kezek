@@ -12,7 +12,7 @@ jest.mock('@react-navigation/native', () => jest.requireActual('@react-navigatio
 
 const FLOW_FROM_SALON = [
     { key: 'main', name: 'Main' },
-    { key: 'biz', name: 'Business', params: { slug: 'low-fade' } },
+    { key: 'biz', name: 'Business', params: { slug: 'low-fade', service: ['s1'] } },
     { key: 'b0', name: 'Booking', params: { slug: 'low-fade' } },
     { key: 'b5', name: 'BookingStep5Time' },
     { key: 'b6', name: 'BookingStep6Confirm' },
@@ -23,7 +23,7 @@ describe('the stack after a booking (QA 2 Dec: Back from the details showed an e
         expect(routesAfterBooking(FLOW_FROM_SALON, 'bk-1')).toEqual({
             routes: [
                 { key: 'main', name: 'Main' },
-                { key: 'biz', name: 'Business', params: { slug: 'low-fade' } },
+                { key: 'biz', name: 'Business', params: { slug: 'low-fade', booked: 'bk-1' } },
                 { name: 'BookingDetails', params: { id: 'bk-1' } },
             ],
             index: 2,
@@ -58,7 +58,7 @@ describe('«Вы записаны» and «×» (client design §4.4)', () => {
         expect(routesAfterBookingDone(FLOW_FROM_SALON, done)).toEqual({
             routes: [
                 { key: 'main', name: 'Main' },
-                { key: 'biz', name: 'Business', params: { slug: 'low-fade' } },
+                { key: 'biz', name: 'Business', params: { slug: 'low-fade', booked: 'bk-5' } },
                 { name: 'BookingDone', params: done },
             ],
             index: 2,
@@ -71,7 +71,7 @@ describe('«Вы записаны» and «×» (client design §4.4)', () => {
         const action = leaveBookingFlow()({ key: 'root', index: 6, routeNames: [], type: 'stack', stale: false, routes: FLOW_FROM_SALON } as never);
         expect(action.payload).toEqual(expect.objectContaining({
             index: 1,
-            routes: [{ key: 'main', name: 'Main' }, { key: 'biz', name: 'Business', params: { slug: 'low-fade' } }],
+            routes: [{ key: 'main', name: 'Main' }, { key: 'biz', name: 'Business', params: { slug: 'low-fade', service: ['s1'] } }],
         }));
         const fromNothing = leaveBookingFlow()({ key: 'root', index: 0, routeNames: [], type: 'stack', stale: false, routes: [{ key: 'b0', name: 'Booking' }] } as never);
         expect(fromNothing.payload).toEqual(expect.objectContaining({ index: 0, routes: [{ name: 'Main' }] }));

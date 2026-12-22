@@ -42,13 +42,20 @@ function routesBeforeFlow<R extends StackRoute>(routes: readonly R[]): StackRout
     return kept.length > 0 ? kept : [{ name: 'Main' }];
 }
 
+/** The same once a booking exists: a salon page below lets go of the services just booked (B-039). */
+function routesAfterFlow<R extends StackRoute>(routes: readonly R[], bookingId: string): StackRoute[] {
+    return routesBeforeFlow(routes).map((route) => (route.name === 'Business'
+        ? { ...route, params: { ...route.params, service: undefined, booked: bookingId } }
+        : route));
+}
+
 /**
  * The root stack once a booking exists: the wizard is gone and its details stand where the user
  * started (the business page, the home tab …), so Back from the details returns there instead of
  * to an emptied review step.
  */
 export function routesAfterBooking<R extends StackRoute>(routes: readonly R[], bookingId: string): { routes: StackRoute[]; index: number } {
-    const next = [...routesBeforeFlow(routes), { name: 'BookingDetails', params: { id: bookingId } }];
+    const next = [...routesAfterFlow(routes, bookingId), { name: 'BookingDetails', params: { id: bookingId } }];
     return { routes: next, index: next.length - 1 };
 }
 
@@ -56,7 +63,7 @@ export type BookingDoneParams = RootStackParamList['BookingDone'];
 
 /** The same stack with the «Вы записаны» state on top instead of the details. */
 export function routesAfterBookingDone<R extends StackRoute>(routes: readonly R[], params: BookingDoneParams): { routes: StackRoute[]; index: number } {
-    const next = [...routesBeforeFlow(routes), { name: 'BookingDone', params }];
+    const next = [...routesAfterFlow(routes, params.id), { name: 'BookingDone', params }];
     return { routes: next, index: next.length - 1 };
 }
 

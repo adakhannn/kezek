@@ -20,7 +20,7 @@ jest.mock('@/lib/funnelEvents', () => ({ getSessionId: jest.fn(), trackFunnelEve
 
 const SITE_KEY = '1x00000000000000000000AA';
 const t = (key: string, fallback?: string) => ru[key] ?? fallback ?? key;
-const emptyForm = { client_name: '', client_phone: '', client_email: '' };
+const emptyForm = { client_name: '', client_phone: '' };
 
 function fakeTurnstile() {
     const api = {
@@ -116,7 +116,7 @@ describe('useGuestBooking captcha flow', () => {
     }));
     const fill = (result: ReturnType<typeof hook>['result']) => act(() => {
         result.current.openModal(new Date('2035-10-12T03:00:00Z'));
-        result.current.setForm({ client_name: 'Synthetic Guest', client_phone: '+996555123456', client_email: '' });
+        result.current.setForm({ client_name: 'Synthetic Guest', client_phone: '+996555123456' });
     });
 
     test('without a site key the guest books as before, without a token', async () => {

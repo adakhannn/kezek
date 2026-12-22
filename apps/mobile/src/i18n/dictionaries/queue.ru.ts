@@ -92,7 +92,7 @@ export const queueRu = {
     'queue.settings.caption': 'Клиент без записи встаёт к мастеру на ближайшее свободное время. Чужие записи не двигаются.',
     'queue.settings.mode.off': 'Выключена',
     'queue.settings.mode.staff': 'Только администратор и мастера',
-    'queue.settings.mode.staffHint': 'В очередь ставят ресепшен и мастера',
+    'queue.settings.mode.staffHint': 'В очередь ставят администратор и мастера',
     'queue.settings.mode.clients': 'Администратор, мастера и клиенты',
     'queue.settings.mode.clientsHint': 'Клиенты рядом с филиалом встают в очередь сами',
     'queue.settings.limits': 'Ограничения',

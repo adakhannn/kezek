@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 134.
+Документов: 135.
 
 | Документ | Путь |
 | --- | --- |
@@ -85,6 +85,7 @@
 | [Module Boundaries](MODULE_BOUNDARIES.md) | `docs/MODULE_BOUNDARIES.md` |
 | [Первая задача разработчика](ONBOARDING.md) | `docs/ONBOARDING.md` |
 | [Эксплуатация Kezek](OPERATIONS.md) | `docs/OPERATIONS.md` |
+| [Взгляд со стороны, 23 декабря 2026](OUTSIDE_REVIEW_2026-12-23.md) | `docs/OUTSIDE_REVIEW_2026-12-23.md` |
 | [Действия владельца](OWNER_ACTIONS.md) | `docs/OWNER_ACTIONS.md` |
 | [Настройки, которые делает владелец](OWNER_SETUP.md) | `docs/OWNER_SETUP.md` |
 | [Повторный глубокий анализ проекта — 17 ноября 2026](PROJECT_REVIEW_2026-11-17.md) | `docs/PROJECT_REVIEW_2026-11-17.md` |

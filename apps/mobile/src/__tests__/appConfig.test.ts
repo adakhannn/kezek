@@ -97,7 +97,8 @@ describe('app.json native strings per language (C6)', () => {
     test('native pickers are configured: date/time picker and the gallery without the camera, the microphone for the booking chats', () => {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const plugins = (require('../../app.json') as { expo: { plugins: (string | [string, Record<string, unknown>])[] } }).expo.plugins;
-        expect(plugins).toContain('@react-native-community/datetimepicker');
+        const picker = plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === '@react-native-community/datetimepicker') as [string, Record<string, unknown>];
+        expect(picker[1]).toMatchObject({ android: { datePicker: { colorAccent: { light: '#4f46e5' } }, timePicker: { numbersSelectorColor: { light: '#4f46e5' } } } });
         const imagePicker = plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-image-picker') as [string, Record<string, unknown>];
         expect(imagePicker[1]).toMatchObject({ cameraPermission: false });
         expect(imagePicker[1].photosPermission).toMatch(/\S/);

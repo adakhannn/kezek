@@ -119,6 +119,21 @@ export function resolvePublicContacts(
     };
 }
 
+/**
+ * Whom the person with a booking calls or writes to: the salon page's rule (the branch's own contacts, else the
+ * business's), then the old `businesses.phones` list, which a business approved from an application never has.
+ */
+export function visitContacts(
+    business: (PublicContactFields & { phones?: string[] | null }) | null | undefined,
+    branch?: BranchContactFields | null,
+): { phone: string | null; whatsapp: string | null; phones: string[] } {
+    const contacts = resolvePublicContacts(business ?? {}, branch);
+    const old = branch?.inherit_business_contacts === false || !Array.isArray(business?.phones) ? [] : business.phones;
+    const phones = [...new Set([contacts.phone, ...old].flatMap((phone) => (typeof phone === 'string' && phone.trim() ? [phone.trim()] : [])))];
+    const phone = phones[0] ?? null;
+    return { phone, whatsapp: contacts.whatsapp ?? phone, phones };
+}
+
 export function phoneHref(phone: string): string {
     return `tel:${phone}`;
 }

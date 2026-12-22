@@ -54,7 +54,8 @@ function renderDetails(props: Partial<ComponentProps<typeof BookingLayoutClient>
             viewer="client"
             salonName="Салон Ак"
             salonSlug="salon-ak"
-            phones={['+996 555 123 456']}
+            phone="+996 555 123 456"
+            whatsapp="+996 700 111 222"
             ids={IDS}
             {...FUTURE}
             {...props}
@@ -159,20 +160,20 @@ describe('booking details page (client design §4.5)', () => {
         expect(container.textContent).not.toMatch(/Бронь|ID:|#[0-9a-f]{6}/);
     });
 
-    test('quick actions: directions to the branch, a call and WhatsApp with the salon phone', () => {
+    test('quick actions: directions to the branch, a call and WhatsApp, each to its own number', () => {
         renderDetails();
         const quick = screen.getByTestId('booking-quick-actions');
         const links = within(quick).getAllByRole('link');
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
             'https://www.google.com/maps/dir/?api=1&destination=42.87%2C74.6',
             'tel:+996555123456',
-            'https://wa.me/996555123456',
+            'https://wa.me/996700111222',
         ]);
         expect(links[0].getAttribute('target')).toBe('_blank');
     });
 
-    test('no quick actions without a place or a phone (public receipt)', () => {
-        renderDetails({ branch: null, phones: [], viewer: 'guest' });
+    test('no quick actions without a place or a phone', () => {
+        renderDetails({ branch: null, phone: null, whatsapp: null, viewer: 'guest' });
         expect(screen.queryByTestId('booking-quick-actions')).toBeNull();
         expect(screen.queryByText(ru['booking.details.branch'])).toBeNull();
     });
@@ -257,6 +258,12 @@ describe('booking details page (client design §4.5)', () => {
         renderDetails(STARTED);
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.startedNotice']);
         expect(screen.queryByTestId('booking-manage')).toBeNull();
+        expect(screen.queryByTestId('booking-calendar')).toBeNull();
+    });
+
+    test('an upcoming visit goes into the calendar of the client', () => {
+        renderDetails();
+        expect(within(screen.getByTestId('booking-manage')).getByTestId('booking-calendar').getAttribute('href')).toBe('/api/bookings/b-1/calendar');
     });
 
     test('a completed visit offers a review and «Записаться снова» with the same master and services', () => {
@@ -299,6 +306,38 @@ describe('booking details page (client design §4.5)', () => {
         expect(screen.getByRole('heading', { level: 1, name: ru['booking.success.title'] })).toBeTruthy();
         expect(screen.queryByTestId('booking-hero')).toBeNull();
         expect(screen.getByTestId('booking-details-services').textContent).toContain('Стрижка');
+    });
+
+    // docs/BUGS.md B-040: this page is all a guest has.
+    test('a guest who just booked saves the booking first; there is no «Открыть запись»', () => {
+        renderDetails({ viewer: 'guest', status: 'hold', created: true });
+        expect(screen.getByText(ru['booking.success.pendingGuest'])).toBeTruthy();
+        expect(screen.queryByTestId('booking-success-open')).toBeNull();
+        const keep = screen.getByTestId('guest-keep');
+        expect(within(keep).getByRole('heading').textContent).toBe(ru['booking.keep.title']);
+        expect(within(keep).getByTestId('booking-calendar').getAttribute('href')).toBe('/api/bookings/b-1/calendar');
+        expect(keep.compareDocumentPosition(screen.getByTestId('booking-details')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // Whom to call and where to come.
+        expect(within(screen.getByTestId('booking-quick-actions')).getAllByRole('link')).toHaveLength(3);
+        expect(screen.getByRole('link', { name: 'Салон Ак' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: ru['booking.goHome'] })).toBeTruthy();
+    });
+
+    test('a guest who comes back sees the booking first, then how to save it; nothing to save once it started or was cancelled', () => {
+        const upcoming = renderDetails({ viewer: 'guest' });
+        expect(screen.getByTestId('booking-details').compareDocumentPosition(screen.getByTestId('guest-keep')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        upcoming.unmount();
+        const started = renderDetails({ viewer: 'guest', ...STARTED });
+        expect(screen.queryByTestId('guest-keep')).toBeNull();
+        started.unmount();
+        renderDetails({ viewer: 'guest', status: 'cancelled' });
+        expect(screen.queryByTestId('guest-keep')).toBeNull();
+    });
+
+    test('the link of «Вы записаны» opened after a cancellation says the booking is cancelled', () => {
+        renderDetails({ viewer: 'guest', status: 'cancelled', created: true });
+        expect(screen.queryByTestId('booking-success')).toBeNull();
+        expect(screen.getByTestId('booking-track-end')).toBeTruthy();
     });
 
     test.each([

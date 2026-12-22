@@ -16,7 +16,8 @@ const mockLanguage={locale:'ru',t:(_key:string,fallback?:string)=>fallback??_key
 jest.mock('@/app/_components/i18n/LanguageProvider',()=>({LanguageProvider:({children}:{children:React.ReactNode})=>children,useLanguage:()=>mockLanguage}));
 jest.mock('next/navigation',()=>({redirect:(url:string)=>mockRedirect(url),useRouter:()=>({refresh:jest.fn()})}));
 jest.mock('@/app/booking/[id]/NotFoundMessage',()=>({__esModule:true,default:()=> <div>Receipt not found</div>}));
-jest.mock('@/app/booking/[id]/BookingLayoutClient',()=>({__esModule:true,default:({services,status}:{services:{name_ru:string;duration_min:number}[];status:string})=><div>{status}{services?.map(s=><span key={s.name_ru}>{s.name_ru}:{s.duration_min}</span>)}</div>}));
+const mockLayout=jest.fn();
+jest.mock('@/app/booking/[id]/BookingLayoutClient',()=>({__esModule:true,default:(props:{services:{name_ru:string;duration_min:number}[];status:string})=>{mockLayout(props);return <div>{props.status}{props.services?.map(s=><span key={s.name_ru}>{s.name_ru}:{s.duration_min}</span>)}</div>;}}));
 beforeEach(()=>{rpc.mockReset();maybeSingle.mockReset();maybeSingle.mockResolvedValue({data:null});getUser.mockResolvedValue({data:{user:null}});mockHolds.mockReset();});
 async function renderGuestReceipt(){
     const page=await BookingPage({params:Promise.resolve({id:'booking'})});
@@ -28,6 +29,17 @@ it('renders guest receipt composition from narrow public receipt RPC, not an adm
     await renderGuestReceipt();
     expect(rpc).toHaveBeenCalledWith('booking_receipt_public',{p_id:'booking'});
     expect(screen.getByText('First:60')).toBeTruthy();expect(screen.getByText('Second:1')).toBeTruthy();
+});
+// docs/BUGS.md B-040: the receipt said neither where to come nor whom to call.
+it('names the salon, the branch and the phone to a guest; a database without the column still shows the visit',async()=>{
+    const visit={id:'booking',status:'confirmed',start_at:'2026-10-12T03:00:00Z',staff_name:'Test',services:[{name_ru:'First',duration_min:60,price_from:500,price_to:800}]};
+    const salon={name:'Салон Ак',slug:'salon-ak',phones:null,contact_phone:'+996555000001',contact_whatsapp:null,
+        branch:{name:'Центр',address:'ул. Ленина, 1',lat:42.87,lon:74.6,contact_phone:null,contact_whatsapp:'+996700000002',inherit_business_contacts:true}};
+    rpc.mockResolvedValue({data:[{...visit,salon}],error:null});await renderGuestReceipt();
+    expect(mockLayout).toHaveBeenLastCalledWith(expect.objectContaining({viewer:'guest',salonName:'Салон Ак',salonSlug:'salon-ak',phone:'+996555000001',whatsapp:'+996700000002',
+        branch:{name:'Центр',address:'ул. Ленина, 1',lat:42.87,lon:74.6},services:visit.services}));
+    rpc.mockResolvedValue({data:[visit],error:null});await renderGuestReceipt();
+    expect(mockLayout).toHaveBeenLastCalledWith(expect.objectContaining({salonName:null,salonSlug:null,phone:null,whatsapp:null,branch:null}));
 });
 it('keeps a missing receipt on the safe not-found surface',async()=>{
     rpc.mockResolvedValue({data:[],error:null});await renderGuestReceipt();

@@ -85,6 +85,8 @@ export type SalonPageParams = {
     /** What the person wrote on Home: the booking chat goes on from it. */
     ask?: string;
     chat?: string;
+    /** The booking just made from this page: the choice starts over (bookingFlowNavigation). */
+    booked?: string;
 };
 
 /** «Выбрать время»: the flow entry with the branch, the ticked services, the master and the panel day. */
@@ -99,7 +101,7 @@ export type ChooseTimePreset = { branch: string; service: string[]; staff?: stri
 export default function BusinessScreen() {
     const route = useRoute<BusinessRoute>();
     const navigation = useNavigation<RootNavigation>();
-    const { slug, previewName, branch, specialty, day, staff, service, ask } = route.params ?? { slug: '' };
+    const { slug, previewName, branch, specialty, day, staff, service, ask, booked } = route.params ?? { slug: '' };
     const { t } = useLanguage();
     const reduceMotion = useReducedMotion();
     const query = useBusinessPageData(slug);
@@ -188,7 +190,7 @@ export default function BusinessScreen() {
     return (
         <BusinessPageContent
             data={data}
-            params={{ branch, specialty, day, staff, service, ask }}
+            params={{ branch, specialty, day, staff, service, ask, booked }}
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
             rankingBadges={rankingBadges}
@@ -256,7 +258,7 @@ export function BusinessPageContent({
     const [panelDay, setPanelDay] = useState(() => initialPanelDay(params.day, today));
 
     // New params on the same screen (a deep link, back from «Время» with other services): start over from them.
-    const paramsKey = `${params.branch ?? ''}|${params.staff ?? ''}|${paramServices}|${params.day ?? ''}`;
+    const paramsKey = `${params.branch ?? ''}|${params.staff ?? ''}|${paramServices}|${params.day ?? ''}|${params.booked ?? ''}`;
     const appliedParams = useRef(paramsKey);
     useEffect(() => {
         if (appliedParams.current === paramsKey) return;

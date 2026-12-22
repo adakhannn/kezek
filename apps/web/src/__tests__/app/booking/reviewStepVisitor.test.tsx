@@ -7,10 +7,10 @@ import { ReviewStep, type Visitor } from '@/app/b/[slug]/flow/ReviewStep';
 const t = (key: string, fallback?: string) => (bookingRu as Record<string, string>)[key] ?? fallback ?? key;
 const onVisitorChange = jest.fn();
 
-function renderStep(visitor: Visitor, signedIn = true) {
+function renderStep(visitor: Visitor, signedIn = true, [priceFrom, priceTo] = [0, 0]) {
     return render(
         <ReviewStep
-            when="10 декабря, 14:00" services={[]} totalDuration={0} priceFrom={0} priceTo={0} master={null}
+            when="10 декабря, 14:00" services={[]} totalDuration={0} priceFrom={priceFrom} priceTo={priceTo} master={null}
             salonName="Салон" branchName={null} branchAddress={null} canChangeBranch={false} onChange={() => undefined}
             visitor={visitor} onVisitorChange={onVisitorChange} promotions={[]} signedIn={signedIn} guestNote={null} locale="ru" t={t}
         />,
@@ -36,6 +36,15 @@ test('the name is typed, the error is shown at the field, «Приду я» goes
     expect(onVisitorChange).toHaveBeenLastCalledWith('Айша');
     fireEvent.click(screen.getByRole('button', { name: 'Приду я' }));
     expect(onVisitorChange).toHaveBeenLastCalledWith(null);
+});
+
+test('a price range says who names the exact sum; one price does not', () => {
+    const range = renderStep(null, true, [500, 800]);
+    expect(screen.getByText('500–800 сом')).toBeTruthy();
+    expect(screen.getByText('Оплата на месте после визита. Точную сумму назовёт мастер: она зависит от объёма работы.')).toBeTruthy();
+    range.unmount();
+    renderStep(null, true, [500, 500]);
+    expect(screen.getByText('Оплата на месте после визита')).toBeTruthy();
 });
 
 test('a guest gives the visitor\'s name as their own: no row', () => {

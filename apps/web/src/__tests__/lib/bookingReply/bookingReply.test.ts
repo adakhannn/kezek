@@ -81,6 +81,9 @@ test('what cannot be cancelled is explained with the phone of the business', asy
     const paid = setup();
     paid.rpc.mockResolvedValue({ data: null, error: { message: 'BOOKING_FINANCIAL_REVERSAL_REQUIRED' } });
     expect(await paid.run('y')).toMatchObject({ outcome: 'notPossible', text: expect.stringContaining('+996555123456') });
+    // The branch the visit is in answers its own phone (docs/BUGS.md B-041).
+    const branch = setup({ status: 'paid', branch: { contact_phone: '+996700000003', inherit_business_contacts: true } });
+    expect((await branch.run('c')).text).toContain('+996700000003');
     paid.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
     await expect(paid.run('y')).rejects.toBeTruthy();
     expect((await setup({ status: 'cancelled' }).run('y')).outcome).toBe('already');

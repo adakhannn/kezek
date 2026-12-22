@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 
 import { getT } from './_components/i18n/server';
 
+import { metadataBase, socialPreview } from '@/lib/socialPreview';
+
 type Locale = 'ru' | 'ky' | 'en';
 
 /**
@@ -12,8 +14,11 @@ type Locale = 'ru' | 'ky' | 'en';
 export function rootMetadata(locale: Locale): Metadata {
     const t = getT(locale);
     return {
+        metadataBase: metadataBase(),
         title: t('home.seo.title'),
         description: t('home.seo.description'),
+        // Without it a link sent in WhatsApp or Telegram was a bare address (docs/BUGS.md B-043).
+        openGraph: socialPreview(),
         manifest: '/manifest.webmanifest',
         icons: [
             { rel: 'icon', url: '/icon-192.png' },

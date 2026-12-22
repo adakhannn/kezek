@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { RibbonProgress } from '@/components/ui/RibbonProgress';
 import { SummaryBar } from '@/components/ui/SummaryBar';
@@ -51,6 +51,15 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
         .replace('{current}', String(position))
         .replace('{total}', String(total))
         .replace('{label}', title);
+
+    // The steps replace each other in one page, so the browser keeps the scroll of the step before: «Проверка» opened
+    // below its summary. Every next step starts at its top.
+    const shownStep = useRef(stepKey);
+    useEffect(() => {
+        if (shownStep.current === stepKey) return;
+        shownStep.current = stepKey;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }, [stepKey]);
 
     return (
         <div className="min-h-screen bg-[var(--surface-canvas)]" data-testid="booking-flow">

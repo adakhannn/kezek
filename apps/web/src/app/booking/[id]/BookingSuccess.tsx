@@ -18,13 +18,15 @@ type BookingSuccessProps = {
     salonName: string | null;
     masterName: string;
     timeZone: string | null;
+    /** Booked without an account: no «Открыть запись» (this page is all there is), «Сохраните запись» follows instead. */
+    guest?: boolean;
 };
 
 /**
  * «Вы записаны» (direction C §5.5: display title, the visit in `time`, salon · master in `caption`): shown once on the booking page right after the booking flow
  * created the booking (`?created=1`). «Открыть запись» drops the flag and leaves the plain details.
  */
-export function BookingSuccess({ startAt, endAt, status, salonName, masterName, timeZone }: BookingSuccessProps) {
+export function BookingSuccess({ startAt, endAt, status, salonName, masterName, timeZone, guest = false }: BookingSuccessProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
     const pathname = usePathname();
@@ -50,21 +52,25 @@ export function BookingSuccess({ startAt, endAt, status, salonName, masterName, 
             {who ? <p className="kz-type-caption text-[var(--text-secondary)]" data-testid="booking-success-who">{who}</p> : null}
             <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
             {status === 'hold' ? (
-                <p className="kz-type-caption max-w-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Ждём подтверждения записи — мы сообщим.')}</p>
+                <p className="kz-type-caption max-w-sm text-[var(--text-secondary)]">
+                    {guest ? t('booking.success.pendingGuest') : t('booking.success.pending', 'Ждём подтверждения записи — мы сообщим.')}
+                </p>
             ) : null}
-            <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
-                <button
-                    type="button"
-                    className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
-                    onClick={() => router.replace(pathname, { scroll: true })}
-                    data-testid="booking-success-open"
-                >
-                    {t('booking.success.open', 'Открыть запись')}
-                </button>
-                <Link href="/" className={buttonStyles({ variant: 'ghost', size: 'lg', fullWidth: true })}>
-                    {t('booking.success.home', 'На главную')}
-                </Link>
-            </div>
+            {guest ? null : (
+                <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
+                    <button
+                        type="button"
+                        className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
+                        onClick={() => router.replace(pathname, { scroll: true })}
+                        data-testid="booking-success-open"
+                    >
+                        {t('booking.success.open', 'Открыть запись')}
+                    </button>
+                    <Link href="/" className={buttonStyles({ variant: 'ghost', size: 'lg', fullWidth: true })}>
+                        {t('booking.success.home', 'На главную')}
+                    </Link>
+                </div>
+            )}
         </section>
     );
 }

@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 450,
+  "x-explicit-operation-count": 451,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -3340,6 +3340,35 @@
         "x-next-route": "/api/auth/yandex/start",
         "x-source-file": "apps/web/src/app/api/auth/yandex/start/route.ts",
         "x-manual-contract": "docs/api/CLIENT_AND_AUTH_FLOWS.md"
+      }
+    },
+    "/api/bookings/{id}/calendar": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/bookings/[id]/calendar",
+        "x-source-file": "apps/web/src/app/api/bookings/[id]/calendar/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },
     "/api/bookings/{id}/cancel": {

@@ -195,6 +195,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.review.changeLabel': 'Өзгөртүү: {item}',
     'booking.review.price': 'Баасы',
     'booking.review.payAtSalon': 'Төлөм ошол жерде, кызматтан кийин',
+    'booking.review.priceRange': 'Так баасын чебер айтат: ал иштин көлөмүнө жараша болот.',
     'booking.done.title': 'Сиз жазылдыңыз',
     'booking.done.check': 'Жазылуу түзүлдү',
     'booking.done.pending': 'Жазылуунун ырасталышын күтөбүз — биз кабарлайбыз.',

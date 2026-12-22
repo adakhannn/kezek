@@ -11,7 +11,8 @@ import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingCli
 import { BookingHistoryBlock } from './BookingHistoryBlock';
 import { BookingSuccess } from './BookingSuccess';
 import { BookingTeamActions } from './BookingTeamActions';
-import { GuestTelegramReminders } from './GuestTelegramReminders';
+import { GuestKeepBooking } from './GuestKeepBooking';
+import { bookingCalendarPath, UpcomingIcon } from './bookingCalendarLink';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
@@ -23,6 +24,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import Link from '@/components/ui/IntentLink';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { phoneHref, whatsAppHref } from '@/lib/businessContacts';
 import { formatMoneyAmount } from '@/lib/finance/financeFormat';
 import { getServiceName } from '@/lib/i18nHelpers';
 import { logError } from '@/lib/log';
@@ -34,7 +36,7 @@ import { transliterate } from '@/lib/transliterate';
  * Who opened the page:
  * - `client`: the signed-in client of the booking (manages it here);
  * - `staff`: a master, manager or admin who reads it through RLS (no client actions);
- * - `guest`: anyone with the link, through the public receipt (no contacts, no actions).
+ * - `guest`: anyone with the link, through the public receipt (nothing about the client, no actions).
  */
 export type BookingViewer = 'client' | 'staff' | 'guest';
 
@@ -66,11 +68,12 @@ type BookingLayoutProps = {
     viewer?: BookingViewer;
     /** Opened by the booking flow right after the create: «Вы записаны» instead of the hero. */
     created?: boolean;
-    /** The salon (not known on the guest receipt). */
     salonName?: string | null;
+    /** Null when the salon's page does not open. */
     salonSlug?: string | null;
-    /** businesses.phones: «Позвонить» and «WhatsApp» use the first one. */
-    phones?: string[];
+    /** «Позвонить» and «WhatsApp»: the branch's own contacts, else the salon's (visitContacts). */
+    phone?: string | null;
+    whatsapp?: string | null;
     /** The booking's business, branch and master: reschedule slots and «Записаться снова» are theirs. */
     ids?: { bizId: string | null; branchId: string | null; staffId: string | null };
     /** The client's review of a completed visit. */
@@ -152,7 +155,8 @@ export default function BookingLayoutClient({
     created = false,
     salonName = null,
     salonSlug = null,
-    phones = [],
+    phone = null,
+    whatsapp = null,
     ids,
     review = null,
     clientCard = null,
@@ -189,10 +193,8 @@ export default function BookingLayoutClient({
     const place: Place | null = branch ? { name: branch.name, address: branch.address, lat: branch.lat, lon: branch.lon } : null;
     const directions = place ? directionsUrl(place) : null;
     const branchMap = place ? mapUrl(place) : null;
-    const phone = phones[0] ?? null;
-    const callHref = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null;
-    const whatsappDigits = phone ? phone.replace(/\D/g, '') : '';
-    const whatsappHref = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
+    const callHref = phone ? phoneHref(phone.replace(/[^\d+]/g, '')) : null;
+    const whatsappHref = whatsapp?.replace(/\D/g, '') ? whatsAppHref(whatsapp) : null;
     const newTab = t('booking.visit.newTab', 'откроется в новой вкладке');
     const directionsLabel = t('booking.visit.quick.directions', 'Маршрут');
 
@@ -204,6 +206,11 @@ export default function BookingLayoutClient({
     const canReschedule = isClient && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
     const completed = status === 'paid';
     const canReview = isClient && completed;
+    // Still ahead: «Сохраните запись» of a guest, «Добавить в календарь» of a client.
+    const ahead = (status === 'hold' || status === 'confirmed') && !actions.started;
+    // The link of «Вы записаны» may be opened again later: a cancelled or finished visit is not greeted.
+    const greeted = created && ahead;
+    const keepBooking = viewer === 'guest' && ahead ? <GuestKeepBooking bookingId={bookingId} shareTitle={[salonName?.trim(), date, time].filter(Boolean).join(', ')} /> : null;
     const serviceIds = visitServices.map((service) => service.id).filter((id): id is string => !!id);
     // A completed visit goes to «Время» with the same master and services (the W4 rebook entry).
     const bookAgainHref = isClient && completed && salonSlug
@@ -319,7 +326,7 @@ export default function BookingLayoutClient({
     return (
         <div className="flex justify-center px-4">
             <div className="w-full max-w-[36rem] space-y-6 py-6 sm:py-10">
-                {created ? (
+                {greeted ? (
                     <BookingSuccess
                         startAt={startAt}
                         endAt={endAt ?? null}
@@ -327,6 +334,7 @@ export default function BookingLayoutClient({
                         salonName={salonName}
                         masterName={masterName}
                         timeZone={timeZone ?? null}
+                        guest={viewer === 'guest'}
                     />
                 ) : (
                     <>
@@ -350,6 +358,8 @@ export default function BookingLayoutClient({
                         </section>
                     </>
                 )}
+
+                {greeted ? keepBooking : null}
 
                 {directions || callHref || whatsappHref ? (
                     <nav className="flex gap-3" aria-label={t('booking.visit.quick.label', 'Связаться с заведением')} data-testid="booking-quick-actions">
@@ -441,13 +451,13 @@ export default function BookingLayoutClient({
                 )}
 
                 <dl className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]" data-testid="booking-details">
-                    {created && serviceNames.length > 0 ? (
+                    {greeted && serviceNames.length > 0 ? (
                         <DetailRow label={serviceNames.length > 1 ? t('booking.review.services', 'Услуги') : t('booking.review.service', 'Услуга')} testId="booking-details-services">
                             <span className="block">{serviceNames.join(', ')}</span>
                             {meta ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{meta}</span> : null}
                         </DetailRow>
                     ) : null}
-                    {created && visitorName ? (
+                    {greeted && visitorName ? (
                         <DetailRow label={t('booking.review.visitor', 'Кто придёт')} testId="booking-details-visitor">{visitorName}</DetailRow>
                     ) : null}
                     {salonName ? (
@@ -502,9 +512,7 @@ export default function BookingLayoutClient({
                     ) : null}
                 </dl>
 
-                {viewer === 'guest' && (status === 'hold' || status === 'confirmed') && startAt.getTime() > Date.now() ? (
-                    <GuestTelegramReminders bookingId={bookingId} />
-                ) : null}
+                {greeted ? null : keepBooking}
 
                 {viewer === 'staff' && clientCard ? (
                     <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />
@@ -549,8 +557,14 @@ export default function BookingLayoutClient({
                     </div>
                 ) : null}
 
-                {canReschedule || canCancel ? (
+                {canReschedule || canCancel || (isClient && ahead) ? (
                     <div className="flex flex-col gap-2" data-testid="booking-manage">
+                        {isClient && ahead ? (
+                            <a href={bookingCalendarPath(bookingId)} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} data-testid="booking-calendar">
+                                <UpcomingIcon name="calendar" />
+                                {t('booking.keep.calendar')}
+                            </a>
+                        ) : null}
                         {canReschedule ? (
                             <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} onClick={() => setRescheduleOpen(true)}>
                                 {t('booking.visit.reschedule', 'Перенести запись')}
@@ -570,8 +584,8 @@ export default function BookingLayoutClient({
                     </div>
                 ) : null}
 
-                {/* «Вы записаны» already offers «На главную». */}
-                {created && backLink.href === '/' ? null : (
+                {/* «Вы записаны» of a client already offers «На главную». */}
+                {greeted && viewer !== 'guest' && backLink.href === '/' ? null : (
                     <div className="flex justify-center">
                         <Link href={backLink.href} className={buttonStyles({ variant: 'ghost', size: 'md' })}>
                             {backLink.label}

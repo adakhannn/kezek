@@ -15,6 +15,7 @@ import type {
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
+import { visitContacts, type BranchContactFields, type PublicContactFields } from '@/lib/businessContacts';
 import type { RebookPreset, RebookVisit } from '@/lib/rebookPreset';
 import { canWaitForDecision } from '@/lib/scheduling/bookingDayClosed';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
@@ -95,14 +96,14 @@ type BookingDetailsBranch = {
     address: string | null;
     lat?: number | null;
     lon?: number | null;
-};
+} & BranchContactFields;
 
 type BookingDetailsBusiness = {
     name: string | null;
     slug: string | null;
     phones: string[] | null;
     tz?: string | null;
-};
+} & Pick<PublicContactFields, 'contact_phone' | 'contact_whatsapp'>;
 
 type BookingDetailsRow = {
     id: string | number;
@@ -532,8 +533,8 @@ export async function getMobileBookingDetails({
                         service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to),
                         booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
                         staff:staff(full_name, user_id, is_active),
-                        branch:branches(name, address, lat, lon),
-                        business:businesses(name, slug, phones, tz),
+                        branch:branches(name, address, lat, lon, contact_phone, contact_whatsapp, inherit_business_contacts),
+                        business:businesses(name, slug, phones, contact_phone, contact_whatsapp, tz),
                         reviews:reviews(id, rating, comment)
                     `,
         )
@@ -579,6 +580,7 @@ export async function getMobileBookingDetails({
     const staff = toSingle(row.staff);
     const branch = toSingle(row.branch);
     const business = toSingle(row.business);
+    const contacts = visitContacts(business, branch);
     const services = mapBookingServices(row.booking_services);
     const review = isClient ? mapReview(row.reviews) : null;
     const [promotionTitles, rebookPresets] = await Promise.all([
@@ -641,7 +643,9 @@ export async function getMobileBookingDetails({
                 ? {
                       name: business.name ?? '',
                       slug: business.slug ?? undefined,
-                      phones: Array.isArray(business.phones) ? business.phones : business.phones ?? [],
+                      // The branch's own phone first: installed apps call and write to the first one.
+                      phones: contacts.phones,
+                      ...(contacts.whatsapp ? { whatsapp: contacts.whatsapp } : {}),
                       tz: resolveBusinessTimeZone(business.tz),
                   }
                 : null,

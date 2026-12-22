@@ -48,6 +48,14 @@ describe('notification HTML escaping (API-07)', () => {
         expect(html).toContain('<b>Мастер:</b>');
     });
 
+    // docs/BUGS.md B-041: a business approved from an application has no `phones`.
+    test('the e-mail names the phone of the branch, else of the business', () => {
+        const biz = { ...details().biz!, phones: null, contact_phone: '+996555000001' };
+        expect(buildEmailText(details({ biz }), 'confirm')).toContain('+996555000001');
+        const branch = { name: 'Центр', address: null, contact_phone: '+996700000003', inherit_business_contacts: true };
+        expect(buildEmailText(details({ biz: { ...biz, contact_phone: null }, branch }), 'confirm')).toContain('+996700000003');
+    });
+
     test('the plain-text e-mail keeps the raw text', () => {
         expect(buildEmailText(details(), 'confirm')).toContain(`Имя: ${phishing}`);
     });

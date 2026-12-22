@@ -20,7 +20,9 @@ export type RootStackParamList = {
     /** ask: what the person wrote on Home; the booking chat opens and goes on from it (docs/assistant/ASSISTANT.md §v6). */
     Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[]; ask?: string;
         /** 'staff': the notice «Вам ответили в чате» opens the conversation with the person (§v7). */
-        chat?: string };
+        chat?: string;
+        /** The booking just made from this page: its services are no longer ticked. */
+        booked?: string };
     /**
      * The flow entry (direction C §4.3, /b/<slug>/booking). With services it replaces itself with «Время»
      * (BookingStep5Time); without services (old links, promotions, the map, «Лучшие мастера») it

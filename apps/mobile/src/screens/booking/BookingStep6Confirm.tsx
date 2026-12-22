@@ -40,6 +40,7 @@ export default function BookingStep6Confirm() {
         selectedStaff,
         isAnyStaff,
         priceLabel,
+        priceIsRange,
         promotionNotes,
         visitor,
         changeVisitor,
@@ -176,7 +177,9 @@ export default function BookingStep6Confirm() {
                         <Text style={styles.priceValue}>{priceLabel}</Text>
                     </View>
                 ) : null}
-                <Text style={styles.hint}>{t('booking.review.payAtSalon')}</Text>
+                <Text style={styles.hint}>
+                    {[t('booking.review.payAtSalon'), priceIsRange ? t('booking.review.priceRange') : null].filter(Boolean).join('. ')}
+                </Text>
             </View>
 
             {promotionNotes.length > 0 ? (

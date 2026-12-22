@@ -10,6 +10,7 @@ import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/bill
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { readPublicPlanCatalog } from '@/lib/billing/publicCatalog';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
+import { socialPreview } from '@/lib/socialPreview';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
         title,
         description,
         alternates: { canonical: url },
-        openGraph: { title, description, url, type: 'website', siteName: 'Kezek' },
+        openGraph: socialPreview({ title, description, url }),
     };
 }
 

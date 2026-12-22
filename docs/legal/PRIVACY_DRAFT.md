@@ -51,7 +51,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 **Записи.** Салон, филиал, мастер, услуги, дата и время, статус записи. В записи сохраняются ваше имя, телефон и e-mail, чтобы салон мог с вами связаться. Мы храним историю записи: кто и когда её подтвердил, отменил, перенёс или отметил визит. Если запись отменяет или переносит салон, он указывает причину, и вы её видите. Указывать в причине сведения о здоровье салону запрещено. [История и причина отмены — проверит юрист.]
 
-**Запись без аккаунта (гостевая).** Имя, телефон и, если укажете, e-mail. Эти данные получает салон.
+**Запись без аккаунта (гостевая).** Имя и телефон. Эти данные получает салон.
 
 **Данные, которые внёс салон.** Салон может загрузить в Kezek список своих клиентов: имя и телефон. Мы храним их по поручению салона и ничего вам не отправляем, пока вы не записаны. Если записей нет, они удаляются через 7 лет после загрузки, раньше — по просьбе салону или нам.
 
@@ -146,7 +146,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Данные | Срок |
 | --- | --- |
 | Аккаунт и профиль | Пока аккаунт есть. После запроса на удаление — 7 дней, затем удаляются |
-| Профиль без входов и записей 3 года | Имя и телефон заменяются на «Anonymized». E-mail для входа остаётся. Не касается владельцев, мастеров и сотрудников бизнеса |
+| Профиль без входов и записей 3 года | Имя и телефон удаляются. E-mail для входа остаётся. Не касается владельцев, мастеров и сотрудников бизнеса |
 | Ваши имя, телефон и e-mail в записях | 7 лет с даты визита, затем удаляются. Сама запись остаётся у салона без личных данных |
 | История записи: кто и когда её изменил, причина отмены или переноса салоном | Пока запись есть у салона. Текст причины, который салон написал сам, стирается вместе с вашими контактами: через 7 лет или при удалении аккаунта. Если мастер сообщил салону, что не сможет вас принять, его текст хранится и стирается так же, а ещё при удалении аккаунта мастера; вы его не видите. [Срок проверит юрист.] |
 | Отзывы | Пока есть аккаунт |
@@ -251,7 +251,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 **Жазылуулар.** Салон, филиал, чебер, кызматтар, күнү жана убактысы, жазылуунун абалы. Салон сиз менен байланыша алышы үчүн жазылууда атыңыз, телефонуңуз жана e-mail сакталат. Биз жазылуунун тарыхын сактайбыз: аны ким жана качан ырастады, жокко чыгарды, жылдырды же барууну белгиледи. Жазылууну салон жокко чыгарса, ал себебин көрсөтөт жана сиз аны көрөсүз. Себепке ден соолук жөнүндө маалымат жазууга салонго тыюу салынат. [Тарыхты жана жокко чыгаруу себебин юрист текшерет.]
 
-**Аккаунтсуз (конок) жазылуу.** Аты, телефон жана көрсөтсөңүз — e-mail. Бул маалыматты салон алат.
+**Аккаунтсуз (конок) жазылуу.** Аты жана телефону. Бул маалыматты салон алат.
 
 **Салон киргизген маалымат.** Салон Kezekке өз кардарларынын тизмесин жүктөй алат: аты жана телефону. Биз аны салондун тапшыруусу боюнча сактайбыз жана жазылмайынча сизге эч нерсе жөнөтпөйбүз. Жазылуу болбосо, жүктөлгөндөн 7 жылдан кийин өчүрүлөт, андан эрте — салонго же бизге кайрылсаңыз.
 
@@ -344,7 +344,7 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Маалымат | Мөөнөтү |
 | --- | --- |
 | Аккаунт жана профиль | Аккаунт бар болгончо. Өчүрүүгө суроодон кийин — 7 күн, андан соң өчүрүлөт |
-| 3 жыл кирүүсүз жана жазылуусуз профиль | Аты жана телефону «Anonymized» менен алмаштырылат. Кирүү үчүн e-mail калат. Бизнес ээлерине, чеберлерге жана кызматкерлерге тиешелүү эмес |
+| 3 жыл кирүүсүз жана жазылуусуз профиль | Аты жана телефону өчүрүлөт. Кирүү үчүн e-mail калат. Бизнес ээлерине, чеберлерге жана кызматкерлерге тиешелүү эмес |
 | Жазылуулардагы атыңыз, телефонуңуз жана e-mail | Баруу күнүнөн 7 жыл, андан соң өчүрүлөт. Жазылуунун өзү салондо жеке маалыматсыз калат |
 | Жазылуунун тарыхы: аны ким жана качан өзгөрттү, жокко чыгаруу себеби | Жазылуу салондо турганда. Салон өзү жазган себептин тексти байланыш маалыматыңыз менен бирге өчүрүлөт: 7 жылдан кийин же аккаунт өчүрүлгөндө. [Мөөнөттү юрист текшерет.] |
 | Пикирлер | Аккаунт бар болгончо |
@@ -447,7 +447,7 @@ We process data under the laws of the Kyrgyz Republic, including the Law "On Per
 
 **Bookings.** Salon, branch, staff member, services, date and time, booking status. Your name, phone and e-mail are saved with the booking so the salon can reach you. We keep the history of a booking: who confirmed, cancelled or moved it or marked the visit, and when. If the salon cancels a booking, it gives a reason and you see it. The salon must not put health information in the reason. [History and cancellation reason: to be checked by the lawyer.]
 
-**Booking without an account (guest).** Name, phone and, if you give it, e-mail. The salon receives this data.
+**Booking without an account (guest).** Name and phone. The salon receives this data.
 
 **Data entered by the salon.** A salon can load a list of its own clients into Kezek: name and phone. We keep it on the salon's behalf and send you nothing until you have a booking. Without bookings it is deleted 7 years after the load, or earlier if you ask the salon or us.
 
@@ -540,7 +540,7 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Data | Period |
 | --- | --- |
 | Account and profile | While the account exists. After a deletion request — 7 days, then deleted |
-| Profile with no sign-in and no bookings for 3 years | Name and phone are replaced with "Anonymized". The sign-in e-mail stays. Does not apply to business owners, staff or business team members |
+| Profile with no sign-in and no bookings for 3 years | Name and phone are deleted. The sign-in e-mail stays. Does not apply to business owners, staff or business team members |
 | Your name, phone and e-mail in bookings | 7 years from the visit date, then removed. The booking stays with the salon without personal data |
 | Booking history: who changed it and when, the cancellation reason | While the salon has the booking. A reason typed by the salon is erased together with your contacts: after 7 years or when you delete your account. [Period to be checked by the lawyer.] |
 | Reviews | While the account exists |

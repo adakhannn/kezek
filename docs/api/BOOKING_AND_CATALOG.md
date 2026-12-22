@@ -17,6 +17,7 @@
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `POST /api/bookings/[id]/review-link` | Мастер этой записи или управление её бизнесом (cookie или Bearer) | `normal` |
 | `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
+| `GET /api/bookings/[id]/calendar` | Без входа: id брони — её ключ, как у квитанции | `publicRead` |
 | `GET /api/bookings/[id]/history` | Управление бизнесом брони, администратор её филиала или её мастер | Нет wrapper |
 | `GET` и `POST /api/bookings/[id]/move` | Управление бизнесом брони, администратор её филиала | `normal`, чтение — 90/мин |
 | `POST /api/bookings/[id]/cancel-request` | Мастер брони (запрос, отзыв); управление бизнесом или администратор филиала (решение) | `normal` |
@@ -117,7 +118,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 | --- | --- |
 | `client_name` | Обязательная строка 2–100 символов; домен затем обрезает пробелы и требует непустое имя |
 | `client_phone` | Обязательная строка E.164 по `^\+[1-9]\d{7,14}$`; затем сервер нормализует номер ([normalizePhoneE164](../../packages/shared-client/src/validation.ts)): номера +996 — ровно 9 цифр после кода, иначе `400 / invalid_guest_phone`; другие страны принимаются |
-| `client_email` | Необязательный email, максимум 255 символов, допускается `null` |
+| `client_email` | Необязательный email, максимум 255 символов, допускается `null`. Форма сайта его больше не спрашивает (23.12.2026): писем гостям нет; поле осталось для страниц, открытых раньше |
 
 ```json
 {
@@ -246,6 +247,21 @@ Browser сохраняет только request ID под хешем actor/actio
 Тело не нужно. Успех: `{"ok":true,"data":{"url":"https://t.me/…","linked":false}}`; `linked` — чат уже подключён. Каждый вызов выдаёт новую ссылку на сутки, прежняя перестаёт работать; после подключения токен заменяется, так что скопированная ссылка не перенесёт напоминания в чужой чат. В базе хранится только SHA-256 токена.
 
 Ошибки: невалидный UUID — `400 / validation`; брони нет — `404 / not_found` («Бронирование не найдено»); бронь клиента со входом, отменённая или прошедшая — `409 / conflict` («Напоминания в Telegram для этой записи недоступны»).
+
+<!-- api-contract: GET /api/bookings/[id]/calendar -->
+### GET `/api/bookings/[id]/calendar`
+
+Источники: [route](../../apps/web/src/app/api/bookings/[id]/calendar/route.ts) → [HTTP](../../apps/web/src/lib/bookingCalendarHttpService.ts) → [событие](../../apps/web/src/lib/bookingCalendar.ts), [ics.ts](../../apps/web/src/lib/ics.ts); данные — `booking_receipt_public` ([20261231600000](../../supabase/migrations/20261231600000_guest_receipt_names_the_salon.sql)).
+
+Зачем: кнопка «Добавить в календарь» на странице записи (`/booking/[id]`). Гостю без аккаунта это единственное напоминание, если он не подключил Telegram.
+
+Доступ: без входа, id брони — её ключ, как у самой страницы. Ответ читается анонимной ролью из той же квитанции, поэтому имени и телефона клиента в нём нет. Лимит `publicRead`.
+
+Успех: файл `text/calendar` с одним событием — услуги и салон в названии, время, адрес филиала, мастер, телефон салона, ссылка на запись, напоминание за 2 часа; `UID` постоянный, повторный файл обновляет событие. `Content-Disposition: inline`, `Cache-Control: private, no-store`. Язык — `X-Kezek-Locale`, затем cookie, по умолчанию русский.
+
+Если запись уже отменена или визит прошёл (статус не hold и не confirmed) — `303` на страницу записи.
+
+Ошибки: невалидный UUID — `400 / validation`; брони нет — `404 / not_found`; база не ответила — `500 / internal`.
 
 <!-- api-contract: GET /api/bookings/[id]/history -->
 ### GET `/api/bookings/[id]/history`

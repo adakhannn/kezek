@@ -2,6 +2,31 @@ import type { MetadataRoute } from 'next';
 
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 
+/** One answer of the catalogue function never holds more rows than this. */
+const PAGE = 50;
+/** A guard against an endless loop, not a limit anybody meets soon: 5 000 salons. */
+const MAX_PAGES = 100;
+
+/** The salons of the catalogue (public_catalog_businesses): approved AND open for booking, as on the home page. */
+async function catalogueSlugs(supabaseUrl: string, anonKey: string): Promise<string[]> {
+    const slugs: string[] = [];
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+        const response = await fetch(
+            `${supabaseUrl}/rest/v1/rpc/public_catalog_businesses?p_order=name&p_limit=${PAGE}&p_offset=${page * PAGE}`,
+            { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }, next: { revalidate: 3600 } },
+        );
+        if (!response.ok) throw new Error(`catalogue answered ${response.status}`);
+        const { rows = [], total = 0 } = (await response.json()) as { rows?: Array<{ slug?: string | null }>; total?: number };
+        slugs.push(...rows.flatMap(({ slug }) => (slug ? [slug] : [])));
+        if (rows.length < PAGE || (page + 1) * PAGE >= total) break;
+    }
+    return slugs;
+}
+
+/**
+ * The public pages and every salon a person can book. A salon that is approved but not ready yet opens as «готовится к
+ * запуску»: search engines are not sent there.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const base = getPublicSiteOrigin();
     const entries: MetadataRoute.Sitemap = [
@@ -13,17 +38,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!supabaseUrl || !anonKey) return entries;
 
     try {
-        const response = await fetch(
-            `${supabaseUrl}/rest/v1/businesses?select=slug&is_approved=eq.true&slug=not.is.null`,
-            { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }, next: { revalidate: 3600 } },
-        );
-        if (!response.ok) return entries;
-        const businesses = (await response.json()) as Array<{ slug?: string | null }>;
         return [
             ...entries,
-            ...businesses
-                .filter((business): business is { slug: string } => Boolean(business.slug))
-                .map((business) => ({ url: `${base}/b/${business.slug}`, changeFrequency: 'daily' as const, priority: 0.7 })),
+            ...(await catalogueSlugs(supabaseUrl, anonKey))
+                .map((slug) => ({ url: `${base}/b/${slug}`, changeFrequency: 'daily' as const, priority: 0.7 })),
         ];
     } catch {
         return entries;

@@ -99,12 +99,15 @@ export interface BizRow {
     slug: string;
     address: string | null;
     phones: string[] | null;
+    contact_phone?: string | null;
     owner_id?: string | null;
 }
 
 export interface BranchRow {
     name: string;
     address: string | null;
+    contact_phone?: string | null;
+    inherit_business_contacts?: boolean | null;
 }
 
 export interface BookingRow {

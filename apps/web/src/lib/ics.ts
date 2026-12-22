@@ -16,8 +16,9 @@ export function buildIcs(opts: {
     status?: IcsStatus;
     sequence?: number;     // монотонная ревизия брони
     stampISO?: string;     // момент создания объекта (DTSTAMP), по умолчанию сейчас
+    reminderMinutes?: number; // напоминание календаря за столько минут до начала
 }): string {
-    const { id, summary, description = '', location = '', startISO, endISO, url, status, sequence, stampISO } = opts;
+    const { id, summary, description = '', location = '', startISO, endISO, url, status, sequence, stampISO, reminderMinutes } = opts;
 
     const lines = [
         'BEGIN:VCALENDAR',
@@ -38,6 +39,9 @@ export function buildIcs(opts: {
         `DTEND:${formatUtc(endISO)}`,
         location ? `LOCATION:${escapeText(location)}` : '',
         url ? `URL:${url.replace(/[\r\n]/g, '')}` : '',
+        ...(reminderMinutes
+            ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(summary)}`, `TRIGGER:-PT${Math.trunc(reminderMinutes)}M`, 'END:VALARM']
+            : []),
         'END:VEVENT',
         'END:VCALENDAR',
     ].filter(Boolean);

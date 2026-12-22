@@ -50,9 +50,20 @@ test('the booking client gets the client view with the end, branch and package',
     expect(props.branch).toEqual({ name: 'Филиал Центр', address: 'ул. Ленина, 1', lat: null, lon: null });
     expect(props.subscriptionApplied).toEqual({ plan_id: 'p-1' });
     expect(props.salonSlug).toBe('salon-ak');
-    expect(props.phones).toEqual(['+996 555 123 456']);
+    expect(props).toMatchObject({ phone: '+996 555 123 456', whatsapp: '+996 555 123 456' });
     expect(props.ids).toEqual({ bizId: 'biz-1', branchId: 'branch-1', staffId: 'staff-1' });
     expect(props.review).toEqual({ id: 'r-1', rating: 5, comment: null });
+});
+
+// docs/BUGS.md B-041: a business approved from an application has no businesses.phones, its contacts are in the new fields.
+test('the branch\'s own contacts come first, then the business\'s', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'client-1' } } });
+    maybeSingle.mockResolvedValue({ data: {
+        ...row,
+        biz: { ...row.biz, phones: null, contact_phone: '+996 555 000 001', contact_whatsapp: '+996 555 000 002' },
+        branch: [{ ...row.branch[0], contact_phone: '+996 700 000 003', contact_whatsapp: null, inherit_business_contacts: true }],
+    }, error: null });
+    await expect(pageProps()).resolves.toMatchObject({ phone: '+996 700 000 003', whatsapp: '+996 555 000 002' });
 });
 
 test('anyone else who reads it through RLS (a master, a manager) gets the staff view', async () => {

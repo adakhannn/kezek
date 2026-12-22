@@ -186,7 +186,9 @@ export function ReviewStep({
                         <span className="text-[15px] text-[var(--text-secondary)]">{t('booking.review.price', 'Стоимость')}</span>
                         <span className="kz-tabular text-[15px] font-semibold text-[var(--text-primary)]" data-testid="final-price">{price}</span>
                     </div>
-                    <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">{t('booking.review.payAtSalon', 'Оплата на месте после визита')}</p>
+                    <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">
+                        {[t('booking.review.payAtSalon', 'Оплата на месте после визита'), priceTo > priceFrom ? t('booking.review.priceRange') : null].filter(Boolean).join('. ')}
+                    </p>
                 </div>
             ) : null}
 

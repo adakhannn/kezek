@@ -12,33 +12,34 @@ beforeEach(() => jest.clearAllMocks());
 describe.each([['ru', ru], ['en', en], ['ky', ky]] as const)('guest booking in %s', (_locale, dictionary) => {
     const t = (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key;
     test('translates all context and field hints', () => {
-        render(<GuestBookingModal isOpen loading={false} form={{ client_name: '', client_phone: '', client_email: '' }}
+        render(<GuestBookingModal isOpen loading={false} form={{ client_name: '', client_phone: '' }}
             onClose={jest.fn()} onFormChange={jest.fn()} onSubmit={jest.fn()} t={t} slotTimeLabel="09:00" />);
-        for (const suffix of ['selectedSlot', 'info', 'nameHelper', 'phoneHelper', 'emailHelper']) {
+        for (const suffix of ['selectedSlot', 'info', 'nameHelper', 'phoneHelper']) {
             expect(dictionary[`booking.guest.${suffix}`]).toBeTruthy();
             expect(screen.getByText(t(`booking.guest.${suffix}`), { exact: false })).toBeTruthy();
         }
+        // Nobody writes to a guest by e-mail (docs/BUGS.md B-040): it is not asked.
+        expect(screen.queryByText(/e-?mail/i)).toBeNull();
     });
     test.each([
-        ['', '', '', 'nameRequired'],
-        ['L', '', '', 'nameInvalid'],
-        ['LIVE TEST', '', '', 'phoneRequired'],
-        ['LIVE TEST', 'abc', '', 'phoneInvalid'],
-        ['LIVE TEST', '+996555123456', 'bad-email', 'emailInvalid'],
-    ])('rejects invalid local contacts with translated %s/%s/%s', async (name, phone, email, key) => {
+        ['', '', 'nameRequired'],
+        ['L', '', 'nameInvalid'],
+        ['LIVE TEST', '', 'phoneRequired'],
+        ['LIVE TEST', 'abc', 'phoneInvalid'],
+    ])('rejects invalid local contacts with translated %s/%s', async (name, phone, key) => {
         const showError = jest.fn();
         const { result } = renderHook(() => useGuestBooking({bizId: 'biz', businessTz: 'Asia/Bishkek', branchId: 'branch', staffId: 'staff',
             services: [{id: 'service', branch_id: 'branch', name_ru: 'Test', duration_min: 60, price_from: 100, price_to: 300}],
             t, feedback: {showError}}));
         act(() => {
             result.current.openModal(new Date('2026-10-12T03:00:00Z'));
-            result.current.setForm({client_name: name, client_phone: phone, client_email: email});
+            result.current.setForm({client_name: name, client_phone: phone});
         });
         await act(async () => { await result.current.createGuestBooking(); });
         expect(showError).toHaveBeenCalledWith(t(`booking.guest.${key}`));
         expect(createGuestBookingRequest).not.toHaveBeenCalled();
         expect(result.current.modalOpen).toBe(true);
         expect(result.current.loading).toBe(false);
-        expect(result.current.form).toEqual({client_name: name, client_phone: phone, client_email: email});
+        expect(result.current.form).toEqual({client_name: name, client_phone: phone});
     });
 });

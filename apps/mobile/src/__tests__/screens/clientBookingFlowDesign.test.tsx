@@ -219,6 +219,17 @@ describe('«Проверка»', () => {
         });
     });
 
+    test('a price range says who names the exact sum', async () => {
+        const [service] = SERVICES as Array<{ price_to: number | null }>;
+        service.price_to = 800;
+        try {
+            renderStep(<BookingStep6Confirm />, seed);
+            expect(await screen.findByText('Оплата на месте после визита. Точную сумму назовёт мастер: она зависит от объёма работы.')).toBeTruthy();
+        } finally {
+            service.price_to = null;
+        }
+    });
+
     test('R9: branch promotions are an info block with their conditions and the rules, not a promise', async () => {
         const promotions = [
             { id: 'p1', branch_id: 'br-1', promotion_type: 'free_after_n_visits', title_ru: null, params: { visit_count: 7 } },

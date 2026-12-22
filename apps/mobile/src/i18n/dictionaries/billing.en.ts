@@ -41,11 +41,11 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.current.toPay': 'To pay: {amount}',
 
     'billing.over.title': 'Plan limit exceeded',
-    'billing.over.message': 'Masters and branches over the limit cannot be added or activated. Choose a suitable plan or deactivate extra masters. Only masters within the limit keep online booking — choose who below (otherwise the earliest added stay). The others can be booked at the desk.',
+    'billing.over.message': 'Masters and branches over the limit cannot be added or activated. Choose a suitable plan or deactivate extra masters. Only masters within the limit keep online booking — choose who below (otherwise the earliest added stay). You book clients to the others yourself, in the calendar.',
     'billing.onlineStaff.title': 'Who takes online bookings',
-    'billing.onlineStaff.description': 'Your plan allows online booking for {limit} masters. Tick who keeps it; the others work through the desk.',
+    'billing.onlineStaff.description': 'Your plan allows online booking for {limit} masters. Tick who keeps it; you book clients to the others yourself, in the calendar.',
     'billing.onlineStaff.online': 'online',
-    'billing.onlineStaff.deskOnly': 'desk only',
+    'billing.onlineStaff.deskOnly': 'no online booking',
     'billing.onlineStaff.count': '{count} of {limit} chosen',
     'billing.onlineStaff.save': 'Save',
     'billing.onlineStaff.saved': 'Saved: online booking stays with the chosen masters.',
@@ -85,7 +85,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.usage.aiPrelaunchTitle': 'AI features before plans start',
 
     'billing.plans.title': 'Plans',
-    'billing.plans.includes': 'Every plan: online booking, calendar, reception, services, shifts, ratings, Telegram, e-mail and push notifications, basic analytics.',
+    'billing.plans.includes': 'Every plan: online booking, calendar, services, shifts, ratings, Telegram, e-mail and push notifications, basic analytics.',
     'billing.plans.month': 'Month',
     'billing.plans.year': 'Year',
     'billing.plans.perMonth': '{price} a month',

@@ -5274,7 +5274,7 @@
     },
     "public.anonymize_inactive_profiles_pii(integer)": {
       "arguments": "p_inactive_days integer DEFAULT 1095",
-      "body": "8f565b4c2f675409cb77d08a7bd4093c",
+      "body": "e79e7e2ae5447e6914908972e343642f",
       "config": [
         "search_path=public"
       ],
@@ -5995,7 +5995,7 @@
     },
     "public.booking_receipt_public(uuid)": {
       "arguments": "p_id uuid",
-      "body": "90650343e251c4ca17c6ffa249ae33f7",
+      "body": "f944c13a34fdbfd1c281413ff01d3d28",
       "config": [
         "search_path=\"\""
       ],
@@ -6009,7 +6009,7 @@
       "kind": "f",
       "language": "sql",
       "owner": "postgres",
-      "result": "TABLE(id uuid, status public.booking_status, start_at timestamp with time zone, end_at timestamp with time zone, staff_name text, services jsonb, tz text)",
+      "result": "TABLE(id uuid, status public.booking_status, start_at timestamp with time zone, end_at timestamp with time zone, staff_name text, services jsonb, tz text, salon jsonb)",
       "strict": false,
       "volatility": "s"
     },

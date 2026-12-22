@@ -111,6 +111,7 @@ export const NOT_IN_MATRIX: Array<{ route: string; why: string }> = [
     { route: 'mobile/bookings/[id]', why: 'Reads one booking for its client, master or manager: mobileBookingsService.test.ts.' },
     { route: 'bookings/[id]/mark-own-visit', why: 'Allowed to the master of the visit: its rules are in markAttendanceHttpService.test.ts.' },
     { route: 'bookings/[id]/telegram-reminders', why: 'For a guest who holds the link of the booking; it returns only a Telegram link.' },
+    { route: 'bookings/[id]/calendar', why: 'The public receipt of one booking as a calendar file: the id of the booking is its key.' },
     { route: 'dashboard/queue/[id]/', why: 'The queue table is closed even to the service key, so no row can be written here: walkInQueueHttp.test.ts.' },
     { route: 'client-chats/', why: 'The chat tables are closed even to the service key: test-client-chat-staff-isolated.' },
     { route: 'dashboard/assistant/drafts/[id]/', why: 'The cabinet assistant is switched off (CABINET_ASSISTANT_ENABLED): test-assistant-booking-drafts-isolated.' },

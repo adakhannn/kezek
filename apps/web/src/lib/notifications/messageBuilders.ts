@@ -14,6 +14,7 @@ import {
 import type { BookingRow, ServiceRow, StaffRow, BizRow, BranchRow, BookingMessageType } from './types';
 
 import type { BookingCancellation, BookingMove } from '@/lib/bookingHistoryService';
+import { visitContacts } from '@/lib/businessContacts';
 import { escapeHtml } from '@/lib/htmlEscape';
 
 export interface BookingDetails {
@@ -92,7 +93,7 @@ function emailParts(details: BookingDetails, notifyType: BookingMessageType, loc
         priceText,
         masterPhone: staff?.phone,
         bizAddress: biz?.address,
-        bizPhones: biz?.phones ?? [],
+        bizPhones: visitContacts(biz, branch).phones,
         branchName: branch?.name,
         branchAddress: branch?.address,
         clientInfoText: clientInfo.length > 0 ? clientInfo.join(', ') : label('server.notifications.clientUnknown'),

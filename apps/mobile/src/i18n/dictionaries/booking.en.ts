@@ -195,6 +195,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.review.changeLabel': 'Change: {item}',
     'booking.review.price': 'Price',
     'booking.review.payAtSalon': 'You pay on site after the visit',
+    'booking.review.priceRange': 'The master will tell you the exact price: it depends on the work.',
     'booking.done.title': "You're booked",
     'booking.done.check': 'Booking created',
     'booking.done.pending': "Waiting for confirmation — we'll let you know.",
