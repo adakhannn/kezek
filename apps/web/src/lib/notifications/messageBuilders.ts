@@ -192,7 +192,7 @@ const templateParameter = (value: string) => value.replace(/\s+/g, ' ').trim().s
  * Body parameters of the booking WhatsApp templates (R25-07), in the order the approved templates
  * use: {{1}} business, {{2}} service, {{3}} master, {{4}} date and time in the business timezone,
  * {{5}} booking link. The same order for confirmed, cancelled and reminder templates
- * (docs/OWNER_ACTIONS.md §6).
+ * (docs/OWNER_SETUP.md).
  */
 export function buildWhatsAppTemplateParameters(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale = 'ru'): string[] {
     const { when, svcName, master, bizName, link } = commonParts(details, notifyType, locale, 'client');

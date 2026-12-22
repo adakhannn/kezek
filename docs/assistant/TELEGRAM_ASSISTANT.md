@@ -2,7 +2,7 @@
 
 Тот же ассистент, что в [«Записи через WhatsApp»](WHATSAPP_ASSISTANT.md), в боте Kezek в Telegram. Разговор, инструменты, черновики «ИИ готовит, клиент подтверждает», квота тарифа и потолок расходов — общие. Здесь описано только то, чем Telegram отличается.
 
-Миграция [20261231150000_telegram_assistant.sql](../../supabase/migrations/20261231150000_telegram_assistant.sql), код [telegramAssistant](../../apps/web/src/lib/telegramAssistant) поверх общего ядра [bookingChat](../../apps/web/src/lib/bookingChat), изолированный SQL-тест [test-telegram-assistant-isolated.cjs](../../scripts/test-telegram-assistant-isolated.cjs). Что делает владелец платформы — [OWNER_ACTIONS](../OWNER_ACTIONS.md#запись-через-telegram).
+Миграция [20261231150000_telegram_assistant.sql](../../supabase/migrations/20261231150000_telegram_assistant.sql), код [telegramAssistant](../../apps/web/src/lib/telegramAssistant) поверх общего ядра [bookingChat](../../apps/web/src/lib/bookingChat), изолированный SQL-тест [test-telegram-assistant-isolated.cjs](../../scripts/test-telegram-assistant-isolated.cjs). Что делает владелец платформы — [OWNER_ACTIONS](../OWNER_SETUP.md#запись-через-telegram).
 
 **Состояние:** включено в проде с 20 декабря 2026 года для «Тестовый бизнес 2», запись проверена настоящим ботом. Приложение не меняли (список — в конце).
 

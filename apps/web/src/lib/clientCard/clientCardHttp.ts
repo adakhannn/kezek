@@ -228,7 +228,7 @@ export async function runClientPinnedHttp(req: Request): Promise<NextResponse> {
     return noStore(NextResponse.json({ ok: true, items: result.data }));
 }
 
-/** POST /api/dashboard/clients/audit { bizId, key, limit?, offset? } → { ok, total, items } (owner/admin/manager). */
+/** POST /api/dashboard/clients/audit { bizId, key, limit?, offset? } → { ok, total, items } (owner). */
 export async function runClientAuditHttp(req: Request): Promise<NextResponse> {
     const parsed = auditSchema.safeParse(await readBody(req));
     if (!parsed.success) return invalid();
@@ -273,7 +273,7 @@ const mergeFailed = (failure: ClientMergeFailure) => {
     return noStore(NextResponse.json({ ok: false, error: failure.error, message: failure.message, code: failure.code, details }, { status: failure.status }));
 };
 
-/** POST /api/dashboard/clients/merge { bizId, sourceKey, targetKey } → { ok, rootKey } (owner/admin/manager). */
+/** POST /api/dashboard/clients/merge { bizId, sourceKey, targetKey } → { ok, rootKey } (owner). */
 export async function runClientMergeHttp(req: Request): Promise<NextResponse> {
     const parsed = mergeSchema.safeParse(await readBody(req));
     if (!parsed.success) return invalid();
@@ -284,7 +284,7 @@ export async function runClientMergeHttp(req: Request): Promise<NextResponse> {
     return noStore(NextResponse.json({ ok: true, rootKey: result.data.rootKey }));
 }
 
-/** POST /api/dashboard/clients/unmerge { bizId, key } → { ok, rootKey } (owner/admin/manager; key: the merged guest card). */
+/** POST /api/dashboard/clients/unmerge { bizId, key } → { ok, rootKey } (owner; key: the merged guest card). */
 export async function runClientUnmergeHttp(req: Request): Promise<NextResponse> {
     const parsed = unmergeSchema.safeParse(await readBody(req));
     if (!parsed.success) return invalid();
@@ -310,7 +310,7 @@ export async function runClientDeleteGuestDataHttp(req: Request): Promise<NextRe
     return noStore(NextResponse.json({ ok: true, ...result.data }));
 }
 
-/** POST /api/dashboard/clients/lookup { bizId, q } → { ok, items } (owner/admin/manager): «Из базы» at the reception. */
+/** POST /api/dashboard/clients/lookup { bizId, q } → { ok, items } (owner): «Из базы» at the reception. */
 export async function runClientLookupHttp(req: Request): Promise<NextResponse> {
     const parsed = lookupSchema.safeParse(await readBody(req));
     if (!parsed.success) return invalid();

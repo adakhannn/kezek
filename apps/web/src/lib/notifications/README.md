@@ -60,7 +60,7 @@
 | `review_request`, `review_reminder` | `WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME` (свои четыре параметра, ниже) |
 | `hold` | шаблона нет: WhatsApp не отправляется |
 
-Пустое имя — WhatsApp этого события не планируется (один debug-лог на тип за процесс), остальные каналы работают. Язык: `WHATSAPP_BOOKING_TEMPLATE_LANG_KY` / `_EN` для получателей ky/en, если перевод одобрен; иначе `WHATSAPP_BOOKING_TEMPLATE_LANG` (по умолчанию `ru`), и параметры рендерятся на языке перевода по умолчанию. Тексты шаблонов для создания в Meta (ru/ky/en) — [OWNER_ACTIONS §6](../../../../../docs/OWNER_ACTIONS.md#шаблоны-whatsapp-для-уведомлений-о-записи-r25-07). Шаблоны заявок на роль настраиваются отдельно (ниже).
+Пустое имя — WhatsApp этого события не планируется (один debug-лог на тип за процесс), остальные каналы работают. Язык: `WHATSAPP_BOOKING_TEMPLATE_LANG_KY` / `_EN` для получателей ky/en, если перевод одобрен; иначе `WHATSAPP_BOOKING_TEMPLATE_LANG` (по умолчанию `ru`), и параметры рендерятся на языке перевода по умолчанию. Тексты шаблонов для создания в Meta (ru/ky/en) — [OWNER_ACTIONS §6](../../../../../docs/OWNER_SETUP.md#шаблоны-whatsapp-для-уведомлений-о-записи-r25-07). Шаблоны заявок на роль настраиваются отдельно (ниже).
 
 Статус-вебхук `failed` (например 131047, 131026, ошибки шаблона) по provider message id помечает отправленную доставку outbox как `failed` с кодом `whatsapp_<code>` ([parseWhatsAppDeliveryFailures](../whatsappInbox/parse.ts), RPC `record_booking_notification_provider_failures`, [20261125160000](../../../../../supabase/migrations/20261125160000_booking_reminders.sql)). Статус события не меняется: номер мастера без WhatsApp не должен держать здоровье очереди красным. Неизвестные id (OTP, ответы inbox, очищенные receipts) ничего не меняют; ошибка записи — 503, Meta повторит вебхук.
 
@@ -115,7 +115,7 @@ Planner ([BookingNotificationPlanner](BookingNotificationPlanner.ts)) читае
 
 [Transport](outboxTransport.ts) отправляет список из одного сообщения; `EXPO_ACCESS_TOKEN` (необязателен, нужен только при enhanced push security в проекте Expo) идёт как Bearer. Ticket `ok` даёт provider id. Expo не дедуплицирует повтор, поэтому timeout, 5xx и ответ без ticket id — `ambiguous`; 429 и ticket `MessageRateExceeded` — повтор; прочие ошибки ticket — `failed` с кодом `push_<error>`. `DeviceNotRegistered` удаляет токен (после provider deadline, ошибка удаления только пишется в лог) и помечает доставку `failed` с кодом `push_device_not_registered`, но событие этим не становится `failed` ([RECIPIENT_GONE_CODES](outboxTypes.ts)): удалённое приложение — не сбой очереди. Push receipts (второй шаг Expo) не опрашиваются: `DeviceNotRegistered` из receipt удалит токен только при следующей отправке. Токен в логах маскируется ([maskPushToken](../pushTokens.ts)); в payload доставки он хранится, как адрес email или номер, и очищается retention через 30 дней.
 
-Настройка владельцем (миграция, ключ FCM V1 для Android, ключ APNs при сборке iOS, новая сборка EAS) — [OWNER_ACTIONS](../../../../../docs/OWNER_ACTIONS.md#push-уведомления-в-приложении).
+Настройка владельцем (миграция, ключ FCM V1 для Android, ключ APNs при сборке iOS, новая сборка EAS) — [OWNER_ACTIONS](../../../../../docs/OWNER_SETUP.md#push-уведомления-в-приложении).
 
 Новый канал добавляется блоком в planner над теми же участниками, веткой в [outboxTransport](outboxTransport.ts) и расширением check `channel` таблицы `booking_notification_deliveries` миграцией (как push в 20261125170000).
 

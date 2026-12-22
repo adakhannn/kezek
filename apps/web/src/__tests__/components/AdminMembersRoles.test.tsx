@@ -12,17 +12,16 @@ describe('platform panel: roles of a business member', () => {
     beforeEach(() => { window.localStorage.setItem('kezek_locale', 'ru'); });
     afterEach(() => { global.fetch = realFetch; });
 
-    test('an existing admin is shown and can be removed; administrator is not offered, manager exists no more', async () => {
-        global.fetch = answer({ ok: true, items: [{ user_id: 'u1', email: null, phone: null, full_name: 'Test Person', roles: ['admin'] }] }) as never;
+    test('an existing role is shown and can be removed; administrator and manager exist no more', async () => {
+        global.fetch = answer({ ok: true, items: [{ user_id: 'u1', email: null, phone: null, full_name: 'Test Person', roles: ['staff'] }] }) as never;
         render(<LanguageProvider initialLocale="ru"><MembersClient bizId="biz" canManage /></LanguageProvider>);
 
         await screen.findByText('Test Person');
-        expect(screen.getByText('Администратор')).toBeTruthy();
+        expect(screen.getByText('Сотрудник')).toBeTruthy();
         expect((screen.getByRole('button', { name: 'Убрать роль' }) as HTMLButtonElement).disabled).toBe(false);
         const offered = screen.getAllByRole('button').map((button) => button.textContent?.trim());
-        expect(offered).toEqual(expect.arrayContaining(['Владелец', 'Сотрудник', 'Клиент']));
-        expect(offered).not.toContain('Администратор');
-        expect(document.body.textContent).not.toMatch(/Менеджер/);
+        expect(offered).toEqual(expect.arrayContaining(['Владелец', 'Клиент']));
+        expect(document.body.textContent).not.toMatch(/Менеджер|Администратор/);
     });
 
     test('a new member is an owner or a staff member', async () => {

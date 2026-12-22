@@ -23,7 +23,7 @@ type Props = {
 };
 
 /**
- * Client card step 3 for owner/admin/manager: «Склеенные карточки» (unmerge), «Возможно, тот же клиент» (merge) and the
+ * Client card step 3 for owner: «Склеенные карточки» (unmerge), «Возможно, тот же клиент» (merge) and the
  * guest's data deletion. Each block shows only when the server allows it (viewer.canMerge / canDeleteGuestData).
  * Merge direction (the same in the app): a guest goes into an account; of two guests the suggested card goes into the
  * open one.

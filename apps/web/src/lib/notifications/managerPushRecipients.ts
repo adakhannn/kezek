@@ -6,7 +6,7 @@ import type { DbTableClient } from '@/lib/supabaseTypes';
 export type ManagerPushRecipient = { userId: string; locale: NotificationLocale };
 
 /**
- * The owner and the owner/admin/manager accounts of a business, each with its preferred_locale,
+ * The owner and the co-owner accounts of a business, each with its preferred_locale,
  * as push recipients of a new or cancelled booking (O2). Reads are strict like the push tokens:
  * a failed read fails the preparation instead of silently dropping the managers.
  */

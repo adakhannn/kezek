@@ -48,7 +48,7 @@ export async function runStaffFinanceStatsHttp(
 }
 
 /**
- * The caller has the manager context (owner, admin or manager of their current business, as every
+ * The caller has the manager context (owner of their current business, as every
  * /api/dashboard route checks) and the master in the route belongs to that business. A caller without
  * manager access, or a manager of another business, is not refused here: the self path decides.
  */

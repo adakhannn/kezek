@@ -14,7 +14,7 @@ import { CLIENT_AUDIT_PAGE, type ClientAuditItem } from '@/lib/clientCard/client
 type Props = { bizId: string; clientKey: string; timezone: string; onBack: () => void };
 
 /**
- * «Журнал изменений» of a client's notes (owner/admin/manager, the site only): who and when created, edited or
+ * «Журнал изменений» of a client's notes (owner, the site only): who and when created, edited or
  * deleted a note, with the texts before and after; anonymisation shows the fact only. Paged.
  */
 export function ClientAuditView({ bizId, clientKey, timezone, onBack }: Props) {

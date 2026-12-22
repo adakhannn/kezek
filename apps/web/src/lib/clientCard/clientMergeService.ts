@@ -15,7 +15,7 @@ import { reportDatabaseError } from '@/lib/apiErrorHandler';
 
 /**
  * Client card, step 3 (20261228110000_business_client_merge.sql): manual merge and unmerge, a guest's data deletion,
- * and «Из базы» for the reception and the queue. The RPCs run with the caller's own session (owner/admin/manager is
+ * and «Из базы» for the reception and the queue. The RPCs run with the caller's own session (owner is
  * checked by the database). A refusal keeps its SQL code for the screens (`code` and `details.code`); a merge refusal
  * also carries its reason (`details.reason`). Keys, phones and names are never logged: only the SQL state reaches
  * Sentry.

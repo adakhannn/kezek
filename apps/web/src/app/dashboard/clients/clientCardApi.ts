@@ -144,7 +144,7 @@ export function deleteClientGuestData(args: { bizId: string; key: string; confir
     return act<ClientDeleteGuestDataResult>('/api/dashboard/clients/delete-guest-data', args);
 }
 
-/** «Из базы» at the reception and the queue (owner/admin/manager). */
+/** «Из базы» at the reception and the queue (owner). */
 export function lookupClients(args: { bizId: string; q: string }, signal?: AbortSignal) {
     return fetch('/api/dashboard/clients/lookup', {
         method: 'POST',

@@ -53,7 +53,7 @@ export function confirmBookingError(error: unknown): NextResponse {
 
 /**
  * POST /api/bookings/[id]/confirm: a manager confirms a pending booking (O1), from the app (Bearer)
- * or the website (cookie). Allowed to the owner, admin or manager of the booking's business
+ * or the website (cookie). Allowed to the owner of the booking's business
  * (managerAccessToBusiness); the checked confirm_booking RPC runs as the caller and its trigger
  * queues the notification, which is dispatched again idempotently, like the dashboard does.
  */

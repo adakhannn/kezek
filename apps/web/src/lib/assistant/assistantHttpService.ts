@@ -31,7 +31,7 @@ import { getServiceClient } from '@/lib/supabaseService';
  * HTTP layer of «Помощник» (docs/assistant/ASSISTANT.md, docs/api/BUSINESS_WORKFLOWS.md):
  *   GET  /api/dashboard/assistant/quota  the monthly counter (enabled:false while the deployment gate is off);
  *   POST /api/dashboard/assistant/chat   one question, answered as server-sent events.
- * Who: owner, admin or manager of the current business (cookie or the app's Bearer token), checked again in SQL
+ * Who: owner of the current business (cookie or the app's Bearer token), checked again in SQL
  * (finance_can_manage_business). A failed role lookup is 503, never "no access".
  * While the owner keeps the section off (docs/BUSINESS_SECTIONS.md) a question is 409 section_off before anything is counted,
  * and the quota answers enabled:false with section_off:true, so an older app hides its entry too.

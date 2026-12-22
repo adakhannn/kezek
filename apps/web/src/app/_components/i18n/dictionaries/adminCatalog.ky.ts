@@ -26,7 +26,6 @@ export const adminCatalogKy = {
     'admin.membersPage.addMember': 'Катышуучу кошуу',
     'admin.membersPage.backToMembers': 'Катышуучуларга кайтуу',
     'admin.members.role.owner': 'Ээси',
-    'admin.members.role.admin': 'Администратор',
     'admin.members.role.staff': 'Кызматкер',
     'admin.members.role.client': 'Кардар',
     'admin.members.loading': 'Катышуучулар жүктөлүүдө...',

@@ -2,7 +2,7 @@
 
 Клиент пишет на номер Kezek в WhatsApp и записывается в салон через тот же ИИ-чат, что и «Записаться в чате» на странице салона ([ASSISTANT §v3](ASSISTANT.md#v3-записаться-в-чате-для-клиентов)). Это один движок: те же системный промпт, инструменты, квота сообщений тарифа, потолок расходов и черновики «ИИ готовит, клиент подтверждает». WhatsApp — только другой канал.
 
-Миграция [20261231130000_whatsapp_assistant.sql](../../supabase/migrations/20261231130000_whatsapp_assistant.sql), код [apps/web/src/lib/whatsappAssistant](../../apps/web/src/lib/whatsappAssistant), изолированный SQL-тест [test-whatsapp-assistant-isolated.cjs](../../scripts/test-whatsapp-assistant-isolated.cjs). Что нужно сделать владельцу платформы — [OWNER_ACTIONS](../OWNER_ACTIONS.md#запись-через-whatsapp).
+Миграция [20261231130000_whatsapp_assistant.sql](../../supabase/migrations/20261231130000_whatsapp_assistant.sql), код [apps/web/src/lib/whatsappAssistant](../../apps/web/src/lib/whatsappAssistant), изолированный SQL-тест [test-whatsapp-assistant-isolated.cjs](../../scripts/test-whatsapp-assistant-isolated.cjs). Что нужно сделать владельцу платформы — [OWNER_ACTIONS](../OWNER_SETUP.md#запись-через-whatsapp).
 
 ## v1 и что дальше
 

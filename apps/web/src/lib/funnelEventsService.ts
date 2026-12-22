@@ -135,7 +135,7 @@ export async function recordServerBookingSuccess(
 
 /**
  * Quickdesk events come from the staff desk of a business: only a manager (owner,
- * owner/admin/manager role, platform admin) or an active master of that business may send them.
+ * owner role, platform admin) or an active master of that business may send them.
  */
 export async function canRecordQuickdeskEvent(
     admin: FunnelEventsAdminLike,

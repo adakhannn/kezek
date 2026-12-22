@@ -1,6 +1,6 @@
 # UX выбора кабинета при первом входе (несколько ролей)
 
-Статус: проект решения по UX, помечен 2026-11-01. Требования ниже не являются результатом текущей UI-приёмки. Реализованная модель ролей: [функции](../SYSTEM_FEATURES_DOCUMENTATION.md), [выбор бизнеса](USER_CURRENT_BUSINESS_INVARIANTS.md); источники принятой проверки — в [handoff](WEB_AGENT_HANDOFF.md).
+Статус: проект решения по UX, помечен 2026-11-01. Требования ниже не являются результатом текущей UI-приёмки. Реализованная модель ролей: [функции](../../../SYSTEM_FEATURES_DOCUMENTATION.md), [выбор бизнеса](../../USER_CURRENT_BUSINESS_INVARIANTS.md); источники принятой проверки — в [handoff](../../WEB_AGENT_HANDOFF.md).
 
 Дизайн экрана/диалога «Как вы хотите зайти: владелец / сотрудник / клиент» при первом входе пользователя с несколькими ролями. Связано с задачей в `OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md` (блок 5.9) и с `docs/MULTI_ROLE_UX_SCENARIOS.md` (раздел 4.2).
 
@@ -153,7 +153,7 @@
 
 - **OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md** — блок 5.9, задача «Спроектировать UX первого входа при нескольких ролях».
 - **docs/MULTI_ROLE_UX_SCENARIOS.md** — сценарии комбинаций ролей, раздел 4.2 (экран выбора роли).
-- **docs/CABINET_TERMINOLOGY_AUDIT.md** — названия кабинетов для подсказок и кнопок.
+- **docs/archive/plans/CABINET_TERMINOLOGY_AUDIT.md** — названия кабинетов для подсказок и кнопок.
 - **apps/web/src/lib/authContext.ts** — `UserRoleProfile`, `getUserRoleProfile`, `resolveDefaultDashboard`.
 
 При реализации следующего шага («Реализовать переключение ролей в UI» / экран выбора) использовать этот документ как спецификацию.

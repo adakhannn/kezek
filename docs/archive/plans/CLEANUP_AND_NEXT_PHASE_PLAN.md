@@ -1,12 +1,12 @@
 # Cleanup And Next Phase Plan
 
-> Статус: исторический план или снимок анализа; классификация уточнена 30 октября 2026. Результаты, отметки выполнения и команды ниже относятся к исходной волне и не являются текущим поручением или подтверждением готовности продукта. Текущий приоритет: [PROJECT_STATUS.md](PROJECT_STATUS.md); навигация: [индекс документации](README.md).
+> Статус: исторический план или снимок анализа; классификация уточнена 30 октября 2026. Результаты, отметки выполнения и команды ниже относятся к исходной волне и не являются текущим поручением или подтверждением готовности продукта. Текущий приоритет: [PROJECT_STATUS.md](../../PROJECT_STATUS.md); навигация: [индекс документации](../../README.md).
 
 **Status at original snapshot:** historical architecture cleanup wave
 **Created:** 2026-03-30
 **Purpose:** normalize docs/roadmap state after the large `Phase 6.1` completion and define the next architecture package of work.
 
-As of2026-10-14, current WEB work is ordered by [WEB_GLOBAL_READINESS_PLAN.md](./WEB_GLOBAL_READINESS_PLAN.md), not by the broad refactor candidates below. Preserve this completed-wave history; refactor only where needed for a confirmed defect or safe verification during stabilization.
+As of2026-10-14, current WEB work is ordered by [WEB_GLOBAL_READINESS_PLAN.md](../../WEB_GLOBAL_READINESS_PLAN.md), not by the broad refactor candidates below. Preserve this completed-wave history; refactor only where needed for a confirmed defect or safe verification during stabilization.
 
 ## How To Use
 
@@ -56,7 +56,7 @@ Result on 2026-03-30:
 
 Tasks:
 
-- Align [C:/projects/kezek/docs/README.md](README.md), [C:/projects/kezek/DOCUMENTS_OVERVIEW.md](README.md), and [C:/projects/kezek/README.md](../README.md) around the same set of “sources of truth”.
+- Align [C:/projects/kezek/docs/README.md](../../README.md), [C:/projects/kezek/DOCUMENTS_OVERVIEW.md](../../README.md), and [C:/projects/kezek/README.md](../../../README.md) around the same set of “sources of truth”.
 - Remove stale references to documents that are now historical-only.
 - Make the cleanup/next-phase document discoverable from the main docs index.
 
@@ -67,7 +67,7 @@ Done when:
 
 Result on 2026-03-30:
 
-- [docs/README.md](README.md), [DOCUMENTS_OVERVIEW.md](README.md), and [README.md](../README.md) now point to the same planning and documentation sources of truth.
+- [docs/README.md](../../README.md), [DOCUMENTS_OVERVIEW.md](../../README.md), and [README.md](../../../README.md) now point to the same planning and documentation sources of truth.
 - Archive and historical files are now described as context, not operational guidance.
 - The cleanup plan is visible from both the root README and the docs index.
 
@@ -90,9 +90,9 @@ Done when:
 Result on 2026-03-30:
 
 - The highest-value index and planning docs were rewritten into clean readable UTF-8 text:
-  - [README.md](../README.md)
-  - [docs/README.md](README.md)
-  - [DOCUMENTS_OVERVIEW.md](README.md)
+  - [README.md](../../../README.md)
+  - [docs/README.md](../../README.md)
+  - [DOCUMENTS_OVERVIEW.md](../../README.md)
   - [PROJECT_IMPROVEMENT_PLAN.md](PROJECT_IMPROVEMENT_PLAN.md)
 
 ## Phase B. Choose The Next Architecture Package
@@ -128,7 +128,7 @@ Result on 2026-03-30:
   1. mobile architecture hardening after the earlier stabilization wave
   2. web presentation and finance/dashboard decomposition follow-up
   3. service typing and lint hardening in `apps/web/src/lib`
-- The chosen first package is mobile hardening because the largest remaining live complexity is concentrated in mobile screens such as [ShiftQuickScreen.tsx](../apps/mobile/src/screens/ShiftQuickScreen.tsx) and [ShiftsScreen.tsx](../apps/mobile/src/screens/ShiftsScreen.tsx).
+- The chosen first package is mobile hardening because the largest remaining live complexity is concentrated in mobile screens such as [ShiftQuickScreen.tsx](../../../apps/mobile/src/screens/ShiftQuickScreen.tsx) and [ShiftsScreen.tsx](../../../apps/mobile/src/screens/ShiftsScreen.tsx).
 
 ### B.2 Create the next implementation roadmap
 

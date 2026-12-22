@@ -28,7 +28,7 @@ export function periodDays(from: string, to: string): number {
     return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
 }
 
-/** GET /api/dashboard/reports: owner, admin or manager of the current business (cookie or the app's Bearer token). */
+/** GET /api/dashboard/reports: owner of the current business (cookie or the app's Bearer token). */
 export async function runReportsHttp(req: Request): Promise<NextResponse> {
     return withManagerContext(req, 'BusinessReports', async ({ admin, bizId, userId }) => {
         const query = validateQuery(new URL(req.url), reportsQuerySchema);

@@ -9,7 +9,7 @@ import { logDebug } from '@/lib/log';
  * Booking WhatsApp messages are approved Meta templates (R25-07): free-form text reaches a number
  * only inside the 24-hour window after that person wrote to the business, so a confirmation sent
  * as text was accepted by the API and then silently not delivered. Template bodies and the
- * parameter order are listed in docs/OWNER_ACTIONS.md §6 and the notifications README.
+ * parameter order are listed in docs/OWNER_SETUP.md and the notifications README.
  */
 const TEMPLATE_KIND: Partial<Record<BookingEventType, 'confirmed' | 'cancelled' | 'reminder'>> = {
     confirm: 'confirmed',

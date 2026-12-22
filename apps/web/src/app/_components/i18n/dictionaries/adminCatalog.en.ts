@@ -26,7 +26,6 @@ export const adminCatalogEn = {
     'admin.membersPage.addMember': 'Add member',
     'admin.membersPage.backToMembers': 'Back to members',
     'admin.members.role.owner': 'Owner',
-    'admin.members.role.admin': 'Administrator',
     'admin.members.role.staff': 'Staff member',
     'admin.members.role.client': 'Client',
     'admin.members.loading': 'Loading members...',

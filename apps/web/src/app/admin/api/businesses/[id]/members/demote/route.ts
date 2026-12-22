@@ -31,7 +31,7 @@ export async function POST(req: Request, context: unknown) {
         const {data: {user}} = await supa.auth.getUser();
         if (!user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
 
-        // доступ: super_admin глобально ИЛИ owner/admin этого бизнеса
+        // доступ: super_admin глобально ИЛИ owner этого бизнеса
         const actorResult = await resolveBusinessMemberActor(supa, biz_id, user.id);
         if (!actorResult.ok) return accessCheckUnavailableResponse();
         const actor = actorResult.actor;

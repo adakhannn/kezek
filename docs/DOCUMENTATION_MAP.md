@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 136.
+Документов: 137.
 
 | Документ | Путь |
 | --- | --- |
@@ -79,7 +79,6 @@
 | [Избранное](FAVORITES.md) | `docs/FAVORITES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
 | [Правила финансов Kezek](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
-| [Первый запуск: маршрут по документации](FIRST_RUN_WALKTHROUGH.md) | `docs/FIRST_RUN_WALKTHROUGH.md` |
 | [Глоссарий Kezek](GLOSSARY.md) | `docs/GLOSSARY.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |
 | [Mobile Google Auth: конфигурация приложения и среды](MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md) | `docs/MOBILE_GOOGLE_AUTH_EPIC2_CONFIG.md` |
@@ -89,6 +88,7 @@
 | [Первая задача разработчика](ONBOARDING.md) | `docs/ONBOARDING.md` |
 | [Эксплуатация Kezek](OPERATIONS.md) | `docs/OPERATIONS.md` |
 | [Действия владельца](OWNER_ACTIONS.md) | `docs/OWNER_ACTIONS.md` |
+| [Настройки, которые делает владелец](OWNER_SETUP.md) | `docs/OWNER_SETUP.md` |
 | [Повторный глубокий анализ проекта — 17 ноября 2026](PROJECT_REVIEW_2026-11-17.md) | `docs/PROJECT_REVIEW_2026-11-17.md` |
 | [Ревью проекта 2026-11-25: серьёзные баги и что мешает считать проект готовым](PROJECT_REVIEW_2026-11-25.md) | `docs/PROJECT_REVIEW_2026-11-25.md` |
 | [Текущее состояние Kezek](PROJECT_STATUS.md) | `docs/PROJECT_STATUS.md` |
@@ -102,6 +102,7 @@
 | [Руководства: выкатка, миграция, откат, сбой](RUNBOOKS.md) | `docs/RUNBOOKS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
+| [Вход и привязка аккаунтов](SIGN_IN.md) | `docs/SIGN_IN.md` |
 | [Начать за 10 минут](START_HERE.md) | `docs/START_HERE.md` |
 | [Доступ к Supabase из сетей, где он заблокирован (R25-31)](SUPABASE_ACCESS_OPTIONS.md) | `docs/SUPABASE_ACCESS_OPTIONS.md` |
 | [Подключение другого Telegram к текущему профилю](TELEGRAM_PROFILE_LINK.md) | `docs/TELEGRAM_PROFILE_LINK.md` |
@@ -151,16 +152,14 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 14.
+Документов: 12.
 
 | Документ | Путь |
 | --- | --- |
 | [ADR: resolveBizContextForManagers — выбор бизнеса для кабинета менеджмента](BIZ_CONTEXT_RESOLVER_ADR.md) | `docs/BIZ_CONTEXT_RESOLVER_ADR.md` |
-| [UX выбора кабинета при первом входе (несколько ролей)](FIRST_LOGIN_ROLE_SELECTION_UX.md) | `docs/FIRST_LOGIN_ROLE_SELECTION_UX.md` |
 | [ADR: Mobile Google Auth Without Web Callback](MOBILE_GOOGLE_AUTH_ADR.md) | `docs/MOBILE_GOOGLE_AUTH_ADR.md` |
 | [MOBILE_WHATSAPP_AUTH_ADR](MOBILE_WHATSAPP_AUTH_ADR.md) | `docs/MOBILE_WHATSAPP_AUTH_ADR.md` |
 | [Mobile WhatsApp: проверка замены OTP-шаблона](MOBILE_WHATSAPP_AUTH_TEMPLATE_MIGRATION_CHECKLIST.md) | `docs/MOBILE_WHATSAPP_AUTH_TEMPLATE_MIGRATION_CHECKLIST.md` |
-| [UX при нескольких ролях у пользователя](MULTI_ROLE_UX_SCENARIOS.md) | `docs/MULTI_ROLE_UX_SCENARIOS.md` |
 | [Сценарии тестирования переключения ролей](ROLE_SWITCHING_TEST_SCENARIOS.md) | `docs/ROLE_SWITCHING_TEST_SCENARIOS.md` |
 | [Комплексы услуг (запись на несколько услуг за один визит) — описание фичи и план реализации](SERVICE_COMPLEXES_FEATURE.md) | `docs/SERVICE_COMPLEXES_FEATURE.md` |
 | [Абонементы и пакеты визитов — описание фичи и план реализации](SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md) | `docs/SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md` |
@@ -172,7 +171,7 @@
 
 ## Исторические планы и отчёты
 
-Документов: 63.
+Документов: 67.
 
 | Документ | Путь |
 | --- | --- |
@@ -181,36 +180,9 @@
 | [План покрытия тестами API Routes](../apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md) | `apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md` |
 | [Аудит проверки прав доступа в API endpoints](../apps/web/src/lib/API_AUTH_AUDIT.md) | `apps/web/src/lib/API_AUTH_AUDIT.md` |
 | [Рефакторинг дублирования кода](../apps/web/src/lib/DUPLICATION_REFACTORING.md) | `apps/web/src/lib/DUPLICATION_REFACTORING.md` |
-| [Аудит терминологии кабинетов в UI](CABINET_TERMINOLOGY_AUDIT.md) | `docs/CABINET_TERMINOLOGY_AUDIT.md` |
-| [Cleanup And Next Phase Plan](CLEANUP_AND_NEXT_PHASE_PLAN.md) | `docs/CLEANUP_AND_NEXT_PHASE_PLAN.md` |
-| [Domain Expansion Plan](DOMAIN_EXPANSION_PLAN.md) | `docs/DOMAIN_EXPANSION_PLAN.md` |
-| [Задачи: дебаунс-сохранение клиентов смены (batch save)](FINANCE_DEBOUNCE_SAVE_TASKS.md) | `docs/FINANCE_DEBOUNCE_SAVE_TASKS.md` |
-| [Задачи по улучшению раздела финансов](FINANCE_IMPROVEMENTS_TASKS.md) | `docs/FINANCE_IMPROVEMENTS_TASKS.md` |
-| [Оптимизация производительности раздела «Финансы»](FINANCE_PERFORMANCE_TASKS.md) | `docs/FINANCE_PERFORMANCE_TASKS.md` |
-| [Аудит мест форматирования (даты, время, цены)](FORMATTING_AUDIT.md) | `docs/FORMATTING_AUDIT.md` |
-| [Mobile Architecture Hardening Plan](MOBILE_ARCHITECTURE_HARDENING_PLAN.md) | `docs/MOBILE_ARCHITECTURE_HARDENING_PLAN.md` |
-| [История UI и UX задач](MOBILE_AUTH_WEB_PARITY_IMPLEMENTATION_PLAN.md) | `docs/MOBILE_AUTH_WEB_PARITY_IMPLEMENTATION_PLAN.md` |
-| [Mobile Bugfix Tasks (2026-05-19)](MOBILE_BUGFIX_TASKS_2026-05-19.md) | `docs/MOBILE_BUGFIX_TASKS_2026-05-19.md` |
-| [Mobile Google Auth Decoupling Tasks](MOBILE_GOOGLE_AUTH_DECOUPLING_TASKS.md) | `docs/MOBILE_GOOGLE_AUTH_DECOUPLING_TASKS.md` |
-| [История UI и UX задач](MOBILE_UI_UX_DEEP_ANALYSIS_AND_FIX_PLAN.md) | `docs/MOBILE_UI_UX_DEEP_ANALYSIS_AND_FIX_PLAN.md` |
-| [История UI и UX задач](MOBILE_WHATSAPP_AUTH_TASKS.md) | `docs/MOBILE_WHATSAPP_AUTH_TASKS.md` |
 | [Kezek: анализ продукта и план подготовки к Build Global](PRODUCT_AND_HACKATHON_PLAN_2026-10-07.md) | `docs/PRODUCT_AND_HACKATHON_PLAN_2026-10-07.md` |
-| [Project Improvement Plan](PROJECT_IMPROVEMENT_PLAN.md) | `docs/PROJECT_IMPROVEMENT_PLAN.md` |
-| [Project Improvement Progress 2026-03-30](PROJECT_IMPROVEMENT_PROGRESS_2026-03-30.md) | `docs/PROJECT_IMPROVEMENT_PROGRESS_2026-03-30.md` |
-| [Project Review Action Tasks 2026-03-30](PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md) | `docs/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md` |
-| [RATINGS_IMPROVEMENTS_TASKS](RATINGS_IMPROVEMENTS_TASKS.md) | `docs/RATINGS_IMPROVEMENTS_TASKS.md` |
-| [resolveBizContextForManagers: сценарии и план рефакторинга](RESOLVE_BIZ_CONTEXT_SCENARIOS_AND_REFACTOR.md) | `docs/RESOLVE_BIZ_CONTEXT_SCENARIOS_AND_REFACTOR.md` |
-| [Аудит: дублирование логики ролей и выбора бизнеса](ROLES_AND_BUSINESS_SELECTION_AUDIT.md) | `docs/ROLES_AND_BUSINESS_SELECTION_AUDIT.md` |
 | [История включения расписаний: 1–9 октября 2026](SCHEDULE_REMOTE_ROLLOUT.md) | `docs/SCHEDULE_REMOTE_ROLLOUT.md` |
-| [Аудит: Service client без RLS и фильтры по biz_id](SERVICE_CLIENT_AND_BIZ_FILTERS_AUDIT.md) | `docs/SERVICE_CLIENT_AND_BIZ_FILTERS_AUDIT.md` |
-| [Задачи по упрощению проекта (Simplification Tasks)](SIMPLIFICATION_TASKS.md) | `docs/SIMPLIFICATION_TASKS.md` |
-| [Staff Bookings — поддержка комплексных услуг](STAFF_BOOKINGS_COMPLEX_SERVICES_TASKS.md) | `docs/STAFF_BOOKINGS_COMPLEX_SERVICES_TASKS.md` |
 | [Исторический откат расписаний: 18 сентября 2026](STAFF_SCHEDULE_ROLLBACK.md) | `docs/STAFF_SCHEDULE_ROLLBACK.md` |
-| [Supabase production fix plan](SUPABASE_PRODUCTION_FIX_PLAN.md) | `docs/SUPABASE_PRODUCTION_FIX_PLAN.md` |
-| [История UI и UX задач](TELEGRAM_MOBILE_DEEPLINK_TASKS.md) | `docs/TELEGRAM_MOBILE_DEEPLINK_TASKS.md` |
-| [История UI и UX задач](UI_UX_REDESIGN_ROADMAP.md) | `docs/UI_UX_REDESIGN_ROADMAP.md` |
-| [Web Presentation Hardening Plan](WEB_PRESENTATION_HARDENING_PLAN.md) | `docs/WEB_PRESENTATION_HARDENING_PLAN.md` |
-| [Web WhatsApp Auth Parity Tasks](WEB_WHATSAPP_AUTH_PARITY_TASKS.md) | `docs/WEB_WHATSAPP_AUTH_PARITY_TASKS.md` |
 | [Аудит доступности (a11y)](archive/A11Y_AUDIT_PAGES.md) | `docs/archive/A11Y_AUDIT_PAGES.md` |
 | [Accessibility Audit (UI-27)](archive/A11Y_AUDIT_UI27.md) | `docs/archive/A11Y_AUDIT_UI27.md` |
 | [Сравнение страниц `/staff/finance` и `/dashboard/staff/id/finance` (архив)](archive/COMPARISON_STAFF_FINANCE_PAGES.md) | `docs/archive/COMPARISON_STAFF_FINANCE_PAGES.md` |
@@ -219,26 +191,57 @@
 | [Kezek — дорожная карта улучшений](archive/IMPROVEMENT_TASKS.md) | `docs/archive/IMPROVEMENT_TASKS.md` |
 | [Проблемы на страницах `/staff/finance` и `/dashboard/staff/id/finance` (архив)](archive/ISSUES_STAFF_FINANCE_PAGES.md) | `docs/archive/ISSUES_STAFF_FINANCE_PAGES.md` |
 | [Резюме миграции console.log на безопасное логирование (архив)](archive/MIGRATION_SUMMARY.md) | `docs/archive/MIGRATION_SUMMARY.md` |
+| [Действия владельца: сделано](archive/OWNER_ACTIONS_DONE.md) | `docs/archive/OWNER_ACTIONS_DONE.md` |
 | [Задачи рефакторинга и упрощения кода](archive/REFACTOR_TASKS.md) | `docs/archive/REFACTOR_TASKS.md` |
 | [Задачи по улучшению Kezek](archive/TASKS.md) | `docs/archive/TASKS.md` |
 | [Карта филиалов для клиентов — план реализации](archive/plans/BRANCHES_MAP_FEATURE_PLAN.md) | `docs/archive/plans/BRANCHES_MAP_FEATURE_PLAN.md` |
 | [Витрина бизнес‑аналитики и конверсионных метрик](archive/plans/BUSINESS_ANALYTICS_DASHBOARD_PLAN.md) | `docs/archive/plans/BUSINESS_ANALYTICS_DASHBOARD_PLAN.md` |
+| [Аудит терминологии кабинетов в UI](archive/plans/CABINET_TERMINOLOGY_AUDIT.md) | `docs/archive/plans/CABINET_TERMINOLOGY_AUDIT.md` |
+| [Cleanup And Next Phase Plan](archive/plans/CLEANUP_AND_NEXT_PHASE_PLAN.md) | `docs/archive/plans/CLEANUP_AND_NEXT_PHASE_PLAN.md` |
 | [Глубокий анализ проекта Kezek - Проблемы и оптимизации](archive/plans/DEEP_ANALYSIS_ISSUES.md) | `docs/archive/plans/DEEP_ANALYSIS_ISSUES.md` |
 | [DEEP_CODE_REVIEW_2026-02-26](archive/plans/DEEP_CODE_REVIEW_2026-02-26.md) | `docs/archive/plans/DEEP_CODE_REVIEW_2026-02-26.md` |
+| [Domain Expansion Plan](archive/plans/DOMAIN_EXPANSION_PLAN.md) | `docs/archive/plans/DOMAIN_EXPANSION_PLAN.md` |
 | [План эволюционных улучшений Kezek (i18n, UX, дашборд)](archive/plans/EVOLUTION_I18N_UX_PLAN.md) | `docs/archive/plans/EVOLUTION_I18N_UX_PLAN.md` |
 | [План эволюционных технических улучшений Kezek (архитектура, DX, мониторинг, mobile)](archive/plans/EVOLUTION_TECH_PLAN.md) | `docs/archive/plans/EVOLUTION_TECH_PLAN.md` |
 | [Feature Matrix — карта модулей Kezek](archive/plans/FEATURE_MATRIX.md) | `docs/archive/plans/FEATURE_MATRIX.md` |
+| [Задачи: дебаунс-сохранение клиентов смены (batch save)](archive/plans/FINANCE_DEBOUNCE_SAVE_TASKS.md) | `docs/archive/plans/FINANCE_DEBOUNCE_SAVE_TASKS.md` |
 | [FINANCE_DOMAIN_TASKS](archive/plans/FINANCE_DOMAIN_TASKS.md) | `docs/archive/plans/FINANCE_DOMAIN_TASKS.md` |
+| [Задачи по улучшению раздела финансов](archive/plans/FINANCE_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/FINANCE_IMPROVEMENTS_TASKS.md` |
+| [Оптимизация производительности раздела «Финансы»](archive/plans/FINANCE_PERFORMANCE_TASKS.md) | `docs/archive/plans/FINANCE_PERFORMANCE_TASKS.md` |
+| [UX выбора кабинета при первом входе (несколько ролей)](archive/plans/FIRST_LOGIN_ROLE_SELECTION_UX.md) | `docs/archive/plans/FIRST_LOGIN_ROLE_SELECTION_UX.md` |
+| [Первый запуск: маршрут по документации](archive/plans/FIRST_RUN_WALKTHROUGH.md) | `docs/archive/plans/FIRST_RUN_WALKTHROUGH.md` |
+| [Аудит мест форматирования (даты, время, цены)](archive/plans/FORMATTING_AUDIT.md) | `docs/archive/plans/FORMATTING_AUDIT.md` |
 | [Задачи на будущее: максимальное улучшение проекта и кода](archive/plans/FUTURE_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/FUTURE_IMPROVEMENTS_TASKS.md` |
+| [Mobile Architecture Hardening Plan](archive/plans/MOBILE_ARCHITECTURE_HARDENING_PLAN.md) | `docs/archive/plans/MOBILE_ARCHITECTURE_HARDENING_PLAN.md` |
+| [История UI и UX задач](archive/plans/MOBILE_AUTH_WEB_PARITY_IMPLEMENTATION_PLAN.md) | `docs/archive/plans/MOBILE_AUTH_WEB_PARITY_IMPLEMENTATION_PLAN.md` |
+| [Mobile Bugfix Tasks (2026-05-19)](archive/plans/MOBILE_BUGFIX_TASKS_2026-05-19.md) | `docs/archive/plans/MOBILE_BUGFIX_TASKS_2026-05-19.md` |
+| [Mobile Google Auth Decoupling Tasks](archive/plans/MOBILE_GOOGLE_AUTH_DECOUPLING_TASKS.md) | `docs/archive/plans/MOBILE_GOOGLE_AUTH_DECOUPLING_TASKS.md` |
 | [Дизайн базового оффлайн‑режима для мобильного приложения (MOB-2)](archive/plans/MOBILE_OFFLINE_DESIGN.md) | `docs/archive/plans/MOBILE_OFFLINE_DESIGN.md` |
 | [Карта мобильных сценариев (MOB-1)](archive/plans/MOBILE_SCENARIOS.md) | `docs/archive/plans/MOBILE_SCENARIOS.md` |
+| [История UI и UX задач](archive/plans/MOBILE_UI_UX_DEEP_ANALYSIS_AND_FIX_PLAN.md) | `docs/archive/plans/MOBILE_UI_UX_DEEP_ANALYSIS_AND_FIX_PLAN.md` |
+| [История UI и UX задач](archive/plans/MOBILE_WHATSAPP_AUTH_TASKS.md) | `docs/archive/plans/MOBILE_WHATSAPP_AUTH_TASKS.md` |
 | [MULTI_BUSINESS_SELECTION_PLAN](archive/plans/MULTI_BUSINESS_SELECTION_PLAN.md) | `docs/archive/plans/MULTI_BUSINESS_SELECTION_PLAN.md` |
+| [UX при нескольких ролях у пользователя](archive/plans/MULTI_ROLE_UX_SCENARIOS.md) | `docs/archive/plans/MULTI_ROLE_UX_SCENARIOS.md` |
 | [OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS](archive/plans/OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/OWNER_CABINET_RISKS_AND_IMPROVEMENTS_TASKS.md` |
+| [Project Improvement Plan](archive/plans/PROJECT_IMPROVEMENT_PLAN.md) | `docs/archive/plans/PROJECT_IMPROVEMENT_PLAN.md` |
+| [Project Improvement Progress 2026-03-30](archive/plans/PROJECT_IMPROVEMENT_PROGRESS_2026-03-30.md) | `docs/archive/plans/PROJECT_IMPROVEMENT_PROGRESS_2026-03-30.md` |
 | [Проблемы и оптимизации проекта Kezek](archive/plans/PROJECT_REVIEW.md) | `docs/archive/plans/PROJECT_REVIEW.md` |
+| [Project Review Action Tasks 2026-03-30](archive/plans/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md) | `docs/archive/plans/PROJECT_REVIEW_ACTION_TASKS_2026-03-30.md` |
+| [RATINGS_IMPROVEMENTS_TASKS](archive/plans/RATINGS_IMPROVEMENTS_TASKS.md) | `docs/archive/plans/RATINGS_IMPROVEMENTS_TASKS.md` |
 | [RATING_SYSTEM_ISSUES_AND_PLAN](archive/plans/RATING_SYSTEM_ISSUES_AND_PLAN.md) | `docs/archive/plans/RATING_SYSTEM_ISSUES_AND_PLAN.md` |
+| [resolveBizContextForManagers: сценарии и план рефакторинга](archive/plans/RESOLVE_BIZ_CONTEXT_SCENARIOS_AND_REFACTOR.md) | `docs/archive/plans/RESOLVE_BIZ_CONTEXT_SCENARIOS_AND_REFACTOR.md` |
 | [Отчет об аудите и усилении RLS политик](archive/plans/RLS_AUDIT_REPORT.md) | `docs/archive/plans/RLS_AUDIT_REPORT.md` |
+| [Аудит: дублирование логики ролей и выбора бизнеса](archive/plans/ROLES_AND_BUSINESS_SELECTION_AUDIT.md) | `docs/archive/plans/ROLES_AND_BUSINESS_SELECTION_AUDIT.md` |
+| [Аудит: Service client без RLS и фильтры по biz_id](archive/plans/SERVICE_CLIENT_AND_BIZ_FILTERS_AUDIT.md) | `docs/archive/plans/SERVICE_CLIENT_AND_BIZ_FILTERS_AUDIT.md` |
+| [Задачи по упрощению проекта (Simplification Tasks)](archive/plans/SIMPLIFICATION_TASKS.md) | `docs/archive/plans/SIMPLIFICATION_TASKS.md` |
+| [Staff Bookings — поддержка комплексных услуг](archive/plans/STAFF_BOOKINGS_COMPLEX_SERVICES_TASKS.md) | `docs/archive/plans/STAFF_BOOKINGS_COMPLEX_SERVICES_TASKS.md` |
+| [Supabase production fix plan](archive/plans/SUPABASE_PRODUCTION_FIX_PLAN.md) | `docs/archive/plans/SUPABASE_PRODUCTION_FIX_PLAN.md` |
 | [System‑wide analytics для суперадмина (черновик плана)](archive/plans/SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md) | `docs/archive/plans/SYSTEM_ANALYTICS_SUPERADMIN_PLAN.md` |
+| [История UI и UX задач](archive/plans/TELEGRAM_MOBILE_DEEPLINK_TASKS.md) | `docs/archive/plans/TELEGRAM_MOBILE_DEEPLINK_TASKS.md` |
 | [История UI и UX задач](archive/plans/UI_UX_IMPROVEMENTS.md) | `docs/archive/plans/UI_UX_IMPROVEMENTS.md` |
+| [История UI и UX задач](archive/plans/UI_UX_REDESIGN_ROADMAP.md) | `docs/archive/plans/UI_UX_REDESIGN_ROADMAP.md` |
+| [Web Presentation Hardening Plan](archive/plans/WEB_PRESENTATION_HARDENING_PLAN.md) | `docs/archive/plans/WEB_PRESENTATION_HARDENING_PLAN.md` |
+| [Web WhatsApp Auth Parity Tasks](archive/plans/WEB_WHATSAPP_AUTH_PARITY_TASKS.md) | `docs/archive/plans/WEB_WHATSAPP_AUTH_PARITY_TASKS.md` |
 
 ## Учёт проверок и передача кампаний
 

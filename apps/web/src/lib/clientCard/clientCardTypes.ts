@@ -110,9 +110,9 @@ export type ClientCardViewer = {
     role: 'manager' | 'staff';
     canSeeMoney: boolean;
     canManageAllNotes: boolean;
-    /** Step 3: owner/admin/manager. */
+    /** Step 3: owner. */
     canMerge: boolean;
-    /** Step 3: owner/admin/manager and the card is a guest's. */
+    /** Step 3: owner and the card is a guest's. */
     canDeleteGuestData: boolean;
 };
 

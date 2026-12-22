@@ -471,7 +471,7 @@ export async function listMobileBookings({
 
 /**
  * Who may read the booking (B1): its client; its own master while active (the confirm and cancel
- * pushes open this screen); an owner, admin or manager of the business. RLS already limits the
+ * pushes open this screen); an owner of the business. RLS already limits the
  * read to these; the explicit rule keeps a wider policy from widening this endpoint.
  */
 async function resolveDetailsViewer(
@@ -500,7 +500,7 @@ export async function getMobileBookingDetails({
     client: MobileBookingsClient;
     userId: string;
     bookingId: string;
-    /** Owner, admin or manager of the business (businessManagerAccess); without it only client and master read. */
+    /** Owner of the business (businessManagerAccess); without it only client and master read. */
     isBusinessManager?: (bizId: string) => Promise<boolean>;
     now?: Date;
     /** Adds `rebook` (client's own view only; null for others); without it the field is absent. */
