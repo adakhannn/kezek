@@ -69,15 +69,18 @@ describe('server pages answer a failed load with an error and a retry', () => {
     });
 
     test('dashboard home: unknown counts are not zeros and do not start onboarding', async () => {
-        const supabase = {
-            from: jest.fn((table: string) => (table === 'services' ? query({ error: dbError }) : query({ count: 3 }))),
-        };
+        // The services are read once, for the launch checklist, and counted from that list.
+        getServiceClient.mockReturnValue({
+            rpc: jest.fn(async () => ({ data: null, error: null })),
+            from: jest.fn((table: string) => (table === 'services' ? query({ error: dbError }) : query({ data: [] }))),
+        });
+        const supabase = { from: jest.fn(() => query({ count: 3 })) };
         getBizContextForManagers.mockResolvedValue({ supabase, bizId: 'b1', userId: 'u1', business: { tz: 'Asia/Bishkek', name: 'Салон' } });
 
         const element = await DashboardHome();
 
         expect(isFailedNotice(element)).toBe(true);
-        expect(logError).toHaveBeenCalledWith('DashboardHome', 'Failed to count dashboard records', expect.objectContaining({ table: 'services' }));
+        expect(logError).toHaveBeenCalledWith('LaunchChecklist', 'Failed to read services', expect.objectContaining({ bizId: 'b1', error: dbError }));
     });
 
     test('legacy schedule: a failed read is reported, not "not configured" every day', async () => {
