@@ -12,8 +12,11 @@ jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn(), logDebu
 
 import { config, middleware } from '@/middleware';
 
-function matches(path: string): boolean {
-    return config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+function matches(path: string, userAgent = 'Mozilla/5.0'): boolean {
+    return config.matcher.some((rule) => {
+        if (typeof rule === 'string') return new RegExp(`^${rule}$`).test(path);
+        return rule.source === path && rule.has.every(({ value }) => new RegExp(`^${value}$`).test(userAgent));
+    });
 }
 
 describe('middleware (audit A2: fewer paid runs)', () => {
@@ -46,5 +49,13 @@ describe('middleware (audit A2: fewer paid runs)', () => {
         for (const path of ['/api/health', '/sb/rest/v1/x', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon-192.png', '/fonts/a.woff2']) {
             expect(matches(path)).toBe(false);
         }
+    });
+
+    test('the uptime bot passes through, so the function stays started between visits', async () => {
+        const bot = 'SentryUptimeBot/1.0 (+https://docs.sentry.io/)';
+        expect(matches('/api/health', bot)).toBe(true);
+        expect(matches('/api/bookings', bot)).toBe(false);
+        await middleware(new NextRequest('https://kezek.test/api/health', { headers: { 'user-agent': bot } }));
+        expect(createServerClient).not.toHaveBeenCalled();
     });
 });
