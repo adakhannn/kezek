@@ -3364,26 +3364,22 @@ CREATE OR REPLACE FUNCTION private.recompute_open_shift_totals(p_shift_id uuid)
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 declare v_shift public.staff_shifts%rowtype; v_staff record; v_total numeric; v_consumables numeric; v_discount numeric;
-    v_pm numeric; v_ps numeric; v_sum numeric; v_master numeric;
+    v_pm numeric; v_ps numeric; v_money record;
 begin
     select * into v_shift from public.staff_shifts where id = p_shift_id for update;
     if not found or v_shift.status <> 'open' then return; end if;
     select * into v_staff from public.staff where id = v_shift.staff_id;
     select coalesce(sum(service_amount),0), coalesce(sum(consumables_amount),0), coalesce(sum(discount_amount),0)
       into v_total, v_consumables, v_discount from public.staff_shift_items where shift_id = p_shift_id;
-    -- The same split as save_staff_shift_command_internal_v1.
     if private.shift_uses_own_terms(v_shift) then
-        v_pm:=coalesce(v_shift.percent_master,60); v_ps:=coalesce(v_shift.percent_salon,40);
+        v_pm:=v_shift.percent_master; v_ps:=v_shift.percent_salon;
     else
-        v_pm:=coalesce(v_staff.percent_master,60); v_ps:=coalesce(v_staff.percent_salon,40);
+        v_pm:=v_staff.percent_master; v_ps:=v_staff.percent_salon;
     end if;
-    if v_pm<0 or v_pm::text in ('NaN','Infinity','-Infinity') then v_pm:=60; end if;
-    if v_ps<0 or v_ps::text in ('NaN','Infinity','-Infinity') then v_ps:=40; end if;
-    v_sum:=case when v_pm+v_ps=0 then 100 else v_pm+v_ps end;
-    v_master:=round((v_total+v_discount)*v_pm/v_sum);
+    select * into v_money from private.shift_money(v_total,v_consumables,v_discount,v_pm,v_ps,null,null);
     update public.staff_shifts set total_amount=v_total, consumables_amount=v_consumables, discount_amount=v_discount,
-        percent_master=v_pm*100/v_sum, percent_salon=v_ps*100/v_sum,
-        master_share=v_master, salon_share=v_total-v_master+v_consumables
+        percent_master=v_money.percent_master, percent_salon=v_money.percent_salon,
+        master_share=v_money.master_share, salon_share=v_money.salon_share
      where id = p_shift_id;
 end;
 $function$
@@ -4368,6 +4364,32 @@ begin
         end if;
     end if;
     return new;
+end;
+$function$
+;
+
+-- signature: private.shift_money(numeric,numeric,numeric,numeric,numeric,numeric,numeric)
+CREATE OR REPLACE FUNCTION private.shift_money(p_total numeric, p_consumables numeric, p_discount numeric, p_percent_master numeric, p_percent_salon numeric, p_hours numeric, p_hourly_rate numeric, OUT total_amount numeric, OUT consumables_amount numeric, OUT percent_master numeric, OUT percent_salon numeric, OUT master_share numeric, OUT salon_share numeric, OUT guaranteed_amount numeric, OUT topup_amount numeric)
+ RETURNS record
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+declare v_pm numeric:=coalesce(p_percent_master,60); v_ps numeric:=coalesce(p_percent_salon,40); v_sum numeric; v_base numeric;
+begin
+    total_amount:=coalesce(p_total,0); consumables_amount:=coalesce(p_consumables,0);
+    if v_pm<0 or v_pm::text in ('NaN','Infinity','-Infinity') then v_pm:=60; end if;
+    if v_ps<0 or v_ps::text in ('NaN','Infinity','-Infinity') then v_ps:=40; end if;
+    v_sum:=case when v_pm+v_ps=0 then 100 else v_pm+v_ps end;
+    percent_master:=v_pm*100/v_sum; percent_salon:=v_ps*100/v_sum;
+    -- The master's percent is taken from the price before the discount (the salon pays for promotions), in whole som.
+    v_base:=round((total_amount+greatest(coalesce(p_discount,0),0))*v_pm/v_sum);
+    guaranteed_amount:=case when p_hours>0 and p_hourly_rate>0 then round(p_hours*p_hourly_rate,2) else 0 end;
+    topup_amount:=greatest(guaranteed_amount-v_base,0);
+    master_share:=v_base+topup_amount;
+    -- The rest goes to the salon, so master + salon = turnover + consumables. Negative when the salon pays the
+    -- hourly minimum or a large discount out of its own money (FINANCE_RULES 7).
+    salon_share:=total_amount-master_share+consumables_amount;
 end;
 $function$
 ;
@@ -6449,7 +6471,7 @@ CREATE OR REPLACE FUNCTION public.adjust_closed_shift_hours_command(p_shift_id u
  SET search_path TO 'pg_catalog', 'public'
  SET lock_timeout TO '5s'
 AS $function$
-declare v_shift public.staff_shifts%rowtype; v_tz text; v_day_hours numeric; v_key text;
+declare v_shift public.staff_shifts%rowtype; v_tz text; v_day_hours numeric; v_key text; v_money record;
     v_role text:=coalesce(nullif(current_setting('role',true),'none'),session_user);
 begin
     if v_role not in ('service_role','postgres','supabase_admin') or p_actor_id is null
@@ -6473,7 +6495,7 @@ begin
             or (v_key<>'finalSalonShare' and (p_calculation->>v_key)::numeric<0)
             or (p_calculation->>v_key)::numeric::text in ('NaN','Infinity','-Infinity') then raise exception using errcode='22023',message='SHIFT_CALCULATION_INVALID'; end if;
     end loop;
-    -- Trusted backend uses core-domain with the persisted inputs read at this revision.
+    -- The calculation is the preview the manager saw; the amounts are computed here (private.shift_money).
     -- Every shift UPDATE and every ledger write bumps revision, so that input snapshot cannot silently change.
     if (p_calculation->>'totalAmount')::numeric is distinct from coalesce(v_shift.total_amount,0)
         or (p_calculation->>'totalConsumables')::numeric is distinct from coalesce(v_shift.consumables_amount,0)
@@ -6481,9 +6503,11 @@ begin
         raise exception using errcode='PT409',message='SHIFT_CALCULATION_CHANGED';
     end if;
     -- A manager set the hours: the «closed automatically, check the hours» note is answered.
+    select * into v_money from private.shift_money(v_shift.total_amount,v_shift.consumables_amount,v_shift.discount_amount,
+        v_shift.percent_master,v_shift.percent_salon,p_hours_worked,v_shift.hourly_rate);
     update public.staff_shifts set hours_worked=p_hours_worked,
-        guaranteed_amount=(p_calculation->>'guaranteedAmount')::numeric,topup_amount=(p_calculation->>'topupAmount')::numeric,
-        master_share=(p_calculation->>'finalMasterShare')::numeric,salon_share=(p_calculation->>'finalSalonShare')::numeric,
+        guaranteed_amount=v_money.guaranteed_amount,topup_amount=v_money.topup_amount,
+        master_share=v_money.master_share,salon_share=v_money.salon_share,
         auto_closed=false
         where id=p_shift_id returning * into v_shift;
     perform public.update_shift_aggregates(v_shift.staff_id,v_shift.biz_id,v_shift.shift_date,0,0,0,0,0,0);
@@ -13065,9 +13089,10 @@ CREATE OR REPLACE FUNCTION public.close_staff_shift_command(p_shift_id uuid, p_a
  SET lock_timeout TO '2s'
 AS $function$
 declare v_shift public.staff_shifts%rowtype; v_staff record; v_booking record; v_result jsonb; v_total numeric; v_consumables numeric;
-    v_discount numeric; v_settings jsonb; v_closed jsonb;
+    v_discount numeric; v_settings jsonb; v_closed jsonb; v_money record;
 begin
-    -- Only the trusted backend may submit a result computed by core-domain.
+    -- Only the trusted backend closes a shift. Its calculation is a preview: the totals must match the saved
+    -- rows, and the shares are computed here (private.shift_money).
     if auth.role() is distinct from 'service_role' then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
     select s.* into v_staff from public.staff s join public.staff_shifts sh on sh.staff_id=s.id where sh.id=p_shift_id for update of s;
     select * into v_shift from public.staff_shifts where id=p_shift_id for update;
@@ -13147,12 +13172,16 @@ begin
             and i.benefit_price is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric))) then
         raise exception using errcode='PT409',message='SHIFT_PRICING_CHANGED';
     end if;
+    select * into v_money from private.shift_money(
+        coalesce(v_total,(p_calculation->>'totalAmount')::numeric),coalesce(v_consumables,(p_calculation->>'totalConsumables')::numeric),
+        coalesce(v_discount,(p_calculation->>'totalDiscount')::numeric),
+        (v_settings->>'percent_master')::numeric,(v_settings->>'percent_salon')::numeric,
+        (p_calculation->>'hoursWorked')::numeric,(v_settings->>'hourly_rate')::numeric);
     v_result:=public.close_staff_shift_safe(p_shift_id,
-        (p_calculation->>'totalAmount')::numeric,(p_calculation->>'totalConsumables')::numeric,
-        (p_calculation->>'normalizedPercentMaster')::numeric,(p_calculation->>'normalizedPercentSalon')::numeric,
-        (p_calculation->>'finalMasterShare')::numeric,(p_calculation->>'finalSalonShare')::numeric,
-        (p_calculation->>'hoursWorked')::numeric,(p_calculation->>'hourlyRate')::numeric,
-        (p_calculation->>'guaranteedAmount')::numeric,(p_calculation->>'topupAmount')::numeric,
+        v_money.total_amount,v_money.consumables_amount,v_money.percent_master,v_money.percent_salon,
+        v_money.master_share,v_money.salon_share,
+        (p_calculation->>'hoursWorked')::numeric,(v_settings->>'hourly_rate')::numeric,
+        v_money.guaranteed_amount,v_money.topup_amount,
         (p_calculation->>'closedAt')::timestamptz);
     -- The legacy function catches SQL exceptions. Re-raise so earlier attendance/package writes roll back too.
     if v_result->>'ok' is distinct from 'true' then raise exception using errcode='P0001',message='SHIFT_CLOSE_FAILED'; end if;
@@ -22676,7 +22705,7 @@ declare
     v_item jsonb; v_items jsonb:='[]'; v_id uuid; v_booking_id uuid; v_booking record;
     v_amount numeric; v_consumables numeric; v_tip numeric; v_method text; v_total numeric; v_total_consumables numeric;
     v_total_discount numeric; v_total_tips numeric;
-    v_pm numeric; v_ps numeric; v_sum numeric; v_master numeric; v_name text; v_service text;
+    v_pm numeric; v_ps numeric; v_money record; v_name text; v_service text;
     v_ids uuid[]:='{}'; v_booking_ids uuid[]:='{}'; v_position integer:=0; v_existing_count integer; v_written integer;
     v_prices jsonb:='{}'; v_price numeric; v_discounts jsonb:='{}'; v_packages jsonb:='{}'; v_prepaid boolean;
     v_pending uuid[]:='{}'; v_settled boolean;
@@ -22907,19 +22936,16 @@ begin
         from public.staff_shift_items where shift_id=v_shift.id;
     -- Terms frozen at open (or the split a reopened shift was closed with); the staff card may have changed since.
     if private.shift_uses_own_terms(v_shift) then
-        v_pm:=coalesce(v_shift.percent_master,60); v_ps:=coalesce(v_shift.percent_salon,40);
+        v_pm:=v_shift.percent_master; v_ps:=v_shift.percent_salon;
     else
-        v_pm:=coalesce(v_staff.percent_master,60); v_ps:=coalesce(v_staff.percent_salon,40);
+        v_pm:=v_staff.percent_master; v_ps:=v_staff.percent_salon;
     end if;
-    if v_pm<0 or v_pm::text in ('NaN','Infinity','-Infinity') then v_pm:=60; end if;
-    if v_ps<0 or v_ps::text in ('NaN','Infinity','-Infinity') then v_ps:=40; end if;
-    v_sum:=case when v_pm+v_ps=0 then 100 else v_pm+v_ps end;
-    -- The master's percent is taken from the price before the discount (the salon pays for promotions).
-    v_master:=round((v_total+v_total_discount)*v_pm/v_sum);
+    -- An open shift has no guarantee yet: the hours are known at the close.
+    select * into v_money from private.shift_money(v_total,v_total_consumables,v_total_discount,v_pm,v_ps,null,null);
     update public.staff_shifts set total_amount=v_total,consumables_amount=v_total_consumables,
         discount_amount=v_total_discount,tips_amount=v_total_tips,
-        percent_master=v_pm*100/v_sum,percent_salon=v_ps*100/v_sum,
-        master_share=v_master,salon_share=v_total-v_master+v_total_consumables
+        percent_master=v_money.percent_master,percent_salon=v_money.percent_salon,
+        master_share=v_money.master_share,salon_share=v_money.salon_share
         where id=v_shift.id returning * into v_shift;
     return jsonb_build_object('ok',true,'shift_id',v_shift.id,'revision',v_shift.ledger_revision);
 end;

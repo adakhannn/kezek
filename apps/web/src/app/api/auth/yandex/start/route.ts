@@ -35,6 +35,9 @@ async function startSignIn(request: Request) {
     authorizeUrl.searchParams.set('client_id', credentials.clientId);
     authorizeUrl.searchParams.set('redirect_uri', getYandexCallbackUrl(request.url));
     authorizeUrl.searchParams.set('state', state);
+    // Another app on the phone can start an attempt with its own challenge and catch the kezek:// return. The person
+    // must therefore see Yandex ask and agree every time; without this Yandex answers silently for a returning person.
+    if (forApp) authorizeUrl.searchParams.set('force_confirm', 'yes');
 
     const response = NextResponse.redirect(authorizeUrl);
     response.cookies.set('kezek_yandex_sign_in_state', state, {

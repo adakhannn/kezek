@@ -1,6 +1,7 @@
 // Disposable synthetic SQL proof; never reads credentials or existing containers.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, asActor, day } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
@@ -22,7 +23,20 @@ try{
  // The fixture runs the finance chain through 20261110131000_shift_hours_adjustment.
  await setupFinanceFixture(sql);
  await sql(`update staff_shifts set status='closed',closed_at='${day} 18:00+06',total_amount=1001,consumables_amount=99,percent_master=60,percent_salon=40,hourly_rate=100 where id='${ids.shift}';`);
+ // Audit A6: the one formula that writes shift money, on the cases the core-domain preview is checked with
+ // (apps/web/src/__tests__/lib/shiftMoneyCases.test.ts).
+ const cases=JSON.parse(readFileSync(new URL('./fixtures/shift-money-cases.json',import.meta.url),'utf8'));
+ for(const c of cases){
+  const args=[c.total,c.consumables,c.discount,c.percentMaster,c.percentSalon,c.hours,c.hourlyRate].map(v=>v===null?'null':v).join(',');
+  const m=JSON.parse(await sql(`select to_jsonb(m) from private.shift_money(${args}) m`));
+  assert.deepEqual([m.master_share,m.salon_share,m.guaranteed_amount,m.topup_amount],[c.masterShare,c.salonShare,c.guaranteed,c.topup],c.name);
+ }
+ assert.ok(cases.length>10);
+ console.log('PASS the shift money formula on the cases shared with core-domain');
  let snap=await get();assert.equal(snap.dayHours,24);
+ // Wrong shares in the caller's calculation are not stored: 8 h x 100 against 60 % of 1001.
+ const forged=await call('begin;'+command(ids.shift,snap.shift.ledger_revision,8,ids.owner,ids.biz,{...calc(8),finalMasterShare:5000,topupAmount:0,guaranteedAmount:1})+'rollback;');
+ assert.deepEqual([forged.shift.master_share,forged.shift.salon_share,forged.shift.guaranteed_amount,forged.shift.topup_amount],[800,300,800,199]);
  for(const role of ['anon','authenticated'])await assert.rejects(sql(asActor(ids.owner,role)+command(ids.shift,snap.shift.ledger_revision)),/permission denied/);
  for(const actor of [null,ids.otherOwner,ids.staffUser])await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,actor)),/FINANCE_FORBIDDEN/);
  await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,ids.otherOwner,ids.otherBiz)),/SHIFT_NOT_FOUND/);

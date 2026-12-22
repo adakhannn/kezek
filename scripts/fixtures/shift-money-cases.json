@@ -1,0 +1,19 @@
+[
+  {"name":"percent split","total":1001,"consumables":99,"discount":0,"percentMaster":60,"percentSalon":40,"hours":null,"hourlyRate":null,"masterShare":601,"salonShare":499,"guaranteed":0,"topup":0},
+  {"name":"half som goes up to the master","total":50,"consumables":0,"discount":0,"percentMaster":57,"percentSalon":43,"hours":null,"hourlyRate":null,"masterShare":29,"salonShare":21,"guaranteed":0,"topup":0},
+  {"name":"the salon pays for the discount","total":800,"consumables":0,"discount":200,"percentMaster":60,"percentSalon":40,"hours":null,"hourlyRate":null,"masterShare":600,"salonShare":200,"guaranteed":0,"topup":0},
+  {"name":"a discount larger than the salon part","total":100,"consumables":0,"discount":900,"percentMaster":60,"percentSalon":40,"hours":null,"hourlyRate":null,"masterShare":600,"salonShare":-500,"guaranteed":0,"topup":0},
+  {"name":"guarantee above the percent","total":1000,"consumables":50,"discount":0,"percentMaster":60,"percentSalon":40,"hours":8,"hourlyRate":100,"masterShare":800,"salonShare":250,"guaranteed":800,"topup":200},
+  {"name":"guarantee below the percent","total":2000,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":8,"hourlyRate":100,"masterShare":1200,"salonShare":800,"guaranteed":800,"topup":0},
+  {"name":"the salon pays the minimum out of its own money","total":500,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":10,"hourlyRate":150,"masterShare":1500,"salonShare":-1000,"guaranteed":1500,"topup":1200},
+  {"name":"empty shift with a rate","total":0,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":7.25,"hourlyRate":133.33,"masterShare":966.64,"salonShare":-966.64,"guaranteed":966.64,"topup":966.64},
+  {"name":"empty shift without a rate","total":0,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":8,"hourlyRate":null,"masterShare":0,"salonShare":0,"guaranteed":0,"topup":0},
+  {"name":"hours without a rate change nothing","total":1000,"consumables":0,"discount":0,"percentMaster":50,"percentSalon":50,"hours":8,"hourlyRate":0,"masterShare":500,"salonShare":500,"guaranteed":0,"topup":0},
+  {"name":"percentages that do not sum to 100","total":1000,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":60,"hours":null,"hourlyRate":null,"masterShare":500,"salonShare":500,"guaranteed":0,"topup":0},
+  {"name":"everything to the salon","total":1000,"consumables":10,"discount":0,"percentMaster":0,"percentSalon":100,"hours":null,"hourlyRate":null,"masterShare":0,"salonShare":1010,"guaranteed":0,"topup":0},
+  {"name":"zero and zero leave the turnover to the salon","total":1000,"consumables":0,"discount":0,"percentMaster":0,"percentSalon":0,"hours":null,"hourlyRate":null,"masterShare":0,"salonShare":1000,"guaranteed":0,"topup":0},
+  {"name":"missing percentages fall back to 60 and 40","total":1000,"consumables":0,"discount":0,"percentMaster":null,"percentSalon":null,"hours":null,"hourlyRate":null,"masterShare":600,"salonShare":400,"guaranteed":0,"topup":0},
+  {"name":"tyiyn amounts","total":1048.05,"consumables":12.35,"discount":0,"percentMaster":55,"percentSalon":45,"hours":null,"hourlyRate":null,"masterShare":576,"salonShare":484.4,"guaranteed":0,"topup":0},
+  {"name":"fractional hours","total":300,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":2.35,"hourlyRate":120.5,"masterShare":283.18,"salonShare":16.82,"guaranteed":283.18,"topup":103.18},
+  {"name":"half a tyiyn of the guarantee goes up","total":0,"consumables":0,"discount":0,"percentMaster":60,"percentSalon":40,"hours":0.03,"hourlyRate":100.5,"masterShare":3.02,"salonShare":-3.02,"guaranteed":3.02,"topup":3.02}
+]

@@ -11,7 +11,7 @@ import { getMobileApiUrl } from '../lib/apiUrl';
 import { fetchWithTimeout } from '../lib/fetchWithTimeout';
 import { supabase } from '../lib/supabase';
 import { logDebug, logError, logWarn, maskUrl } from '../lib/log';
-import { isYandexReturnUrl, takeYandexVerifier, yandexReturnParam } from '../lib/yandexSignIn';
+import { forgetYandexSignIn, isYandexReturnUrl, readYandexVerifier, yandexReturnParam } from '../lib/yandexSignIn';
 
 const AUTH_CALLBACK_DEDUP_TTL_MS = 2 * 60 * 1000;
 export { getMobileApiUrl };
@@ -121,9 +121,10 @@ export async function exchangeViaMobileApi(exchangeCode: string, apiUrl: string,
 async function processYandexReturnUrl(url: string, apiUrl: string): Promise<boolean> {
     const code = yandexReturnParam(url, 'code');
     try {
-        const codeVerifier = await takeYandexVerifier();
+        const codeVerifier = await readYandexVerifier();
         if (!code || !codeVerifier) return false;
         await exchangeViaMobileApi(code, apiUrl, codeVerifier);
+        await forgetYandexSignIn().catch(() => undefined);
         markAuthCallbackProcessed(url);
         return true;
     } catch (error) {

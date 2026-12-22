@@ -2,6 +2,10 @@
  * Расчёт гарантированной суммы и доплаты (topup).
  */
 
+import { fromMoneyCents, toMoneyCents } from './money';
+
+const HOURS_SCALE = 1_000_000;
+
 export function calculateGuaranteedAmount(
     hoursWorked: number | null,
     hourlyRate: number | null,
@@ -10,7 +14,8 @@ export function calculateGuaranteedAmount(
         return 0;
     }
 
-    return Math.round(hoursWorked * hourlyRate * 100) / 100;
+    // On integers, as SQL does it: a float product gives 3.01 for 0.03 h x 100.50, numeric gives 3.02.
+    return fromMoneyCents(Math.round((Math.round(hoursWorked * HOURS_SCALE) * toMoneyCents(hourlyRate)) / HOURS_SCALE));
 }
 
 export function calculateTopupAmount(

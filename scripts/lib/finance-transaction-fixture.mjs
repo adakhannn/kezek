@@ -163,6 +163,8 @@ export async function setupFinanceFixture(sql) {
  await applyMigrationFunctionsWhereExist(sql,'20261231330000_retire_manager_role_rights.sql');
  // 20261231520000 (audit A11 step 2): the functions the fixture holds lose the retired keys admin and manager.
  await applyMigrationFunctionsWhereExist(sql,'20261231520000_retire_admin_manager_functions.sql');
+ // 20261231560000 (audit A6): one formula writes the shares of a shift.
+ await sql(`set check_function_bodies=off;\n${await migration('20261231560000_shift_money_one_formula.sql')}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

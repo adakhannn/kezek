@@ -254,7 +254,14 @@ export async function runDashboardStaffShiftClose({
         bizId,
         ymd: existing.shift_date,
         staff,
-        financials,
+        // The letter names the amounts the close stored, not the preview (audit A6).
+        financials: {
+            totalAmount: Number(updated.total_amount ?? 0),
+            finalMasterShare: Number(updated.master_share ?? 0),
+            finalSalonShare: Number(updated.salon_share ?? 0),
+            guaranteedAmount: Number(updated.guaranteed_amount ?? 0),
+            topupAmount: Number(updated.topup_amount ?? 0),
+        },
         itemsCount: items.length,
         hoursWorked: hoursWorked ?? 0,
     })).catch((error) => logError('DashboardStaffShiftClose', 'Notification failed after committed close', error));

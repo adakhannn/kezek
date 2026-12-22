@@ -251,6 +251,15 @@ describe('useRootNavigationSession helpers', () => {
             expect(mockedSupabase.auth.setSession).not.toHaveBeenCalled();
         });
 
+        test('a foreign code does not spoil the attempt: the real return still signs in', async () => {
+            keep(Date.now());
+            (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ message: 'invalid' }) });
+            await expect(handleDeepLinkAuth('kezek://auth/yandex?code=foreign-2', 'https://kezek.kg')).resolves.toBe(false);
+            expect(store.deleteItemAsync).not.toHaveBeenCalled();
+            await expect(handleDeepLinkAuth('kezek://auth/yandex?code=ya-3', 'https://kezek.kg')).resolves.toBe(true);
+            expect(store.deleteItemAsync).toHaveBeenCalledTimes(1);
+        });
+
         test('tokens in the link are never accepted', async () => {
             keep(Date.now());
             await expect(handleDeepLinkAuth('kezek://auth/yandex#access_token=a&refresh_token=b', 'https://kezek.kg')).resolves.toBe(false);

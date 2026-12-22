@@ -35,11 +35,13 @@ export async function beginYandexSignIn(apiUrl: string): Promise<string> {
     return `${apiUrl}/api/auth/yandex/start?app_challenge=${codeChallenge}`;
 }
 
-/** The secret of the attempt in progress, once: null when this device started none or it is too old. */
-export async function takeYandexVerifier(): Promise<string | null> {
+/**
+ * The secret of the attempt in progress: null when this device started none or it is too old. It stays until the
+ * exchange succeeds, so a link with a foreign code or a lost connection does not spoil the real return.
+ */
+export async function readYandexVerifier(): Promise<string | null> {
     const raw = await SecureStore.getItemAsync(YANDEX_ACTIVE_FLOW_STORAGE_KEY);
     if (!raw) return null;
-    await forgetYandexSignIn();
     try {
         const { codeVerifier, startedAt } = JSON.parse(raw) as { codeVerifier?: unknown; startedAt?: unknown };
         if (typeof codeVerifier !== 'string' || typeof startedAt !== 'number') return null;

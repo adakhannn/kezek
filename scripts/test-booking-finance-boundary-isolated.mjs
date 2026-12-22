@@ -75,6 +75,9 @@ try {
  await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
  // 20261231160000: the booking history names who marked the visit; 20261226090600 above put the earlier body back.
  await installLiveFunction(sql, 'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
+ // 20261231560000: the older migrations re-run above put the earlier save and hours bodies back.
+ await installLiveFunction(sql, 'public.save_staff_shift_command_internal_v1(uuid,uuid,date,jsonb,uuid,boolean,bigint)');
+ await installLiveFunction(sql, 'public.adjust_closed_shift_hours_command(uuid,uuid,uuid,bigint,numeric,jsonb)');
  await assertLiveFunctions(sql, { suite: 'test-booking-finance-boundary-isolated.mjs' });
  console.log('PASS actual cancellation vs Save/Close: real concurrent row-lock waits; cancel-first save rollback; save/close-first cancellation conflict; ledger/package/status/outbox invariants preserved on the live finance chain. Synthetic records only.');
 } finally {

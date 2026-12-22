@@ -149,8 +149,10 @@ try {
  await assert.rejects(sql(`${asActor()} ${close(await rev(),{percent_master:50,percent_salon:50,hourly_rate:200})};`),/SHIFT_SETTINGS_CHANGED/);
  await sql(`${asActor()} ${save()};`);
  assert.equal(await sql(`select percent_master::numeric(5,2)||','||master_share from staff_shifts where id='${ids.shift}'`),'60.00,600');
+ // The guarantee and the shares sent here are wrong on purpose: the command computes them from its own terms (no
+ // hourly rate, 60 % of the price before the package discount), audit A6.
  await sql(`${asActor()} ${close(await rev(),reopenedSnapshot.staff,{hoursWorked:2,hourlyRate:200,guaranteedAmount:400,topupAmount:100,finalMasterShare:400,finalSalonShare:200})};`);
- assert.equal(await sql(`select shifts_count||','||total_master||','||total_salon from staff_shift_aggregates where period_type='day'`),'1,400.00,200.00');
+ assert.equal(await sql(`select shifts_count||','||total_master||','||total_salon from staff_shift_aggregates where period_type='day'`),'1,600.00,0.00');
  console.log('PASS manager-only reopen, guarantee aggregation and reclose idempotence');
  // A tenant reassignment while the attendance command waits for the booking row cannot keep the old
  // authorization: the shared transition helper re-reads the booking under its lock (20261110123000).
@@ -210,7 +212,7 @@ try {
  assert.equal(await sql(`select coalesce(benefit_price::text,'NULL') from staff_shift_items where id='${oItem.clientId}'`),'NULL');
  await oClose(1000);
  assert.equal(await otherState(),'paid,true,0,0');
- assert.equal(await sql(`select status||','||total_amount from staff_shifts where id='${ids.otherShift}'`),'closed,1000');
+ assert.equal(await sql(`select status||','||total_amount from staff_shifts where id='${ids.otherShift}'`),'closed,1000.00');
  console.log('PASS save previews the benefit price without settling; a saved booking row stays; a vanished benefit stops the close');
  // 20261216090000: terms frozen at open, tips, payment methods, negative salon share, cron flag.
  const cRev=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${createdShift}'`));
@@ -237,10 +239,10 @@ try {
  // The cron (no actor) closes with a top-up larger than the salon's part: the salon share is negative.
  const cClosed=JSON.parse((await sql(`${asActor()} select close_staff_shift_command('${createdShift}',null,${await cRev()},${lit(cSnapshot.staff)},${lit({totalAmount:1300,totalConsumables:100,totalDiscount:0,normalizedPercentMaster:50,normalizedPercentSalon:50,finalMasterShare:1600,finalSalonShare:-200,hoursWorked:8,hourlyRate:200,guaranteedAmount:1600,topupAmount:950,closedAt:cSnapshot.autoCloseAt})});`)).split('\n').at(-1));
  assert.equal(cClosed.shift.auto_closed,true);
- assert.equal(await sql(`select status||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'closed,-200,true');
+ assert.equal(await sql(`select status||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'closed,-200.00,true');
  // An hours adjustment by a manager answers «проверьте часы» and may keep a negative salon share.
  await sql(`${asActor()} select adjust_closed_shift_hours_command('${createdShift}','${ids.biz}','${ids.owner}',${await cRev()},7.5,${lit({totalAmount:1300,totalConsumables:100,totalDiscount:0,guaranteedAmount:1500,topupAmount:850,finalMasterShare:1500,finalSalonShare:-100})});`);
- assert.equal(await sql(`select hours_worked||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'7.5,-100,false');
+ assert.equal(await sql(`select hours_worked||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'7.5,-100.00,false');
  console.log('PASS frozen shift terms, tips and payment methods, booking rows kept, negative salon share and the auto-closed flag');
  // 20261216090100: the daily cash report (managers) and the line export (owner only), one business each.
  const cash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`));
@@ -488,6 +490,8 @@ ${await migration('20261227090000_visit_package_terms.sql')}`);
 ${await migration('20261227090100_visit_package_cancel_and_reports.sql')}`);
  await sql(`set check_function_bodies=off;
 ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
+ // The one money formula (20261231560000) after them: those migrations put the earlier bodies back.
+ await sql(`set check_function_bodies=off;\n${await migration('20261231560000_shift_money_one_formula.sql')}`);
  // 20261231200000 redefined it last (the booking history names who closed the shift).
  await installLiveFunction(sql,'public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)');
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');

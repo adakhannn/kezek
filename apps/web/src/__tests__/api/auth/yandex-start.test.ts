@@ -22,6 +22,7 @@ describe('Yandex state issuance', () => {
         const response = await GET(new Request('https://example.invalid/api/auth/yandex/start?redirect=%2Fcabinet'));
         expect(createYandexOAuthState).toHaveBeenCalledWith('sign_in', null, '/cabinet');
         expect(response.headers.get('location')).toContain('state=' + 'a'.repeat(64));
+        expect(response.headers.get('location')).not.toContain('force_confirm');
         expect(response.headers.get('set-cookie')).toContain('HttpOnly');
         expect(response.headers.get('set-cookie')).toContain('SameSite=lax');
         expect(response.headers.get('set-cookie')).toContain('Max-Age=600');
@@ -31,6 +32,8 @@ describe('Yandex state issuance', () => {
         const response = await GET(new Request(`https://example.invalid/api/auth/yandex/start?app_challenge=${challenge}&redirect=%2Fcabinet`));
         expect(createYandexOAuthState).toHaveBeenCalledWith('sign_in', null, `/auth/app-return?challenge=${challenge}`);
         expect(response.headers.get('location')).toContain('https://oauth.yandex.ru/authorize');
+        // Yandex asks every time: another app on the phone must not get a silent answer.
+        expect(new URL(response.headers.get('location')!).searchParams.get('force_confirm')).toBe('yes');
     });
     test.each(['', 'short', 'C'.repeat(64)])('a damaged challenge goes back to the app without an attempt: %p', async (challenge) => {
         const response = await GET(new Request(`https://example.invalid/api/auth/yandex/start?app_challenge=${challenge}`));
