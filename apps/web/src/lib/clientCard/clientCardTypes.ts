@@ -214,3 +214,10 @@ export function clientKeyForBooking(
     const phone = normalizePhone(booking.client_phone);
     return phone ? `p:${phone}` : null;
 }
+
+/** «Загрузить из файла» (20261231580000): at most this many rows a request, a name up to this length. */
+export const CLIENT_IMPORT_MAX_ROWS = 3000;
+export const CLIENT_IMPORT_NAME_MAX = 120;
+export type ClientImportRow = { name: string; phone: string };
+/** `existing`: already a client of this business; `duplicates`: the phone again in the file; `team`: the business's own. */
+export type ClientImportResult = { total: number; added: number; existing: number; duplicates: number; invalid: number; team: number };

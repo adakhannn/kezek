@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 
 import { ClientCardDialog } from './ClientCardDialog';
+import { ClientsImportDialog } from './ClientsImportDialog';
 import { fetchClientsPage, type ClientCardFetchError } from './clientCardApi';
 import { formatClientDay, formatClientMoney, formatVisitCount } from './clientCardFormat';
 import { clientsCsvRows, exportDay, loadClientsForExport } from './clientsExport';
@@ -40,6 +41,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
     const [data, setData] = useState<{ items: ClientListItem[]; total: number }>({ items: [], total: 0 });
     const [openKey, setOpenKey] = useState<string | null>(null);
     const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
+    const [importing, setImporting] = useState(false);
     const request = JSON.stringify([bizId, query, sort, page, attempt]);
 
     useEffect(() => {
@@ -109,6 +111,9 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                         {CLIENT_SORTS.map((value) => <option key={value} value={value}>{sortLabel(value)}</option>)}
                     </select>
                 </div>
+                <Button type="button" variant="outline" onClick={() => setImporting(true)} disabled={!bizId} data-testid="clients-import">
+                    {t('clients.import.button')}
+                </Button>
                 <Button type="button" variant="outline" onClick={() => void exportClients()} disabled={!bizId || exporting === 'busy' || total === 0}
                     aria-busy={exporting === 'busy' || undefined} data-testid="clients-export">
                     {t(exporting === 'busy' ? 'clients.export.busy' : 'clients.export.button')}
@@ -135,7 +140,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                 query ? (
                     <EmptyState title={t('clients.noMatches.title', 'Никого не нашли')} description={t('clients.noMatches.description', 'Проверьте имя, телефон или e-mail.')} />
                 ) : (
-                    <EmptyState title={t('clients.empty.title', 'Клиенты появятся после первых записей')} description={t('clients.empty.description', 'Каждый, кто запишется в ваш бизнес, появится здесь сам.')} />
+                    <EmptyState title={t('clients.empty.title', 'Клиенты появятся после первых записей')} description={t('clients.empty.description', 'Каждый, кто запишется в ваш бизнес, появится здесь сам. Клиентов из Excel можно загрузить файлом.')} />
                 )
             ) : null}
 
@@ -190,6 +195,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                 </div>
             ) : null}
 
+            {bizId && importing ? <ClientsImportDialog bizId={bizId} onClose={() => setImporting(false)} onImported={() => { setPage(1); setAttempt((value) => value + 1); }} /> : null}
             {bizId && openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} onClose={() => setOpenKey(null)} /> : null}
         </div>
     );

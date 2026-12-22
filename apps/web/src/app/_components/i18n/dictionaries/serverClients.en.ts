@@ -23,4 +23,7 @@ export const serverClientsEn: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.deleteConfirmMismatch': 'The last 4 digits of the number do not match.',
     'server.clients.deleteFailed': 'Could not delete the client\'s data. Please try again.',
     'server.clients.lookupFailed': 'The search failed. Please try again.',
+    'server.clients.importInvalid': 'Check the file: it needs 1 to 3000 rows with phones.',
+    'server.clients.importLimit': '20,000 clients are already loaded from files; no more can be added.',
+    'server.clients.importFailed': 'Could not load the clients from the file. Please try again.',
 };

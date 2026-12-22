@@ -23,4 +23,7 @@ export const serverClientsRu = {
     'server.clients.deleteConfirmMismatch': 'Последние 4 цифры номера не совпадают.',
     'server.clients.deleteFailed': 'Не удалось удалить данные клиента. Попробуйте ещё раз.',
     'server.clients.lookupFailed': 'Поиск не удался. Попробуйте ещё раз.',
+    'server.clients.importInvalid': 'Проверьте файл: нужно от 1 до 3000 строк с телефонами.',
+    'server.clients.importLimit': 'Из файлов уже загружено 20 000 клиентов — больше добавить нельзя.',
+    'server.clients.importFailed': 'Не удалось загрузить клиентов из файла. Попробуйте ещё раз.',
 } as const;

@@ -2441,6 +2441,8 @@ export type Database = {
                     "created_at": string;
                     "created_by": string | null;
                     "id": string;
+                    "imported_at": string | null;
+                    "imported_name": string | null;
                     "merged_at": string | null;
                     "merged_by": string | null;
                     "merged_into_id": string | null;
@@ -2454,6 +2456,8 @@ export type Database = {
                     "created_at"?: string;
                     "created_by"?: string | null;
                     "id"?: string;
+                    "imported_at"?: string | null;
+                    "imported_name"?: string | null;
                     "merged_at"?: string | null;
                     "merged_by"?: string | null;
                     "merged_into_id"?: string | null;
@@ -2466,6 +2470,8 @@ export type Database = {
                     "created_at"?: string;
                     "created_by"?: string | null;
                     "id"?: string;
+                    "imported_at"?: string | null;
+                    "imported_name"?: string | null;
                     "merged_at"?: string | null;
                     "merged_by"?: string | null;
                     "merged_into_id"?: string | null;
@@ -10587,6 +10593,14 @@ export type Database = {
                 Args: {
                     "p_biz_id": string;
                     "p_key": string;
+                };
+                Returns: Json;
+            };
+            "business_clients_import": {
+                Args: {
+                    "p_apply"?: boolean;
+                    "p_biz_id": string;
+                    "p_rows": Json;
                 };
                 Returns: Json;
             };

@@ -1450,6 +1450,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.client_card_clear_import()": {
+      "arguments": "",
+      "body": "59edb2487aa28011d2d6c32db5c00509",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.client_card_forget_account(uuid)": {
       "arguments": "p_user_id uuid",
       "body": "81c1af7be55067b8536321ccb2f22fee",
@@ -1472,7 +1492,7 @@
     },
     "private.client_card_forget_lapsed_guests()": {
       "arguments": "",
-      "body": "1ece7f5427941c409c231bc49ce555de",
+      "body": "e6e5def648df4d4596ed474e1d1cc464",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1572,7 +1592,7 @@
     },
     "private.client_card_resolve(uuid,text)": {
       "arguments": "p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[]",
-      "body": "c34900371caaea88fa4d1f7a7c1359fb",
+      "body": "5009e0f14a21c4e5ffd1806956c64ea3",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6155,7 +6175,7 @@
     },
     "public.business_client_card(uuid,text,integer,integer,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_history_limit integer DEFAULT 50, p_history_offset integer DEFAULT 0, p_locale text DEFAULT 'ru'::text",
-      "body": "7207ed39d2ba185c22124558b8517792",
+      "body": "8f2c672e5db5a031b375f137ea6fb258",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6313,9 +6333,29 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.business_clients_import(uuid,jsonb,boolean)": {
+      "arguments": "p_biz_id uuid, p_rows jsonb, p_apply boolean DEFAULT false",
+      "body": "5662db8458a62009d387ec5bb8b7a457",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.business_clients_page(uuid,text,text,integer,integer)": {
       "arguments": "p_biz_id uuid, p_search text DEFAULT NULL::text, p_sort text DEFAULT 'lastVisit'::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0",
-      "body": "a123cc579abba8deb9c123af16220dc1",
+      "body": "9642ada09c3c326adf23771ecf94befb",
       "config": [
         "search_path=pg_catalog, public"
       ],

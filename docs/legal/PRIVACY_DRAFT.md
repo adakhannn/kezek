@@ -53,6 +53,8 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 **Запись без аккаунта (гостевая).** Имя, телефон и, если укажете, e-mail. Эти данные получает салон.
 
+**Данные, которые внёс салон.** Салон может загрузить в Kezek список своих клиентов: имя и телефон. Мы храним их по поручению салона и ничего вам не отправляем, пока вы не записаны. Если записей нет, они удаляются через 7 лет после загрузки, раньше — по просьбе салону или нам.
+
 **Отзывы.** Оценка и комментарий к визиту.
 
 **Заметки салона о вас.** Салон может вести о вас короткие заметки в Kezek (до 1000 знаков), например какую стрижку или какого мастера вы предпочитаете. Заметку можно отметить «Важно» и привязать к визиту. Пишут их сотрудники салона (раздел 6). Вы заметки не видите. Записывать в заметки сведения о здоровье — аллергии, диагнозы, лекарства — салону запрещено. За содержание заметок отвечает салон.
@@ -251,6 +253,8 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 **Аккаунтсуз (конок) жазылуу.** Аты, телефон жана көрсөтсөңүз — e-mail. Бул маалыматты салон алат.
 
+**Салон киргизген маалымат.** Салон Kezekке өз кардарларынын тизмесин жүктөй алат: аты жана телефону. Биз аны салондун тапшыруусу боюнча сактайбыз жана жазылмайынча сизге эч нерсе жөнөтпөйбүз. Жазылуу болбосо, жүктөлгөндөн 7 жылдан кийин өчүрүлөт, андан эрте — салонго же бизге кайрылсаңыз.
+
 **Пикирлер.** Барууга берилген баа жана комментарий.
 
 **Салондун сиз жөнүндө эскертүүлөрү (заметкалар).** Салон Kezekте сиз жөнүндө кыска эскертүүлөрдү (1000 белгиге чейин) жүргүзө алат, мисалы, кайсы чач жасалгасын же кайсы чеберди жактырасыз. Эскертүүнү «Маанилүү» деп белгилеп, барууга байлаштырса болот. Аларды салондун кызматкерлери жазат (6-бөлүм). Сиз эскертүүлөрдү көрбөйсүз. Эскертүүлөргө ден соолук тууралуу маалыматты — аллергия, диагноз, дары-дармек — жазууга салонго тыюу салынат. Эскертүүлөрдүн мазмуну үчүн салон жооп берет.
@@ -444,6 +448,8 @@ We process data under the laws of the Kyrgyz Republic, including the Law "On Per
 **Bookings.** Salon, branch, staff member, services, date and time, booking status. Your name, phone and e-mail are saved with the booking so the salon can reach you. We keep the history of a booking: who confirmed, cancelled or moved it or marked the visit, and when. If the salon cancels a booking, it gives a reason and you see it. The salon must not put health information in the reason. [History and cancellation reason: to be checked by the lawyer.]
 
 **Booking without an account (guest).** Name, phone and, if you give it, e-mail. The salon receives this data.
+
+**Data entered by the salon.** A salon can load a list of its own clients into Kezek: name and phone. We keep it on the salon's behalf and send you nothing until you have a booking. Without bookings it is deleted 7 years after the load, or earlier if you ask the salon or us.
 
 **Reviews.** Your rating and comment for a visit.
 

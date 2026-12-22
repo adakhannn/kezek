@@ -4,6 +4,8 @@ import type { ClientCardRpc } from './clientCardService';
 import {
     CLIENT_LOOKUP_LIMIT,
     type ClientDeleteGuestDataResult,
+    type ClientImportResult,
+    type ClientImportRow,
     type ClientListItem,
     type ClientLookupItem,
     type ClientMergeResult,
@@ -36,7 +38,9 @@ export type ClientMergeErrorCode =
     | 'CLIENT_DELETE_CONFIRM_MISMATCH'
     | 'CLIENT_CARD_FORBIDDEN'
     | 'CLIENT_CARD_NOT_FOUND'
-    | 'CLIENT_CARD_BAD_KEY';
+    | 'CLIENT_CARD_BAD_KEY'
+    | 'CLIENT_IMPORT_BAD_ROWS'
+    | 'CLIENT_IMPORT_LIMIT';
 
 export type ClientMergeFailure = {
     ok: false;
@@ -58,6 +62,8 @@ const KNOWN: { code: ClientMergeErrorCode; status: ClientMergeFailure['status'];
     { code: 'CLIENT_CARD_FORBIDDEN', status: 403, error: 'forbidden', message: m['server.clients.forbidden'] },
     { code: 'CLIENT_CARD_NOT_FOUND', status: 404, error: 'not_found', message: m['server.clients.notFound'] },
     { code: 'CLIENT_CARD_BAD_KEY', status: 400, error: 'validation', message: m['server.clients.invalid'] },
+    { code: 'CLIENT_IMPORT_BAD_ROWS', status: 400, error: 'validation', message: m['server.clients.importInvalid'] },
+    { code: 'CLIENT_IMPORT_LIMIT', status: 409, error: 'conflict', message: m['server.clients.importLimit'] },
 ];
 
 export function mergeFailure(scope: string, error: RpcError, fallback: string): ClientMergeFailure {
@@ -251,4 +257,21 @@ export async function lookupBusinessClients(
         });
     }
     return { ok: true, data: [...extras, ...items] };
+}
+
+/** The owner's client list from a file (20261231580000): `apply` false only counts. */
+export async function importBusinessClients(
+    db: ClientCardRpc,
+    args: { bizId: string; rows: ClientImportRow[]; apply: boolean },
+): Promise<ClientMergeServiceResult<ClientImportResult>> {
+    const { data, error } = await db.rpc('business_clients_import', { p_biz_id: args.bizId, p_rows: args.rows, p_apply: args.apply });
+    if (error) return mergeFailure('BusinessClientsImport', error, m['server.clients.importFailed']);
+    if (!isRecord(data)) return mergeFailure('BusinessClientsImport', { message: 'unexpected answer' }, m['server.clients.importFailed']);
+    return {
+        ok: true,
+        data: {
+            total: count(data.total), added: count(data.added), existing: count(data.existing),
+            duplicates: count(data.duplicates), invalid: count(data.invalid), team: count(data.team),
+        },
+    };
 }

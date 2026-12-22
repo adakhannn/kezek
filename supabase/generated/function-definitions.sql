@@ -1536,6 +1536,20 @@ end;
 $function$
 ;
 
+-- signature: private.client_card_clear_import()
+CREATE OR REPLACE FUNCTION private.client_card_clear_import()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    new.imported_name := null;
+    new.imported_at := null;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.client_card_forget_account(uuid)
 CREATE OR REPLACE FUNCTION private.client_card_forget_account(p_user_id uuid)
  RETURNS integer
@@ -1573,6 +1587,11 @@ AS $function$
         select c.id from public.business_clients c
          where c.client_id is null
            and c.anonymized_at is null
+           -- a client loaded from a file (or a card merged into this one) lives seven years after the load, as a booking does
+           and (c.phone_e164 is null
+                or not exists (select 1 from public.business_clients i
+                                where (i.id = c.id or i.merged_into_id = c.id) and i.anonymized_at is null
+                                  and i.imported_at > now() - interval '2555 days'))
            and (c.phone_e164 is null
                 or (not exists (select 1 from public.bookings b
                                  where b.biz_id = c.biz_id and b.client_id is null
@@ -1734,7 +1753,9 @@ begin
              where cardinality(o_phones) > 0 and b.biz_id = p_biz_id and b.client_id is null
                and public.normalize_booking_phone(b.client_phone) = any (o_phones)) x;
 
-    if o_ids is null and o_account is null then
+    -- a client loaded from the owner's file is a client before the first booking (20261231580000)
+    if o_ids is null and o_account is null
+       and not exists (select 1 from public.business_clients c where c.id = any (o_rows) and c.imported_at is not null) then
         raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
     end if;
     o_ids := coalesce(o_ids, '{}'::uuid[]);
@@ -8700,6 +8721,7 @@ declare
     v_email text;
     v_profile_name text;
     v_package_name text;
+    v_imported_name text;
     v_ids uuid[];
     v_rows uuid[];
     v_canonical text;
@@ -8746,6 +8768,13 @@ begin
          limit 1;
     end if;
 
+    -- the name from the owner's file, when no booking, profile or package has one (20261231580000)
+    select c.imported_name into v_imported_name
+      from public.business_clients c
+     where c.id = any (v_rows) and c.imported_name is not null
+     order by (c.merged_into_id is not null), c.created_at, c.id
+     limit 1;
+
     v_tz := public.finance_business_timezone(p_biz_id);
     v_today := (v_now at time zone v_tz)::date;
 
@@ -8769,7 +8798,7 @@ begin
     select jsonb_build_object(
                'key', v_canonical,
                'kind', case when v_account is not null then 'account' else 'guest' end,
-               'name', coalesce(v_profile_name, l.name, v_package_name),
+               'name', coalesce(v_profile_name, l.name, v_package_name, v_imported_name),
                'phone', case when v_account is not null
                              then coalesce(v_phone, public.normalize_booking_phone(l.phone), l.phone)
                              else v_phone end,
@@ -8949,7 +8978,13 @@ begin
                           from public.client_visit_packages cvp
                           join public.visit_package_plans pl on pl.id = cvp.plan_id
                          where pl.biz_id = p_biz_id and cvp.client_id is not null
-                           and private.client_card_norm_name(cvp.client_name) = v_norm) x
+                           and private.client_card_norm_name(cvp.client_name) = v_norm
+                        union
+                        select 'p:' || c.phone_e164
+                          from public.business_clients c
+                         where c.biz_id = p_biz_id and c.client_id is null and c.anonymized_at is null
+                           and c.merged_into_id is null and c.phone_e164 is not null
+                           and private.client_card_norm_name(c.imported_name) = v_norm) x
                  where x.k is not null
                  order by x.k
                  limit 30
@@ -8983,7 +9018,10 @@ begin
                               join public.visit_package_plans pl on pl.id = cvp.plan_id
                              where v_r.o_account is not null and cvp.client_id = v_r.o_account and pl.biz_id = p_biz_id
                                and nullif(btrim(cvp.client_name), '') is not null
-                             order by cvp.purchased_at desc, cvp.id desc limit 1))
+                             order by cvp.purchased_at desc, cvp.id desc limit 1),
+                           (select c.imported_name from public.business_clients c
+                             where c.id = any (v_r.o_rows) and c.imported_name is not null
+                             order by (c.merged_into_id is not null), c.created_at, c.id limit 1))
                   into v_cand_name;
                 if private.client_card_norm_name(v_cand_name) is distinct from v_norm then
                     continue;
@@ -9553,6 +9591,121 @@ end;
 $function$
 ;
 
+-- signature: public.business_clients_import(uuid,jsonb,boolean)
+CREATE OR REPLACE FUNCTION public.business_clients_import(p_biz_id uuid, p_rows jsonb, p_apply boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_phones text[];
+    v_names text[];
+    v_total integer;
+    v_valid integer;
+    v_unique integer;
+    v_team integer;
+    v_added integer;
+begin
+    if p_biz_id is null
+       or not (coalesce(auth.role(), '') = 'service_role'
+               or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false)) then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+    if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) not between 1 and 3000 then
+        raise exception 'CLIENT_IMPORT_BAD_ROWS' using errcode = '22023';
+    end if;
+    if coalesce(p_apply, false) then
+        -- one load, merge or deletion of a business at a time
+        perform pg_advisory_xact_lock(hashtextextended('business_client_merge:' || p_biz_id::text, 0));
+    end if;
+
+    with input as (
+        select r.ord,
+               public.normalize_booking_phone(left(r.item->>'phone', 60)) as phone,
+               nullif(btrim(left(btrim(regexp_replace(coalesce(r.item->>'name', ''), '[[:cntrl:][:space:]]+', ' ', 'g')), 120)), '') as name
+          from jsonb_array_elements(p_rows) with ordinality r(item, ord)
+    ), uniq as (
+        -- one row per phone: the first one that has a name
+        select distinct on (i.phone) i.phone, i.name
+          from input i
+         where i.phone is not null
+         order by i.phone, (i.name is null), i.ord
+    ), team_ids as (
+        select z.owner_id as id from public.businesses z where z.id = p_biz_id and z.owner_id is not null
+        union
+        select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
+        union
+        select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+         where ur.biz_id = p_biz_id and ro.key in ('owner', 'staff')
+    ), team_phones as (
+        select public.normalize_booking_phone(s.phone) as phone from public.staff s where s.biz_id = p_biz_id
+        union
+        select public.normalize_booking_phone(p.phone) from team_ids t join public.profiles p on p.id = t.id
+    ), known as (
+        select public.normalize_booking_phone(b.client_phone) as phone
+          from public.bookings b
+         where b.biz_id = p_biz_id and b.client_id is null
+        union
+        select c.phone_e164
+          from public.business_clients c
+         where c.biz_id = p_biz_id and c.client_id is null and c.anonymized_at is null
+           and (c.imported_at is not null or c.merged_into_id is not null)
+        union
+        -- the confirmed phones of the account clients of this business
+        select public.normalize_booking_phone(u.phone)
+          from auth.users u
+         where u.phone_confirmed_at is not null and u.deleted_at is null
+           and u.id in (select b.client_id from public.bookings b where b.biz_id = p_biz_id and b.client_id is not null
+                        union
+                        select cvp.client_id from public.client_visit_packages cvp
+                          join public.visit_package_plans pl on pl.id = cvp.plan_id
+                         where pl.biz_id = p_biz_id and cvp.client_id is not null
+                        union
+                        select r.client_id from public.business_clients g
+                          join public.business_clients r on r.id = g.merged_into_id
+                         where g.biz_id = p_biz_id and g.anonymized_at is null and r.client_id is not null)
+    ), sorted as (
+        select u.phone, u.name,
+               exists (select 1 from team_phones t where t.phone = u.phone) as team,
+               exists (select 1 from known k where k.phone = u.phone) as known
+          from uniq u
+    )
+    select (select count(*) from input),
+           (select count(*) from input i where i.phone is not null),
+           count(*),
+           count(*) filter (where s.team),
+           coalesce(array_agg(s.phone order by s.phone) filter (where not s.team and not s.known), '{}'::text[]),
+           coalesce(array_agg(s.name order by s.phone) filter (where not s.team and not s.known), '{}'::text[])
+      into v_total, v_valid, v_unique, v_team, v_phones, v_names
+      from sorted s;
+    v_added := cardinality(v_phones);
+
+    if v_added > 0 and v_added + (select count(*) from public.business_clients c
+                                   where c.biz_id = p_biz_id and c.imported_at is not null) > 20000 then
+        raise exception 'CLIENT_IMPORT_LIMIT' using errcode = 'P0001';
+    end if;
+
+    if coalesce(p_apply, false) and v_added > 0 then
+        insert into public.business_clients (biz_id, phone_e164, created_by, imported_name, imported_at)
+        select p_biz_id, x.phone, v_actor, x.name, now()
+          from unnest(v_phones, v_names) as x(phone, name)
+        on conflict (biz_id, phone_e164) where client_id is null and phone_e164 is not null
+        do update set imported_name = excluded.imported_name, imported_at = excluded.imported_at;
+    end if;
+
+    return jsonb_build_object(
+        'total', v_total,
+        'added', v_added,
+        'existing', v_unique - v_team - v_added,
+        'duplicates', v_valid - v_unique,
+        'invalid', v_total - v_valid,
+        'team', v_team);
+end;
+$function$
+;
+
 -- signature: public.business_clients_page(uuid,text,text,integer,integer)
 CREATE OR REPLACE FUNCTION public.business_clients_page(p_biz_id uuid, p_search text DEFAULT NULL::text, p_sort text DEFAULT 'lastVisit'::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0)
  RETURNS jsonb
@@ -9602,6 +9755,12 @@ begin
           join public.business_clients r on r.id = g.merged_into_id
          where g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null
            and g.merged_into_id is not null and g.phone_e164 is not null
+    ), imported as (
+        -- guests loaded from the owner's file (20261231580000)
+        select c.phone_e164 as phone, c.imported_name as name
+          from public.business_clients c
+         where c.biz_id = p_biz_id and c.client_id is null and c.anonymized_at is null
+           and c.merged_into_id is null and c.imported_at is not null and c.phone_e164 is not null
     ), pkg_acc as (
         -- accounts with a visit package of this business, booked here or not
         select distinct cvp.client_id as id
@@ -9705,6 +9864,13 @@ begin
                null::text, null::text, null::text, 0::numeric, false
           from pkg_acc pa
          where not exists (select 1 from clients c where c.account_id = pa.id)
+        union all
+        -- a loaded guest without bookings here; one whose phone is an account client's belongs to that account
+        select 'p:' || i.phone, null::uuid, i.phone, null::timestamptz, null::timestamptz, 0::bigint, 0::bigint, 0::bigint,
+               null::text, null::text, null::text, 0::numeric, false
+          from imported i
+         where not exists (select 1 from clients c where c.key = 'p:' || i.phone)
+           and not exists (select 1 from phone_owner po where po.phone = i.phone)
     ), enriched as (
         select c.*,
                ac.phone as account_phone,
@@ -9712,8 +9878,10 @@ begin
                ac.profile_name,
                coalesce(pk.net, 0) as package_spent,
                coalesce(pk.active, 0) as active_packages,
-               pk.client_name as package_name
+               pk.client_name as package_name,
+               im.name as imported_name
           from all_clients c
+          left join imported im on c.account_id is null and im.phone = c.guest_phone
           left join acc_contact ac on ac.id = c.account_id
           left join lateral (
               select sum(case when cvp.sale_price is null then 0
@@ -9729,7 +9897,7 @@ begin
     ), shaped as (
         select e.key,
                case when e.account_id is not null then 'account' else 'guest' end as kind,
-               coalesce(e.profile_name, e.booking_name, e.package_name) as name,
+               coalesce(e.profile_name, e.booking_name, e.package_name, e.imported_name) as name,
                case when e.account_id is not null
                     then coalesce(e.account_phone, public.normalize_booking_phone(e.booking_phone), e.booking_phone)
                     else e.guest_phone end as phone,

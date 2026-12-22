@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **389 route-файлов, 471 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **390 route-файлов, 472 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 966 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `39a7db80741054b4f27353e39c37b7aa940b49ff3ed36efb8a292647a7d07a67`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 969 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `a2dc924f775e3b3b3b819ab3ff416c0661375ae3c4f99982c1531e03e2945c9e`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -198,6 +198,7 @@
 | `/api/dashboard/clients/audit` | POST | [route](../../apps/web/src/app/api/dashboard/clients/audit/route.ts) | [runClientAuditHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/card` | POST | [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts) | [runBusinessClientCardHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/delete-guest-data` | POST | [route](../../apps/web/src/app/api/dashboard/clients/delete-guest-data/route.ts) | [runClientDeleteGuestDataHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/clients/import` | POST | [route](../../apps/web/src/app/api/dashboard/clients/import/route.ts) | [runClientsImportHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/lookup` | POST | [route](../../apps/web/src/app/api/dashboard/clients/lookup/route.ts) | [runClientLookupHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/merge` | POST | [route](../../apps/web/src/app/api/dashboard/clients/merge/route.ts) | [runClientMergeHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/notes/create` | POST | [route](../../apps/web/src/app/api/dashboard/clients/notes/create/route.ts) | [runClientNoteCreateHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

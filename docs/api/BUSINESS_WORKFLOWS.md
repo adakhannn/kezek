@@ -1067,6 +1067,22 @@ Manager-операции ниже используют manager wrapper. К ук�
 
 Источники: [route](../../apps/web/src/app/api/dashboard/clients/delete-guest-data/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql), [строки смен](../../supabase/migrations/20261228105900_client_erasure_shift_triggers.sql).
 
+### POST `/api/dashboard/clients/import`
+
+<!-- api-contract: POST /api/dashboard/clients/import -->
+
+«Клиенты» → «Загрузить из файла» (аудит P14, 22.12.2026, только сайт). Файл CSV читает браузер ([clientsImport](../../apps/web/src/app/dashboard/clients/clientsImport.ts): UTF-8, windows-1251 и UTF-16; «;», «,» или табуляция; до 2 МБ), на сервер уходят только имена и телефоны. Сначала страница спрашивает счётчики (`apply: false`), после подтверждения владельца — тот же запрос с `apply: true`.
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, rows: [{ name: string ≤120, phone: string 1..60 }] (1..3000), apply: boolean }` |
+| Успех | `{ ok: true, total, added, existing, duplicates, invalid, team }`: новые; уже клиенты этого бизнеса (гостевая запись, аккаунт-клиент с этим подтверждённым телефоном, загруженная или склеенная карточка — не меняются); повторы телефона в файле; без телефона; номера команды (пропускаются). При `apply: false` ничего не пишется. Повторная загрузка того же файла добавляет 0 |
+| Результат | Гостевая карточка (`business_clients.imported_name`, `imported_at`): видна в списке, поиске, «Из базы», склейке и подсказках с 0 визитов ещё до первой записи; имя из записи важнее имени из файла. Мастер её не видит, пока клиент не записан к нему. Сообщений клиентам нет. Ответ не говорит, есть ли у номера аккаунт Kezek |
+| Удаление | «Удалить данные клиента», удаление аккаунта с этим телефоном и задание хранения (через 2555 дней после загрузки, если записей нет) стирают имя и телефон. После удаления старый файл добавит человека снова: его строку нужно убрать и из файла |
+| Ошибки | 400 `CLIENT_IMPORT_BAD_ROWS`; 401; 403 `CLIENT_CARD_FORBIDDEN` (не владелец); 409 `CLIENT_IMPORT_LIMIT` (больше 20 000 загруженных карточек у бизнеса); 429 normal; 500 без текста БД. Имена и телефоны не логируются |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/import/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL](../../supabase/migrations/20261231580000_business_clients_import.sql).
+
 ### POST `/api/dashboard/clients/lookup`
 
 <!-- api-contract: POST /api/dashboard/clients/lookup -->

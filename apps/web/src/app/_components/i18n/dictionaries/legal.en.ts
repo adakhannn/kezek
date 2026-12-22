@@ -28,7 +28,7 @@ export const legalEn = {
     'legal.privacy.s2.title': '2. Information we collect',
     'legal.privacy.s2.intro': 'When you use the Service, we may collect the following information:',
     'legal.privacy.s2.contacts.label': 'Name and contact details:',
-    'legal.privacy.s2.contacts.text': 'your name, phone and e-mail in your profile and in your bookings, so the business can reach you. When you book without an account: your name, phone and, if you give it, e-mail. If you book for someone else, their name, which the business will see.',
+    'legal.privacy.s2.contacts.text': 'your name, phone and e-mail in your profile and in your bookings, so the business can reach you. When you book without an account: your name, phone and, if you give it, e-mail. If you book for someone else, their name, which the business will see. A business can also enter its own client’s name and phone.',
     'legal.privacy.s2.bookings.label': 'Bookings and reviews:',
     'legal.privacy.s2.bookings.text': 'business, branch, staff member, services, date and time, booking status; your rating and comment for a visit.',
     'legal.privacy.s2.auth.label': 'Sign-in:',

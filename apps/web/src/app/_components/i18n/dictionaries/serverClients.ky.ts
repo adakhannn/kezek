@@ -23,4 +23,7 @@ export const serverClientsKy: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.deleteConfirmMismatch': 'Номердин акыркы 4 цифрасы дал келбейт.',
     'server.clients.deleteFailed': 'Кардардын маалыматтарын өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.clients.lookupFailed': 'Издөө ишке ашкан жок. Кайра аракет кылыңыз.',
+    'server.clients.importInvalid': 'Файлды текшериңиз: телефону бар 1ден 3000ге чейин сап керек.',
+    'server.clients.importLimit': 'Файлдардан 20 000 кардар жүктөлгөн — андан көп кошууга болбойт.',
+    'server.clients.importFailed': 'Кардарларды файлдан жүктөө болбой калды. Кайра аракет кылыңыз.',
 };

@@ -2,6 +2,8 @@ import type {
     ClientAuditPage,
     ClientCard,
     ClientDeleteGuestDataResult,
+    ClientImportResult,
+    ClientImportRow,
     ClientLookupItem,
     ClientNote,
     ClientPinnedItem,
@@ -157,4 +159,23 @@ export function lookupClients(args: { bizId: string; q: string }, signal?: Abort
         if (!res.ok || !json?.ok || !Array.isArray(json.items)) throw new Error('LOOKUP_FAILED');
         return json.items as ClientLookupItem[];
     });
+}
+
+/** «Загрузить из файла» (owner): `apply` false counts, true adds the new ones. */
+export async function importClients(args: { bizId: string; rows: ClientImportRow[]; apply: boolean }):
+Promise<{ ok: true; data: ClientImportResult } | { ok: false; error: 'limit' | 'forbidden' | 'network' }> {
+    try {
+        const res = await fetch('/api/dashboard/clients/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(args),
+            cache: 'no-store',
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.ok) return { ok: true, data: json as ClientImportResult };
+        if (json?.code === 'CLIENT_IMPORT_LIMIT') return { ok: false, error: 'limit' };
+        return { ok: false, error: res.status === 403 ? 'forbidden' : 'network' };
+    } catch {
+        return { ok: false, error: 'network' };
+    }
 }

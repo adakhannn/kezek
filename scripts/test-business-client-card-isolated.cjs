@@ -564,6 +564,105 @@ async function stepThree({ sql, as, page, R }) {
 }
 
 
+// ------------------------------------------------------------------------------------------------ import
+// 20261231580000: the owner's client list from a file. A separate business with a guest, an account client and a master.
+async function clientImport({ sql, as, R }) {
+    const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+    const [bizD, branchD, ownerD, masterD, staffD, accD, strangerAcc, guestBooking, accBooking] = Array.from({ length: 9 }, id);
+    const rpc = async (who, call) => JSON.parse(await sql(`${as('authenticated', who)} select ${call}::text`));
+    const load = (rows, apply = true, who = ownerD) => rpc(who, `public.business_clients_import('${bizD}', ${lit(JSON.stringify(rows))}::jsonb, ${apply})`);
+    const list = async (args = '') => rpc(ownerD, `public.business_clients_page('${bizD}'${args ? `, ${args}` : ''})`);
+    const card = (key, who = ownerD) => rpc(who, `public.business_client_card('${bizD}', '${key}')`);
+    const stored = (phone) => sql(`select coalesce(imported_name, '-') || '|' || (imported_at is not null) from public.business_clients where biz_id = '${bizD}' and phone_e164 = '${phone}'`);
+    const day = (n) => `date_trunc('day', now()) + interval '${n} days' + interval '10 hours'`;
+    await sql(`insert into public.businesses values ('${bizD}', '${ownerD}', 'Asia/Bishkek');
+        insert into public.branches values ('${branchD}', '${bizD}', 'D');
+        insert into public.staff values ('${staffD}', '${bizD}', 'Мастер Дэ', '${masterD}', '0702 000 009', true);
+        insert into public.user_roles values ('${masterD}', '${R.staff}', '${bizD}');
+        insert into auth.users(id, phone, phone_confirmed_at) values ('${accD}', '996702000002', now()), ('${strangerAcc}', '996702000008', now());
+        insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, client_name, client_phone, status, start_at, end_at) values
+            ('${guestBooking}', '${bizD}', '${branchD}', '${haircut}', '${staffD}', null, 'Гость Записи', '0702 000 001', 'paid', ${day(-3)}, ${day(-3)}),
+            ('${accBooking}', '${bizD}', '${branchD}', '${haircut}', '${staffD}', '${accD}', 'Аккаунт', null, 'paid', ${day(-2)}, ${day(-2)});`);
+
+    const file = [
+        { name: 'Другое имя', phone: '+996702000001' }, { name: 'Аккаунт в файле', phone: '0702000002' }, { name: 'Мастер', phone: '0702000009' },
+        { name: '', phone: '0702 000 003' }, { name: '  Айпери \n Т. ', phone: '996702000003' }, { name: null, phone: '702000004' },
+        { name: 'Без номера', phone: 'нет' }, { name: 'Чужой аккаунт', phone: '+996702000008' },
+    ];
+    const expected = { total: 8, added: 3, existing: 2, duplicates: 1, invalid: 1, team: 1 };
+    assert.deepEqual(await load(file, false), expected, 'the preview counts');
+    assert.equal(await sql(`select count(*) from public.business_clients where biz_id = '${bizD}'`), '0', 'and writes nothing');
+    assert.deepEqual(await load(file), expected);
+    assert.deepEqual(await load(file), { ...expected, added: 0, existing: 5 }, 'the same file twice adds nothing');
+    console.log('PASS import: counts of new, known, repeated, wrong and team phones; the preview writes nothing; idempotent');
+
+    const all = await list();
+    assert.equal(all.total, 5);
+    const byKey = Object.fromEntries(all.items.map((i) => [i.key, i]));
+    assert.deepEqual([byKey['p:+996702000003'].name, byKey['p:+996702000003'].kind, byKey['p:+996702000003'].visits, byKey['p:+996702000003'].firstVisitAt], ['Айпери Т.', 'guest', 0, null]);
+    assert.equal(byKey['p:+996702000001'].name, 'Гость Записи', 'a booking name is not replaced');
+    assert.equal(byKey['p:+996702000004'].name, null);
+    assert.equal(byKey['p:+996702000008'].kind, 'guest', 'an account that is not a client here stays unknown');
+    assert.deepEqual((await list(`p_search => 'айпери'`)).items.map((i) => i.key), ['p:+996702000003']);
+    assert.deepEqual((await list(`p_search => '0702 000 003'`)).items.map((i) => i.key), ['p:+996702000003']);
+    const opened = await card('p:+996702000003');
+    assert.deepEqual([opened.client.name, opened.client.phone, opened.summary.visits, opened.historyTotal, opened.viewer.canDeleteGuestData], ['Айпери Т.', '+996702000003', 0, 0, true]);
+    await assert.rejects(card('p:+996702000003', masterD), /CLIENT_CARD_FORBIDDEN/);
+    await assert.rejects(card('p:+996702000077'), /CLIENT_CARD_NOT_FOUND/);
+    console.log('PASS import: loaded clients are in the list, the search and the card; masters do not get them');
+
+    for (const who of [masterD, stranger, managerB]) await assert.rejects(load(file, false, who), /CLIENT_CARD_FORBIDDEN/);
+    await assert.rejects(sql(`${as('anon')} select public.business_clients_import('${bizD}', '[]'::jsonb)`), /permission denied/);
+    for (const bad of ['[]', '{}', 'null', JSON.stringify(Array.from({ length: 3001 }, () => ({ phone: '1' })))]) {
+        await assert.rejects(sql(`${as('authenticated', ownerD)} select public.business_clients_import('${bizD}', '${bad}'::jsonb)`), /CLIENT_IMPORT_BAD_ROWS/);
+    }
+    console.log('PASS import: owner only, 1..3000 rows');
+
+    // the same person under a second number: suggested by name and merged; the merged card is not listed or loaded again
+    await load([{ name: 'айпери т.', phone: '0702000005' }]);
+    assert.deepEqual((await card('p:+996702000003')).suggestions.map((s) => [s.key, s.name]), [['p:+996702000005', 'айпери т.']]);
+    await rpc(ownerD, `public.business_client_merge('${bizD}', 'p:+996702000005', 'p:+996702000003')`);
+    assert.equal((await list()).total, 5);
+    assert.equal((await load([{ name: 'айпери т.', phone: '0702000005' }])).added, 0);
+    assert.equal((await card('p:+996702000005')).client.key, 'p:+996702000003');
+
+    // first booking: one row with the visit; the account's first booking takes the loaded card over
+    await sql(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_name, client_phone, status, start_at, end_at)
+        values ('${bizD}', '${branchD}', '${haircut}', '${staffD}', 'Айпери', '0702000003', 'paid', ${day(-1)}, ${day(-1)});
+        insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_id, status, start_at, end_at)
+        values ('${bizD}', '${branchD}', '${haircut}', '${staffD}', '${strangerAcc}', 'paid', ${day(-1)}, ${day(-1)});`);
+    const later = Object.fromEntries((await list()).items.map((i) => [i.key, i]));
+    assert.equal(Object.keys(later).length, 5);
+    assert.deepEqual([later['p:+996702000003'].name, later['p:+996702000003'].visits], ['Айпери', 1]);
+    assert.equal(later['p:+996702000008'], undefined);
+    assert.equal(later[`a:${strangerAcc}`].visits, 1);
+    console.log('PASS import: suggestions, merge, the first booking of a guest and of an account');
+
+    // erasure: the owner's button clears the loaded name and the merged card; the retention job clears seven-year-old loads
+    await rpc(ownerD, `public.business_client_delete_guest_data('${bizD}', 'p:+996702000003', '0003')`);
+    assert.equal(await sql(`select count(*) from public.business_clients where biz_id = '${bizD}' and anonymized_at is not null and (imported_name is not null or imported_at is not null or phone_e164 is not null)`), '0');
+    assert.equal(await sql(`select count(*) from public.business_clients where biz_id = '${bizD}' and imported_name ilike 'айпери%'`), '0');
+    await rpc(ownerD, `public.business_client_delete_guest_data('${bizD}', 'p:+996702000004', '0004')`);
+    assert.equal((await list(`p_search => '702000004'`)).total, 0, 'a loaded guest without bookings is erased too');
+    await load([{ name: 'Старая загрузка', phone: '0702000006' }, { name: 'Новая загрузка', phone: '0702000007' }]);
+    await sql(`update public.business_clients set imported_at = now() - interval '2600 days' where biz_id = '${bizD}' and phone_e164 = '+996702000006';
+        update public.bookings set start_at = now() - interval '3000 days', end_at = now() - interval '2999 days' where id = '${guestBooking}';
+        select public.anonymize_old_bookings_pii(2555);`);
+    assert.equal(await stored('+996702000006'), '');
+    assert.equal(await stored('+996702000007'), 'Новая загрузка|true');
+    console.log('PASS import: erased by the owner, and by the retention job seven years after the load');
+
+    const big = Array.from({ length: 3000 }, (_, n) => ({ name: `Клиент ${n}`, phone: `+99677${String(n).padStart(7, '0')}` }));
+    const started = Date.now();
+    assert.equal((await load(big)).added, 3000);
+    const loadMs = Date.now() - started;
+    assert.equal((await list(`p_limit => 100`)).items.length, 100);
+    assert.ok(loadMs < 8000, `3000 rows took ${loadMs} ms`);
+    await sql(`insert into public.business_clients(biz_id, phone_e164, imported_at) select '${bizD}', '+99678' || lpad(n::text, 7, '0'), now() from generate_series(1, 17000) n`);
+    await assert.rejects(load([{ name: 'Лишний', phone: '+996790000001' }]), /CLIENT_IMPORT_LIMIT/);
+    console.log(`PASS import: 3000 rows in ${loadMs} ms, at most 20000 loaded cards`);
+}
+
 (async () => {
     try {
         await docker(['run', '--detach', '--rm', '--network', 'none', '--tmpfs', '/var/lib/postgresql/data', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', POSTGRES_IMAGE]);
@@ -660,6 +759,8 @@ async function stepThree({ sql, as, page, R }) {
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
+        // 20261231580000: the owner's client list from a file.
+        await sql(read('20261231580000_business_clients_import.sql'));
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);
@@ -899,6 +1000,7 @@ async function stepThree({ sql, as, page, R }) {
 
         await stepTwo({ sql, as, card, R, bookings: { c1, c2, cGuest, g1, cFuture } });
         await stepThree({ sql, as, page, R });
+        await clientImport({ sql, as, R });
 
         await assertLiveFunctions(sql, { suite: 'test-business-client-card-isolated.cjs', stubs: {
             'public.assert_finance_access(uuid,uuid,uuid)': { reason: 'finance rights are covered by the finance suites; the shift line triggers only need it to pass', skip: ['body'] },

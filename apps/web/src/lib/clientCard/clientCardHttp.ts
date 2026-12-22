@@ -5,6 +5,8 @@ import { readClientCard, readClientsPage, readViewerRole, recordClientCardOpened
 import {
     CLIENT_AUDIT_PAGE,
     CLIENT_CARD_HISTORY_PAGE,
+    CLIENT_IMPORT_MAX_ROWS,
+    CLIENT_IMPORT_NAME_MAX,
     CLIENT_NOTE_MAX_LENGTH,
     CLIENT_PINNED_MAX_BOOKINGS,
     CLIENTS_PAGE_SIZE,
@@ -12,7 +14,7 @@ import {
     isClientKey,
     type ClientSort,
 } from './clientCardTypes';
-import { deleteGuestData, lookupBusinessClients, mergeClientCards, unmergeClientCard, type ClientLookupAdmin, type ClientMergeFailure } from './clientMergeService';
+import { deleteGuestData, importBusinessClients, lookupBusinessClients, mergeClientCards, unmergeClientCard, type ClientLookupAdmin, type ClientMergeFailure } from './clientMergeService';
 import { createClientNote, deleteClientNote, readClientAudit, readPinnedNotes, updateClientNote, type ClientNoteFailure } from './clientNotesService';
 
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
@@ -319,4 +321,26 @@ export async function runClientLookupHttp(req: Request): Promise<NextResponse> {
     const result = await lookupBusinessClients(auth.db, getServiceClient() as unknown as ClientLookupAdmin, parsed.data);
     if (!result.ok) return mergeFailed(result);
     return noStore(NextResponse.json({ ok: true, items: result.data }));
+}
+
+const importSchema = z.object({
+    bizId: z.string().uuid(),
+    rows: z.array(z.object({ name: z.string().max(CLIENT_IMPORT_NAME_MAX), phone: z.string().min(1).max(60) }).strict()).min(1).max(CLIENT_IMPORT_MAX_ROWS),
+    apply: z.boolean(),
+}).strict();
+
+/**
+ * POST /api/dashboard/clients/import { bizId, rows: [{ name, phone }], apply } → { ok, total, added, existing, duplicates,
+ * invalid, team } (owner). `apply: false` counts without writing. Names and phones are never logged.
+ */
+export async function runClientsImportHttp(req: Request): Promise<NextResponse> {
+    const parsed = importSchema.safeParse(await readBody(req));
+    if (!parsed.success) {
+        return mergeFailed({ ok: false, status: 400, error: 'validation', message: m['server.clients.importInvalid'], code: 'CLIENT_IMPORT_BAD_ROWS' });
+    }
+    const auth = await session(req, 'BusinessClientsImport');
+    if (auth instanceof NextResponse) return auth;
+    const result = await importBusinessClients(auth.db, parsed.data);
+    if (!result.ok) return mergeFailed(result);
+    return noStore(NextResponse.json({ ok: true, ...result.data }));
 }
