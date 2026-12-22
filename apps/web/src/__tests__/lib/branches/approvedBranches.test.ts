@@ -36,11 +36,8 @@ describe('loadApprovedBranches', () => {
 
         expect(result).toEqual({ ok: true, rows: [branch('a', 42.9, 74.6)], truncated: false });
         expect(fake.selects[0]).toContain('businesses!branches_biz_id_fkey!inner(');
+        expect(fake.rpcArgs[0]).toEqual({ p_cat: 'barbershop', p_city: 'city-1' });
         expect(fake.calls).toEqual(expect.arrayContaining([
-            ['eq', 'is_active', true],
-            ['eq', 'businesses.is_approved', true],
-            ['eq', 'businesses.city_id', 'city-1'],
-            ['contains', 'businesses.categories', ['barbershop']],
             ['gte', 'lat', 42], ['lte', 'lat', 43], ['gte', 'lon', 74], ['lte', 'lon', 75],
             ['order', 'id'],
         ]));
@@ -75,25 +72,13 @@ describe('loadApprovedBranches', () => {
         expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: false, message: 'boom' });
     });
 
-    it('narrows the branches to businesses a client can book (package 3)', async () => {
-        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: ['biz-a', 'biz-b'], error: null });
+    it('reads only branches of businesses a client can book, without a list of ids in the request (package 3, audit A8)', async () => {
+        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }]);
 
-        await loadApprovedBranches(fake.client, {});
+        await loadApprovedBranches(fake.client as never, { audience: 'men' });
 
-        expect(fake.rpcs).toEqual(['public_bookable_business_ids']);
-        expect(fake.calls).toContainEqual(['in', 'biz_id', ['biz-a', 'biz-b']]);
-    });
-
-    it('reads no branches when no business is bookable yet', async () => {
-        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: [], error: null });
-
-        expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: true, rows: [], truncated: false });
-        expect(fake.ranges).toEqual([]);
-    });
-
-    it('fails instead of showing every business when the rule cannot be read', async () => {
-        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: null, error: { message: 'rpc down' } });
-
-        expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: false, message: 'Failed to read bookable businesses' });
+        expect(new Set(fake.rpcs)).toEqual(new Set(['public_catalog_branches']));
+        expect(fake.rpcArgs[0]).toEqual({ p_audience: 'men' });
+        expect(fake.calls.filter(([kind]) => kind === 'in')).toEqual([]);
     });
 });

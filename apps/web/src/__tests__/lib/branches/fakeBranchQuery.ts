@@ -7,8 +7,6 @@ export type Page = { data: unknown[] | null; error: { message: string } | null }
 export function fakeBranchClient(
     pages: Page[],
     labels: Record<string, string> = {},
-    /** What public_bookable_business_ids answers (the bookable-business rule, package 3). */
-    bookable: { data: string[] | null; error: { message: string } | null } = { data: ['biz-bookable'], error: null },
 ) {
     const calls: Array<[string, ...unknown[]]> = [];
     const ranges: Array<[number, number]> = [];
@@ -36,7 +34,12 @@ export function fakeBranchClient(
     const rpcs: string[] = [];
     const rpcArgs: unknown[] = [];
     const client = {
-        rpc: (name: string, args?: unknown) => { rpcs.push(name); rpcArgs.push(args); return Promise.resolve(bookable); },
+        // public_catalog_branches answers `branches` rows, filtered and paged like the table.
+        rpc: (name: string, args?: unknown) => {
+            rpcs.push(name);
+            rpcArgs.push(args);
+            return { select: (columns: string) => { selects.push(columns); return builder; } };
+        },
         from: (table: string) => {
             if (table === 'categories') {
                 return {
@@ -48,7 +51,7 @@ export function fakeBranchClient(
                     }),
                 };
             }
-            return { select: (columns: string) => { selects.push(columns); return builder; } };
+            throw new Error(`Unexpected table ${table}`);
         },
     };
 

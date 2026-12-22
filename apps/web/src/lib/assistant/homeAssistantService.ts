@@ -62,22 +62,26 @@ export const HOME_ASSISTANT_SYSTEM_PROMPT = [
 
 export type HomeBusiness = { id: string; slug: string; name: string; address: string | null; services: string[] };
 
+/** Businesses with the site chat on that are looked at, best rated first. */
+const CATALOG_SCAN = 1000;
+
 /** The businesses the model chooses from: bookable, with the site chat on and messages left this month. */
 export async function readHomeAssistantBusinesses(): Promise<HomeBusiness[]> {
     const admin = getServiceClient();
     const bookable = await loadBookableBusinessIds(createSupabaseAnonClient());
     if (!bookable.ok) throw new Error('HOME_ASSISTANT_CATALOG_FAILED');
     if (bookable.ids.length === 0) return [];
+    const bookableIds = new Set(bookable.ids);
+    // The bookable list is matched here, not sent: hundreds of ids do not fit in a request URL (audit A8).
     const { data, error } = await admin.from('businesses')
         .select('id, slug, name, address')
         .eq('is_approved', true)
         .eq('client_assistant_enabled', true)
-        .in('id', bookable.ids)
         .order('review_avg', { ascending: false, nullsFirst: false })
         .order('name', { ascending: true })
-        .limit(HOME_ASSISTANT_LIMITS.maxBusinesses + 1);
+        .limit(CATALOG_SCAN);
     if (error) throw new Error('HOME_ASSISTANT_CATALOG_FAILED');
-    const all = (data ?? []).filter((row) => row.slug);
+    const all = (data ?? []).filter((row) => row.slug && bookableIds.has(row.id));
     if (all.length > HOME_ASSISTANT_LIMITS.maxBusinesses) logWarn('HomeAssistant', 'More businesses than the model sees', { shown: HOME_ASSISTANT_LIMITS.maxBusinesses });
     const rows = all.slice(0, HOME_ASSISTANT_LIMITS.maxBusinesses);
     const available = await Promise.all(rows.map((row) => readClientAssistantStatus(admin, row.id)));

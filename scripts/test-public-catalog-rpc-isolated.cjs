@@ -16,7 +16,9 @@ const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions } = require('./lib/live-schema.cjs');
 
-const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261231500000_public_catalog_rpc.sql'), 'utf8').replace(/\r/g, '');
+const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261231500000_public_catalog_rpc.sql'), 'utf8').replace(/\r/g, '')
+    // The map and nearby (20261231550000): the branches of the same businesses, as `branches` rows.
+    + fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261231550000_public_catalog_branches.sql'), 'utf8').replace(/\r/g, '');
 
 const container = `kezek-public-catalog-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -60,8 +62,9 @@ const fixture = `
 create role anon; create role authenticated; create role service_role bypassrls;
 create table public.businesses(id uuid primary key, slug text, name text, address text, phones text[], categories text[],
     review_avg numeric, review_count integer, logo_url text, cover_url text, audience text not null default 'all',
-    is_approved boolean default true, owner_id uuid);
-create table public.branches(id uuid primary key, biz_id uuid not null references public.businesses(id), is_active boolean default true);
+    is_approved boolean default true, owner_id uuid, city_id uuid);
+create table public.branches(id uuid primary key, biz_id uuid not null references public.businesses(id), is_active boolean default true,
+    lat double precision, lon double precision);
 create table public.specialties(id uuid primary key, slug text not null, sort integer);
 create table public.services(id uuid primary key, biz_id uuid not null references public.businesses(id), branch_id uuid not null references public.branches(id),
     specialty_id uuid references public.specialties(id), audience text not null default 'all', active boolean default true);
@@ -70,7 +73,7 @@ create table public.bookable_stub(biz_id uuid not null, side text not null);
 -- What anon may read (RLS as in production: approved businesses, public catalog rows).
 alter table public.businesses enable row level security;
 create policy biz_public_read on public.businesses for select using (is_approved = true);
-grant select (id, slug, name, address, phones, categories, review_avg, review_count, logo_url, cover_url, audience, is_approved)
+grant select (id, slug, name, address, phones, categories, review_avg, review_count, logo_url, cover_url, audience, is_approved, city_id)
     on public.businesses to anon, authenticated;
 grant select on public.branches, public.specialties, public.services to anon, authenticated;
 grant all on all tables in schema public to service_role;
@@ -201,8 +204,20 @@ let created = false;
         assert.equal(await counts(`'women'`), 'nails=2');
         assert.equal(await counts(`'men'`), 'hair=2');
 
+        // Branches for the map: active, with coordinates, of a bookable business for the side.
+        const branches = (side) => asRole('anon', `select coalesce(string_agg(right(id::text, 3), ',' order by id), '') from public.public_catalog_branches(${side})`);
+        assert.equal(await branches('null'), '');
+        await sql(`update public.branches set lat = 40.5, lon = 72.8 where id <> '${id(104)}'`);
+        assert.equal(await branches('null'), '101,102,103'); // 5 is not approved, 104 has no coordinates, 106 is not bookable, 2xx are off
+        assert.equal(await branches(`'men'`), '101,103');
+        assert.equal(await branches(`p_cat => 'barbershop'`), '101,103');
+        await sql(`update public.businesses set city_id = '${id(700)}' where slug = 'beta'`);
+        assert.equal(await branches(`p_city => '${id(700)}'`), '102');
+        assert.equal(await branches(`p_city => 'nowhere'`), '');
+        assert.equal(await sql(`select prosecdef from pg_proc where proname = 'public_catalog_branches'`), 'f');
+
         // EXECUTE: anon, authenticated, service_role; not PUBLIC.
-        for (const signature of ['public.public_catalog_businesses(text, text, text, text, text, integer, integer)', 'public.public_specialty_counts(text)']) {
+        for (const signature of ['public.public_catalog_businesses(text, text, text, text, text, integer, integer)', 'public.public_specialty_counts(text)', 'public.public_catalog_branches(text, text, text)']) {
             assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, '${signature}', 'EXECUTE'), ',' order by r)
                 from unnest(array['anon','authenticated','service_role']) r`), 'anon=true,authenticated=true,service_role=true', signature);
             assert.equal(await sql(`select exists (select 1 from aclexplode((select proacl from pg_proc where oid = '${signature}'::regprocedure)) a where a.grantee = 0)`), 'f', signature);

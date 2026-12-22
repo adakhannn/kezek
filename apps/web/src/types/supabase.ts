@@ -12698,6 +12698,42 @@ export type Database = {
                 };
                 Returns: (string)[];
             };
+            "public_catalog_branches": {
+                Args: {
+                    "p_audience"?: string;
+                    "p_cat"?: string;
+                    "p_city"?: string;
+                };
+                Returns: {
+                    "address": string | null;
+                    "biz_id": string;
+                    "city": string | null;
+                    "contact_email": string | null;
+                    "contact_phone": string | null;
+                    "contact_whatsapp": string | null;
+                    "coords": unknown;
+                    "created_at": string | null;
+                    "directory_links": NonNullable<Json>;
+                    "id": string;
+                    "inherit_business_contacts": boolean;
+                    "is_active": boolean | null;
+                    "last_rating_recalculated_at": string | null;
+                    "lat": number | null;
+                    "lon": number | null;
+                    "name": string;
+                    "rating_score": number | null;
+                    "rating_updated_at": string | null;
+                    "review_avg": number | null;
+                    "review_count": number;
+                    "website_url": string | null;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "branches";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
             "public_catalog_businesses": {
                 Args: {
                     "p_audience"?: string;

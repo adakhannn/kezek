@@ -9,7 +9,6 @@
 import type { ClientAudience } from '@shared-client/audience';
 
 import { logWarn } from '@/lib/log';
-import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 // `businesses` alone is ambiguous from branches (business_hourly_load is a
@@ -114,22 +113,14 @@ export async function loadApprovedBranches(
     const cityId = filters.cityId?.trim();
     const categoryId = filters.categoryId?.trim();
     const rows: ApprovedBranchRow[] = [];
-    // The map and nearby show only businesses a client can really book (package 3).
-    const bookable = await loadBookableBusinessIds(supabase, filters.audience ?? null);
-    if (!bookable.ok) return { ok: false, message: 'Failed to read bookable businesses' };
-    if (!bookable.ids.length) return { ok: true, rows, truncated: false };
-
+    const args: { p_audience?: string; p_cat?: string; p_city?: string } = {};
+    if (filters.audience) args.p_audience = filters.audience;
+    if (categoryId) args.p_cat = categoryId;
+    if (cityId) args.p_city = cityId;
     while (rows.length < MAX_BRANCH_ROWS) {
-        let query = supabase
-            .from('branches')
-            .select(SELECT)
-            .eq('is_active', true)
-            .eq('businesses.is_approved', true)
-            .in('biz_id', bookable.ids)
-            .not('lat', 'is', null)
-            .not('lon', 'is', null);
-        if (cityId) query = query.eq('businesses.city_id', cityId);
-        if (categoryId) query = query.contains('businesses.categories', [categoryId]);
+        // Active branches with coordinates of businesses a client can really book (package 3). The rule is in
+        // SQL (public_catalog_branches, 20261231550000), so no list of ids travels in the URL (audit A8).
+        let query = supabase.rpc('public_catalog_branches', args).select(SELECT);
         const { bounds } = filters;
         if (bounds) {
             query = query.gte('lat', bounds.minLat).lte('lat', bounds.maxLat);

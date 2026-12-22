@@ -93,8 +93,8 @@ describe('GET /api/branches/map and /nearby', () => {
 
         await realListBranchesMap({ supabase: fake.client as never, audience: 'women' });
 
-        expect(fake.rpcs).toEqual(['public_bookable_business_ids_for']);
-        expect(fake.rpcArgs).toEqual([{ p_audience: 'women' }]);
+        expect(new Set(fake.rpcs)).toEqual(new Set(['public_catalog_branches']));
+        expect(fake.rpcArgs[0]).toEqual({ p_audience: 'women' });
     });
 
     it('nearby: the side reaches the bookable rule; an unknown one is 400', async () => {
@@ -111,6 +111,6 @@ describe('GET /api/branches/map and /nearby', () => {
         const fake = fakeBranchClient([{ data: [], error: null }]);
 
         await buildNearbyBranches({ supabase: fake.client as never, requestUrl: 'http://localhost/api/branches/nearby?lat=40.5&lon=72.8' });
-        expect(fake.rpcs).toEqual(['public_bookable_business_ids']);
+        expect(fake.rpcArgs).toEqual([{}]);
     });
 });

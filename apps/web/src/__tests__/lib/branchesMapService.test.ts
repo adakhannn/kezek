@@ -33,9 +33,7 @@ describe('branchesMapService', () => {
 
         const result = await listBranchesMap({ supabase: fake.client, cityId: 'osh' });
 
-        expect(fake.calls).toEqual(expect.arrayContaining([
-            ['eq', 'is_active', true], ['eq', 'businesses.is_approved', true], ['eq', 'businesses.city_id', 'osh'],
-        ]));
+        expect(fake.rpcArgs).toEqual([{ p_city: 'osh' }, { p_city: 'osh' }, { p_city: 'osh' }]);
         expect(result).toMatchObject({ ok: true, data: [
             { id: '1', businessId: 'biz-1', categoryId: 'massage', categoryName: 'Massage', lat: 40, lon: 72 },
             { id: '2', businessName: '', businessSlug: null, categoryId: null, categoryName: null, lat: 40.5, lon: 72.5 },
@@ -48,7 +46,7 @@ describe('branchesMapService', () => {
         const result = await listBranchesMap({ supabase: fake.client, categoryId: 'wellness' });
 
         expect(loadPublicCategoryLabels).toHaveBeenCalledWith(fake.client, ['wellness']);
-        expect(fake.calls).toContainEqual(['contains', 'businesses.categories', ['wellness']]);
+        expect(fake.rpcArgs[0]).toEqual({ p_cat: 'wellness' });
         expect(result).toEqual({ ok: true, data: [{
             id: '1', businessId: 'biz-1', businessName: 'Business 1', businessSlug: 'business-1', branchName: 'Branch 1',
             address: null, lat: 42.8, lon: 74.6, categoryId: 'wellness', categoryName: 'Wellness', businessCoverUrl: null,

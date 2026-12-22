@@ -30,8 +30,8 @@ describe('branchesNearbyService', () => {
         expect(bound('lte', 'lat')).toBeCloseTo(40.51 + 20 / 111.32, 6);
         expect(bound('gte', 'lon')).toBeLessThan(72.80 - 0.23);
         expect(bound('lte', 'lon')).toBeGreaterThan(72.80 + 0.23);
+        expect(fake.rpcArgs[0]).toEqual({ p_cat: 'spa', p_city: 'osh' });
         expect(fake.calls).toEqual(expect.arrayContaining([
-            ['contains', 'businesses.categories', ['spa']], ['eq', 'businesses.city_id', 'osh'],
         ]));
     });
 

@@ -19772,6 +19772,27 @@ AS $function$
 $function$
 ;
 
+-- signature: public.public_catalog_branches(text,text,text)
+CREATE OR REPLACE FUNCTION public.public_catalog_branches(p_audience text DEFAULT NULL::text, p_cat text DEFAULT NULL::text, p_city text DEFAULT NULL::text)
+ RETURNS SETOF public.branches
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+    with ids as (
+        select unnest(case when p_audience is null then public.public_bookable_business_ids()
+                           else public.public_bookable_business_ids_for(p_audience) end) as id
+    )
+    select br.*
+    from public.branches br
+    join ids on ids.id = br.biz_id
+    join public.businesses b on b.id = br.biz_id and b.is_approved = true
+    where (nullif(p_cat, '') is null or b.categories @> array[p_cat])
+      and (nullif(p_city, '') is null or b.city_id::text = p_city)
+      and br.is_active = true and br.lat is not null and br.lon is not null;
+$function$
+;
+
 -- signature: public.public_catalog_businesses(text,text,text,text,text,integer,integer)
 CREATE OR REPLACE FUNCTION public.public_catalog_businesses(p_audience text DEFAULT NULL::text, p_q text DEFAULT NULL::text, p_cat text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text, p_order text DEFAULT 'rating'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
  RETURNS jsonb
