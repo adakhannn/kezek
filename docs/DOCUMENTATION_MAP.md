@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 137.
+Документов: 134.
 
 | Документ | Путь |
 | --- | --- |
@@ -36,11 +36,9 @@
 | [Telegram: реализованные сценарии и настройка](../TELEGRAM_AUTH_IMPLEMENTATION.md) | `TELEGRAM_AUTH_IMPLEMENTATION.md` |
 | [Проверки Kezek](../TESTING_GUIDE.md) | `TESTING_GUIDE.md` |
 | [WhatsApp: конфигурация текущих интеграций](../WHATSAPP_SETUP.md) | `WHATSAPP_SETUP.md` |
-| [Если mobile не получает конфигурацию](../apps/mobile/ENV_FIX.md) | `apps/mobile/ENV_FIX.md` |
 | [Конфигурация мобильного приложения](../apps/mobile/ENV_SETUP.md) | `apps/mobile/ENV_SETUP.md` |
 | [Учётная запись Expo](../apps/mobile/EXPO_LOGIN.md) | `apps/mobile/EXPO_LOGIN.md` |
 | [Отладка мобильного приложения](../apps/mobile/HOW_TO_DEBUG.md) | `apps/mobile/HOW_TO_DEBUG.md` |
-| [Ошибка загрузки мобильного приложения](../apps/mobile/QUICK_FIX.md) | `apps/mobile/QUICK_FIX.md` |
 | [Kezek Mobile](../apps/mobile/README.md) | `apps/mobile/README.md` |
 | [Smoke-сценарии mobile](../apps/mobile/SMOKE_TESTS.md) | `apps/mobile/SMOKE_TESTS.md` |
 | [Проверки мобильного приложения](../apps/mobile/TESTING.md) | `apps/mobile/TESTING.md` |
@@ -146,7 +144,6 @@
 | [Проверенный subset SDK](../packages/shared-client/src/generated-sdk/README.md) | `packages/shared-client/src/generated-sdk/README.md` |
 | [Миграции БД: порядок работы и исторические ссылки](../supabase/APPLY_MIGRATIONS.md) | `supabase/APPLY_MIGRATIONS.md` |
 | [Резервное копирование и восстановление](../supabase/BACKUP_AND_RESTORE.md) | `supabase/BACKUP_AND_RESTORE.md` |
-| [Исторический случай: `hours_worked` перед CHECK constraints](../supabase/FIX_BEFORE_MIGRATION.md) | `supabase/FIX_BEFORE_MIGRATION.md` |
 | [Supabase: схема и подготовка окружения](../supabase/README.md) | `supabase/README.md` |
 | [SQL scenarios: scope и ограничения](../supabase/TESTING.md) | `supabase/TESTING.md` |
 
@@ -171,12 +168,11 @@
 
 ## Исторические планы и отчёты
 
-Документов: 67.
+Документов: 66.
 
 | Документ | Путь |
 | --- | --- |
 | [CHANGELOG.md — история значимых изменений Kezek](../CHANGELOG.md) | `CHANGELOG.md` |
-| [Обновление дизайна мобильного приложения](../apps/mobile/DESIGN_UPDATE.md) | `apps/mobile/DESIGN_UPDATE.md` |
 | [План покрытия тестами API Routes](../apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md) | `apps/web/src/__tests__/api/TEST_COVERAGE_PLAN.md` |
 | [Аудит проверки прав доступа в API endpoints](../apps/web/src/lib/API_AUTH_AUDIT.md) | `apps/web/src/lib/API_AUTH_AUDIT.md` |
 | [Рефакторинг дублирования кода](../apps/web/src/lib/DUPLICATION_REFACTORING.md) | `apps/web/src/lib/DUPLICATION_REFACTORING.md` |

@@ -92,11 +92,6 @@ export function plannedDateText(date: string | null, t: Translate): string {
     return formatCalendarDayShort(date, t.locale) || date;
 }
 
-/** «Пт, 18 дек.» of any business day. */
-export function suppliesDayLabel(date: string, t: Translate): string {
-    return formatCalendarDayShort(date, t.locale) || date;
-}
-
 export function urgencyLabel(urgency: SupplyUrgency, t: Translate): string {
     return t(urgency === 'out' ? 'supplies.urgency.out' : urgency === 'low' ? 'supplies.urgency.low' : 'supplies.urgency.none');
 }

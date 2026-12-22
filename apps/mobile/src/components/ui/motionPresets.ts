@@ -27,8 +27,3 @@ export function selectCheckAnimation(reduceMotion: boolean) {
         100: { opacity: 1, transform: [{ scale: 1 }], easing: reEasing.out },
     }).duration(motion.select.duration);
 }
-
-/** `swap`: content replacing a skeleton (or a summary line changing) fades in. */
-export function swapAnimation() {
-    return FadeIn.duration(motion.swap.duration);
-}

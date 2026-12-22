@@ -17,37 +17,6 @@ import { isTime } from './legacySchedule';
 /** dd.mm.yyyy of a business date (YYYY-MM-DD), as the website prints it. */
 export const dmy = (ymd: string) => ymd.split('-').reverse().join('.');
 
-/** A selectable pill (slots, services, steps): the look of the kit's ChipGroup chip. */
-export function Chip({ label, selected, onPress, disabled, testID, tone }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-    disabled?: boolean;
-    testID?: string;
-    tone?: 'default' | 'danger';
-}) {
-    return (
-        <Pressable
-            onPress={onPress}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityState={{ selected, disabled: !!disabled }}
-            accessibilityLabel={label}
-            testID={testID}
-            style={({ pressed }) => [
-                ui.chip,
-                selected ? ui.chipSelected : null,
-                tone === 'danger' ? ui.chipDanger : null,
-                pressed ? ui.pressed : null,
-                disabled ? ui.disabled : null,
-            ]}
-        >
-            {selected ? <Ionicons name="checkmark" size={16} color={colors.accent.onFill} /> : null}
-            <Text style={[ui.chipText, selected ? ui.chipTextSelected : null]} numberOfLines={1}>{label}</Text>
-        </Pressable>
-    );
-}
-
 /**
  * A single choice from a short list (the website's selects): radio rows with hairlines, meant to
  * sit inside one card. `card` draws that card when the list stands on the page by itself.
@@ -236,21 +205,6 @@ export const ui = StyleSheet.create({
     card: { backgroundColor: colors.surface.card, borderRadius: radii.lg, padding: space.lg, gap: space.md },
     /** A block inside a card: a lighter fill, never a bordered box. */
     inset: { backgroundColor: colors.fill.input, borderRadius: radii.md, padding: space.md, gap: space.xs },
-    chip: {
-        minHeight: MIN_TOUCH_TARGET,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.xs,
-        paddingHorizontal: space.lg,
-        borderRadius: radii.pill,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        backgroundColor: colors.surface.card,
-    },
-    chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
-    chipDanger: { borderColor: colors.tone.danger.border },
-    chipText: { fontSize: 14, fontWeight: '500', color: colors.text.secondary },
-    chipTextSelected: { color: colors.accent.onFill, fontWeight: '600' },
     optionCard: { backgroundColor: colors.surface.card, borderRadius: radii.lg, paddingHorizontal: space.lg, paddingVertical: space.xs },
     stepper: { gap: space.sm },
     stepperRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

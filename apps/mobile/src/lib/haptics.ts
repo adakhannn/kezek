@@ -42,8 +42,3 @@ export function successHaptic() {
 export function errorHaptic() {
     run((haptics) => haptics.notificationAsync(haptics.NotificationFeedbackType.Error));
 }
-
-/** Test seam: forget the cached module so a test can swap the mock. */
-export function __resetHapticsForTests() {
-    cached = undefined;
-}

@@ -42,7 +42,6 @@
     "react": "19.1.0",
     "react-day-picker": "^9.11.1",
     "react-dom": "19.1.0",
-    "react-hook-form": "^7.62.0",
     "react-window": "^2.2.7",
     "resend": "^6.0.1",
     "swagger-ui-react": "^5.34.1",

@@ -123,6 +123,10 @@ produces — never from an older migration, which may miss later fixes (audit A1
 catalog in the same commit (`pnpm generate:function-catalog`; `pnpm check:function-catalog` in CI fails otherwise): the
 commit diff of that file is the real change of the function, and a line that disappears there is a fix the copy lost.
 
+A changed function is checked on the full chain too, not only in the disposable suites that name it: `pnpm test:sql`
+(all scenarios of `supabase/tests_critical_scenarios.sql`), `pnpm test:sql:walk-in` and `pnpm test:sql:booking-events`.
+Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker exec -i <db container> psql -v ON_ERROR_STOP=1`.
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);

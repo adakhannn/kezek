@@ -9,7 +9,6 @@ import {
     getLocalizedText as getLocalizedTextShared,
     getPromotionTitle as getPromotionTitleShared,
     formatStaffName as formatStaffNameShared,
-    getStatusColorMobile,
     getStatusText as getStatusTextShared,
     type LocalizedText,
     type ServiceName,
@@ -46,13 +45,6 @@ export function getPromotionTitle(
  */
 export function formatStaffName(name: string | null | undefined, locale: 'ru' | 'ky' | 'en' = 'ru'): string {
     return formatStaffNameShared(name, locale);
-}
-
-/**
- * Получает hex цвет для статуса бронирования
- */
-export function getStatusColor(status: string): string {
-    return getStatusColorMobile(status);
 }
 
 /**

@@ -77,4 +77,4 @@ CLI и SQL Editor — способы выполнения, а не взаимо�
 - Для ошибки `cannot insert multiple commands into a prepared statement` сначала установить версию инструмента, способ вызова и точный неисполненный statement. Старые ручные обходы не являются актуальной диагностикой.
 - Не использовать reset, `--include-all`, слепое обновление истории или исправление финансовых данных для устранения неизвестной ошибки миграции.
 
-Историческая проблема `hours_worked` и ограничения старого исправления описаны в [FIX_BEFORE_MIGRATION.md](FIX_BEFORE_MIGRATION.md). Восстановление — в [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md).
+Восстановление — в [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md).

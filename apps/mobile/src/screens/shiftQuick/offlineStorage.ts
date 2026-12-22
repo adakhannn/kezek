@@ -196,10 +196,6 @@ export async function addToOfflineQueue(owner: ShiftOwner, operation: ShiftOffli
     }
 }
 
-export async function clearOfflineQueue(owner: ShiftOwner) {
-    await saveOfflineQueue(owner, []);
-}
-
 /**
  * Every unsent operation of one person on this phone, all their staff cards together (sign-out count,
  * switching cards, «Финансы» off). Throws when one of their queues is unreadable.

@@ -16,16 +16,3 @@ export function logEnvVars() {
         expoConfigExtra: Constants.expoConfig?.extra,
     });
 }
-
-/**
- * Получает значение переменной окружения из разных источников
- */
-export function getEnvVar(key: string, fallback?: string): string | undefined {
-    const envKey = `EXPO_PUBLIC_${key}`;
-    return (
-        process.env[envKey] ||
-        Constants.expoConfig?.extra?.[key] ||
-        fallback
-    );
-}
-

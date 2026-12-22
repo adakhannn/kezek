@@ -11,10 +11,6 @@ import type { Translate } from '../../i18n/translate';
 
 /** Minutes in one strip cell. */
 export const STRIP_CELL_MIN = 30;
-export const STRIP_MIN_CELLS = 8;
-export const STRIP_MAX_CELLS = 32;
-/** The default window when a branch's hours are unknown: 09:00–21:00. */
-export const STRIP_DEFAULT_WINDOW = { start: 9 * 60, end: 21 * 60 } as const;
 /** Rows narrower than this hide the axis. */
 export const STRIP_AXIS_MIN_WIDTH = 280;
 /** More free ranges than this collapse into «и ещё N». */

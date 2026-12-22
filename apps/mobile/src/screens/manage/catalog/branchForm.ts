@@ -4,8 +4,6 @@ import type { MobileI18nKey } from '../../../i18n';
 import type { BranchForEdit, ContactFields } from './catalogApi';
 
 export type ContactField = keyof ContactFields;
-export const CONTACT_FIELDS: ContactField[] = ['contact_phone', 'contact_whatsapp', 'contact_email', 'website_url'];
-
 /** The branch form (the website's dashboard/branches/BranchForm.tsx); coordinates as typed. */
 export type BranchFormState = {
     name: string;

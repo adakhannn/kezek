@@ -58,26 +58,6 @@ export function formatYmd(ymd: string, locale: Locale = 'ru'): string {
 }
 
 /**
- * Форматирование относительного времени (сегодня, вчера, и т.д.)
- */
-export function formatRelativeTime(date: string | Date, locale: Locale = 'ru'): string {
-    const t = createTranslate(locale);
-    const dateObj = typeof date === 'string' ? new Date(date) : date;
-    const now = new Date();
-    const diffMs = now.getTime() - dateObj.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return t('cabinet.format.justNow');
-    if (diffMins < 60) return t('cabinet.format.minutesAgo', { count: diffMins });
-    if (diffHours < 24) return t('cabinet.format.hoursAgo', { count: diffHours });
-    if (diffDays === 1) return t('cabinet.format.yesterday');
-    if (diffDays < 7) return t('cabinet.format.daysAgo', { count: diffDays });
-    return formatDate(dateObj, locale);
-}
-
-/**
  * Форматирование номера телефона
  */
 export function formatPhone(phone: string | null | undefined): string {

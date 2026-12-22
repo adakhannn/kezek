@@ -4,24 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { StatusPill as KitStatusPill } from '../../../components/ui/Badge';
 import ErrorState from '../../../components/ui/ErrorState';
 import Screen from '../../../components/ui/Screen';
-import { CheckboxRow } from '../../../components/ui/SelectionRow';
 import { SkeletonCard, SkeletonList } from '../../../components/ui/Skeleton';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
-
-/** A checkbox line (the website's <input type="checkbox"> with its label): the kit's CheckboxRow. */
-export function CheckRow({ label, hint, checked, onChange, disabled, testID }: {
-    label: string;
-    hint?: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-    disabled?: boolean;
-    testID?: string;
-}) {
-    return <CheckboxRow label={label} hint={hint} checked={checked} onChange={onChange} disabled={disabled} testID={testID} />;
-}
 
 /** The state of a catalog record (active / hidden) as the kit's status pill. */
 export function StatusPill({ active, label }: { active: boolean; label: string }) {

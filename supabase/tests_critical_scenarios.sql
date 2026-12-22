@@ -53,7 +53,7 @@ begin
     where id = v_staff_id;
     v_calculation := jsonb_build_object(
         'totalAmount', 0, 'totalConsumables', 0, 'normalizedPercentMaster', 60, 'normalizedPercentSalon', 40,
-        'finalMasterShare', 800, 'finalSalonShare', 0, 'hoursWorked', 8, 'hourlyRate', 100,
+        'finalMasterShare', 800, 'finalSalonShare', -800, 'hoursWorked', 8, 'hourlyRate', 100,
         'guaranteedAmount', 800, 'topupAmount', 800, 'closedAt', (v_day + time '17:00') at time zone v_tz);
     v_result := public.close_staff_shift_command(v_shift_id, null, v_revision, v_settings, v_calculation);
     if v_result ->> 'ok' is distinct from 'true' then
@@ -62,7 +62,8 @@ begin
 
     select * into v_shift from public.staff_shifts where id = v_shift_id;
     if v_shift.status <> 'closed' or v_shift.guaranteed_amount <> 800 or v_shift.topup_amount <> 800
-        or v_shift.master_share <> 800 or v_shift.salon_share <> 0 or v_shift.hours_worked <> 8 then
+    -- Клиентов нет: доплату до гарантии платит салон, поэтому его доля отрицательная (private.shift_money).
+        or v_shift.master_share <> 800 or v_shift.salon_share <> -800 or v_shift.hours_worked <> 8 then
         raise exception '[TEST 1] Смена сохранена неверно: status %, гарантия %, доплата %, мастер %, салон %, часы %',
             v_shift.status, v_shift.guaranteed_amount, v_shift.topup_amount, v_shift.master_share, v_shift.salon_share, v_shift.hours_worked;
     end if;

@@ -74,9 +74,6 @@ export function queueVisible(board: QueueBoard | null | undefined): board is Que
     return board.settings.mode !== 'off' || board.staff.some((member) => member.entries.length > 0);
 }
 
-/** Active ticket states, in the order the board shows them. */
-export const ACTIVE_STATUSES = ['serving', 'called', 'waiting'] as const;
-
 const SETTINGS_DEFAULTS: QueueSettings = {
     mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,
 };
