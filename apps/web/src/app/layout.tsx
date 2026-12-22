@@ -16,6 +16,7 @@ import { rootMetadata } from './rootMetadata';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PerformanceTracking } from '@/components/PerformanceTracking';
+import { favoritesEnabled } from '@/lib/favorites/favoritesConfig';
 import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
 import { ReactQueryProvider } from '@/lib/react-query';
 
@@ -59,7 +60,7 @@ export default async function RootLayout({
     const [locale, openRankingCities] = await Promise.all([getServerLocale(), readOpenRankingCities()]);
 
     return (
-        <html lang={locale}>
+        <html lang={locale} data-favorites={favoritesEnabled() ? 'on' : undefined}>
             <body className={`${geistSans.variable} ${geistMono.variable} bg-[var(--surface-canvas)] text-[var(--text-primary)] antialiased`}>
                 <script dangerouslySetInnerHTML={{ __html: EARLY_LANGUAGE_TAP_SCRIPT }} />
                 <ErrorBoundary>

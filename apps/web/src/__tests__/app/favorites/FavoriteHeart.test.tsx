@@ -48,6 +48,32 @@ describe('the probe decides whether hearts exist', () => {
         expect(screen.queryByTestId('favorite-heart')).toBeNull();
     });
 
+    describe('the page says favorites are on', () => {
+        beforeEach(() => { document.documentElement.dataset.favorites = 'on'; });
+        afterEach(() => {
+            delete document.documentElement.dataset.favorites;
+            document.cookie = 'sb-ref-auth-token.0=; max-age=0';
+            document.cookie = 'sb-ref-auth-token-code-verifier=; max-age=0';
+        });
+
+        test('a guest gets the heart without a request; a half-finished sign-in is still a guest', async () => {
+            document.cookie = 'sb-ref-auth-token-code-verifier=x';
+            const { calls } = routedFetch({});
+            render(<FavoriteHeart branchId={BRANCH_A} />);
+            fireEvent.click(await screen.findByTestId('favorite-heart'));
+            expect(assign).toHaveBeenCalledTimes(1);
+            expect(calls).toHaveLength(0);
+        });
+
+        test('a signed-in visitor is still read from the server', async () => {
+            document.cookie = 'sb-ref-auth-token.0=x';
+            const { calls } = routedFetch({ [`GET ${IDS}`]: ok({ branchIds: [BRANCH_A] }) });
+            render(<FavoriteHeart branchId={BRANCH_A} />);
+            expect((await screen.findByTestId('favorite-heart')).getAttribute('aria-pressed')).toBe('true');
+            expect(calls).toHaveLength(1);
+        });
+    });
+
     test('one probe for every heart on the page', async () => {
         const { calls } = routedFetch({ [`GET ${IDS}`]: ok({ branchIds: [BRANCH_A] }) });
         render(<><FavoriteHeart branchId={BRANCH_A} testId="h1" /><FavoriteHeart branchId={BRANCH_B} testId="h2" /></>);

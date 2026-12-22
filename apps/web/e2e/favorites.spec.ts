@@ -40,8 +40,9 @@ test.describe('Избранное', () => {
         await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
         // A run left the branch saved: start from «not a favorite» (DELETE is idempotent).
         expect((await page.request.delete(`/api/me/favorites/${branchId}`)).ok()).toBe(true);
+        // The result, not the toast: it lives 5 seconds and page.goto may report later than that (jest covers it).
         await page.goto(redirect);
-        await expect(page.getByText('Добавлено в избранное')).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId('business-favorite')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
         await expect(page).not.toHaveURL(/fav=/);
 
         await page.goto('/cabinet/favorites');

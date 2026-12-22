@@ -33,6 +33,8 @@
   `GET /api/dashboard/favorites`, поле `favoritesTotal` в `GET /api/dashboard/overview` —
   [контракт клиента](api/CLIENT_AND_AUTH_FLOWS.md#избранное), [контракт владельца](api/BUSINESS_WORKFLOWS.md#избранное-счётчик-для-владельца).
   Типы — [@shared-client/favorites](../packages/shared-client/src/favorites.ts).
+- Гость (нет cookie сессии) на сайте запрос `ids` не отправляет: корневой layout при включённом флаге ставит
+  `<html data-favorites="on">`, и сердечко сразу ведёт на вход.
 - Флаг выключен → каждый маршрут отвечает 503 `service_unavailable` до проверки входа, сайт и приложение прячут
   сердечки и разделы (`isFavoritesUnavailable`), на главной кабинета `favoritesTotal: null`.
 - Проверки: jest `apps/web/src/__tests__/lib/favorites/favoritesRoutes.test.ts`, изолированный SQL-набор

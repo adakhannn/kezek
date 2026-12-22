@@ -16,6 +16,8 @@ import { suppliesFetch as apiFetch } from '@/lib/supplies/suppliesView';
  * - `GET /api/me/favorites/ids` is the probe: 200 → `ready`, 401 → `anon` (the feature is on, the
  *   visitor is signed out), 503 / 404 without the route (`isFavoritesUnavailable`) → `off` (every entry
  *   is hidden), anything else → `error` (hidden too; the next mount asks again).
+ * - A visitor without a session cookie is `anon` without the request, when the page says the feature is on
+ *   (`<html data-favorites="on">`, the root layout): most page views are guests', and each one paid for a 401.
  * - Writes are optimistic: the heart flips at once, `PUT` / `DELETE` follows, a refusal rolls it back with a
  *   toast (the server's text, e.g. the `favorite_limit` one; «Нет сети» offline). No offline queue.
  * - `apiFetch` is the generic `{ ok, data }` / `{ ok: false, error, message }` reader shared with supplies.
@@ -72,9 +74,20 @@ export function resetFavoritesStore() {
     toastSeq = 0;
 }
 
+/** A guest on a site with favorites on: known from the page itself. The session cookie is readable (createBrowserClient). */
+function isKnownGuest(): boolean {
+    if (typeof document === 'undefined' || document.documentElement.dataset.favorites !== 'on') return false;
+    return !document.cookie.split(';').some((cookie) => /^\s*sb-.+-auth-token(?:\.\d+)?=/.test(cookie));
+}
+
 /** Reads the hearts' state once per page; later callers share the answer. */
 export function ensureFavoritesLoaded(): Promise<FavoritesStatus> {
     if (loading) return loading;
+    if (isKnownGuest()) {
+        update({ status: 'anon' });
+        loading = Promise.resolve('anon');
+        return loading;
+    }
     update({ status: 'loading' });
     loading = (async () => {
         const result = await apiFetch<FavoriteIdsResponse>('/api/me/favorites/ids');
