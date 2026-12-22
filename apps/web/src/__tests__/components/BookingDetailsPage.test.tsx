@@ -275,6 +275,11 @@ describe('booking details page (client design §4.5)', () => {
         expect(screen.getByTestId('booking-review-open').textContent).toBe(ru['booking.visit.reviewEdit']);
     });
 
+    test('a cancelled booking does not send staff to change it', () => {
+        renderDetails({ viewer: 'staff', status: 'cancelled' });
+        expect(screen.queryByText(ru['booking.visit.staffView'])).toBeNull();
+    });
+
     test('staff reading the booking get the staff notice, no actions, and go home', () => {
         renderDetails({ viewer: 'staff' });
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.visit.staffView']);

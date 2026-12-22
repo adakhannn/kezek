@@ -48,6 +48,8 @@ export const queueEn: Record<keyof typeof queueRu, string> = {
     'queue.off.title': 'The live queue is off',
     'queue.off.message': 'The owner turns it on in the business settings.',
     'queue.conflict': 'A booking of {client} takes this time ({time}). Mark it «No-show» to free the time, or call the client without moving the booking',
+    'queue.conflictQueue': '{client} from the queue still has this time ({time}). It becomes free when that visit ends: press «Done»',
+    'queue.conflictQueueUnnamed': 'A client',
     'queue.conflictClient': 'another client',
     'queue.result.call': 'The client was called',
     'queue.result.start': 'Service started',

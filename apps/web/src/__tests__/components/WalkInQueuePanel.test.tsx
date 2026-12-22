@@ -83,6 +83,16 @@ test('the booking in the way is named when the call could not move the ticket (4
     expect(await screen.findByText(/В это время запись Айгуль \(15:00–15:30\)/)).toBeTruthy();
 });
 
+test('the queue client still in the chair is not to be marked «Не пришёл»', async () => {
+    fetchMock.mockImplementation((url: string) => (String(url).startsWith('/api/dashboard/queue?') ? ok(board())
+        : ok({ entry: entry('e1', 'called'), changed: true, moved: false, released: false,
+            conflict: { booking_id: 'x', start_at: '2026-12-04T09:00:00Z', end_at: '2026-12-04T09:30:00Z', walk_in: true, client_name: null } })));
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Позвать: Бакыт' }));
+    expect(await screen.findByText(/занимает клиент из очереди \(15:00–15:30\).*«Готово»/)).toBeTruthy();
+    expect(screen.queryByText(/Не пришёл/)).toBeNull();
+});
+
 test('a server refusal is shown as its localized message', async () => {
     fetchMock.mockImplementation((url: string) => (String(url).startsWith('/api/dashboard/queue?') ? ok(board())
         : reply(409, { ok: false, error: 'walk_in_queue_empty', message: 'Очередь пуста' })));

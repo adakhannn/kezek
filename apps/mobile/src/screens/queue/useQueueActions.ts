@@ -47,8 +47,9 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
     const busy = useRef(false);
     const [conflicts, setConflicts] = useState<Record<string, string>>({});
 
-    const conflictText = (conflict: QueueConflict) => t('queue.conflict', {
-        client: conflict.client_name?.trim() || t('queue.conflictClient'),
+    // The one before from the queue is in the chair: «Не пришёл» would be wrong for them.
+    const conflictText = (conflict: QueueConflict) => t(conflict.walk_in ? 'queue.conflictQueue' : 'queue.conflict', {
+        client: conflict.client_name?.trim() || t(conflict.walk_in ? 'queue.conflictQueueUnnamed' : 'queue.conflictClient'),
         time: formatTime(conflict.start_at, timezone),
     });
 

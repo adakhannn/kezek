@@ -37,6 +37,8 @@ export const walkInQueueEn = {
     'queue.action.removeConfirm': 'Why are you removing the client from the queue? Their booking will be cancelled.',
     'queue.action.failed': 'The action failed. Please try again.',
     'queue.conflict': 'There is a booking of {client} at this time ({time}). Mark it «No-show» to free the time, or take the queue client without moving the booking.',
+    'queue.conflictQueue': '{client} from the queue still has this time ({time}). It becomes free when that visit ends: press «Done».',
+    'queue.conflictQueueUnnamed': 'A client',
     'queue.conflictUnnamed': 'a client',
     'queue.released': 'The visit took place during another booking, so the queue booking was cancelled and its time freed. Add the service to the master\'s shift by hand.',
     'queue.add.open': 'Add to the queue',

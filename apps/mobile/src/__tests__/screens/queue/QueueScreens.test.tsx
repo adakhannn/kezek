@@ -214,6 +214,15 @@ describe('the reception', () => {
         expect(await screen.findByText('В это время запись Айгуль (15:00). Отметьте её «Не пришёл», чтобы освободить время, или позовите клиента без переноса', undefined, WAIT)).toBeTruthy();
     });
 
+    test('a conflict with the queue client in the chair says «Готово», not «Не пришёл»', async () => {
+        api.mockImplementation(async (path: string) => (path.startsWith('/api/dashboard/queue?')
+            ? board('staff', [ticket(ENTRY_WAITING, 'waiting')])
+            : { ok: true, data: { entry: ticket(ENTRY_WAITING, 'called'), changed: true, moved: false, conflict: { start_at: '2026-12-04T09:00:00Z', walk_in: true, client_name: null } } }) as never);
+        desk('queue');
+        fireEvent.press(await screen.findByTestId(`queue-call-${ENTRY_WAITING}`, undefined, WAIT));
+        expect(await screen.findByText('Это время пока занимает клиент из очереди (15:00). Оно освободится, когда этот визит закончится: нажмите «Готово»', undefined, WAIT)).toBeTruthy();
+    });
+
     test('«Добавить в очередь» to any master with a name and phone', async () => {
         const from = supabase.from as jest.Mock;
         from.mockImplementation(() => {

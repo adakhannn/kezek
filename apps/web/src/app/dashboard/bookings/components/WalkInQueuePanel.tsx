@@ -88,8 +88,9 @@ export function WalkInQueuePanel({
             const conflict = answer.data.conflict;
             setNotice({
                 variant: 'warning',
-                text: t('queue.conflict', 'В это время запись {client} ({time}). Отметьте её «Не пришёл», чтобы освободить время, или примите клиента из очереди без переноса.')
-                    .replace('{client}', conflict.client_name || t('queue.conflictUnnamed', 'клиента'))
+                // The one before from the queue is in the chair: «Не пришёл» would be wrong for them.
+                text: (conflict.walk_in ? t('queue.conflictQueue') : t('queue.conflict', 'В это время запись {client} ({time}). Отметьте её «Не пришёл», чтобы освободить время, или примите клиента из очереди без переноса.'))
+                    .replace('{client}', conflict.client_name || (conflict.walk_in ? t('queue.conflictQueueUnnamed') : t('queue.conflictUnnamed', 'клиента')))
                     .replace('{time}', `${clockTime(conflict.start_at, timezone)}–${clockTime(conflict.end_at, timezone)}`),
             });
             return;

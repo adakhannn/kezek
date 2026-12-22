@@ -50,6 +50,8 @@ export const queueRu = {
     'queue.off.title': 'Живая очередь выключена',
     'queue.off.message': 'Её включает владелец в настройках бизнеса.',
     'queue.conflict': 'В это время запись {client} ({time}). Отметьте её «Не пришёл», чтобы освободить время, или позовите клиента без переноса',
+    'queue.conflictQueue': 'Это время пока занимает {client} из очереди ({time}). Оно освободится, когда этот визит закончится: нажмите «Готово»',
+    'queue.conflictQueueUnnamed': 'клиент',
     'queue.conflictClient': 'клиента',
     'queue.result.call': 'Клиента позвали',
     'queue.result.start': 'Обслуживание началось',

@@ -48,6 +48,8 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.off.title': 'Тирүү кезек өчүк',
     'queue.off.message': 'Аны ээси бизнестин жөндөөлөрүндө күйгүзөт.',
     'queue.conflict': 'Бул убакытта {client} жазылуусу бар ({time}). Убакытты бошотуу үчүн аны «Келген жок» деп белгилеңиз же кардарды жылдырбай чакырыңыз',
+    'queue.conflictQueue': 'Бул убакытты азыр кезектеги {client} ээлеп турат ({time}). Кызмат бүткөндө «Даяр» баскычын басыңыз, ошондо убакыт бошойт',
+    'queue.conflictQueueUnnamed': 'кардар',
     'queue.conflictClient': 'кардардын',
     'queue.result.call': 'Кардар чакырылды',
     'queue.result.start': 'Тейлөө башталды',
