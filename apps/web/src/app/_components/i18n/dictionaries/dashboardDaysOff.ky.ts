@@ -2,8 +2,6 @@
 export const dashboardDaysOffKy = {
     'manageDaysOff.title': 'Команданын дем алыштары',
     'manageDaysOff.subtitle': 'Ким качан эс алат. Филиалдар тобунда бир күнү бир гана чебер эс алат.',
-    'manageDaysOff.entry': 'Команданын дем алыштары',
-    'manageDaysOff.entryHint': 'Чеберлердин режими, лимити жана дем алыш календары',
     'manageDaysOff.unavailableTitle': 'Дем алыш тандоо азырынча жеткиликсиз',
     'manageDaysOff.loadError': 'Команданын дем алыштарын жүктөө мүмкүн болгон жок',
     'manageDaysOff.retry': 'Кайталоо',

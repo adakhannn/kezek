@@ -47,7 +47,6 @@ export const servicesEn = {
     'services.form.priceTo': 'Price to',
     'services.form.save': 'Save',
     'services.form.saving': 'Saving…',
-    'services.form.titleEdit': 'Edit service',
     'services.form.titleNew': 'New service',
     'services.masters.empty': 'There are no active staff in this branch.',
     'services.masters.error': 'Error:',

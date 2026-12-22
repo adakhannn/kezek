@@ -47,7 +47,6 @@ export const servicesRu = {
     'services.form.priceTo': 'Цена до',
     'services.form.save': 'Сохранить',
     'services.form.saving': 'Сохраняем…',
-    'services.form.titleEdit': 'Редактирование услуги',
     'services.form.titleNew': 'Новая услуга',
     'services.masters.empty': 'В этом филиале нет активных сотрудников.',
     'services.masters.error': 'Ошибка:',

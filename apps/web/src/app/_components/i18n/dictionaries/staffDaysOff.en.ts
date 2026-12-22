@@ -35,7 +35,6 @@ export const staffDaysOffEn = {
     'staffDaysOff.bookingsTitle': 'This day has bookings',
     'staffDaysOff.groupNote': 'Shared day off with branches: {branches}',
     'staffDaysOff.takenToast': '{name} has just taken this day',
-    'staffDaysOff.updated': 'Screen updated',
     'staffDaysOff.picked': 'Your day off: {date}',
     'staffDaysOff.cancelled': 'Day off {date} cancelled',
     'staffDaysOff.loadError': 'Could not load days off',

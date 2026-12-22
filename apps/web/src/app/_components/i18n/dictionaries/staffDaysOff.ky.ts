@@ -35,7 +35,6 @@ export const staffDaysOffKy = {
     'staffDaysOff.bookingsTitle': 'Бул күнгө жазылуулар бар',
     'staffDaysOff.groupNote': 'Бул филиалдар менен жалпы дем алыш: {branches}',
     'staffDaysOff.takenToast': 'Бул күндү азыр эле {name} алды',
-    'staffDaysOff.updated': 'Экран жаңыланды',
     'staffDaysOff.picked': 'Дем алыш күнүңүз: {date}',
     'staffDaysOff.cancelled': '{date} дем алышы жокко чыгарылды',
     'staffDaysOff.loadError': 'Дем алыш күндөрдү жүктөө мүмкүн болгон жок',

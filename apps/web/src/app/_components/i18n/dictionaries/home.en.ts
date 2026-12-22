@@ -1,6 +1,5 @@
 export const homeEn = {
     'home.title': 'Book online',
-    'home.subtitle': 'Osh · online, no calls',
     'home.search.placeholder': 'Name, service or address',
     'home.empty': 'The catalog is empty for now',
     'home.empty.title': 'Nothing found',

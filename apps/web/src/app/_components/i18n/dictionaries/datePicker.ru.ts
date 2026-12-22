@@ -1,5 +1,4 @@
 export const datePickerRu = {
-    'datePicker.calendarLabel': 'Календарь выбора даты записи',
     'datePicker.chooseDate': 'Выберите удобный день',
     'datePicker.legend.selected': 'Выбранный день',
     'datePicker.legend.disabled': 'Недоступно для записи',

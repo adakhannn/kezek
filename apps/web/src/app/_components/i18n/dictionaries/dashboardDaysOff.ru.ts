@@ -3,8 +3,6 @@
 export const dashboardDaysOffRu = {
     'manageDaysOff.title': 'Выходные команды',
     'manageDaysOff.subtitle': 'Кто и когда отдыхает. В один день в группе филиалов отдыхает один мастер.',
-    'manageDaysOff.entry': 'Выходные команды',
-    'manageDaysOff.entryHint': 'Режимы, лимиты и календарь выходных мастеров',
     'manageDaysOff.unavailableTitle': 'Выбор выходных пока недоступен',
     'manageDaysOff.loadError': 'Не удалось загрузить выходные команды',
     'manageDaysOff.retry': 'Повторить',

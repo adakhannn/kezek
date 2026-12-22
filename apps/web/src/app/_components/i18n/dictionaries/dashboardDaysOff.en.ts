@@ -2,8 +2,6 @@
 export const dashboardDaysOffEn = {
     'manageDaysOff.title': 'Team days off',
     'manageDaysOff.subtitle': 'Who rests when. In a branch group, one master rests per day.',
-    'manageDaysOff.entry': 'Team days off',
-    'manageDaysOff.entryHint': 'Modes, limits and the days-off calendar of your masters',
     'manageDaysOff.unavailableTitle': 'Picking days off is not available yet',
     'manageDaysOff.loadError': 'Could not load team days off',
     'manageDaysOff.retry': 'Retry',

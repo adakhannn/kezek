@@ -1,6 +1,5 @@
 export const homeKy = {
     'home.title': 'Онлайн жазылыңыз',
-    'home.subtitle': 'Ош · онлайн, чалбай эле',
     'home.search.placeholder': 'Аталышы, кызмат, дарек',
     'home.empty': 'Каталог азырынча бош',
     'home.empty.title': 'Эч нерсе табылган жок',

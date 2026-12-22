@@ -36,7 +36,6 @@ export const staffDaysOffRu = {
     'staffDaysOff.bookingsTitle': 'На этот день есть записи',
     'staffDaysOff.groupNote': 'Общий выходной с филиалами: {branches}',
     'staffDaysOff.takenToast': 'Этот день только что занял(а) {name}',
-    'staffDaysOff.updated': 'Экран обновлён',
     'staffDaysOff.picked': 'Выходной ваш: {date}',
     'staffDaysOff.cancelled': 'Выходной {date} отменён',
     'staffDaysOff.loadError': 'Не удалось загрузить выходные',

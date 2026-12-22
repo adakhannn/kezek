@@ -1,6 +1,5 @@
 export const homeRu = {
     'home.title': 'Запишитесь онлайн',
-    'home.subtitle': 'Ош · онлайн, без звонков',
     'home.search.placeholder': 'Название, услуга, адрес',
     'home.empty': 'В каталоге пока пусто',
     'home.empty.title': 'Ничего не нашли',

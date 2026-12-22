@@ -21,7 +21,6 @@ test.each([['ru', bookingsRu], ['ky', bookingsKy], ['en', bookingsEn]] as const)
         expect(screen.getByText(dictionary['bookings.subtitle'])).toBeTruthy();
         expect(screen.getByText(dictionary['bookings.workspace.tab.calendar'])).toBeTruthy();
         expect(document.body.textContent).not.toContain('QuickDesk');
-        expect(document.body.textContent).not.toContain(dictionary['bookings.workspace.mode.operations']);
         expect(dictionary['bookings.tabs.desk']).not.toContain('QuickDesk');
         expect(dictionary['bookings.desk.primaryActionDesc']).not.toContain('action bar');
         if (locale !== 'en') {

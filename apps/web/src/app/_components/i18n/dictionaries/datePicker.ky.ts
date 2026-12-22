@@ -1,5 +1,4 @@
 export const datePickerKy = {
-    'datePicker.calendarLabel': 'Жазылуу күнүн тандоо календары',
     'datePicker.chooseDate': 'Ыңгайлуу күндү тандаңыз',
     'datePicker.legend.selected': 'Тандалган күн',
     'datePicker.legend.disabled': 'Жазылууга жеткиликсиз',

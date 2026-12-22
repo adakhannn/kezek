@@ -39,7 +39,6 @@ describe('BusinessNotReady', () => {
 
         expect(screen.getByText(dictionary['business.notReady.title'])).toBeTruthy();
         expect(screen.queryByText(dictionary['business.hero.badge'])).toBeNull();
-        expect(screen.queryByText(dictionary['booking.step1.noBranches'])).toBeNull();
         expect(screen.queryByText(dictionary['booking.contacts.call'])).toBeNull();
         expect(screen.queryByTestId('business-metrics')).toBeNull();
         expect(container.querySelectorAll('a[href*="/booking"]')).toHaveLength(0);

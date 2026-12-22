@@ -47,7 +47,6 @@ export const servicesKy = {
     'services.form.priceTo': 'Баасы (чейин)',
     'services.form.save': 'Сактоо',
     'services.form.saving': 'Сактап жатабыз…',
-    'services.form.titleEdit': 'Кызматты түзөтүү',
     'services.form.titleNew': 'Жаңы кызмат',
     'services.masters.empty': 'Бул филиалда активдүү кызматкерлер жок.',
     'services.masters.error': 'Ката:',
