@@ -102,3 +102,18 @@ test('after a restart the refusal is said once, before or after the screen opens
     await act(async () => undefined);
     expect(mockShowToast).toHaveBeenCalledTimes(2);
 });
+
+test('a late refusal keeps the secret for the real link, and an old one is not said', async () => {
+    stored.set(YANDEX_ACTIVE_FLOW_STORAGE_KEY, 'kept');
+    reportYandexRefusal('failed');
+    const view = render(<SignInScreen />);
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1));
+    expect(stored.has(YANDEX_ACTIVE_FLOW_STORAGE_KEY)).toBe(true);
+    view.unmount();
+    reportYandexRefusal('failed');
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60 * 1000);
+    render(<SignInScreen />);
+    await act(async () => undefined);
+    now.mockRestore();
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+});

@@ -15,7 +15,7 @@ export type ReportShift = {
     master_share?: number | null; salon_share?: number | null; late_minutes?: number | null;
     total_amount?: number | null; consumables_amount?: number | null; topup_amount?: number | null;
     hours_worked?: number | null; guaranteed_amount?: number | null;
-    discount_amount?: number | null; tips_amount?: number | null; terms_frozen_at?: string | null; auto_closed?: boolean | null;
+    discount_amount?: number | null; tips_amount?: number | null; terms_frozen_at?: string | null; reopen_close_cap?: string | null; auto_closed?: boolean | null;
     staff?: Pick<ReportStaff, 'hourly_rate' | 'percent_master' | 'percent_salon'>;
     items: StaffFinanceStatsShiftItem[];
 };
@@ -59,9 +59,11 @@ export async function readFinanceReportToday(client: ReportClient, bizId: string
         typeof calendar.timezone !== 'string' || !calendar.timezone) throw new Error('Неполный бизнес-календарь отчёта');
     return calendar.todayDate;
 }
-export function financeReportWorkedHours(shift: Pick<ReportShift, 'opened_at' | 'day_start' | 'day_end'>, now = Date.now()): number | null {
+/** Hours of an open shift so far, up to the moment its close would store: the end of the day, or the earlier close of a reopened past shift. */
+export function financeReportWorkedHours(shift: Pick<ReportShift, 'opened_at' | 'day_start' | 'day_end' | 'reopen_close_cap'>, now = Date.now()): number | null {
     const opened = shift.opened_at ? Date.parse(shift.opened_at) : NaN;
-    const end = Math.min(now, Date.parse(shift.day_end));
+    const cap = shift.reopen_close_cap ? Date.parse(shift.reopen_close_cap) : NaN;
+    const end = Math.min(now, Date.parse(shift.day_end), Number.isFinite(cap) ? cap : Infinity);
     return Number.isFinite(opened) && opened >= Date.parse(shift.day_start) && opened <= end
         ? Math.round((end - opened) / 3600000 * 100) / 100 : null;
 }

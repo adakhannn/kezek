@@ -260,7 +260,21 @@ test('historical open preview stops hourly guarantee at that business day end', 
     const calendar = { date: '2026-11-01', todayDate: '2026-11-10', timezone: 'America/New_York', dayStart: '2026-11-01T04:00:00Z', dayEnd: '2026-11-02T05:00:00Z', dayHours: 25 };
     jest.setSystemTime(new Date('2026-11-10T12:00Z'));
     const { client } = makeClient({ calendar: { data: calendar, error: null }, 'staff:single': { data: { percent_master: 60, percent_salon: 40, hourly_rate: 100 }, error: null },
-        'staff_shifts:single': { data: { ...saved, status: 'open', shift_date: calendar.date, opened_at: calendar.dayStart, staff_shift_items: [] }, error: null } });
+        'staff_shifts:single': { data: { ...saved, status: 'open', shift_date: calendar.date, opened_at: calendar.dayStart, hourly_rate: 100, staff_shift_items: [] }, error: null } });
     const result = await getShiftData({ ...options, targetDate: calendar.date, supabase: client });
     expect(result.currentHoursWorked).toBe(25); expect(result.currentGuaranteedAmount).toBe(2500);
+});
+
+const openShift = { ...saved, status: 'open', closed_at: null, hours_worked: null, guaranteed_amount: 0, topup_amount: 0, staff_shift_items: [] };
+const card = { 'staff:single': { data: { percent_master: 60, percent_salon: 40, hourly_rate: 150 }, error: null } };
+
+test.each([
+    ['the rate frozen at open, not the card changed since', { hourly_rate: 100, terms_frozen_at: '2026-10-18T04:00:00Z' }, [100, 2, 200]],
+    ['no minimum when the shift was opened without a rate', { hourly_rate: null, terms_frozen_at: '2026-10-18T04:00:00Z' }, [null, null, null]],
+    ['the card for an older shift without its own terms', { hourly_rate: null, terms_frozen_at: null }, [150, 2, 300]],
+    ['no hours past the earlier close of a reopened shift', { hourly_rate: 100, terms_frozen_at: '2026-10-18T04:00:00Z', reopen_close_cap: '2026-10-18T05:30:00Z' }, [100, 1.5, 150]],
+])('an open shift previews what its close would store: %s', async (_name, terms, expected) => {
+    const { client } = makeClient({ ...card, 'staff_shifts:single': { data: { ...openShift, ...terms }, error: null } });
+    const result = await getShiftData({ ...options, supabase: client });
+    expect([result.hourlyRate, result.currentHoursWorked, result.currentGuaranteedAmount]).toEqual(expected);
 });

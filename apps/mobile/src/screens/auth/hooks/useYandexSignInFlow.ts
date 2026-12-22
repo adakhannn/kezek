@@ -56,9 +56,8 @@ export function useYandexSignInFlow({ apiUrl, showToast }: { apiUrl: string; sho
     const sayLateRefusal = () => {
         if (inProgressRef.current) return;
         const error = takeYandexRefusal();
-        if (!error) return;
-        void forgetYandexSignIn().catch(() => undefined);
-        refuse(error);
+        // The secret stays for its ten minutes: the link may be somebody else's, and the real one still to come.
+        if (error) refuse(error);
     };
     const sayLateRefusalRef = useRef(sayLateRefusal);
     useEffect(() => {

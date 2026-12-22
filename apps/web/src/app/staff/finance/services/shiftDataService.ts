@@ -10,6 +10,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { readFinanceCalendar, type FinanceCalendar } from '@/lib/finance/calendar';
 import { readDiscountSources, withDiscountSource, type BenefitKind, type DiscountSource } from '@/lib/finance/discountSource';
+import { openShiftHourlyRate } from '@/lib/finance/openShiftPreview';
+import { financeReportWorkedHours } from '@/lib/finance/reportSnapshot';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError, logDebug } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -311,7 +313,7 @@ export async function getShiftData({
     const percentConfigured = staffData?.percent_master != null && staffData?.percent_salon != null;
     const staffPercentMaster = Number(staffData?.percent_master ?? DEFAULT_PERCENT_MASTER);
     const staffPercentSalon = Number(staffData?.percent_salon ?? DEFAULT_PERCENT_SALON);
-    const hourlyRate = staffData?.hourly_rate ? Number(staffData.hourly_rate) : null;
+    const cardHourlyRate = staffData?.hourly_rate ? Number(staffData.hourly_rate) : null;
 
     const { data: shiftRaw, error: shiftError } = shiftResult;
     if (shiftError) {
@@ -342,6 +344,8 @@ export async function getShiftData({
         discount_amount?: number | null;
         tips_amount?: number | null;
         auto_closed?: boolean | null;
+        terms_frozen_at?: string | null;
+        reopen_close_cap?: string | null;
         staff_shift_items?: Array<{
             id: string;
             client_name: string;
@@ -558,15 +562,12 @@ export async function getShiftData({
     // Расчет текущих часов работы и суммы за выход для открытой смены
     let currentHoursWorked: number | null = null;
     let currentGuaranteedAmount: number | null = null;
-
-    if (shift && shift.status === 'open' && shift.opened_at && hourlyRate) {
-        const openedAt = new Date(shift.opened_at);
-        const end = Math.min(Date.now(), Date.parse(calendar.dayEnd));
-        if (openedAt.getTime() >= Date.parse(calendar.dayStart) && openedAt.getTime() <= end) {
-            const diffMs = end - openedAt.getTime();
-            currentHoursWorked = Math.round((diffMs / 3600000) * 100) / 100;
-            currentGuaranteedAmount = Math.round(currentHoursWorked * hourlyRate * 100) / 100;
-        }
+    // The rate and the hours the close would store: the terms frozen at open, and no hours past the earlier close of a reopened shift.
+    const openShift = shiftWithItems?.status === 'open' ? shiftWithItems : null;
+    const hourlyRate = openShift ? openShiftHourlyRate(openShift, cardHourlyRate) : cardHourlyRate;
+    if (openShift && hourlyRate) {
+        currentHoursWorked = financeReportWorkedHours({ ...openShift, day_start: calendar.dayStart, day_end: calendar.dayEnd });
+        if (currentHoursWorked !== null) currentGuaranteedAmount = Math.round(currentHoursWorked * hourlyRate * 100) / 100;
     }
 
     // Обрабатываем allShifts и статистику (только если запрашивается сегодня)

@@ -4,11 +4,17 @@ import { calculateShiftFinancials, type ShiftFinancials } from '@core-domain/fin
 
 import { financeReportWorkedHours, type ReportShift } from '@/lib/finance/reportSnapshot';
 
-type PreviewShift = Pick<ReportShift, 'opened_at' | 'day_start' | 'day_end' | 'items'> & {
+type PreviewShift = Pick<ReportShift, 'opened_at' | 'day_start' | 'day_end' | 'reopen_close_cap' | 'items'> & {
     percent_master?: number | null; percent_salon?: number | null; hourly_rate?: number | null;
     terms_frozen_at?: string | null;
 };
 type PreviewStaff = { percent_master?: number | null; percent_salon?: number | null; hourly_rate?: number | null } | null | undefined;
+
+/** A shift with frozen terms keeps its rate, even none; an older open shift falls back to the card. */
+export function openShiftHourlyRate(shift: Pick<PreviewShift, 'hourly_rate' | 'terms_frozen_at'>, cardRate: number | null | undefined): number | null {
+    const rate = shift.terms_frozen_at || shift.hourly_rate != null ? shift.hourly_rate : cardRate;
+    return rate != null && Number(rate) > 0 ? Number(rate) : null;
+}
 
 /**
  * What an open shift would give if it were closed now («предварительно» in the period reports): the
@@ -22,10 +28,7 @@ export function previewOpenShift(shift: PreviewShift, staff: PreviewStaff, now =
         discountAmount: Number(item.discount_amount ?? 0),
         tipAmount: Number(item.tip_amount ?? 0),
     }));
-    // A shift with frozen terms keeps its rate, even none; an older open shift falls back to the card.
-    const ownRate = shift.terms_frozen_at || shift.hourly_rate != null;
-    const rate = ownRate ? shift.hourly_rate : staff?.hourly_rate;
-    const hourlyRate = rate != null && Number(rate) > 0 ? Number(rate) : null;
+    const hourlyRate = openShiftHourlyRate(shift, staff?.hourly_rate);
     const hoursWorked = hourlyRate ? financeReportWorkedHours(shift, now) : null;
     const financials = calculateShiftFinancials({
         totalAmount: calculateTotalServiceAmount(lines),
