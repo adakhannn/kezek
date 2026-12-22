@@ -153,7 +153,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                         <button
                             type="button"
                             onClick={() => r.push('/dashboard/staff')}
-                            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
+                            className="rounded-lg bg-[var(--ink-fill)] px-3 py-1.5 text-sm font-medium text-[var(--on-ink)] hover:bg-[var(--ink-fill-pressed)]"
                         >
                             {t('staff.new.invitation.toList', 'К списку сотрудников')}
                         </button>
@@ -161,16 +161,16 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                 />
             ) : null}
 
-            <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('staff.new.search.label', 'Поиск пользователя')}{' '}
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                    <span className="text-xs text-[var(--text-muted)]">
                         {t('staff.new.search.hint', 'Точный телефон или e-mail')}
                     </span>
                 </label>
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <input
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
                         placeholder={t(
@@ -180,7 +180,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                     />
                     <button
                         onClick={() => doSearch(q)}
-                        className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center justify-center rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-medium text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={loading}
                     >
                         {loading
@@ -189,9 +189,9 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                     </button>
                 </div>
 
-                <div className="mt-2 max-h-72 overflow-auto rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
+                <div className="mt-2 max-h-72 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-raised)]">
                     <table className="min-w-full text-sm">
-                        <thead className="bg-gray-100 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        <thead className="bg-[var(--surface-raised)] text-left text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                             <tr>
                                 <th className="w-10 px-3 py-2">
                                     {t('staff.new.table.number', '#')}
@@ -214,18 +214,18 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                             {results.map((u, i) => (
                                 <tr
                                     key={u.id}
-                                    className="border-t border-gray-200 bg-white last:border-b dark:border-gray-800 dark:bg-gray-900"
+                                    className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)] last:border-b"
                                 >
-                                    <td className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                                    <td className="px-3 py-2 text-xs text-[var(--text-muted)]">
                                         {i + 1}
                                     </td>
-                                    <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
+                                    <td className="px-3 py-2 text-sm text-[var(--text-primary)]">
                                         {u.full_name}
                                     </td>
-                                    <td className="px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
+                                    <td className="px-3 py-2 text-sm text-[var(--text-secondary)]">
                                         {u.email ?? '—'}
                                     </td>
-                                    <td className="px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
+                                    <td className="px-3 py-2 text-sm text-[var(--text-secondary)]">
                                         {u.phone ?? '—'}
                                     </td>
                                     <td className="px-3 py-2 text-center">
@@ -234,7 +234,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                                             name="pick"
                                             checked={selectedUserId === u.id}
                                             onChange={() => setSelectedUserId(u.id)}
-                                            className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600"
+                                            className="h-4 w-4 border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
                                         />
                                     </td>
                                 </tr>
@@ -242,7 +242,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                             {results.length === 0 && (
                                 <tr>
                                     <td
-                                        className="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-400"
+                                        className="px-3 py-6 text-center text-sm text-[var(--text-muted)]"
                                         colSpan={5}
                                     >
                                         {hasSearched
@@ -266,19 +266,19 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                 <div className="flex justify-end">
                     <button
                         onClick={createStaff}
-                        className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        className="rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-semibold text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)]"
                     >
                         {t('staff.new.link.submit', 'Отправить приглашение')}
                     </button>
                 </div>
             ) : (
-            <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-3 dark:border-gray-800 dark:bg-gray-900">
+            <div className="grid gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:grid-cols-3">
                 <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                         {t('staff.new.branch.label', 'Филиал')}
                     </label>
                     <select
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={branchId}
                         onChange={(e) => setBranchId(e.target.value)}
                     >
@@ -289,13 +289,13 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                         ))}
                     </select>
                 </div>
-                <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 sm:mt-7">
+                <label className="mt-2 flex items-center gap-2 text-sm text-[var(--text-secondary)] sm:mt-7">
                     <input
                         id="is_active"
                         type="checkbox"
                         checked={isActive}
                         onChange={(e) => setIsActive(e.target.checked)}
-                        className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600"
+                        className="h-4 w-4 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
                     />
                     <span>
                         {t('staff.new.active.label', 'Активен (доступен для записи)')}
@@ -304,7 +304,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                 <div className="flex items-end">
                     <button
                         onClick={createStaff}
-                        className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-semibold text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {t('staff.new.create.button', 'Добавить сотрудника')}
                     </button>

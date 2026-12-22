@@ -20,10 +20,10 @@ export default function StaffSchedulePageClient({
     return (
         <main className="mx-auto max-w-5xl p-6 space-y-4">
             <div>
-                <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                <h1 className="text-2xl font-semibold text-[var(--text-primary)] mb-2">
                     {t('staff.schedule.title', 'Моё расписание')}
                 </h1>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-[var(--text-secondary)]">
                     {t('staff.schedule.subtitle', 'Просмотр вашего рабочего расписания')}
                 </p>
             </div>

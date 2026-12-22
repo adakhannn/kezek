@@ -49,10 +49,10 @@ export function StaffBusinessChooser({ options }: { options: StaffOptionLabel[] 
 
     return (
         <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col justify-center px-4 py-10">
-            <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
+            <h1 className="text-2xl font-semibold text-[var(--text-primary)]">
                 {t('staff.businessSelect.title', 'Выберите бизнес')}
             </h1>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
                 {t('staff.businessSelect.subtitle', 'Вы работаете в нескольких бизнесах. Выберите, где продолжить.')}
             </p>
             <ul className="mt-6 space-y-3">
@@ -62,17 +62,17 @@ export function StaffBusinessChooser({ options }: { options: StaffOptionLabel[] 
                             type="button"
                             onClick={() => void choose(option.staffId)}
                             disabled={pending !== null}
-                            className="flex w-full items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-indigo-400 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900"
+                            className="flex w-full items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left shadow-sm transition hover:border-[var(--border-strong)] disabled:opacity-60"
                         >
                             <span className="min-w-0">
-                                <span className="block truncate font-medium text-gray-900 dark:text-gray-100">
+                                <span className="block truncate font-medium text-[var(--text-primary)]">
                                     {optionTitle(option, unnamed)}
                                 </span>
                                 {option.branchName ? (
-                                    <span className="block truncate text-sm text-gray-500 dark:text-gray-400">{option.branchName}</span>
+                                    <span className="block truncate text-sm text-[var(--text-muted)]">{option.branchName}</span>
                                 ) : null}
                             </span>
-                            <span className="shrink-0 text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                            <span className="shrink-0 text-sm font-medium text-[var(--accent-text)]">
                                 {pending === option.staffId
                                     ? t('staff.businessSelect.opening', 'Открываем…')
                                     : t('staff.businessSelect.open', 'Открыть')}
@@ -82,7 +82,7 @@ export function StaffBusinessChooser({ options }: { options: StaffOptionLabel[] 
                 ))}
             </ul>
             {error ? (
-                <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="mt-4 text-sm text-[var(--status-danger-text)]">
                     {error}
                 </p>
             ) : null}
@@ -98,7 +98,7 @@ export function StaffBusinessSwitcher({ options, currentStaffId }: { options: St
 
     return (
         <div>
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400" htmlFor="staff-business-switcher">
+            <label className="block text-xs font-medium text-[var(--text-muted)]" htmlFor="staff-business-switcher">
                 {t('staff.businessSelect.switch', 'Сменить бизнес')}
             </label>
             <select
@@ -108,7 +108,7 @@ export function StaffBusinessSwitcher({ options, currentStaffId }: { options: St
                 onChange={(event) => {
                     if (event.target.value !== currentStaffId) void choose(event.target.value);
                 }}
-                className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                className="mt-1 w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
             >
                 {options.map((option) => (
                     <option key={option.staffId} value={option.staffId}>
@@ -118,7 +118,7 @@ export function StaffBusinessSwitcher({ options, currentStaffId }: { options: St
                 ))}
             </select>
             {error ? (
-                <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+                <p role="alert" className="mt-1 text-xs text-[var(--status-danger-text)]">
                     {error}
                 </p>
             ) : null}

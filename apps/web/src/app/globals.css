@@ -73,6 +73,15 @@
   --status-danger-soft: #fef2f2;
   --status-info: #2563eb;
   --status-info-soft: #eff6ff;
+  /* small text on the soft fills (4.5:1 and more), and the hairline of a tinted block */
+  --status-success-text: #047857;
+  --status-warning-text: #92400e;
+  --status-danger-text: #b91c1c;
+  --status-info-text: #1d4ed8;
+  --status-success-border: color-mix(in srgb, var(--status-success) 28%, transparent);
+  --status-warning-border: color-mix(in srgb, var(--status-warning) 28%, transparent);
+  --status-danger-border: color-mix(in srgb, var(--status-danger) 28%, transparent);
+  --status-info-border: color-mix(in srgb, var(--status-info) 28%, transparent);
 
   /* focus: ink ring 2 px, offset 2 px */
   --focus-ring: var(--ink-fill);
@@ -248,6 +257,10 @@
     --status-danger-soft: rgba(248, 113, 113, 0.16);
     --status-info: #60a5fa;
     --status-info-soft: rgba(96, 165, 250, 0.16);
+    --status-success-text: #6ee7b7;
+    --status-warning-text: #fcd34d;
+    --status-danger-text: #fca5a5;
+    --status-info-text: #93c5fd;
 
     --shadow-sm: none;
     --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.02);

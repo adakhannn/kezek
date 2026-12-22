@@ -107,8 +107,8 @@ export function StaffFinanceShiftCard({
                         <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                 shift.status === 'open'
-                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                                    ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
                             }`}
                         >
                             {shift.status === 'open'
@@ -116,10 +116,10 @@ export function StaffFinanceShiftCard({
                                 : t('finance.staffStats.status.closed', 'Closed')}
                         </span>
                         {shift.status === 'open' ? (
-                            <span className="type-caption text-amber-700 dark:text-amber-300">{t('finance.preliminary', 'предварительно')}</span>
+                            <span className="type-caption text-[var(--status-warning-text)]">{t('finance.preliminary', 'предварительно')}</span>
                         ) : null}
                         {shift.auto_closed ? (
-                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                            <span className="inline-flex rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning-text)]">
                                 {t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}
                             </span>
                         ) : null}
@@ -140,10 +140,10 @@ export function StaffFinanceShiftCard({
                     <p className="type-caption text-[var(--text-muted)]">
                         {t('finance.staffStats.consumables', 'Consumables')}: {formatMoney(shift.consumables_amount, locale, t)}
                     </p>
-                    <p className="type-caption text-emerald-600 dark:text-emerald-400">
+                    <p className="type-caption text-[var(--status-success-text)]">
                         {t('finance.staffStats.toEmployee', 'Employee')}: {formatMoney(guaranteeDominates ? shift.guaranteed_amount : shift.master_share, locale, t)}
                     </p>
-                    <p className="type-caption text-indigo-600 dark:text-indigo-400">
+                    <p className="type-caption text-[var(--accent-text)]">
                         {t('finance.staffStats.toBusiness', 'Бизнесу')}: {formatMoney(shift.salon_share, locale, t)}
                     </p>
                 </div>
@@ -280,7 +280,7 @@ export function StaffFinanceShiftCard({
                                                 <td data-label={t('finance.staffStats.amount', 'Amount')} className="px-3 py-2 text-right text-[var(--text-primary)]">
                                                     {formatMoney(item.service_amount, locale, t)}
                                                 </td>
-                                                <td data-label={t('finance.staffStats.consumables', 'Consumables')} className="px-3 py-2 text-right text-amber-700 dark:text-amber-400">
+                                                <td data-label={t('finance.staffStats.consumables', 'Consumables')} className="px-3 py-2 text-right text-[var(--status-warning-text)]">
                                                     {formatMoney(item.consumables_amount, locale, t)}
                                                 </td>
                                                 <td data-label={t('finance.staffStats.createdAt', 'Created')} className="px-3 py-2 text-right text-[var(--text-muted)]">{createdAt}</td>

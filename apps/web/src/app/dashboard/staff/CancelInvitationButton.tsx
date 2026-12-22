@@ -37,7 +37,7 @@ export default function CancelInvitationButton({ staffId }: { staffId: string })
                 type="button"
                 disabled={busy}
                 onClick={cancel}
-                className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-center text-xs font-medium text-amber-800 transition hover:bg-amber-50 disabled:opacity-50 dark:border-amber-800 dark:bg-gray-800 dark:text-amber-300 dark:hover:bg-amber-950/20"
+                className="w-full rounded-lg border border-[var(--status-warning-border)] bg-[var(--surface-card)] px-3 py-1.5 text-center text-xs font-medium text-[var(--status-warning-text)] transition hover:bg-[var(--status-warning-soft)] disabled:opacity-50"
             >
                 {busy ? '...' : t('staff.card.cancelInvitation', 'Отменить приглашение')}
             </button>

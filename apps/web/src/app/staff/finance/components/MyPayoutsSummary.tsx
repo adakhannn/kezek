@@ -38,21 +38,21 @@ export function MyPayoutsSummary({ dateFrom, dateTo, allTime = false }: { dateFr
     }, [dateFrom, dateTo]);
 
     const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
-    if (failed) return <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('finance.payouts.failed', 'Не удалось загрузить выплаты')}</p>;
+    if (failed) return <p role="alert" className="text-sm text-[var(--status-danger-text)]">{t('finance.payouts.failed', 'Не удалось загрузить выплаты')}</p>;
     if (!report) return null;
     return (
-        <div data-testid="my-payouts" className="grid sm:grid-cols-3 gap-4 text-sm border-t border-gray-200 dark:border-gray-800 pt-3">
+        <div data-testid="my-payouts" className="grid sm:grid-cols-3 gap-4 text-sm border-t border-[var(--border-subtle)] pt-3">
             {!allTime && (
                 <div className="space-y-1">
-                    <div className="text-gray-600 dark:text-gray-400">{t('finance.payouts.paid', 'Выплачено')}</div>
-                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">{money(report.totals.paid)}</div>
+                    <div className="text-[var(--text-secondary)]">{t('finance.payouts.paid', 'Выплачено')}</div>
+                    <div className="text-lg font-semibold text-[var(--text-primary)]">{money(report.totals.paid)}</div>
                 </div>
             )}
             <div className="space-y-1">
-                <div className="text-gray-600 dark:text-gray-400">{t('finance.payouts.toPay', 'К выплате')}</div>
-                <div className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">{money(report.totals.outstanding)}</div>
+                <div className="text-[var(--text-secondary)]">{t('finance.payouts.toPay', 'К выплате')}</div>
+                <div className="text-lg font-semibold text-[var(--status-success-text)]">{money(report.totals.outstanding)}</div>
             </div>
-            {allTime && <p className="sm:col-span-2 text-xs text-gray-500 dark:text-gray-400">{t('finance.payouts.allTime', '')}</p>}
+            {allTime && <p className="sm:col-span-2 text-xs text-[var(--text-muted)]">{t('finance.payouts.allTime', '')}</p>}
         </div>
     );
 }

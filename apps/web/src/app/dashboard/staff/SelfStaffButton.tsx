@@ -54,7 +54,7 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
 
     if (created) {
         return (
-            <p role="status" className="type-caption text-emerald-700 dark:text-emerald-300">
+            <p role="status" className="type-caption text-[var(--status-success-text)]">
                 {t('dashboard.launch.selfStaff.created', 'Ваша карточка мастера готова. Вы по-прежнему владелец.')}
             </p>
         );
@@ -67,14 +67,14 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
                 onClick={() => void run()}
                 disabled={busy}
                 data-testid="self-staff-button"
-                className="inline-flex items-center justify-center rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-700 dark:bg-gray-900 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+                className="inline-flex items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm font-medium text-[var(--accent-text)] shadow-sm transition hover:bg-[var(--surface-raised)] disabled:cursor-not-allowed disabled:opacity-60"
             >
                 {t('dashboard.launch.selfStaff.button', 'Я сам работаю мастером')}
             </button>
             <p className="type-caption [color:var(--text-muted)]">
                 {t('dashboard.launch.selfStaff.hint', 'Создаст вашу карточку мастера. Вы останетесь владельцем.')}
             </p>
-            {error ? <p role="alert" className="type-caption text-red-600 dark:text-red-400">{error}</p> : null}
+            {error ? <p role="alert" className="type-caption text-[var(--status-danger-text)]">{error}</p> : null}
             {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
         </div>
     );

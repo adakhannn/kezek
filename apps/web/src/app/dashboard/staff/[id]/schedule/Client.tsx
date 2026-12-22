@@ -106,7 +106,7 @@ function LegacyScheduleEditor({
             <ScheduleTabs activeTab={activeTab} onTabChange={setActiveTab} t={t} />
 
             {activeTab === 'schedule' && status === 'loading' && (
-                <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
+                <p role="status" className="text-sm text-[var(--text-muted)]">
                     {t('staff.schedule.loading', 'Загрузка расписания...')}
                 </p>
             )}

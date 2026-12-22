@@ -64,7 +64,7 @@ export default function ActionButtons({
                 <button
                     disabled={busy}
                     onClick={() => setConfirming(true)}
-                    className="flex-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-center text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:bg-gray-800 dark:text-red-400 dark:hover:bg-red-950/20"
+                    className="flex-1 rounded-lg border border-[var(--status-danger-border)] bg-[var(--surface-card)] px-3 py-1.5 text-center text-xs font-medium text-[var(--status-danger-text)] transition hover:bg-[var(--status-danger-soft)] disabled:opacity-50"
                 >
                     {busy ? '...' : t('staff.actions.dismiss', 'Уволить')}
                 </button>
@@ -72,7 +72,7 @@ export default function ActionButtons({
                 <button
                     disabled={busy}
                     onClick={() => void call('restore')}
-                    className="flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-center text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-gray-800 dark:text-emerald-400 dark:hover:bg-emerald-950/20"
+                    className="flex-1 rounded-lg border border-[var(--status-success-border)] bg-[var(--surface-card)] px-3 py-1.5 text-center text-xs font-medium text-[var(--status-success-text)] transition hover:bg-[var(--status-success-soft)] disabled:opacity-50"
                 >
                     {busy ? '...' : t('staff.actions.restore', 'Восстановить')}
                 </button>

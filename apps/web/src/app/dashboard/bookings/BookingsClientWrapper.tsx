@@ -25,7 +25,7 @@ export function BookingsClientWrapper(props: BookingsClientProps): ReactElement 
     return (
         <ErrorBoundary
             fallback={
-                <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
+                <div className="flex min-h-screen items-center justify-center bg-[var(--surface-raised)] px-4">
                     <div className="w-full max-w-xl">
                         <ErrorBanner
                             variant="internal"

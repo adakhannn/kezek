@@ -29,7 +29,7 @@ export default async function StaffSchedulePage() {
 
     if (eStaff) {
         const t = await getT();
-        return <main className="p-6 text-red-600">{t('staff.schedule.error', 'Ошибка:')} {eStaff.message}</main>;
+        return <main className="p-6 text-[var(--status-danger-text)]">{t('staff.schedule.error', 'Ошибка:')} {eStaff.message}</main>;
     }
     if (!staff || String(staff.biz_id) !== String(bizId)) return notFound();
 
@@ -42,7 +42,7 @@ export default async function StaffSchedulePage() {
 
     if (eBranches) {
         const t = await getT();
-        return <main className="p-6 text-red-600">{t('staff.schedule.error.branches', 'Ошибка филиалов:')} {eBranches.message}</main>;
+        return <main className="p-6 text-[var(--status-danger-text)]">{t('staff.schedule.error.branches', 'Ошибка филиалов:')} {eBranches.message}</main>;
     }
 
     const activeBranches: Branch[] = (branches ?? []).filter((b): b is Branch => b.is_active === true);

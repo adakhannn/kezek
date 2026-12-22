@@ -101,18 +101,18 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
             {/* Статистика и фильтры */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm dark:bg-emerald-950/30">
-                        <span className="font-medium text-emerald-700 dark:text-emerald-300">{t('staff.stats.active', 'Активных:')}</span>
-                        <span className="font-semibold text-emerald-900 dark:text-emerald-100">{activeCount}</span>
+                    <div className="flex items-center gap-2 rounded-lg bg-[var(--status-success-soft)] px-3 py-1.5 text-sm">
+                        <span className="font-medium text-[var(--status-success-text)]">{t('staff.stats.active', 'Активных:')}</span>
+                        <span className="font-semibold text-[var(--status-success-text)]">{activeCount}</span>
                     </div>
-                    <div className="flex items-center gap-2 rounded-lg bg-gray-100 px-3 py-1.5 text-sm dark:bg-gray-800">
-                        <span className="font-medium text-gray-700 dark:text-gray-300">{t('staff.stats.total', 'Всего:')}</span>
-                        <span className="font-semibold text-gray-900 dark:text-gray-100">{totalCount}</span>
+                    <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-raised)] px-3 py-1.5 text-sm">
+                        <span className="font-medium text-[var(--text-secondary)]">{t('staff.stats.total', 'Всего:')}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{totalCount}</span>
                     </div>
                     {inactiveCount > 0 && (
-                        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm dark:bg-amber-950/30">
-                            <span className="font-medium text-amber-700 dark:text-amber-300">{t('staff.stats.inactive', 'Неактивных:')}</span>
-                            <span className="font-semibold text-amber-900 dark:text-amber-100">{inactiveCount}</span>
+                        <div className="flex items-center gap-2 rounded-lg bg-[var(--status-warning-soft)] px-3 py-1.5 text-sm">
+                            <span className="font-medium text-[var(--status-warning-text)]">{t('staff.stats.inactive', 'Неактивных:')}</span>
+                            <span className="font-semibold text-[var(--status-warning-text)]">{inactiveCount}</span>
                         </div>
                     )}
                 </div>
@@ -121,7 +121,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <div className="relative">
                         <svg
-                            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -138,18 +138,18 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                             placeholder={t('staff.search.placeholder', 'Поиск по имени...')}
                             value={searchQuery}
                             onChange={(e) => handleSearchChange(e.target.value)}
-                            className="w-full rounded-lg border border-gray-300 bg-white pl-10 pr-4 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-400 sm:w-64"
+                            className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] pl-10 pr-4 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] sm:w-64"
                         />
                     </div>
 
-                    <div className="flex rounded-lg border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-800">
+                    <div className="flex rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)]">
                         <button
                             type="button"
                             onClick={() => handleStatusChange('all')}
                             className={`px-3 py-2 text-xs font-medium transition-colors ${
                                 filterStatus === 'all'
-                                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                                    : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
+                                    ? 'bg-[var(--ink-fill)] text-[var(--on-ink)]'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'
                             }`}
                         >
                             {t('staff.filter.all', 'Все')}
@@ -159,8 +159,8 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                             onClick={() => handleStatusChange('active')}
                             className={`px-3 py-2 text-xs font-medium transition-colors ${
                                 filterStatus === 'active'
-                                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                                    : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
+                                    ? 'bg-[var(--ink-fill)] text-[var(--on-ink)]'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'
                             }`}
                         >
                             {t('staff.filter.active', 'Активные')}
@@ -170,8 +170,8 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                             onClick={() => handleStatusChange('inactive')}
                             className={`px-3 py-2 text-xs font-medium transition-colors ${
                                 filterStatus === 'inactive'
-                                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                                    : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
+                                    ? 'bg-[var(--ink-fill)] text-[var(--on-ink)]'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'
                             }`}
                         >
                             {t('staff.filter.inactive', 'Неактивные')}
@@ -182,9 +182,9 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
 
             {/* Список сотрудников */}
             {filteredRows.length === 0 ? (
-                <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center dark:border-gray-800 dark:bg-gray-900">
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-12 text-center">
                     <svg
-                        className="mx-auto h-12 w-12 text-gray-400"
+                        className="mx-auto h-12 w-12 text-[var(--text-muted)]"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -196,12 +196,12 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                             d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                         />
                     </svg>
-                    <p className="mt-4 text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <p className="mt-4 text-sm font-medium text-[var(--text-primary)]">
                         {searchQuery || filterStatus !== 'all'
                             ? t('staff.empty.notFound', 'Сотрудники не найдены')
                             : t('staff.empty.noStaff', 'Пока нет сотрудников')}
                     </p>
-                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    <p className="mt-2 text-xs text-[var(--text-muted)]">
                         {searchQuery || filterStatus !== 'all'
                             ? t('staff.empty.notFoundDesc', 'Попробуйте изменить параметры поиска или фильтры')
                             : t('staff.empty.noStaffDesc', 'Добавьте первого сотрудника, чтобы начать работу')}
@@ -209,7 +209,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                     {!searchQuery && filterStatus === 'all' && (
                         <Link
                             href="/dashboard/staff/new"
-                            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700"
+                            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-medium text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)]"
                         >
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -224,16 +224,16 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                         {paginatedRows.map((staff) => (
                         <div
                             key={staff.id}
-                            className={`group rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
+                            className={`group rounded-2xl border bg-[var(--surface-card)] p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
                                 staff.is_active
-                                    ? 'border-emerald-200 dark:border-emerald-900/40'
-                                    : 'border-gray-200 opacity-75 dark:border-gray-800'
+                                    ? 'border-[var(--status-success-border)]'
+                                    : 'border-[var(--border-subtle)] opacity-75'
                             }`}
                         >
                             <div className="flex items-start justify-between gap-3 max-[359.98px]:flex-col">
                                 <div className="w-full flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-semibold text-white">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-raised)] text-sm font-semibold text-[var(--text-primary)]">
                                             {staff.full_name
                                                 .split(' ')
                                                 .map((n) => n[0])
@@ -242,14 +242,14 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                                 .slice(0, 2) || '??'}
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <h3 className="break-words text-sm font-semibold sm:truncate text-gray-900 dark:text-gray-100">
+                                            <h3 className="break-words text-sm font-semibold sm:truncate text-[var(--text-primary)]">
                                                 {staff.full_name}
                                             </h3>
-                                            <p className="mt-0.5 break-words text-xs text-gray-500 dark:text-gray-400 sm:truncate">
+                                            <p className="mt-0.5 break-words text-xs text-[var(--text-muted)] sm:truncate">
                                                 {staff.branches?.name ?? t('staff.card.branchNotSet', 'Филиал не указан')}
                                             </p>
                                             {pendingInvitations.has(staff.id) && (
-                                                <span className="mt-1 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                                <span className="mt-1 inline-flex items-center rounded-full bg-[var(--status-warning-soft)] px-2 py-0.5 text-xs font-medium text-[var(--status-warning-text)]">
                                                     {t('staff.card.invitationPending', 'Ожидает подтверждения')}
                                                 </span>
                                             )}
@@ -259,23 +259,23 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
 
                                 <div className="shrink-0">
                                     {staff.is_active ? (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--status-success-soft)] px-2 py-1 text-xs font-medium text-[var(--status-success-text)]">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-success)]" />
                                             {t('staff.card.status.active', 'Активен')}
                                         </span>
                                     ) : (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-raised)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)]">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--border-strong)]" />
                                             {t('staff.card.status.inactive', 'Скрыт')}
                                         </span>
                                     )}
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                            <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
                                 <Link
                                     href={`/dashboard/staff/${staff.id}`}
-                                    className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-center md:min-h-0 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                                    className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-1.5 text-center md:min-h-0 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)]"
                                 >
                                     {t('staff.card.open', 'Открыть')}
                                 </Link>
@@ -290,7 +290,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                 <Link
                                     href={`/dashboard/staff/new?staff=${encodeURIComponent(String(staff.id))}`}
                                     data-testid={`staff-link-account-${staff.id}`}
-                                    className="mt-2 flex min-h-11 items-center justify-center text-center text-xs font-medium md:min-h-0 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                                    className="mt-2 flex min-h-11 items-center justify-center text-center text-xs font-medium md:min-h-0 text-[var(--accent-text)] hover:text-[var(--text-secondary)]"
                                 >
                                     {t('staff.detail.linkAccount', 'Связать с аккаунтом')}
                                 </Link>
@@ -301,8 +301,8 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                     
                     {/* Пагинация - показываем только если элементов больше чем на одной странице */}
                     {totalPages > 1 && (
-                        <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-800 pt-4">
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
+                            <div className="text-sm text-[var(--text-secondary)]">
                                 {t('staff.pagination.showing', 'Показано')} {(currentPage - 1) * ITEMS_PER_PAGE + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredRows.length)} {t('staff.pagination.of', 'из')} {filteredRows.length}
                             </div>
                             <div className="flex items-center gap-2">
@@ -310,18 +310,18 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                     type="button"
                                     onClick={handlePrevPage}
                                     disabled={currentPage === 1}
-                                    className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700"
+                                    className="px-3 py-1.5 text-sm font-medium text-[var(--text-secondary)] bg-[var(--surface-card)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {t('staff.pagination.prev', 'Назад')}
                                 </button>
-                                <span className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                <span className="px-3 py-1.5 text-sm font-medium text-[var(--text-secondary)]">
                                     {currentPage} / {totalPages}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={handleNextPage}
                                     disabled={currentPage === totalPages}
-                                    className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700"
+                                    className="px-3 py-1.5 text-sm font-medium text-[var(--text-secondary)] bg-[var(--surface-card)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {t('staff.pagination.next', 'Вперед')}
                                 </button>

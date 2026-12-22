@@ -73,8 +73,8 @@ export function FilterPresets({
                     onClick={() => onPresetChange(activePreset === preset.key ? null : preset.key)}
                     className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${
                         activePreset === preset.key
-                            ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-700'
-                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+                            ? 'bg-[var(--surface-raised)] text-[var(--accent-text)] border border-[var(--border-default)]'
+                            : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--surface-raised)]'
                     }`}
                 >
                     {preset.icon}

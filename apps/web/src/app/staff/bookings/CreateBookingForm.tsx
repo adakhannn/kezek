@@ -309,17 +309,17 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
 
     return (
         <Card variant="elevated" className="p-6 space-y-6">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            <h2 className="text-xl font-bold text-[var(--text-primary)]">
                 {t('staff.cabinet.bookings.create.title', 'Создать запись')}
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.cabinet.bookings.create.branch', 'Филиал')}
                     </label>
                     <select
-                        className="w-full px-4 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-4 py-2 bg-[var(--surface-card)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={branchId}
                         onChange={(e) => setBranchId(e.target.value)}
                     >
@@ -337,12 +337,12 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.cabinet.bookings.create.date', 'Дата')}
                     </label>
                     <input
                         type="date"
-                        className="w-full px-4 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-4 py-2 bg-[var(--surface-card)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={date}
                         min={todayStringInTz(tz)}
                         onChange={(e) => setDate(e.target.value)}
@@ -350,42 +350,42 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.cabinet.bookings.create.service', 'Услуги (можно несколько)')}
                     </label>
                     {!branchId ? (
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                        <p className="text-sm text-[var(--text-muted)]">
                             {t('staff.cabinet.bookings.create.selectBranchFirst', 'Сначала выберите филиал')}
                         </p>
                     ) : servicesByBranch.length === 0 ? (
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                        <p className="text-sm text-[var(--text-muted)]">
                             {t('staff.cabinet.bookings.create.noServicesInBranch', 'В этом филиале нет активных услуг')}
                         </p>
                     ) : (
                         <div className="space-y-2">
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                            <p className="text-xs text-[var(--text-muted)]">
                                 {t(
                                     'staff.cabinet.bookings.create.serviceHint',
                                     'Можно выбрать одну или несколько услуг (комплекс).'
                                 )}
                             </p>
-                            <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 space-y-1">
+                            <div className="max-h-40 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 space-y-1">
                                 {servicesByBranch.map((s) => {
                                     const checked = selectedServiceIds.includes(s.id);
                                     return (
                                         <label
                                             key={s.id}
-                                            className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer select-none"
+                                            className="flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer select-none"
                                         >
                                             <input
                                                 type="checkbox"
-                                                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                                className="h-4 w-4 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
                                                 checked={checked}
                                                 onChange={() => toggleService(s.id)}
                                             />
                                             <span className="flex-1">
                                                 {getServiceName(s)}{' '}
-                                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                                <span className="text-xs text-[var(--text-muted)]">
                                                     {t('staff.cabinet.bookings.create.serviceDuration', '({minutes}м)').replace('{minutes}', String(s.duration_min))}
                                                 </span>
                                             </span>
@@ -399,7 +399,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
             </div>
 
             {slotsLoading ? (
-                <div className="text-center py-4 text-gray-500 dark:text-gray-400">
+                <div className="text-center py-4 text-[var(--text-muted)]">
                     {t('staff.cabinet.bookings.create.loadingSlots', 'Загрузка слотов...')}
                 </div>
             ) : slotsFailed ? (
@@ -409,7 +409,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                 />
             ) : slots.length > 0 ? (
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.cabinet.bookings.create.time', 'Время')}
                     </label>
                     <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
@@ -423,8 +423,8 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                                     onClick={() => setSlotStartISO(s.start_at)}
                                     className={`px-3 py-2 text-sm font-medium rounded-lg transition-all ${
                                         isSelected
-                                            ? 'bg-indigo-600 text-white shadow-md'
-                                            : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-700'
+                                            ? 'bg-[var(--ink-fill)] text-[var(--on-ink)] shadow-md'
+                                            : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:bg-[var(--border-subtle)] border border-[var(--border-default)]'
                                     }`}
                                 >
                                     {timeStr}
@@ -434,16 +434,16 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                     </div>
                 </div>
             ) : branchId && selectedServiceIds.length > 0 && date ? (
-                <div className="text-center py-4 text-gray-500 dark:text-gray-400">
+                <div className="text-center py-4 text-[var(--text-muted)]">
                     {t('staff.cabinet.bookings.create.noSlots', 'Нет свободных слотов')}
                 </div>
             ) : null}
 
-            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700 space-y-4">
-                <div className="font-semibold text-gray-900 dark:text-gray-100">
+            <div className="bg-[var(--surface-raised)] rounded-xl p-4 border border-[var(--border-subtle)] space-y-4">
+                <div className="font-semibold text-[var(--text-primary)]">
                     {t('staff.cabinet.bookings.create.client', 'Данные клиента')}
                 </div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-[var(--text-secondary)]">
                     {t(
                         'staff.cabinet.bookings.create.clientDescription',
                         'Введите данные клиента, который звонит или приходит лично',
@@ -452,13 +452,13 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                             {t('staff.cabinet.bookings.create.clientName', 'Имя')}{' '}
-                            <span className="text-red-500">*</span>
+                            <span className="text-[var(--status-danger)]">*</span>
                         </label>
                         <input
                             type="text"
-                            className="w-full px-4 py-2 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-4 py-2 bg-[var(--surface-card)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                             placeholder={t(
                                 'staff.cabinet.bookings.create.clientNamePlaceholder',
                                 'Введите имя клиента',
@@ -470,8 +470,8 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                     <div>
                         <PhoneField
                             label={`${t('staff.cabinet.bookings.create.clientPhone')} *`}
-                            labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
-                            className="!rounded-lg sm:!py-2.5 dark:!bg-gray-900"
+                            labelClassName="!mb-2 !text-sm !text-[var(--text-secondary)]"
+                            className="!rounded-lg sm:!py-2.5"
                             autoComplete="off"
                             value={newClientPhone}
                             onChange={setNewClientPhone}
@@ -480,12 +480,12 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                 </div>
             </div>
 
-            <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="pt-4 border-t border-[var(--border-subtle)]">
                 <button
-                    className={`w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-bold rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full sm:w-auto px-8 py-3 bg-[var(--ink-fill)] text-[var(--on-ink)] font-bold rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 ${
                         !canCreate || creating
                             ? 'opacity-50 cursor-not-allowed'
-                            : 'hover:from-indigo-700 hover:to-pink-700'
+                            : 'hover:bg-[var(--ink-fill-pressed)]'
                     }`}
                     onClick={createBooking}
                     disabled={!canCreate || creating}

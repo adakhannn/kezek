@@ -158,11 +158,11 @@ export default function StaffForm({
 
             <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        {t('staff.form.fullName.label', 'ФИО')} <span className="text-red-500">*</span>
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                        {t('staff.form.fullName.label', 'ФИО')} <span className="text-[var(--status-danger)]">*</span>
                     </label>
                     <input
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-indigo-400"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={form.full_name}
                         onChange={e => set('full_name', e.target.value)}
                         placeholder={t('staff.form.fullName.placeholder', 'Иванов Иван Иванович')}
@@ -176,18 +176,18 @@ export default function StaffForm({
                             type="checkbox"
                             checked={form.is_active}
                             onChange={e => set('is_active', e.target.checked)}
-                            className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700"
+                            className="w-4 h-4 text-[var(--accent-text)] border-[var(--border-default)] rounded focus:ring-[var(--focus-ring)]"
                         />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('staff.form.active.label', 'Активен')}</span>
+                        <span className="text-sm font-medium text-[var(--text-secondary)]">{t('staff.form.active.label', 'Активен')}</span>
                     </label>
                     {form.is_active ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--status-success-text)]">
+                            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[var(--status-success)]" />
                             {t('staff.form.active.working', 'Работает')}
                         </span>
                     ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-gray-400" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-raised)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+                            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[var(--border-strong)]" />
                             {t('staff.form.active.inactive', 'Неактивен')}
                         </span>
                     )}
@@ -196,11 +196,11 @@ export default function StaffForm({
 
             <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.form.email.label', 'E-mail')}
                     </label>
                     <input
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-indigo-400"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         value={form.email ?? ''}
                         onChange={e => set('email', e.target.value || null)}
                         type="email"
@@ -210,8 +210,8 @@ export default function StaffForm({
                 <div>
                     <PhoneField
                         label={t('staff.form.phone.label', 'Телефон')}
-                        labelClassName="!mb-2 !text-sm !text-gray-700 dark:!text-gray-300"
-                        className="!rounded-lg sm:!py-2.5 dark:!bg-gray-800"
+                        labelClassName="!mb-2 !text-sm !text-[var(--text-secondary)]"
+                        className="!rounded-lg sm:!py-2.5"
                         autoComplete="off"
                         value={form.phone ?? ''}
                         onChange={phone => set('phone', phone || null)}
@@ -219,22 +219,22 @@ export default function StaffForm({
                 </div>
             </div>
 
-            <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
-                <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="pt-6 border-t border-[var(--border-subtle)]">
+                <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-2">
+                    <svg className="w-5 h-5 text-[var(--accent-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     {t('staff.form.income.title', 'Распределение доходов')}
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{t('staff.form.income.desc', 'Проценты распределяются от чистой суммы (после вычета расходных материалов). Расходные материалы на 100% идут бизнесу.')}</p>
+                <p className="text-xs text-[var(--text-muted)] mb-4">{t('staff.form.income.desc', 'Проценты распределяются от чистой суммы (после вычета расходных материалов). Расходные материалы на 100% идут бизнесу.')}</p>
                 <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                             {t('staff.form.income.master.label', 'Доля мастера (%)')}
                         </label>
                         <div className="relative">
                             <input
-                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-indigo-400"
+                                className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                                 type="number"
                                 min={0}
                                 max={100}
@@ -245,18 +245,18 @@ export default function StaffForm({
                                     set('percent_salon', 100 - master);
                                 }}
                             />
-                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)]">
                                 {form.percent_master ?? DEFAULT_PERCENT_MASTER}%
                             </div>
                         </div>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                             {t('staff.form.income.salon.label', 'Доля бизнеса (%)')}
                         </label>
                         <div className="relative">
                             <input
-                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-indigo-400"
+                                className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                                 type="number"
                                 min={0}
                                 max={100}
@@ -267,7 +267,7 @@ export default function StaffForm({
                                     set('percent_master', 100 - salon);
                                 }}
                             />
-                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)]">
                                 {form.percent_salon ?? DEFAULT_PERCENT_SALON}%
                             </div>
                         </div>
@@ -275,20 +275,20 @@ export default function StaffForm({
                 </div>
             </div>
 
-            <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
-                <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="pt-6 border-t border-[var(--border-subtle)]">
+                <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-2">
+                    <svg className="w-5 h-5 text-[var(--accent-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     {t('staff.form.hourly.title', 'Оплата за выход')}
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{t('staff.form.hourly.desc', 'Если указана ставка, сотрудник получает оплату за выход. Если сумма за выход больше доли от выручки, владелец доплачивает разницу.')}</p>
+                <p className="text-xs text-[var(--text-muted)] mb-4">{t('staff.form.hourly.desc', 'Если указана ставка, сотрудник получает оплату за выход. Если сумма за выход больше доли от выручки, владелец доплачивает разницу.')}</p>
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                         {t('staff.form.hourly.rate.label', 'Ставка за час (сом/час)')}
                     </label>
                     <input
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-indigo-400"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                         type="number"
                         min={0}
                         step={0.01}
@@ -302,10 +302,10 @@ export default function StaffForm({
                 </div>
             </div>
 
-            <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="pt-6 border-t border-[var(--border-subtle)]">
                 <button
                     disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--ink-fill)] px-6 py-2.5 text-sm font-semibold text-[var(--on-ink)] shadow-sm hover:bg-[var(--ink-fill-pressed)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                     {saving ? (
                         <>

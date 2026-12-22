@@ -86,7 +86,7 @@ export default function StaffCabinet({
                             />
                         </div>
                         <div className="flex-1 text-center sm:text-left">
-                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] mb-2">
                                 {formatStaffName(staffName) || t('staff.cabinet.title', 'Работа')}
                             </h1>
                         </div>
@@ -96,17 +96,17 @@ export default function StaffCabinet({
                         {/* Информация о филиале */}
                         {branch && (
                             <div className="space-y-2">
-                                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                                    <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                                    <svg className="w-5 h-5 text-[var(--accent-text)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                     </svg>
                                     {t('staff.cabinet.branch', 'Филиал')}
                                 </h2>
                                 <div className="pl-7 space-y-1">
-                                    <p className="font-medium text-sm sm:text-base text-gray-900 dark:text-gray-100">{formatText(branch.name)}</p>
+                                    <p className="font-medium text-sm sm:text-base text-[var(--text-primary)]">{formatText(branch.name)}</p>
                                     {branch.address && (
-                                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 break-words">{formatText(branch.address)}</p>
+                                        <p className="text-xs sm:text-sm text-[var(--text-secondary)] break-words">{formatText(branch.address)}</p>
                                     )}
                                 </div>
                             </div>
@@ -114,22 +114,22 @@ export default function StaffCabinet({
 
                         {/* Услуги */}
                         <div className="space-y-2">
-                            <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                                <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                                <svg className="w-5 h-5 text-[var(--accent-text)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                 </svg>
                                 {t('staff.cabinet.services', 'Мои услуги')} ({services.length})
                             </h2>
                             {services.length === 0 ? (
-                                <p className="pl-7 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+                                <p className="pl-7 text-xs sm:text-sm text-[var(--text-muted)]">
                                     {t('staff.cabinet.services.empty', 'Нет назначенных услуг')}
                                 </p>
                             ) : (
                                 <div className="pl-7 space-y-2">
                                     {services.map((service) => (
-                                        <div key={service.id} className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2 sm:p-3">
-                                            <p className="font-medium text-sm sm:text-base text-gray-900 dark:text-gray-100">{getServiceName(service)}</p>
-                                            <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-1 text-xs text-gray-600 dark:text-gray-400">
+                                        <div key={service.id} className="bg-[var(--surface-raised)] rounded-lg p-2 sm:p-3">
+                                            <p className="font-medium text-sm sm:text-base text-[var(--text-primary)]">{getServiceName(service)}</p>
+                                            <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-1 text-xs text-[var(--text-secondary)]">
                                                 <span>⏱ {service.duration_min} {t('staff.cabinet.services.duration', 'мин')}</span>
                                                 {(service.price_from || service.price_to) && (
                                                     <span>
@@ -153,10 +153,10 @@ export default function StaffCabinet({
                 <Card variant="elevated" className="p-4 sm:p-6">
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                            <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-2">
                                 {t('staff.cabinet.bookings.title', 'Мои записи')}
                             </h2>
-                            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
+                            <p className="text-sm sm:text-base text-[var(--text-secondary)]">
                                 {t('staff.cabinet.bookings.subtitle', 'Управляйте своими записями')}
                             </p>
                         </div>
@@ -167,19 +167,19 @@ export default function StaffCabinet({
                         </Link>
                     </div>
                     <div className="mt-4 sm:mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-                        <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg p-3 sm:p-4">
-                            <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">
+                        <div className="bg-[var(--surface-raised)] rounded-lg p-3 sm:p-4">
+                            <div className="text-xs sm:text-sm text-[var(--text-secondary)] mb-1">
                                 {t('staff.cabinet.bookings.tabs.upcoming', 'Предстоящие')}
                             </div>
-                            <div className="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                            <div className="text-xl sm:text-2xl font-bold text-[var(--accent-text)]">
                                 {upcoming.length}
                             </div>
                         </div>
-                        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 sm:p-4">
-                            <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">
+                        <div className="bg-[var(--surface-raised)] rounded-lg p-3 sm:p-4">
+                            <div className="text-xs sm:text-sm text-[var(--text-secondary)] mb-1">
                                 {t('staff.cabinet.bookings.tabs.past', 'Прошедшие')}
                             </div>
-                            <div className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+                            <div className="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
                                 {past.length}
                             </div>
                         </div>

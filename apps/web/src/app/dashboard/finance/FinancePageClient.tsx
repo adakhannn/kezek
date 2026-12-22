@@ -19,13 +19,13 @@ export default function FinancePageClient({ bizName, bizCity }: FinancePageClien
             {/* Заголовок */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 dark:text-gray-100">
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--text-primary)]">
                         {t('finance.title', 'Финансовая статистика сотрудников')}
                     </h1>
-                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
                         {t('finance.subtitle', 'Обзор финансовых показателей всех сотрудников')}
                     </p>
-                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <p className="text-[11px] sm:text-xs text-[var(--text-muted)] mt-1">
                         {t('finance.biz.context', 'Бизнес')}: {displayBizName}
                         {bizCity ? ` · ${bizCity}` : ''}
                     </p>

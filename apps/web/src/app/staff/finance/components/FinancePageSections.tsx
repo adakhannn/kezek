@@ -69,8 +69,8 @@ export function FinanceHeaderSection({
 
     return (
         <div className="mb-6 px-6 pt-6">
-            <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-1">{title}</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{subtitle}</p>
+            <h1 className="text-2xl font-semibold text-[var(--text-primary)] mb-1">{title}</h1>
+            <p className="text-sm text-[var(--text-secondary)]">{subtitle}</p>
         </div>
     );
 }
@@ -193,22 +193,22 @@ export function FinanceShiftTabSection({
             )}
 
             {showShiftDetails && shift && (
-                <div className="p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div className="p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
                     <div className="grid sm:grid-cols-2 gap-6">
                         <div>
-                            <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-3 uppercase tracking-wide">
+                            <h4 className="text-xs font-semibold text-[var(--text-secondary)] mb-3 uppercase tracking-wide">
                                 {t('staff.finance.details.composition', 'Выручка')}
                             </h4>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Выручка')}</span>
+                                    <span className="text-[var(--text-secondary)]">{t('finance.turnover', 'Выручка')}</span>
                                     <span className="font-semibold">{money(calculations.totalAmount)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.consumablesRevenue', 'Расходники')}</span>
-                                    <span className="font-semibold text-amber-600 dark:text-amber-400">{money(calculations.totalConsumables)}</span>
+                                    <span className="text-[var(--text-secondary)]">{t('finance.consumablesRevenue', 'Расходники')}</span>
+                                    <span className="font-semibold text-[var(--status-warning-text)]">{money(calculations.totalConsumables)}</span>
                                 </div>
-                                <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700 font-medium">
+                                <div className="flex justify-between pt-2 border-t border-[var(--border-subtle)] font-medium">
                                     <span>{t('staff.finance.details.total', 'Итого')}</span>
                                     <span>{money(calculations.totalAmount + calculations.totalConsumables)}</span>
                                 </div>
@@ -216,23 +216,23 @@ export function FinanceShiftTabSection({
                         </div>
 
                         <div>
-                            <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-3 uppercase tracking-wide">
+                            <h4 className="text-xs font-semibold text-[var(--text-secondary)] mb-3 uppercase tracking-wide">
                                 {t('staff.finance.details.distribution', 'Распределение')}
                             </h4>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">
+                                    <span className="text-[var(--text-secondary)]">
                                         {staffId ? t('finance.toMaster', 'Мастеру') : t('finance.toYou', 'Вам')}{' '}
                                         <span className="text-xs">{percentConfigured ? `(${financeData.data?.staffPercentMaster}%)` : `(${percentNotSet})`}</span>
                                     </span>
-                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{money(calculations.masterShare)}</span>
+                                    <span className="font-semibold text-[var(--status-success-text)]">{money(calculations.masterShare)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">
+                                    <span className="text-[var(--text-secondary)]">
                                         {t('finance.toSalon', 'Бизнесу')}{' '}
                                         {percentConfigured && <span className="text-xs">{t('staff.finance.details.businessSharePercent', '({percent}% + расходники)').replace('{percent}', String(financeData.data?.staffPercentSalon))}</span>}
                                     </span>
-                                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">{money(calculations.salonShare)}</span>
+                                    <span className="font-semibold text-[var(--accent-text)]">{money(calculations.salonShare)}</span>
                                 </div>
                             </div>
                         </div>
@@ -240,7 +240,7 @@ export function FinanceShiftTabSection({
                     <button
                         type="button"
                         onClick={() => onShowShiftDetails(false)}
-                        className="mt-4 text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="mt-4 text-xs text-[var(--accent-text)] hover:underline"
                     >
                         {t('staff.finance.shift.hideDetails', 'Скрыть детали')}
                     </button>
@@ -251,7 +251,7 @@ export function FinanceShiftTabSection({
                 <button
                     type="button"
                     onClick={() => onShowShiftDetails(true)}
-                    className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="text-sm text-[var(--accent-text)] hover:underline"
                 >
                     {t('staff.finance.shift.showDetails', 'Показать детали расчета')}
                 </button>
@@ -377,7 +377,7 @@ export function FinanceStatsTabSection({
                 <Suspense
                     fallback={
                         <div className="flex items-center justify-center py-12">
-                            <div className="text-sm text-gray-500 dark:text-gray-400">{loadingLabel}</div>
+                            <div className="text-sm text-[var(--text-muted)]">{loadingLabel}</div>
                         </div>
                     }
                 >
@@ -398,7 +398,7 @@ type FinanceDraftErrorSectionProps = {
 export function FinanceDraftErrorSection({ error, blocked, disabled, onDiscard }: FinanceDraftErrorSectionProps) {
     const { t } = useLanguage();
     return (
-        <div role="alert" className="my-4 rounded-lg border border-amber-400 bg-amber-50 p-4 text-slate-900">
+        <div role="alert" className="my-4 rounded-lg border border-[var(--status-warning)] bg-[var(--status-warning-soft)] p-4 text-[var(--text-primary)]">
             <p>{error}</p>
             {blocked && <p>{t('staff.finance.draft.writeStopped', 'Запись остановлена. Скопируйте нужные изменения перед отказом от черновика.')}</p>}
             <button type="button" disabled={disabled} onClick={onDiscard} className="mt-2 underline">

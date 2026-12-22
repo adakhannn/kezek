@@ -99,7 +99,7 @@ export default function StaffServicesEditor({
 
     if (loading) {
         return (
-            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
                 <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -119,16 +119,16 @@ export default function StaffServicesEditor({
     }
     if (services.length === 0) {
         return (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-900/20">
+            <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3">
                 <div className="flex items-start gap-2">
-                    <svg className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--status-warning-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                        <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                        <p className="text-sm font-medium text-[var(--status-warning-text)]">
                             {t('staff.services.empty.title', 'В этом филиале нет активных услуг')}
                         </p>
-                        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                        <p className="mt-1 text-xs text-[var(--status-warning-text)]">
                             {t('staff.services.empty.desc', 'Создайте услуги в разделе «Услуги», чтобы назначить их сотруднику')}
                         </p>
                     </div>
@@ -140,7 +140,7 @@ export default function StaffServicesEditor({
     return (
         <>
             <div className="space-y-3">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-[var(--text-secondary)]">
                     {t('staff.services.hint', 'Выберите услуги, которые выполняет этот сотрудник. От выбранных услуг зависит, какие услуги клиенты смогут выбрать при записи к этому сотруднику.')}
                 </p>
                 <div className="grid gap-2">
@@ -151,26 +151,26 @@ export default function StaffServicesEditor({
                                 key={s.id}
                                 className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition-all ${
                                     isChecked
-                                        ? 'border-indigo-300 bg-indigo-50 dark:border-indigo-700 dark:bg-indigo-950/40'
-                                        : 'border-gray-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/20'
+                                        ? 'border-[var(--border-default)] bg-[var(--surface-raised)]'
+                                        : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]'
                                 }`}
                             >
                                 <input
                                     type="checkbox"
                                     checked={isChecked}
                                     onChange={() => toggle(s.id)}
-                                    className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700"
+                                    className="h-4 w-4 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
                                 />
                                 <div className="flex-1">
-                                    <span className={`text-sm font-medium ${isChecked ? 'text-indigo-900 dark:text-indigo-100' : 'text-gray-900 dark:text-gray-100'}`}>
+                                    <span className={`text-sm font-medium ${isChecked ? 'text-[var(--accent-text)]' : 'text-[var(--text-primary)]'}`}>
                                         {getServiceName(s)}
                                     </span>
-                                    <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                                    <span className="ml-2 text-xs text-[var(--text-muted)]">
                                         {s.duration_min} {t('staff.cabinet.services.duration', 'мин')}
                                     </span>
                                 </div>
                                 {isChecked && (
-                                    <svg className="h-5 w-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg className="h-5 w-5 text-[var(--accent-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                     </svg>
                                 )}
@@ -179,9 +179,9 @@ export default function StaffServicesEditor({
                     })}
                 </div>
                 {allowed.size > 0 && (
-                    <p className="border-t border-gray-200 pt-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                    <p className="border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-muted)]">
                         {t('staff.services.selected', 'Выбрано услуг:')}{' '}
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-400">{allowed.size}</span>{' '}
+                        <span className="font-semibold text-[var(--accent-text)]">{allowed.size}</span>{' '}
                         {t('staff.services.selectedOf', 'из')} {services.length}
                     </p>
                 )}

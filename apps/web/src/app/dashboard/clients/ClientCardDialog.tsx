@@ -120,7 +120,7 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
                 {visit.amount === null && !isManager ? null : <span>{money(visit.amount)}</span>}
                 {visit.paidByPackage ? <Badge variant="info" size="sm">{t('clients.card.visit.package', 'пакет')}</Badge> : null}
                 {visit.rating ? (
-                    <span aria-label={t('clients.card.visit.rating', 'Оценка {rating} из 5').replace('{rating}', String(visit.rating))} className="text-amber-500">
+                    <span aria-label={t('clients.card.visit.rating', 'Оценка {rating} из 5').replace('{rating}', String(visit.rating))} className="text-[var(--status-warning)]">
                         {'★'.repeat(visit.rating)}
                         <span className="text-[var(--text-muted)]">{'★'.repeat(Math.max(0, 5 - visit.rating))}</span>
                     </span>

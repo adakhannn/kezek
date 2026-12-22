@@ -64,20 +64,20 @@ export function ClientsListHeader({
     };
 
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3 sm:p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3 sm:p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] min-w-0">
             <div className="flex items-center gap-4 min-w-0">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                        <span className="text-sm font-medium text-[var(--text-primary)] truncate">
                             {t('staff.finance.clients.title', 'Клиенты за смену')}
                         </span>
                         {hasUnsavedChanges && !savingItems && (
-                            <span className="text-xs text-amber-600 dark:text-amber-400 font-medium" title={t('staff.finance.clients.unsavedHint', 'Будет сохранено автоматически через несколько секунд')}>
+                            <span className="text-xs text-[var(--status-warning-text)] font-medium" title={t('staff.finance.clients.unsavedHint', 'Будет сохранено автоматически через несколько секунд')}>
                                 {t('staff.finance.clients.unsaved', 'Изменения не сохранены')}
                             </span>
                         )}
                     </div>
-                    <div className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
+                    <div className="text-sm sm:text-base text-[var(--text-secondary)]">
                         {/* The business time zone decides the day; its raw IANA name is not shown. */}
                         {financeDateLabel(shiftDate)?.split('-').reverse().join('.')}
                     </div>
@@ -91,7 +91,7 @@ export function ClientsListHeader({
                         size="sm"
                         disabled={saving || savingItems || !onSaveNow}
                         onClick={onSaveNow}
-                        className="text-xs px-2 py-1 h-7 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
+                        className="text-xs px-2 py-1 h-7 text-[var(--accent-text)] hover:bg-[var(--surface-raised)]"
                     >
                         {t('staff.finance.clients.saveNow', 'Сохранить сейчас')}
                     </Button>
@@ -117,7 +117,7 @@ export function ClientsListHeader({
                 {(canAdd || addMessage) && (
                     <>
                         {savingItems && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                            <span className="text-xs text-[var(--text-muted)]">
                                 {t('staff.finance.clients.saving', 'Сохранение...')}
                             </span>
                         )}

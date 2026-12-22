@@ -119,7 +119,7 @@ export function StaffFinanceStatsSummary({
 
                 <Card variant="default" padding="md">
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.toEmployee', 'Employee share')}</p>
-                    <p className="type-metric mt-2 text-emerald-500">{formatMoney(stats.totalMaster, locale, t)}</p>
+                    <p className="type-metric mt-2 text-[var(--status-success)]">{formatMoney(stats.totalMaster, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
                         {formatPercentOf(stats.totalMaster, turnover, locale)} • {t('finance.share.split', 'of turnover')}
                     </p>
@@ -127,7 +127,7 @@ export function StaffFinanceStatsSummary({
 
                 <Card variant="default" padding="md">
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.toBusiness', 'Бизнесу')}</p>
-                    <p className="type-metric mt-2 text-indigo-500">{formatMoney(stats.totalSalon, locale, t)}</p>
+                    <p className="type-metric mt-2 text-[var(--accent-text)]">{formatMoney(stats.totalSalon, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
                         {formatPercentOf(stats.totalSalon, turnover, locale)} • {t('finance.share.split', 'of turnover')}
                     </p>
@@ -135,7 +135,7 @@ export function StaffFinanceStatsSummary({
 
                 <Card variant="default" padding="md">
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.guarantees.title', 'Guarantee impact')}</p>
-                    <p className="type-metric mt-2 text-amber-500">
+                    <p className="type-metric mt-2 text-[var(--status-warning)]">
                         {formatMoney(guaranteeUsed ? topup : 0, locale, t)}
                     </p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
@@ -165,8 +165,8 @@ export function StaffFinanceStatsSummary({
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-4">
                         <p className="type-caption">{t('finance.staffStats.turnover', 'Turnover')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalAmount, locale, t)}</span></p>
-                        <p className="type-caption text-emerald-600 dark:text-emerald-400">{t('finance.staffStats.toEmployee', 'Employee share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalMaster, locale, t)}</span></p>
-                        <p className="type-caption text-indigo-600 dark:text-indigo-400">{t('finance.staffStats.toBusiness', 'Бизнесу')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalSalon, locale, t)}</span></p>
+                        <p className="type-caption text-[var(--status-success-text)]">{t('finance.staffStats.toEmployee', 'Employee share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalMaster, locale, t)}</span></p>
+                        <p className="type-caption text-[var(--accent-text)]">{t('finance.staffStats.toBusiness', 'Бизнесу')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalSalon, locale, t)}</span></p>
                         <p className="type-caption">{t('finance.tips', 'Чаевые')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalTips, locale, t)}</span></p>
                     </div>
                 </Card>

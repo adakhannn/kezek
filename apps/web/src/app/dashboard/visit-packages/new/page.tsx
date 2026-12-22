@@ -51,14 +51,14 @@ async function VisitPackageNewPage() {
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8">
             <div className="max-w-2xl mx-auto">
                 <div className="mb-6">
-                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                         {t('dashboard.visitPackages.form.createTitle', 'Новый тип пакета')}
                     </h1>
-                    <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
                         {t('dashboard.visitPackages.form.createSubtitle', 'Заполните параметры пакета визитов для продажи клиентам.')}
                     </p>
                 </div>
-                <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-gray-200 dark:border-gray-800">
+                <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                     <VisitPackagePlanForm
                         initial={{
                             name_ru: '',

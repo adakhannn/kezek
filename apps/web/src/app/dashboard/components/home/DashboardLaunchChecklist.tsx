@@ -43,15 +43,15 @@ export function DashboardLaunchChecklist({
             aria-labelledby="launch-checklist-title"
             data-testid="launch-checklist"
             className={`rounded-[26px] border px-4 py-4 shadow-sm ${ready
-                ? 'border-emerald-200/80 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/30'
-                : 'border-amber-200/80 bg-amber-50/85 dark:border-amber-900/60 dark:bg-amber-950/35'}`}
+                ? 'border-[var(--status-success-border)] bg-[var(--status-success-soft)]'
+                : 'border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]'}`}
         >
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <h2 id="launch-checklist-title" className="type-section-title [color:var(--text-primary)]">
                         {title}
                         {ready ? (
-                            <span className="type-label ml-2 inline-flex rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-white">
+                            <span className="type-label ml-2 inline-flex rounded-full bg-[var(--status-success)] px-2 py-0.5 align-middle text-[var(--text-inverse)]">
                                 {readyLabel}
                             </span>
                         ) : null}
@@ -69,14 +69,14 @@ export function DashboardLaunchChecklist({
                         <Link
                             href={item.href}
                             className={`flex flex-1 gap-3 rounded-2xl border px-3 py-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${item.done
-                                ? 'border-emerald-200/70 bg-white/60 dark:border-emerald-900/50 dark:bg-emerald-950/30'
-                                : 'border-amber-200/70 bg-white/80 dark:border-amber-800/50 dark:bg-amber-950/40'}`}
+                                ? 'border-[var(--status-success-border)] bg-white/60 dark:bg-emerald-950/30'
+                                : 'border-[var(--status-warning-border)] bg-white/80 dark:bg-amber-950/40'}`}
                         >
                             <span
                                 aria-hidden="true"
                                 className={`type-label inline-flex h-7 min-w-7 items-center justify-center rounded-full ${item.done
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-200'}`}
+                                    ? 'bg-[var(--status-success)] text-[var(--text-inverse)]'
+                                    : 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]'}`}
                             >
                                 {item.done ? '✓' : index + 1}
                             </span>

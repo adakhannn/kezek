@@ -112,58 +112,58 @@ export function FinancePackagesSection({ period, date, branchId, locale, t, uses
     if (sections?.visit_packages === 'off' && !error && (!report || empty)) return null;
 
     return (
-        <section data-testid="finance-packages" className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
-            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-800">
-                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">{usesOnly ? t('finance.packages.uses', 'Списания визитов за период') : t('finance.packages.title', 'Пакеты визитов: продажи и аванс')}</h2>
-                {usesOnly ? null : <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.description', '')}</p>}
+        <section data-testid="finance-packages" className="bg-[var(--surface-card)] rounded-xl shadow-sm border border-[var(--border-subtle)] overflow-hidden">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-[var(--border-subtle)]">
+                <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">{usesOnly ? t('finance.packages.uses', 'Списания визитов за период') : t('finance.packages.title', 'Пакеты визитов: продажи и аванс')}</h2>
+                {usesOnly ? null : <p className="text-xs text-[var(--text-muted)]">{t('finance.packages.description', '')}</p>}
             </div>
             <div className="px-4 sm:px-6 py-4 space-y-4">
-                {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-200">{notice}</p>}
+                {notice && <p role="status" className="text-sm text-[var(--text-secondary)]">{notice}</p>}
                 {error ? (
-                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                    <p role="alert" className="text-sm text-[var(--status-danger-text)]">{error}</p>
                 ) : !report ? (
-                    <div aria-hidden="true" className="h-20 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                    <div aria-hidden="true" className="h-20 rounded-lg bg-[var(--surface-raised)] animate-pulse" />
                 ) : empty ? (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.packages.empty', 'За период нет продаж и списаний пакетов')}</p>
+                    <p className="text-sm text-[var(--text-muted)]">{t('finance.packages.empty', 'За период нет продаж и списаний пакетов')}</p>
                 ) : (
                     <>
                         {usesOnly ? null : <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                             <div>
-                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.sales', 'Продажи пакетов')}</dt>
+                                <dt className="text-xs text-[var(--text-muted)]">{t('finance.packages.sales', 'Продажи пакетов')}</dt>
                                 <dd className="font-semibold">{money(report.sales.total)}</dd>
-                                <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.salesCount', 'Продано пакетов: {count}').replace('{count}', String(report.sales.count))}</dd>
+                                <dd className="text-xs text-[var(--text-muted)]">{t('finance.packages.salesCount', 'Продано пакетов: {count}').replace('{count}', String(report.sales.count))}</dd>
                             </div>
                             <div>
-                                <dt className="text-xs text-gray-500 dark:text-gray-400">{payment('cash')} / {t('finance.cash.nonCash', 'Безналичные')}</dt>
+                                <dt className="text-xs text-[var(--text-muted)]">{payment('cash')} / {t('finance.cash.nonCash', 'Безналичные')}</dt>
                                 <dd className="font-semibold">{money(report.sales.cash)} / {money(report.sales.card + report.sales.transfer)}</dd>
                             </div>
                             <div>
-                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advance', 'Аванс по пакетам (остаток)')}</dt>
-                                <dd className="font-bold text-indigo-700 dark:text-indigo-300">{money(report.advanceRemaining)}</dd>
-                                <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advanceHint', '').replace('{count}', String(report.advancePackages))}</dd>
+                                <dt className="text-xs text-[var(--text-muted)]">{t('finance.packages.advance', 'Аванс по пакетам (остаток)')}</dt>
+                                <dd className="font-bold text-[var(--accent-text)]">{money(report.advanceRemaining)}</dd>
+                                <dd className="text-xs text-[var(--text-muted)]">{t('finance.packages.advanceHint', '').replace('{count}', String(report.advancePackages))}</dd>
                             </div>
                             {(report.refunds?.count ?? 0) > 0 && (
                                 <div data-testid="finance-packages-refunds">
-                                    <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.refunds', 'Возвраты по отменённым пакетам')}</dt>
+                                    <dt className="text-xs text-[var(--text-muted)]">{t('finance.packages.refunds', 'Возвраты по отменённым пакетам')}</dt>
                                     <dd className="font-semibold">{money(report.refunds?.total ?? 0)}</dd>
-                                    <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.refundsHint', 'Возвращено клиентам: {count}. Наличными: {cash}.').replace('{count}', String(report.refunds?.count ?? 0)).replace('{cash}', money(report.refunds?.cash ?? 0))}</dd>
+                                    <dd className="text-xs text-[var(--text-muted)]">{t('finance.packages.refundsHint', 'Возвращено клиентам: {count}. Наличными: {cash}.').replace('{count}', String(report.refunds?.count ?? 0)).replace('{cash}', money(report.refunds?.cash ?? 0))}</dd>
                                 </div>
                             )}
                             {report.expiredUnused !== 0 && (
                                 <div>
-                                    <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
+                                    <dt className="text-xs text-[var(--text-muted)]">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
                                     <dd className="font-semibold">{money(report.expiredUnused)}</dd>
                                 </div>
                             )}
                         </dl>}
                         {!usesOnly && report.salesList.length > 0 && (
                             <div>
-                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.salesList', 'Продажи за период')}</h3>
-                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">{t('finance.packages.salesList', 'Продажи за период')}</h3>
+                                <ul className="divide-y divide-[var(--border-subtle)] text-sm">
                                     {report.salesList.map((sale) => (
                                         <li key={sale.id} className="py-2 flex flex-wrap justify-between gap-2">
-                                            <span className="text-gray-900 dark:text-gray-100">{when(sale.soldAt)} · {sale.clientName ?? '—'} · {sale.planName ?? '—'}</span>
-                                            <span className="text-gray-700 dark:text-gray-200">{money(sale.salePrice)} · {payment(sale.paymentMethod)}</span>
+                                            <span className="text-[var(--text-primary)]">{when(sale.soldAt)} · {sale.clientName ?? '—'} · {sale.planName ?? '—'}</span>
+                                            <span className="text-[var(--text-secondary)]">{money(sale.salePrice)} · {payment(sale.paymentMethod)}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -171,12 +171,12 @@ export function FinancePackagesSection({ period, date, branchId, locale, t, uses
                         )}
                         {!usesOnly && (report.refundsList?.length ?? 0) > 0 && (
                             <div>
-                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.refundsList', 'Отменённые продажи за период')}</h3>
-                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">{t('finance.packages.refundsList', 'Отменённые продажи за период')}</h3>
+                                <ul className="divide-y divide-[var(--border-subtle)] text-sm">
                                     {report.refundsList?.map((refund) => (
                                         <li key={refund.id} className="py-2 flex flex-wrap justify-between gap-2">
-                                            <span className="text-gray-900 dark:text-gray-100">{when(refund.cancelledAt)} · {refund.clientName ?? '—'} · {refund.planName ?? '—'}{refund.reason ? ` · ${refund.reason}` : ''}</span>
-                                            <span className="text-gray-700 dark:text-gray-200">{money(refund.refundAmount)}{refund.paymentMethod ? ` · ${payment(refund.paymentMethod)}` : ''}</span>
+                                            <span className="text-[var(--text-primary)]">{when(refund.cancelledAt)} · {refund.clientName ?? '—'} · {refund.planName ?? '—'}{refund.reason ? ` · ${refund.reason}` : ''}</span>
+                                            <span className="text-[var(--text-secondary)]">{money(refund.refundAmount)}{refund.paymentMethod ? ` · ${payment(refund.paymentMethod)}` : ''}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -184,23 +184,23 @@ export function FinancePackagesSection({ period, date, branchId, locale, t, uses
                         )}
                         {report.uses.length > 0 && (
                             <div>
-                                {usesOnly ? null : <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>}
-                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                {usesOnly ? null : <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>}
+                                <ul className="divide-y divide-[var(--border-subtle)] text-sm">
                                     {report.uses.map((use) => (
                                         <li key={use.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                                            <span className={use.revertedAt ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}>
+                                            <span className={use.revertedAt ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'}>
                                                 {when(use.usedAt)} · {use.clientName ?? '—'} · {use.planName ?? '—'}
                                                 {' · '}{use.prepaid ? t('finance.packages.prepaid', 'предоплата') : t('finance.packages.discountCard', 'клубная карта')}
                                                 {use.visitAmount != null && <> · {money(use.visitAmount)}</>}
                                             </span>
                                             {use.revertedAt ? (
-                                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                                <span className="text-xs text-[var(--text-muted)]">
                                                     {t('finance.packages.reverted', 'Отменено: {reason}').replace('{reason}', use.revertReason ?? '')}
                                                     {use.revertedByName ? ` (${use.revertedByName})` : ''}
                                                 </span>
                                             ) : use.packageCancelledAt ? (
                                                 // The sale was cancelled and refunded with this visit counted: it cannot be undone (PACKAGE_CANCELLED).
-                                                <span className="text-xs text-gray-500 dark:text-gray-400" data-testid="package-use-cancelled">
+                                                <span className="text-xs text-[var(--text-muted)]" data-testid="package-use-cancelled">
                                                     {t('finance.packages.packageCancelled', 'Пакет отменён — списание не отменяется')}
                                                 </span>
                                             ) : (
@@ -242,8 +242,8 @@ export function FinancePackagesSection({ period, date, branchId, locale, t, uses
                 }
             >
                 <div className="space-y-2">
-                    <p className="text-sm text-gray-600 dark:text-gray-300">{t('finance.packages.revertMessage', 'Визит снова будет доступен в пакете клиента. Возврат и причина сохранятся в журнале.')}</p>
-                    <label htmlFor={reasonId} className="block text-sm font-medium text-gray-900 dark:text-gray-100">{t('finance.packages.revertReason', 'Причина')}</label>
+                    <p className="text-sm text-[var(--text-secondary)]">{t('finance.packages.revertMessage', 'Визит снова будет доступен в пакете клиента. Возврат и причина сохранятся в журнале.')}</p>
+                    <label htmlFor={reasonId} className="block text-sm font-medium text-[var(--text-primary)]">{t('finance.packages.revertReason', 'Причина')}</label>
                     <textarea
                         id={reasonId}
                         value={reason}
@@ -254,10 +254,10 @@ export function FinancePackagesSection({ period, date, branchId, locale, t, uses
                         disabled={busyUse !== null}
                         aria-invalid={reason.length > 0 && !reasonValid}
                         aria-describedby={`${reasonId}-hint`}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
                     />
-                    <p id={`${reasonId}-hint`} className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.revertReasonHint', 'Обязательно, не короче 3 символов. Например: списали по ошибке.')}</p>
-                    {revertError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{revertError}</p>}
+                    <p id={`${reasonId}-hint`} className="text-xs text-[var(--text-muted)]">{t('finance.packages.revertReasonHint', 'Обязательно, не короче 3 символов. Например: списали по ошибке.')}</p>
+                    {revertError && <p role="alert" className="text-sm text-[var(--status-danger-text)]">{revertError}</p>}
                 </div>
             </Dialog>
         </section>

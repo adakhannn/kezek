@@ -59,7 +59,7 @@ export function ShiftSummary({
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
                     {t('staff.finance.summary.title', 'Сводка по смене')}
                 </h3>
                 {shift && (
@@ -78,7 +78,7 @@ export function ShiftSummary({
                 )}
             </div>
             {shift?.auto_closed && (
-                <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200">
+                <div role="status" className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3 text-sm font-medium text-[var(--status-warning-text)]">
                     <div>{t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}</div>
                     <div className="mt-1 font-normal">
                         {isOwnerView
@@ -89,54 +89,54 @@ export function ShiftSummary({
             )}
             <div className={`grid grid-cols-1 gap-4 ${isOwnerView ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             {/* Общая выручка */}
-            <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-                <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
+            <div className="bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] p-4">
+                <div className="text-xs uppercase tracking-wide text-[var(--text-muted)] mb-2">
                     {t('finance.turnover', 'Выручка')}
                 </div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                    {formatMoneyAmount(revenue.services, locale)} <span className="text-base text-gray-500">{currency}</span>
+                <div className="text-2xl font-bold text-[var(--text-primary)]">
+                    {formatMoneyAmount(revenue.services, locale)} <span className="text-base text-[var(--text-muted)]">{currency}</span>
                 </div>
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
                     {t('finance.consumablesRevenue', 'Расходники')}: {money(revenue.consumables)}
                 </p>
                 {calculations.totalDiscount > 0 && (
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
                         {t('finance.discount', 'Скидки по акциям (оплачивает бизнес)')}: {money(calculations.totalDiscount)}
                     </p>
                 )}
             </div>
             
             {/* Сотруднику */}
-            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/20 dark:to-emerald-800/20 rounded-lg border border-emerald-200 dark:border-emerald-800/50 p-4">
-                <div className="text-xs uppercase tracking-wide text-emerald-600 dark:text-emerald-400 mb-2">
+            <div className="bg-[var(--status-success-soft)] rounded-lg border border-[var(--status-success-border)] p-4">
+                <div className="text-xs uppercase tracking-wide text-[var(--status-success-text)] mb-2">
                     {isOwnerView ? t('finance.toMaster', 'Мастеру') : t('finance.yourEarnings', 'Ваш заработок')}
                 </div>
-                <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                    {formatMoneyAmount(calculations.masterShare, locale)} <span className="text-base text-emerald-500">{currency}</span>
+                <div className="text-2xl font-bold text-[var(--status-success-text)]">
+                    {formatMoneyAmount(calculations.masterShare, locale)} <span className="text-base text-[var(--status-success)]">{currency}</span>
                 </div>
                 {calculations.topupAmount > 0 && (
-                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+                    <div className="mt-1 text-xs text-[var(--status-success-text)]">
                         {isOwnerView ? t('finance.topup.owner', 'Бизнес доплачивает до минимума') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
                     </div>
                 )}
                 {calculations.totalTips > 0 && (
-                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300" title={t('finance.tipHint', '100% мастеру, не входит в выручку')}>
+                    <div className="mt-1 text-xs text-[var(--status-success-text)]" title={t('finance.tipHint', '100% мастеру, не входит в выручку')}>
                         {t('finance.tips', 'Чаевые')}: <span className="font-semibold">{money(calculations.totalTips)}</span>
                     </div>
                 )}
                 {/* Показываем оплату за выход компактно */}
                 {((isOpen && hourlyRate && currentHoursWorked !== null && currentGuaranteedAmount !== null) ||
                     (!isOpen && shift?.hourly_rate && shift.hours_worked !== null && shift.hours_worked !== undefined && shift.guaranteed_amount !== null && shift.guaranteed_amount !== undefined)) && (
-                    <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-800/50">
-                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                    <div className="mt-2 pt-2 border-t border-[var(--status-success-border)]">
+                        <div className="text-xs text-[var(--status-success-text)]">
                             {t('finance.hourlyMinimum', 'Минимум за часы')}: <span className="font-semibold">
                                 {money(isOpen ? currentGuaranteedAmount : shift?.guaranteed_amount)}
                             </span>
                         </div>
-                        <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80">
+                        <div className="text-xs text-[var(--status-success-text)]">
                             {t('finance.hourlyMinimumHint', 'если доля меньше, бизнес доплатит до минимума')}
                         </div>
-                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                        <div className="text-xs text-[var(--status-success-text)]">
                             {t('finance.worked', 'Отработано')}: <span className="font-semibold">{formatHours(isOpen ? currentHoursWorked : shift?.hours_worked, locale, tr)}</span>
                         </div>
                     </div>
@@ -145,15 +145,15 @@ export function ShiftSummary({
             
             {/* The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary): not on the master's own page. */}
             {isOwnerView && (
-            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900/20 dark:to-indigo-800/20 rounded-lg border border-indigo-200 dark:border-indigo-800/50 p-4">
-                <div className="text-xs uppercase tracking-wide text-indigo-600 dark:text-indigo-400 mb-2">
+            <div className="bg-[var(--surface-raised)] rounded-lg border border-[var(--border-default)] p-4">
+                <div className="text-xs uppercase tracking-wide text-[var(--accent-text)] mb-2">
                     {t('finance.toSalon', 'Бизнесу')}
                 </div>
-                <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                    {formatMoneyAmount(calculations.salonShare, locale)} <span className="text-base text-indigo-500">{currency}</span>
+                <div className="text-2xl font-bold text-[var(--accent-text)]">
+                    {formatMoneyAmount(calculations.salonShare, locale)} <span className="text-base text-[var(--accent-text)]">{currency}</span>
                 </div>
                 {calculations.salonShare < 0 && (
-                    <p className="mt-2 text-xs text-indigo-700 dark:text-indigo-300">{t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')}</p>
+                    <p className="mt-2 text-xs text-[var(--accent-text)]">{t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')}</p>
                 )}
             </div>
             )}

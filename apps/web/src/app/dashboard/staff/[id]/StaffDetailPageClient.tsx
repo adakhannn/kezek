@@ -265,7 +265,7 @@ export default function StaffDetailPageClient({
             </Card>
 
             {ratingWeights ? (
-                <Card variant="elevated" padding="lg" className="border-amber-200/80 dark:border-amber-900/40">
+                <Card variant="elevated" padding="lg" className="border-[var(--status-warning-border)]">
                     <SectionHeader
                         title={t('staff.rating.title', 'Рейтинг сотрудника в Kezek')}
                         description={t('staff.rating.subtitle', 'Общий балл формируется из отзывов, продуктивности, лояльности и дисциплины.').replace('{days}', String(ratingWeights.windowDays))}

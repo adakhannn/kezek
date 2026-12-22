@@ -25,22 +25,22 @@ function StaffStatus({
             <div className="flex items-center gap-2">
                 {stat.openShiftsCount > 0 ? (
                     <>
-                        <span className="inline-flex h-2 w-2 rounded-full bg-green-500"></span>
-                        <span className="text-xs text-green-600 dark:text-green-400">
+                        <span className="inline-flex h-2 w-2 rounded-full bg-[var(--status-success)]"></span>
+                        <span className="text-xs text-[var(--status-success-text)]">
                             {t('finance.staffStats.status.open', 'Открыта')}
                         </span>
                     </>
                 ) : stat.closedShiftsCount > 0 ? (
                     <>
-                        <span className="inline-flex h-2 w-2 rounded-full bg-gray-400"></span>
-                        <span className="text-xs text-gray-600 dark:text-gray-400">
+                        <span className="inline-flex h-2 w-2 rounded-full bg-[var(--border-strong)]"></span>
+                        <span className="text-xs text-[var(--text-secondary)]">
                             {t('finance.staffStats.status.closed', 'Закрыта')}
                         </span>
                     </>
                 ) : (
                     <>
                         <span className="inline-flex h-2 w-2 rounded-full bg-amber-400"></span>
-                        <span className="text-xs text-amber-600 dark:text-amber-400">
+                        <span className="text-xs text-[var(--status-warning-text)]">
                             {t('finance.staffStats.status.noShift', 'Нет смены')}
                         </span>
                     </>
@@ -53,8 +53,8 @@ function StaffStatus({
         <span
             className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                 stat.isActive
-                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                    ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
             }`}
         >
             {stat.isActive
@@ -104,7 +104,7 @@ export function AllStaffFinanceStatsFilters({
                     value={branchId}
                     onChange={(event) => onBranchChange(event.target.value as string | 'all')}
                     aria-label={t('finance.branch', 'Филиал')}
-                    className="h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                    className="h-11 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] text-sm text-[var(--text-primary)]"
                 >
                     <option value="all">{t('finance.branch.all', 'Все филиалы')}</option>
                     {branches.map((branch) => (
@@ -134,53 +134,53 @@ export function AllStaffFinanceStatsTotals({
     const shareOfTurnover = (value: number) => formatPercentOf(value, totalStats.totalAmount, locale);
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
-                <div className="text-xs uppercase tracking-wide text-indigo-100 mb-2">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-[var(--text-primary)] sm:p-6">
+                <div className="text-xs uppercase tracking-wide text-[var(--text-muted)] mb-2">
                     {t('finance.turnover', 'Выручка')}
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalAmount, locale, t)}</div>
-                <div className="text-xs text-indigo-100 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                     {t('finance.consumablesRevenue', 'Расходники')}: {formatMoney(totalStats.totalConsumables, locale, t)}
                 </div>
-                <div className="text-xs text-indigo-100 mt-1">{periodLabel}</div>
+                <div className="text-xs text-[var(--text-muted)] mt-1">{periodLabel}</div>
             </div>
 
-            <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
-                <div className="text-xs uppercase tracking-wide text-emerald-100 mb-2">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-[var(--text-primary)] sm:p-6">
+                <div className="text-xs uppercase tracking-wide text-[var(--text-muted)] mb-2">
                     {t('finance.toEmployees', 'Сотрудникам')}
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalMaster, locale, t)}</div>
-                <div className="text-xs text-emerald-100 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                     {shareOfTurnover(totalStats.totalMaster)} {t('finance.share.split', 'от выручки')}
                 </div>
                 {(totalStats.totalTopup ?? 0) > 0 && (
-                    <div className="text-xs text-emerald-100 mt-1">
+                    <div className="text-xs text-[var(--text-muted)] mt-1">
                         {t('finance.topup.owner', 'Бизнес доплачивает до минимума')}: {formatMoney(totalStats.totalTopup, locale, t)}
                     </div>
                 )}
                 {(totalStats.totalTips ?? 0) > 0 && (
-                    <div className="text-xs text-emerald-100 mt-1">
+                    <div className="text-xs text-[var(--text-muted)] mt-1">
                         {t('finance.tips', 'Чаевые')}: {formatMoney(totalStats.totalTips, locale, t)}
                     </div>
                 )}
             </div>
 
-            <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
-                <div className="text-xs uppercase tracking-wide text-blue-100 mb-2">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-[var(--text-primary)] sm:p-6">
+                <div className="text-xs uppercase tracking-wide text-[var(--text-muted)] mb-2">
                     {t('finance.toBusiness', 'Бизнесу')}
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalSalon, locale, t)}</div>
-                <div className="text-xs text-blue-100 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                     {totalStats.totalSalon < 0
                         ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')
                         : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от выручки')}
                 </div>
             </div>
 
-            <div className="bg-gradient-to-br from-gray-600 to-gray-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
-                <div className="text-xs uppercase tracking-wide text-gray-100 mb-2">{t('finance.shifts', 'Смены')}</div>
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-[var(--text-primary)] sm:p-6">
+                <div className="text-xs uppercase tracking-wide text-[var(--text-muted)] mb-2">{t('finance.shifts', 'Смены')}</div>
                 <div className="text-xl sm:text-2xl font-bold">{totalStats.totalShifts}</div>
-                <div className="text-xs text-gray-100 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                     {totalStats.totalOpenShifts > 0 && (
                         <span>
                             {t('finance.shifts.openCount', 'Open: {count}').replace('{count}', String(totalStats.totalOpenShifts))}
@@ -210,16 +210,16 @@ export function AllStaffFinanceStatsTable({
     t: (key: string, fallback?: string) => string;
 }) {
     return (
-        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
-            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-800">
-                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <div className="bg-[var(--surface-card)] rounded-xl shadow-sm border border-[var(--border-subtle)] overflow-hidden">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-[var(--border-subtle)]">
+                <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
                     {t('finance.staffStats.title', 'Статистика по сотрудникам')}
                 </h2>
             </div>
 
-            <div className="md:hidden divide-y divide-gray-200 dark:divide-gray-800">
+            <div className="md:hidden divide-y divide-[var(--border-subtle)]">
                 {staffStats.length === 0 ? (
-                    <div className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    <div className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
                         {t('finance.staffStats.noData', 'Нет данных за выбранный период')}
                     </div>
                 ) : (
@@ -227,13 +227,13 @@ export function AllStaffFinanceStatsTable({
                         <div key={stat.staffId} className="p-4 space-y-3">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex-shrink-0 h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
-                                        <span className="text-indigo-600 dark:text-indigo-400 font-medium text-sm">
+                                    <div className="flex-shrink-0 h-10 w-10 rounded-full bg-[var(--surface-raised)] flex items-center justify-center">
+                                        <span className="text-[var(--accent-text)] font-medium text-sm">
                                             {stat.staffName.charAt(0).toUpperCase()}
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{stat.staffName}</div>
+                                        <div className="text-sm font-medium text-[var(--text-primary)]">{stat.staffName}</div>
                                         <div className="mt-1">
                                             <StaffStatus period={period} stat={stat} t={t} />
                                         </div>
@@ -243,39 +243,39 @@ export function AllStaffFinanceStatsTable({
 
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                    <div className="text-xs text-[var(--text-muted)] mb-1">
                                         {t('finance.servicesRevenue', 'Услуги')}
                                     </div>
-                                    <div className="font-semibold text-gray-900 dark:text-gray-100">
+                                    <div className="font-semibold text-[var(--text-primary)]">
                                         {formatMoney(stat.totalAmount, locale, t)}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                    <div className="text-xs text-[var(--text-muted)] mb-1">
                                         {t('finance.staffStats.shifts', 'Смены')}
                                     </div>
-                                    <div className="font-medium text-gray-900 dark:text-gray-100">
+                                    <div className="font-medium text-[var(--text-primary)]">
                                         {stat.shiftsCount}
                                         {stat.openShiftsCount > 0 && (
-                                            <span className="text-xs text-green-600 dark:text-green-400 ml-1">
+                                            <span className="text-xs text-[var(--status-success-text)] ml-1">
                                                 ({t('finance.shifts.openCount', 'Open: {count}').replace('{count}', String(stat.openShiftsCount))})
                                             </span>
                                         )}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                    <div className="text-xs text-[var(--text-muted)] mb-1">
                                         {t('finance.staffStats.toEmployee', 'Сотруднику')}
                                     </div>
-                                    <div className="font-medium text-emerald-600 dark:text-emerald-400">
+                                    <div className="font-medium text-[var(--status-success-text)]">
                                         {formatMoney(stat.totalMaster, locale, t)}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                    <div className="text-xs text-[var(--text-muted)] mb-1">
                                         {t('finance.staffStats.toBusiness', 'Бизнесу')}
                                     </div>
-                                    <div className="font-medium text-indigo-600 dark:text-indigo-400">
+                                    <div className="font-medium text-[var(--accent-text)]">
                                         {formatMoney(stat.totalSalon, locale, t)}
                                     </div>
                                 </div>
@@ -284,7 +284,7 @@ export function AllStaffFinanceStatsTable({
                             <div className="pt-2">
                                 <Link
                                     href={`/dashboard/staff/${stat.staffId}/finance`}
-                                    className="flex min-h-11 w-full items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
+                                    className="flex min-h-11 w-full items-center justify-center px-4 py-2 rounded-lg bg-[var(--ink-fill)] text-[var(--on-ink)] text-sm font-medium hover:bg-[var(--ink-fill-pressed)] transition-colors"
                                 >
                                     {t('finance.staffStats.details', 'Детали →')}
                                 </Link>
@@ -296,50 +296,50 @@ export function AllStaffFinanceStatsTable({
 
             <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
-                    <thead className="bg-gray-50 dark:bg-gray-800/50 sticky top-0 z-[96]">
+                    <thead className="bg-[var(--surface-raised)] sticky top-0 z-[96]">
                         <tr>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.employee', 'Сотрудник')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.status', 'Статус')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.servicesRevenue', 'Услуги')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.toEmployee', 'Сотруднику')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.toBusiness', 'Бизнесу')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.shifts', 'Смены')}
                             </th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-right text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
                                 {t('finance.staffStats.actions', 'Действия')}
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
                         {staffStats.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                                <td colSpan={7} className="px-6 py-8 text-center text-sm text-[var(--text-muted)]">
                                     {t('finance.staffStats.noData', 'Нет данных за выбранный период')}
                                 </td>
                             </tr>
                         ) : (
                             staffStats.map((stat) => (
-                                <tr key={stat.staffId} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                                <tr key={stat.staffId} className="hover:bg-[var(--surface-raised)] transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <div className="flex items-center">
-                                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
-                                                <span className="text-indigo-600 dark:text-indigo-400 font-medium text-sm">
+                                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-[var(--surface-raised)] flex items-center justify-center">
+                                                <span className="text-[var(--accent-text)] font-medium text-sm">
                                                     {stat.staffName.charAt(0).toUpperCase()}
                                                 </span>
                                             </div>
                                             <div className="ml-4">
-                                                <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                <div className="text-sm font-medium text-[var(--text-primary)]">
                                                     {stat.staffName}
                                                 </div>
                                             </div>
@@ -351,24 +351,24 @@ export function AllStaffFinanceStatsTable({
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                        <div className="text-sm font-semibold text-[var(--text-primary)]">
                                             {formatMoney(stat.totalAmount, locale, t)}
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <div className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                                        <div className="text-sm font-medium text-[var(--status-success-text)]">
                                             {formatMoney(stat.totalMaster, locale, t)}
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <div className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                                        <div className="text-sm font-medium text-[var(--accent-text)]">
                                             {formatMoney(stat.totalSalon, locale, t)}
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <div className="text-sm text-gray-900 dark:text-gray-100">{stat.shiftsCount}</div>
+                                        <div className="text-sm text-[var(--text-primary)]">{stat.shiftsCount}</div>
                                         {stat.openShiftsCount > 0 && (
-                                            <div className="text-xs text-green-600 dark:text-green-400">
+                                            <div className="text-xs text-[var(--status-success-text)]">
                                                 {t('finance.shifts.openCount', 'Open: {count}').replace('{count}', String(stat.openShiftsCount))}
                                             </div>
                                         )}
@@ -376,7 +376,7 @@ export function AllStaffFinanceStatsTable({
                                     <td className="px-6 py-4 whitespace-nowrap text-right">
                                         <Link
                                             href={`/dashboard/staff/${stat.staffId}/finance`}
-                                            className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 text-sm font-medium"
+                                            className="text-[var(--accent-text)] hover:text-[var(--text-secondary)] text-sm font-medium"
                                         >
                                             {t('finance.staffStats.details', 'Детали →')}
                                         </Link>
@@ -403,17 +403,17 @@ export function AllStaffFinancePreliminary({
 }) {
     if (!preliminary || preliminary.shifts === 0) return null;
     return (
-        <section className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-900/10 p-4 sm:p-5">
-            <h2 className="text-sm sm:text-base font-semibold text-amber-900 dark:text-amber-200">
+        <section className="rounded-xl border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] p-4 sm:p-5">
+            <h2 className="text-sm sm:text-base font-semibold text-[var(--status-warning-text)]">
                 {t('finance.preliminaryTitle', 'Открытые смены (предварительно)')}
                 <span className="ml-2 text-xs font-normal">
                     {t('finance.shifts.openCount', 'Открытые: {count}').replace('{count}', String(preliminary.shifts))}
                 </span>
             </h2>
-            <p className="mt-1 text-xs text-amber-800/80 dark:text-amber-200/80">
+            <p className="mt-1 text-xs text-[var(--status-warning-text)]">
                 {t('finance.preliminaryHint', 'Смены ещё не закрыты: суммы могут измениться. В итоги выше они не входят.')}
             </p>
-            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm text-amber-950 dark:text-amber-100">
+            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm text-[var(--status-warning-text)]">
                 <div><dt className="text-xs opacity-80">{t('finance.servicesRevenue', 'Услуги')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalAmount, locale, t)}</dd></div>
                 <div><dt className="text-xs opacity-80">{t('finance.toEmployees', 'Сотрудникам')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalMaster, locale, t)}</dd></div>
                 <div><dt className="text-xs opacity-80">{t('finance.toBusiness', 'Бизнесу')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalSalon, locale, t)}</dd></div>

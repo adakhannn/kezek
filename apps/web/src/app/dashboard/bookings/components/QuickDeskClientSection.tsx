@@ -58,18 +58,18 @@ export function QuickDeskClientSection({
             onClick={() => setClientMode(mode)}
             className={`flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                 clientMode === mode
-                    ? 'border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-900/20'
-                    : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                    ? 'border-[var(--accent-primary)] bg-[var(--surface-raised)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-default)]'
             }`}
         >
-            <span className="font-medium text-gray-900 dark:text-gray-100">{t(labelKey, '')}</span>
-            <span className="text-xs text-gray-500 dark:text-gray-400">{t(hintKey, '')}</span>
+            <span className="font-medium text-[var(--text-primary)]">{t(labelKey, '')}</span>
+            <span className="text-xs text-[var(--text-muted)]">{t(hintKey, '')}</span>
         </button>
     );
 
     return (
-        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50/50 p-3 dark:border-gray-700 dark:bg-gray-800/50">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+        <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3">
+            <h3 className="text-sm font-semibold text-[var(--text-secondary)]">
                 {t('bookings.desk.client', 'Клиент')}
             </h3>
             <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
@@ -80,7 +80,7 @@ export function QuickDeskClientSection({
 
             {clientMode === 'existing' && (
                 <div className="space-y-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-[var(--text-muted)]">
                         {t('bookings.desk.clientExisting.searchHint', '')}
                     </p>
                     <input
@@ -88,14 +88,14 @@ export function QuickDeskClientSection({
                         value={searchQ}
                         onChange={(e) => setSearchQ(e.target.value)}
                         placeholder={t('bookings.desk.searchPlaceholder', '')}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
                     />
                     {searchLoading && (
-                        <p className="text-xs text-gray-500">{t('bookings.desk.searching', '')}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{t('bookings.desk.searching', '')}</p>
                     )}
-                    {searchErr && <p className="text-xs text-red-600 dark:text-red-400">{searchErr}</p>}
+                    {searchErr && <p className="text-xs text-[var(--status-danger-text)]">{searchErr}</p>}
                     {foundUsers.length > 0 && (
-                        <ul className="max-h-40 space-y-1 overflow-y-auto rounded border border-gray-200 dark:border-gray-700">
+                        <ul className="max-h-40 space-y-1 overflow-y-auto rounded border border-[var(--border-subtle)]">
                             {foundUsers.map((u) => (
                                 <li key={u.id} className="flex flex-wrap items-center gap-2">
                                     <button
@@ -103,15 +103,15 @@ export function QuickDeskClientSection({
                                         onClick={() => setSelectedClientId(u.id)}
                                         className={`min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm ${
                                             selectedClientId === u.id
-                                                ? 'bg-indigo-100 dark:bg-indigo-900/30'
-                                                : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                                                ? 'bg-[var(--surface-raised)]'
+                                                : 'hover:bg-[var(--surface-raised)]'
                                         }`}
                                     >
                                         {u.full_name || t('clients.noName', 'Без имени')}
                                         {u.kind === 'guest' ? (
-                                            <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{t('clients.badge.guest', 'Гость')}</span>
+                                            <span className="ml-1 rounded bg-[var(--status-warning-soft)] px-1 text-xs text-[var(--status-warning-text)]">{t('clients.badge.guest', 'Гость')}</span>
                                         ) : null}
-                                        <span className="ml-1 text-xs text-gray-500">
+                                        <span className="ml-1 text-xs text-[var(--text-muted)]">
                                             {[u.phone, u.email, u.isClient ? t('clients.visitsCount', 'Визитов: {count}').replace('{count}', String(u.visits)) : t('clients.lookup.notClient', 'Аккаунт, ещё не клиент')]
                                                 .filter(Boolean).join(' · ')}
                                         </span>
@@ -127,13 +127,13 @@ export function QuickDeskClientSection({
                     )}
                     {selectedClientId && foundUsers.some((u) => u.id === selectedClientId) && (
                         <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-xs text-green-600 dark:text-green-400">
+                            <p className="text-xs text-[var(--status-success-text)]">
                                 {t('bookings.desk.clientMode.found', '')}
                             </p>
                             {canSellPackage ? <button
                                 type="button"
                                 onClick={() => setShowSellPackageModal(true)}
-                                className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                                className="text-xs font-medium text-[var(--accent-text)] hover:underline"
                             >
                                 {t('dashboard.visitPackages.sell.button', 'Продать пакет')}
                             </button> : null}
@@ -156,7 +156,7 @@ export function QuickDeskClientSection({
 
             {clientMode === 'new' && (
                 <div className="space-y-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-[var(--text-muted)]">
                         {t('bookings.desk.clientNew.formHint', '')}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -165,7 +165,7 @@ export function QuickDeskClientSection({
                             value={newClientName}
                             onChange={(e) => setNewClientName(e.target.value)}
                             placeholder={t('bookings.desk.clientName', '')}
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                            className="rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
                         />
                         <PhoneField
                             aria-label={t('bookings.desk.clientPhone', '')}

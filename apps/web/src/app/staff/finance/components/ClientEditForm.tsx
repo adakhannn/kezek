@@ -236,17 +236,17 @@ function ClientEditFormInner({
     }, [isOpen, isReadOnly, hasErrors, onSave, onCollapse, idx]);
 
     return (
-        <div className="p-5 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-gray-900 rounded-xl border-2 border-indigo-300 dark:border-indigo-700 shadow-lg space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b-2 border-indigo-200 dark:border-indigo-800">
+        <div className="p-5 bg-[var(--surface-card)] rounded-xl border-2 border-[var(--border-default)] shadow-lg space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b-2 border-[var(--border-default)]">
                 <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
-                    <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+                    <div className="w-1.5 h-1.5 rounded-full bg-[var(--ink-fill)]"></div>
+                    <h3 className="text-base font-bold text-[var(--text-primary)]">
                         {t('staff.finance.clients.editing', 'Редактирование клиента')}
                     </h3>
                 </div>
                 <button
                     type="button"
-                    className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                    className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] rounded-lg transition-colors"
                     onClick={() => onCollapse(idx)}
                     title={t('staff.finance.clients.collapse', 'Свернуть')}
                 >
@@ -260,18 +260,18 @@ function ClientEditFormInner({
                 {/* Левая колонка */}
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                             {t('staff.finance.clients.client', 'Клиент')}
-                            <span className="text-red-500 ml-1">*</span>
-                            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                            <span className="text-[var(--status-danger)] ml-1">*</span>
+                            <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('staff.finance.clients.clientHint', 'обязательно, если не выбран из записей')})
                             </span>
                         </label>
                         <select
-                            className={`w-full rounded-lg border-2 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
+                            className={`w-full rounded-lg border-2 bg-[var(--surface-card)] px-3 py-2.5 text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
                                 validationErrors.clientName
-                                    ? 'border-red-500 dark:border-red-600 focus:border-red-500 focus:ring-red-500/20'
-                                    : 'border-gray-300 dark:border-gray-600 focus:border-indigo-500 focus:ring-indigo-500/20'
+                                    ? 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]'
+                                    : 'border-[var(--border-default)] focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]'
                             }`}
                             value={item.bookingId ?? ''}
                             onChange={(e) => handleBookingChange(e.target.value || null)}
@@ -299,7 +299,7 @@ function ClientEditFormInner({
                             })}
                         </select>
                         {bookingLocked && (
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">
                                 {t('finance.bookingLocked', 'Запись уже сохранена в смене — её нельзя заменить')}
                             </p>
                         )}
@@ -307,10 +307,10 @@ function ClientEditFormInner({
                             <div className="mt-2">
                                 <input
                                     type="text"
-                                    className={`w-full rounded-lg border-2 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
+                                    className={`w-full rounded-lg border-2 bg-[var(--surface-card)] px-3 py-2.5 text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
                                         validationErrors.clientName
-                                            ? 'border-red-500 dark:border-red-600 focus:border-red-500 focus:ring-red-500/20'
-                                            : 'border-gray-300 dark:border-gray-600 focus:border-indigo-500 focus:ring-indigo-500/20'
+                                            ? 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]'
+                                            : 'border-[var(--border-default)] focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]'
                                     }`}
                                     value={item.clientName || ''}
                                     onChange={(e) => onUpdate(idx, { ...item, clientName: e.target.value })}
@@ -319,13 +319,13 @@ function ClientEditFormInner({
                                     placeholder={t('staff.finance.clients.clientPlaceholder', 'Введите имя клиента')}
                                     maxLength={200}
                                 />
-                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                <p className="mt-1 text-xs text-[var(--text-muted)]">
                                     {t('staff.finance.clients.walkInHint', 'Имя формируется автоматически для клиентов «с улицы»')}
                                 </p>
                             </div>
                         )}
                         {validationErrors.clientName && (
-                            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                            <p className="mt-1 text-xs text-[var(--status-danger-text)]">
                                 {t(validationErrors.clientName)}
                             </p>
                         )}
@@ -335,9 +335,9 @@ function ClientEditFormInner({
                         Блок ниже показывается только для клиентов "с улицы". */}
                     {isWalkIn && (
                         <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                                 {t('staff.finance.clients.service', 'Услуга / комментарий')}
-                                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                     {t(
                                         'staff.finance.clients.serviceHintMulti',
                                         'отметьте одну или несколько услуг; они будут сохранены в одну строку',
@@ -363,13 +363,13 @@ function ClientEditFormInner({
                                                 key={label}
                                                 className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs border cursor-pointer transition ${
                                                     checked
-                                                        ? 'bg-indigo-600 text-white border-indigo-600'
-                                                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:border-indigo-400'
+                                                        ? 'bg-[var(--ink-fill)] text-[var(--on-ink)] border-[var(--accent-primary)]'
+                                                        : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
                                                 }`}
                                             >
                                                 <input
                                                     type="checkbox"
-                                                    className="h-3 w-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                                    className="h-3 w-3 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
                                                     checked={checked}
                                                     onChange={() => toggleServiceForWalkIn(label)}
                                                     disabled={!isOpen || isReadOnly}
@@ -380,13 +380,13 @@ function ClientEditFormInner({
                                     })}
                                 </div>
                                         {item.serviceName && (
-                                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                            <p className="text-[11px] text-[var(--text-muted)]">
                                                 {t('staff.finance.clients.serviceSummary', 'Выбрано:')} {deduplicateServiceNameString(item.serviceName)}
                                             </p>
                                         )}
                             </div>
                             {validationErrors.serviceName && (
-                                <p className="mt-1 text-xs text-red-500 dark:text-red-400">
+                                <p className="mt-1 text-xs text-[var(--status-danger)]">
                                     {t(validationErrors.serviceName)}
                                 </p>
                             )}
@@ -397,10 +397,10 @@ function ClientEditFormInner({
                 {/* Правая колонка */}
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                             {t('staff.finance.clients.servicePrice', 'Цена за услугу')}
-                            <span className="text-gray-500 ml-1">({t('staff.finance.shift.som', 'сом')})</span>
-                            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                            <span className="text-[var(--text-muted)] ml-1">({t('staff.finance.shift.som', 'сом')})</span>
+                            <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('staff.finance.clients.amountHint', '0 - 100,000,000')})
                             </span>
                         </label>
@@ -411,27 +411,27 @@ function ClientEditFormInner({
                                 max={100000000}
                                 step="50"
                                 placeholder="0"
-                                className={`w-full rounded-lg border-2 bg-white dark:bg-gray-800 px-3 py-2.5 pr-12 text-sm text-right font-bold text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
+                                className={`w-full rounded-lg border-2 bg-[var(--surface-card)] px-3 py-2.5 pr-12 text-sm text-right font-bold text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
                                     validationErrors.serviceAmount
-                                        ? 'border-red-500 dark:border-red-600 focus:border-red-500 focus:ring-red-500/20'
-                                        : 'border-gray-300 dark:border-gray-600 focus:border-indigo-500 focus:ring-indigo-500/20'
+                                        ? 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]'
+                                        : 'border-[var(--border-default)] focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]'
                                 }`}
                                 value={item.serviceAmount || ''}
                                 onChange={(e) => handleServiceAmountChange(Number(e.target.value || 0))}
                                 onBlur={() => handleBlur('serviceAmount')}
                                 disabled={!isOpen || isReadOnly}
                             />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-gray-500">
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)]">
                                 {t('staff.finance.shift.som', 'сом')}
                             </span>
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                             {t('staff.finance.clients.consumablesAmount', 'Расходники')}
-                            <span className="text-gray-500 ml-1">({t('staff.finance.shift.som', 'сом')})</span>
-                            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                            <span className="text-[var(--text-muted)] ml-1">({t('staff.finance.shift.som', 'сом')})</span>
+                            <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('staff.finance.clients.amountHint', '0 - 100,000,000')})
                             </span>
                         </label>
@@ -442,39 +442,39 @@ function ClientEditFormInner({
                                 max={100000000}
                                 step="10"
                                 placeholder="0"
-                                className={`w-full rounded-lg border-2 bg-white dark:bg-gray-800 px-3 py-2.5 pr-12 text-sm text-right font-bold text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
+                                className={`w-full rounded-lg border-2 bg-[var(--surface-card)] px-3 py-2.5 pr-12 text-sm text-right font-bold text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-all shadow-sm hover:shadow ${
                                     validationErrors.consumablesAmount
-                                        ? 'border-red-500 dark:border-red-600 focus:border-red-500 focus:ring-red-500/20'
-                                        : 'border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-amber-500/20'
+                                        ? 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]'
+                                        : 'border-[var(--border-default)] focus:border-[var(--status-warning)] focus:ring-[var(--status-warning)]'
                                 }`}
                                 value={item.consumablesAmount || ''}
                                 onChange={(e) => handleConsumablesAmountChange(Number(e.target.value || 0))}
                                 onBlur={() => handleBlur('consumablesAmount')}
                                 disabled={!isOpen || isReadOnly}
                             />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-gray-500">
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)]">
                                 {t('staff.finance.shift.som', 'сом')}
                             </span>
                         </div>
                         {validationErrors.consumablesAmount && (
-                            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                            <p className="mt-1 text-xs text-[var(--status-danger-text)]">
                                 {t(validationErrors.consumablesAmount)}
                             </p>
                         )}
                     </div>
 
                     <div>
-                        <label htmlFor={`shift-item-payment-${idx}`} className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label htmlFor={`shift-item-payment-${idx}`} className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                             {t('finance.payment.method', 'Способ оплаты')}
                         </label>
                         {paymentMethod === 'package' ? (
-                            <p id={`shift-item-payment-${idx}`} className="rounded-lg border-2 border-gray-200 dark:border-gray-700 px-3 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200">
+                            <p id={`shift-item-payment-${idx}`} className="rounded-lg border-2 border-[var(--border-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--text-secondary)]">
                                 {t('finance.payment.package', 'Пакет')}
                             </p>
                         ) : (
                             <select
                                 id={`shift-item-payment-${idx}`}
-                                className="w-full rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:border-indigo-500 focus:ring-indigo-500/20"
+                                className="w-full rounded-lg border-2 border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]"
                                 value={paymentMethod}
                                 onChange={(e) => onUpdate(idx, { ...item, paymentMethod: e.target.value as typeof MANUAL_PAYMENT_METHODS[number] })}
                                 disabled={!isOpen || isReadOnly}
@@ -487,9 +487,9 @@ function ClientEditFormInner({
                     </div>
 
                     <div>
-                        <label htmlFor={`shift-item-tip-${idx}`} className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label htmlFor={`shift-item-tip-${idx}`} className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
                             {t('finance.tips', 'Чаевые')}
-                            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                            <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('finance.tipHint', '100% мастеру, не входит в выручку')})
                             </span>
                         </label>
@@ -500,7 +500,7 @@ function ClientEditFormInner({
                             max={100000000}
                             step="10"
                             placeholder="0"
-                            className="w-full rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-right font-bold text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:border-emerald-500 focus:ring-emerald-500/20"
+                            className="w-full rounded-lg border-2 border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 text-sm text-right font-bold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:border-[var(--status-success)] focus:ring-[var(--status-success)]"
                             value={item.tipAmount || ''}
                             onChange={(e) => onUpdate(idx, { ...item, tipAmount: Math.max(0, Number(e.target.value || 0)) })}
                             disabled={!isOpen || isReadOnly}
@@ -509,13 +509,13 @@ function ClientEditFormInner({
 
                     {benefitLabel && (
                         // R11 + visit packages fix pack: «Скидка по клубной карте «План»», «Визит по пакету «План»» or a promotion.
-                        <p className="text-xs text-gray-600 dark:text-gray-300" data-testid="shift-item-discount">
+                        <p className="text-xs text-[var(--text-secondary)]" data-testid="shift-item-discount">
                             {benefitLabel}
                         </p>
                     )}
                     {isOpen && !isReadOnly && !item.id && item.bookingId && (
                         // R11: a booking line not saved yet shows the catalog price; the benefit is computed on save.
-                        <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="shift-item-benefit-on-save">
+                        <p className="text-xs text-[var(--text-muted)]" data-testid="shift-item-benefit-on-save">
                             {t('finance.benefitOnSave', 'Скидку по акции или карте, если она положена, система посчитает при сохранении')}
                         </p>
                     )}
@@ -534,10 +534,10 @@ function ClientEditFormInner({
             )}
             
             {isOpen && !isReadOnly && (
-                <div className="flex items-center justify-end gap-3 pt-4 border-t-2 border-indigo-200 dark:border-indigo-800">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t-2 border-[var(--border-default)]">
                     <button
                         type="button"
-                        className="px-5 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-gray-400 dark:hover:border-gray-500 transition-all shadow-sm hover:shadow"
+                        className="px-5 py-2.5 text-sm font-semibold text-[var(--text-secondary)] bg-[var(--surface-card)] border-2 border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] hover:border-[var(--border-strong)] transition-all shadow-sm hover:shadow"
                         onClick={() => onCollapse(idx)}
                     >
                         {t('staff.finance.clients.cancel', 'Отмена')}
@@ -547,8 +547,8 @@ function ClientEditFormInner({
                         disabled={hasErrors || isSaving}
                         className={`px-5 py-2.5 text-sm font-semibold rounded-lg shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 transform ${
                             hasErrors || isSaving
-                                ? 'text-gray-400 bg-gray-300 dark:bg-gray-700 cursor-not-allowed'
-                                : 'text-white bg-indigo-600 hover:bg-indigo-700 hover:shadow-lg focus:ring-indigo-500 hover:scale-105'
+                                ? 'text-[var(--text-muted)] bg-[var(--border-default)] cursor-not-allowed'
+                                : 'text-[var(--on-ink)] bg-[var(--ink-fill)] hover:bg-[var(--ink-fill-pressed)] hover:shadow-lg focus:ring-[var(--focus-ring)] hover:scale-105'
                         }`}
                         onClick={() => {
                             if (hasErrors || isSaving) {

@@ -37,7 +37,7 @@ export default async function StaffSlotsPage({
 
     if (!staff || String(staff.biz_id) !== String(bizId)) {
         return (
-            <main className="p-6 text-red-600">
+            <main className="p-6 text-[var(--status-danger-text)]">
                 {t('staff.slots.notFound', 'Сотрудник не найден или нет доступа')}
             </main>
         );
@@ -81,7 +81,7 @@ export default async function StaffSlotsPage({
 
     if (svcErr) {
         return (
-            <main className="p-6 text-red-600">
+            <main className="p-6 text-[var(--status-danger-text)]">
                 {t('staff.slots.error.loadServices', 'Ошибка загрузки услуг')}: {svcErr.message}
             </main>
         );
@@ -128,16 +128,16 @@ export default async function StaffSlotsPage({
             </div>
 
             {services.length === 0 && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3">
+                <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3">
                     <div className="flex items-start gap-2">
-                        <svg className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5 text-[var(--status-warning-text)] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
                         <div>
-                            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                            <p className="text-sm font-medium text-[var(--status-warning-text)]">
                                 {t('staff.services.empty.title', 'Этому сотруднику пока не назначены услуги')}
                             </p>
-                            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                            <p className="text-xs text-[var(--status-warning-text)] mt-1">
                                 {t(
                                     'staff.services.empty.desc',
                                     'Назначьте услуги на странице сотрудника (раздел «Компетенции»), чтобы видеть свободные слоты.',

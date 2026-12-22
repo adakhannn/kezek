@@ -126,7 +126,7 @@ export function QuickActions({
                     {showConfirm && (
                         <button
                             onClick={handleConfirm}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded transition-colors"
+                            className="p-1.5 text-[var(--status-info-text)] hover:bg-[var(--status-info-soft)] rounded transition-colors"
                             title={t('bookings.actions.confirm', 'Подтвердить')}
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -149,7 +149,7 @@ export function QuickActions({
                     {showCancel && (
                         <button
                             onClick={handleCancel}
-                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                            className="p-1.5 text-[var(--status-danger-text)] hover:bg-[var(--status-danger-soft)] rounded transition-colors"
                             title={t('bookings.actions.cancel', 'Отменить')}
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,7 +161,7 @@ export function QuickActions({
                         <>
                             <button
                                 onClick={handleAttended}
-                                className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded transition-colors"
+                                className="p-1.5 text-[var(--status-success-text)] hover:bg-[var(--status-success-soft)] rounded transition-colors"
                                 title={t('bookings.actions.attended', 'Пришел')}
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -170,7 +170,7 @@ export function QuickActions({
                             </button>
                             <button
                                 onClick={handleNoShow}
-                                className="p-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded transition-colors"
+                                className="p-1.5 text-[var(--status-warning-text)] hover:bg-[var(--status-warning-soft)] rounded transition-colors"
                                 title={t('bookings.actions.noShow', 'Не пришел')}
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -191,7 +191,7 @@ export function QuickActions({
                 {showConfirm && (
                     <button
                         onClick={handleConfirm}
-                        className="px-3 py-2 text-xs sm:text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors shadow-sm hover:shadow"
+                        className="px-3 py-2 text-xs sm:text-sm font-medium bg-[var(--status-info)] text-[var(--text-inverse)] rounded-lg hover:bg-[var(--status-info)] active:bg-[var(--status-info)] transition-colors shadow-sm hover:shadow"
                     >
                         {t('bookings.actions.confirm', 'Подтвердить')}
                     </button>
@@ -208,7 +208,7 @@ export function QuickActions({
                 {showCancel && (
                     <button
                         onClick={handleCancel}
-                        className="px-3 py-2 text-xs sm:text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 active:bg-red-800 transition-colors shadow-sm hover:shadow"
+                        className="px-3 py-2 text-xs sm:text-sm font-medium bg-[var(--status-danger)] text-[var(--text-inverse)] rounded-lg hover:bg-[var(--status-danger)] active:bg-[var(--status-danger)] transition-colors shadow-sm hover:shadow"
                     >
                         {t('bookings.actions.cancel', 'Отменить')}
                     </button>
@@ -217,13 +217,13 @@ export function QuickActions({
                     <>
                         <button
                             onClick={handleAttended}
-                            className="px-3 py-2 text-xs sm:text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 active:bg-green-800 transition-colors shadow-sm hover:shadow"
+                            className="px-3 py-2 text-xs sm:text-sm font-medium bg-[var(--status-success)] text-[var(--text-inverse)] rounded-lg hover:bg-[var(--status-success)] active:bg-[var(--status-success)] transition-colors shadow-sm hover:shadow"
                         >
                             {t('bookings.actions.attended', 'Пришел')}
                         </button>
                         <button
                             onClick={handleNoShow}
-                            className="px-3 py-2 text-xs sm:text-sm font-medium bg-orange-600 text-white rounded-lg hover:bg-orange-700 active:bg-orange-800 transition-colors shadow-sm hover:shadow"
+                            className="px-3 py-2 text-xs sm:text-sm font-medium bg-[var(--status-warning)] text-white rounded-lg hover:bg-[var(--status-warning)] active:bg-[var(--status-warning)] transition-colors shadow-sm hover:shadow"
                         >
                             {t('bookings.actions.noShow', 'Не пришел')}
                         </button>

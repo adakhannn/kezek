@@ -28,7 +28,7 @@ export default async function StaffSchedulePage({
         if (context.reason === 'not_found') return notFound();
         const t = await getT();
         return (
-            <main className="p-6 text-red-600">
+            <main className="p-6 text-[var(--status-danger-text)]">
                 {context.stage === 'branches'
                     ? t('staff.schedule.error.branches', 'Ошибка филиалов:')
                     : t('staff.schedule.error', 'Ошибка:')} {context.message}

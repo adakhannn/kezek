@@ -241,19 +241,19 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                         setForm((f) => ({ ...f, price: value == null || Number.isNaN(value) ? null : value }));
                     }}
                 />
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-[var(--text-muted)]">
                     {t('dashboard.visitPackages.form.priceHint', 'С ценой пакет — предоплата. Пусто — клубная карта.')}
                 </p>
             </div>
 
             {form.price != null ? (
-                <p data-testid="plan-prepaid-no-discount" className="text-sm text-gray-600 dark:text-gray-300">
+                <p data-testid="plan-prepaid-no-discount" className="text-sm text-[var(--text-secondary)]">
                     {t('ops.packages.form.prepaidNoDiscount', 'Пакет с ценой — предоплата: скидки нет, визит стоит цена / число визитов.')}
                 </p>
             ) : (
             <>
             <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('dashboard.visitPackages.form.discountType', 'Тип скидки')}
                 </label>
                 <div className="flex gap-4">
@@ -263,9 +263,9 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             name="discount_type"
                             checked={form.discount_type === 'percent'}
                             onChange={() => setForm((f) => (f.discount_type === 'percent' ? f : { ...f, discount_type: 'percent', discount_value: 0 }))}
-                            className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600"
+                            className="w-4 h-4 text-[var(--accent-text)] border-[var(--border-default)]"
                         />
-                        <span className="text-sm text-gray-700 dark:text-gray-300">
+                        <span className="text-sm text-[var(--text-secondary)]">
                             {t('dashboard.visitPackages.form.discountPercent', 'Процент')}
                         </span>
                     </label>
@@ -275,9 +275,9 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             name="discount_type"
                             checked={form.discount_type === 'fixed_price'}
                             onChange={() => setForm((f) => (f.discount_type === 'fixed_price' ? f : { ...f, discount_type: 'fixed_price', discount_value: 0 }))}
-                            className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600"
+                            className="w-4 h-4 text-[var(--accent-text)] border-[var(--border-default)]"
                         />
-                        <span className="text-sm text-gray-700 dark:text-gray-300">
+                        <span className="text-sm text-[var(--text-secondary)]">
                             {t('dashboard.visitPackages.form.discountFixed', 'Фиксированная цена за визит')}
                         </span>
                     </label>
@@ -305,7 +305,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
             )}
 
             <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('dashboard.visitPackages.form.service', 'Услуга')}
                 </label>
                 <select
@@ -316,7 +316,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             service_id: e.target.value || null,
                         }))
                     }
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
+                    className="w-full px-4 py-3 rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] text-sm"
                 >
                     <option value="">{t('dashboard.visitPackages.form.serviceAny', 'Любая услуга')}</option>
                     {services.map((s) => (
@@ -329,12 +329,12 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
 
             <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label className="text-sm font-medium text-[var(--text-secondary)]">
                         {t('dashboard.visitPackages.form.branches', 'Филиалы')}
                     </label>
                     <button
                         type="button"
-                        className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-xs font-medium text-[var(--accent-text)] hover:underline"
                         onClick={toggleAllBranches}
                     >
                         {allBranchesSelected
@@ -342,51 +342,51 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             : t('dashboard.visitPackages.form.branchesAll', 'Все филиалы')}
                     </button>
                 </div>
-                <div className="max-h-56 overflow-auto bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-2">
+                <div className="max-h-56 overflow-auto bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] p-4 space-y-2">
                     {branches.map((b) => {
                         const checked = (form.branch_ids ?? []).includes(b.id);
                         return (
                             <label
                                 key={b.id}
-                                className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                                className="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--surface-raised)] cursor-pointer"
                             >
                                 <input
                                     type="checkbox"
                                     checked={checked}
                                     onChange={() => toggleBranch(b.id)}
-                                    className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                                 />
-                                <span className="text-sm text-gray-700 dark:text-gray-300">{b.name}</span>
+                                <span className="text-sm text-[var(--text-secondary)]">{b.name}</span>
                             </label>
                         );
                     })}
                     {branches.length === 0 && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 p-2">
+                        <p className="text-sm text-[var(--text-muted)] p-2">
                             {t('dashboard.visitPackages.form.noBranches', 'Нет активных филиалов')}
                         </p>
                     )}
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-[var(--text-muted)]">
                     {t('dashboard.visitPackages.form.branchesHint', 'Пусто = пакет действует во всех филиалах')}
                 </p>
             </div>
 
             {isEdit && (
-                <p data-testid="plan-future-sales-only" className="text-sm text-amber-800 dark:text-amber-300">
+                <p data-testid="plan-future-sales-only" className="text-sm text-[var(--status-warning-text)]">
                     {t('ops.packages.form.futureSalesOnly', 'Изменения действуют только для новых продаж. Уже проданные пакеты сохраняют свои условия.')}
                 </p>
             )}
 
             {isEdit && (
-                <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div className="flex items-center gap-3 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
                     <input
                         id="is_active"
                         type="checkbox"
                         checked={form.is_active !== false}
                         onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                        className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                        className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                     />
-                    <label htmlFor="is_active" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <label htmlFor="is_active" className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
                         {t('dashboard.visitPackages.form.active', 'Активен (доступен для продажи)')}
                     </label>
                 </div>
@@ -400,7 +400,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 </Button>
                 <Link
                     href="/dashboard/visit-packages"
-                    className="inline-flex items-center text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="inline-flex items-center text-sm font-medium text-[var(--accent-text)] hover:underline"
                 >
                     {t('dashboard.visitPackages.form.back', 'Назад к списку')}
                 </Link>

@@ -83,7 +83,7 @@ export default function AllStaffFinanceStats() {
     if (loading && !totalStats) {
         return (
             <div className="flex items-center justify-center py-12">
-                <div className="text-gray-500 dark:text-gray-400">{t('finance.loading', 'Загрузка...')}</div>
+                <div className="text-[var(--text-muted)]">{t('finance.loading', 'Загрузка...')}</div>
             </div>
         );
     }

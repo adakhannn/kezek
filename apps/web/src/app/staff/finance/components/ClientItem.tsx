@@ -49,10 +49,10 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
 
     return (
         <div
-            className={`group flex items-center justify-between py-3 px-4 bg-white dark:bg-gray-800 rounded-xl border-2 transition-all relative ${
+            className={`group flex items-center justify-between py-3 px-4 bg-[var(--surface-card)] rounded-xl border-2 transition-all relative ${
                 canEdit
-                    ? 'border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 cursor-pointer hover:shadow-md hover:shadow-indigo-100 dark:hover:shadow-indigo-900/20' 
-                    : 'border-gray-200 dark:border-gray-700'
+                    ? 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer hover:shadow-md hover:shadow-indigo-100 dark:hover:shadow-indigo-900/20' 
+                    : 'border-[var(--border-subtle)]'
             }`}
             onClick={() => canEdit && onEdit()}
         >
@@ -61,45 +61,45 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                 <div className="min-w-0 flex items-center gap-2">
                     {hasBooking ? (
                         <span 
-                            className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800"
+                            className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--status-success-soft)] text-[var(--status-success-text)] border border-[var(--status-success-border)]"
                             title={t('staff.finance.clients.fromBooking', 'Из записи')}
                         >
                             {t('staff.finance.clients.fromBooking', 'Из записи')}
                         </span>
                     ) : (
                         <span 
-                            className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700"
+                            className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
                             title={t('staff.finance.clients.manual', 'Добавлен вручную')}
                         >
                             {t('staff.finance.clients.manual', 'Вручную')}
                         </span>
                     )}
-                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                    <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
                         {item.clientName || t('staff.finance.clients.notSpecified', 'Клиент не указан')}
                     </div>
                 </div>
                 <div className="min-w-0">
-                    <div className="text-sm text-gray-700 dark:text-gray-300 truncate">
-                        {deduplicateServiceNameString(item.serviceName) || <span className="text-gray-400 italic">—</span>}
+                    <div className="text-sm text-[var(--text-secondary)] truncate">
+                        {deduplicateServiceNameString(item.serviceName) || <span className="text-[var(--text-muted)] italic">—</span>}
                     </div>
                 </div>
                 <div className="text-right">
-                    <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400'}`}>
+                    <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}`}>
                         {(item.serviceAmount ?? 0) === 0 && !deduplicateServiceNameString(item.serviceName)
-                            ? <span className="text-gray-400">—</span>
+                            ? <span className="text-[var(--text-muted)]">—</span>
                             : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                     </div>
                 </div>
                 <div className="text-right">
-                    <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'}`}>
+                    <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-[var(--status-warning-text)]' : 'text-[var(--text-muted)]'}`}>
                         {(item.consumablesAmount ?? 0) === 0
-                            ? <span className="text-gray-400">0</span>
+                            ? <span className="text-[var(--text-muted)]">0</span>
                             : formatMoneyAmount(item.consumablesAmount, locale)} {currency}
                     </div>
                 </div>
                 <div className="text-right">
-                    <div className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                        {item.createdAt ? formatTime(item.createdAt, locale, tz) : <span className="text-gray-400">—</span>}
+                    <div className="text-xs text-[var(--text-muted)] font-medium">
+                        {item.createdAt ? formatTime(item.createdAt, locale, tz) : <span className="text-[var(--text-muted)]">—</span>}
                     </div>
                 </div>
             </div>
@@ -110,44 +110,44 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1">
                         {hasBooking ? (
                             <span 
-                                className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800"
+                                className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--status-success-soft)] text-[var(--status-success-text)] border border-[var(--status-success-border)]"
                                 title={t('staff.finance.clients.fromBooking', 'Из записи')}
                             >
                                 {t('staff.finance.clients.fromBooking', 'Из записи')}
                             </span>
                         ) : (
                             <span 
-                                className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700"
+                                className="flex-shrink-0 px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
                                 title={t('staff.finance.clients.manual', 'Добавлен вручную')}
                             >
                                 {t('staff.finance.clients.manual', 'Вручную')}
                             </span>
                         )}
-                        <div className="w-full break-words text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        <div className="w-full break-words text-sm font-semibold text-[var(--text-primary)]">
                             {item.clientName || t('staff.finance.clients.notSpecified', 'Клиент не указан')}
                         </div>
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 font-medium flex-shrink-0">
-                        {item.createdAt ? formatTime(item.createdAt, locale, tz) : <span className="text-gray-400">—</span>}
+                    <div className="text-xs text-[var(--text-muted)] font-medium flex-shrink-0">
+                        {item.createdAt ? formatTime(item.createdAt, locale, tz) : <span className="text-[var(--text-muted)]">—</span>}
                     </div>
                 </div>
-                <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 break-words">
-                    {deduplicateServiceNameString(item.serviceName) || <span className="text-gray-400 italic">—</span>}
+                <div className="text-xs text-[var(--text-secondary)] mb-2 break-words">
+                    {deduplicateServiceNameString(item.serviceName) || <span className="text-[var(--text-muted)] italic">—</span>}
                 </div>
                 <div className="flex items-center justify-between gap-3">
                     <div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('staff.finance.clients.amount', 'Сумма')}</div>
-                        <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400'}`}>
+                        <div className="text-xs text-[var(--text-muted)] mb-0.5">{t('staff.finance.clients.amount', 'Сумма')}</div>
+                        <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}`}>
                             {(item.serviceAmount ?? 0) === 0 && !deduplicateServiceNameString(item.serviceName)
-                                ? <span className="text-gray-400">—</span>
+                                ? <span className="text-[var(--text-muted)]">—</span>
                                 : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('staff.finance.clients.consumables', 'Расходники')}</div>
-                        <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'}`}>
+                        <div className="text-xs text-[var(--text-muted)] mb-0.5">{t('staff.finance.clients.consumables', 'Расходники')}</div>
+                        <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-[var(--status-warning-text)]' : 'text-[var(--text-muted)]'}`}>
                             {(item.consumablesAmount ?? 0) === 0
-                                ? <span className="text-gray-400">0</span>
+                                ? <span className="text-[var(--text-muted)]">0</span>
                                 : formatMoneyAmount(item.consumablesAmount, locale)} {currency}
                         </div>
                     </div>
@@ -159,7 +159,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     {canEdit ? (
                         <button
                             type="button"
-                            className="p-2.5 sm:p-2 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 active:bg-indigo-200 dark:active:bg-indigo-900/70 rounded-lg transition-all shadow-sm hover:shadow touch-manipulation"
+                            className="p-2.5 sm:p-2 text-[var(--accent-text)] bg-[var(--surface-raised)] hover:bg-[var(--surface-raised)] active:bg-[var(--border-subtle)] rounded-lg transition-all shadow-sm hover:shadow touch-manipulation"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onEdit();
@@ -173,7 +173,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     ) : editMessage ? (
                         <button
                             type="button"
-                            className="p-2.5 sm:p-2 text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800/50 rounded-lg cursor-not-allowed opacity-50"
+                            className="p-2.5 sm:p-2 text-[var(--text-muted)] bg-[var(--surface-raised)] rounded-lg cursor-not-allowed opacity-50"
                             disabled
                             title={editMessage}
                         >
@@ -185,7 +185,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     {canDelete ? (
                         <button
                             type="button"
-                            className="p-2.5 sm:p-2 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/50 active:bg-red-200 dark:active:bg-red-900/70 rounded-lg transition-all shadow-sm hover:shadow touch-manipulation"
+                            className="p-2.5 sm:p-2 text-[var(--status-danger-text)] bg-[var(--status-danger-soft)] hover:bg-[var(--status-danger-soft)] active:bg-[var(--status-danger-border)] rounded-lg transition-all shadow-sm hover:shadow touch-manipulation"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setConfirmDeleteOpen(true);
@@ -199,7 +199,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     ) : deleteMessage ? (
                         <button
                             type="button"
-                            className="p-2.5 sm:p-2 text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800/50 rounded-lg cursor-not-allowed opacity-50"
+                            className="p-2.5 sm:p-2 text-[var(--text-muted)] bg-[var(--surface-raised)] rounded-lg cursor-not-allowed opacity-50"
                             disabled
                             title={deleteMessage}
                         >

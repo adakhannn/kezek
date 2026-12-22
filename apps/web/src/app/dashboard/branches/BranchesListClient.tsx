@@ -86,16 +86,16 @@ export default function BranchesListClient({
             )}
         <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
             <LaunchNextStepNotice />
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                        <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
                             {t('branches.title', 'Филиалы')}
                         </h1>
-                        <p className="text-gray-600 dark:text-gray-400">
+                        <p className="text-[var(--text-secondary)]">
                             {t('branches.subtitle', 'Управление филиалами бизнеса')}
                         </p>
-                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        <p className="mt-1 text-sm text-[var(--text-muted)]">
                             {t('branches.usage', 'Использовано филиалов: {used} из {limit}')
                                 .replace('{used}', String(branches.length))
                                 .replace('{limit}', String(branchLimit))}
@@ -104,7 +104,7 @@ export default function BranchesListClient({
                     {canCreateBranch && (
                         <Link
                             href="/dashboard/branches/new"
-                            className="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-medium rounded-lg hover:from-indigo-700 hover:to-pink-700 shadow-md hover:shadow-lg transition-all duration-200 text-sm"
+                            className="inline-flex items-center justify-center px-6 py-3 bg-[var(--ink-fill)] text-[var(--on-ink)] font-medium rounded-lg hover:bg-[var(--ink-fill-pressed)] shadow-md hover:shadow-lg transition-all duration-200 text-sm"
                         >
                             <svg
                                 className="w-5 h-5 mr-2"
@@ -125,7 +125,7 @@ export default function BranchesListClient({
                     {!canCreateBranch && branches.length >= branchLimit ? (
                         <Link
                             href={BILLING_PAGE_HREF}
-                            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                            className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-2 text-sm text-[var(--status-warning-text)] hover:bg-[var(--status-warning-soft)]"
                         >
                             {t('branches.new.limit.title', 'Лимит филиалов достигнут')}
                             <span className="block text-xs underline">{t('billing.upgrade.link', 'Тариф и оплата')}</span>
@@ -134,48 +134,48 @@ export default function BranchesListClient({
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div className="bg-[var(--surface-card)] rounded-2xl shadow-lg border border-[var(--border-subtle)] overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="stack-table min-w-full">
                         <thead>
-                            <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                                <th className="text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider p-4">
+                            <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-raised)]">
+                                <th className="text-left text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider p-4">
                                     {t('branches.table.name', 'Название')}
                                 </th>
-                                <th className="text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider p-4">
+                                <th className="text-left text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider p-4">
                                     {t('branches.table.address', 'Адрес')}
                                 </th>
-                                <th className="text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider p-4">
+                                <th className="text-left text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider p-4">
                                     {t('branches.table.status', 'Статус')}
                                 </th>
-                                <th className="text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider p-4 w-40">
+                                <th className="text-left text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider p-4 w-40">
                                     {t('branches.table.actions', 'Действия')}
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y px-4 sm:px-0 divide-gray-200 dark:divide-gray-700">
+                        <tbody className="divide-y px-4 sm:px-0 divide-[var(--border-subtle)]">
                             {branches.map((b) => (
                                 <tr
                                     key={b.id}
-                                    className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                    className="hover:bg-[var(--surface-raised)] transition-colors"
                                 >
-                                    <td className="p-4 text-sm font-medium text-gray-900 dark:text-gray-100">
+                                    <td className="p-4 text-sm font-medium text-[var(--text-primary)]">
                                         {formatText(b.name)}
                                         {favoriteCount(b.id) > 0 ? (
-                                            <span className="mt-0.5 block text-xs font-normal text-gray-500 dark:text-gray-400" data-testid="branch-favorites">
+                                            <span className="mt-0.5 block text-xs font-normal text-[var(--text-muted)]" data-testid="branch-favorites">
                                                 {favoritesOwnerText(favoriteCount(b.id), t, locale)}
                                             </span>
                                         ) : null}
                                     </td>
-                                    <td data-full className="p-4 text-sm text-gray-700 dark:text-gray-300">
+                                    <td data-full className="p-4 text-sm text-[var(--text-secondary)]">
                                         {formatAddress(b.address)}
                                     </td>
                                     <td className="p-4">
                                         <span
                                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                                                 b.is_active
-                                                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                                    : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400'
+                                                    ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                                                    : 'bg-[var(--surface-raised)] text-[var(--text-primary)]'
                                             }`}
                                         >
                                             {b.is_active
@@ -187,7 +187,7 @@ export default function BranchesListClient({
                                         <div className="flex gap-2">
                                             <Link
                                                 href={`/dashboard/branches/${b.id}`}
-                                                className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-200"
+                                                className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] hover:border-[var(--accent-primary)] hover:text-[var(--text-secondary)] transition-all duration-200"
                                             >
                                                 {/* используем общий короткий ключ, чтобы не плодить новые */}
                                                 {t('common.editShort', 'Редакт.')}
@@ -195,7 +195,7 @@ export default function BranchesListClient({
                                             {businessSlug && (
                                                 <button
                                                     onClick={() => handleGenerateQR(b)}
-                                                    className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-green-500 hover:text-green-600 dark:hover:text-green-400 transition-all duration-200 flex items-center gap-1"
+                                                    className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] hover:border-[var(--status-success)] hover:text-[var(--status-success-text)] transition-all duration-200 flex items-center gap-1"
                                                     title={t('branches.generateQR', 'Сгенерировать QR код')}
                                                 >
                                                     <svg
@@ -221,7 +221,7 @@ export default function BranchesListClient({
                             {branches.length === 0 && (
                                 <tr>
                                     <td
-                                        className="p-8 text-center text-gray-500 dark:text-gray-400"
+                                        className="p-8 text-center text-[var(--text-muted)]"
                                         colSpan={4}
                                     >
                                         <p>{t('branches.empty', 'Пока нет филиалов')}</p>
@@ -229,7 +229,7 @@ export default function BranchesListClient({
                                             <Link
                                                 href="/dashboard/branches/new"
                                                 data-testid="branches-empty-add"
-                                                className="mt-4 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+                                                className="mt-4 inline-flex items-center justify-center rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-medium text-[var(--on-ink)] shadow-sm hover:bg-[var(--ink-fill-pressed)]"
                                             >
                                                 {t('branches.addBranch', 'Добавить филиал')}
                                             </Link>

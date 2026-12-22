@@ -86,7 +86,7 @@ export function ClientsList({
     // Условный UI после всех хуков
     if (!staffId && !shift) {
         return (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
+            <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3 text-sm text-[var(--status-warning-text)]">
                 {t('staff.finance.clients.shiftNotOpen', 'Чтобы добавлять клиентов, необходимо сначала открыть смену на вкладке «Текущая смена».')}
             </div>
         );
@@ -94,7 +94,7 @@ export function ClientsList({
 
     if (items.length === 0) {
         return (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-[var(--text-muted)]">
                 {t('staff.finance.clients.empty', 'Пока нет добавленных клиентов. Добавьте клиента из записей или введите вручную, укажите суммы за услугу и расходники.')}
             </p>
         );
@@ -103,7 +103,7 @@ export function ClientsList({
     return (
         <div className="space-y-2 text-sm min-w-0">
             {/* Заголовок колонок */}
-            <div className="hidden sm:grid grid-cols-[2fr,2fr,1fr,1fr,1fr,auto] gap-3 px-3 py-2 bg-gray-50 dark:bg-gray-800/50 rounded-lg text-[10px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+            <div className="hidden sm:grid grid-cols-[2fr,2fr,1fr,1fr,1fr,auto] gap-3 px-3 py-2 bg-[var(--surface-raised)] rounded-lg text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 <span>{t('staff.finance.clients.client', 'Клиент')}</span>
                 <span>{t('staff.finance.clients.service', 'Услуга / комментарий')}</span>
                 <span className="text-right">{t('staff.finance.clients.amount', 'Сумма')}</span>

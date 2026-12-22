@@ -26,10 +26,10 @@ const STATUS_KEYS = {
 } as const;
 
 const STATUS_STYLE = {
-    active: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-    expired: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    used_up: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+    active: 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]',
+    expired: 'bg-[var(--surface-raised)] text-[var(--text-secondary)]',
+    used_up: 'bg-[var(--surface-raised)] text-[var(--text-secondary)]',
+    cancelled: 'bg-[var(--status-danger-soft)] text-[var(--status-danger-text)]',
 } as const;
 
 function newRequestId(): string {
@@ -183,16 +183,16 @@ export default function SoldPackagesListClient() {
 
     return (
         <div className="space-y-4">
-            <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-gray-200 dark:border-gray-800">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-1">
+            <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
+                <h2 className="text-xl font-bold text-[var(--text-primary)] mb-1">
                     {t('dashboard.visitPackages.sold.title', 'Проданные пакеты')}
                 </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                <p className="text-sm text-[var(--text-secondary)] mb-4">
                     {t('dashboard.visitPackages.sold.subtitle', 'Список проданных пакетов по бизнесу с остатком визитов и датой окончания')}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 mb-4">
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <span className="text-sm font-medium text-[var(--text-secondary)]">
                         {t('dashboard.visitPackages.sold.filterStatus', 'Статус')}:
                     </span>
                     {(['active', 'expired', 'used_up', 'cancelled', 'all'] as const).map((s) => (
@@ -203,8 +203,8 @@ export default function SoldPackagesListClient() {
                             aria-pressed={statusFilter === s}
                             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                                 statusFilter === s
-                                    ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
-                                    : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                                    ? 'bg-[var(--surface-raised)] text-[var(--accent-text)]'
+                                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:bg-[var(--border-subtle)]'
                             }`}
                         >
                             {s === 'active'
@@ -218,13 +218,13 @@ export default function SoldPackagesListClient() {
                                       : t('dashboard.visitPackages.sold.statusAll', 'Все')}
                         </button>
                     ))}
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 ml-2">
+                    <span className="text-sm font-medium text-[var(--text-secondary)] ml-2">
                         {t('dashboard.visitPackages.sold.filterBranch', 'Филиал')}:
                     </span>
                     <select
                         value={branchId}
                         onChange={(e) => setBranchId(e.target.value)}
-                        className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm px-3 py-1.5"
+                        className="rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] text-sm px-3 py-1.5"
                     >
                         <option value="">{t('dashboard.visitPackages.sold.branchAll', 'Все')}</option>
                         {branches.map((b) => (
@@ -234,45 +234,45 @@ export default function SoldPackagesListClient() {
                         ))}
                     </select>
                 </div>
-                {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-200">{notice}</p>}
+                {notice && <p role="status" className="text-sm text-[var(--text-secondary)]">{notice}</p>}
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-3 sm:p-4 shadow-lg border border-gray-200 dark:border-gray-800 overflow-x-auto">
+            <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-3 sm:p-4 shadow-lg border border-[var(--border-subtle)] overflow-x-auto">
                 {loading && (
-                    <div className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    <div className="py-8 text-center text-[var(--text-muted)]">
                         {t('dashboard.integrations.loading', 'Загрузка...')}
                     </div>
                 )}
                 {error && (
-                    <div className="py-6 text-center text-red-600 dark:text-red-400" role="alert">
+                    <div className="py-6 text-center text-[var(--status-danger-text)]" role="alert">
                         {error}
                     </div>
                 )}
                 {!loading && !error && packages.length === 0 && (
-                    <p className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    <p className="py-8 text-center text-[var(--text-muted)]">
                         {t('dashboard.visitPackages.sold.empty', 'Нет проданных пакетов по выбранным фильтрам')}
                     </p>
                 )}
                 {!loading && !error && packages.length > 0 && (
                     <table data-testid="sold-packages-table" className="stack-table w-full text-left text-sm">
                         <thead>
-                            <tr className="border-b border-gray-200 dark:border-gray-700">
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                            <tr className="border-b border-[var(--border-subtle)]">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.colClient', 'Клиент')}
                                 </th>
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.colPlan', 'Пакет')}
                                 </th>
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.colRemaining', 'Осталось визитов')}
                                 </th>
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.colValidUntil', 'Действует до')}
                                 </th>
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.colPurchased', 'Куплен')}
                                 </th>
-                                <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="py-3 px-2 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.sold.filterStatus', 'Статус')}
                                 </th>
                                 <th className="py-3 px-2" />
@@ -286,25 +286,25 @@ export default function SoldPackagesListClient() {
                                     data-plan-name={pkg.plan_name_ru ?? ''}
                                     data-remaining={String(pkg.remaining_visits)}
                                     data-status={pkg.status}
-                                    className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 align-top"
+                                    className="border-b border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] align-top"
                                 >
-                                    <td className="py-3 px-2 text-gray-900 dark:text-gray-100 font-medium">
+                                    <td className="py-3 px-2 text-[var(--text-primary)] font-medium">
                                         {clientLabel(pkg)}
                                         {/* A package is sold to an account; a deleted account has no card. */}
                                         {pkg.client_id ? (
                                             <ClientCardLauncher className="mt-1 block" clientId={pkg.client_id} clientName={pkg.client_name} />
                                         ) : null}
                                     </td>
-                                    <td data-full className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-full className="py-3 px-2 text-[var(--text-secondary)]">
                                         <div>{planName(pkg)}</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400">{kindLabel(pkg)}</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                                        <div className="text-xs text-[var(--text-muted)]">{kindLabel(pkg)}</div>
+                                        <div className="text-xs text-[var(--text-muted)]">
                                             {pkg.sale_price != null
                                                 ? [t('ops.packages.sold.price', 'Цена: {price}').replace('{price}', money(pkg.sale_price)), t('ops.packages.sold.method', 'Оплата: {method}').replace('{method}', method(pkg.payment_method))].join(' · ')
                                                 : t('ops.packages.sold.free', 'бесплатно')}
                                         </div>
                                         {(pkg.branch_name || pkg.sold_by_name) && (
-                                            <div className="text-xs text-gray-500 dark:text-gray-400">
+                                            <div className="text-xs text-[var(--text-muted)]">
                                                 {[
                                                     pkg.branch_name ? [t('ops.packages.sold.branch', 'Филиал'), pkg.branch_name].join(': ') : null,
                                                     pkg.sold_by_name ? [t('ops.packages.sold.seller', 'Продал'), pkg.sold_by_name].join(': ') : null,
@@ -312,7 +312,7 @@ export default function SoldPackagesListClient() {
                                             </div>
                                         )}
                                         {pkg.status === 'cancelled' && (
-                                            <div className="text-xs text-red-700 dark:text-red-300">
+                                            <div className="text-xs text-[var(--status-danger-text)]">
                                                 {t('ops.packages.sold.cancelledLine', 'Отменён: {reason}, возврат {amount}')
                                                     .replace('{reason}', pkg.cancel_reason ?? '—')
                                                     .replace('{amount}', money(pkg.refund_amount))}
@@ -320,14 +320,14 @@ export default function SoldPackagesListClient() {
                                             </div>
                                         )}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.sold.colRemaining', 'Осталось визитов')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colRemaining', 'Осталось визитов')} className="py-3 px-2 text-[var(--text-secondary)]">
                                         {pkg.remaining_visits}
                                         {(pkg.visits_total ?? pkg.plan_visit_count) != null && ` / ${pkg.visits_total ?? pkg.plan_visit_count}`}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.sold.colValidUntil', 'Действует до')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colValidUntil', 'Действует до')} className="py-3 px-2 text-[var(--text-secondary)]">
                                         {formatDate(pkg.valid_until)}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.sold.colPurchased', 'Куплен')} className="py-3 px-2 text-gray-600 dark:text-gray-400">
+                                    <td data-label={t('dashboard.visitPackages.sold.colPurchased', 'Куплен')} className="py-3 px-2 text-[var(--text-secondary)]">
                                         {formatDate(pkg.purchased_at)}
                                     </td>
                                     <td className="py-3 px-2">
@@ -374,7 +374,7 @@ export default function SoldPackagesListClient() {
                 }
             >
                 <div className="space-y-2">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100" data-testid="cancel-refund">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]" data-testid="cancel-refund">
                         {expectedRefund && expectedRefund > 0
                             ? t('ops.packages.cancel.refund', 'Вернуть клиенту: {amount}, {method}')
                                 .replace('{amount}', money(expectedRefund))
@@ -385,10 +385,10 @@ export default function SoldPackagesListClient() {
                                   .replace('{amount}', money(0))
                               : t('ops.packages.cancel.noRefund', 'Возврата нет: пакет продан без оплаты или уже использован')}
                     </p>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                    <p className="text-sm text-[var(--text-secondary)]">
                         {t('ops.packages.cancel.hint', 'Сумму считает система. Пакет перестанет действовать, списанные визиты останутся как есть.')}
                     </p>
-                    <label htmlFor={reasonId} className="block text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <label htmlFor={reasonId} className="block text-sm font-medium text-[var(--text-primary)]">
                         {t('ops.packages.cancel.reason', 'Причина отмены')}
                     </label>
                     <textarea
@@ -402,12 +402,12 @@ export default function SoldPackagesListClient() {
                         disabled={busy}
                         aria-invalid={reason.length > 0 && !reasonValid}
                         aria-describedby={`${reasonId}-hint`}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                        className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
                     />
-                    <p id={`${reasonId}-hint`} className="text-xs text-gray-500 dark:text-gray-400">
+                    <p id={`${reasonId}-hint`} className="text-xs text-[var(--text-muted)]">
                         {t('ops.packages.cancel.reasonPrompt', 'Укажите причину отмены — не короче 3 символов.')}
                     </p>
-                    {cancelError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{cancelError}</p>}
+                    {cancelError && <p role="alert" className="text-sm text-[var(--status-danger-text)]">{cancelError}</p>}
                 </div>
             </Dialog>
         </div>

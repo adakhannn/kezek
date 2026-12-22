@@ -121,11 +121,11 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
     ];
 
     return (
-        <section className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800" data-testid="service-return-reminder">
+        <section className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]" data-testid="service-return-reminder">
             <form onSubmit={(event) => void submit(event)} noValidate>
                 <fieldset>
-                    <legend className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('returnReminders.service.title')}</legend>
-                    <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">{t('returnReminders.service.hint')}</p>
+                    <legend className="text-lg font-semibold text-[var(--text-primary)] mb-1">{t('returnReminders.service.title')}</legend>
+                    <p className="mb-3 text-sm text-[var(--text-secondary)]">{t('returnReminders.service.hint')}</p>
                     {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mb-3" /> : null}
                     <div className="space-y-2">
                         {options.map((option) => (
@@ -142,7 +142,7 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
                                     className="h-4 w-4"
                                     data-testid={`service-return-reminder-${option.value}`}
                                 />
-                                <span className="text-sm text-gray-900 dark:text-gray-100">{option.label}</span>
+                                <span className="text-sm text-[var(--text-primary)]">{option.label}</span>
                             </label>
                         ))}
                     </div>

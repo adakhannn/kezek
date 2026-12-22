@@ -9,7 +9,7 @@ export function RoleApplicationsHeader() {
     return (
         <header className="min-w-0 space-y-3">
             <Link href="/dashboard/staff"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] transition hover:text-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500">
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)]">
                 <span aria-hidden="true">←</span>
                 {t('dashboard.applications.backToStaff', 'К сотрудникам')}
             </Link>

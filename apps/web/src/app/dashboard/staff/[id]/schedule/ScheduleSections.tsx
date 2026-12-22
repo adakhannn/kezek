@@ -59,15 +59,15 @@ function SingleTimeRange({
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <input
                 type="time"
-                className="flex-1 min-w-0 rounded-md sm:rounded-lg border border-gray-300 bg-white px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs sm:text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 rounded-md sm:rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] disabled:opacity-50 disabled:cursor-not-allowed"
                 value={start}
                 onChange={handleStartChange}
                 disabled={disabled}
             />
-            <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 flex-shrink-0">—</span>
+            <span className="text-xs sm:text-sm text-[var(--text-muted)] flex-shrink-0">—</span>
             <input
                 type="time"
-                className="flex-1 min-w-0 rounded-md sm:rounded-lg border border-gray-300 bg-white px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs sm:text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 rounded-md sm:rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] disabled:opacity-50 disabled:cursor-not-allowed"
                 value={end}
                 onChange={handleEndChange}
                 disabled={disabled}
@@ -143,28 +143,28 @@ function DayRow({
         <div
             className={`flex flex-col rounded-lg sm:rounded-xl border p-3 sm:p-4 space-y-2 sm:space-y-3 transition-all min-w-0 ${
                 isPastDate
-                    ? 'border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/50 opacity-75'
+                    ? 'border-[var(--border-subtle)] bg-[var(--surface-raised)] opacity-75'
                     : isToday
-                        ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-700 dark:bg-indigo-950/40 shadow-sm'
-                        : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 hover:border-indigo-300 hover:shadow-sm dark:hover:border-indigo-700'
+                        ? 'border-[var(--border-default)] bg-[var(--surface-raised)] shadow-sm'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] hover:shadow-sm'
             }`}
         >
             <div className="flex items-start justify-between gap-2 min-w-0">
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        <span className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100">{dayNames[dow]}</span>
+                        <span className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{dayNames[dow]}</span>
                         {isToday && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-1.5 sm:px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 whitespace-nowrap">
-                                <span className="inline-flex h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-indigo-500" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-raised)] px-1.5 sm:px-2 py-0.5 text-xs font-medium text-[var(--accent-text)] whitespace-nowrap">
+                                <span className="inline-flex h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-[var(--ink-fill)]" />
                                 {t('staff.schedule.today', 'Сегодня')}
                             </span>
                         )}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    <div className="text-xs text-[var(--text-muted)] mt-0.5">
                         {formatInTimeZone(date, tz, 'dd.MM.yyyy')}
                     </div>
                     {isUnsaved && (
-                        <div className="text-xs font-medium text-amber-700 dark:text-amber-300 mt-1">
+                        <div className="text-xs font-medium text-[var(--status-warning-text)] mt-1">
                             {hasRegularSchedule
                                 ? t('staff.schedule.unsaved.regular', 'Не сохранено: действует обычный график сотрудника')
                                 : t('staff.schedule.unsaved.none', 'График не задан: запись к сотруднику на этот день недоступна')}
@@ -172,7 +172,7 @@ function DayRow({
                     )}
                 </div>
                 <button
-                    className="inline-flex items-center gap-1 rounded-md sm:rounded-lg border border-indigo-600 bg-indigo-600 px-2 sm:px-2.5 py-1 sm:py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed dark:border-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-600 whitespace-nowrap flex-shrink-0"
+                    className="inline-flex items-center gap-1 rounded-md sm:rounded-lg border border-[var(--accent-primary)] bg-[var(--ink-fill)] px-2 sm:px-2.5 py-1 sm:py-1.5 text-xs font-medium text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex-shrink-0"
                     disabled={saving || isPastDate}
                     onClick={() => onSave(dateStr, isDayOff ? null : interval, selectedBranchId)}
                 >
@@ -196,27 +196,27 @@ function DayRow({
             </div>
 
             <div className="space-y-2 sm:space-y-3 min-w-0">
-                <label className={`flex items-center gap-2 sm:gap-2.5 min-w-0 ${isPastDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                <label className={`flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-2.5 min-w-0 ${isPastDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                     <input
                         type="checkbox"
                         checked={isDayOff}
                         onChange={(event) => setIsDayOff(event.target.checked)}
                         disabled={saving || isPastDate}
-                        className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 flex-shrink-0"
+                        className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)] flex-shrink-0"
                     />
-                    <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 min-w-0">
+                    <span className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] min-w-0">
                         {t('staff.schedule.dayOff', 'Выходной')}
                     </span>
                     {isPastDate && (
-                        <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap hidden sm:inline">
-                            ({t('staff.schedule.pastDateUnavailable', 'недоступно для прошедших дат')})
+                        <span className="basis-full text-xs text-[var(--text-muted)]">
+                            {t('staff.schedule.pastDateUnavailable', '(недоступно для прошедших дат)')}
                         </span>
                     )}
                 </label>
 
                 {!isDayOff && (
                     <div className="min-w-0">
-                        <div className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 sm:mb-2">
+                        <div className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 sm:mb-2">
                             {t('staff.schedule.workingHours', 'Рабочее время')}
                         </div>
                         <SingleTimeRange
@@ -232,17 +232,17 @@ function DayRow({
                 )}
 
                 {branches.length > 1 ? (
-                    <div className="min-w-0 border-t border-gray-200 dark:border-gray-700 pt-2 sm:pt-3 mt-2 sm:mt-3">
+                    <div className="min-w-0 border-t border-[var(--border-subtle)] pt-2 sm:pt-3 mt-2 sm:mt-3">
                         <div className="flex items-center gap-1.5 mb-1.5 sm:mb-2">
-                            <svg className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
-                            <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            <span className="text-xs font-semibold text-[var(--text-secondary)]">
                                 {t('staff.schedule.temporaryTransfer', 'Временный перевод в филиал')}
                             </span>
                             {selectedBranchId !== homeBranchId && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 animate-pulse">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-raised)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-text)] animate-pulse">
                                     <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                                     </svg>
@@ -253,8 +253,8 @@ function DayRow({
                         <select
                             className={`w-full rounded-md sm:rounded-lg border px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all ${
                                 selectedBranchId !== homeBranchId
-                                    ? 'border-indigo-400 bg-indigo-50 text-indigo-900 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-100'
-                                    : 'border-gray-300 bg-white text-gray-900 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
+                                    ? 'border-[var(--border-default)] bg-[var(--surface-raised)] text-[var(--accent-text)] focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]'
+                                    : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:ring-[var(--focus-ring)]'
                             }`}
                             value={selectedBranchId}
                             onChange={(event) => setSelectedBranchId(event.target.value)}
@@ -267,21 +267,21 @@ function DayRow({
                             ))}
                         </select>
                         {selectedBranchId !== homeBranchId && !isPastDate && (
-                            <div className="mt-1.5 p-2 rounded-md bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
-                                <p className="text-xs text-indigo-700 dark:text-indigo-300 font-medium">
+                            <div className="mt-1.5 p-2 rounded-md bg-[var(--surface-raised)] border border-[var(--border-default)]">
+                                <p className="text-xs text-[var(--accent-text)] font-medium">
                                     ✓ {t('staff.schedule.transferHint', 'Сотрудник будет временно переведен в филиал "{branch}" на этот день').replace('{branch}', branches.find((branch) => branch.id === selectedBranchId)?.name || '')}
                                 </p>
                             </div>
                         )}
                         {selectedBranchId === homeBranchId && !isPastDate && (
-                            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
                                 {t('staff.schedule.selectBranchForTransfer', 'Выберите другой филиал для временного перевода на этот день')}
                             </p>
                         )}
                     </div>
                 ) : (
-                    <div className="min-w-0 border-t border-gray-200 dark:border-gray-700 pt-2 sm:pt-3 mt-2 sm:mt-3">
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <div className="min-w-0 border-t border-[var(--border-subtle)] pt-2 sm:pt-3 mt-2 sm:mt-3">
+                        <p className="text-xs text-[var(--text-muted)]">
                             {t('staff.schedule.noBranchesForTransfer', 'Для временного перевода нужно добавить хотя бы один дополнительный филиал в настройках бизнеса')}
                         </p>
                     </div>
@@ -346,23 +346,23 @@ export function ScheduleWeekSection({
 }) {
     const tz = useBusinessTimeZone();
     return (
-        <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-200 dark:border-gray-800">
+        <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-sm border border-[var(--border-subtle)]">
             <div className="mb-4 sm:mb-6">
                 <div className="flex items-start justify-between gap-4 mb-2">
                     <div className="flex-1">
-                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
-                            <svg className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-2">
+                            <svg className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent-text)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
                             <span>{title}</span>
                         </h2>
-                        <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{rangeLabel}</p>
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)]">{rangeLabel}</p>
                     </div>
                     {showApplyButton && onApplyBranchSchedule && (
                         <button
                             onClick={onApplyBranchSchedule}
                             disabled={saving}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed dark:text-indigo-300 dark:bg-indigo-900/20 dark:border-indigo-800 dark:hover:bg-indigo-900/30"
+                            className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium text-[var(--accent-text)] bg-[var(--surface-raised)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {saving ? (
                                 <>
@@ -437,14 +437,14 @@ export function ScheduleWeekSection({
 
 export function ScheduleInstructions({ t }: { t: (key: string, fallback: string) => string }) {
     return (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-4 py-3">
+        <div className="rounded-xl border border-[var(--status-info-border)] bg-[var(--status-info-soft)] px-4 py-3">
             <div className="flex items-start gap-2">
-                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 text-[var(--status-info-text)] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <div className="text-sm text-blue-800 dark:text-blue-200 space-y-1">
+                <div className="text-sm text-[var(--status-info-text)] space-y-1">
                     <p className="font-medium">{t('staff.schedule.instructions.title', 'Как работает расписание')}</p>
-                    <ul className="list-disc list-inside space-y-0.5 text-xs text-blue-700 dark:text-blue-300">
+                    <ul className="list-disc list-inside space-y-0.5 text-xs text-[var(--status-info-text)]">
                         <li>{t('staff.schedule.instructions.default', 'День без сохранённого графика не настроен: запись к сотруднику на него недоступна. «Применить часы филиала» заполняет дни с сегодняшнего по часам основного филиала, закрытые дни филиала становятся выходными')}</li>
                         <li>{t('staff.schedule.instructions.dayOff', 'Отметьте «Выходной», чтобы сделать день нерабочим')}</li>
                         <li>

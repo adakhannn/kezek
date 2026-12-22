@@ -42,18 +42,18 @@ export default function EditServicePageClient({
 
     return (
         <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
                 <div>
-                    <h1 className="text-2xl font-bold min-[360px]:text-3xl text-gray-900 dark:text-gray-100 mb-2">
+                    <h1 className="text-2xl font-bold min-[360px]:text-3xl text-[var(--text-primary)] mb-2">
                         {t('services.edit.title', 'Редактирование услуги')}
                     </h1>
-                    <p className="text-gray-600 dark:text-gray-400">
+                    <p className="text-[var(--text-secondary)]">
                         {t('services.edit.subtitle', 'Управление данными услуги')}
                     </p>
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
                 <ServiceForm
                     initial={{
                         id: svc.id,
@@ -75,8 +75,8 @@ export default function EditServicePageClient({
                 />
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+                <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-3">
                     {t('services.masters.title', 'Кто выполняет эту услугу')}
                 </h2>
                 <ServiceMastersEditor

@@ -15,7 +15,7 @@ type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
 
 const KINDS: PayoutKind[] = ['payout', 'advance', 'correction'];
 const METHODS: PayoutMethod[] = ['cash', 'card', 'transfer'];
-const field = 'w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100';
+const field = 'w-full rounded-md border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]';
 
 /** A fresh Idempotency-Key per payout attempt: a double click or a retried request records it once. */
 function newRequestId(): string {
@@ -122,7 +122,7 @@ export function StaffPayoutsSection({ staffId, period, date, locale, t, readOnly
                 )}
             </div>
 
-            {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
+            {notice && <p role="status" className="text-sm text-[var(--status-success-text)]">{notice}</p>}
 
             {formOpen && !readOnly && (
                 <form onSubmit={(event) => { void submit(event); }} className="grid gap-3 sm:grid-cols-2 rounded-lg border border-[var(--border-subtle)] p-3">
@@ -147,7 +147,7 @@ export function StaffPayoutsSection({ staffId, period, date, locale, t, readOnly
                         <input className={field} value={reason} maxLength={500} required={kind === 'correction'} onChange={(event) => setReason(event.target.value)} />
                     </label>
                     <p className="text-xs text-[var(--text-muted)] sm:col-span-2">{t('finance.payouts.reasonHint', '')} {t('finance.payouts.appendOnly', '')}</p>
-                    {formError && <p role="alert" className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-[var(--status-danger-text)] sm:col-span-2">{formError}</p>}
                     <div className="sm:col-span-2">
                         <Button type="submit" size="sm" disabled={saving}>
                             {saving ? t('finance.payouts.saving', 'Записываем…') : t('finance.payouts.save', 'Записать')}
@@ -157,15 +157,15 @@ export function StaffPayoutsSection({ staffId, period, date, locale, t, readOnly
             )}
 
             {error ? (
-                <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                <p role="alert" className="text-sm text-[var(--status-danger-text)]">{error}</p>
             ) : !report ? null : (
                 <>
                     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-sm">
                         <div><dt className="text-xs text-[var(--text-muted)]">{t('finance.payouts.accrued', 'Начислено')}</dt><dd className="text-lg font-semibold">{money(report.totals.accrued)}</dd></div>
                         <div><dt className="text-xs text-[var(--text-muted)]">{t('finance.payouts.paid', 'Выплачено')}</dt><dd className="text-lg font-semibold">{money(report.totals.paid)}</dd></div>
-                        <div><dt className="text-xs text-[var(--text-muted)]">{t('finance.payouts.toPay', 'К выплате')}</dt><dd className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{money(report.totals.outstanding)}</dd></div>
+                        <div><dt className="text-xs text-[var(--text-muted)]">{t('finance.payouts.toPay', 'К выплате')}</dt><dd className="text-lg font-bold text-[var(--status-success-text)]">{money(report.totals.outstanding)}</dd></div>
                     </dl>
-                    {report.totals.openShifts > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">{t('finance.payouts.openShifts', '')}</p>}
+                    {report.totals.openShifts > 0 && <p className="text-xs text-[var(--status-warning-text)]">{t('finance.payouts.openShifts', '')}</p>}
                     <div>
                         <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-2">{t('finance.payouts.history', 'Записи за период')}</h3>
                         {report.payouts.length === 0 ? (
@@ -180,7 +180,7 @@ export function StaffPayoutsSection({ staffId, period, date, locale, t, readOnly
                                             {payout.reason && <div className="text-xs text-[var(--text-muted)]">{payout.reason}</div>}
                                             {payout.createdByName && <div className="text-xs text-[var(--text-muted)]">{t('finance.payouts.by', 'Записал(а): {name}').replace('{name}', payout.createdByName)}</div>}
                                         </div>
-                                        <span className={`font-semibold ${payout.amount < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{money(payout.amount)}</span>
+                                        <span className={`font-semibold ${payout.amount < 0 ? 'text-[var(--status-danger-text)]' : ''}`}>{money(payout.amount)}</span>
                                     </li>
                                 ))}
                             </ul>

@@ -320,19 +320,19 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     const isVisitCount = formData.promotion_type === 'free_after_n_visits';
 
     return (
-        <section className="overflow-hidden rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-[#101827] to-slate-950 shadow-[0_20px_55px_-42px_rgba(129,140,248,0.7)]">
-            <div className="flex flex-col gap-5 border-b border-white/10 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+            <div className="flex flex-col gap-5 border-b border-[var(--border-subtle)] px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-300">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-raised)] text-[var(--text-primary)]">
                         <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M20 12v8H4v-8m16 0H4m16 0h1V8h-5.5M4 12H3V8h5.5M12 8v12m0-12H8.5a2.5 2.5 0 1 1 2.5-2.5V8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5V8Z" />
                         </svg>
                     </span>
                     <div className="min-w-0">
-                        <h2 className="text-xl font-semibold text-white sm:text-2xl">
+                        <h2 className="text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
                             {t('branches.promotions.title', 'Акции филиала')}
                         </h2>
-                        <p className="mt-1 max-w-xl text-sm leading-6 text-slate-400">
+                        <p className="mt-1 max-w-xl text-sm leading-6 text-[var(--text-muted)]">
                             {t('branches.promotions.subtitle', 'Управление акциями и специальными предложениями')}
                         </p>
                     </div>
@@ -343,7 +343,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                             href={`/b/${encodeURIComponent(bizSlug)}/promotions`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-indigo-400/35 bg-indigo-400/5 px-4 py-2 text-sm font-medium text-indigo-200 transition hover:border-indigo-300/60 hover:bg-indigo-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-raised)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--border-default)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             <svg aria-hidden="true" className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -356,7 +356,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                         <Button
                             onClick={startCreate}
                             disabled={plan.loading}
-                            className="min-h-10 justify-center rounded-xl px-4 shadow-[0_10px_24px_-14px_rgba(236,72,153,0.9)]"
+                            className="min-h-10 justify-center rounded-xl px-4"
                             leadingIcon={(
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -371,21 +371,21 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
 
             <div className="space-y-6 p-5 sm:p-6">
             {showForm ? (
-                <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4 sm:p-5">
+                    <h3 className="text-lg font-semibold text-[var(--text-primary)]">
                         {editingId ? t('branches.promotions.edit.title', 'Редактирование акции') : t('branches.promotions.create.title', 'Создание акции')}
                     </h3>
                     {editingId && (
-                        <p role="note" className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-sm text-sky-100">{changeWarning}</p>
+                        <p role="note" className="rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-soft)] px-3 py-2 text-sm text-[var(--status-info-text)]">{changeWarning}</p>
                     )}
 
                     <div>
-                        <label htmlFor={`${activityInputId}-type`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                        <label htmlFor={`${activityInputId}-type`} className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">
                             {t('branches.promotions.type.label', 'Тип акции *')}
                         </label>
                         <select
                             id={`${activityInputId}-type`}
-                            className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-4 py-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                             value={formData.promotion_type}
                             onChange={(e) => {
                                 // A type change needs the new type's own value: nothing is carried over or defaulted.
@@ -401,7 +401,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                             ))}
                         </select>
                         {selectedTypeKey && (
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">
                                 {t(selectedTypeKey.descKey, '')}
                             </p>
                         )}
@@ -433,18 +433,18 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                         error={errors.title_ru}
                     />
 
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('branches.promotions.optionalHint', 'Необязательно: если пусто, клиенты увидят русский вариант')}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{t('branches.promotions.optionalHint', 'Необязательно: если пусто, клиенты увидят русский вариант')}</p>
                     <div className="grid gap-4 sm:grid-cols-2">
                         {TEXT_FIELDS.map(({ field, labelKey, multiline }) => multiline ? (
                             <div key={field} className="sm:col-span-2">
-                                <label htmlFor={`${activityInputId}-${field}`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t(labelKey)}</label>
+                                <label htmlFor={`${activityInputId}-${field}`} className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">{t(labelKey)}</label>
                                 <textarea
                                     id={`${activityInputId}-${field}`}
                                     rows={2}
                                     maxLength={2000}
                                     value={formData[field]}
                                     onChange={(e) => setFormData((f) => ({ ...f, [field]: e.target.value }))}
-                                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    className="w-full px-4 py-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                                 />
                             </div>
                         ) : (
@@ -457,7 +457,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                             />
                         ))}
                     </div>
-                    {errors.text && <p role="alert" className="text-sm text-red-500">{errors.text}</p>}
+                    {errors.text && <p role="alert" className="text-sm text-[var(--status-danger)]">{errors.text}</p>}
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Input
@@ -475,15 +475,15 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                         />
                     </div>
 
-                    <div className="flex items-center gap-3 p-3 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center gap-3 p-3 bg-[var(--surface-card)] rounded-lg border border-[var(--border-subtle)]">
                         <input
                             type="checkbox"
                             id={activityInputId}
                             checked={formData.is_active}
                             onChange={(e) => setFormData((f) => ({ ...f, is_active: e.target.checked }))}
-                            className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                            className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                         />
-                        <label htmlFor={activityInputId} className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+                        <label htmlFor={activityInputId} className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
                             {t('branches.promotions.isActive.label', 'Активна (отображается клиентам)')}
                         </label>
                     </div>
@@ -500,9 +500,9 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
             ) : null}
 
             {!showForm && (loading ? (
-                <div className="grid min-h-56 place-items-center rounded-2xl border border-white/10 bg-white/[0.025]" aria-live="polite">
-                    <div className="flex flex-col items-center gap-3 text-sm text-slate-400">
-                        <span className="h-7 w-7 animate-spin rounded-full border-2 border-indigo-300/25 border-t-indigo-300" aria-hidden="true" />
+                <div className="grid min-h-56 place-items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-raised)]" aria-live="polite">
+                    <div className="flex flex-col items-center gap-3 text-sm text-[var(--text-muted)]">
+                        <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--border-default)]" aria-hidden="true" />
                         {t('branches.promotions.loading', 'Загрузка...')}
                     </div>
                 </div>
@@ -512,18 +512,18 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                     onRetry={() => void loadPromotions()}
                 />
             ) : promotions.length === 0 ? (
-                <div className="relative grid min-h-64 place-items-center overflow-hidden rounded-2xl border border-dashed border-indigo-400/25 bg-gradient-to-br from-indigo-400/[0.07] via-transparent to-fuchsia-400/[0.06] px-5 py-9 text-center">
-                    <div aria-hidden="true" className="absolute -right-16 -top-16 h-44 w-44 rounded-full bg-fuchsia-500/10 blur-3xl" />
+                <div className="relative grid min-h-64 place-items-center overflow-hidden rounded-2xl border border-dashed border-[var(--border-default)] bg-[var(--surface-card)] px-5 py-9 text-center">
+                    <div aria-hidden="true" className="absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[var(--surface-raised)] blur-3xl" />
                     <div className="relative mx-auto max-w-md">
-                        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-indigo-300/20 bg-indigo-300/10 text-indigo-200 shadow-lg shadow-indigo-950/20">
+                        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-[var(--border-default)] bg-[var(--surface-raised)] text-[var(--text-primary)] shadow-lg">
                             <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="m7 12 3 3 7-7M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
                             </svg>
                         </span>
-                        <h3 className="mt-4 text-lg font-semibold text-white">
+                        <h3 className="mt-4 text-lg font-semibold text-[var(--text-primary)]">
                             {t('branches.promotions.emptyTitle')}
                         </h3>
-                        <p className="mt-2 text-sm leading-6 text-slate-400">
+                        <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
                             {t('branches.promotions.emptyDescription')}
                         </p>
                         <Button
@@ -552,44 +552,44 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                 key={promotion.id}
                                 className={`p-3 sm:p-4 rounded-lg border ${
                                     promotion.is_active && supported
-                                        ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-                                        : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                                        ? 'bg-[var(--status-success-soft)] border-[var(--status-success-border)]'
+                                        : 'bg-[var(--surface-raised)] border-[var(--border-subtle)]'
                                 }`}
                             >
                                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
                                     <div className="flex-1 space-y-2 min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm sm:text-base break-words flex-1 min-w-0 sm:truncate">{promotion.title_ru}</h4>
+                                            <h4 className="font-semibold text-[var(--text-primary)] text-sm sm:text-base break-words flex-1 min-w-0 sm:truncate">{promotion.title_ru}</h4>
                                             <span
                                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${
                                                     promotion.is_active
-                                                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                                        : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400'
+                                                        ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                                                        : 'bg-[var(--surface-raised)] text-[var(--text-primary)]'
                                                 }`}
                                             >
                                                 {promotion.is_active ? t('branches.promotions.status.active', 'Активна') : t('branches.promotions.status.inactive', 'Неактивна')}
                                             </span>
                                         </div>
-                                        {typeKey && <p className="text-sm text-gray-600 dark:text-gray-400">{t(typeKey.labelKey, promotion.promotion_type)}</p>}
-                                        {condition && <p className="text-xs text-gray-500 dark:text-gray-400">{condition}</p>}
+                                        {typeKey && <p className="text-sm text-[var(--text-secondary)]">{t(typeKey.labelKey, promotion.promotion_type)}</p>}
+                                        {condition && <p className="text-xs text-[var(--text-muted)]">{condition}</p>}
                                         {!supported && (
-                                            <p role="note" className="text-xs text-amber-600 dark:text-amber-400">
+                                            <p role="note" className="text-xs text-[var(--status-warning-text)]">
                                                 {t('branches.promotions.legacyType', 'Этот тип акции больше не применяется к визитам. Её можно выключить или удалить.')}
                                             </p>
                                         )}
                                         {(promotion.valid_from || promotion.valid_to) && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            <p className="text-xs text-[var(--text-muted)]">
                                                 {t('branches.promotions.validPeriod', 'Действует: {from} — {to}')
                                                     .replace('{from}', promotion.valid_from ? formatDay(promotion.valid_from) : t('branches.promotions.validPeriod.from', 'с начала'))
                                                     .replace('{to}', promotion.valid_to ? formatDay(promotion.valid_to) : t('branches.promotions.validPeriod.to', 'без ограничений'))}
                                             </p>
                                         )}
                                         {typeof promotion.usage_count === 'number' && (
-                                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--border-subtle)]">
+                                                <svg className="w-4 h-4 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                                 </svg>
-                                                <span className="text-xs text-gray-600 dark:text-gray-400">
+                                                <span className="text-xs text-[var(--text-secondary)]">
                                                     {t('branches.promotions.usageCount', 'Использовано: {count} раз').replace('{count}', String(promotion.usage_count))}
                                                 </span>
                                             </div>
@@ -600,7 +600,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                             <button
                                                 type="button"
                                                 onClick={() => (promotion.is_active ? setConfirmDeactivateId(promotion.id) : void setActive(promotion.id, true))}
-                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] active:bg-[var(--surface-raised)] transition-all shadow-sm"
                                             >
                                                 {promotion.is_active ? t('branches.promotions.deactivate', 'Деактив.') : t('branches.promotions.activate', 'Актив.')}
                                             </button>
@@ -609,7 +609,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                             <button
                                                 type="button"
                                                 onClick={() => startEdit(promotion)}
-                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                                className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] active:bg-[var(--surface-raised)] transition-all shadow-sm"
                                             >
                                                 {t('branches.promotions.edit', 'Редакт.')}
                                             </button>
@@ -617,7 +617,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                         <button
                                             type="button"
                                             onClick={() => setConfirmDeleteId(promotion.id)}
-                                            className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 active:bg-red-200 dark:active:bg-red-900/40 transition-all shadow-sm"
+                                            className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-[var(--status-danger-soft)] text-[var(--status-danger-text)] border border-[var(--status-danger-border)] rounded-lg hover:bg-[var(--status-danger-soft)] active:bg-[var(--status-danger-border)] transition-all shadow-sm"
                                         >
                                             {t('branches.promotions.delete', 'Удалить')}
                                         </button>

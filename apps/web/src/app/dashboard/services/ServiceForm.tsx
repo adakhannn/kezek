@@ -297,7 +297,7 @@ export default function ServiceForm({
                 </Select>
             ) : (
                 <div className="space-y-1" data-testid="service-audience-inherited">
-                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('services.form.audience')}</p>
+                    <p className="text-sm font-medium text-[var(--text-secondary)]">{t('services.form.audience')}</p>
                     <p className="type-body text-[var(--text-secondary)]">
                         {t(businessAudience === 'women' ? 'services.form.audienceInherited.women' : 'services.form.audienceInherited.men')}
                     </p>
@@ -323,12 +323,12 @@ export default function ServiceForm({
             {/* Мультивыбор филиалов (для создания и редактирования) */}
             <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label className="text-sm font-medium text-[var(--text-secondary)]">
                         {t('services.form.branches', 'Филиалы *')}
                     </label>
                     <button
                         type="button"
-                        className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-xs font-medium text-[var(--accent-text)] hover:underline"
                         onClick={toggleAll}
                     >
                         {allSelected
@@ -337,23 +337,23 @@ export default function ServiceForm({
                     </button>
                 </div>
 
-                <div className="max-h-56 overflow-auto bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-2">
+                <div className="max-h-56 overflow-auto bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] p-4 space-y-2">
                     {branches.map((b) => {
                         const checked = (form.branch_ids ?? []).includes(b.id);
                         return (
-                            <label key={b.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
+                            <label key={b.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--surface-raised)] cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={checked}
                                     onChange={() => toggleBranch(b.id)}
-                                    className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                                 />
-                                <span className="text-sm text-gray-700 dark:text-gray-300">{b.name}</span>
+                                <span className="text-sm text-[var(--text-secondary)]">{b.name}</span>
                             </label>
                         );
                     })}
                     {branches.length === 0 && (
-                        <div className="text-sm text-gray-500 dark:text-gray-400 p-2">
+                        <div className="text-sm text-[var(--text-muted)] p-2">
                             {t('services.form.noBranches', 'Нет активных филиалов')}
                         </div>
                     )}
@@ -361,15 +361,15 @@ export default function ServiceForm({
                 {fieldErrors.branches && <p role="alert" className="type-caption text-[var(--status-danger)]">{fieldErrors.branches}</p>}
             </div>
 
-            <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center gap-3 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
                 <input
                     id="active"
                     type="checkbox"
                     checked={!!form.active}
                     onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-                    className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                 />
-                <label htmlFor="active" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+                <label htmlFor="active" className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
                     {t('services.form.activeLabel', 'Активна (доступна для записи)')}
                 </label>
             </div>

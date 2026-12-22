@@ -33,13 +33,13 @@ export default function NewStaffPageClient({
         <main className="mx-auto max-w-3xl p-6 space-y-6">
             <h1 className="text-2xl font-semibold">{t('staff.new.title', 'Добавить сотрудника')}</h1>
             {canAddSelfAsStaff ? (
-                <section className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+                <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-raised)] p-4">
                     <SelfStaffButton />
                 </section>
             ) : null}
             <NewByName branches={branches} />
             <section className="space-y-3">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('staff.new.byAccount.title', 'Пригласить по аккаунту Kezek')}</h2>
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('staff.new.byAccount.title', 'Пригласить по аккаунту Kezek')}</h2>
                 <NewFromUser branches={branches} />
             </section>
         </main>

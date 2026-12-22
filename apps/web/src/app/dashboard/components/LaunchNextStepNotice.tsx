@@ -48,14 +48,14 @@ export function LaunchNextStepNotice({ show }: { show?: boolean }) {
         <div
             role="status"
             data-testid="launch-next-step"
-            className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-950 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-50"
+            className="flex flex-col gap-3 rounded-2xl border border-[var(--status-success-border)] bg-[var(--status-success-soft)] px-4 py-3 text-[var(--status-success-text)] shadow-sm sm:flex-row sm:items-center sm:justify-between"
         >
             <p className="type-body">
                 {t('dashboard.launch.next.title', 'Готово. Следующий шаг: {step}').replace('{step}', launchStepTitle(next.key, t))}
             </p>
             <Link
                 href={next.href}
-                className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--status-success)] px-3 py-2 text-sm font-medium text-[var(--text-inverse)] hover:bg-[var(--status-success)]"
             >
                 {t('dashboard.launch.next.go', 'Перейти')}
             </Link>

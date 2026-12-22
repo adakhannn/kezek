@@ -74,13 +74,13 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
     }
 
     const inputClass =
-        'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500';
+        'w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]';
 
     return (
-        <form onSubmit={submit} className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" data-testid="staff-new-by-name">
+        <form onSubmit={submit} className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="staff-new-by-name">
             <div>
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('staff.new.byName.title', 'Добавить мастера по имени')}</h2>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('staff.new.byName.title', 'Добавить мастера по имени')}</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                     {t('staff.new.byName.hint', 'Для мастера без аккаунта в Kezek. Позже карточку можно связать с его аккаунтом через приглашение.')}
                 </p>
             </div>
@@ -96,7 +96,7 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
             {error ? <AlertBanner variant="danger" message={error} /> : null}
             {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
             <div className="grid gap-3 sm:grid-cols-3">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('staff.new.byName.name', 'Имя')}
                     <input
                         className={`${inputClass} mt-1`}
@@ -110,14 +110,14 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                 </label>
                 <PhoneField
                     label={t('staff.new.byName.phone', 'Телефон (необязательно)')}
-                    labelClassName="!mb-1 !text-sm !text-gray-700 dark:!text-gray-300"
-                    className="!rounded-lg sm:!py-2 dark:!bg-gray-800"
+                    labelClassName="!mb-1 !text-sm !text-[var(--text-secondary)]"
+                    className="!rounded-lg sm:!py-2"
                     autoComplete="off"
                     value={phone}
                     onChange={setPhone}
                     name="phone"
                 />
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('staff.new.branch.label', 'Филиал')}
                     <select className={`${inputClass} mt-1`} value={branchId} onChange={(event) => setBranchId(event.target.value)} name="branch_id">
                         {branches.map((branch) => (
@@ -130,7 +130,7 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                 <button
                     type="submit"
                     disabled={saving || branches.length === 0}
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-semibold text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {t('staff.new.byName.submit', 'Добавить мастера')}
                 </button>

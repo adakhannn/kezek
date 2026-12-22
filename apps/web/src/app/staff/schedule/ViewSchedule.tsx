@@ -120,7 +120,7 @@ export default function ViewSchedule({
     if (loading) {
         return (
             <div className="text-center py-8">
-                <p className="text-gray-600 dark:text-gray-400">{t('staff.schedule.loading', 'Загрузка расписания...')}</p>
+                <p className="text-[var(--text-secondary)]">{t('staff.schedule.loading', 'Загрузка расписания...')}</p>
             </div>
         );
     }
@@ -128,7 +128,7 @@ export default function ViewSchedule({
     if (loadError) {
         return (
             <div role="alert" className="text-center py-8">
-                <p className="text-red-600 dark:text-red-400">{t('staff.schedule.loadError', 'Не удалось загрузить расписание')}</p>
+                <p className="text-[var(--status-danger-text)]">{t('staff.schedule.loadError', 'Не удалось загрузить расписание')}</p>
             </div>
         );
     }
@@ -136,8 +136,8 @@ export default function ViewSchedule({
     return (
         <section className="space-y-6">
             <div>
-                <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-gray-100">{t('staff.schedule.currentWeek', 'Текущая неделя')}</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                <h2 className="text-lg font-semibold mb-2 text-[var(--text-primary)]">{t('staff.schedule.currentWeek', 'Текущая неделя')}</h2>
+                <p className="text-sm text-[var(--text-secondary)] mb-4">
                     {formatInTimeZone(currentWeekDates[0], tz, 'dd.MM.yyyy')} —{' '}
                     {formatInTimeZone(currentWeekDates[6], tz, 'dd.MM.yyyy')}
                 </p>
@@ -162,58 +162,58 @@ export default function ViewSchedule({
                             >
                                 <div className="space-y-2">
                                     <div>
-                                        <div className="font-medium text-gray-900 dark:text-gray-100">{DOW[dow]}</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400">{dateStr}</div>
+                                        <div className="font-medium text-[var(--text-primary)]">{DOW[dow]}</div>
+                                        <div className="text-xs text-[var(--text-muted)]">{dateStr}</div>
                                     </div>
                                     <div className="space-y-1">
                                         {isDayOff && (
-                                            <div className="text-sm text-red-600 dark:text-red-400 font-medium">
+                                            <div className="text-sm text-[var(--status-danger-text)] font-medium">
                                                 {t('staff.schedule.dayOff', 'Выходной')}
                                             </div>
                                         )}
                                         {isWorking && intervals && intervals.length > 0 && (
                                             <div>
-                                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                                <div className="text-xs text-[var(--text-muted)] mb-1">
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
-                                                <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                <div className="text-sm font-medium text-[var(--text-primary)]">
                                                     {formatTimeRange(intervals)}
                                                 </div>
                                             </div>
                                         )}
                                         {!isDayOff && !isWorking && (
                                             <div>
-                                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                                <div className="text-xs text-[var(--text-muted)] mb-1">
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
-                                                <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                                                <div className="text-sm font-medium text-[var(--text-muted)]">
                                                     {t('staff.schedule.notConfigured', 'График не задан')}
                                                 </div>
                                             </div>
                                         )}
                                         {/* Отображение филиала */}
                                         {!isDayOff && (
-                                            <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
+                                            <div className="pt-2 border-t border-[var(--border-subtle)]">
                                                 {isTemporaryTransfer && branch ? (
                                                     <div className="space-y-1">
-                                                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                                                        <div className="text-xs text-[var(--text-muted)]">
                                                             {t('staff.schedule.temporary', 'Временный филиал')}:
                                                         </div>
-                                                        <div className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                                                        <div className="text-sm font-medium text-[var(--accent-text)]">
                                                             {formatBranchName(branch.name)}
                                                         </div>
                                                         {homeBranch && (
-                                                            <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                            <div className="text-xs text-[var(--text-muted)] mt-1">
                                                                 {t('staff.schedule.mainBranch', 'Основной')}: {formatBranchName(homeBranch.name)}
                                                             </div>
                                                         )}
                                                     </div>
                                                 ) : homeBranch ? (
                                                     <div>
-                                                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                                                        <div className="text-xs text-[var(--text-muted)]">
                                                             {t('staff.schedule.mainBranch', 'Основной филиал')}:
                                                         </div>
-                                                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                        <div className="text-sm font-medium text-[var(--text-primary)]">
                                                             {formatBranchName(homeBranch.name)}
                                                         </div>
                                                     </div>
@@ -229,8 +229,8 @@ export default function ViewSchedule({
             </div>
 
             <div>
-                <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-gray-100">{t('staff.schedule.nextWeek', 'Следующая неделя')}</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                <h2 className="text-lg font-semibold mb-2 text-[var(--text-primary)]">{t('staff.schedule.nextWeek', 'Следующая неделя')}</h2>
+                <p className="text-sm text-[var(--text-secondary)] mb-4">
                     {formatInTimeZone(nextWeekDates[0], tz, 'dd.MM.yyyy')} —{' '}
                     {formatInTimeZone(nextWeekDates[6], tz, 'dd.MM.yyyy')}
                 </p>
@@ -255,58 +255,58 @@ export default function ViewSchedule({
                             >
                                 <div className="space-y-2">
                                     <div>
-                                        <div className="font-medium text-gray-900 dark:text-gray-100">{DOW[dow]}</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400">{dateStr}</div>
+                                        <div className="font-medium text-[var(--text-primary)]">{DOW[dow]}</div>
+                                        <div className="text-xs text-[var(--text-muted)]">{dateStr}</div>
                                     </div>
                                     <div className="space-y-1">
                                         {isDayOff && (
-                                            <div className="text-sm text-red-600 dark:text-red-400 font-medium">
+                                            <div className="text-sm text-[var(--status-danger-text)] font-medium">
                                                 {t('staff.schedule.dayOff', 'Выходной')}
                                             </div>
                                         )}
                                         {isWorking && intervals && intervals.length > 0 && (
                                             <div>
-                                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                                <div className="text-xs text-[var(--text-muted)] mb-1">
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
-                                                <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                <div className="text-sm font-medium text-[var(--text-primary)]">
                                                     {formatTimeRange(intervals)}
                                                 </div>
                                             </div>
                                         )}
                                         {!isDayOff && !isWorking && (
                                             <div>
-                                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                                <div className="text-xs text-[var(--text-muted)] mb-1">
                                                     {t('staff.schedule.workingHours', 'Рабочее время')}
                                                 </div>
-                                                <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                                                <div className="text-sm font-medium text-[var(--text-muted)]">
                                                     {t('staff.schedule.notConfigured', 'График не задан')}
                                                 </div>
                                             </div>
                                         )}
                                         {/* Отображение филиала */}
                                         {!isDayOff && (
-                                            <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
+                                            <div className="pt-2 border-t border-[var(--border-subtle)]">
                                                 {isTemporaryTransfer && branch ? (
                                                     <div className="space-y-1">
-                                                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                                                        <div className="text-xs text-[var(--text-muted)]">
                                                             {t('staff.schedule.temporary', 'Временный филиал')}:
                                                         </div>
-                                                        <div className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                                                        <div className="text-sm font-medium text-[var(--accent-text)]">
                                                             {formatBranchName(branch.name)}
                                                         </div>
                                                         {homeBranch && (
-                                                            <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                            <div className="text-xs text-[var(--text-muted)] mt-1">
                                                                 {t('staff.schedule.mainBranch', 'Основной')}: {formatBranchName(homeBranch.name)}
                                                             </div>
                                                         )}
                                                     </div>
                                                 ) : homeBranch ? (
                                                     <div>
-                                                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                                                        <div className="text-xs text-[var(--text-muted)]">
                                                             {t('staff.schedule.mainBranch', 'Основной филиал')}:
                                                         </div>
-                                                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                                        <div className="text-sm font-medium text-[var(--text-primary)]">
                                                             {formatBranchName(homeBranch.name)}
                                                         </div>
                                                     </div>
@@ -321,7 +321,7 @@ export default function ViewSchedule({
                 </div>
             </div>
 
-            <div className="text-sm text-gray-500 dark:text-gray-400 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="text-sm text-[var(--text-muted)] pt-4 border-t border-[var(--border-subtle)]">
                 <p>• {t('staff.schedule.managedByOwner', 'Расписание управляется владельцем бизнеса')}</p>
                 <p>• {t('staff.schedule.defaultScheduleHint', 'День без сохранённого графика не настроен: записи на него нет, пока руководитель не задаст часы')}</p>
             </div>

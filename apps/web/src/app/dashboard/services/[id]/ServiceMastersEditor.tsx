@@ -89,21 +89,21 @@ export default function ServiceMastersEditor({
 
     if (loading) {
         return (
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-[var(--text-muted)]">
                 {t('services.masters.loading', 'Загрузка…')}
             </div>
         );
     }
     if (err) {
         return (
-            <div className="text-sm text-red-600">
+            <div className="text-sm text-[var(--status-danger-text)]">
                 {t('services.masters.error', 'Ошибка:')} {err}
             </div>
         );
     }
     if (activeStaff.length === 0) {
         return (
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-[var(--text-muted)]">
                 {t('services.masters.empty', 'В этом филиале нет активных сотрудников.')}
             </div>
         );

@@ -135,13 +135,13 @@ export default function VisitPackagesListClient() {
 
     return (
         <div className="space-y-4 px-3 py-4 sm:space-y-6 sm:px-4 sm:py-6 lg:px-8 lg:py-8">
-            <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-800 dark:bg-gray-900 sm:rounded-2xl sm:p-6">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-lg sm:rounded-2xl sm:p-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div>
-                        <h1 className="mb-1 text-2xl font-bold text-gray-900 dark:text-gray-100 sm:mb-2 sm:text-3xl">
+                        <h1 className="mb-1 text-2xl font-bold text-[var(--text-primary)] sm:mb-2 sm:text-3xl">
                             {t('dashboard.visitPackages.title', 'Пакеты визитов')}
                         </h1>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 sm:text-base">
+                        <p className="text-sm text-[var(--text-secondary)] sm:text-base">
                             {t(
                                 'dashboard.visitPackages.subtitle',
                                 'Типы пакетов для продажи клиентам',
@@ -150,7 +150,7 @@ export default function VisitPackagesListClient() {
                     </div>
                     <Link
                         href="/dashboard/visit-packages/new"
-                        className="flex min-h-11 w-full items-center justify-center gap-2 md:min-h-0 rounded-lg bg-gradient-to-r from-indigo-600 to-pink-600 px-3 py-2 text-xs font-medium text-white shadow-md transition-all duration-200 hover:from-indigo-700 hover:to-pink-700 hover:shadow-lg sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 md:min-h-0 rounded-lg bg-[var(--ink-fill)] px-3 py-2 text-xs font-medium text-[var(--on-ink)] shadow-md transition-all duration-200 hover:bg-[var(--ink-fill-pressed)] hover:shadow-lg sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
@@ -167,19 +167,19 @@ export default function VisitPackagesListClient() {
 
             {financeIsOff && plans.some((plan) => plan.is_active && plan.price != null)
                 ? <div data-testid="plans-finance-off"><AlertBanner variant="info" message={t('sections.financeSale')} compact /></div> : null}
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-800 dark:bg-gray-900 sm:rounded-2xl sm:p-4">
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 shadow-lg sm:rounded-2xl sm:p-4">
                 {loading && (
-                    <div className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    <div className="py-8 text-center text-[var(--text-muted)]">
                         {t('dashboard.integrations.loading', 'Загрузка...')}
                     </div>
                 )}
                 {error && (
-                    <div className="py-6 text-center text-red-600 dark:text-red-400" role="alert">
+                    <div className="py-6 text-center text-[var(--status-danger-text)]" role="alert">
                         {error}
                     </div>
                 )}
                 {!loading && !error && plans.length === 0 && (
-                    <p className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    <p className="py-8 text-center text-[var(--text-muted)]">
                         {t(
                             'dashboard.visitPackages.empty',
                             'Нет типов пакетов. Создайте первый пакет.',
@@ -189,27 +189,27 @@ export default function VisitPackagesListClient() {
                 {!loading && !error && plans.length > 0 && (
                     <table className="stack-table w-full text-left text-sm">
                         <thead>
-                            <tr className="border-b border-gray-200 dark:border-gray-700">
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                            <tr className="border-b border-[var(--border-subtle)]">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.name', 'Название')}
                                 </th>
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.visits', 'Визиты')}
                                 </th>
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.validityDays', 'Срок (дней)')}
                                 </th>
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.discount', 'Скидка')}
                                 </th>
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.binding', 'Привязка')}
                                 </th>
-                                <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
+                                <th className="px-2 py-3 font-medium text-[var(--text-secondary)]">
                                     {t('dashboard.visitPackages.active', 'Статус')}
                                 </th>
                                 <th
-                                    className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300"
+                                    className="px-2 py-3 font-medium text-[var(--text-secondary)]"
                                     aria-label={t('dashboard.visitPackages.actions', 'Действия')}
                                 >
                                     {' '}
@@ -220,29 +220,29 @@ export default function VisitPackagesListClient() {
                             {plans.map((plan) => (
                                 <tr
                                     key={plan.id}
-                                    className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                                    className="border-b border-[var(--border-subtle)] hover:bg-[var(--surface-raised)]"
                                 >
-                                    <td className="px-2 py-3 font-medium text-gray-900 dark:text-gray-100">
+                                    <td className="px-2 py-3 font-medium text-[var(--text-primary)]">
                                         {plan.name_ru}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.visits', 'Визиты')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.visits', 'Визиты')} className="px-2 py-3 text-[var(--text-secondary)]">
                                         {plan.visit_count}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.validityDays', 'Срок (дней)')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.validityDays', 'Срок (дней)')} className="px-2 py-3 text-[var(--text-secondary)]">
                                         {plan.validity_days}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.discount', 'Скидка')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.discount', 'Скидка')} className="px-2 py-3 text-[var(--text-secondary)]">
                                         {formatDiscount(plan)}
                                     </td>
-                                    <td data-label={t('dashboard.visitPackages.binding', 'Привязка')} className="px-2 py-3 text-xs text-gray-600 dark:text-gray-400">
+                                    <td data-label={t('dashboard.visitPackages.binding', 'Привязка')} className="px-2 py-3 text-xs text-[var(--text-secondary)]">
                                         {formatBinding(plan)}
                                     </td>
                                     <td className="px-2 py-3">
                                         <span
                                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                                                 plan.is_active
-                                                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                                    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                                                    ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                                                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
                                             }`}
                                         >
                                             {plan.is_active
@@ -254,7 +254,7 @@ export default function VisitPackagesListClient() {
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                             <Link
                                                 href={`/dashboard/visit-packages/${plan.id}`}
-                                                className="inline-flex items-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                className="inline-flex items-center text-sm font-medium text-[var(--accent-text)] hover:underline"
                                             >
                                                 {t('dashboard.visitPackages.edit', 'Изменить')}
                                             </Link>
@@ -262,7 +262,7 @@ export default function VisitPackagesListClient() {
                                                 <button
                                                     type="button"
                                                     onClick={() => setConfirmPlanId(plan.id)}
-                                                    className="text-sm font-medium text-red-600 hover:underline dark:text-red-400"
+                                                    className="text-sm font-medium text-[var(--status-danger-text)] hover:underline"
                                                 >
                                                     {t(
                                                         'dashboard.visitPackages.deactivate',

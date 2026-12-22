@@ -117,13 +117,13 @@ export default function StaffBookingsView({
 
     function getStatusBadge(status: string) {
         const statusMap: Record<string, { labelKey: string; className: string }> = {
-            hold: { labelKey: 'staff.cabinet.status.hold', className: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' },
-            confirmed: { labelKey: 'staff.cabinet.status.confirmed', className: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
-            paid: { labelKey: 'staff.cabinet.status.paid', className: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
-            cancelled: { labelKey: 'staff.cabinet.status.cancelled', className: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' },
-            no_show: { labelKey: 'staff.cabinet.status.noShow', className: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400' },
+            hold: { labelKey: 'staff.cabinet.status.hold', className: 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]' },
+            confirmed: { labelKey: 'staff.cabinet.status.confirmed', className: 'bg-[var(--status-info-soft)] text-[var(--status-info-text)]' },
+            paid: { labelKey: 'staff.cabinet.status.paid', className: 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]' },
+            cancelled: { labelKey: 'staff.cabinet.status.cancelled', className: 'bg-[var(--status-danger-soft)] text-[var(--status-danger-text)]' },
+            no_show: { labelKey: 'staff.cabinet.status.noShow', className: 'bg-[var(--surface-raised)] text-[var(--text-primary)]' },
         };
-        const s = statusMap[status] || { labelKey: '', className: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400' };
+        const s = statusMap[status] || { labelKey: '', className: 'bg-[var(--surface-raised)] text-[var(--text-primary)]' };
         const label = s.labelKey ? t(s.labelKey, status) : status;
         return (
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${s.className}`}>
@@ -139,25 +139,25 @@ export default function StaffBookingsView({
     const asked = new Set(useOpenCancelRequests(bizId).map((request) => request.booking_id));
 
     return (
-        <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
+        <main className="min-h-screen bg-[var(--surface-canvas)]">
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
                 {/* Заголовок */}
                 <Card variant="elevated" className="p-6">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <h1 className="text-2xl font-bold sm:text-3xl text-gray-900 dark:text-gray-100 mb-2">
+                            <h1 className="text-2xl font-bold sm:text-3xl text-[var(--text-primary)] mb-2">
                                 {t('staff.cabinet.bookings.title', 'Мои записи')}
                             </h1>
-                            <p className="text-gray-600 dark:text-gray-400">
+                            <p className="text-[var(--text-secondary)]">
                                 {t('staff.cabinet.bookings.subtitle', 'Управляйте своими записями')}
                             </p>
                         </div>
-                        <div className="grid grid-cols-2 sm:flex sm:flex-row gap-1 sm:gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
+                        <div className="grid grid-cols-2 sm:flex sm:flex-row gap-1 sm:gap-2 bg-[var(--surface-raised)] p-1 rounded-lg">
                             <button
                                 className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'upcoming'
-                                        ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                        ? 'bg-[var(--surface-card)] text-[var(--accent-text)] shadow-sm'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                                 onClick={() => setTab('upcoming')}
                             >
@@ -168,8 +168,8 @@ export default function StaffBookingsView({
                             <button
                                 className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'past'
-                                        ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                        ? 'bg-[var(--surface-card)] text-[var(--accent-text)] shadow-sm'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                                 onClick={() => setTab('past')}
                             >
@@ -180,8 +180,8 @@ export default function StaffBookingsView({
                             <button
                                 className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'create'
-                                        ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                        ? 'bg-[var(--surface-card)] text-[var(--accent-text)] shadow-sm'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 } col-span-2`}
                                 onClick={() => setTab('create')}
                             >
@@ -204,7 +204,7 @@ export default function StaffBookingsView({
                     />
                 ) : bookings.length === 0 ? (
                     <Card variant="elevated" className="p-8 text-center">
-                        <p className="text-gray-500 dark:text-gray-400">
+                        <p className="text-[var(--text-muted)]">
                             {tab === 'upcoming' 
                                 ? t('staff.cabinet.bookings.empty.upcoming', 'Нет предстоящих записей')
                                 : t('staff.cabinet.bookings.empty.past', 'Нет прошедших записей')
@@ -231,7 +231,7 @@ export default function StaffBookingsView({
                                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                                         <div className="flex-1 space-y-3 min-w-0">
                                             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                                                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 break-words flex-1 min-w-0 sm:truncate">
+                                                <h3 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] break-words flex-1 min-w-0 sm:truncate">
                                                     {serviceName}
                                                 </h3>
                                                 <div className="flex flex-shrink-0 flex-wrap gap-1">
@@ -246,23 +246,23 @@ export default function StaffBookingsView({
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
                                                 <div>
-                                                    <div className="text-gray-500 dark:text-gray-400 mb-1">
+                                                    <div className="text-[var(--text-muted)] mb-1">
                                                         {t('staff.cabinet.bookings.card.time', 'Время')}
                                                     </div>
-                                                    <div className="font-medium text-gray-900 dark:text-gray-100">
+                                                    <div className="font-medium text-[var(--text-primary)]">
                                                         {formatVisit(booking.start_at, booking.end_at)}
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <div className="text-gray-500 dark:text-gray-400 mb-1">
+                                                    <div className="text-[var(--text-muted)] mb-1">
                                                         {t('staff.cabinet.bookings.card.client', 'Клиент')}
                                                     </div>
-                                                    <div className="flex items-center gap-1.5 font-medium text-gray-900 dark:text-gray-100">
+                                                    <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                                                         {clientName}
                                                         {pins.has(booking.id) ? <ImportantBadge /> : null}
                                                     </div>
                                                     {booking.client_phone && (
-                                                        <div className="text-sm text-gray-600 dark:text-gray-400">{booking.client_phone}</div>
+                                                        <div className="text-sm text-[var(--text-secondary)]">{booking.client_phone}</div>
                                                     )}
                                                     <ClientCardLauncher
                                                         className="mt-1 block"
@@ -274,16 +274,16 @@ export default function StaffBookingsView({
                                                     />
                                                 </div>
                                                 <div>
-                                                    <div className="text-gray-500 dark:text-gray-400 mb-1">
+                                                    <div className="text-[var(--text-muted)] mb-1">
                                                         {t('staff.cabinet.bookings.card.branch', 'Филиал')}
                                                     </div>
-                                                    <div className="font-medium text-gray-900 dark:text-gray-100">{branchName}</div>
+                                                    <div className="font-medium text-[var(--text-primary)]">{branchName}</div>
                                                 </div>
                                                 <div>
-                                                    <div className="text-gray-500 dark:text-gray-400 mb-1">
+                                                    <div className="text-[var(--text-muted)] mb-1">
                                                         {t('staff.cabinet.bookings.card.business', 'Бизнес')}
                                                     </div>
-                                                    <div className="font-medium text-gray-900 dark:text-gray-100">{businessName}</div>
+                                                    <div className="font-medium text-[var(--text-primary)]">{businessName}</div>
                                                 </div>
                                             </div>
                                         </div>

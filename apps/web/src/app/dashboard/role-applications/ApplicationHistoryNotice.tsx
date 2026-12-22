@@ -14,7 +14,7 @@ export function ApplicationHistoryNotice({ count, flags }: { count: number; flag
 
     return (
         <details className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-emphasis)] p-3 text-sm text-[var(--text-secondary)]">
-            <summary className="cursor-pointer rounded font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+            <summary className="cursor-pointer rounded font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]">
                 {repeated
                     ? t('dashboard.applicationHistory.repeat', 'Повторная заявка')
                     : t('dashboard.applicationHistory.title', 'Сведения о предыдущих подачах')}

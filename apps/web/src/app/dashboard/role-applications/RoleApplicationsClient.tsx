@@ -316,7 +316,7 @@ export function RoleApplicationsClient() {
                                         checked={isActive}
                                         onChange={(event) => setIsActive(event.target.checked)}
                                         disabled={actionId !== null}
-                                        className="mt-1 h-4 w-4 shrink-0 accent-indigo-500"
+                                        className="mt-1 h-4 w-4 shrink-0 accent-[var(--ink-fill)]"
                                     />
                                     <span>
                                         <b className="text-[var(--text-primary)]">{t('dashboard.roleApplications.activateNow', 'Активировать сотрудника сразу')}</b><br />
@@ -350,8 +350,8 @@ export function RoleApplicationsClient() {
                         ) : null}
 
                         {application.active_block_id ? (
-                            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-                                <span className="text-sm text-amber-800 dark:text-amber-200">
+                            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--status-warning-border)] bg-amber-500/10 p-3">
+                                <span className="text-sm text-[var(--status-warning-text)]">
                                     {t('dashboard.roleApplications.blocked', 'Подача заявок этого пользователя в бизнес заблокирована.')}
                                 </span>
                                 <Button

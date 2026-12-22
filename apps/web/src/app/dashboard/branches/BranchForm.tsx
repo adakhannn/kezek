@@ -114,14 +114,14 @@ export default function BranchForm({
 
             {/* Карта Яндекса для выбора адреса */}
             <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[var(--text-secondary)]">
                     {t('branches.form.addressLabel', 'Адрес и местоположение')}
                 </label>
-                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-2">
-                    <p className="text-sm text-blue-800 dark:text-blue-300 font-medium mb-1">
+                <div className="bg-[var(--status-info-soft)] border border-[var(--status-info-border)] rounded-lg p-3 mb-2">
+                    <p className="text-sm text-[var(--status-info-text)] font-medium mb-1">
                         {t('branches.form.addressHint', 'Как выбрать адрес:')}
                     </p>
-                    <ul className="text-xs text-blue-700 dark:text-blue-400 space-y-1 list-disc list-inside">
+                    <ul className="text-xs text-[var(--status-info-text)] space-y-1 list-disc list-inside">
                         <li>{t('branches.form.addressHint1', 'Используйте поиск в верхнем левом углу карты для поиска адреса')}</li>
                         <li>{t('branches.form.addressHint2', 'Или кликните по карте в нужном месте — адрес определится автоматически')}</li>
                         <li>{t('branches.form.addressHint3', 'Метку можно перетаскивать для уточнения местоположения')}</li>
@@ -139,7 +139,7 @@ export default function BranchForm({
                         }
                     }}
                 />
-                <div className="text-xs text-gray-500 dark:text-gray-400">
+                <div className="text-xs text-[var(--text-muted)]">
                     {t('branches.form.coordinates', 'Координаты:')} {lat ? lat.toFixed(6) : '—'}, {lon ? lon.toFixed(6) : '—'}
                 </div>
             </div>
@@ -232,15 +232,15 @@ export default function BranchForm({
                 </div>
             </div>
 
-            <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center gap-3 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
                 <input
                     id="is_active"
                     type="checkbox"
                     checked={!!form.is_active}
                     onChange={(e)=>setForm(f=>({...f, is_active: e.target.checked }))}
-                    className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded border-gray-300 dark:border-gray-700"
+                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
                 />
-                <label htmlFor="is_active" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+                <label htmlFor="is_active" className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
                     {t('branches.form.active', 'Активен (отображается клиентам)')}
                 </label>
             </div>

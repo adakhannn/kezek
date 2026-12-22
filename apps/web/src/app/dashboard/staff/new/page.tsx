@@ -59,7 +59,7 @@ export default async function NewStaffPage({ searchParams }: { searchParams?: Se
         const t = await getT();
         errorMessage = e instanceof Error ? e.message : t('staff.new.errors.noAccess', 'Нет доступа');
     }
-    if (errorMessage !== null) return <main className="p-6 text-red-600">{errorMessage}</main>;
+    if (errorMessage !== null) return <main className="p-6 text-[var(--status-danger-text)]">{errorMessage}</main>;
     if (loadFailed) return <LoadFailedNotice page />;
     return <NewStaffPageClient branches={branches} canAddSelfAsStaff={canAddSelfAsStaff} linkStaff={linkStaff} />;
 }

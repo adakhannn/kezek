@@ -16,10 +16,10 @@ type DashboardQuickActionsCardProps = {
 
 const focusToneClasses: Record<DashboardHomeFocus['tone'], string> = {
     warning:
-        'border-amber-200 bg-amber-50/85 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-50',
-    info: 'border-indigo-200 bg-indigo-50/85 text-indigo-950 dark:border-indigo-800/70 dark:bg-indigo-950/30 dark:text-indigo-50',
+        'border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] text-[var(--text-primary)]',
+    info: 'border-[var(--border-default)] bg-[var(--surface-raised)] text-[var(--accent-text)]',
     success:
-        'border-emerald-200 bg-emerald-50/85 text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/30 dark:text-emerald-50',
+        'border-[var(--status-success-border)] bg-[var(--status-success-soft)] text-[var(--text-primary)]',
 };
 
 export function DashboardQuickActionsCard({

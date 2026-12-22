@@ -134,9 +134,9 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.stats.bookingsTodayHint', 'в календаре записи'),
             href: '/dashboard/bookings',
             actionLabel: t('dashboard.kpi.openCalendar', 'Открыть календарь'),
-            borderClassName: 'border-indigo-100 hover:border-indigo-200 dark:border-indigo-900/40',
-            iconWrapperClassName: 'bg-indigo-50 text-indigo-500 dark:bg-indigo-950/40',
-            linkClassName: 'text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300',
+            borderClassName: 'border-[var(--border-default)] hover:border-[var(--border-strong)]',
+            iconWrapperClassName: 'bg-[var(--surface-raised)] text-[var(--accent-text)]',
+            linkClassName: 'text-[var(--accent-text)] hover:text-[var(--text-secondary)]',
             icon: (
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                     <path
@@ -155,9 +155,9 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.stats.activeStaffHint', 'готовы принимать клиентов'),
             href: '/dashboard/staff',
             actionLabel: t('dashboard.kpi.manageStaff', 'Управлять сотрудниками'),
-            borderClassName: 'border-emerald-100 hover:border-emerald-200 dark:border-emerald-900/40',
-            iconWrapperClassName: 'bg-emerald-50 text-emerald-500 dark:bg-emerald-950/40',
-            linkClassName: 'text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300',
+            borderClassName: 'border-[var(--status-success-border)] hover:border-[var(--status-success-border)]',
+            iconWrapperClassName: 'bg-[var(--status-success-soft)] text-[var(--status-success)]',
+            linkClassName: 'text-[var(--status-success-text)] hover:text-[var(--status-success-text)]',
             icon: (
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                     <path
@@ -176,9 +176,9 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.kpi.activeServicesHint', 'доступны для записи'),
             href: '/dashboard/services',
             actionLabel: t('dashboard.kpi.goToServices', 'Перейти к услугам'),
-            borderClassName: 'border-sky-100 hover:border-sky-200 dark:border-sky-900/40',
-            iconWrapperClassName: 'bg-sky-50 text-sky-500 dark:bg-sky-950/40',
-            linkClassName: 'text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300',
+            borderClassName: 'border-[var(--status-info-border)] hover:border-[var(--status-info-border)]',
+            iconWrapperClassName: 'bg-[var(--status-info-soft)] text-[var(--status-info)]',
+            linkClassName: 'text-[var(--status-info-text)] hover:text-[var(--status-info-text)]',
             icon: (
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                     <path
@@ -220,7 +220,7 @@ export function getDashboardHomeViewModel(
         hint: t('dashboard.quickActions.addBranchHint', 'адрес и часы работы'),
         emphasis: t('dashboard.quickActions.addBranchEmphasis', 'Первый шаг'),
         className:
-            'border-amber-500/25 bg-amber-500/[0.07] text-[var(--text-primary)] hover:border-amber-400/55 hover:bg-amber-500/[0.12]',
+            'border-[var(--status-warning-border)] bg-amber-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-warning)] hover:bg-amber-500/[0.12]',
         hintClassName: 'text-[var(--text-muted)]',
     };
 
@@ -234,7 +234,7 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.quickActions.openCalendarHint', 'посмотреть ближайшие записи'),
             emphasis: t('dashboard.quickActions.openCalendarEmphasis', 'Контроль дня'),
             className:
-                'border-indigo-500/25 bg-indigo-500/[0.07] text-[var(--text-primary)] hover:border-indigo-400/55 hover:bg-indigo-500/[0.12]',
+                'border-[var(--border-default)] bg-indigo-500/[0.07] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-indigo-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
         },
         {
@@ -244,7 +244,7 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.quickActions.addStaffHint', 'усилить команду или открыть новую смену'),
             emphasis: t('dashboard.quickActions.addStaffEmphasis', 'Рост команды'),
             className:
-                'border-emerald-500/25 bg-emerald-500/[0.07] text-[var(--text-primary)] hover:border-emerald-400/55 hover:bg-emerald-500/[0.12]',
+                'border-[var(--status-success-border)] bg-emerald-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-success)] hover:bg-emerald-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
         },
         {
@@ -254,7 +254,7 @@ export function getDashboardHomeViewModel(
             hint: t('dashboard.quickActions.addServiceHint', 'обновить каталог, цену и длительность'),
             emphasis: t('dashboard.quickActions.addServiceEmphasis', 'Каталог услуг'),
             className:
-                'border-sky-500/25 bg-sky-500/[0.07] text-[var(--text-primary)] hover:border-sky-400/55 hover:bg-sky-500/[0.12]',
+                'border-[var(--status-info-border)] bg-sky-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-info)] hover:bg-sky-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
         },
         {
@@ -275,25 +275,25 @@ export function getDashboardHomeViewModel(
                   key: 'reviews',
                   label: t('dashboard.rating.factor.reviews', 'Отзывы'),
                   value: props.ratingWeights.reviews,
-                  dotClassName: 'bg-emerald-500',
+                  dotClassName: 'bg-[var(--status-success)]',
               },
               {
                   key: 'productivity',
                   label: t('dashboard.rating.factor.productivity', 'Количество клиентов'),
                   value: props.ratingWeights.productivity,
-                  dotClassName: 'bg-indigo-500',
+                  dotClassName: 'bg-[var(--ink-fill)]',
               },
               {
                   key: 'loyalty',
                   label: t('dashboard.rating.factor.loyalty', 'Возвращаемость клиентов'),
                   value: props.ratingWeights.loyalty,
-                  dotClassName: 'bg-sky-500',
+                  dotClassName: 'bg-[var(--status-info)]',
               },
               {
                   key: 'discipline',
                   label: t('dashboard.rating.factor.discipline', 'Дисциплина'),
                   value: props.ratingWeights.discipline,
-                  dotClassName: 'bg-rose-500',
+                  dotClassName: 'bg-[var(--status-danger)]',
               },
           ]
         : [];

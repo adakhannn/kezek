@@ -53,7 +53,7 @@ export function DashboardBookingsListSection({
 
     return (
         <>
-            <section className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-3 sm:p-4 lg:p-6 shadow-lg border border-gray-200 dark:border-gray-800 space-y-3 sm:space-y-4">
+            <section className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-3 sm:p-4 lg:p-6 shadow-lg border border-[var(--border-subtle)] space-y-3 sm:space-y-4">
                 <BookingFilters
                     statusFilter={statusFilter}
                     branchFilter={branchFilter}

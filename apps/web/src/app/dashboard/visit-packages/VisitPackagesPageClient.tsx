@@ -17,14 +17,14 @@ export default function VisitPackagesPageClient() {
 
     return (
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
-            <div className="flex flex-wrap gap-2 border-b border-gray-200 dark:border-gray-800 pb-2">
+            <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-2">
                 <button
                     type="button"
                     onClick={() => setTab('plans')}
                     className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
                         tab === 'plans'
-                            ? 'bg-white dark:bg-gray-900 border border-b-0 border-gray-200 dark:border-gray-800 -mb-0.5 text-indigo-600 dark:text-indigo-400'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                            ? 'bg-[var(--surface-card)] border border-b-0 border-[var(--border-subtle)] -mb-0.5 text-[var(--accent-text)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
                     {t('dashboard.visitPackages.tabPlans', 'Типы пакетов')}
@@ -34,8 +34,8 @@ export default function VisitPackagesPageClient() {
                     onClick={() => setTab('sold')}
                     className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
                         tab === 'sold'
-                            ? 'bg-white dark:bg-gray-900 border border-b-0 border-gray-200 dark:border-gray-800 -mb-0.5 text-indigo-600 dark:text-indigo-400'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                            ? 'bg-[var(--surface-card)] border border-b-0 border-[var(--border-subtle)] -mb-0.5 text-[var(--accent-text)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
                     {t('dashboard.visitPackages.tabSold', 'Проданные пакеты')}
@@ -45,8 +45,8 @@ export default function VisitPackagesPageClient() {
                     onClick={() => setTab('uses')}
                     className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
                         tab === 'uses'
-                            ? 'bg-white dark:bg-gray-900 border border-b-0 border-gray-200 dark:border-gray-800 -mb-0.5 text-indigo-600 dark:text-indigo-400'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                            ? 'bg-[var(--surface-card)] border border-b-0 border-[var(--border-subtle)] -mb-0.5 text-[var(--accent-text)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
                     {t('dashboard.visitPackages.tabUses')}

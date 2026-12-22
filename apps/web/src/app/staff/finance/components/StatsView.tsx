@@ -80,10 +80,10 @@ export function StatsView({
     return (
         <Card variant="elevated" className="p-6 space-y-4">
             <div className="flex items-center justify-between mb-2">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                     {t('staff.finance.stats.title', 'Общая статистика по сменам')}
                 </h2>
-                <div className="text-xs text-gray-500 dark:text-gray-400">
+                <div className="text-xs text-[var(--text-muted)]">
                     {t('staff.finance.stats.totalShifts', 'Всего закрытых смен')}: {allShiftsCount}
                 </div>
             </div>
@@ -105,18 +105,18 @@ export function StatsView({
             {/* The master's own money first: earnings, then what is paid and still to pay. The salon's
                 share is the owner's figure (docs/FINANCE_RULES.md glossary), as in the app. */}
             {noAmounts ? null : <div className="grid sm:grid-cols-3 gap-4 text-sm">
-                <div data-testid="my-earnings" className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/50 dark:bg-emerald-900/20">
-                    <div className="text-emerald-700 dark:text-emerald-300">{t('finance.yourEarnings', 'Ваш заработок')}</div>
-                    <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{money(stats.totalMaster)}</div>
+                <div data-testid="my-earnings" className="space-y-1 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-soft)] p-3">
+                    <div className="text-[var(--status-success-text)]">{t('finance.yourEarnings', 'Ваш заработок')}</div>
+                    <div className="text-2xl font-bold text-[var(--status-success-text)]">{money(stats.totalMaster)}</div>
                 </div>
                 <div className="space-y-1 p-3">
-                    <div className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Выручка')}</div>
-                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">{money(stats.totalAmount)}</div>
+                    <div className="text-[var(--text-secondary)]">{t('finance.turnover', 'Выручка')}</div>
+                    <div className="text-lg font-semibold text-[var(--text-primary)]">{money(stats.totalAmount)}</div>
                 </div>
             </div>}
             <MyPayoutsSummary dateFrom={payoutRange.dateFrom} dateTo={payoutRange.dateTo} allTime={statsPeriod === 'all'} />
             {stats.totalLateMinutes > 0 && (
-                <div className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+                <div className="mt-3 text-sm text-[var(--status-warning-text)]">
                     {t('staff.finance.stats.totalLate', 'Опоздания')}: {stats.totalLateMinutes} {t('staff.finance.shift.minutes', 'мин')}
                 </div>
             )}

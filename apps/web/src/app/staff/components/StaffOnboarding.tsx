@@ -81,18 +81,18 @@ export function StaffOnboarding() {
     ] as const;
 
     return (
-        <Card variant="elevated" className="p-4 sm:p-5 border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30">
+        <Card variant="elevated" className="p-4 sm:p-5 border-2 border-[var(--border-default)] bg-[var(--surface-raised)]">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="flex-1">
-                    <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400">
+                    <h2 className="text-lg font-bold text-[var(--text-primary)] mb-1 flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-raised)] text-[var(--accent-text)]">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                         </span>
                         {t('staff.onboarding.title', 'Кратко о разделах')}
                     </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    <p className="text-sm text-[var(--text-secondary)] mb-4">
                         {t('staff.onboarding.subtitle', 'Здесь вы можете управлять записями, расписанием и учётом смен.')}
                     </p>
                     <ul className="space-y-3">
@@ -100,16 +100,16 @@ export function StaffOnboarding() {
                             <li key={item.href}>
                                 <Link
                                     href={item.href}
-                                    className="flex gap-3 p-2.5 rounded-lg text-left transition-colors hover:bg-indigo-100/80 dark:hover:bg-indigo-900/30 group"
+                                    className="flex gap-3 p-2.5 rounded-lg text-left transition-colors hover:bg-[var(--surface-raised)] group"
                                 >
-                                    <span className="text-indigo-600 dark:text-indigo-400 mt-0.5 group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                                    <span className="text-[var(--accent-text)] mt-0.5 group-hover:text-[var(--text-secondary)]">
                                         {item.icon}
                                     </span>
                                     <div>
-                                        <span className="font-medium text-gray-900 dark:text-gray-100 block text-sm">
+                                        <span className="font-medium text-[var(--text-primary)] block text-sm">
                                             {t(item.titleKey, '')}
                                         </span>
-                                        <span className="text-xs text-gray-600 dark:text-gray-400">
+                                        <span className="text-xs text-[var(--text-secondary)]">
                                             {t(item.hintKey, '')}
                                         </span>
                                     </div>
@@ -121,7 +121,7 @@ export function StaffOnboarding() {
                 <button
                     type="button"
                     onClick={store.dismiss}
-                    className="flex-shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 transition-colors"
+                    className="flex-shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-[var(--ink-fill)] text-[var(--on-ink)] hover:bg-[var(--ink-fill-pressed)] transition-colors"
                 >
                     {t('staff.onboarding.dismiss', 'Понятно')}
                 </button>

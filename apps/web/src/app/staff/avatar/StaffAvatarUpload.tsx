@@ -186,7 +186,7 @@ export default function StaffAvatarUpload({
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-4">
-                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-300 bg-gray-200 dark:border-gray-600 dark:bg-gray-700">
+                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-[var(--border-default)] bg-[var(--surface-raised)]">
                     {preview ? (
                         <NextImage
                             unoptimized
@@ -201,7 +201,7 @@ export default function StaffAvatarUpload({
                             }}
                         />
                     ) : (
-                        <div className="flex h-full w-full items-center justify-center text-gray-400 dark:text-gray-500">
+                        <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
                             <svg className="h-12 w-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                             </svg>
@@ -262,14 +262,14 @@ export default function StaffAvatarUpload({
                             onClick={handleRemove}
                             disabled={uploading}
                             isLoading={uploading}
-                            className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                            className="text-[var(--status-danger-text)] hover:text-[var(--status-danger-text)]"
                         >
                             {t('staff.avatar.remove', 'Remove photo')}
                         </Button>
                     )}
                 </div>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-[var(--text-muted)]">
                 {t('staff.avatar.hint', 'Recommended size: square image (e.g., 200x200px). Maximum file size: 5MB')}
             </p>
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />

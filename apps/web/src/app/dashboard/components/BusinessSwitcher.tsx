@@ -233,7 +233,7 @@ export function BusinessSwitcher({ serverCurrentBizId }: { serverCurrentBizId?: 
                                     {switchingBusiness?.id === business.id ? (
                                         <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-[var(--accent-primary)] border-t-transparent" />
                                     ) : active ? (
-                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-success)]" />
                                     ) : null}
                                 </button>
                             );
