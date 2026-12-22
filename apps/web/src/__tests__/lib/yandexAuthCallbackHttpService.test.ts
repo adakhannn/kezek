@@ -74,6 +74,46 @@ describe('yandexAuthCallbackHttpService', () => {
         expect(runYandexAuthCallbackRoute).not.toHaveBeenCalled();
     });
 
+    describe('an attempt the app began (audit U3)', () => {
+        const challenge = 'c'.repeat(64);
+        beforeEach(() => jest.mocked(consumeYandexOAuthState).mockResolvedValue({ returnPath: `/auth/app-return?challenge=${challenge}` }));
+
+        test('passes the stored challenge on and opens the app with the one-time code', async () => {
+            jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, redirectUrl: 'kezek://auth/yandex?code=grant' });
+            const response = await runYandexAuthCallbackHttp(request(`state=${state}&code=code&challenge=${'d'.repeat(64)}`));
+            expect(jest.mocked(runYandexAuthCallbackRoute).mock.calls[0][0].appCodeChallenge).toBe(challenge);
+            expect(response.headers.get('location')).toBe('kezek://auth/yandex?code=grant');
+        });
+
+        test.each([
+            ['https://example.invalid/auth/sign-in?error=access_denied', 'access_denied'],
+            ['https://example.invalid/auth/sign-in?error=%D0%9E%D1%88%D0%B8%D0%B1%D0%BA%D0%B0', 'yandex_failed'],
+        ])('a refusal goes back to the app as a code: %s', async (redirectUrl, code) => {
+            jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: false, redirectUrl });
+            const response = await runYandexAuthCallbackHttp(request());
+            expect(response.headers.get('location')).toBe(`kezek://auth/yandex?error=${code}`);
+        });
+
+        test('a session address of the site is never handed to the app', async () => {
+            jest.mocked(runYandexAuthCallbackRoute).mockResolvedValue({ ok: true, redirectUrl: 'https://example.invalid/auth/callback#access_token=secret' });
+            const response = await runYandexAuthCallbackHttp(request());
+            expect(response.headers.get('location')).toBe('kezek://auth/yandex?error=yandex_failed');
+        });
+
+        test('an unexpected failure is told to the app', async () => {
+            jest.mocked(runYandexAuthCallbackRoute).mockRejectedValue(new Error('down'));
+            const response = await runYandexAuthCallbackHttp(request());
+            expect(response.headers.get('location')).toBe('kezek://auth/yandex?error=yandex_unavailable');
+        });
+
+        test('linking an identity never becomes a sign-in of the app', async () => {
+            cookieValues.set('kezek_yandex_link_state', state);
+            jest.mocked(createSupabaseServerClient).mockResolvedValue({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'caller' } }, error: null }) } } as never);
+            await runYandexAuthCallbackHttp(request());
+            expect(jest.mocked(runYandexAuthCallbackRoute).mock.calls[0][0].appCodeChallenge).toBeUndefined();
+        });
+    });
+
     test('a second callback cannot reuse a consumed attempt', async () => {
         jest.mocked(consumeYandexOAuthState).mockResolvedValueOnce({ returnPath: '/' }).mockResolvedValueOnce(null);
         await runYandexAuthCallbackHttp(request());

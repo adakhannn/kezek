@@ -13,6 +13,7 @@ export const colors = {
         telegramButtonBorder: '#229ED9',
         telegramButtonText: '#38bdf8',
         whatsAppButtonBorder: '#25D366',
+        yandexMark: '#FC3F1D',
     },
     /*
      * Direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §2.1, dark column). Actions and

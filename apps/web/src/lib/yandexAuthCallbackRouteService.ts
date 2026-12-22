@@ -30,11 +30,14 @@ export async function runYandexAuthCallbackRoute({
     env,
     fetchImpl = fetch,
     linkUserId,
+    appCodeChallenge,
 }: {
     requestUrl: string;
     env: NodeJS.ProcessEnv;
     fetchImpl?: typeof fetch;
     linkUserId?: string;
+    /** The app began the sign-in: it gets a one-time grant bound to this challenge, not a session. */
+    appCodeChallenge?: string;
 }): Promise<YandexAuthCallbackRouteResult> {
     const { searchParams } = new URL(requestUrl);
     const code = searchParams.get('code');
@@ -115,6 +118,7 @@ export async function runYandexAuthCallbackRoute({
         origin,
         redirectTo,
         linkUserId,
+        ...(appCodeChallenge ? { appCodeChallenge } : {}),
     });
 
     return {

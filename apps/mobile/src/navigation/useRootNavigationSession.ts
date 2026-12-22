@@ -11,6 +11,7 @@ import { getMobileApiUrl } from '../lib/apiUrl';
 import { fetchWithTimeout } from '../lib/fetchWithTimeout';
 import { supabase } from '../lib/supabase';
 import { logDebug, logError, logWarn, maskUrl } from '../lib/log';
+import { isYandexReturnUrl, takeYandexVerifier, yandexReturnParam } from '../lib/yandexSignIn';
 
 const AUTH_CALLBACK_DEDUP_TTL_MS = 2 * 60 * 1000;
 export { getMobileApiUrl };
@@ -113,8 +114,28 @@ export async function exchangeViaMobileApi(exchangeCode: string, apiUrl: string,
     await setSessionFromTokens(accessToken, refreshToken);
 }
 
-export async function handleDeepLinkAuth(url: string, _apiUrl?: string): Promise<boolean> {
-    if (!url || !isAuthCallbackUrl(url)) {
+/**
+ * The way back from the Yandex sign-in: the code is worth something only with the secret this device kept
+ * when it began (a link made by somebody else finds none, or another one).
+ */
+async function processYandexReturnUrl(url: string, apiUrl: string): Promise<boolean> {
+    const code = yandexReturnParam(url, 'code');
+    try {
+        const codeVerifier = await takeYandexVerifier();
+        if (!code || !codeVerifier) return false;
+        await exchangeViaMobileApi(code, apiUrl, codeVerifier);
+        markAuthCallbackProcessed(url);
+        return true;
+    } catch (error) {
+        if (isAccountSuspendedError(error)) await endSuspendedSession('RootNavigatorSession', error);
+        else logError('RootNavigatorSession', 'Failed to finish the Yandex sign-in', error);
+        return false;
+    }
+}
+
+export async function handleDeepLinkAuth(url: string, apiUrl: string = getMobileApiUrl()): Promise<boolean> {
+    const isYandex = !!url && isYandexReturnUrl(url);
+    if (!url || (!isYandex && !isAuthCallbackUrl(url))) {
         return false;
     }
 
@@ -133,7 +154,7 @@ export async function handleDeepLinkAuth(url: string, _apiUrl?: string): Promise
         return inFlight;
     }
 
-    const exchange = processAuthCallbackUrl(url).finally(() => {
+    const exchange = (isYandex ? processYandexReturnUrl(url, apiUrl) : processAuthCallbackUrl(url)).finally(() => {
         inFlightAuthCallbacks.delete(url);
     });
     inFlightAuthCallbacks.set(url, exchange);

@@ -76,6 +76,16 @@ export const authSignInStyles = StyleSheet.create({
     minHeight: 52,
   },
 
+  // Ionicons has no Yandex logo: the letter of the brand, as wide as the other marks.
+  yandexMark: {
+    width: 20,
+    fontSize: 19,
+    lineHeight: 22,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: colors.auth.yandexMark,
+  },
+
   // Apple draws its own colours and title; only the size is ours (the method button height).
   appleButton: {
     width: '100%',

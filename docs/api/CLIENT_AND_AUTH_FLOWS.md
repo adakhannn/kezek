@@ -83,6 +83,15 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Limiter | Нет |
 | Effects | После consume обращается к token/profile API Yandex; находит/создаёт пользователя и profile, связывает identity, синхронизирует email. Если email Yandex уже занят, вход присоединяется к существующему аккаунту только когда тот подтвердил этот адрес (`find_accounts_by_contact`, ARCH-03); иначе redirect на вход по email. Sign-in вызывает [verifiedIdentitySession](../../apps/web/src/lib/verifiedIdentitySession.ts): generateLink + verifyOtp без сброса существующего пароля; проверяется целевой user ID. Link не создаёт новую session. Часть profile/email/metadata ошибок только логируется. Callback очищает cookies обеих веток |
 
+<!-- api-contract: GET /auth/callback-yandex -->
+### GET `/auth/callback-yandex`
+
+Источники: [route](../../apps/web/src/app/auth/callback-yandex/route.ts) → [HTTP](../../apps/web/src/lib/yandexAuthCallbackHttpService.ts).
+
+Адрес, зарегистрированный у Яндекса. Серверный обработчик, а не страница: вызывает тот же код, что и `/api/auth/yandex/callback`, контракт тот же.
+
+**Вход из приложения** (с 22 декабря 2026, аудит U3). Приложение открывает в браузере `GET /api/auth/yandex/start?app_challenge=<sha256 hex>` и хранит исходный секрет у себя. Challenge сохраняется вместе с одноразовым state, поэтому подменить его при возврате нельзя. После проверки у Яндекса сервер возвращает в приложение `kezek://auth/yandex?code=…`; сессию по этому коду выдаёт `POST /api/auth/mobile-exchange` только вместе с секретом. Любой отказ после принятого state приходит как `kezek://auth/yandex?error=<код>`, в том числе `access_denied`, `email_taken`, `yandex_failed`. Токены в ссылку не попадают. На устройстве не проверено.
+
 Изменение 9–10 ноября 2026: [HTTP cases](../../apps/web/src/__tests__/lib/yandexAuthCallbackHttpService.test.ts), [start cases](../../apps/web/src/__tests__/api/auth/yandex-start.test.ts), [state adapter](../../apps/web/src/__tests__/lib/yandexOAuthState.test.ts) и service tests прошли изолированно. [PostgreSQL harness](../../scripts/test-mobile-auth-grants-isolated.cjs) проверил 12 параллельных consume → ровно один успех, expiry, user binding и запрет create/consume для anon/authenticated. Это disposable PostgreSQL, не deployed Supabase. Для включения нового пути нужна миграция `20261109100000_yandex_oauth_state.sql`; до её применения start/callback отказывают закрыто. Реальный вход у провайдера не проверялся.
 
 ## Telegram: браузерный вход и привязка

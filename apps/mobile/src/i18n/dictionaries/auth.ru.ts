@@ -3,6 +3,13 @@ export const authRu = {
     // SignInScreen
     'auth.signIn.google': 'Продолжить с Google',
     'auth.signIn.googleHint': 'Открывает авторизацию Google.',
+    'auth.signIn.yandex': 'Продолжить с Яндексом',
+    'auth.signIn.yandexHint': 'Открывает вход через Яндекс в браузере.',
+    'auth.signIn.cancelled': 'Вход отменён',
+    'auth.yandex.error.failed': 'Не удалось войти через Яндекс. Попробуйте снова.',
+    'auth.yandex.error.unavailable': 'Вход через Яндекс временно недоступен. Выберите другой способ.',
+    'auth.yandex.error.emailTaken': 'Аккаунт с этой почтой уже есть, но почта в нём не подтверждена. Войдите тем способом, которым регистрировались.',
+    'auth.yandex.status.loading': 'Открываем вход через Яндекс',
     'auth.signIn.apple': 'Продолжить с Apple',
     'auth.signIn.appleHint': 'Открывает вход через Apple ID.',
     'auth.apple.status.loading': 'Открываем вход через Apple',

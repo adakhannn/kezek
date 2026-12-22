@@ -1,9 +1,11 @@
 import crypto from 'crypto';
 
 import { logDebug, logError } from '@/lib/log';
+import { issueMobileSessionGrant } from '@/lib/mobileExchangeService';
 import { buildSessionCallbackUrl } from '@/lib/sessionCallbackUrl';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
+import { appReturnUrl } from '@/lib/yandexAppReturn';
 
 export type YandexUserInfo = {
     id: string | number;
@@ -23,6 +25,7 @@ type RunYandexOAuthCallbackInput = {
     redirectTo: string;
     randomHex?: (size: number) => string;
     linkUserId?: string;
+    appCodeChallenge?: string;
 };
 
 function defaultRandomHex(size: number) {
@@ -147,6 +150,7 @@ async function resolveUserViaEmailDuplicate(
 
     return {
         ok: false as const,
+        emailTaken: true,
         redirectUrl: redirectWithError(
             origin,
             'Пользователь с таким email уже существует. Попробуйте войти через email.'
@@ -214,6 +218,7 @@ export async function runYandexOAuthCallback({
     redirectTo,
     randomHex = defaultRandomHex,
     linkUserId,
+    appCodeChallenge,
 }: RunYandexOAuthCallbackInput): Promise<{ redirectUrl: string }> {
     const existingProfile = await findExistingProfile(admin, yandexUser);
     let userId: string;
@@ -250,12 +255,17 @@ export async function runYandexOAuthCallback({
     } else {
         const userResolution = await createOrFindUser(admin, origin, yandexUser, randomHex);
         if (!userResolution.ok) {
+            if (appCodeChallenge && 'emailTaken' in userResolution) return { redirectUrl: appReturnUrl({ error: 'email_taken' }) };
             return { redirectUrl: userResolution.redirectUrl };
         }
         userId = userResolution.userId;
     }
 
     await syncYandexNotificationEmail(admin, userId, yandexUser);
+    if (appCodeChallenge) {
+        const { code } = await issueMobileSessionGrant({ userId, codeChallenge: appCodeChallenge });
+        return { redirectUrl: appReturnUrl({ code }) };
+    }
     const session = await issueSessionForVerifiedUser(userId);
 
     const redirectUrl = buildSessionCallbackUrl({

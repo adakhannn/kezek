@@ -4,6 +4,13 @@ export const authEn: Record<keyof typeof authRu, string> = {
     // SignInScreen
     'auth.signIn.google': 'Continue with Google',
     'auth.signIn.googleHint': 'Opens Google sign-in.',
+    'auth.signIn.yandex': 'Continue with Yandex',
+    'auth.signIn.yandexHint': 'Opens Yandex sign-in in the browser.',
+    'auth.signIn.cancelled': 'Sign-in cancelled',
+    'auth.yandex.error.failed': 'Could not sign in with Yandex. Try again.',
+    'auth.yandex.error.unavailable': 'Yandex sign-in is temporarily unavailable. Choose another way.',
+    'auth.yandex.error.emailTaken': 'An account with this email already exists, but the email is not confirmed there. Sign in the way you signed up.',
+    'auth.yandex.status.loading': 'Opening Yandex sign-in',
     'auth.signIn.apple': 'Continue with Apple',
     'auth.signIn.appleHint': 'Opens sign-in with your Apple ID.',
     'auth.apple.status.loading': 'Opening Apple sign-in',

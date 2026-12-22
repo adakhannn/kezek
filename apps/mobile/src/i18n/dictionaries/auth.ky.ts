@@ -4,6 +4,13 @@ export const authKy: Record<keyof typeof authRu, string> = {
     // SignInScreen
     'auth.signIn.google': 'Google менен улантуу',
     'auth.signIn.googleHint': 'Google аркылуу кирүүнү ачат.',
+    'auth.signIn.yandex': 'Яндекс менен улантуу',
+    'auth.signIn.yandexHint': 'Яндекс аркылуу кирүүнү браузерде ачат.',
+    'auth.signIn.cancelled': 'Кирүү жокко чыгарылды',
+    'auth.yandex.error.failed': 'Яндекс аркылуу кирүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
+    'auth.yandex.error.unavailable': 'Яндекс аркылуу кирүү убактылуу жеткиликсиз. Башка ыкманы тандаңыз.',
+    'auth.yandex.error.emailTaken': 'Бул почта менен аккаунт бар, бирок анда почта ырасталган эмес. Катталган ыкмаңыз менен кириңиз.',
+    'auth.yandex.status.loading': 'Яндекс аркылуу кирүү ачылууда',
     'auth.signIn.apple': 'Apple аркылуу улантуу',
     'auth.signIn.appleHint': 'Apple ID аркылуу кирүүнү ачат.',
     'auth.apple.status.loading': 'Apple аркылуу кирүү ачылууда',

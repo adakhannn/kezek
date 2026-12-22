@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **407 route-файлов, 489 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **408 route-файлов, 490 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 998 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `433e63736b7d57ba62de6dfea0a3375b3fc2e99ba1f1d2b6bad22ebe3baf6bab`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 999 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `fb8e81f32999c32940b1ca9e94d4b4491ea3c5e679d3b520ede9501664899168`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -431,6 +431,7 @@
 
 | Путь | Явные методы | Исходник | Делегирование | Контракт |
 | --- | --- | --- | --- | --- |
+| `/auth/callback-yandex` | GET | [route](../../apps/web/src/app/auth/callback-yandex/route.ts) | [runYandexAuthCallbackHttp](../../apps/web/src/lib/yandexAuthCallbackHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/auth/callback/google` | GET | [route](../../apps/web/src/app/auth/callback/google/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/auth/handoff` | GET | [route](../../apps/web/src/app/auth/handoff/route.ts) | [runRedeemWebHandoffHttp](../../apps/web/src/lib/webHandoffHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 

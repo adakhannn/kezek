@@ -26,6 +26,22 @@ describe('Yandex state issuance', () => {
         expect(response.headers.get('set-cookie')).toContain('SameSite=lax');
         expect(response.headers.get('set-cookie')).toContain('Max-Age=600');
     });
+    test('an attempt of the app is stored with its challenge, and ?redirect cannot replace it', async () => {
+        const challenge = 'c'.repeat(64);
+        const response = await GET(new Request(`https://example.invalid/api/auth/yandex/start?app_challenge=${challenge}&redirect=%2Fcabinet`));
+        expect(createYandexOAuthState).toHaveBeenCalledWith('sign_in', null, `/auth/app-return?challenge=${challenge}`);
+        expect(response.headers.get('location')).toContain('https://oauth.yandex.ru/authorize');
+    });
+    test.each(['', 'short', 'C'.repeat(64)])('a damaged challenge goes back to the app without an attempt: %p', async (challenge) => {
+        const response = await GET(new Request(`https://example.invalid/api/auth/yandex/start?app_challenge=${challenge}`));
+        expect(response.headers.get('location')).toBe('kezek://auth/yandex?error=yandex_state');
+        expect(createYandexOAuthState).not.toHaveBeenCalled();
+    });
+    test('a storage failure is told to the app, not shown on the site', async () => {
+        jest.mocked(createYandexOAuthState).mockRejectedValue(new Error('down'));
+        const response = await GET(new Request(`https://example.invalid/api/auth/yandex/start?app_challenge=${'c'.repeat(64)}`));
+        expect(response.headers.get('location')).toBe('kezek://auth/yandex?error=yandex_unavailable');
+    });
     test('binds link issuance to the authenticated identity', async () => {
         const response = await POST(new Request('https://example.invalid/api/auth/yandex/link/start', { method: 'POST' }));
         expect(response.status).toBe(200);

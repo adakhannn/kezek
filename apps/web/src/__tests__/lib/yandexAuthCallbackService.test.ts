@@ -1,6 +1,8 @@
 import { runYandexOAuthCallback } from '@/lib/yandexAuthCallbackService';
 import { issueSessionForVerifiedUser } from '@/lib/verifiedIdentitySession';
 jest.mock('@/lib/verifiedIdentitySession', () => ({ issueSessionForVerifiedUser: jest.fn(async () => ({ accessToken: 'access', refreshToken: 'refresh' })) }));
+jest.mock('@/lib/mobileExchangeService', () => ({ ...jest.requireActual('@/lib/mobileExchangeService'), issueMobileSessionGrant: jest.fn(async () => ({ code: 'grant' })) }));
+import { issueMobileSessionGrant } from '@/lib/mobileExchangeService';
 import { createMockSupabase } from '../api/testHelpers';
 
 describe('yandexAuthCallbackService', () => {
@@ -212,7 +214,8 @@ describe('yandexAuthCallbackService', () => {
             return { admin, tables };
         }
 
-        const run = (admin: ReturnType<typeof createMockSupabase>) => runYandexOAuthCallback({
+        const run = (admin: ReturnType<typeof createMockSupabase>, appCodeChallenge?: string) => runYandexOAuthCallback({
+            appCodeChallenge,
             admin,
             yandexUser: { id: '777', login: 'owner', default_email: 'Owner@Yandex.ru' },
             origin: 'https://kezek.kg',
@@ -229,6 +232,25 @@ describe('yandexAuthCallbackService', () => {
             expect(issueSessionForVerifiedUser).toHaveBeenCalledWith('confirmed-user');
             expect(result.redirectUrl).toContain('#access_token=access');
             expect(tables).not.toContain('auth_users_view');
+        });
+
+        test('the app gets a one-time grant bound to its challenge, not a session (audit U3)', async () => {
+            const { admin } = setup([{ id: 'confirmed-user' }]);
+
+            const result = await run(admin, 'c'.repeat(64));
+
+            expect(issueMobileSessionGrant).toHaveBeenCalledWith({ userId: 'confirmed-user', codeChallenge: 'c'.repeat(64) });
+            expect(issueSessionForVerifiedUser).not.toHaveBeenCalled();
+            expect(result.redirectUrl).toBe('kezek://auth/yandex?code=grant');
+        });
+
+        test('the app is told that the address is taken by a code it can translate', async () => {
+            const { admin } = setup([]);
+
+            const result = await run(admin, 'c'.repeat(64));
+
+            expect(issueMobileSessionGrant).not.toHaveBeenCalled();
+            expect(result.redirectUrl).toBe('kezek://auth/yandex?error=email_taken');
         });
 
         test('an account that never confirmed the address is not joined', async () => {

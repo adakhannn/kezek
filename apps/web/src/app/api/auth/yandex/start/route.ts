@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
 import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
+import { appReturnPath, appReturnUrl, isAppChallenge } from '@/lib/yandexAppReturn';
 import { getYandexCallbackUrl, getYandexOAuthCredentials, getYandexPublicOrigin } from '@/lib/yandexOAuthConfig';
 import { createYandexOAuthState } from '@/lib/yandexOAuthState';
 
@@ -10,19 +11,24 @@ export const dynamic = 'force-dynamic';
 async function startSignIn(request: Request) {
     const requestUrl = new URL(request.url);
     const credentials = getYandexOAuthCredentials();
-    const redirect = sanitizeAuthReturnPath(requestUrl.searchParams.get('redirect'));
+    const challenge = requestUrl.searchParams.get('app_challenge');
+    const forApp = challenge !== null;
+    const unavailable = () => NextResponse.redirect(
+        forApp
+            ? appReturnUrl({ error: 'yandex_unavailable' })
+            : new URL('/auth/sign-in?error=yandex_unavailable', getYandexPublicOrigin(request.url)),
+    );
+    // A damaged challenge could never be redeemed: refused before the person signs in at Yandex.
+    if (forApp && !isAppChallenge(challenge)) return NextResponse.redirect(appReturnUrl({ error: 'yandex_state' }));
+    const redirect = forApp ? appReturnPath(challenge) : sanitizeAuthReturnPath(requestUrl.searchParams.get('redirect'));
 
-    if (!credentials) {
-        return NextResponse.redirect(
-            new URL('/auth/sign-in?error=yandex_unavailable', getYandexPublicOrigin(request.url)),
-        );
-    }
+    if (!credentials) return unavailable();
 
     let state: string;
     try {
         state = await createYandexOAuthState('sign_in', null, redirect);
     } catch {
-        return NextResponse.redirect(new URL('/auth/sign-in?error=yandex_unavailable', getYandexPublicOrigin(request.url)));
+        return unavailable();
     }
     const authorizeUrl = new URL('https://oauth.yandex.ru/authorize');
     authorizeUrl.searchParams.set('response_type', 'code');

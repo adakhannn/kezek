@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { appChallengeFromReturnPath, appErrorFromRedirect, appReturnUrl } from '@/lib/yandexAppReturn';
 import { runYandexAuthCallbackRoute } from '@/lib/yandexAuthCallbackRouteService';
 import { getYandexPublicOrigin } from '@/lib/yandexOAuthConfig';
 import { consumeYandexOAuthState } from '@/lib/yandexOAuthState';
@@ -18,8 +19,12 @@ export async function runYandexAuthCallbackHttp(req: Request): Promise<NextRespo
     const publicOrigin = getYandexPublicOrigin(req.url);
     const state = requestUrl.searchParams.get('state');
     let linkUserId: string | undefined;
+    /** Set once the state proved that the app began this attempt: every answer then goes back to the app. */
+    let appCodeChallenge: string | null = null;
     const reject = (error: string) => clearStateCookies(
-        NextResponse.redirect(new URL(`/auth/sign-in?error=${error}`, publicOrigin)),
+        NextResponse.redirect(appCodeChallenge
+            ? appReturnUrl({ error })
+            : new URL(`/auth/sign-in?error=${error}`, publicOrigin)),
     );
     if (!state || !/^[a-f0-9]{64}$/.test(state)) return reject('yandex_state');
 
@@ -42,12 +47,15 @@ export async function runYandexAuthCallbackHttp(req: Request): Promise<NextRespo
         }
         const attempt = await consumeYandexOAuthState(state, flow, linkUserId ?? null);
         if (!attempt) return reject('yandex_state');
+        if (flow === 'sign_in') appCodeChallenge = appChallengeFromReturnPath(attempt.returnPath);
         requestUrl.searchParams.set('redirect', attempt.returnPath);
         const result = await runYandexAuthCallbackRoute({
             requestUrl: requestUrl.toString(),
             env: process.env,
             linkUserId,
+            ...(appCodeChallenge ? { appCodeChallenge } : {}),
         });
+        if (appCodeChallenge && !result.redirectUrl.startsWith('kezek:')) return reject(appErrorFromRedirect(result.redirectUrl));
         return clearStateCookies(NextResponse.redirect(result.redirectUrl));
     } catch {
         return reject('yandex_unavailable');

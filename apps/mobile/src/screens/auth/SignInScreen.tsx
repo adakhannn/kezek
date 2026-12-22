@@ -19,7 +19,11 @@ import { useAppleSignInFlow } from './hooks/useAppleSignInFlow';
 import { useGoogleSignInFlow } from './hooks/useGoogleSignInFlow';
 import { useTelegramSignInFlow } from './hooks/useTelegramSignInFlow';
 import { useWhatsAppSignInFlow } from './hooks/useWhatsAppSignInFlow';
+import { useYandexSignInFlow } from './hooks/useYandexSignInFlow';
 import { authSignInStyles as styles } from './styles/authSignInStyles';
+
+/** The letter of the Yandex logo: a brand mark, the same in every language. */
+const YANDEX_MARK = '\u042F';
 
 const TELEGRAM_STATUS_LABEL: Record<AuthUiState, MobileI18nKey | null> = {
   idle: null,
@@ -102,6 +106,7 @@ export default function SignInScreen() {
   });
 
   const { whatsAppMobileAuthEnabled, openWhatsAppSignIn } = useWhatsAppSignInFlow();
+  const { yandexState, handleYandexSignIn } = useYandexSignInFlow({ apiUrl, showToast });
   const { appleAvailable, appleState, handleAppleSignIn } = useAppleSignInFlow({ showToast });
 
   useAuthAppStateRecovery({
@@ -112,7 +117,7 @@ export default function SignInScreen() {
   });
 
   const anyBusyAuth =
-    isBusyAuthState(googleState) || isBusyAuthState(telegramState) || isBusyAuthState(appleState);
+    isBusyAuthState(googleState) || isBusyAuthState(telegramState) || isBusyAuthState(yandexState) || isBusyAuthState(appleState);
   const appleStatusKey = APPLE_STATUS_LABEL[appleState];
   const appleStatusLabel = appleStatusKey ? t(appleStatusKey) : null;
   const googleStatusKey = GOOGLE_STATUS_LABEL[googleState];
@@ -129,7 +134,9 @@ export default function SignInScreen() {
         ? appleStatusLabel
         : telegramState === 'error' || telegramState === 'expired'
           ? telegramStatusLabel
-          : null;
+          : yandexState === 'error'
+            ? t('auth.yandex.error.failed')
+            : null;
   const telegramPending = Boolean(telegramNonce) && (telegramState === 'pending' || telegramState === 'loading');
 
   const openLegal = (path: '/terms' | '/privacy') => {
@@ -155,6 +162,12 @@ export default function SignInScreen() {
         {appleStatusLabel && appleState !== 'error' ? (
           <Text accessibilityLiveRegion="polite" accessibilityRole="text" style={styles.screenReaderStatus}>
             {appleStatusLabel}
+          </Text>
+        ) : null}
+
+        {yandexState === 'loading' ? (
+          <Text accessibilityLiveRegion="polite" accessibilityRole="text" style={styles.screenReaderStatus}>
+            {t('auth.yandex.status.loading')}
           </Text>
         ) : null}
 
@@ -229,6 +242,19 @@ export default function SignInScreen() {
               ) : null}
             </View>
           ) : null}
+
+          <Button
+            title={t('auth.signIn.yandex')}
+            onPress={() => void handleYandexSignIn()}
+            loading={yandexState === 'loading'}
+            disabled={anyBusyAuth}
+            variant="outline"
+            style={styles.methodButton}
+            leadingIcon={<Text style={styles.yandexMark} accessibilityElementsHidden importantForAccessibility="no">{YANDEX_MARK}</Text>}
+            accessibilityHint={t('auth.signIn.yandexHint')}
+            fullWidth
+            testID="sign-in-yandex"
+          />
 
           {whatsAppMobileAuthEnabled && (
             <Button

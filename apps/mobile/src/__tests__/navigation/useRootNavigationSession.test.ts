@@ -11,6 +11,7 @@ import { queryClient } from '../../lib/queryClient';
 import { resetAccountSuspendedNoticeForTests } from '../../lib/accountSuspended';
 import { logError, logWarn } from '../../lib/log';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
 import { Alert, AppState, Linking } from 'react-native';
 
 jest.mock('../../lib/log', () => ({
@@ -216,6 +217,45 @@ describe('useRootNavigationSession helpers', () => {
         await exchangeViaMobileApi('grant', 'https://kezek.kg', 'a'.repeat(64));
         expect(global.fetch).toHaveBeenCalledWith('https://kezek.kg/api/auth/mobile-exchange', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'grant', codeVerifier: 'a'.repeat(64) }) }));
         expect(mockedSupabase.auth.setSession).toHaveBeenCalledWith({ access_token: 'access', refresh_token: 'refresh' });
+    });
+
+    describe('return from the Yandex sign-in (audit U3)', () => {
+        const store = SecureStore as jest.Mocked<typeof SecureStore>;
+        const keep = (startedAt: number) => store.getItemAsync.mockResolvedValue(JSON.stringify({ codeVerifier: 'b'.repeat(64), startedAt }));
+        beforeEach(() => {
+            store.getItemAsync.mockReset().mockResolvedValue(null);
+            store.deleteItemAsync.mockReset().mockResolvedValue(undefined);
+            (global.fetch as jest.Mock).mockReset().mockResolvedValue({ ok: true, json: async () => ({ data: { accessToken: 'access', refreshToken: 'refresh' } }) });
+            mockedSupabase.auth.setSession.mockClear();
+        });
+
+        test('redeems the code with the secret kept at the start, and the secret is used once', async () => {
+            keep(Date.now());
+            await expect(handleDeepLinkAuth('kezek://auth/yandex?code=ya-1', 'https://kezek.kg')).resolves.toBe(true);
+            expect(global.fetch).toHaveBeenCalledWith('https://kezek.kg/api/auth/mobile-exchange', expect.objectContaining({ body: JSON.stringify({ code: 'ya-1', codeVerifier: 'b'.repeat(64) }) }));
+            expect(store.deleteItemAsync).toHaveBeenCalledTimes(1);
+            expect(mockedSupabase.auth.setSession).toHaveBeenCalledTimes(1);
+        });
+
+        test('the window and the root listener with the same link make one exchange', async () => {
+            keep(Date.now());
+            const url = 'kezek://auth/yandex?code=ya-2';
+            await expect(Promise.all([handleDeepLinkAuth(url, 'https://kezek.kg'), handleDeepLinkAuth(url, 'https://kezek.kg')])).resolves.toEqual([true, true]);
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+        });
+
+        test.each([['no attempt began here', () => undefined], ['the attempt is too old', () => keep(Date.now() - 11 * 60 * 1000)]])('a link is ignored when %s', async (_name, arrange) => {
+            arrange();
+            await expect(handleDeepLinkAuth('kezek://auth/yandex?code=foreign', 'https://kezek.kg')).resolves.toBe(false);
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(mockedSupabase.auth.setSession).not.toHaveBeenCalled();
+        });
+
+        test('tokens in the link are never accepted', async () => {
+            keep(Date.now());
+            await expect(handleDeepLinkAuth('kezek://auth/yandex#access_token=a&refresh_token=b', 'https://kezek.kg')).resolves.toBe(false);
+            expect(mockedSupabase.auth.setSession).not.toHaveBeenCalled();
+        });
     });
 
     test('cannot redeem a grant without a local initiating verifier', async () => {
