@@ -165,6 +165,8 @@ export async function setupFinanceFixture(sql) {
  await applyMigrationFunctionsWhereExist(sql,'20261231520000_retire_admin_manager_functions.sql');
  // 20261231560000 (audit A6): one formula writes the shares of a shift.
  await sql(`set check_function_bodies=off;\n${await migration('20261231560000_shift_money_one_formula.sql')}`);
+ // 20261231570000: the time zone check without pg_timezone_names; its cron part is skipped, this database has no pg_cron.
+ await sql(await migration('20261231570000_cheaper_shift_and_reminder_crons.sql'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

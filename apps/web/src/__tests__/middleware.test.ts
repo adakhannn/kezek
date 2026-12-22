@@ -39,6 +39,8 @@ describe('middleware (audit A2: fewer paid runs)', () => {
 
     test('pages run the middleware; API, proxy and static files do not', () => {
         expect(matches('/')).toBe(true);
+        expect(matches('/admin/api/analytics/launch')).toBe(true);
+        expect(matches('/admin/api/analytics/track')).toBe(false);
         expect(matches('/b/salon')).toBe(true);
         expect(matches('/auth/callback-mobile')).toBe(true);
         for (const path of ['/api/health', '/sb/rest/v1/x', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon-192.png', '/fonts/a.woff2']) {

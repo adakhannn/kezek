@@ -83,7 +83,21 @@ try {
  await sql(`update businesses set tz='Invalid/Timezone' where id='${ids.otherBiz}'`);
  const validBatch=await call(claim(randomUUID(),'2026-11-10T00:12Z'));
  assert.ok(validBatch.configurationErrors.some(e=>e.includes('invalid_business_timezone')));assert.ok(validBatch.rows.every(r=>r.shift.biz_id===ids.biz));
- console.log('PASS business-local booking date and observable invalid-TZ isolation');
+ // The cron's question to the database (20261231570000) agrees with the claim: an unknown zone is work, so is an old
+ // open shift; a claimed or a fresh one is not.
+ const workDue=()=>sql('select private.overdue_shift_work_due()');
+ const zoneDate=tz=>sql(`select coalesce(private.known_timezone_date('2026-11-10T20:00Z',${tz})::text,'NULL')`);
+ assert.deepEqual(await Promise.all(["null","''","' Asia/Bishkek '","'America/New_York'","'asia/bishkek'","'UTC+6'","'Invalid/Timezone'"].map(zoneDate)),
+  ['2026-11-11','2026-11-11','2026-11-11','2026-11-10','NULL','NULL','NULL']);
+ await sql("update staff_shift_close_attempts set lease_until=now()+interval '5 minutes'");
+ await sql("insert into staff_shift_close_attempts(shift_id,attempted_at,lease_until,claim_token) select id,now(),now()+interval '5 minutes',gen_random_uuid() from staff_shifts where status='open' on conflict(shift_id) do nothing");
+ assert.equal(await workDue(),'t','an open shift in an unknown zone');
+ await sql(`update businesses set tz='America/New_York' where id='${ids.otherBiz}'`);
+ assert.equal(await workDue(),'f','every open shift is claimed');
+ await sql(`update staff_shift_close_attempts set lease_until=now()-interval '1 second' where shift_id='${ids.shift}'`);
+ assert.equal(await workDue(),'t','a lease ended');
+ await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select private.overdue_shift_work_due();`),/permission denied/);
+ console.log('PASS business-local booking date, observable invalid-TZ isolation and the cron work check');
 
  await sql(`alter table staff_shifts enable row level security;alter table staff_shift_items enable row level security;
  create policy snapshot_shift_scope on staff_shifts for select to authenticated using(staff_id='${ids.staff}' and auth.uid()='${ids.staffUser}');

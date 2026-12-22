@@ -3087,6 +3087,23 @@ end;
 $function$
 ;
 
+-- signature: private.known_timezone_date(timestamp with time zone,text)
+CREATE OR REPLACE FUNCTION private.known_timezone_date(p_at timestamp with time zone, p_tz text)
+ RETURNS date
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare v_tz text := coalesce(nullif(btrim(p_tz), ''), 'Asia/Bishkek');
+begin
+    if v_tz <> 'Asia/Bishkek' and not exists (select 1 from pg_catalog.pg_timezone_names where name = v_tz) then
+        return null;
+    end if;
+    return (p_at at time zone v_tz)::date;
+end;
+$function$
+;
+
 -- signature: private.notification_work_due()
 CREATE OR REPLACE FUNCTION private.notification_work_due()
  RETURNS boolean
@@ -3154,20 +3171,16 @@ CREATE OR REPLACE FUNCTION private.overdue_shift_work_due()
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
     select exists (
-            select 1 from public.staff_shifts sh
-            join public.businesses b on b.id = sh.biz_id
-            join pg_catalog.pg_timezone_names tz on tz.name = coalesce(nullif(btrim(b.tz), ''), 'Asia/Bishkek')
-            left join public.staff_shift_close_attempts a on a.shift_id = sh.id
-            where sh.status = 'open'
-              and sh.shift_date < (now() at time zone tz.name)::date
-              and (sh.reopened_at is null or sh.reopened_at <= now() - interval '12 hours')
-              and (a.shift_id is null or a.lease_until <= now()))
-        or exists (
-            select 1 from public.staff_shifts sh
-            join public.businesses b on b.id = sh.biz_id
-            where sh.status = 'open'
-              and not exists (select 1 from pg_catalog.pg_timezone_names
-                              where name = coalesce(nullif(btrim(b.tz), ''), 'Asia/Bishkek')));
+        select 1 from public.staff_shifts sh
+        join public.businesses b on b.id = sh.biz_id
+        left join public.staff_shift_close_attempts a on a.shift_id = sh.id
+        cross join lateral (select private.known_timezone_date(now(), b.tz) as today offset 0) z
+        where sh.status = 'open'
+          -- An unknown zone is work too: the worker reports it as a configuration error.
+          and (z.today is null
+               or (sh.shift_date < z.today
+                   and (sh.reopened_at is null or sh.reopened_at <= now() - interval '12 hours')
+                   and (a.shift_id is null or a.lease_until <= now()))));
 $function$
 ;
 
@@ -11818,9 +11831,8 @@ begin
     -- A shift a manager reopened is left to them for 12 hours (R25-03).
     select coalesce(array_agg(id),'{}'::uuid[]) into v_ids from (
         select sh.id from public.staff_shifts sh join public.businesses b on b.id=sh.biz_id
-        join pg_catalog.pg_timezone_names tz on tz.name=coalesce(nullif(btrim(b.tz),''),'Asia/Bishkek')
         left join public.staff_shift_close_attempts a on a.shift_id=sh.id
-        where sh.status='open' and sh.shift_date<(p_now at time zone tz.name)::date
+        where sh.status='open' and sh.shift_date<private.known_timezone_date(p_now,b.tz)
             and (sh.reopened_at is null or sh.reopened_at<=p_now-interval '12 hours')
             and (a.shift_id is null or a.lease_until<=p_now)
         order by coalesce(a.attempted_at,'-infinity'::timestamptz),sh.shift_date,sh.id
@@ -11832,13 +11844,12 @@ begin
     select coalesce(jsonb_agg(public.read_staff_shift_close_snapshot(sh.biz_id,sh.staff_id,sh.id) order by sh.shift_date,sh.id),'[]'::jsonb)
         into v_rows from public.staff_shifts sh where sh.id=any(v_ids);
     select exists(select 1 from public.staff_shifts sh join public.businesses b on b.id=sh.biz_id
-        join pg_catalog.pg_timezone_names tz on tz.name=coalesce(nullif(btrim(b.tz),''),'Asia/Bishkek') where sh.status='open'
-        and sh.shift_date<(p_now at time zone tz.name)::date
+        where sh.status='open' and sh.shift_date<private.known_timezone_date(p_now,b.tz)
         and (sh.reopened_at is null or sh.reopened_at<=p_now-interval '12 hours')
         and not(sh.id=any(v_ids))) into v_more;
     select coalesce(jsonb_agg(message),'[]'::jsonb) into v_configuration_errors from (
         select distinct b.id::text||': invalid_business_timezone' as message from public.businesses b join public.staff_shifts sh on sh.biz_id=b.id
-        where sh.status='open' and not exists(select 1 from pg_catalog.pg_timezone_names where name=coalesce(nullif(btrim(b.tz),''),'Asia/Bishkek')) limit 25
+        where sh.status='open' and private.known_timezone_date(p_now,b.tz) is null limit 25
     ) invalid;
     v_more:=v_more or jsonb_array_length(v_configuration_errors)>0;
     return jsonb_build_object('rows',v_rows,'hasMore',v_more,'configurationErrors',v_configuration_errors);

@@ -161,8 +161,9 @@ export const config = {
          * - favicon.ico (favicon file)
          * - api, sb (API routes and the Supabase proxy: they return early anyway, and every match is a
          *   paid middleware run on Vercel — audit A2)
+         * - admin/api/analytics/track (the visit beacon of every page: it needs no session refresh)
          * - robots.txt, sitemap.xml, manifest.webmanifest and static files
          */
-        '/((?!_next/static|_next/image|api/|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|css|map)$).*)',
+        '/((?!_next/static|_next/image|api/|admin/api/analytics/track$|sb/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|txt|xml|js|css|map)$).*)',
     ],
 };
