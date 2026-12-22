@@ -37,6 +37,7 @@ beforeEach(() => {
     (SecureStore.setItemAsync as jest.Mock).mockImplementation(async (key: string, value: string) => { stored.set(key, value); });
     (SecureStore.deleteItemAsync as jest.Mock).mockImplementation(async (key: string) => { stored.delete(key); });
     openBrowser = jest.spyOn(WebBrowser, 'openAuthSessionAsync');
+    openBrowser.mockReset(); // an answer nobody took must not reach the next test
 });
 
 const press = async () => {
@@ -80,6 +81,8 @@ test('a closed window is a cancelled sign-in, unless the session came another wa
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Вход отменён', 'info'));
 
     openBrowser.mockImplementationOnce(async () => { session = { user: { id: 'user-1' } }; return { type: 'dismiss' }; });
+    // The toast comes before the button is free again: a press in between is ignored.
+    await waitFor(() => expect(screen.getByTestId('sign-in-yandex').props.accessibilityState?.disabled).toBe(false));
     await act(async () => { fireEvent.press(screen.getByTestId('sign-in-yandex')); });
     await waitFor(() => expect(mockShowToast).toHaveBeenLastCalledWith('Вход выполнен успешно', 'success'));
 });
