@@ -288,7 +288,7 @@ Each component: anatomy, sizes, states, accessibility, motion. Names are the com
 - Opens on the day carried from home/salon page if it has free time, else the first day with count > 0; scrolled so the selected chip is in view (instant on open).
 - **A11y:** `radiogroup` «День»; labels «Ср, 9 декабря, 12 свободных окон» / «Вс, 13 декабря, выходной» / «Чт, 10 декабря, нет свободного времени»; unavailable days `disabled`.
 
-**Day heading and strip:** `headline` «Среда, 9 декабря» / «Шаршемби, 9-декабрь» / «Wednesday, 9 December», right-aligned `caption` ink3 count «12 окон» (окно / окна / окон; ky «12 бош орун»; en «12 free times» / «1 free time»). Under it the big `AvailabilityStrip` built on the client from the live slots of that day (same helper as package S), with the visible text alternative under it.
+**Day heading and strip:** `headline` «Среда, 9 декабря» / «Шаршемби, 9-декабрь» / «Wednesday, 9 December», right-aligned `caption` ink3 count «12 окон» (окно / окна / окон; ky «12 бош орун»; en «12 free times» / «1 free time»). No strip under it since 22.12.2026 (audit U22): the client has just seen it on the home row and the salon page, and the ribbon already shows how free each day is.
 
 **SlotGrid** (existing primitives `SlotGrid` on both, restyled):
 

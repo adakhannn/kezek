@@ -5,6 +5,8 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { getDocumentAsync } from 'expo-document-picker';
+import { File } from 'expo-file-system';
 
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
@@ -325,5 +327,62 @@ describe('entry points', () => {
         mockNavigate.mockClear();
         fireEvent.press(screen.getByTestId('sold-open-card-pkg-2'));
         expect(mockNavigate).not.toHaveBeenCalled();
+    });
+});
+
+describe('«Загрузить из файла»', () => {
+    const csv = 'Имя;Телефон\nАйпери;0555 100 200\nБез номера;\n';
+    const withFile = (text: string) => {
+        const remove = jest.fn();
+        (getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///cache/c.csv', name: 'clients.csv', size: 60 }] });
+        (File as unknown as jest.Mock).mockImplementationOnce(() => ({ bytes: async () => new Uint8Array(Buffer.from(text, 'utf8')), delete: remove }));
+        return remove;
+    };
+    const imports: Record<string, unknown>[] = [];
+    const serve = (answer: (apply: unknown) => unknown = () => ({ ok: true, total: 1, added: 1, existing: 0, duplicates: 0, invalid: 0, team: 0 })) => {
+        imports.length = 0;
+        mockApi((endpoint, body) => {
+            if (endpoint !== '/api/dashboard/clients/import') return { ok: true, total: 0, items: [] };
+            imports.push(body);
+            return answer(body.apply);
+        });
+    };
+    const open = async () => {
+        renderScreen(ManageClientsScreen);
+        fireEvent.press(await screen.findByTestId('clients-import', undefined, { timeout: 5000 }));
+        fireEvent.press(await screen.findByTestId('clients-import-choose'));
+    };
+
+    test('counts first, adds after the confirmation, and leaves no copy of the file', async () => {
+        const remove = withFile(csv);
+        serve();
+        await open();
+        expect(await screen.findByText('Добавить клиентов: 1')).toBeTruthy();
+        expect(screen.getByText(/Не прочитали телефон в строках: 3\./)).toBeTruthy();
+        expect(screen.getByText('Айпери')).toBeTruthy();
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(imports).toEqual([{ bizId: 'biz-1', rows: [{ name: 'Айпери', phone: '+996555100200' }], apply: false }]);
+
+        fireEvent.press(screen.getByTestId('clients-import-apply'));
+        expect(await screen.findByText(/Добавлено клиентов: 1\./)).toBeTruthy();
+        expect(imports[1]).toMatchObject({ apply: true });
+    });
+
+    test('a workbook, a closed picker and a refused load are explained; nothing is added', async () => {
+        withFile('PK\u0003\u0004');
+        serve(() => { throw httpError(403); });
+        await open();
+        expect(await screen.findByText('Это файл Excel. Сохраните его как CSV и выберите снова.')).toBeTruthy();
+        expect(imports).toEqual([]);
+
+        fireEvent.press(screen.getByTestId('clients-import-choose'));
+        await waitFor(() => expect(getDocumentAsync).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByTestId('clients-import-choose').props.accessibilityState?.disabled).toBeFalsy());
+        expect(imports).toEqual([]);
+
+        withFile(csv);
+        fireEvent.press(screen.getByTestId('clients-import-choose'));
+        expect(await screen.findByText('Загружать клиентов может только владелец.')).toBeTruthy();
+        expect(screen.queryByTestId('clients-import-apply')).toBeNull();
     });
 });

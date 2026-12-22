@@ -16,7 +16,6 @@ import { useBooking } from '../../contexts/BookingContext';
 import { colors } from '../../constants/colors';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { layout, radii, space, tabular, typeScale } from '../../constants/theme';
-import AvailabilityStrip from '../../components/ui/AvailabilityStrip';
 import Button from '../../components/ui/Button';
 import ChoiceChips, { type ChoiceChipItem } from '../../components/ui/ChoiceChips';
 import DayStrip from '../../components/ui/DayStrip';
@@ -44,7 +43,6 @@ import {
     dayHeading,
     dayStripItems,
     durationText,
-    liveStrip,
     monthCaption,
     nextOpenDay,
     nothingInRibbon,
@@ -119,8 +117,7 @@ function SlotSkeleton() {
 /**
  * «Время» (direction C §5.3): the choice as chips (services → back to the salon page, master and
  * branch → sheets), the 14-day ribbon with free-time counts from package S (the chosen day's count is
- * the live number of time buttons), the day heading with the big strip built from the live slots,
- * the grid in Утро / День / Вечер rows — one button per time for «Любой мастер» — and the summary bar
+ * the live number of time buttons), the day heading, the grid in Утро / День / Вечер rows — one button per time for «Любой мастер» — and the summary bar
  * once a time is chosen. Slot reads, holds and the booking call are those of the old step.
  * Slot times are in the business's own zone (businesses.tz, ARCH-11).
  */
@@ -272,9 +269,6 @@ export default function BookingStep5Time() {
             }),
         }));
     const selectedKey = bookingData.selectedSlot ? slotKey(bookingData.selectedSlot) : null;
-    const strip = selectedDate && hasSlots
-        ? liveStrip(shown.map((slot) => slot.start_at), counts?.get(selectedDate)?.window, selectedDate, tz, todayInTz)
-        : null;
     const countLabel = !isLoading && hasSlots
         ? hasMore
             ? (counts?.get(selectedDate)?.count ? translatePlural(t, 'booking.time.freeCount', counts.get(selectedDate)!.count) : null)
@@ -555,18 +549,6 @@ export default function BookingStep5Time() {
                         <Text style={styles.heading} accessibilityRole="header" testID="booking-day-heading">{dayHeading(selectedDate, locale)}</Text>
                         {countLabel ? <Text style={styles.count} testID="booking-day-count">{countLabel}</Text> : null}
                     </View>
-                ) : null}
-                {strip ? (
-                    <AvailabilityStrip
-                        key={selectedDate}
-                        windowStart={strip.windowStart}
-                        cells={strip.cells}
-                        now={strip.nowMinutes}
-                        size="big"
-                        showText
-                        animateOnMount
-                        testID="booking-day-strip"
-                    />
                 ) : null}
                 {slotsBlock}
             </View>

@@ -16,7 +16,7 @@ export type QueueLinkTarget =
 
 /**
  * Where a «queue_joined» push leads (a client queued themself, docs/WALK_IN_QUEUE.md §7): the master of the
- * ticket to their workspace with the «Очередь» block, a manager of the business to «Ресепшен» on its live queue.
+ * ticket to their workspace with the «Очередь» block, a manager of the business to «Записи» on «Очередь».
  * Anything unreadable falls back to the booking, the screen every build opened for a push before.
  */
 export async function resolveQueueLink(bookingId: string, userId: string | null | undefined): Promise<QueueLinkTarget> {
@@ -56,7 +56,7 @@ export default function QueueLinkScreen() {
         if (data.kind === 'staff') navigation.replace('Main', { screen: 'Staff' });
         else if (data.kind === 'reception') {
             navigation.replace('ManageBookings', {
-                bizId: data.bizId, bizName: data.bizName ?? undefined, tz: data.tz, tab: 'desk', deskView: 'queue',
+                bizId: data.bizId, bizName: data.bizName ?? undefined, tz: data.tz, tab: 'queue',
             });
         } else navigation.replace('BookingDetails', { id: params.bookingId });
     }, [target.data, navigation, params.bookingId]);

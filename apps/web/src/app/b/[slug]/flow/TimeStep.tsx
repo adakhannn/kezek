@@ -1,6 +1,5 @@
 'use client';
 
-import type { AvailabilityWindow } from '@shared-client/availability';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useMemo, type ReactNode } from 'react';
 
@@ -10,7 +9,6 @@ import { StepNotice } from './ChoiceSteps';
 import { dayName, type FlowLocale } from './bookingFormat';
 
 import { AlertBanner } from '@/components/ui/AlertBanner';
-import { AvailabilityStrip } from '@/components/ui/AvailabilityStrip';
 import { Button } from '@/components/ui/Button';
 import { ChoiceChips, type ChoiceChip } from '@/components/ui/ChoiceChips';
 import { DayStrip, type DayStripDay } from '@/components/ui/DayStrip';
@@ -28,8 +26,6 @@ export function slotKey(slot: Pick<Slot, 'start_at' | 'staff_id'>): string {
     return `${slot.start_at}|${slot.staff_id}`;
 }
 
-export type TimeStepStrip = { mask: string; window: AvailabilityWindow; nowPosition: number | null; label: string };
-
 type TimeStepProps = {
     /** Services (back to the salon page), master and branch (sheets). */
     chips: ChoiceChip[];
@@ -46,8 +42,6 @@ type TimeStepProps = {
     heading: string | null;
     /** «12 окон» — the number of buttons below (or S's count while more pages exist). */
     countLabel: string | null;
-    /** The big strip of the chosen day from the live slots, with its visible text. */
-    strip: TimeStepStrip | null;
     /** The slots of the day, already one per time for «Любой мастер». */
     slots: Slot[];
     selectedKey: string | null;
@@ -70,11 +64,11 @@ type TimeStepProps = {
 
 /**
  * «Время» (direction C §5.3): the choice as chips, the 14-day ribbon with free-time counts (month caption
- * above it), the day heading with the live count, the big strip with its text and the free times in
+ * above it), the day heading with the live count and the free times in
  * Утро / День / Вечер rows. Slot reads, holds and the booking call are those of the old step.
  */
 export function TimeStep({
-    chips, notices, monthCaption, days, selectedDay, onSelectDay, countsLoading, heading, countLabel, strip,
+    chips, notices, monthCaption, days, selectedDay, onSelectDay, countsLoading, heading, countLabel,
     slots, selectedKey, onSelectSlot, loading, error, onRetry, anyMaster, staff, timezone, hasMore, loadingMore,
     moreError, onLoadMore, empty, locale, t,
 }: TimeStepProps) {
@@ -127,19 +121,6 @@ export function TimeStep({
     } else {
         body = (
             <div className="space-y-3">
-                {strip ? (
-                    <AvailabilityStrip
-                        key={selectedDay}
-                        size="big"
-                        mask={strip.mask}
-                        window={strip.window}
-                        nowPosition={strip.nowPosition}
-                        label={strip.label}
-                        labelMode="visible"
-                        animate
-                        className="pb-1"
-                    />
-                ) : null}
                 <SlotGrid
                     groups={groups}
                     selectedKey={selectedKey}

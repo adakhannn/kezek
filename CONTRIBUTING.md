@@ -69,6 +69,8 @@ pnpm -C apps/web test:e2e
 
 ### If you changed `apps/mobile`
 
+Add a line to `docs/mobile/BUILD_CHECKLIST.md` in the same commit: what to check on the device after the next build. A user-visible change goes to the website and the app together; when one side does not need it, say so in the commit.
+
 Run:
 
 ```bash

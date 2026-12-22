@@ -26,7 +26,7 @@ function props(overrides: Partial<ComponentProps<typeof TimeStep>> = {}): Compon
             { key: '2035-01-02', weekday: 'Tue', day: '2', disabled: true, ariaLabel: 'Tue, 2 January, day off' },
         ],
         selectedDay: '2035-01-01', onSelectDay: jest.fn(), countsLoading: false,
-        heading: 'Monday, January 1', countLabel: '2 slots', strip: null,
+        heading: 'Monday, January 1', countLabel: '2 slots',
         slots, selectedKey: null, onSelectSlot: jest.fn(),
         loading: false, error: null, onRetry: jest.fn(), anyMaster: false, staff, timezone: 'Asia/Bishkek',
         hasMore: false, loadingMore: false, moreError: null, onLoadMore: jest.fn(),
@@ -64,11 +64,12 @@ test('chips, the month, the ribbon and the day heading with its count', () => {
     expect(onSelectDay).not.toHaveBeenCalled();
 });
 
-test('the slots are grouped by part of the day in the business zone, with the strip above', () => {
-    render(<TimeStep {...props({ strip: { mask: '0011000000000000', window: { start: '09:00', end: '13:00' }, nowPosition: null, label: 'Free 10:00–11:00' } })} />);
+test('the slots are grouped by part of the day in the business zone', () => {
+    render(<TimeStep {...props()} />);
     expect(screen.getByText(en['booking.time.morning'])).toBeTruthy();
     expect(screen.queryByText(en['booking.time.evening'])).toBeNull();
-    expect(screen.getByText('Free 10:00–11:00')).toBeTruthy();
+    // The day's load is said by the ribbon and the count, not by a third strip (audit U22).
+    expect(screen.queryByTestId('availability-strip')).toBeNull();
 });
 
 test('loading, error with retry, and an empty day with what the caller offers', () => {

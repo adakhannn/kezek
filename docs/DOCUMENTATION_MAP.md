@@ -149,7 +149,7 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 12.
+Документов: 13.
 
 | Документ | Путь |
 | --- | --- |
@@ -165,6 +165,7 @@
 | [Design: (A) cancelling a client's booking, (B) switching sections off](design/CANCELLATION_AND_SECTIONS_DESIGN.md) | `docs/design/CANCELLATION_AND_SECTIONS_DESIGN.md` |
 | [Политика конфиденциальности Kezek — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
 | [Условия использования Kezek — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
+| [Проверка финальной сборки приложения](mobile/BUILD_CHECKLIST.md) | `docs/mobile/BUILD_CHECKLIST.md` |
 
 ## Исторические планы и отчёты
 

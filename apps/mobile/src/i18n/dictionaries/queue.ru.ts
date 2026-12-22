@@ -4,7 +4,6 @@
  */
 export const queueRu = {
     'queue.title': 'Живая очередь',
-    'queue.desk.booking': 'Запись',
     'queue.desk.queue': 'Очередь',
     'queue.add': 'Добавить в очередь',
     'queue.callNext': 'Позвать следующего',

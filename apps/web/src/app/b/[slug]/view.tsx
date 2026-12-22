@@ -1,7 +1,6 @@
 'use client';
 
 import { normalizePersonName } from '@core-domain/booking';
-import { formatFreeRanges, freeRanges } from '@shared-client/availability';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +19,6 @@ import {
     dayStripItems,
     durationText,
     freeCountText,
-    liveStrip,
     monthCaption,
     nearestOpenDay,
     nothingInRibbon,
@@ -75,7 +73,7 @@ function nextDayOf(day: string): string {
 /**
  * The public booking flow of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §4, §5.3, §5.4).
  * Services are chosen on the salon page; the flow is «Время» (chips for services, master and branch, the
- * 14-day ribbon with free-time counts, the strip and the free times) → «Проверка» (the only confirmation)
+ * 14-day ribbon with free-time counts and the free times) → «Проверка» (the only confirmation)
  * → «Вы записаны» on the booking page. A link without services goes to the salon page. Booking rules,
  * slot reads, RPCs and the create call are as before.
  */
@@ -534,13 +532,6 @@ export default function BookingForm({ data }: { data: Data }) {
         : hasMore
             ? (dayCount?.count ? freeCountText(dayCount.count, flowLocale, t) : null)
             : freeCountText(shown.length, flowLocale, t);
-    const strip = useMemo(() => {
-        if (timeLoading || shown.length === 0 || !dayStr) return null;
-        const built = liveStrip(shown.map((slot) => slot.start_at), dayCount?.window, dayStr, businessTz);
-        if (!built) return null;
-        return { ...built, label: formatFreeRanges(freeRanges(built.mask, built.window), (key) => t(key)) };
-    }, [timeLoading, shown, dayCount, dayStr, businessTz, t]);
-
     const chosenNames = selectedServices.map((service) => getServiceName(service, flowLocale));
     const masterName = anyMaster ? null : formatName(staff.find((person) => person.id === staffId)?.full_name ?? '');
     const servicesChipLabel = selectedServices.length === 1
@@ -656,7 +647,6 @@ export default function BookingForm({ data }: { data: Data }) {
                 countsLoading={dayCounts.loading}
                 heading={dayStr ? dayHeading(dayStr, flowLocale) : null}
                 countLabel={countLabel}
-                strip={strip}
                 slots={shown}
                 selectedKey={selectedSlot ? slotKey({ start_at: selectedSlot.startAt, staff_id: selectedSlot.staffId }) : null}
                 onSelectSlot={handleSlotSelect}

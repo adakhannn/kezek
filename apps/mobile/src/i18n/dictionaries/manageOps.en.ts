@@ -97,7 +97,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.status.no_show': 'No-show',
     'ops.bookings.status.paid': 'Completed',
     'ops.bookings.tabs.calendar': 'Calendar',
-    'ops.bookings.tabs.desk': 'Desk',
+    'ops.bookings.new': 'New booking',
     'ops.bookings.tabs.list': 'List',
     'ops.bookings.totalDuration': 'Total:',
     'ops.bookings.walkIn': 'Walk-in client',

@@ -22,7 +22,6 @@ import {
     dayHeading,
     dayStripItems,
     durationText,
-    liveStrip,
     monthCaption,
     nextOpenDay,
     nothingInRibbon,
@@ -231,15 +230,6 @@ describe('time step rules', () => {
         expect(durationText(100, createTranslate('en'))).toBe('1 h 40 min');
     });
 
-    test('the strip is built from the live starts on S window, widened to hold every start', () => {
-        const strip = liveStrip(['2026-12-09T04:00:00Z', '2026-12-09T04:15:00Z', '2026-12-09T08:00:00Z'], { start: '10:00', end: '14:00' }, '2026-12-09', TZ, '2026-12-08');
-        // 14:00 is outside 10:00–14:00: the window grows to 15:00.
-        expect(strip).toEqual({ windowStart: 600, cells: [true, false, false, false, false, false, false, false, true, false], nowMinutes: null });
-        const wide = liveStrip(['2026-12-09T14:00:00Z'], { start: '10:00', end: '14:00' }, '2026-12-09', TZ, '2026-12-08');
-        expect(wide!.cells.length).toBe(22);
-        expect(wide!.cells[20]).toBe(true);
-    });
-
     test('S4 request: sorted services, no staff for any master; malformed days are left out', () => {
         expect(dayCountsPath({ branchId: 'br-1', serviceIds: ['sv-2', 'sv-1'], staffId: null, from: '2026-12-08', days: 14 }))
             .toBe('/public/availability/days?branch=br-1&service=sv-1&service=sv-2&from=2026-12-08&days=14');
@@ -303,8 +293,8 @@ describe('«Время»', () => {
         // S said 5; the chosen day's bar shows the 2 buttons below it.
         await waitFor(() => expect(screen.getByTestId(`booking-day-${DAYS[2]}`).props.accessibilityLabel).toMatch(/, 2 свободных места$/));
         expect(screen.getByLabelText('10:00, мастер Бектур')).toBeTruthy();
-        expect(screen.getByTestId('booking-day-strip')).toBeTruthy();
-        expect(screen.getByText('Свободно 10:00–10:30, 15:00–15:30')).toBeTruthy();
+        // The day's load is said by the ribbon and the count, not by a third strip (audit U22).
+        expect(screen.queryByTestId('booking-day-strip')).toBeNull();
 
         fireEvent.press(screen.getByLabelText('10:00, мастер Бектур'));
         expect(screen.getByText('Стрижка · Бектур')).toBeTruthy();

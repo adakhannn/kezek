@@ -7,12 +7,7 @@
 import { format } from 'date-fns';
 import { enUS, ru as ruLocale } from 'date-fns/locale';
 import {
-    AVAILABILITY_DEFAULT_WINDOW,
     AVAILABILITY_LOOKAHEAD_DAYS,
-    buildAvailabilityMask,
-    formatClockMinutes,
-    localDayAndMinutes,
-    parseClockMinutes,
     type AvailabilityWindow,
 } from '@shared-client/availability';
 import type { ClosedDay } from '@shared-client/branchClosures';
@@ -185,39 +180,6 @@ export function dayStripItems({ dates, today, locale, t, counts, countsLoading, 
         };
     });
 }
-
-/**
- * The big strip of the chosen day from the live slots (the same S2 helper package S uses): window =
- * S's window for that day, else 09:00–21:00, widened to whole hours that hold the first and last start.
- */
-export function liveStrip(
-    startsUtc: readonly string[],
-    window: AvailabilityWindow | null | undefined,
-    day: string,
-    tz: string,
-    today: string,
-    now: Date = new Date(),
-): { windowStart: number; cells: boolean[]; nowMinutes: number | null } | null {
-    const base = window ?? AVAILABILITY_DEFAULT_WINDOW;
-    let start = parseClockMinutes(base.start);
-    let end = parseClockMinutes(base.end);
-    if (start === null || end === null || end <= start) return null;
-    for (const value of startsUtc) {
-        const local = localDayAndMinutes(value, tz);
-        if (!local || local.day !== day) continue;
-        start = Math.min(start, Math.floor(local.minutes / 60) * 60);
-        end = Math.max(end, Math.min(24 * 60, Math.floor(local.minutes / 60) * 60 + 60));
-    }
-    const mask = buildAvailabilityMask(startsUtc, { start: formatClockMinutes(start), end: formatClockMinutes(end) }, day, tz);
-    if (!mask) return null;
-    const local = day === today ? localDayAndMinutes(now, tz) : null;
-    return {
-        windowStart: start,
-        cells: Array.from(mask, (char) => char === '1'),
-        nowMinutes: local && local.day === day ? local.minutes : null,
-    };
-}
-
 
 /**
  * «Позвонить в салон» under «На 2 недели вперёд мест нет» with «Любой мастер» (the website's W4 rule,

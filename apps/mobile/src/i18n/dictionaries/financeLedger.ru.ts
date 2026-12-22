@@ -46,7 +46,7 @@ export const financeLedgerRu = {
     'finance.packages.salesList': 'Продажи за период',
     'finance.packages.uses': 'Списания визитов за период',
     'finance.packages.empty': 'За период нет продаж и списаний пакетов',
-    'finance.packages.emptyHint': 'Пакеты продают на вкладке «Ресепшен» в разделе «Записи».',
+    'finance.packages.emptyHint': 'Пакет продают в «Записи» → «Новая запись», когда клиент найден через «Из базы».',
     'finance.packages.failed': 'Не удалось загрузить отчёт по пакетам',
     'finance.packages.prepaid': 'предоплата',
     'finance.packages.discountCard': 'клубная карта',

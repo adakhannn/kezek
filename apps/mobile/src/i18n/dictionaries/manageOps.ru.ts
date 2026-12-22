@@ -99,7 +99,7 @@ export const manageOpsRu = {
     'ops.bookings.status.no_show': 'Не пришёл',
     'ops.bookings.status.paid': 'Выполнено',
     'ops.bookings.tabs.calendar': 'Календарь',
-    'ops.bookings.tabs.desk': 'Ресепшен',
+    'ops.bookings.new': 'Новая запись',
     'ops.bookings.tabs.list': 'Список',
     'ops.bookings.totalDuration': 'Всего:',
     'ops.bookings.walkIn': 'Клиент у стойки',

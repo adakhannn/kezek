@@ -5,7 +5,6 @@ import {
     dayStripItems,
     durationText,
     freeCountText,
-    liveStrip,
     monthCaption,
     nearestOpenDay,
     nothingInRibbon,
@@ -107,14 +106,6 @@ test('the day chips: counts from S, the live count wins for the chosen day, days
     // Without counts: days off from the schedule, no bars except the chosen day's live count.
     const fallback = dayStripItems({ dates, today: dates[0], locale: 'ru', t, counts: null, isDayOff: (day) => day === dates[1], live: { day: dates[0], count: 1 } });
     expect(fallback.map((item) => [item.disabled, item.count])).toEqual([[false, 1], [true, undefined], [false, undefined], [false, undefined]]);
-});
-
-test('the big strip from the live slots widens S\'s window to the first and the last start', () => {
-    const strip = liveStrip(['2026-12-09T02:00:00Z', '2026-12-09T03:00:00Z'], { start: '10:00', end: '20:00' }, '2026-12-09', 'Asia/Bishkek', new Date('2026-12-01T00:00:00Z'));
-    expect(strip?.window).toEqual({ start: '08:00', end: '20:00' });
-    // Half-hour cells: the starts at 08:00 and 09:00 are free, the rest of the day is not.
-    expect(strip?.mask).toBe('101000000000000000000000');
-    expect(liveStrip([], { start: '20:00', end: '10:00' }, '2026-12-09', 'Asia/Bishkek')).toBeNull();
 });
 
 test('links back to the salon page: the choice preticked, or the services list', () => {

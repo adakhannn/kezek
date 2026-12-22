@@ -44,7 +44,7 @@ export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'finance.packages.salesList': 'Sales of the period',
     'finance.packages.uses': 'Package visits of the period',
     'finance.packages.empty': 'No package sales or visits in this period',
-    'finance.packages.emptyHint': 'Packages are sold on the Desk tab of Bookings.',
+    'finance.packages.emptyHint': 'A package is sold in Bookings → New booking once the client is found in the client base.',
     'finance.packages.failed': 'Could not load the package report',
     'finance.packages.prepaid': 'prepaid',
     'finance.packages.discountCard': 'club card',

@@ -53,6 +53,7 @@ import { withManageSection, withStaffSection } from '../screens/manage/sections/
 import ManageBillingScreen from '../screens/manage/billing/ManageBillingScreen';
 import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
+import ManageNewBookingScreen from '../screens/manage/bookings/ManageNewBookingScreen';
 import ManageClientCardScreen from '../screens/manage/clients/ManageClientCardScreen';
 import ManageClientsScreen from '../screens/manage/clients/ManageClientsScreen';
 import ManageMessageThreadScreen from '../screens/manage/messages/ManageMessageThreadScreen';
@@ -207,6 +208,7 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
 const MANAGE_OPS_SCREENS = [
     { name: 'ManageOverview', component: withSessionGate(ManageOverviewScreen, 'workspace'), title: 'ops.menu.overview' },
     { name: 'ManageBookings', component: withSessionGate(ManageBookingsScreen, 'workspace'), title: 'ops.menu.bookings' },
+    { name: 'ManageNewBooking', component: withSessionGate(ManageNewBookingScreen, 'workspace'), title: 'ops.bookings.new' },
     { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageClients', component: withSessionGate(ManageClientsScreen, 'workspace'), title: 'clientCard.menu' },
     { name: 'ManageClientCard', component: withSessionGate(ManageClientCardScreen, 'workspace'), title: 'clientCard.title' },

@@ -1,18 +1,12 @@
 /**
  * Pure rules of the time step «Время» of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §3.6, §5.3):
  * the day counts of package S4, which day the ribbon opens on, what each day chip says, the month
- * caption, the day heading, the strip built from the live slots and the links back to the salon page.
+ * caption, the day heading and the links back to the salon page.
  * The same rules as the app (apps/mobile/src/screens/booking/timeStepModel.ts), so «Время» reads the same
  * on the site and in the app. No React here.
  */
 import {
-    AVAILABILITY_DEFAULT_WINDOW,
     AVAILABILITY_LOOKAHEAD_DAYS,
-    buildAvailabilityMask,
-    formatClockMinutes,
-    localDayAndMinutes,
-    nowTickPosition,
-    parseClockMinutes,
     type AvailabilityWindow,
 } from '@shared-client/availability';
 import { readClosedDay, type ClosedDay } from '@shared-client/branchClosures';
@@ -244,35 +238,6 @@ export function dayStripItems({ dates, today, locale, t, counts, isDayOff, live 
                 : liveCount !== null ? freeLabel(liveCount) : name,
         };
     });
-}
-
-export type LiveStrip = { mask: string; window: AvailabilityWindow; nowPosition: number | null };
-
-/**
- * The big strip of the chosen day from the live slots (the S2 helper package S uses): window = S's window
- * for that day, else 09:00–21:00, widened to whole hours that hold the first and the last start.
- */
-export function liveStrip(
-    startsUtc: readonly string[],
-    window: AvailabilityWindow | null | undefined,
-    day: string,
-    tz: string,
-    now: Date = new Date(),
-): LiveStrip | null {
-    const base = window ?? AVAILABILITY_DEFAULT_WINDOW;
-    let start = parseClockMinutes(base.start);
-    let end = parseClockMinutes(base.end);
-    if (start === null || end === null || end <= start) return null;
-    for (const value of startsUtc) {
-        const local = localDayAndMinutes(value, tz);
-        if (!local || local.day !== day) continue;
-        start = Math.min(start, Math.floor(local.minutes / 60) * 60);
-        end = Math.max(end, Math.min(24 * 60, Math.floor(local.minutes / 60) * 60 + 60));
-    }
-    const stripWindow = { start: formatClockMinutes(start), end: formatClockMinutes(end) };
-    const mask = buildAvailabilityMask(startsUtc, stripWindow, day, tz);
-    if (!mask) return null;
-    return { mask, window: stripWindow, nowPosition: nowTickPosition(stripWindow, day, tz, now) };
 }
 
 // ---------- the salon page (services chip, «Изменить» on Услуга, the back button) ----------

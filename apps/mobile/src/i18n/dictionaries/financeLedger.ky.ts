@@ -44,7 +44,7 @@ export const financeLedgerKy: Record<keyof typeof financeLedgerRu, string> = {
     'finance.packages.salesList': 'Мезгилдеги сатуулар',
     'finance.packages.uses': 'Мезгилдеги визиттердин эсептен чыгарылышы',
     'finance.packages.empty': 'Бул мезгилде пакет сатуу жана эсептен чыгаруу жок',
-    'finance.packages.emptyHint': 'Пакеттер «Жазылуулар» бөлүмүндөгү «Стойка» өтмөгүндө сатылат.',
+    'finance.packages.emptyHint': 'Пакет «Жазылуулар» → «Жаңы жазылуу» аркылуу, кардар «Базадан» табылганда сатылат.',
     'finance.packages.failed': 'Пакеттер боюнча отчётту жүктөө мүмкүн болгон жок',
     'finance.packages.prepaid': 'алдын ала төлөм',
     'finance.packages.discountCard': 'клубдук карта',

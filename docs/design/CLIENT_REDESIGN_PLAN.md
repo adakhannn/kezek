@@ -259,6 +259,8 @@ Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, t
 
 ### Проверка на устройстве
 
+The checklist of the whole build is [BUILD_CHECKLIST](../mobile/BUILD_CHECKLIST.md); the lines below are its client-design details.
+
 One build at the end of the redesign; tick each line. «RM» = Android Settings → Accessibility → «Remove animations» (reduced motion). Check every client screen in ru and in ky (Kyrgyz runs 20–40 % longer) and at 130 % font size where a line says so.
 
 - [ ] A0 — The app starts without a red screen: Reanimated 4 + worklets native modules load (New Architecture). A crash here blocks everything below.

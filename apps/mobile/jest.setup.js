@@ -291,6 +291,12 @@ jest.mock('@react-native-community/datetimepicker', () => {
     };
 });
 
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })) }));
+
+jest.mock('expo-file-system', () => ({
+    File: jest.fn(() => ({ bytes: jest.fn(async () => new Uint8Array()), delete: jest.fn() })),
+}));
+
 jest.mock('expo-audio', () => ({
     IOSOutputFormat: { MPEG4AAC: 'aac ' },
     AudioQuality: { MEDIUM: 64 },
@@ -490,4 +496,3 @@ global.console = {
     warn: jest.fn(),
     error: jest.fn(),
 };
-

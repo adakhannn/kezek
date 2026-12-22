@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Avatar from '../../../components/ui/Avatar';
 import { StatusPill } from '../../../components/ui/Badge';
@@ -38,24 +38,27 @@ import {
     type ClientListItem,
     type ClientSort,
 } from './clientsData';
+import ClientsImportSheet from './ClientsImportSheet';
 
 const lastPageOf = (total: number) => Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE));
 
 /**
  * «Клиенты» of the business (the website's /dashboard/clients, client card step 1): search over the whole
  * history (name, phone from 3 digits, e-mail), sort by last visit / visits / spent, pages; a row opens
- * the client's card. Owner, admin and manager; the server answers 403 to anyone else.
+ * the client's card; «Загрузить из файла» adds the owner's list from a CSV. Owner only: 403 to anyone else.
  */
 export default function ManageClientsScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageClients'>>();
     const { t } = useLanguage();
     const { isOffline } = useNetworkStatus();
+    const queryClient = useQueryClient();
     const [searchQuery, setSearchQuery] = useState('');
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<ClientSort>('lastVisit');
     const [page, setPage] = useState(1);
     const [refreshing, setRefreshing] = useState(false);
+    const [importing, setImporting] = useState(false);
 
     // Typing is debounced; a new search starts on page 1.
     useEffect(() => {
@@ -192,7 +195,19 @@ export default function ManageClientsScreen() {
                     testID="clients-sort"
                 />
                 {body}
+                {data && failure === null ? (
+                    <Button title={t('clientCard.import.button')} onPress={() => setImporting(true)} variant="outline" fullWidth disabled={isOffline} testID="clients-import" />
+                ) : null}
             </Section>
+            <ClientsImportSheet
+                visible={importing}
+                bizId={params.bizId}
+                onClose={() => setImporting(false)}
+                onImported={() => {
+                    setPage(1);
+                    void queryClient.invalidateQueries({ queryKey: ['manage-clients', params.bizId] });
+                }}
+            />
         </Screen>
     );
 }

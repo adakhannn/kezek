@@ -6,8 +6,7 @@ import type { CSSProperties } from 'react';
 /**
  * The day-rhythm strip (client design §3.3): one cell per 30 minutes of a branch's working window.
  * Free cells are tall violet bars, busy and past cells a thin baseline — the height difference is the
- * non-colour cue. Today an orange tick marks «now». The data comes from props (package S or the time
- * step's live slots through the shared helpers); this component never computes free time itself.
+ * non-colour cue. Today an orange tick marks «now». The data comes from props (package S); this component never computes free time itself.
  */
 export type AvailabilityWindow = { start: string; end: string };
 
@@ -16,7 +15,7 @@ type AvailabilityStripProps = {
     mask: string;
     /** Whole hours, e.g. { start: '09:00', end: '21:00' }. */
     window: AvailabilityWindow;
-    /** 'small' on rows (10 px), 'big' on the salon panel and the time step (28 px). */
+    /** 'small' on rows (10 px), 'big' on the salon panel (28 px). */
     size?: 'small' | 'big';
     /** 0..1 position of «now» inside the window (today only); null hides the tick. */
     nowPosition?: number | null;

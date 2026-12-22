@@ -1,5 +1,6 @@
 'use client';
 
+import { CLIENT_IMPORT_MAX_ROWS, CLIENT_IMPORT_SAMPLE_ROWS, clientImportSkippedLines, type ClientImportResult, type ClientImportRow } from '@shared-client/clientImport';
 import { useRef, useState } from 'react';
 
 import { importClients } from './clientCardApi';
@@ -8,10 +9,6 @@ import { readClientFile } from './clientsImport';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { CLIENT_IMPORT_MAX_ROWS, type ClientImportResult, type ClientImportRow } from '@/lib/clientCard/clientCardTypes';
-
-const SAMPLE_ROWS = 5;
-const SKIPPED_SHOWN = 10;
 
 type Ready = { fileName: string; rows: ClientImportRow[]; skipped: number[]; counts: ClientImportResult };
 
@@ -130,13 +127,13 @@ export function ClientsImportDialog({ bizId, onClose, onImported }: { bizId: str
                             </dl>
                             {ready.skipped.length > 0 ? (
                                 <p className="type-caption text-[var(--text-muted)]">
-                                    {t('clients.import.skippedLines').replace('{lines}', ready.skipped.slice(0, SKIPPED_SHOWN).join(', ') + (ready.skipped.length > SKIPPED_SHOWN ? '…' : ''))}
+                                    {t('clients.import.skippedLines').replace('{lines}', clientImportSkippedLines(ready.skipped))}
                                 </p>
                             ) : null}
                             <div>
                                 <p className="type-caption mb-1 text-[var(--text-secondary)]">{t('clients.import.sample')}</p>
                                 <ul className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-                                    {ready.rows.slice(0, SAMPLE_ROWS).map((row, index) => (
+                                    {ready.rows.slice(0, CLIENT_IMPORT_SAMPLE_ROWS).map((row, index) => (
                                         <li key={index} className="type-body flex flex-wrap justify-between gap-x-4 px-3 py-2">
                                             <span className="min-w-0 break-words text-[var(--text-primary)]">{row.name || t('clients.noName', 'Без имени')}</span>
                                             <span className="text-[var(--text-muted)]">{row.phone}</span>

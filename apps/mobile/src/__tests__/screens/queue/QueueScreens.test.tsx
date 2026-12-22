@@ -1,6 +1,6 @@
 /**
  * The live queue screens (docs/WALK_IN_QUEUE.md §11): the master's block on the workspace and the reception's
- * «Живая очередь» beside QuickDesk. Hidden while the queue is off; commands go to
+ * «Очередь» in «Записи». Hidden while the queue is off; commands go to
  * the right route; the board is polled only while the screen is in front.
  */
 import React from 'react';
@@ -9,7 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
-import DeskTab from '../../../screens/manage/bookings/DeskTab';
+import BookingsWorkspace from '../../../screens/manage/bookings/BookingsWorkspace';
 import StaffQueueBlock from '../../../screens/queue/StaffQueueBlock';
 import { createTestQueryClient } from '../../testQueryClient';
 
@@ -18,10 +18,15 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 let mockFocused = true;
 jest.mock('../../../hooks/useScreenFocused', () => ({ useScreenFocused: () => mockFocused }));
 
-jest.mock('../../../screens/manage/bookings/QuickDeskTab', () => {
+jest.mock('../../../screens/manage/bookings/BookingsCalendarTab', () => {
     const { createElement } = jest.requireActual<typeof import('react')>('react');
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-    return { __esModule: true, default: () => createElement(Text, { testID: 'quickdesk-stub' }, 'QuickDesk') };
+    return { __esModule: true, default: () => createElement(Text, { testID: 'calendar-stub' }, 'BookingsCalendarTab') };
+});
+jest.mock('../../../screens/manage/bookings/BookingsListTab', () => {
+    const { createElement } = jest.requireActual<typeof import('react')>('react');
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    return { __esModule: true, default: () => createElement(Text, { testID: 'list-stub' }, 'BookingsListTab') };
 });
 
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined) }));
@@ -163,23 +168,26 @@ describe('the reception', () => {
         staff: [{ id: STAFF, full_name: 'Азамат', branch_id: 'branch-1' }],
         services: [{ id: 'svc-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, branch_id: 'branch-1' }],
     };
-    const desk = (initialView?: 'queue') => renderWith(
-        <DeskTab bizId="biz" timezone="Asia/Bishkek" options={options} staffNotes={new Map()} initialView={initialView} />,
+    const onCreate = jest.fn();
+    const desk = (initialTab?: 'queue') => renderWith(
+        <BookingsWorkspace bizId="biz" timezone="Asia/Bishkek" options={options} staffNotes={new Map()} initialTab={initialTab} onCreate={onCreate} />,
     );
 
-    test('only QuickDesk while the queue is off or the board cannot be read', async () => {
+    test('no «Очередь» while the queue is off or the board cannot be read; «Новая запись» is at hand', async () => {
         api.mockResolvedValueOnce(board('off'));
         const off = desk();
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/queue?branch_id=branch-1'));
-        expect(screen.getByTestId('quickdesk-stub')).toBeTruthy();
-        expect(screen.queryByTestId('desk-view-tabs')).toBeNull();
+        expect(screen.getByTestId('calendar-stub')).toBeTruthy();
+        expect(screen.queryByText('Очередь')).toBeNull();
+        fireEvent.press(screen.getByTestId('manage-bookings-new'));
+        expect(onCreate).toHaveBeenCalledTimes(1);
         off.unmount();
 
         api.mockRejectedValueOnce(new Error('HTTP 404'));
         desk();
         await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
-        expect(screen.getByTestId('quickdesk-stub')).toBeTruthy();
-        expect(screen.queryByTestId('desk-view-tabs')).toBeNull();
+        expect(screen.getByTestId('calendar-stub')).toBeTruthy();
+        expect(screen.queryByText('Очередь')).toBeNull();
     });
 
     test('with the queue on: the tabs, the masters, «Убрать» and «Позвать следующего» through the reception routes', async () => {
@@ -187,8 +195,7 @@ describe('the reception', () => {
             ? board('staff', [ticket(ENTRY_WAITING, 'waiting', { client_name: 'Бакыт', client_phone: '+996555000111' })])
             : command('removed')) as never);
         desk();
-        expect(await screen.findByTestId('desk-view-tabs', undefined, WAIT)).toBeTruthy();
-        fireEvent.press(screen.getByText('Очередь'));
+        fireEvent.press(await screen.findByText('Очередь', undefined, WAIT));
         expect(await screen.findByTestId('reception-queue', undefined, WAIT)).toBeTruthy();
         expect(screen.getByText('Азамат')).toBeTruthy();
         expect(screen.getByText('Бакыт')).toBeTruthy();

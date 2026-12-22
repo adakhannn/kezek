@@ -114,8 +114,9 @@ export type RootStackParamList = {
     RoleApplication: { mode: 'owner' | 'staff' };
     /** Business management: the website's /dashboard home, bookings, analytics, finance, packages, applications. */
     ManageOverview: ManageRouteParams;
-    /** tab/deskView: a queue push opens «Ресепшен» on its live queue. */
-    ManageBookings: ManageRouteParams & { tab?: 'calendar' | 'list' | 'desk'; deskView?: 'booking' | 'queue' };
+    /** tab: a queue push opens «Записи» on «Очередь». */
+    ManageBookings: ManageRouteParams & { tab?: 'calendar' | 'list' | 'queue' };
+    ManageNewBooking: ManageRouteParams;
     /** One booking in the business cabinet: details and the owner's / manager's actions. */
     /** `move`: open «Перенести или сменить мастера» at once, when the reader may. */
     ManageBookingDetails: ManageRouteParams & { bookingId: string; move?: boolean };

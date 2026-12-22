@@ -1,10 +1,8 @@
-/** @jest-environment jsdom */
-import { TextDecoder as NodeTextDecoder } from 'node:util';
+import { TextDecoder } from 'node:util';
 
-import { decodeClientFile, parseClientFile, phoneOfCell } from '@/app/dashboard/clients/clientsImport';
+import { decodeClientFile, parseClientBytes, parseClientFile, phoneOfCell } from '@shared-client/clientImport';
+
 import { toCsv } from '@/lib/csv';
-
-beforeAll(() => { global.TextDecoder = NodeTextDecoder as unknown as typeof TextDecoder; });
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 
@@ -13,6 +11,16 @@ describe('decodeClientFile', () => {
         expect(decodeClientFile(new Uint8Array(Buffer.from('Имя;Телефон', 'utf8')))).toBe('Имя;Телефон');
         expect(decodeClientFile(bytes(0xc8, 0xec, 0xff, 0x3b, 0x31))).toBe('Имя;1');
         expect(decodeClientFile(new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Имя', 'utf16le')])))).toBe('Имя');
+    });
+
+    test('decodes as the platform does: every windows-1251 byte, long and 4-byte UTF-8, a cut character is not UTF-8', () => {
+        const all = new Uint8Array(Array.from({ length: 256 }, (_, byte) => byte));
+        expect(decodeClientFile(all)).toBe(new TextDecoder('windows-1251').decode(all));
+        const long = 'Өмүрбек Ңүжа 😀 '.repeat(2000);
+        expect(decodeClientFile(new Uint8Array(Buffer.from(long, 'utf8')))).toBe(long);
+        expect(decodeClientFile(bytes(0xd0, 0x98, 0xd0))).toBe('Р˜Р'.replace('˜', '\u0098'));
+        expect(decodeClientFile(bytes(0xfe, 0xff, 0x04, 0x18))).toBe('И');
+        expect(parseClientBytes(new Uint8Array(2 * 1024 * 1024 + 1))).toEqual({ ok: false, error: 'tooBig' });
     });
 
     test('a workbook is not a CSV', () => {

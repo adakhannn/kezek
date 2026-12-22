@@ -2,7 +2,6 @@ import type { queueRu } from './queue.ru';
 
 export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.title': 'Тирүү кезек',
-    'queue.desk.booking': 'Жазылуу',
     'queue.desk.queue': 'Кезек',
     'queue.add': 'Кезекке кошуу',
     'queue.callNext': 'Кийинкисин чакыруу',

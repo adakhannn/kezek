@@ -97,7 +97,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.status.no_show': 'Келген жок',
     'ops.bookings.status.paid': 'Аткарылган',
     'ops.bookings.tabs.calendar': 'Календарь',
-    'ops.bookings.tabs.desk': 'Стойка',
+    'ops.bookings.new': 'Жаңы жазылуу',
     'ops.bookings.tabs.list': 'Тизме',
     'ops.bookings.totalDuration': 'Жалпы:',
     'ops.bookings.walkIn': 'Кабыл алууга келген кардар',
