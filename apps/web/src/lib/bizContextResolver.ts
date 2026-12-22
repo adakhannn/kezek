@@ -3,6 +3,7 @@ import { isAuthSessionMissingError, type SupabaseClient } from '@supabase/supaba
 import { BizAccessError } from './authDiagnostics';
 import {
     type BizContextDiagnostics,
+    readCurrentBusiness,
     resolveForSuperAdmin,
     resolveFromCurrentBusiness,
     resolveFromOwnerId,
@@ -37,6 +38,18 @@ export type ManagerBusinessContext = {
     contact_email: string | null;
     website_url: string | null;
 };
+
+/**
+ * Business identity is part of the authorized context: read with the same narrowly scoped client, so pages do not
+ * repeat RLS-sensitive identity lookups or receive a service client.
+ */
+async function readBusinessMetadata(serviceClient: SupabaseClient, bizId: string) {
+    return serviceClient
+        .from('businesses')
+        .select('id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url')
+        .eq('id', bizId)
+        .maybeSingle<Omit<ManagerBusinessContext, 'city'>>();
+}
 
 /** Supabase Auth error codes that mean the token or session itself was rejected. */
 const REJECTED_SESSION_CODES = new Set([
@@ -86,27 +99,32 @@ export async function resolveBizContextForManagers() {
     logDebug('AuthBiz', 'User authenticated', { userId, email: userEmail });
 
     const serviceClient: SupabaseClient = await createBizServiceClient(supabase);
-    const isSuper = await checkIsSuperAdmin({ supabase, userId });
+    // Each read is a round trip to Supabase and every cabinet page waits for all of them: what does not depend on
+    // one another is read together.
+    const [isSuper, current] = await Promise.all([
+        checkIsSuperAdmin({ supabase, userId }),
+        readCurrentBusiness(serviceClient, userId),
+    ]);
+    const currentBizId = current.data?.biz_id ? String(current.data.biz_id) : null;
 
-    let bizId: string | undefined;
     const diagnostics: BizContextDiagnostics = {
         checkedSuperAdmin: isSuper,
         checkedUserRoles: false,
         checkedOwnerId: false,
     };
 
-    if (isSuper) {
-        bizId = await resolveForSuperAdmin(serviceClient, userId);
-    } else {
-        bizId = await resolveFromCurrentBusiness(serviceClient, userId, diagnostics);
-        const shouldAutoSelect = !diagnostics.hasCurrentBizRecord;
-        if (!bizId && shouldAutoSelect) {
-            bizId = await resolveFromUserRoles(serviceClient, userId, diagnostics);
-        }
-        if (!bizId && shouldAutoSelect) {
-            bizId = await resolveFromOwnerId(serviceClient, userId, diagnostics);
-        }
-    }
+    const resolveBizId = async (): Promise<string | undefined> => {
+        if (isSuper) return resolveForSuperAdmin(serviceClient, userId, current);
+        const chosen = await resolveFromCurrentBusiness(serviceClient, userId, diagnostics, current);
+        if (chosen || diagnostics.hasCurrentBizRecord) return chosen;
+        return (await resolveFromUserRoles(serviceClient, userId, diagnostics))
+            ?? resolveFromOwnerId(serviceClient, userId, diagnostics);
+    };
+    // The chosen business is read while the access to it is checked; it is used only if the check allows that business.
+    const [bizId, currentMetadata] = await Promise.all([
+        resolveBizId(),
+        currentBizId ? readBusinessMetadata(serviceClient, currentBizId) : null,
+    ]);
 
     if (!bizId) {
         const totalTime = Date.now() - startTime;
@@ -133,14 +151,9 @@ export async function resolveBizContextForManagers() {
         resolutionTimeMs: totalTime,
         resolutionMethod: getBizResolutionMethod({ isSuper, diagnostics }),
     });
-    // Business identity is part of the already-authorized context. Resolve it
-    // with the same narrowly scoped client used above so dashboard pages do not
-    // repeat RLS-sensitive identity lookups or receive a service client.
-    const businessResult = await serviceClient
-        .from('businesses')
-        .select('id,name,slug,rating_score,tz,owner_id,branch_limit,contact_phone,contact_whatsapp,contact_email,website_url')
-        .eq('id', bizId)
-        .maybeSingle<Omit<ManagerBusinessContext, 'city'>>();
+    const businessResult = currentMetadata && bizId === currentBizId
+        ? currentMetadata
+        : await readBusinessMetadata(serviceClient, bizId);
     const business = businessResult.data
         ? { ...businessResult.data, city: null }
         : null;

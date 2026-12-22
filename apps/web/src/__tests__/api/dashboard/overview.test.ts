@@ -36,8 +36,7 @@ function supabaseWith(counts: Record<string, number | null>, bookingCalls: unkno
                 return query({ data: { staff_reviews_weight: 40, staff_productivity_weight: 30, staff_loyalty_weight: 20, staff_discipline_weight: 10, window_days: 30 } });
             }
             if (table === 'rating_biz_config') return query({ data: null });
-            if (table === 'bookings') return query({ count: counts.bookings }, bookingCalls);
-            return counts[table] === null ? query({ error: { message: 'timeout' } }) : query({ count: counts[table] });
+            return counts[table] === null ? query({ error: { message: 'timeout' } }) : query({ count: counts[table] }, bookingCalls);
         }),
     };
 }
@@ -49,11 +48,11 @@ function adminWith(overrides: Record<string, unknown> = {}) {
         services: { data: [{ id: 's1', name_ru: 'Стрижка' }] },
         staff: (q) => (q.calls.some(([m, col]) => m === 'eq' && col === 'user_id')
             ? { data: null }
-            : { data: [{ id: 'st1', full_name: 'Айгуль' }] }),
+            : { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] }),
         branch_working_hours: { data: [{ branch_id: 'b1' }] },
         service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
-        staff_schedule_versions: { data: [{ staff_id: 'st1' }] },
-        staff_schedule_rules: { data: [{ staff_id: 'st1', kind: 'weekly', date_on: null, date_to: null }] },
+        staff_schedule_versions: { data: [{ staff_id: 'st1' }, { staff_id: 'st2' }] },
+        staff_schedule_rules: { data: ['st1', 'st2'].map((staff_id) => ({ staff_id, kind: 'weekly', date_on: null, date_to: null })) },
         working_hours: { data: [] },
         profiles: { data: [] },
         push_tokens: { data: [] },
@@ -70,7 +69,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     test('the numbers of the current business, today in the business time zone', async () => {
         const bookingCalls: unknown[][] = [];
         getBizContextForManagers.mockResolvedValue({
-            supabase: supabaseWith({ staff: 3, services: 5, branches: 1, bookings: 0 }, bookingCalls),
+            supabase: supabaseWith({ bookings: 0 }, bookingCalls),
             bizId: 'biz-1',
             userId: 'u-1',
             business: { name: 'Low Fade', slug: 'low-fade', tz: 'Asia/Bishkek', rating_score: 61.5, owner_id: 'u-1' },
@@ -82,8 +81,8 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect(response.status).toBe(200);
         expect(body.ok).toBe(true);
         expect(body.data).toMatchObject({
-            staffApplications: { pending: 2 }, bizName: 'Low Fade', timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 3,
-            servicesActive: 5, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
+            staffApplications: { pending: 2 }, bizName: 'Low Fade', timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 2,
+            servicesActive: 1, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
             ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
             launchChecklist: { ready: true, next: 'contacts' },
             // The owner has no card of their own: «Я сам работаю мастером» is offered.
@@ -100,7 +99,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     test('needOnboarding follows the checklist: a service nobody performs keeps the setup on', async () => {
         getServiceClient.mockReturnValue(adminWith({ service_staff: { data: [] } }));
         getBizContextForManagers.mockResolvedValue({
-            supabase: supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 0 }),
+            supabase: supabaseWith({ bookings: 0 }),
             bizId: 'biz-1',
             userId: 'manager-1',
             business: { name: 'Low Fade', tz: 'Asia/Bishkek', owner_id: 'owner-1' },
@@ -113,7 +112,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
 
     test('a failed count is an error, not zeros (FE-08)', async () => {
         getBizContextForManagers.mockResolvedValue({
-            supabase: supabaseWith({ staff: null, services: 5, branches: 1, bookings: 2 }),
+            supabase: supabaseWith({ bookings: null }),
             bizId: 'biz-1',
             userId: 'u-1',
             business: { name: 'Low Fade', tz: 'Asia/Bishkek' },
@@ -128,7 +127,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     test('a failed checklist read is an error too', async () => {
         getServiceClient.mockReturnValue(adminWith({ branch_working_hours: { error: { message: 'timeout' } } }));
         getBizContextForManagers.mockResolvedValue({
-            supabase: supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 0 }),
+            supabase: supabaseWith({ bookings: 0 }),
             bizId: 'biz-1',
             userId: 'u-1',
             business: { name: 'Low Fade', tz: 'Asia/Bishkek' },
@@ -138,7 +137,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     });
 
     test('the loader picks the business formula over the global one', async () => {
-        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const supabase = supabaseWith({ bookings: 1 });
         supabase.from.mockImplementation((table: string) => table === 'rating_biz_config'
             ? query({ data: { staff_reviews_weight: 25, staff_productivity_weight: 25, staff_loyalty_weight: 25, staff_discipline_weight: 25, window_days: 14 } })
             : query(table === 'rating_global_config' ? { data: null } : { count: 1 }));
@@ -148,7 +147,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
 
     test('audit P2: workIndexOpen follows the business branches in an open ranking city', async () => {
         isBusinessInOpenRankingCity.mockResolvedValueOnce(true);
-        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const supabase = supabaseWith({ bookings: 1 });
         const admin = adminWith();
         const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, admin as never);
         expect(data?.workIndexOpen).toBe(true);
@@ -156,7 +155,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     });
 
     test('review requests of 30 days (docs/REVIEW_REQUESTS.md); a failed read hides the line, not the home', async () => {
-        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const supabase = supabaseWith({ bookings: 1 });
         const context = { supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never };
         const rpc = jest.fn().mockResolvedValueOnce({ data: { asked: 4, answered: 1, days: 30 }, error: null })
             .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'timeout', details: null, hint: null } });
@@ -169,7 +168,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
     });
 
     test('favoritesTotal (favorites CONTRACT §3A): null while FAVORITES_ENABLED is off, the count when on, null on a failed read', async () => {
-        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const supabase = supabaseWith({ bookings: 1 });
         const context = { supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never };
         const rpc = jest.fn(async (name: string) => (name === 'business_favorite_stats'
             ? { data: { total: 7, branches: [] }, error: null }

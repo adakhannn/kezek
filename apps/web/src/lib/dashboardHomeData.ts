@@ -4,7 +4,7 @@ import type { getBizContextForManagers } from '@/lib/authBiz';
 import { publicBookingUrl } from '@/lib/bookingLink';
 import { readBusinessFavoritesTotal, type FavoriteDb } from '@/lib/favorites/favoritesService';
 import { readKezekMonthStats, type KezekMonthStats } from '@/lib/kezekMonthStats';
-import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
+import { loadLaunchState, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { readReviewRequestStats, type ReviewRequestStats } from '@/lib/reviewRequests/reviewRequestService';
@@ -13,8 +13,6 @@ import type { DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
 type BizContext = Awaited<ReturnType<typeof getBizContextForManagers>>;
-type SupabaseServerClient = BizContext['supabase'];
-type FilterValue = string | number | boolean | null;
 
 export type DashboardRatingWeights = {
     reviews: number;
@@ -72,27 +70,10 @@ type RatingConfigRow = {
     window_days: number;
 };
 
-async function count(
-    supabase: SupabaseServerClient,
-    table: 'staff' | 'services' | 'branches',
-    filters: { col: string; eq?: FilterValue }[] = [],
-): Promise<number | null> {
-    let q = supabase.from(table).select('id', { count: 'exact', head: true });
-    for (const f of filters) {
-        if (f.eq !== undefined && f.eq !== null) q = q.eq(f.col, f.eq);
-    }
-    const { count: c, error } = await q;
-    // FE-08: a failed count is unknown, not 0 (zeros would also trigger the onboarding card).
-    if (error) {
-        logError('DashboardHome', 'Failed to count dashboard records', { table, error });
-        return null;
-    }
-    return c ?? 0;
-}
-
 /**
  * The numbers of the business dashboard home: bookings today (business day), active staff,
  * services and branches, the rating formula and the pending staff applications (owner only).
+ * Everything is read together: each read is a round trip, and the page waits for the slowest chain.
  * `null` when a count failed (FE-08): the caller shows a load error, never zeros.
  */
 export async function loadDashboardHomeData(
@@ -101,25 +82,32 @@ export async function loadDashboardHomeData(
     now: Date = new Date(),
 ): Promise<DashboardHomeData | null> {
     const { supabase, bizId, business, userId } = ctx;
-    const homeTz = getBusinessTimezone((business as { tz?: string | null } | null)?.tz);
+    const biz = business as (typeof business & { city?: string | null }) | null;
+
+    // "Today" is the business day in the business time zone.
+    const businessTz = getBusinessTimezone(biz?.tz);
+    const todayStr = formatInTimeZone(now, businessTz, 'yyyy-MM-dd');
+    const start = fromZonedTime(`${todayStr}T00:00:00`, businessTz).toISOString();
+    const end = fromZonedTime(`${todayStr}T23:59:59.999`, businessTz).toISOString();
 
     const [
-        [staffActive, servicesActive, branchesCount],
+        { count: bookingsTodayCount, error: bookingsTodayError },
         { data: ratingConfig },
         { data: bizRatingConfig },
         staffApplications,
-        launchChecklist,
+        launch,
         ownCard,
         reviewRequests,
         favoritesTotal,
         kezekMonth,
         workIndexOpen,
     ] = await Promise.all([
-        Promise.all([
-            count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
-            count(supabase, 'services', [{ col: 'biz_id', eq: bizId }, { col: 'active', eq: true }]),
-            count(supabase, 'branches', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
-        ]),
+        supabase
+            .from('bookings')
+            .select('id', { count: 'exact', head: true })
+            .eq('biz_id', bizId)
+            .gte('start_at', start)
+            .lte('start_at', end),
         supabase
             .from('rating_global_config')
             .select('staff_reviews_weight, staff_productivity_weight, staff_loyalty_weight, staff_discipline_weight, window_days')
@@ -136,34 +124,21 @@ export async function loadDashboardHomeData(
             .limit(1)
             .maybeSingle<RatingConfigRow>(),
         loadStaffApplicationSummary(userId, bizId),
-        loadLaunchChecklist(admin, bizId, business, now),
+        loadLaunchState(admin, bizId, business, now),
         readOwnStaffCard(admin, bizId, userId),
         readHomeReviewRequestStats(admin, bizId),
         readBusinessFavoritesTotal(admin as unknown as FavoriteDb, bizId),
-        readKezekMonthStats(admin, { bizId, actorId: userId, timezone: homeTz }, now),
+        readKezekMonthStats(admin, { bizId, actorId: userId, timezone: businessTz }, now),
         isBusinessInOpenRankingCity(admin, bizId),
     ]);
 
-    const biz = business as (typeof business & { city?: string | null }) | null;
-
-    // "Today" is the business day in the business time zone.
-    const businessTz = getBusinessTimezone(biz?.tz);
-    const todayStr = formatInTimeZone(now, businessTz, 'yyyy-MM-dd');
-    const start = fromZonedTime(`${todayStr}T00:00:00`, businessTz).toISOString();
-    const end = fromZonedTime(`${todayStr}T23:59:59.999`, businessTz).toISOString();
-
-    const { count: bookingsTodayCount, error: bookingsTodayError } = await supabase
-        .from('bookings')
-        .select('id', { count: 'exact', head: true })
-        .eq('biz_id', bizId)
-        .gte('start_at', start)
-        .lte('start_at', end);
     if (bookingsTodayError) {
         logError('DashboardHome', 'Failed to count today bookings', { bizId, error: bookingsTodayError });
     }
-    if (bookingsTodayError || staffActive === null || servicesActive === null || branchesCount === null || !launchChecklist) {
+    if (bookingsTodayError || !launch) {
         return null;
     }
+    const { checklist: launchChecklist, staffActive, servicesActive, branchesCount } = launch;
     const bookingsToday = bookingsTodayCount ?? 0;
 
     const effectiveRatingConfig = bizRatingConfig ?? ratingConfig;

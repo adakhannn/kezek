@@ -157,60 +157,45 @@ export function staffWithWorkingWeek(rows: WeekRow[], today: string): Set<string
     return scheduled;
 }
 
+/** The checklist and the sizes of the lists it was built from: the home shows them, so it does not count them again. */
+export type LaunchState = { checklist: LaunchChecklist; staffActive: number; servicesActive: number; branchesCount: number };
+
 type ReadResult<T> = { data: T[] | null; error: unknown };
 
 /**
- * Reads the checklist of a business with the service client: branch_working_hours, schedules and the
+ * Reads the checklist of a business, in one round trip (the home waits for it), with the service client: branch_working_hours, schedules and the
  * owner's profile and push tokens are hidden from some managers by RLS. The caller must already have
  * checked that a manager of bizId asks (getBizContextForManagers). `null` when a read failed (FE-08):
  * an unread step must not look unfinished.
  */
-export async function loadLaunchChecklist(
+export async function loadLaunchState(
     admin: DbTableClient,
     bizId: string,
     business: BusinessLike | null,
     now: Date = new Date(),
-): Promise<LaunchChecklist | null> {
+): Promise<LaunchState | null> {
     const scheduleModel = explicitSchedulingEnabled() ? 'explicit' : 'legacy';
     const ownerId = business?.owner_id ?? null;
 
-    const [branches, services, staff, hours] = (await Promise.all([
+    // The performers and schedules are limited to active services and masters by the join, not by ids read before.
+    const [branches, services, staff, hours, serviceStaff, schedules, workingHours, profile, pushTokens] = (await Promise.all([
         admin.from('branches').select('id, name, contact_phone').eq('biz_id', bizId).eq('is_active', true).order('name'),
         admin.from('services').select('id, name_ru').eq('biz_id', bizId).eq('active', true).order('name_ru'),
         admin.from('staff').select('id, full_name').eq('biz_id', bizId).eq('is_active', true).order('full_name'),
         admin.from('branch_working_hours').select('branch_id').eq('biz_id', bizId),
-    ])) as [
-        ReadResult<{ id: string; name: string | null; contact_phone: string | null }>,
-        ReadResult<{ id: string; name_ru: string | null }>,
-        ReadResult<{ id: string; full_name: string | null }>,
-        ReadResult<{ branch_id: string }>,
-    ];
-    const firstReads = { branches, services, staff, hours };
-    for (const [name, result] of Object.entries(firstReads)) {
-        if (result.error) {
-            logError('LaunchChecklist', `Failed to read ${name}`, { bizId, error: result.error });
-            return null;
-        }
-    }
-
-    const serviceIds = (services.data ?? []).map((s) => s.id);
-    const staffIds = (staff.data ?? []).map((s) => s.id);
-    const today = formatInTimeZone(now, getBusinessTimezone(business?.tz), 'yyyy-MM-dd');
-
-    const [serviceStaff, schedules, workingHours, profile, pushTokens] = (await Promise.all([
-        serviceIds.length
-            ? admin.from('service_staff').select('service_id, staff_id').eq('is_active', true).in('service_id', serviceIds)
-            : Promise.resolve({ data: [], error: null }),
-        !staffIds.length
-            ? Promise.resolve({ data: [], error: null })
-            : scheduleModel === 'explicit'
-                ? admin.from('staff_schedule_versions').select('staff_id, effective_from, revision, days')
-                    .eq('biz_id', bizId).eq('kind', 'week').in('staff_id', staffIds)
-                    .order('effective_from', { ascending: false }).order('revision', { ascending: false })
-                : admin.from('staff_schedule_rules').select('staff_id, kind, date_on, date_to')
-                    .eq('biz_id', bizId).eq('is_active', true).in('staff_id', staffIds),
-        scheduleModel === 'legacy' && staffIds.length
-            ? admin.from('working_hours').select('staff_id').eq('biz_id', bizId).in('staff_id', staffIds)
+        admin.from('service_staff').select('service_id, staff_id, service:services!service_staff_service_id_fkey!inner(id)')
+            .eq('is_active', true).eq('service.biz_id', bizId).eq('service.active', true),
+        scheduleModel === 'explicit'
+            ? admin.from('staff_schedule_versions')
+                .select('staff_id, effective_from, revision, days, master:staff!staff_schedule_versions_staff_id_fkey!inner(id)')
+                .eq('biz_id', bizId).eq('kind', 'week').eq('master.is_active', true)
+                .order('effective_from', { ascending: false }).order('revision', { ascending: false })
+            : admin.from('staff_schedule_rules')
+                .select('staff_id, kind, date_on, date_to, master:staff!staff_schedule_rules_staff_id_fkey!inner(id)')
+                .eq('biz_id', bizId).eq('is_active', true).eq('master.is_active', true),
+        scheduleModel === 'legacy'
+            ? admin.from('working_hours').select('staff_id, master:staff!working_hours_staff_id_fkey!inner(id)')
+                .eq('biz_id', bizId).eq('master.is_active', true)
             : Promise.resolve({ data: [], error: null }),
         ownerId
             ? admin.from('profiles').select('telegram_id, telegram_verified, notify_telegram').eq('id', ownerId)
@@ -218,21 +203,26 @@ export async function loadLaunchChecklist(
         ownerId
             ? admin.from('push_tokens').select('id').eq('user_id', ownerId).limit(1)
             : Promise.resolve({ data: [], error: null }),
-    ])) as [
+    ])) as unknown as [
+        ReadResult<{ id: string; name: string | null; contact_phone: string | null }>,
+        ReadResult<{ id: string; name_ru: string | null }>,
+        ReadResult<{ id: string; full_name: string | null }>,
+        ReadResult<{ branch_id: string }>,
         ReadResult<{ service_id: string; staff_id: string }>,
         ReadResult<WeekRow & { kind?: string; date_on?: string | null; date_to?: string | null }>,
         ReadResult<{ staff_id: string }>,
         ReadResult<{ telegram_id: number | null; telegram_verified: boolean | null; notify_telegram: boolean | null }>,
         ReadResult<{ id: string }>,
     ];
-    const secondReads = { serviceStaff, schedules, workingHours, profile, pushTokens };
-    for (const [name, result] of Object.entries(secondReads)) {
+    const reads = { branches, services, staff, hours, serviceStaff, schedules, workingHours, profile, pushTokens };
+    for (const [name, result] of Object.entries(reads)) {
         if (result.error) {
             logError('LaunchChecklist', `Failed to read ${name}`, { bizId, error: result.error });
             return null;
         }
     }
 
+    const today = formatInTimeZone(now, getBusinessTimezone(business?.tz), 'yyyy-MM-dd');
     const branchesWithHours = new Set((hours.data ?? []).map((row) => row.branch_id));
     const performers = new Map<string, Set<string>>();
     for (const row of serviceStaff.data ?? []) {
@@ -255,7 +245,7 @@ export async function loadLaunchChecklist(
     const owner = profile.data?.[0];
     const telegramLinked = Boolean(owner?.telegram_id && owner.telegram_verified && owner.notify_telegram !== false);
 
-    return buildLaunchChecklist({
+    const checklist = buildLaunchChecklist({
         branches: (branches.data ?? []).map((b) => ({
             id: b.id,
             name: b.name,
@@ -270,4 +260,10 @@ export async function loadLaunchChecklist(
         ownerReachable: telegramLinked || (pushTokens.data ?? []).length > 0,
         scheduleModel,
     });
+    return {
+        checklist,
+        staffActive: (staff.data ?? []).length,
+        servicesActive: (services.data ?? []).length,
+        branchesCount: (branches.data ?? []).length,
+    };
 }

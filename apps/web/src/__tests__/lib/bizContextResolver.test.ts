@@ -270,6 +270,36 @@ describe('resolveBizContextForManagers – выбор бизнеса', () => {
         expect(result.bizId).toBe('biz-owned-2');
     });
 
+    test('the business read ahead of the access check never leaves the resolver when the access is refused', async () => {
+        (mockAdmin.from as jest.Mock).mockImplementation((table: string) => {
+            if (table === 'user_roles' || table === 'roles') return makeThenable([]);
+            return mockAdmin;
+        });
+        const foreign = { id: 'biz-foreign', owner_id: 'someone-else', name: 'Foreign' };
+        (mockAdmin.maybeSingle as jest.Mock)
+            .mockResolvedValueOnce({ data: { biz_id: 'biz-foreign' }, error: null }) // user_current_business
+            .mockResolvedValue({ data: foreign, error: null }); // owner check and the metadata read with it
+
+        await expect(resolveBizContextForManagers()).rejects.toMatchObject({ code: 'NO_BIZ_ACCESS' });
+    });
+
+    test('the super admin check and the current business are asked for together, the business is read once', async () => {
+        let answerSuper: (value: unknown) => void = () => {};
+        (mockSupabase.rpc as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { answerSuper = resolve; }));
+        (mockAdmin.maybeSingle as jest.Mock)
+            .mockResolvedValueOnce({ data: { biz_id: 'biz-1' }, error: null })
+            .mockResolvedValue({ data: { id: 'biz-1', owner_id: 'user-1', name: 'Mine' }, error: null });
+
+        const pending = resolveBizContextForManagers();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(mockAdmin.from).toHaveBeenCalledWith('user_current_business');
+        answerSuper({ data: false, error: null });
+
+        await expect(pending).resolves.toMatchObject({ bizId: 'biz-1', business: { name: 'Mine' } });
+        // The current business, the access check and the metadata.
+        expect(mockAdmin.maybeSingle).toHaveBeenCalledTimes(3);
+    });
+
     test('a failed current-business read is SERVICE_UNAVAILABLE, not an auto-selected other business', async () => {
         (mockAdmin.maybeSingle as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: 'timeout' } });
 

@@ -5,7 +5,7 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 import { createTableMock, type RecordedQuery } from '../api/testHelpers';
 
-import { buildLaunchChecklist, loadLaunchChecklist, staffWithWorkingWeek, type LaunchChecklist } from '@/lib/launchChecklist';
+import { buildLaunchChecklist, loadLaunchState, staffWithWorkingWeek, type LaunchChecklist } from '@/lib/launchChecklist';
 
 type Input = Parameters<typeof buildLaunchChecklist>[0];
 
@@ -148,7 +148,9 @@ describe('staffWithWorkingWeek', () => {
     });
 });
 
-describe('loadLaunchChecklist', () => {
+const loadLaunchChecklist = async (...args: Parameters<typeof loadLaunchState>) => (await loadLaunchState(...args))?.checklist ?? null;
+
+describe('loadLaunchState', () => {
     const OLD_FLAG = process.env.SCHEDULE_V2_ENABLED;
     afterEach(() => {
         process.env.SCHEDULE_V2_ENABLED = OLD_FLAG;
@@ -192,6 +194,11 @@ describe('loadLaunchChecklist', () => {
         expect(has(versions, 'eq', 'kind', 'week')).toBe(true);
         expect(has(versions, 'eq', 'biz_id', 'biz-1')).toBe(true);
         expect(client.queries.some((q) => q.table === 'staff_schedule_rules')).toBe(false);
+        // Schedules and performers of dismissed masters and hidden services are left out by the join.
+        expect(has(versions, 'eq', 'master.is_active', true)).toBe(true);
+        const performers = client.queries.find((q) => q.table === 'service_staff')!;
+        expect(has(performers, 'eq', 'service.biz_id', 'biz-1')).toBe(true);
+        expect(has(performers, 'eq', 'service.active', true)).toBe(true);
         // Telegram is linked: the owner gets new bookings.
         expect(stepOf(checklist!, 'notifications').done).toBe(true);
         // Every read is limited to the business (or the owner's own rows).
@@ -226,6 +233,16 @@ describe('loadLaunchChecklist', () => {
         const client = admin(withPush);
         expect(stepOf((await loadLaunchChecklist(client as never, 'biz-1', business, now))!, 'notifications').done).toBe(true);
         expect(has(client.queries.find((q) => q.table === 'push_tokens')!, 'eq', 'user_id', 'owner-1')).toBe(true);
+    });
+
+    test('gives the sizes of the lists it read, and asks for everything at once (one wait for the home page)', async () => {
+        process.env.SCHEDULE_V2_ENABLED = 'true';
+        const client = admin();
+        const pending = loadLaunchState(client as never, 'biz-1', business, now);
+        expect(client.queries.map((q) => q.table).sort()).toEqual([
+            'branch_working_hours', 'branches', 'profiles', 'push_tokens', 'service_staff', 'services', 'staff', 'staff_schedule_versions',
+        ]);
+        expect(await pending).toMatchObject({ staffActive: 2, servicesActive: 1, branchesCount: 1 });
     });
 
     test('a failed read is null, not an unfinished checklist (FE-08)', async () => {

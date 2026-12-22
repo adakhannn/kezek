@@ -19,15 +19,23 @@ export interface BizContextDiagnostics {
     errors?: Array<{ step: string; error: string }>;
 }
 
-export async function resolveForSuperAdmin(
-    admin: SupabaseClient,
-    userId: string,
-): Promise<string | undefined> {
-    const { data: current, error: currentError } = await admin
+export type CurrentBusinessRead = { data: { biz_id: string } | null; error: { message: string } | null };
+
+/** The saved choice of the current business; the resolver reads it once, together with the super admin check. */
+export async function readCurrentBusiness(admin: SupabaseClient, userId: string): Promise<CurrentBusinessRead> {
+    const { data, error } = await admin
         .from('user_current_business')
         .select('biz_id')
         .eq('user_id', userId)
         .maybeSingle<{ biz_id: string }>();
+    return { data, error };
+}
+
+export async function resolveForSuperAdmin(
+    admin: SupabaseClient,
+    userId: string,
+    { data: current, error: currentError }: CurrentBusinessRead,
+): Promise<string | undefined> {
     if (currentError) {
         logError('AuthBiz', 'Error loading current business', { error: currentError.message, userId });
         throw new BizAccessError('SERVICE_UNAVAILABLE', 'BUSINESS_CONTEXT_UNAVAILABLE');
@@ -87,13 +95,8 @@ export async function resolveFromCurrentBusiness(
     admin: SupabaseClient,
     userId: string,
     diagnostics: BizContextDiagnostics,
+    { data: current, error: currentError }: CurrentBusinessRead,
 ): Promise<string | undefined> {
-    const { data: current, error: currentError } = await admin
-        .from('user_current_business')
-        .select('biz_id')
-        .eq('user_id', userId)
-        .maybeSingle<{ biz_id: string }>();
-
     // A failed read is not "no choice": auto-selecting would silently switch the manager to
     // another business (ARCH-06).
     if (currentError) {
