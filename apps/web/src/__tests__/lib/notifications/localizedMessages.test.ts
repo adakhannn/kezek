@@ -23,7 +23,7 @@ describe('Kyrgyz', () => {
     test('e-mail HTML', () => {
         const html = buildEmailHtml(details, 'confirm', 'ky');
         expect(html).toContain('Жазылуу ырасталды: Salon');
-        expect(html).toContain('<b>Кызмат:</b> Чач кыркуу (60 мин) — 500 - 700 сом');
+        expect(html).toContain('<b>Кызмат:</b> Чач кыркуу (60 мүн) — 500 - 700 сом');
         expect(html).toContain('<b>Кызматкер:</b> Aibek');
         expect(html).toContain('<b>Убакыт:</b> 20.11.2026 12:00 - 13:00 (Asia/Bishkek)');
         expect(html).toContain('Ырасталган');
