@@ -6,6 +6,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { handleBookingReplyUpdate } from '@/lib/bookingReply/webhook';
 import { handleGuestTelegramUpdate } from '@/lib/guestTelegramReminders';
+import { formatDateInText } from '@/lib/kyDateFormat';
+import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { getServiceClient } from '@/lib/supabaseService';
 import { handleTelegramAssistantUpdate } from '@/lib/telegramAssistant/webhook';
 import { writeTelegramAuthAuditEvent } from '@/lib/telegramAuthAuditLogService';
@@ -22,6 +24,7 @@ import {
 import { runTelegramMobileCallbackRoute } from '@/lib/telegramMobileCallbackRouteService';
 import { parseTelegramMobileStartPayload } from '@/lib/telegramMobileDeepLinkPayload';
 import { handleProfileLinkUpdate } from '@/lib/telegramProfileLinkWebhookService';
+import { telegramLocale, telegramSignInText } from '@/lib/telegramSignInTexts';
 import { handleWebLoginUpdate } from '@/lib/telegramWebLoginWebhookService';
 
 type TelegramUser = {
@@ -29,6 +32,7 @@ type TelegramUser = {
     username?: string;
     first_name?: string;
     last_name?: string;
+    language_code?: string;
 };
 
 type TelegramMessage = {
@@ -61,15 +65,15 @@ function getTimezone() {
     return raw || 'Asia/Bishkek';
 }
 
-function formatAttemptTime(timestampMs: number) {
-    return new Intl.DateTimeFormat('ru-RU', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: getTimezone(),
-    }).format(new Date(timestampMs));
+function formatAttemptTime(timestampMs: number, locale: ReportsLocale) {
+    const date = new Date(timestampMs);
+    const timeZone = getTimezone();
+    const day = formatDateInText(date, locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone });
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(date);
+    return `${day}, ${time}`;
 }
 
-function buildSourceText(params: {
+function buildSourceText(locale: ReportsLocale, params: {
     appName?: string | null;
     createdAt: number;
     region?: string | null;
@@ -77,34 +81,28 @@ function buildSourceText(params: {
     platform?: string | null;
 }) {
     const platformWithDevice = [params.device, params.platform].filter(Boolean).join(' / ');
-    const regionText = params.region || 'не указан';
-    const deviceText = platformWithDevice || 'не указано';
+    const unknown = telegramSignInText(locale, 'unknown');
 
-    return [
-        'Подтвердите вход в Kezek',
-        '',
-        'Источник входа:',
-        `- Приложение: ${params.appName || 'Kezek Mobile'}`,
-        `- Время: ${formatAttemptTime(params.createdAt)}`,
-        `- Регион: ${regionText}`,
-        `- Устройство: ${deviceText}`,
-        '',
-        'Если это не вы, нажмите "Отменить".',
-    ].join('\n');
+    return telegramSignInText(locale, 'ask', {
+        app: params.appName || 'Kezek Mobile',
+        time: formatAttemptTime(params.createdAt, locale),
+        region: params.region || unknown,
+        device: platformWithDevice || unknown,
+    });
 }
 
-function buildConfirmationKeyboard(nonce: string): TelegramReplyMarkup {
+function buildConfirmationKeyboard(locale: ReportsLocale, nonce: string): TelegramReplyMarkup {
     return {
         inline_keyboard: [
             [
                 {
-                    text: 'Подтвердить вход',
+                    text: telegramSignInText(locale, 'button.confirm'),
                     callback_data: `${CALLBACK_PREFIX}:ok:${nonce}`,
                 },
             ],
             [
                 {
-                    text: 'Отменить',
+                    text: telegramSignInText(locale, 'button.cancel'),
                     callback_data: `${CALLBACK_PREFIX}:cancel:${nonce}`,
                 },
             ],
@@ -136,11 +134,12 @@ async function handleTelegramStartCommand(message: TelegramMessage) {
         return;
     }
 
+    const locale = telegramLocale(from);
     const [, payload] = text.split(/\s+/, 2);
     if (!payload) {
         await sendTelegramBotMessage({
             chatId,
-            text: 'Откройте вход через Telegram в приложении Kezek и перейдите по новой ссылке.',
+            text: telegramSignInText(locale, 'askNewLink'),
         });
         return;
     }
@@ -149,7 +148,7 @@ async function handleTelegramStartCommand(message: TelegramMessage) {
     if (!parsed) {
         await sendTelegramBotMessage({
             chatId,
-            text: 'Ссылка входа недействительна. Запросите новый вход в приложении.',
+            text: telegramSignInText(locale, 'invalidLink'),
         });
         return;
     }
@@ -158,18 +157,16 @@ async function handleTelegramStartCommand(message: TelegramMessage) {
     if (!attempt) {
         await sendTelegramBotMessage({
             chatId,
-            text: 'Попытка входа не найдена. Запросите новый вход в приложении.',
+            text: telegramSignInText(locale, 'notFound'),
         });
         return;
     }
 
     if (attempt.status !== 'pending') {
-        const statusText =
-            attempt.status === 'approved'
-                ? 'Этот вход уже подтвержден.'
-                : attempt.status === 'expired'
-                    ? 'Срок действия входа истек. Запросите новый вход в приложении.'
-                    : 'Этот вход уже отменен.';
+        const statusText = telegramSignInText(
+            locale,
+            attempt.status === 'approved' ? 'alreadyConfirmed' : attempt.status === 'expired' ? 'expired' : 'alreadyCancelled',
+        );
         await sendTelegramBotMessage({
             chatId,
             text: statusText,
@@ -187,10 +184,10 @@ async function handleTelegramStartCommand(message: TelegramMessage) {
     });
 
     if (!bindResult.ok) {
-        const bindErrorText =
-            bindResult.error === 'already_bound_other_telegram'
-                ? 'Этот вход уже открыт в другом Telegram аккаунте.'
-                : 'Не удалось подтвердить этот вход. Запросите новый вход в приложении.';
+        const bindErrorText = telegramSignInText(
+            locale,
+            bindResult.error === 'already_bound_other_telegram' ? 'openedByOther' : 'bindFailed',
+        );
         await sendTelegramBotMessage({
             chatId,
             text: bindErrorText,
@@ -200,14 +197,14 @@ async function handleTelegramStartCommand(message: TelegramMessage) {
 
     await sendTelegramBotMessage({
         chatId,
-        text: buildSourceText({
+        text: buildSourceText(locale, {
             appName: bindResult.attempt.source?.appName,
             createdAt: bindResult.attempt.createdAt,
             region: bindResult.attempt.source?.region,
             device: bindResult.attempt.source?.device,
             platform: bindResult.attempt.source?.platform,
         }),
-        replyMarkup: buildConfirmationKeyboard(parsed.nonce),
+        replyMarkup: buildConfirmationKeyboard(locale, parsed.nonce),
     });
 
     await writeTelegramAuthAuditEvent({
@@ -227,11 +224,12 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
         return;
     }
 
+    const locale = telegramLocale(callback.from);
     const parsed = callback.data ? parseConfirmCallbackData(callback.data) : null;
     if (!parsed) {
         await answerTelegramCallbackQuery({
             callbackQueryId: callback.id,
-            text: 'Некорректная команда',
+            text: telegramSignInText(locale, 'badButton'),
             showAlert: true,
         });
         return;
@@ -245,7 +243,7 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
     if (!from || !chatId || !messageId) {
         await answerTelegramCallbackQuery({
             callbackQueryId: callback.id,
-            text: 'Не удалось обработать запрос',
+            text: telegramSignInText(locale, 'failed'),
             showAlert: true,
         });
         return;
@@ -253,7 +251,7 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
 
     await answerTelegramCallbackQuery({
         callbackQueryId: callback.id,
-        text: parsed.decision === 'cancel' ? 'Отменяем вход...' : 'Подтверждаем вход...',
+        text: telegramSignInText(locale, parsed.decision === 'cancel' ? 'cancelling' : 'confirming'),
     });
 
     const decision = parsed.decision === 'cancel' ? 'cancel' : 'approve';
@@ -281,16 +279,18 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
     });
 
     if (!decisionResult.ok) {
-        const errorText =
+        const errorText = telegramSignInText(
+            locale,
             decisionResult.status === 410
-                ? 'Срок действия входа истек. Запросите новый вход в приложении.'
+                ? 'expired'
                 : decisionResult.status === 409
-                    ? 'Этот вход уже обработан или подтверждается другим аккаунтом.'
+                    ? 'alreadyHandled'
                     : decisionResult.status === 404
-                        ? 'Попытка входа не найдена.'
+                        ? 'notFound'
                         : parsed.decision === 'cancel'
-                            ? 'Не удалось отменить вход. Попробуйте снова.'
-                            : 'Не удалось подтвердить вход. Попробуйте снова из приложения.';
+                            ? 'cancelFailed'
+                            : 'confirmFailed',
+        );
 
         await writeTelegramAuthAuditEvent({
             eventType: 'bot_login_failed',
@@ -326,9 +326,7 @@ async function handleTelegramConfirmCallback(callback: TelegramCallbackQuery) {
     await editTelegramBotMessageText({
         chatId,
         messageId,
-        text: parsed.decision === 'cancel'
-            ? 'Вход отменен. Если нужно, начните вход заново в приложении.'
-            : 'Вход подтвержден. Вернитесь в приложение Kezek, авторизация завершится автоматически.',
+        text: telegramSignInText(locale, parsed.decision === 'cancel' ? 'cancelled' : 'confirmed'),
     });
 }
 

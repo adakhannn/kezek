@@ -115,7 +115,7 @@ describe('switched off (deployment, platform or no migration)', () => {
         expect(mockCalls).toEqual([]);
         expect(bot).not.toHaveBeenCalled();
         await post(message('/start'));
-        expect(mockCalls).toEqual([['send', { chatId: 9001, text: expect.stringContaining('Откройте вход через Telegram') }]]);
+        expect(mockCalls).toEqual([['send', { chatId: 9001, text: expect.stringContaining('Telegram аркылуу кирүүнү ачып') }]]);
         await post(message('/start kb1_abc234_en'));
         await post(callback('kb1:c:00000000-0000-4000-8000-0000000000f1'));
         expect(mockCalls).toHaveLength(1);

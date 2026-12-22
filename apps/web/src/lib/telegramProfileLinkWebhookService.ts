@@ -1,7 +1,9 @@
+import { translateServerMessage } from '@/lib/serverMessages';
 import { answerTelegramCallbackQuery, sendTelegramBotMessage } from '@/lib/telegramBotApiService';
 import { profileLinkErrorMessage, transitionProfileLink } from '@/lib/telegramProfileLinkService';
+import { telegramLocale, telegramSignInText } from '@/lib/telegramSignInTexts';
 
-type Actor = { id: number; username?: string; first_name?: string; last_name?: string };
+type Actor = { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string };
 type Message = { text?: string; from?: Actor; chat?: { id: number; type?: string } };
 export type ProfileLinkUpdate = { message?: Message;
     callback_query?: { id: string; data?: string; from?: Actor; message?: Message };
@@ -18,6 +20,7 @@ export async function handleProfileLinkUpdate(update: ProfileLinkUpdate): Promis
     const actor = start ? message?.from : callback?.from;
     if (!actor || !Number.isSafeInteger(actor.id) || actor.id <= 0
         || message?.chat?.type !== 'private' || message.chat.id !== actor.id) return true;
+    const locale = telegramLocale(actor);
     const token = start ? start[1] : decision![2];
     const result = await transitionProfileLink({ token, telegramId: actor.id,
         action: start ? 'claim' : decision![1] === 'ok' ? 'approve' : 'cancel_bot',
@@ -25,21 +28,19 @@ export async function handleProfileLinkUpdate(update: ProfileLinkUpdate): Promis
     });
     if (callback && decision) await answerTelegramCallbackQuery({ callbackQueryId: callback.id });
     if (result.error) {
-        await sendTelegramBotMessage({ chatId: actor.id, text: profileLinkErrorMessage(result.error) });
+        await sendTelegramBotMessage({ chatId: actor.id, text: translateServerMessage(profileLinkErrorMessage(result.error), locale) });
         return true;
     }
     if (start) {
         await sendTelegramBotMessage({ chatId: actor.id,
-            text: 'Подключить этот Telegram к вашему профилю Kezek?\n\nПродолжайте только если вы сами создали ссылку в своём личном кабинете. Не подтверждайте чужие ссылки.\n\nПосле подтверждения вернитесь в Kezek: там нужно проверить аккаунт и завершить подключение.',
+            text: telegramSignInText(locale, 'link.ask'),
             replyMarkup: { inline_keyboard: [
-                [{ text: 'Да, это мой запрос', callback_data: `kl1:ok:${token}` }],
-                [{ text: 'Отменить', callback_data: `kl1:no:${token}` }],
+                [{ text: telegramSignInText(locale, 'link.confirmButton'), callback_data: `kl1:ok:${token}` }],
+                [{ text: telegramSignInText(locale, 'button.cancel'), callback_data: `kl1:no:${token}` }],
             ] },
         });
     } else {
-        await sendTelegramBotMessage({ chatId: actor.id, text: result.status === 'approved'
-            ? 'Telegram подтверждён. Вернитесь в свой профиль Kezek, проверьте имя аккаунта и нажмите «Подключить этот аккаунт».'
-            : 'Подключение отменено. Ваш профиль не изменён.' });
+        await sendTelegramBotMessage({ chatId: actor.id, text: telegramSignInText(locale, result.status === 'approved' ? 'link.confirmed' : 'link.cancelled') });
     }
     return true;
 }

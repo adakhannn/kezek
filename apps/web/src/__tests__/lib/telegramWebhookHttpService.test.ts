@@ -175,7 +175,7 @@ describe('telegramWebhookHttpService', () => {
         expect(mockEditTelegramBotMessageText).toHaveBeenCalledWith({
             chatId: 9001,
             messageId: 77,
-            text: 'Вход отменен. Если нужно, начните вход заново в приложении.',
+            text: 'Вход отменён. Если нужно, начните вход заново в приложении.',
         });
     });
 
@@ -241,7 +241,7 @@ describe('telegramWebhookHttpService', () => {
         expect(mockEditTelegramBotMessageText).toHaveBeenCalledWith({
             chatId: 9001,
             messageId: 78,
-            text: 'Вход подтвержден. Вернитесь в приложение Kezek, авторизация завершится автоматически.',
+            text: 'Вход подтверждён. Вернитесь в приложение Kezek, вход завершится сам.',
         });
     });
     test('rejects a missing webhook secret without sending or approving anything', async () => {
