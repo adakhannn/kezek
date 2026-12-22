@@ -252,6 +252,23 @@ describe('DashboardScreen (O1)', () => {
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageAssistant', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));
         expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ body: JSON.stringify({ bizId: 'biz-1' }) }));
     });
+
+    test('until the server names the current business nothing is read or chosen for the first one', async () => {
+        mockApi({ businesses: [BIZ, OTHER] });
+        const routes = api.getMockImplementation()!;
+        let nameCurrent: (value: unknown) => void = () => undefined;
+        api.mockImplementation((endpoint, options) => endpoint === '/me/current-business' && options?.method !== 'POST'
+            ? new Promise((resolve) => { nameCurrent = resolve as (value: unknown) => void; })
+            : routes(endpoint, options));
+        renderScreen();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/me/current-business'));
+        expect(screen.queryByText('Low Fade')).toBeNull();
+
+        nameCurrent({ ok: true, data: { currentBizId: 'biz-2' } });
+        expect((await screen.findAllByText('Barber One')).length).toBeGreaterThan(0);
+        const forFirst = api.mock.calls.filter(([endpoint, options]) => endpoint.includes('biz-1') || String(options?.body ?? '').includes('biz-1'));
+        expect(forFirst).toEqual([]);
+    });
 });
 
 describe('availableManagerActions', () => {

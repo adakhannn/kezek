@@ -7,18 +7,22 @@ import { apiRequest } from '../../lib/api';
  * per app run, shared by every caller.
  */
 const pending = new Map<string, Promise<void>>();
+/** The last choice sent: the next one waits for it, so the server ends on the business chosen last, not on the slower request. */
+let lastSent: Promise<unknown> = Promise.resolve();
 
 export function ensureCurrentBusiness(bizId: string): Promise<void> {
     let request = pending.get(bizId);
     if (!request) {
         // Another business chosen meanwhile: the previous choice is stale.
         pending.clear();
-        request = apiRequest<{ ok?: boolean }>('/me/current-business', {
+        const send = () => apiRequest<{ ok?: boolean }>('/me/current-business', {
             method: 'POST',
             body: JSON.stringify({ bizId }),
-        }).then((response) => {
+        });
+        request = lastSent.then(send, send).then((response) => {
             if (!response?.ok) throw new Error('Current business was not selected');
         });
+        lastSent = request;
         request.catch(() => pending.delete(bizId));
         pending.set(bizId, request);
     }

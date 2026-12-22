@@ -16,12 +16,12 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn() }));
 jest.mock('../../../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn(async () => undefined), refreshCurrentBusiness: jest.fn(async () => undefined) }));
-const mockNavigate = jest.fn();
+const mockNavigate = jest.fn(); const mockPopTo = jest.fn();
 let mockParams: Record<string, unknown> = {};
 jest.mock('@react-navigation/native', () => {
     const { useEffect } = jest.requireActual('react');
     return {
-        useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+        useNavigation: () => ({ navigate: mockNavigate, popTo: mockPopTo, goBack: jest.fn() }),
         useRoute: () => ({ params: mockParams }),
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
     };
@@ -155,10 +155,27 @@ describe('the day card', () => {
         open(TODAY, [day(TODAY, works)]);
         expect(await screen.findByText('Сейчас: 10:00–19:00', {}, { timeout: 5000 })).toBeTruthy();
         fireEvent.press(screen.getByTestId('day-card-save'));
-        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Изменения на 07.01.2099 сохранены.' }));
+        await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Изменения на 07.01.2099 сохранены.' }));
         expect(writes()).toEqual([{ endpoint: `/api/staff/${A}/schedule`, method: 'POST', body: {
             kind: 'day', from: TODAY, branchId: BRANCH, expectedRevision: 5, days: { day: { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] } },
         } }]);
+    });
+
+    test('a day off starts with the branch hours of that weekday', async () => {
+        open(TODAY, [day(TODAY)], (endpoint) => (endpoint === `/api/branches/${BRANCH}/schedule`
+            ? { ok: true, data: { schedule: [{ day_of_week: 3, intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }] } } : undefined));
+        expect(await screen.findByText('Филиал работает: 09:00–18:00', {}, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('day-card-save'));
+        await waitFor(() => expect(writes()).toHaveLength(1));
+        expect(writes()[0].body).toMatchObject({ days: { day: { intervals: [{ start: '09:00', end: '18:00' }] } } });
+    });
+
+    test('a branch closed that weekday is named before saving, with the way to its hours', async () => {
+        open(TODAY, [day(TODAY)], (endpoint) => (endpoint === `/api/branches/${BRANCH}/schedule`
+            ? { ok: true, data: { schedule: [{ day_of_week: 1, intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }] } } : undefined));
+        expect(await screen.findByText('Филиал в этот день закрыт — сначала откройте его часы.', {}, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByText('Настроить часы филиала'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBranchSchedule', { bizId: BASE.bizId, bizName: BASE.bizName, branchId: BRANCH });
     });
 
     test('another branch for that date only, chosen in the card', async () => {
@@ -185,7 +202,7 @@ describe('the day card', () => {
         expect(await screen.findByText(/На эти даты есть записи клиентов. Решите по ним сейчас/, {}, { timeout: 5000 })).toBeTruthy();
         expect(mockNavigate).not.toHaveBeenCalled();
         fireEvent.press(screen.getByText('Закрыть и решить позже'));
-        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Запись закрыта. Осталось решить по записям: 1. Они в блоке «Нужно решить».' }));
+        await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Запись закрыта. Осталось решить по записям: 1. Они в блоке «Нужно решить».' }));
         expect(writes().map((call) => call.body)).toEqual([
             { from: TODAY, to: TODAY, reason: '' },
             { from: TODAY, to: TODAY, reason: '', closeWithBookings: true },
@@ -196,7 +213,7 @@ describe('the day card', () => {
         open('2099-01-10', [day('2099-01-10', { source: 'day', ...works })]);
         fireEvent.press(await screen.findByText('Вернуть обычный график', {}, { timeout: 5000 }));
         fireEvent.press(screen.getByTestId('day-card-save'));
-        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: '10.01.2099 — снова обычный график.' }));
+        await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: '10.01.2099 — снова обычный график.' }));
         expect(writes().map((call) => call.body)).toEqual([{ action: 'reset-day', from: '2099-01-10', expectedRevision: 5 }]);
     });
 
@@ -211,7 +228,7 @@ describe('the day card', () => {
         expect(screen.getByText('Больничный')).toBeTruthy();
         expect(screen.queryByTestId('day-card-save')).toBeNull();
         fireEvent.press(screen.getByTestId('day-card-undo'));
-        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Отсутствие отменено. История сохранена.' }));
+        await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Отсутствие отменено. История сохранена.' }));
         expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Вернётся всё: с 08.01.2099 по 09.01.2099.' }));
         expect(writes()).toEqual([{ endpoint: `/api/staff/${A}/time-off`, method: 'PATCH', body: { id: 't1' } }]);
     });
@@ -228,7 +245,7 @@ describe('the day card', () => {
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
         expect(writes()).toEqual([]);
         fireEvent.press(screen.getByTestId('day-card-end-early'));
-        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Мастер работает с сегодняшнего дня. Запись открыта.' }));
+        await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith('ManageSchedule', { ...BASE, notice: 'Мастер работает с сегодняшнего дня. Запись открыта.' }));
         expect(writes()).toEqual([{ endpoint: `/api/staff/${A}/time-off`, method: 'PATCH', body: { id: 't2', endEarly: true } }]);
     });
 });

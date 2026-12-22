@@ -59,6 +59,9 @@ type BusinessLike = { owner_id?: string | null; contact_phone?: string | null; t
 
 type Named = { id: string; name: string | null };
 
+/** One service of several branches is a row per branch; the owner sees and counts it once, by name, as /dashboard/services lists it. */
+const countByName = (rows: Named[]): number => new Set(rows.map((row) => row.name ?? row.id)).size;
+
 const hrefOf = (target: LaunchStepTarget): string => {
     switch (target.screen) {
         case 'branchNew': return '/dashboard/branches/new';
@@ -112,7 +115,7 @@ export function buildLaunchChecklist(input: {
             servicesWithoutStaff[0]
                 ? { screen: 'service', id: servicesWithoutStaff[0].id, name: servicesWithoutStaff[0].name }
                 : input.services.length === 0 ? { screen: 'serviceNew' } : { screen: 'staffNew' },
-            servicesWithoutStaff.length,
+            countByName(servicesWithoutStaff),
         ),
         step(
             'staffSchedule',
@@ -263,7 +266,7 @@ export async function loadLaunchState(
     return {
         checklist,
         staffActive: (staff.data ?? []).length,
-        servicesActive: (services.data ?? []).length,
+        servicesActive: countByName((services.data ?? []).map((s) => ({ id: s.id, name: s.name_ru }))),
         branchesCount: (branches.data ?? []).length,
     };
 }

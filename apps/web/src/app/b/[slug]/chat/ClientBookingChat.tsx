@@ -509,6 +509,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const chips = guest ? CHIPS.filter((key) => key !== 'clientChat.chip.mine') : CHIPS;
     const maxChars = staffThread ? STAFF_CHAT_LIMITS.maxMessageChars : CLIENT_ASSISTANT_LIMITS.maxMessageChars;
     const submit = async () => {
+        setVoiceNote('');
         if (!staffThread) return void send(input);
         const text = input.trim();
         if (staffThread.status === 'open' && text && !staff.busy && await staff.send(text)) setInput('');

@@ -68,7 +68,7 @@ export const serverNotificationsKy = {
     'server.notifications.openBookingInSystem': 'Жазылууну системада ачуу',
     'server.notifications.openBooking': 'Жазылууну ачуу',
     'server.notifications.emailFooter': 'Бул кат Kezek системасы тарабынан автоматтык түрдө жөнөтүлдү',
-    'server.notifications.durationMinutes': '{minutes} мин',
+    'server.notifications.durationMinutes': '{minutes} мүн',
     'server.notifications.price': '{amount} сом',
     'server.notifications.priceRange': '{from} - {to} сом',
     'server.notifications.statusHold': 'Күтүүдө',

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
@@ -19,10 +19,10 @@ import { useConfirm } from '../../contexts/ConfirmContext';
 import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
-import { cancelTimeOff, endTimeOffEarly, fetchScheduleContext, fetchScheduleSnapshot, fetchTimeOff, publishSchedule, resetScheduleDay } from '../manageStaff/api';
+import { cancelTimeOff, endTimeOffEarly, fetchBranchSchedule, fetchScheduleContext, fetchScheduleSnapshot, fetchTimeOff, publishSchedule, resetScheduleDay } from '../manageStaff/api';
 import { staffErrorMessage } from '../manageStaff/errors';
 import { RangesEditor } from '../manageStaff/ExplicitScheduleEditor';
-import { canEndTimeOffEarly } from '../manageStaff/explicitSchedule';
+import { canEndTimeOffEarly, weekFromBranchHours } from '../manageStaff/explicitSchedule';
 import { staffQueryKeys } from '../manageStaff/queryKeys';
 import ScheduleConflictList, { scheduleConflictsOf } from '../manageStaff/ScheduleConflictList';
 import type { EffectiveDay, TimeOff, TimeRange } from '../manageStaff/types';
@@ -81,9 +81,9 @@ export default function ManageScheduleDayScreen() {
                 !teamDayEditable(state.day, state.today) ? (
                     <FeedbackBanner variant="info" message={t('teamSchedule.dayReadOnly')} compact />
                 ) : state.day.source === 'absence' ? (
-                    <AbsenceCard state={state} onDone={(notice) => navigation.navigate('ManageSchedule', { bizId, bizName: params.bizName, tz: params.tz, notice })} onReload={() => void query.refetch()} />
+                    <AbsenceCard state={state} onDone={(notice) => navigation.popTo('ManageSchedule', { bizId, bizName: params.bizName, tz: params.tz, notice })} onReload={() => void query.refetch()} />
                 ) : (
-                    <DayForm state={state} onDone={(notice) => navigation.navigate('ManageSchedule', { bizId, bizName: params.bizName, tz: params.tz, notice })} onReload={() => void query.refetch()} />
+                    <DayForm state={state} onDone={(notice) => navigation.popTo('ManageSchedule', { bizId, bizName: params.bizName, tz: params.tz, notice })} onReload={() => void query.refetch()} />
                 )
             ) : null}
         </Screen>
@@ -94,6 +94,7 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageScheduleDay'>>();
     const { bizId, staffId, date } = params;
     const { t } = useLanguage();
+    const navigation = useNavigation<Navigation>();
     const { confirm } = useConfirm();
     const closeDays = useCloseDays(bizId, staffId);
     const working = teamCellState(state.day) === 'works';
@@ -103,7 +104,14 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
     const branches = context.data?.branches ?? [];
     const [chosenBranch, setChosenBranch] = useState('');
     const branchId = chosenBranch || state.day.branch_id || context.data?.staff.branch_id || params.branchId || '';
-    const [intervals, setIntervals] = useState<TimeRange[]>(working ? state.day.intervals : [{ start: '10:00', end: '19:00' }]);
+    // The branch hours of that weekday (the website's dialog): the start for a day off, and a warning when the branch is closed.
+    const branchHours = useQuery({ queryKey: staffQueryKeys.branchHours(bizId, branchId), queryFn: () => fetchBranchSchedule(bizId, branchId), enabled: !!branchId });
+    const refetchBranchHours = branchHours.refetch;
+    // Back from the branch page its new hours are read again.
+    useFocusEffect(useCallback(() => { if (branchId) void refetchBranchHours(); }, [branchId, refetchBranchHours]));
+    const branchOpen = branchHours.data ? weekFromBranchHours(branchHours.data)[String(isoWeekdayOfYmd(date))].intervals : null;
+    const [chosenIntervals, setIntervals] = useState<TimeRange[] | null>(working ? state.day.intervals : null);
+    const intervals = chosenIntervals ?? (branchOpen?.length ? branchOpen : [{ start: '10:00', end: '19:00' }]);
     const [breaks, setBreaks] = useState<TimeRange[]>(working ? state.day.breaks : []);
     const [to, setTo] = useState(date);
     const [reason, setReason] = useState('');
@@ -173,6 +181,13 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
                                 onChange={(value) => { setChosenBranch(value); clear(); }} disabled={busy} testID="day-card-branch" />
                             <View style={ui.hairline} />
                         </>
+                    ) : null}
+                    {branchOpen?.length === 0 ? (
+                        <FeedbackBanner variant="warning" compact message={t('teamSchedule.branchClosed')}
+                            action={<Button title={t('teamSchedule.branchHoursOpen')} size="sm" variant="outline" disabled={busy}
+                                onPress={() => navigation.navigate('ManageBranchSchedule', { bizId, bizName: params.bizName, branchId })} />} />
+                    ) : branchOpen ? (
+                        <Text style={ui.muted}>{t('teamSchedule.branchOpen', { hours: branchOpen.map((range) => `${range.start}–${range.end}`).join(', ') })}</Text>
                     ) : null}
                     <RangesEditor label={t('manageStaff.scheduling.work')} ranges={intervals} disabled={busy}
                         onChange={(next) => { setIntervals(next); if (!next.length) setBreaks([]); clear(); }} />

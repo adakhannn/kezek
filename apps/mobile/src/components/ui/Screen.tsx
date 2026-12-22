@@ -1,7 +1,5 @@
 import { useContext, type ReactNode } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -13,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import KeyboardArea from './KeyboardArea';
 import { colors } from '../../constants/colors';
 import { layout, space } from '../../constants/theme';
 
@@ -108,9 +107,9 @@ export default function Screen({
 
     if (!keyboard) return page;
     return (
-        <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardArea style={styles.page}>
             {page}
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }
 

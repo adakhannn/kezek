@@ -278,7 +278,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.actions.dismiss': 'Жумуштан бошотуу',
     'manageStaff.staff.actions.restore': 'Калпына келтирүү',
     'manageStaff.staff.addStaff': 'Кызматкерди кошуу',
-    'manageStaff.staff.cabinet.services.duration': 'мин',
+    'manageStaff.staff.cabinet.services.duration': 'мүн',
     'manageStaff.staff.card.branchNotSet': 'Филиал көрсөтүлгөн жок',
     'manageStaff.staff.card.cancelInvitation': 'Чакырууну жокко чыгаруу',
     'manageStaff.staff.card.invitationCancelFailed': 'Чакырууну жокко чыгаруу мүмкүн болгон жок',

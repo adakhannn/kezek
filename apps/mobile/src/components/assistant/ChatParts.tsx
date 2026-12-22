@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -57,6 +58,30 @@ export function SuggestionChips({ items, onPick, disabled, testID }: {
     );
 }
 
+/** «Отправить» / «Остановить» as an icon the size of the microphone: the words left the message field no room. */
+export function ChatSendButton({ label, stop, onPress, disabled, testID }: {
+    label: string;
+    stop: boolean;
+    onPress: () => void;
+    disabled: boolean;
+    testID: string;
+}) {
+    return (
+        <MotionPressable
+            scale="small"
+            onPress={onPress}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ disabled }}
+            style={[styles.send, disabled ? styles.chipDisabled : null]}
+            testID={testID}
+        >
+            <Ionicons name={stop ? 'stop' : 'arrow-up'} size={22} color={colors.accent.onFill} />
+        </MotionPressable>
+    );
+}
+
 export function ChatStatusLine({ text, testID }: { text: string; testID: string }) {
     return (
         <Text style={styles.status} accessibilityLiveRegion="polite" testID={testID}>{text}</Text>
@@ -64,6 +89,10 @@ export function ChatStatusLine({ text, testID }: { text: string; testID: string 
 }
 
 const styles = StyleSheet.create({
+    send: {
+        width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
+        borderRadius: radii.lg, backgroundColor: colors.accent.fill,
+    },
     bubble: { gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radii.card },
     mine: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: colors.surface.elevated },
     theirs: { alignSelf: 'stretch', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border.subtle, backgroundColor: colors.surface.card },

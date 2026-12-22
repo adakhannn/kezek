@@ -287,7 +287,7 @@ export default function MapScreen() {
         setView(next);
     };
 
-    const toHome = () => navigation.navigate('Main', { screen: 'Home' });
+    const toHome = () => navigation.popTo('Main', { screen: 'Home' });
 
     const bottomInset = insets?.bottom ?? 0;
     const busy = nearby.status === 'busy';
@@ -502,6 +502,7 @@ function BranchList({ loading, entries, nearby, busy, bottomPadding, availabilit
 
     return (
         <ScrollView
+            keyboardShouldPersistTaps="handled"
             style={styles.list}
             contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
             testID="map-list"

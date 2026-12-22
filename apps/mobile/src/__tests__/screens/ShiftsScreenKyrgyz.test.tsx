@@ -110,7 +110,7 @@ describe('ShiftsScreen in Kyrgyz', () => {
         expect(screen.getByText('Түшкөн акча')).toBeTruthy();
         expect(screen.getByText('Сиздин табышыңыз')).toBeTruthy();
         expect(screen.getByText('кызматтардан түшкөн акчанын 60%')).toBeTruthy();
-        expect(screen.getByText('5 мин')).toBeTruthy();
+        expect(screen.getByText('5 мүн')).toBeTruthy();
         expect(screen.getAllByText('480 сом')).toHaveLength(2);
         expect(screen.getByText('Түшкөн акча: 800 сом')).toBeTruthy();
         expect(screen.getByText('1 кардар')).toBeTruthy();

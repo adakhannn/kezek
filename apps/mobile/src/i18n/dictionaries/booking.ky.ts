@@ -6,7 +6,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.retry': 'Кайталоо',
     'booking.checkConnection': 'Интернет байланышын текшерип, кайра аракет кылыңыз.',
     'booking.book': 'Жазылуу',
-    'booking.duration.minutes': '{minutes} мин',
+    'booking.duration.minutes': '{minutes} мүн',
     'booking.duration.minutesLong.one': '{count} мүнөт',
     'booking.duration.minutesLong.few': '{count} мүнөт',
     'booking.duration.minutesLong.many': '{count} мүнөт',

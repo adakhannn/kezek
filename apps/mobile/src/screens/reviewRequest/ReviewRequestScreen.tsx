@@ -74,7 +74,7 @@ function InvalidLink() {
                 icon="link-outline"
                 title={t('ratings.reviewRequest.invalidTitle')}
                 message={t('ratings.reviewRequest.invalidHint')}
-                action={<Button title={t('ratings.reviewRequest.toHome')} onPress={() => navigation.navigate('Main', { screen: 'Home' })} variant="outline" />}
+                action={<Button title={t('ratings.reviewRequest.toHome')} onPress={() => navigation.popTo('Main', { screen: 'Home' })} variant="outline" />}
             />
         </Screen>
     );

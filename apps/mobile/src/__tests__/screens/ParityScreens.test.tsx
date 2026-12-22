@@ -25,7 +25,7 @@ import { createTestQueryClient } from '../testQueryClient';
 const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate }),
     useRoute: () => ({ params: { slug: 'salon' } }),
 }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));

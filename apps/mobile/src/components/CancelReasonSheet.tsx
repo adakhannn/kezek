@@ -1,7 +1,8 @@
 import { useCallback, useState, type ReactElement } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { buildCancelReason, type CancelReason, type CancelReasonCode } from '@core-domain/booking';
 
+import KeyboardArea from './ui/KeyboardArea';
 import { colors } from '../constants/colors';
 import { layout, radii, space, typeScale } from '../constants/theme';
 import { useLanguage } from '../i18n';
@@ -37,7 +38,7 @@ export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel'
 
     return (
         <Modal visible animationType="slide" transparent onRequestClose={onClose}>
-            <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <KeyboardArea style={styles.backdrop}>
                 <View style={styles.sheet} testID="cancel-reason-sheet" accessibilityViewIsModal>
                     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                         <Text style={styles.title} accessibilityRole="header">{title}</Text>
@@ -58,7 +59,7 @@ export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel'
                         <Button title={t(request ? 'cancelRequest.askKeep' : 'cancelReason.keep')} variant="outline" size="lg" onPress={onClose} fullWidth testID="cancel-reason-keep" />
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardArea>
         </Modal>
     );
 }

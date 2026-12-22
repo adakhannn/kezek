@@ -58,7 +58,7 @@ export default function ShiftsScreen() {
                     action={
                         <Button
                             title={t('staff.openTab', { tab: t('nav.staffTab') })}
-                            onPress={() => navigation.navigate('Main', { screen: 'Staff' })}
+                            onPress={() => navigation.popTo('Main', { screen: 'Staff' })}
                             fullWidth
                         />
                     }

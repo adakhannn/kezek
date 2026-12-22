@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
     AppState,
     type AppStateStatus,
-    KeyboardAvoidingView,
-    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -15,6 +13,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Ionicons } from '@expo/vector-icons';
 import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import PhoneField from '../../components/ui/PhoneField';
@@ -344,9 +343,8 @@ export default function WhatsAppScreen() {
     };
 
     return (
-        <KeyboardAvoidingView
+        <KeyboardArea
             style={styles.container}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
         <ScrollView
             style={styles.container}
@@ -493,7 +491,7 @@ export default function WhatsAppScreen() {
                 fullWidth
             />
         </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }
 

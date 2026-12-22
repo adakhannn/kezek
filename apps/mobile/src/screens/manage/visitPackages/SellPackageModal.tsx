@@ -164,7 +164,7 @@ export default function SellPackageModal({
                 <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t('ops.packages.sell.cancel')} />
                 <View style={[styles.sheet, { paddingBottom: space.lg + (insets?.bottom ?? 0) }]}>
                     <View style={styles.handle} />
-                    <ScrollView contentContainerStyle={styles.content} testID="sell-package-modal">
+                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} testID="sell-package-modal">
                         <View style={styles.head}>
                             <Text style={styles.title} accessibilityRole="header">{t('ops.packages.sell.title')}</Text>
                             <Text style={ui.muted}>{t('ops.packages.sell.clientLabel')}: {clientName}</Text>
@@ -264,5 +264,5 @@ const styles = StyleSheet.create({
     choices: { gap: space.xs },
     buttons: { flexDirection: 'row', gap: space.md },
     cancel: { flex: 1 },
-    confirm: { flex: 2 },
+    confirm: { flex: 1 },
 });

@@ -26,7 +26,7 @@ export default function FinanceOffBlocked({ finance, visible, onClose, onPay, on
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
             <View style={styles.backdrop}>
                 <View style={styles.card} testID="finance-off-blocked">
-                    <ScrollView contentContainerStyle={styles.content}>
+                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
                         <Text style={styles.title} accessibilityRole="header">{t('sections.financeOpen.title')}</Text>
                         <Text style={styles.text}>{t('sections.financeOpen.intro')}</Text>
                         {shifts ? <Text style={styles.text}>{t('sections.financeOpen.shifts', { list: shifts })}</Text> : null}

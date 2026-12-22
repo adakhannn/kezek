@@ -145,7 +145,7 @@ export default function SignInScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} testID="sign-in-page">
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.scrollContent} testID="sign-in-page">
         {/* The language can be chosen before signing in. */}
         <LanguageSwitcher style={styles.languageSwitcher} />
         <View style={styles.header}>

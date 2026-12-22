@@ -18,7 +18,7 @@ const mockParams: { token: string } = { token: TOKEN };
 
 jest.mock('@react-navigation/native', () => ({
     ...jest.requireActual('@react-navigation/native'),
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
     useRoute: () => ({ params: mockParams }),
 }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));

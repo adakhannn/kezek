@@ -72,7 +72,7 @@ export default function SummaryBar({
     const stacked = layout === 'stacked';
 
     const summary = (
-        <View style={styles.summary} accessibilityLiveRegion="polite" testID={testID ? `${testID}-summary` : undefined}>
+        <View style={stacked ? styles.summaryStacked : styles.summary} accessibilityLiveRegion="polite" testID={testID ? `${testID}-summary` : undefined}>
             <View style={styles.titleRow}>
                 <Text style={[stacked ? styles.time : styles.title, styles.shrink]} numberOfLines={stacked ? 2 : 1}>{title}</Text>
                 {stacked && meta ? <Text style={styles.meta}>{meta}</Text> : null}
@@ -128,6 +128,8 @@ const styles = StyleSheet.create({
     inline: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     stack: { gap: space.md },
     summary: { flex: 1, minWidth: 0, gap: space.xxs },
+    // In a column `flex: 1` is a height of zero: the chosen time and the price were not drawn at all.
+    summaryStacked: { gap: space.xxs },
     titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
     shrink: { flexShrink: 1 },
     title: { ...typeScale.bodyStrong, color: colors.text.primary, ...tabular },

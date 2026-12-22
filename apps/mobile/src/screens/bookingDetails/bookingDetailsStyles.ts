@@ -44,6 +44,8 @@ export const styles = StyleSheet.create({
         top: 11,
         right: '50%',
         left: '-50%',
+        // From dot to dot: a half of the dot on each side, so the line does not cross the tick.
+        marginHorizontal: 12,
         height: 2,
         backgroundColor: colors.border.light,
     },

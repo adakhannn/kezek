@@ -10,6 +10,7 @@ import { colors } from '../../constants/colors';
 import { motion, reEasing } from '../../constants/motion';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
+import KeyboardArea from './KeyboardArea';
 
 /** A drag down faster than this (dp per ms, = 800 dp/s) or past this share of the height closes the sheet. */
 export const SHEET_DISMISS_VELOCITY = 0.8;
@@ -26,6 +27,7 @@ export function shouldDismissSheet(dy: number, vy: number, height: number): bool
  * down 180 ms ease-out; the scrim fades 200 ms. Drag the top part down to close (fast flick or 30 %
  * of the height); a tap on the scrim and Android back close it too. Reduced motion: it fades in
  * and out (120 ms), no sliding. The modal traps screen-reader focus while open.
+ * The sheet stands on the keyboard while one is open.
  *
  * Keep it mounted and drive `visible`: the sheet animates out before it unmounts.
  */
@@ -121,7 +123,8 @@ export default function Sheet({
 
     return (
         <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-            <View style={styles.root} testID={testID}>
+            <KeyboardArea style={styles.root}>
+                <View style={styles.frame} testID={testID}>
                 <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
                     <Pressable
                         style={StyleSheet.absoluteFill}
@@ -168,16 +171,18 @@ export default function Sheet({
                             {children}
                         </ScrollView>
                     ) : (
-                        <View style={[styles.content, contentStyle]}>{children}</View>
+                        <View style={[styles.ownScroll, styles.content, contentStyle]}>{children}</View>
                     )}
                 </Animated.View>
-            </View>
+                </View>
+            </KeyboardArea>
         </Modal>
     );
 }
 
 const styles = StyleSheet.create({
-    root: { flex: 1, justifyContent: 'flex-end' },
+    root: { flex: 1 },
+    frame: { flex: 1, justifyContent: 'flex-end' },
     scrim: { backgroundColor: colors.surface.overlay },
     panel: {
         maxHeight: '90%',
@@ -204,5 +209,7 @@ const styles = StyleSheet.create({
     title: { ...typeScale.headline, color: colors.text.primary, flex: 1 },
     close: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
     scroll: { flexGrow: 0 },
+    // Never taller than the sheet: the list inside scrolls, what is under it stays in view.
+    ownScroll: { flexShrink: 1 },
     content: { paddingHorizontal: space.lg, paddingBottom: space.sm },
 });

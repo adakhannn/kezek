@@ -101,7 +101,7 @@ export default function StaffDaysOffScreen() {
                     <EmptyState
                         icon="briefcase-outline"
                         title={t('staff.chooseBusinessOnTab', { tab: t('nav.staffTab') })}
-                        action={<Button title={t('staff.openTab', { tab: t('nav.staffTab') })} onPress={() => navigation.navigate('Main', { screen: 'Staff' })} fullWidth />}
+                        action={<Button title={t('staff.openTab', { tab: t('nav.staffTab') })} onPress={() => navigation.popTo('Main', { screen: 'Staff' })} fullWidth />}
                     />
                 ) : (
                     <EmptyState icon="briefcase-outline" title={t('staff.notStaff')} message={t('staff.workspace.notStaffMessage')} />

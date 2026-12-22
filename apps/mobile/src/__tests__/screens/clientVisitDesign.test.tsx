@@ -23,7 +23,7 @@ let mockRole = { isBusinessManager: false, isStaff: false, isSuperAdmin: false }
 
 jest.mock('@react-navigation/native', () => ({
     NavigationContainer: ({ children }: { children: React.ReactNode }) => children,
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), reset: mockReset, replace: jest.fn(), setOptions: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn(), reset: mockReset, replace: jest.fn(), setOptions: jest.fn() }),
     useRoute: () => ({ params: { id: 'b-1' } }),
 }));
 

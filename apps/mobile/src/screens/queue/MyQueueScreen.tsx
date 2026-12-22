@@ -98,7 +98,7 @@ export default function MyQueueScreen() {
                     icon="people-outline"
                     title={t('queue.client.ticket.emptyTitle')}
                     message={t('queue.client.ticket.emptyMessage')}
-                    action={<Button title={t('queue.client.ticket.findSalon')} onPress={() => navigation.navigate('Main', { screen: 'Home' })} variant="outline" fullWidth />}
+                    action={<Button title={t('queue.client.ticket.findSalon')} onPress={() => navigation.popTo('Main', { screen: 'Home' })} variant="outline" fullWidth />}
                 />
             </Screen>
         );

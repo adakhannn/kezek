@@ -361,5 +361,5 @@ const styles = StyleSheet.create({
     title: { ...typeScale.headline, color: colors.text.primary },
     buttons: { flexDirection: 'row', gap: space.md },
     cancel: { flex: 1 },
-    confirm: { flex: 2 },
+    confirm: { flex: 1 },
 });

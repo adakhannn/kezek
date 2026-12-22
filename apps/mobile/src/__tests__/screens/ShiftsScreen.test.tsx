@@ -20,7 +20,7 @@ jest.mock('../../lib/api', () => ({
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate }),
 }));
 
 describe('ShiftsScreen', () => {

@@ -62,6 +62,7 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
     if (scroll) {
         return (
             <ScrollView
+                keyboardShouldPersistTaps="handled"
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 style={styles.scrollBleed}

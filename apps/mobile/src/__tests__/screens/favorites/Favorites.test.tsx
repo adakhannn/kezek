@@ -29,7 +29,7 @@ const mockNavigate = jest.fn();
 const mockShowToast = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     ...jest.requireActual('@react-navigation/native'),
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
 }));
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn().mockResolvedValue(undefined) }));

@@ -17,7 +17,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => {
     const React = require('react');
     return {
-        useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+        useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
         // The screen is focused for the whole test.
         useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
     };

@@ -65,7 +65,7 @@ export function RecentPlacesSection({ places, onOpenPlace }: {
 
     return (
         <Section title={t('discovery.home.recentTitle')}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
                 {places.map((place) => (
                     <MotionPressable
                         key={place.slug}

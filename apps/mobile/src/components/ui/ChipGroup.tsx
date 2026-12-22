@@ -100,6 +100,7 @@ export default function ChipGroup<T extends string>(props: SingleProps<T> | Mult
     }
     return (
         <ScrollView
+            keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
             style={[styles.bleed, style]}

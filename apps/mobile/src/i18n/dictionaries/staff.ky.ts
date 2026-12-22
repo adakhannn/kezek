@@ -2,7 +2,7 @@ import type { staffRu } from './staff.ru';
 
 export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.hours': '{hours} саат',
-    'staff.minutes': '{minutes} мин',
+    'staff.minutes': '{minutes} мүн',
     'staff.retry': 'Кайталоо',
     'staff.cancel': 'Жокко чыгаруу',
     'staff.checkConnection': 'Байланышты текшерип, кайра аракет кылып көрүңүз.',

@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { saveHomeChatHandoff } from '@/lib/assistant/homeChatHandoff';
+import { shortAddress } from '@/lib/shortAddress';
 
+/** The server joins the branches' addresses with «; ». */
+const shortAddresses = (value: string) => value.split(';').map(shortAddress).filter(Boolean).join('; ');
 type Place = { slug: string; name: string; address: string | null };
 /** «The same place as last time»: the answer's `previous`. */
 const FOUND_KEYS: Record<string, string> = {
@@ -53,6 +56,7 @@ export function HomeBookingChat() {
         if (!text || busy) return;
         setBusy(true);
         setResult(null);
+        setNote('');
         try {
             const response = await fetch('/api/public/assistant/find', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
@@ -119,7 +123,7 @@ export function HomeBookingChat() {
                                     >
                                         <span className="min-w-0">
                                             <span className="kz-type-body-medium block break-words text-[var(--text-primary)]">{place.name}</span>
-                                            {place.address ? <span className="kz-type-caption block break-words text-[var(--text-muted)]">{place.address}</span> : null}
+                                            {place.address ? <span className="kz-type-caption block break-words text-[var(--text-muted)]">{shortAddresses(place.address)}</span> : null}
                                         </span>
                                         <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--text-muted)]" strokeWidth={1.7} />
                                     </Link>

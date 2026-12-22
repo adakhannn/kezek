@@ -82,7 +82,8 @@ export default function FeedbackBanner({
                 style,
             ]}
         >
-            <View style={styles.row}>
+            {/* A message alone stands level with the icon and the close button. */}
+            <View style={[styles.row, !title && !action && styles.rowSingle]}>
                 <View style={[styles.iconWrap, { backgroundColor: config.backgroundColor }]}>
                     {icon ?? <Ionicons name={config.icon} size={18} color={config.iconColor} />}
                 </View>
@@ -121,6 +122,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         gap: colors.layout.space3,
     },
+    rowSingle: { alignItems: 'center' },
     iconWrap: {
         width: 28,
         height: 28,

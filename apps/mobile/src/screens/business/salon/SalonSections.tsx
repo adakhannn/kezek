@@ -144,7 +144,7 @@ export function MasterCards({ staff, selectedId, rankingBadges, onPick }: {
 }) {
     const { t, locale } = useLanguage();
     return (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.bleedContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.bleedContent}>
             {staff.map((person) => {
                 const name = formatStaffName(person.full_name, locale);
                 const selected = person.id === selectedId;

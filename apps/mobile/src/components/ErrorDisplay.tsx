@@ -19,7 +19,7 @@ export default function ErrorDisplay({ error, onRetry }: ErrorDisplayProps) {
     const visibleMessage = isEnvError ? error.message : t('cabinet.errorDisplay.message');
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.container} contentContainerStyle={styles.content}>
             <Ionicons name="alert-circle" size={64} color={colors.status.danger} />
             <Text style={styles.title}>{t('cabinet.errorDisplay.title')}</Text>
             <Text style={styles.message}>{visibleMessage}</Text>

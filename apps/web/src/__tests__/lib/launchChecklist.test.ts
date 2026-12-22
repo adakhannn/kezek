@@ -162,7 +162,8 @@ describe('loadLaunchState', () => {
     function admin(overrides: Record<string, unknown> = {}) {
         return createTableMock({
             branches: { data: [{ id: 'b1', name: 'Центр', contact_phone: null }] },
-            services: { data: [{ id: 's1', name_ru: 'Стрижка' }] },
+            // One service of two branches: two rows, one service for the owner.
+            services: { data: [{ id: 's1', name_ru: 'Стрижка' }, { id: 's2', name_ru: 'Стрижка' }] },
             staff: { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] },
             branch_working_hours: { data: [{ branch_id: 'b1' }] },
             service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },

@@ -113,6 +113,8 @@ export default function BusinessScreen() {
     useLayoutEffect(() => {
         if (!headerName) return;
         const Title = createNavigationHeaderTitle(headerName);
+        // An element, not null: with null the native header hides its back arrow together with the title.
+        const EmptyTitle = () => <View />;
         function FadingTitle() {
             return (
                 <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(motion.select.duration)}>
@@ -120,7 +122,7 @@ export default function BusinessScreen() {
                 </Animated.View>
             );
         }
-        navigation.setOptions?.({ title: headerName, headerTitle: titleShown ? FadingTitle : () => null });
+        navigation.setOptions?.({ title: headerName, headerTitle: titleShown ? FadingTitle : EmptyTitle });
     }, [headerName, navigation, reduceMotion, titleShown]);
 
     useEffect(() => {
@@ -172,7 +174,7 @@ export default function BusinessScreen() {
                     action={
                         <Button
                             title={t('discovery.business.backHome')}
-                            onPress={() => navigation.navigate('Main', { screen: 'Home' })}
+                            onPress={() => navigation.popTo('Main', { screen: 'Home' })}
                             variant="outline"
                             fullWidth
                         />
@@ -347,8 +349,9 @@ export function BusinessPageContent({
         if (at === undefined) return;
         scrollRef.current?.scrollTo({ y: Math.max(0, at - tabsHeight.current), animated: !reduceMotion });
     };
-    const sectionLayout = (key: SalonTabKey) => (event: LayoutChangeEvent) => {
-        sectionY.current[key] = event.nativeEvent.layout.y;
+    /** On the scroll area's own child: a section inside it always measures y = 0, and every tab led to the top. */
+    const blockLayout = (key: string) => (event: LayoutChangeEvent) => {
+        if (tabs.includes(key as SalonTabKey)) sectionY.current[key as SalonTabKey] = event.nativeEvent.layout.y;
     };
 
     const toggleService = (id: string) =>
@@ -464,7 +467,7 @@ export function BusinessPageContent({
         blocks.push({
             key: 'services',
             node: (
-                <View style={styles.section} onLayout={sectionLayout('services')} testID="business-services">
+                <View style={styles.section} testID="business-services">
                     <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.services')}</Text>
                     {showAudienceSwitch ? <AudienceSwitch testID="business-audience" compact /> : null}
                     {salonSide ? <AudienceSalonHint side={salonSide} /> : listed.length > 0 ? (
@@ -489,7 +492,7 @@ export function BusinessPageContent({
             blocks.push({
                 key: 'masters',
                 node: (
-                    <View style={styles.section} onLayout={sectionLayout('masters')} testID="business-staff">
+                    <View style={styles.section} testID="business-staff">
                         <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.masters')}</Text>
                         <MasterCards staff={branchStaff} selectedId={staffId} rankingBadges={rankingBadges} onPick={pickMaster} />
                     </View>
@@ -499,7 +502,7 @@ export function BusinessPageContent({
         blocks.push({
             key: 'branches',
             node: (
-                <View style={styles.section} onLayout={sectionLayout('branches')} testID="business-branches">
+                <View style={styles.section} testID="business-branches">
                     <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.branches')}</Text>
                     {branches.map((item) => <BranchRow key={item.id} business={business} branch={item} onOpenMap={onOpenMap} />)}
                 </View>
@@ -511,7 +514,7 @@ export function BusinessPageContent({
         blocks.push({
             key: 'about',
             node: (
-                <View style={styles.section} onLayout={sectionLayout('about')} testID="business-about">
+                <View style={styles.section} testID="business-about">
                     <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.salon.tab.about')}</Text>
                     <AboutText text={business.description} />
                 </View>
@@ -535,6 +538,7 @@ export function BusinessPageContent({
     return (
         <View style={styles.page} testID="business-page">
             <ScrollView
+                keyboardShouldPersistTaps="handled"
                 ref={scrollRef}
                 style={styles.scroll}
                 contentContainerStyle={styles.content}
@@ -556,7 +560,7 @@ export function BusinessPageContent({
                     />
                 ) : undefined}
             >
-                {blocks.map((block) => <View key={block.key}>{block.node}</View>)}
+                {blocks.map((block) => <View key={block.key} onLayout={blockLayout(block.key)}>{block.node}</View>)}
             </ScrollView>
             {selectedServices.length > 0 && branchId ? (
                 <SummaryBar

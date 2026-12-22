@@ -34,7 +34,7 @@ jest.mock('../../lib/shiftPosition', () => ({
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate }),
 }));
 
 const TEXT = {

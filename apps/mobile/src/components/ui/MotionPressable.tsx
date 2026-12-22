@@ -1,4 +1,4 @@
-import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
+import { Pressable, PressableProps, StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import Animated, { type CSSTransitionProperties, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { motion, reEasing } from '../../constants/motion';
@@ -40,8 +40,12 @@ export default function MotionPressable({
         disabled: disabled ?? props.accessibilityState?.disabled,
     };
 
+    // The animated style wins over `style`: a dimmed (disabled) button must stay dimmed.
+    const ownOpacity = StyleSheet.flatten<ViewStyle>(style)?.opacity;
+    const baseOpacity = typeof ownOpacity === 'number' ? ownOpacity : 1;
+
     const animatedStyle = useAnimatedStyle(() => ({
-        opacity: pressOpacity.value,
+        opacity: baseOpacity * pressOpacity.value,
         transform: [{ scale: pressScale.value }],
     }));
 

@@ -2,12 +2,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
 
-import { ChatMessageBubble, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
+import { ChatMessageBubble, ChatSendButton, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
 import { StaffChatMessages } from '../../../components/assistant/StaffChatMessages';
 import { VoiceButton } from '../../../components/assistant/VoiceButton';
 import Button from '../../../components/ui/Button';
@@ -399,6 +399,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
     if (!entry && !open) return null;
     const maxChars = staffThread ? STAFF_CHAT_LIMITS.maxMessageChars : CLIENT_CHAT_LIMITS.maxMessageChars;
     const submit = async () => {
+        setVoiceNote('');
         if (!staffThread) return void send(input);
         const text = input.trim();
         if (staffThread.status === 'open' && text && !staff.busy && await staff.send(text)) setInput('');
@@ -456,7 +457,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                 ) : null}
             </Card> : null}
             <Sheet visible={open} onClose={close} title={t('clientChat.title')} scrollable={false} testID="client-chat-sheet">
-                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetBody}>
+                <View style={styles.sheetBody}>
                     <ScrollView
                         ref={scrollRef}
                         style={styles.log}
@@ -591,13 +592,15 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                             onNote={setVoiceNote}
                             disabled={busy || staffThread?.status === 'closed'}
                         />
-                        {busy ? (
-                            <Button title={t('clientChat.stop')} onPress={() => abortRef.current?.abort()} variant="outline" testID="client-chat-stop" />
-                        ) : (
-                            <Button title={t('clientChat.send')} onPress={() => void submit()} disabled={!input.trim() || staff.busy || staffThread?.status === 'closed'} testID="client-chat-send" />
-                        )}
+                        <ChatSendButton
+                            label={t(busy ? 'clientChat.stop' : 'clientChat.send')}
+                            stop={busy}
+                            onPress={() => (busy ? abortRef.current?.abort() : void submit())}
+                            disabled={!busy && (!input.trim() || staff.busy || staffThread?.status === 'closed')}
+                            testID={busy ? 'client-chat-stop' : 'client-chat-send'}
+                        />
                     </View>
-                </KeyboardAvoidingView>
+                </View>
             </Sheet>
         </>
     );

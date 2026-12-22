@@ -1,7 +1,5 @@
 import { useRef } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -11,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Badge, { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -165,9 +164,8 @@ export function ShiftQuickSections({
     const som = t('staff.unit.som');
 
     return (
-        <KeyboardAvoidingView
+        <KeyboardArea
             style={styles.page}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
         <ScrollView
             ref={scrollRef}
@@ -596,7 +594,7 @@ export function ShiftQuickSections({
                 </View>
             ) : null}
         </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }
 

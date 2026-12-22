@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -9,6 +7,7 @@ import {
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { colors } from '../../constants/colors';
@@ -105,9 +104,8 @@ export default function VerifyScreen() {
     };
 
     return (
-        <KeyboardAvoidingView
+        <KeyboardArea
             style={styles.container}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
         <ScrollView
             contentContainerStyle={styles.content}
@@ -173,7 +171,7 @@ export default function VerifyScreen() {
                 fullWidth
             />
         </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }
 

@@ -45,7 +45,10 @@ export function useDashboardScreenData() {
         queryFn: fetchServerCurrentBusinessId,
         enabled: !!user?.id && businesses.length > 1,
     });
-    const business = businesses.find((item) => item.id === chosenBizId)
+    // Until the server names the current business there is none here: the first of the list would only be a guess, and
+    // every section reading for it (and a menu tapped in that moment) made that guess the current business on the server.
+    const awaitingCurrent = !chosenBizId && businesses.length > 1 && currentQuery.isPending;
+    const business = awaitingCurrent ? null : businesses.find((item) => item.id === chosenBizId)
         ?? businesses.find((item) => item.id === currentQuery.data)
         ?? businesses[0]
         ?? null;
@@ -98,7 +101,7 @@ export function useDashboardScreenData() {
             queryClient.setQueryData(['current-business', user?.id], bizId);
         },
         isOwner: businesses.length > 0,
-        isLoading: businessesQuery.isLoading && !refreshing,
+        isLoading: awaitingCurrent || (businessesQuery.isLoading && !refreshing),
         loadError: businessesQuery.error,
         scope,
         setScope,

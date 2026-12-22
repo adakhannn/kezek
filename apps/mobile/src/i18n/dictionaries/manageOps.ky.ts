@@ -76,7 +76,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.list.emptyHint': 'Башка мезгилди, издөөнү же филиал боюнча чыпканы колдонуп көрүңүз.',
     'ops.bookings.list.loadError': 'Жазылууларды жүктөө мүмкүн болгон жок',
     'ops.bookings.list.master': 'Устат',
-    'ops.bookings.min': 'мин',
+    'ops.bookings.min': 'мүн',
     'ops.bookings.mode.history': 'Жалпы тизме жана тарых',
     'ops.bookings.mode.myStaff': 'Кызматкердин жазылуулары',
     'ops.bookings.mode.search': 'Издөө режими',

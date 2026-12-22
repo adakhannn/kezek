@@ -170,6 +170,10 @@ describe('client chat tools', () => {
         expect(drafts).toHaveLength(1);
         await executeClientTool(ctx, 'propose_booking', { ...input, visitor_name: '' });
         expect(drafts[1]).not.toHaveProperty('summary.visitor_name');
+        // The word instead of a value: the card read «Для: null».
+        await executeClientTool(ctx, 'propose_booking', { ...input, visitor_name: 'null' });
+        expect(drafts[2]).toHaveProperty('summary');
+        expect(drafts[2]).not.toHaveProperty('summary.visitor_name');
     });
 
     test('propose_booking refuses a hidden master, another salon\'s service, a taken time and a 4th draft', async () => {

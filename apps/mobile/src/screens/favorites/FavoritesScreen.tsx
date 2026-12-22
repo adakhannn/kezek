@@ -66,7 +66,7 @@ export default function FavoritesScreen() {
                     action={(
                         <Button
                             title={t('favorites.emptyAction')}
-                            onPress={() => navigation.navigate('Main', { screen: 'Home' })}
+                            onPress={() => navigation.popTo('Main', { screen: 'Home' })}
                             variant="outline"
                             testID="favorites-find"
                         />
@@ -102,7 +102,7 @@ export function FavoritesHomeBlock() {
             onAction={() => navigation.navigate('Favorites')}
             testID="favorites-home-block"
         >
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
                 {items.slice(0, FAVORITES_HOME_SIZE).map((item) => (
                     <FavoriteRow key={item.branchId} item={item} actions={actions} compact />
                 ))}

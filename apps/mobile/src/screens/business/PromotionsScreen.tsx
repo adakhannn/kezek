@@ -76,7 +76,7 @@ export default function PromotionsScreen() {
     const { business, branches, promotions } = query.data;
     const groups = groupPromotionsByBranch(promotions, branches);
     const canBook = branches.length > 0;
-    const chooseServices = () => navigation.navigate('Business', { slug: business.slug, previewName: business.name });
+    const chooseServices = () => navigation.popTo('Business', { slug: business.slug, previewName: business.name });
     const showBranches = branches.length > 1;
     let index = 0;
 

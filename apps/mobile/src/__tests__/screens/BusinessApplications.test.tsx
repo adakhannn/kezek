@@ -26,7 +26,7 @@ const mockNavigate = jest.fn();
 let mockRouteParams: Record<string, unknown> = {};
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
     useRoute: () => ({ params: mockRouteParams }),
 }));
 

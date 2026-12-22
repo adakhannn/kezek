@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
@@ -134,7 +135,7 @@ export default function RoleApplicationScreen() {
     const applications = applicationsQuery.data ?? [];
 
     return (
-        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardArea style={styles.container}>
             <ScrollView
                 ref={scrollRef}
                 style={styles.container}
@@ -195,7 +196,7 @@ export default function RoleApplicationScreen() {
                         <Text style={styles.hint}>{t('parity.roleApply.form.applicant.missingName')}</Text>
                         <Button
                             title={t('parity.roleApply.form.applicant.edit')}
-                            onPress={() => navigation.navigate('Main', { screen: 'Cabinet', params: { screen: 'Profile' } })}
+                            onPress={() => navigation.popTo('Main', { screen: 'Cabinet', params: { screen: 'Profile' } })}
                             variant="ghost"
                             size="sm"
                         />
@@ -339,6 +340,6 @@ export default function RoleApplicationScreen() {
                     fullWidth
                 />
             </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }

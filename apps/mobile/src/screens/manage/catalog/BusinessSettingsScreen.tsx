@@ -504,7 +504,7 @@ function TimeZoneForm({ bizId, initial }: { bizId: string; initial: string }) {
                                 <Ionicons name="close" size={22} color={colors.text.primary} />
                             </Pressable>
                         </View>
-                        <ScrollView contentContainerStyle={styles.sheetList}>
+                        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetList}>
                             {options.map((zone) => (
                                 <RadioRow
                                     key={zone}

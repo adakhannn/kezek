@@ -80,6 +80,7 @@ export default function DayStrip({ days, value, onChange, accessibilityLabel, st
 
     return (
         <ScrollView
+            keyboardShouldPersistTaps="handled"
             ref={scrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}

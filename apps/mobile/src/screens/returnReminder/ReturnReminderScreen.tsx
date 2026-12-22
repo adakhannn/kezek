@@ -80,7 +80,7 @@ function InvalidLink() {
                 action={(
                     <Button
                         title={t('returnReminders.page.toHome')}
-                        onPress={() => navigation.navigate('Main', { screen: 'Home' })}
+                        onPress={() => navigation.popTo('Main', { screen: 'Home' })}
                         variant="outline"
                     />
                 )}

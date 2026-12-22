@@ -12,11 +12,14 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { getErrorMessage } from '../../lib/errors';
 import { withVoice } from '../../lib/voiceMessages';
+import { shortAddress } from '../../utils/address';
 import { CLIENT_CHAT_LIMITS, fetchHomeChatStatus, findHomeChatPlaces, type HomeChatAnswer, type HomeChatPlace } from '../business/chat/clientChatApi';
 
 const FOUND_KEYS = {
     found: 'clientChat.home.previous.found', none: 'clientChat.home.previous.none', sign_in: 'clientChat.home.previous.signIn',
 } as const;
+/** The server joins the branches' addresses with «; ». */
+const shortAddresses = (value: string) => value.split(';').map(shortAddress).filter(Boolean).join('; ');
 type Result = ({ kind: 'places'; text: string } & HomeChatAnswer) | { kind: 'error'; message: string };
 
 /**
@@ -39,6 +42,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
         if (!text || busy) return;
         setBusy(true);
         setResult(null);
+        setVoiceNote('');
         try {
             setResult({ kind: 'places', ...await findHomeChatPlaces(text), text });
         } catch (error) {
@@ -101,7 +105,7 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
                         >
                             <View style={styles.placeText}>
                                 <Text style={styles.name}>{place.name}</Text>
-                                {place.address ? <Text style={styles.caption}>{place.address}</Text> : null}
+                                {place.address ? <Text style={styles.caption}>{shortAddresses(place.address)}</Text> : null}
                             </View>
                             <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
                         </MotionPressable>

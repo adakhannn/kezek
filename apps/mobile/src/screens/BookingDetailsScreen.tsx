@@ -168,7 +168,7 @@ export default function BookingDetailsScreen() {
                         action={(
                             <Button
                                 title={t('cabinet.bookings.title')}
-                                onPress={() => navigation.navigate('Main', { screen: 'Cabinet', params: { screen: 'CabinetMain' } })}
+                                onPress={() => navigation.popTo('Main', { screen: 'Cabinet', params: { screen: 'CabinetMain' } })}
                                 variant="outline"
                                 fullWidth
                             />

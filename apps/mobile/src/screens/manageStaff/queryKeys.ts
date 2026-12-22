@@ -9,6 +9,8 @@ export const staffQueryKeys = {
     teamWeek: (bizId: string, from: string | null) => ['manageStaff', bizId, 'teamWeek', from ?? 'current'] as const,
     /** One day of a master on the day card. */
     scheduleDay: (bizId: string, staffId: string, date: string) => ['manageStaff', bizId, 'scheduleDay', staffId, date] as const,
+    /** Opening hours of a branch, read beside a master's day. */
+    branchHours: (bizId: string, branchId: string) => ['manageStaff', bizId, 'branchHours', branchId] as const,
     finance: (bizId: string, staffId: string, date: string | null) => ['manageStaff', bizId, 'finance', staffId, date ?? 'today'] as const,
     stats: (bizId: string, staffId: string, period: string, date: string | null) => ['manageStaff', bizId, 'stats', staffId, period, date ?? 'current'] as const,
     audit: (bizId: string, staffId: string) => ['manageStaff', bizId, 'audit', staffId] as const,

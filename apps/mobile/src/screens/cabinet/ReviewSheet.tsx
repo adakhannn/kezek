@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ClientBookingReviewDto } from '@shared-client/types';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
@@ -71,7 +72,7 @@ export function ReviewSheet({ visible, bookingId, existingReview, onClose }: Pro
 
     return (
         <Modal visible={visible} animationType="slide" transparent onRequestClose={() => { if (!busy) onClose(); }}>
-            <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <KeyboardArea style={styles.backdrop}>
                 <View style={styles.sheet} testID="review-sheet">
                     <View style={styles.grabber} />
                     <Text style={styles.title}>{t(editing ? 'cabinet.review.edit' : 'cabinet.review.create')}</Text>
@@ -133,7 +134,7 @@ export function ReviewSheet({ visible, bookingId, existingReview, onClose }: Pro
                         </View>
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardArea>
         </Modal>
     );
 }

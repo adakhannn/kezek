@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -8,6 +8,7 @@ import { bookingMoveNeedsCall } from '@shared-client/bookingHistory';
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
+import KeyboardArea from './ui/KeyboardArea';
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
 import { layout, radii, space, typeScale } from '../constants/theme';
@@ -110,7 +111,7 @@ export default function MoveBookingSheet({ bookingId, startAt, timezone, request
 
     return (
         <Modal visible animationType="slide" transparent onRequestClose={close}>
-            <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <KeyboardArea style={styles.backdrop}>
                 <View style={styles.sheet} testID="move-sheet" accessibilityViewIsModal>
                     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                         <View style={styles.block}>
@@ -194,7 +195,7 @@ export default function MoveBookingSheet({ bookingId, startAt, timezone, request
                         <Button title={t('bookingMove.keep')} variant="outline" size="lg" onPress={close} disabled={busy} fullWidth testID="move-keep" />
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardArea>
         </Modal>
     );
 }

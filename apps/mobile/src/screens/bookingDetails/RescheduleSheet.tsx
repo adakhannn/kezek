@@ -159,7 +159,7 @@ export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmi
             contentStyle={styles.content}
             testID="reschedule-sheet"
         >
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
                 <Text style={styles.hint}>{t('cabinet.details.rescheduleHint')}</Text>
                 <View style={styles.days}>
                     <Text style={styles.month} testID="reschedule-month">{monthCaption(days, locale)}</Text>

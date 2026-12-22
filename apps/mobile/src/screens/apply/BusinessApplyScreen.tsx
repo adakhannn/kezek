@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import KeyboardArea from '../../components/ui/KeyboardArea';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
@@ -83,7 +84,7 @@ export default function BusinessApplyScreen() {
         try {
             await queryClient.invalidateQueries({ queryKey: ['user'] });
             await queryClient.invalidateQueries({ queryKey: ['user-role'] });
-            navigation.navigate('Main', { screen: 'Dashboard' });
+            navigation.popTo('Main', { screen: 'Dashboard' });
         } finally {
             setOpeningWorkspace(false);
         }
@@ -151,7 +152,7 @@ export default function BusinessApplyScreen() {
 
     if (!hasSession) {
         return (
-            <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="business-apply-screen">
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.container} contentContainerStyle={styles.content} testID="business-apply-screen">
                 {header}
                 <ApplicationAuthGate />
             </ScrollView>
@@ -185,6 +186,7 @@ export default function BusinessApplyScreen() {
     if (application && !showForm) {
         return (
             <ScrollView
+                keyboardShouldPersistTaps="handled"
                 ref={scrollRef}
                 style={styles.container}
                 contentContainerStyle={styles.content}
@@ -214,7 +216,7 @@ export default function BusinessApplyScreen() {
     }
 
     return (
-        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardArea style={styles.container}>
             <ScrollView
                 ref={scrollRef}
                 style={styles.container}
@@ -359,7 +361,7 @@ export default function BusinessApplyScreen() {
                     </>
                 ) : null}
             </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardArea>
     );
 }
 

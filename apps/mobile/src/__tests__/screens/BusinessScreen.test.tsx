@@ -42,7 +42,7 @@ const mockSetOptions = jest.fn();
 let mockRouteParams: Record<string, unknown> = { slug: 'salon' };
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, setOptions: mockSetOptions }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, setOptions: mockSetOptions }),
     useRoute: () => ({ params: mockRouteParams }),
 }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));

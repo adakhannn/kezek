@@ -507,7 +507,8 @@ async function runBookingTool(ctx: ToolContext, name: 'find_clients' | 'list_ser
 }
 
 /**
- * With strict tools the model often sends an optional field it means to leave out as "" or null (branch_id: "").
+ * With strict tools the model often sends an optional field it means to leave out as "", null (branch_id: "")
+ * or the word "null" (visitor_name: "null" made a booking card «Для: null»).
  * Such a field of an optional key is dropped before validation, for every tool; a required key is left for zod to report.
  */
 export function withoutEmptyOptionals(schema: z.ZodObject, input: unknown): unknown {
@@ -515,7 +516,7 @@ export function withoutEmptyOptionals(schema: z.ZodObject, input: unknown): unkn
     const shape = schema.shape as Record<string, z.ZodType>;
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-        const empty = value === null || (typeof value === 'string' && value.trim() === '');
+        const empty = value === null || (typeof value === 'string' && /^\s*(null|undefined)?\s*$/i.test(value));
         if (empty && shape[key] && shape[key].safeParse(undefined).success) continue;
         out[key] = value;
     }

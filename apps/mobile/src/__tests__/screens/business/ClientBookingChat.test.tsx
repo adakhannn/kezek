@@ -176,7 +176,7 @@ describe('«Записаться в чате»', () => {
         renderChat();
         await openChat();
         fireEvent.changeText(screen.getByTestId('client-chat-input'), 'Хочу на завтра');
-        fireEvent.press(screen.getByText('Отправить'));
+        fireEvent.press(screen.getByLabelText('Отправить'));
 
         const change = await screen.findAllByText('Изменить');
         fireEvent.press(change[0]);
@@ -283,8 +283,8 @@ describe('«Записаться в чате»', () => {
         renderChat();
         await openChat();
         fireEvent.press(screen.getByText('Мои записи'));
-        fireEvent.press(await screen.findByText('Остановить'));
-        expect(await screen.findByText('Отправить')).toBeTruthy();
+        fireEvent.press(await screen.findByLabelText('Остановить'));
+        expect(await screen.findByLabelText('Отправить')).toBeTruthy();
         expect(screen.getByText('Сейчас посмотрю')).toBeTruthy();
         await act(async () => finish({ kind: 'aborted' }));
     });

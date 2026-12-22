@@ -15,7 +15,7 @@ jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn(async 
 const mockNavigate = jest.fn();
 const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
     useRoute: () => ({ params: mockParams }),
 }));
 const mockShowToast = jest.fn();
