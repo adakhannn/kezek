@@ -492,20 +492,6 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Ошибки | 409 `business_mismatch`: необязательный заголовок `X-Kezek-Biz-Id` называет не текущий бизнес (проверяется до права владельца, ничего не меняется); 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу, затем на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`) |
 
-### POST `/api/bookings/client-identities`
-
-<!-- api-contract: POST /api/bookings/client-identities -->
-
-| Часть | Контракт |
-| --- | --- |
-| Доступ | Manager direct |
-| Вход | Строгая schema: `bookingIds` — обязательный массив UUID, максимум 30; пустой допустим |
-| Limiter/успех | normal; **плоский** `{ ok: true, identities }`, где элемент — `{ bookingId, name }` |
-| Ошибки | 400 validation для JSON/schema; исключения контекста/чтения — общая обёртка, ошибки чтения имён дают 500 |
-| Ограничения | Сначала читает bookings пользовательским клиентом с biz_id; затем service client читает профили только для найденных bookings без заполненного client_name. Возвращает только непустые восстановленные имена: пропущенный ID не обязательно ошибка или отсутствие клиента |
-
-Список броней кабинета этот маршрут больше не вызывает: имена приходят из `dashboard_bookings_page` (FE-03); маршрут оставлен на один выпуск для уже открытых вкладок. Записи не меняются. Источники: [route](../../apps/web/src/app/api/bookings/client-identities/route.ts), [HTTP/schema](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts), [service](../../apps/web/src/lib/dashboardBookingClientIdentityService.ts).
-
 ## Тариф и оплата
 
 Подписка бизнеса на Kezek (тарифы v1, [правила](../billing/TARIFFS.md)), реализация 3 декабря 2026 на ветке `feature/tariffs`: [миграция](../../supabase/migrations/20261203090000_billing_tariffs.sql), [bucket чеков](../../supabase/migrations/20261203090100_billing_receipts_bucket.sql), [HTTP](../../apps/web/src/lib/billing/billingDashboardHttpService.ts), [service](../../apps/web/src/lib/billing/billingDashboardService.ts), [коды ошибок](../../apps/web/src/lib/billing/billingErrors.ts). Проверено [route-тестами](../../apps/web/src/__tests__/api/dashboard/billing.test.ts) и [изолированным SQL-набором](../../scripts/test-billing-isolated.cjs) на синтетических данных; на сервере не запускалось.
@@ -612,19 +598,6 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 Закрывает сохранённый ledger, не сохраняет новые позиции. Отсутствующие items превращаются в [], поэтому один totalAmount не гарантирует успех для непустой смены. Обновлено 10 ноября: backend передаёт actor, revision, настройки и предварительный расчёт core-domain в `close_staff_shift_command`; доли команда считает сама ([private.shift_money](../../supabase/migrations/20261231560000_shift_money_one_formula.sql)); attendance, пакет/акция, итог смены и агрегаты фиксируются вместе либо откатываются. Уже закрытая смена — идемпотентный 200. Уведомление после commit не является частью транзакции и не гарантирует доставку. Общий контракт и оставшиеся ограничения manual Close — [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md#post-apistaffshiftclose); [SQL](../../supabase/migrations/20261109091100_atomic_shift_commands.sql), [адаптер](../../apps/web/src/lib/staffShift/financeCommand.ts).
 
 Источники: [route](../../apps/web/src/app/api/dashboard/staff/[id]/shift/close/route.ts), [HTTP](../../apps/web/src/lib/dashboardStaffShiftCloseHttpService.ts), [service](../../apps/web/src/lib/dashboardStaffShiftCloseService.ts), [schemas](../../apps/web/src/lib/validation/schemas.ts), [ledger comparison](../../apps/web/src/lib/staffShift/savedLedger.ts).
-
-### POST `/api/staff/sync-roles`
-
-<!-- api-contract: POST /api/staff/sync-roles -->
-
-| Часть | Контракт |
-| --- | --- |
-| Доступ/вход | Manager direct и дополнительная owner/admin/manager-роль бизнеса; body/query не читаются; limiter отсутствует |
-| Успех | `data: { synced, total, errors? }`; если staff нет — `data: { synced: 0, message }` |
-| Ошибки | Явные 401 auth, 403 forbidden; отсутствие роли staff — **400 not_found**; ошибка списка staff — 400 internal; исключения — общая обёртка |
-| Эффекты | Для активных staff бизнеса с user_id последовательно проверяет/добавляет роль staff. Частичные ошибки попадают в errors при 200; уже имеющиеся роли не удаляются. Список без пагинации, общего rollback нет |
-
-Источники: [route](../../apps/web/src/app/api/staff/sync-roles/route.ts), [HTTP](../../apps/web/src/lib/staffSyncRolesHttpService.ts), [service](../../apps/web/src/lib/staffSyncRolesService.ts).
 
 ## Расписания и отсутствия
 

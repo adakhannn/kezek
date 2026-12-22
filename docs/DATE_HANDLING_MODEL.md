@@ -26,7 +26,7 @@
 | addDaysToDateString, dateRangeInclusive | Строки дат/включительный диапазон; входы должны быть предварительно проверены |
 | TZ | Значение getTimezone, вычисленное при загрузке модуля; его наличие не означает использование timezone конкретного бизнеса |
 
-[toNormalizedDateString](../apps/web/src/lib/dateUtils.ts) возвращает первые 10 символов подходящей строки date/ISO либо null. Он не проверяет существование календарной даты или порядок valid_from/valid_to. Не называйте его строгим валидатором.
+Даты действия акции (`valid_from`, `valid_to`) проверяет [branchPromotionValidation](../apps/web/src/lib/branchPromotionValidation.ts): календарная дата `YYYY-MM-DD` без перевода через UTC и порядок «с» не позже «по».
 
 ## Правила изменения сценария
 

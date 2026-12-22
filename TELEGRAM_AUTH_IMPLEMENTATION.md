@@ -54,6 +54,6 @@ HTTP-контракты: [login/link и webhook](docs/api/AUTH_AND_INTEGRATIONS.
 - **Локальное исправление 2026-11-10:** mobile start требует codeChallenge, приложение хранит verifier, GET mobile-exchange отключён. Confirm не сбрасывает password; session создаётся после POST code + verifier. Нужны [миграция](supabase/migrations/20261109090000_bound_mobile_session_grants.sql) и новый клиент. Локальные tests и SQL race прошли; provider/runtime/deployment — NOT_RUN. [Контракт](docs/api/AUTH_AND_INTEGRATIONS.md). Legacy Widget password-reset остаётся отдельной открытой проблемой.
 - Login/link и создание сессии включают несколько записей Auth/profile/attempt. Их нельзя считать единой транзакцией или подтверждённо идемпотентным процессом.
 - Привязанный `profiles.telegram_id` — идентификатор пользователя, который notification sender использует как private-chat destination. Это не произвольный group chat ID. Успешная привязка не подтверждает доставку будущих сообщений; [правила уведомлений](NOTIFICATIONS_PREFERENCES.md) различаются по роли.
-- `/api/notify/ping` отправляет email через Resend, не проверяет Telegram и не подходит для безопасного smoke. Настройка переменных и docs-check не являются runtime acceptance.
+- Настройка переменных и docs-check не являются runtime acceptance.
 
 Для дальнейшей проверки необходима отдельная разрешённая тестовая среда с тестовым ботом и аккаунтами. Дублировать старые фрагменты handler/widget или применять SQL из прежней версии руководства не нужно: источником реализации остаются связанные файлы и migrations репозитория.

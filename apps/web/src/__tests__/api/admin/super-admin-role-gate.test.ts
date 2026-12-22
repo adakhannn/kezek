@@ -23,15 +23,12 @@ import { GET as branchScheduleGet, POST as branchSchedulePost } from '@/app/admi
 import { POST as branchCreate } from '@/app/admin/api/businesses/[id]/branches/create/route';
 import { POST as businessDelete } from '@/app/admin/api/businesses/[id]/delete/route';
 import { POST as membersAdd } from '@/app/admin/api/businesses/[id]/members/add/route';
-import { GET as ownerList } from '@/app/admin/api/businesses/[id]/owner/list/route';
 import { POST as ownerSave } from '@/app/admin/api/businesses/[id]/owner/save/route';
 import { PATCH as businessUpdate } from '@/app/admin/api/businesses/[id]/update/route';
 import { POST as businessCreate } from '@/app/admin/api/businesses/create/route';
 import { POST as categoryDelete } from '@/app/admin/api/categories/[id]/delete/route';
 import { POST as categoryUpdate } from '@/app/admin/api/categories/[id]/update/route';
 import { POST as categoryCreate } from '@/app/admin/api/categories/create/route';
-import { GET as categoriesExisting } from '@/app/admin/api/categories/existing/route';
-import { GET as categoriesList } from '@/app/admin/api/categories/list/route';
 import { POST as roleApplicationStatus } from '@/app/admin/api/role-applications/[id]/status/route';
 import { GET as roleApplications } from '@/app/admin/api/role-applications/route';
 import { POST as roleDelete } from '@/app/admin/api/roles/[id]/delete/route';
@@ -40,13 +37,11 @@ import { POST as roleCreate } from '@/app/admin/api/roles/create/route';
 import { GET as rolesList } from '@/app/admin/api/roles/list/route';
 import { POST as sendMagicLink } from '@/app/admin/api/users/[id]/send-magic-link/route';
 import { POST as userUpdateBasic } from '@/app/admin/api/users/[id]/update-basic/route';
-import { POST as userCreate } from '@/app/admin/api/users/create/route';
 import { GET as usersList } from '@/app/admin/api/users/list/route';
 import { GET as usersSearch } from '@/app/admin/api/users/search/route';
 import { runAdminHealthCheckHttp } from '@/lib/adminHealthCheckHttpService';
 import { runInitializeRatingsHttp } from '@/lib/initializeRatingsHttpService';
 import { runPromotionsDebugHttp } from '@/lib/promotionsDebugHttpService';
-import { runRatingsJobsHttp, runRatingsStatusHttp } from '@/lib/ratingsAdminHttpService';
 import { runRatingsDebugEntitiesHttp } from '@/lib/ratingsDebugEntitiesHttpService';
 import { runRatingsManualRecalculateHttp } from '@/lib/ratingsManualRecalculateHttpService';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -66,15 +61,12 @@ const routes: Array<[string, unknown, string]> = [
     ['branch create', branchCreate, 'POST'],
     ['business delete', businessDelete, 'POST'],
     ['business member add', membersAdd, 'POST'],
-    ['business owner list', ownerList, 'GET'],
     ['business owner save', ownerSave, 'POST'],
     ['business update', businessUpdate, 'PATCH'],
     ['business create', businessCreate, 'POST'],
     ['category delete', categoryDelete, 'POST'],
     ['category update', categoryUpdate, 'POST'],
     ['category create', categoryCreate, 'POST'],
-    ['existing categories', categoriesExisting, 'GET'],
-    ['category list', categoriesList, 'GET'],
     ['role application status', roleApplicationStatus, 'POST'],
     ['role applications', roleApplications, 'GET'],
     ['role delete', roleDelete, 'POST'],
@@ -83,14 +75,11 @@ const routes: Array<[string, unknown, string]> = [
     ['role list', rolesList, 'GET'],
     ['send magic link', sendMagicLink, 'POST'],
     ['user update basic', userUpdateBasic, 'POST'],
-    ['user create', userCreate, 'POST'],
     ['user list', usersList, 'GET'],
     ['user search', usersSearch, 'GET'],
     ['health check', runAdminHealthCheckHttp, 'GET'],
     ['initialize ratings', runInitializeRatingsHttp, 'POST'],
     ['promotions debug', runPromotionsDebugHttp, 'GET'],
-    ['ratings jobs', runRatingsJobsHttp, 'GET'],
-    ['ratings status', runRatingsStatusHttp, 'GET'],
     ['ratings debug entities', runRatingsDebugEntitiesHttp, 'GET'],
     ['ratings manual recalculate', runRatingsManualRecalculateHttp, 'POST'],
 ];

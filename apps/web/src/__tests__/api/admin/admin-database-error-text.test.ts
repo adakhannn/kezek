@@ -2,7 +2,6 @@ jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn(
 jest.mock('@/lib/adminAccess', () => ({ checkCurrentUserIsSuperAdmin: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
-import { GET as categoriesList } from '@/app/admin/api/categories/list/route';
 import { POST as deleteRole } from '@/app/admin/api/roles/[id]/delete/route';
 import { GET as rolesList } from '@/app/admin/api/roles/list/route';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
@@ -32,22 +31,6 @@ function signedIn(client: Record<string, unknown>) {
 }
 
 beforeEach(() => jest.clearAllMocks());
-
-test('categories list: a failed super-admin check and a failed read answer generic text', async () => {
-    const rpc = jest.fn();
-    signedIn({ rpc });
-    jest.mocked(checkCurrentUserIsSuperAdmin).mockResolvedValue({ isSuperAdmin: false, error: { message: 'Не удалось проверить права доступа' } } as never);
-    const check = await categoriesList();
-    expect(check.status).toBe(503);
-    expect(await check.json()).toEqual({ ok: false, error: 'service_unavailable', message: 'Не удалось проверить права доступа' });
-    expect(rpc).not.toHaveBeenCalled();
-
-    signedIn({ rpc: jest.fn().mockResolvedValueOnce({ data: null, error: dbError() }) });
-    const read = await categoriesList();
-    expect(read.status).toBe(400);
-    expect(await read.json()).toEqual({ ok: false, error: DATABASE_FAILURE_MESSAGES.load });
-    expect(logError).toHaveBeenCalledWith('AdminCategoriesList', 'Database error', expect.objectContaining({ message: RAW }));
-});
 
 test('roles list: a thrown database failure is logged, the answer has no raw text', async () => {
     signedIn({ from: jest.fn(() => { throw new Error(RAW); }) });

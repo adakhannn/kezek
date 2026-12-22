@@ -120,17 +120,6 @@
 - **Errors:** 401 auth, 403 forbidden,503 service_unavailable при ошибке role read или общего store. **Limiter:** normal/route.
 - **Граница:** фиксированные instrumented RPC/browser series, без process-memory fallback. Пустой доступный store — no_data, не healthy. Клиентские samples недоверенные и не смешиваются с server series. Метаданные и идентификаторы не хранятся; ограничения и outcome classifier — [PERFORMANCE_MONITORING](../../PERFORMANCE_MONITORING.md).
 
-<!-- api-contract: GET /api/admin/ratings/status -->
-### GET `/api/admin/ratings/status`
-
-Цепочка: [route](../../apps/web/src/app/api/admin/ratings/status/route.ts) → [HTTP](../../apps/web/src/lib/ratingsAdminHttpService.ts) → [caller access](../../apps/web/src/lib/ratingsAdminReadService.ts) → [getRatingsStatus](../../apps/web/src/lib/ratingsStatusService.ts). Метод **GET**, не POST.
-
-- **Auth:** cookie session + текущий global super_admin.
-- **Input:** optional query `errors_days`; `parseInt`, затем диапазон 1..7, default 7. Невалидное значение и `0` дают default 7; отрицательное ограничивается до 1, больше 7 — до 7.
-- **Success:** `200 S(data)`. Поля: `staff_last_metric_date`, `branch_last_metric_date`, `biz_last_metric_date`; три соответствующих `*_last_rating_recalculated_at`; `staff_without_rating`, `branches_without_rating`, `businesses_without_rating`; `recent_errors_total`, `recent_errors_by_type`, `recent_errors_days`, `has_recent_errors`. Даты/счетчики могут быть null; точный shape — возврат `getRatingsStatus`.
-- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли. **Limiter:** `normal/route`.
-- **Side effects / ограничения:** только чтение. Часть query errors не проверяется; отсутствие данных превращается в null/0, ошибка чтения recent errors может выглядеть как отсутствие ошибок. Endpoint не запускает recalculation и не возвращает состояние фоновой job.
-
 <!-- api-contract: POST /api/admin/initialize-ratings -->
 ### POST `/api/admin/initialize-ratings`
 
@@ -303,19 +292,6 @@
 - **Errors:** 400 `validation`; 401 `auth`; 403 `forbidden`; 404 `not_found`; 409 `notification_state_mismatch`, если текущий статус не соответствует типу; 503 `service_unavailable` при отказе enqueue. Email credentials для HTTP enqueue не требуются.
 - **Limiter:** `normal/shared`.
 - **Side effects / ограничения:** HTTP не вызывает провайдеров и не меняет статус брони. Booking trigger уже записывает событие транзакционно; этот endpoint разрешает только проверенный повтор enqueue. Получатели, partial receipts, retry/deadletter и пределы внешней дедупликации — [notification guide](../../apps/web/src/lib/notifications/README.md). [Локальные contract tests](../../apps/web/src/__tests__/api/notify.test.ts) проверяют авторизацию и enqueue без реальных сообщений.
-
-<!-- api-contract: POST /api/notify/ping -->
-### POST `/api/notify/ping` — отправляет настоящее письмо
-
-Цепочка: [route](../../apps/web/src/app/api/notify/ping/route.ts) → [HTTP](../../apps/web/src/lib/notifyPingHttpService.ts) → [NotifyPingResult](../../apps/web/src/lib/notifyPingService.ts). Метод **POST**, не GET; это не endpoint с ответом `pong`.
-
-- **Auth:** cookie session и global super_admin текущего caller через [adminHttpAccess](../../apps/web/src/lib/adminHttpAccess.ts). Требуется подтвержденный email этого Auth user. **Limiter:** critical, 5/минуту с отдельным prefix `notify-ping`.
-- **Input:** строгий JSON object с optional `to`: валидный email, совпадающий с email caller без учета регистра. `{}` выбирает его автоматически. `from` и любые дополнительные поля запрещены; sender берется только из серверного `EMAIL_FROM`.
-- **Success:** HTTP 200, `S({ok:true,status})`, где status — успешный HTTP status Resend; сырой provider body не возвращается. Это принятие письма провайдером, не подтверждение доставки.
-- **Errors:** 401 `auth`, 403 `forbidden` при отсутствии роли/подтвержденного email или чужом получателе; 400 `validation` для JSON/schema; 503 `service_unavailable` при ошибке role lookup или отсутствии `RESEND_API_KEY`/`EMAIL_FROM`; provider non-2xx, network error или timeout — 502 `service_unavailable`.
-- **Side effects / ограничения:** отправляет настоящее письмо текущему администратору с subject `Kezek test` и HTML `Ping from Kezek`, timeout 5 секунд. Dry-run и idempotency нет; повтор может отправить повторное письмо. Использовать как read-only health probe нельзя.
-
-Контракт 2026-11-09 проверен [HTTP tests](../../apps/web/src/__tests__/lib/notifyPingHttpService.test.ts), [provider-adapter tests](../../apps/web/src/__tests__/lib/notifyPingService.test.ts) и [общими отрицательными access cases](../../apps/web/src/__tests__/api/admin/privileged-diagnostics-access.test.ts). Реальные письма не отправлялись.
 
 ## WhatsApp: подтверждение телефона профиля
 

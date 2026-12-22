@@ -215,26 +215,6 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 
 Источники: [route](../../apps/web/src/app/api/staff/shift/items/route.ts), [HTTP](../../apps/web/src/lib/staffShiftItemsHttpService.ts), [route service](../../apps/web/src/lib/staffShiftItemsRouteService.ts), [service](../../apps/web/src/lib/staffShiftItemsService.ts), [обёртки ответов](../../apps/web/src/lib/apiErrorHandler.ts).
 
----
-
-### GET `/api/staff/shift/today`
-
-<!-- api-contract: GET /api/staff/shift/today -->
-
-Устаревающий обработчик: HTTP-слой пишет предупреждение с рекомендацией перейти на `/api/staff/finance`. Это действующая реализация, не redirect и не 410.
-
-| Часть | Контракт |
-| --- | --- |
-| Доступ | Staff cookie; query/body не читаются |
-| Limiter | Нет в route |
-| Успех | `data` содержит `today`, `allShifts`, `bookings`, `services`, `staffPercentMaster`, `staffPercentSalon`, `percentConfigured` (false, если в карточке нет процента: страница пишет «Процент не задан», а суммы считаются по запасным 60/40, как в SQL), `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff` (и `branchClosed: true`, когда день свободен из-за закрытого филиала), `stats` |
-| Нет смены | `data.today`: `exists: false`, `status: none`, `shift: null`, `items: []` |
-| Ошибки | 500 при ошибке чтения смены или истории; исключения контекста — по общей обёртке |
-
-При наличии смены `today` содержит `exists`, `status`, `shift` и `items`; позиции здесь используют поля БД в snake_case. Это не прежний компактный ответ `shift/date/items_count` и не полная замена camelCase-payload нового `/staff/finance`. День выбирается текущим временем/веткой расписания. Ошибки дополнительных запросов настроек, позиций, записей или услуг могут приводить к значениям по умолчанию/пустым массивам при 200. История `allShifts` читается целиком одним `read_staff_finance_history` JSON-снимком для staff+biz под caller RLS; ошибка этой финансовой зависимости даёт 500. [SQL](../../supabase/migrations/20261110110000_reporting_completeness.sql).
-
-Источники: [route](../../apps/web/src/app/api/staff/shift/today/route.ts), [HTTP](../../apps/web/src/lib/staffShiftTodayHttpService.ts), [service и построение полного data](../../apps/web/src/lib/staffShiftTodayService.ts).
-
 ## Управление сотрудниками
 
 ### POST `/api/staff/create`

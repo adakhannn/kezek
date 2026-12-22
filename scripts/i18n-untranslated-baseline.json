@@ -32,8 +32,6 @@
   "src/lib/mobileExchangeHttpService.ts": 2,
   "src/lib/mobileExchangeRouteService.ts": 1,
   "src/lib/mobileExchangeService.ts": 2,
-  "src/lib/notifyPingHttpService.ts": 2,
-  "src/lib/notifyPingService.ts": 3,
   "src/lib/performanceStatsService.ts": 1,
   "src/lib/platformAdminState.ts": 2,
   "src/lib/promotionsDebugRouteService.ts": 3,

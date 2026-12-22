@@ -1,5 +1,4 @@
 import { readRatingsStatusForCaller, readRatingsJobsForCaller } from '@/lib/ratingsAdminReadService';
-import { runRatingsStatusHttp, runRatingsJobsHttp } from '@/lib/ratingsAdminHttpService';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { getRatingsStatus } from '@/lib/ratingsStatusService';
@@ -30,10 +29,6 @@ describe('Ratings authorized read shared by SSR and HTTP',()=>{
     setup(user as string|null,rowUser as string,scope as string|null,error);
     const result=await(kind==='status'?readRatingsStatusForCaller():readRatingsJobsForCaller());
     expect(result).toMatchObject({ok:false,status});expect(getServiceClient).not.toHaveBeenCalled();expect(getRatingsStatus).not.toHaveBeenCalled();expect(getRatingsJobs).not.toHaveBeenCalled();
-  });
-  test.each(['status','jobs'])('HTTP %s preserves denied status in standard envelope',async kind=>{
-    setup(null);const response=await(kind==='status'?runRatingsStatusHttp(new Request('http://localhost/api/admin/ratings/status')):runRatingsJobsHttp());
-    expect(response.status).toBe(401);expect((await response.json()).error).toBe('auth');expect(getServiceClient).not.toHaveBeenCalled();
   });
   test('preserves a jobs read failure instead of empty success',async()=>{setup();(getRatingsJobs as jest.Mock).mockResolvedValue({ok:false,error:'internal',message:'unavailable',status:500});expect(await readRatingsJobsForCaller()).toMatchObject({ok:false,status:500});});
   test('does not swallow a status reader exception as healthy empty data',async()=>{setup();(getRatingsStatus as jest.Mock).mockRejectedValue(new Error('unavailable'));await expect(readRatingsStatusForCaller()).rejects.toThrow('unavailable');});

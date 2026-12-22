@@ -1,6 +1,5 @@
 /**
- * Reads of the super-admin panel (/admin): the same rows the admin pages render on the server and
- * the JSON GET routes under /admin/api/* give the mobile app (one source of truth). Every function
+ * Reads of the super-admin panel (/admin) for the pages rendered on the server. Every function
  * takes the service-role client and runs only after the caller is verified as a global super admin.
  */
 import { CANCEL_REASON_CODES } from '@core-domain/booking';

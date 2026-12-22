@@ -28,7 +28,6 @@
 
 <!-- api-contract: GET /admin/api/users/list -->
 <!-- api-contract: GET /admin/api/users/search -->
-<!-- api-contract: POST /admin/api/users/create -->
 <!-- api-contract: POST /admin/api/users/[id]/update-basic -->
 <!-- api-contract: PUT /admin/api/users/[id]/update-basic -->
 <!-- api-contract: POST /admin/api/users/[id]/toggle-super -->
@@ -41,7 +40,6 @@
 | --- | --- | --- | --- |
 | GET [`/admin/api/users/list`](../../apps/web/src/app/admin/api/users/list/route.ts) | `CURRENT`; query schema: `q` trim/lowercase; `page` 1..1000 default 1, `perPage` 1..200 default 50, `status` all/active/blocked default all | `R(items,page,perPage,total)`; `UserListItem`: id, full_name, email, phone, last_sign_in_at, is_super, is_blocked, block_reason. 400 query; auth codes `UNAUTHORIZED`/`FORBIDDEN`; 500 `users_unavailable` (текст БД только в логе) | Поиск (email, телефон, имя, id; символы LIKE буквальные), фильтр статуса, порядок (новые первыми) и страница выполняются на сервере service-only RPC `admin_list_users` по всему каталогу; `total` — число всех совпадений (ARCH-03). Счётчики страницы каталога — `admin_user_stats` одним запросом. `is_super` читает bounded (до 200 IDs) service-only `read_platform_admin_states`: verified actor повторно проверяется по трём stores; неполный/невалидный ответ завершается ошибкой, не false-флагами. |
 | GET [`/admin/api/users/search`](../../apps/web/src/app/admin/api/users/search/route.ts) | `RPC`; optional `q` trim, без max length | `R(items)` из `auth_users_view`: id,email,phone,full_name; 400 DB | До 20 строк, поиск OR/ilike email/phone/name; q вставляется в PostgREST filter string без отдельного escaping. Это другой поиск, чем users/list |
-| POST [`/admin/api/users/create`](../../apps/web/src/app/admin/api/users/create/route.ts) | `RPC`; JSON email и/или phone, full_name, password. Email format; phone E.164. При email password минимум 8 после trim; phone-only запрещает password | `R(id,method)`; method `email_password` или `phone_otp`. 400 validation/role RPC; **409 для любого createUser error**; 500 unexpected | Создает Auth user с подтвержденными переданными email/phone, при имени upsert profile. Это не отправка OTP. Profile upsert error не проверяется; invalid JSON заменяется пустым объектом |
 | POST, PUT [`/admin/api/users/[id]/update-basic`](../../apps/web/src/app/admin/api/users/[id]/update-basic/route.ts) | `CURRENT`; path id; JSON optional full_name/email/phone, trim, без schema email/phone | `R()`; 400 missing id/role/update; 404 `user_not_found` | Меняет Auth user через service client. Пропущенное/пустое имя становится null metadata; email/phone null превращаются в undefined и не очищают старые значения. Profiles явно не обновляет |
 | POST [`/admin/api/users/[id]/toggle-super`](../../apps/web/src/app/admin/api/users/[id]/toggle-super/route.ts) | `CURRENT`; UUID path ID, strict JSON `{makeSuper:boolean}`, обязательное поле | `D({isSuperAdmin:boolean})`; 400 input, 403 повторная SQL-проверка actor, 404 target, 409 последний admin, 503 неподтверждённый исход | Service-only [atomic command](../../supabase/migrations/20261110134000_platform_admin_commands.sql) под общим lock выдаёт canonical global role или снимает её из всех трёх global stores. Tenant roles сохраняются. Самоотзыв последнего admin запрещён внутри этой команды; ENG-31 assignment triggers дополнительно запрещают выдачу роли suspended/pending-lifecycle target |
 | POST [`/admin/api/users/[id]/send-magic-link`](../../apps/web/src/app/admin/api/users/[id]/send-magic-link/route.ts) | `RPC`; path id (UUID, асинхронные params), body игнорируется | `R(link)` с action_link либо null; 400 невалидный id/role/getUser/no email/generateLink | Вызывает Auth `generateLink` с redirect `<NEXT_PUBLIC_SITE_ORIGIN>/auth/callback?next=/admin`, возвращает секретную ссылку для входа под пользователем. Письмо не отправляется |
@@ -68,8 +66,6 @@
 
 ## Категории
 
-<!-- api-contract: GET /admin/api/categories/list -->
-<!-- api-contract: GET /admin/api/categories/existing -->
 <!-- api-contract: POST /admin/api/categories/create -->
 <!-- api-contract: POST /admin/api/categories/[id]/update -->
 <!-- api-contract: POST /admin/api/categories/[id]/delete -->
@@ -77,8 +73,6 @@
 
 | METHOD / path и source | Auth / input | Успех и ошибки | Side effects и ограничения |
 | --- | --- | --- | --- |
-| GET [`/admin/api/categories/list`](../../apps/web/src/app/admin/api/categories/list/route.ts) | `RPC`; без input | `R(items)` — необработанный result `categories_with_usage_v2` либо []; 400 RPC; общего catch нет | Чтение через cookie RPC; вложенный deployed shape не определен в route и не выдуман здесь |
-| GET [`/admin/api/categories/existing`](../../apps/web/src/app/admin/api/categories/existing/route.ts) | `RPC`; без input | `D(string[])`; 400 DB | Собирает unique trimmed categories из первых максимум 10000 businesses, сортирует. Это не полный catalog categories и не полный scan при большей базе |
 | POST [`/admin/api/categories/create`](../../apps/web/src/app/admin/api/categories/create/route.ts) | `RPC`; name_ru required, optional slug/is_active; slug default transliteration name, regex `[a-z0-9-]{2,}` | `R(id)`; 400 validation/DB, 409 duplicate slug | Insert categories; is_active default true; полного runtime body schema нет |
 | POST [`/admin/api/categories/[id]/update`](../../apps/web/src/app/admin/api/categories/[id]/update/route.ts) | `RPC`; UUID id; optional name_ru/slug/is_active/propagateSlug. Переданное имя не пустое; slug null/empty генерируется из имени | `R(updated,slug)`; 404 category; 400 validation/DB; 409 duplicate | При propagateSlug вызывает `cat_replace_slug` **до** update категории. Две операции не атомарны; ошибка update может оставить замененные связи. Empty patch → updated=false |
 | POST, DELETE [`/admin/api/categories/[id]/delete`](../../apps/web/src/app/admin/api/categories/[id]/delete/route.ts) | `RPC`; id; optional force default false, invalid JSON→{} | `R(removed)` — число business references; 404 category; 400 used-without-force/DB | force сначала вызывает `cat_remove_slug`, потом удаляет category. Нет общей транзакции; `removed` не счетчик удаленных categories |
@@ -138,13 +132,11 @@ Public contacts — `contact_phone`, `contact_whatsapp`, `contact_email`, `websi
 
 ## Владельцы бизнеса
 
-<!-- api-contract: GET /admin/api/businesses/[id]/owner/list -->
 <!-- api-contract: POST /admin/api/businesses/[id]/owner/save -->
 <!-- api-contract: PUT /admin/api/businesses/[id]/owner/save -->
 
 | METHOD / path и source | Auth / input | Успех и ошибки | Side effects и ограничения |
 | --- | --- | --- | --- |
-| GET [`/admin/api/businesses/[id]/owner/list`](../../apps/web/src/app/admin/api/businesses/[id]/owner/list/route.ts) | `RPC`; biz id, body/query не используются | `R(owners)`; `OwnerInfo`: id,email,phone,full_name; 503 role check, 400 DB | Читает role_id owners; последовательно делает Auth+profile lookup каждому. Ошибочных пользователей пропускает, 200 может быть неполным. Без pagination |
 | POST, PUT [`/admin/api/businesses/[id]/owner/save`](../../apps/web/src/app/admin/api/businesses/[id]/owner/save/route.ts) | `RPC`; JSON user_ids optional→[]; фильтрует непустые строки, UUID/schema/max size нет | `R(owner_ids)`; 404 Auth user; 400 USER_SUSPENDED/delete/insert, 503 role check | Проверяет users, удаляет все owner roles, вставляет выбранные, owner_id ставит первому или null. Пустой/missing user_ids снимает всех owners. Без транзакции; owner_id failure только log; duplicate IDs не удаляет |
 
 ## Заявки
@@ -161,7 +153,6 @@ Public contacts — `contact_phone`, `contact_whatsapp`, `contact_email`, `websi
 
 ## Рейтинги
 
-<!-- api-contract: GET /api/admin/ratings/jobs -->
 <!-- api-contract: GET /api/admin/ratings/debug-entities -->
 <!-- api-contract: POST /api/admin/ratings/recalculate -->
 <!-- api-contract: GET /admin/api/rankings -->
@@ -170,7 +161,6 @@ Public contacts — `contact_phone`, `contact_whatsapp`, `contact_email`, `websi
 
 | METHOD / path и source | Auth / input | Успех и ошибки | Side effects и ограничения |
 | --- | --- | --- | --- |
-| GET [`/api/admin/ratings/jobs`](../../apps/web/src/app/api/admin/ratings/jobs/route.ts) | `CURRENT` через [read service](../../apps/web/src/lib/ratingsAdminReadService.ts); без input. Limiter normal/shared30/min | `D({jobs})` через [HTTP](../../apps/web/src/lib/ratingsAdminHttpService.ts); [jobs service](../../apps/web/src/lib/ratingsJobsService.ts) перечисляет поля id,timestamps,created_by,date_from/date_to,scope,status,progress,errors; 503 role check, 500 data query | Последние50 rating_jobs; только чтение, job не запускает |
 | GET [`/api/admin/ratings/debug-entities`](../../apps/web/src/app/api/admin/ratings/debug-entities/route.ts) | `CURRENT` через [HTTP](../../apps/web/src/lib/ratingsDebugEntitiesHttpService.ts)/[service](../../apps/web/src/lib/ratingsDebugEntitiesService.ts); days parseInt default7 clamp1..90; normal/shared30/min | `D({days,window_since,with_null_rating,without_metrics_since,recent_errors})`; вложенные lists/totals в service; 503 role check | Читает staff/branches/businesses и metrics без pagination, сравнивает IDs в памяти. Детальные missing lists обрезаны до500/entity, recent errors до100 без фильтра days; query errors могут выглядеть пустыми данными |
 | POST [`/api/admin/ratings/recalculate`](../../apps/web/src/app/api/admin/ratings/recalculate/route.ts) | `CURRENT` через [HTTP](../../apps/web/src/lib/ratingsManualRecalculateHttpService.ts); entity_type staff/branch/biz, непустой string entity_id; даты либо обе отсутствуют, либо обе YYYY-MM-DD с реальным календарём и from<=to; critical/shared5/min | `D({ok:true,entity_type,entity_id,action})`; range даёт recalculate_metrics, иначе recalculate_rating; 400 bad_request, 503 role check, 500 thrown/resolved RPC failure | [Service](../../apps/web/src/lib/ratingsManualRecalculateService.ts) проверяет error после каждого RPC и прекращает цепочку при отказе. Range RPC пересчитывает общий интервал, затем выбранный рейтинг. UUID и максимальная длина периода пока не проверяются; несколько RPC не объединены в транзакцию. Audit insert best-effort, ошибки журнала логируются |
 | GET [`/admin/api/rankings`](../../apps/web/src/app/admin/api/rankings/route.ts) | `CURRENT` ([requireCurrentSuperAdmin](../../apps/web/src/lib/adminHttpAccess.ts)); без input | `D({config, periods})`: `ranking_config` (`month_min_reviews`, `year_min_reviews`, `min_participants`, `top_size`, `prior_weight`, `returning_weight`, `starts_from`, `updated_at`, `updated_by`) и подсчитанные периоды с группами, как `GET /api/rankings/periods`; 500 | Чтение service role ([HTTP](../../apps/web/src/lib/rankings/rankingsHttpService.ts)); правила — [RATINGS_V2](../RATINGS_V2.md) |
@@ -208,30 +198,6 @@ Public contacts — `contact_phone`, `contact_whatsapp`, `contact_email`, `websi
 | POST [`/admin/api/analytics/track`](../../apps/web/src/app/admin/api/analytics/track/route.ts) → [HTTP](../../apps/web/src/lib/analyticsTrackHttpService.ts) | Caller optional: cookie или Bearer (mobile). Limiter `telemetry` (30/мин, было 120), только `application/json` до 4 КБ, metadata не больше 1 КБ JSON. Закрытая schema: event_type — home_view/business_page_view/booking_flow_start/booking_flow_step, source — web/mobile, session_id `^[A-Za-z0-9_-]{1,64}$`, плоская metadata, booking_id только null; home_view без бизнеса, остальные с biz_id | `D({ok:true})`; без записи `D({ok:true,skipped:true})` — бизнес не одобрен или тот же (session_id, event_type, biz_id, metadata.step) уже был за 10 минут (общий Redis; 503 без него в production); 400 validation или отказ БД, 413/415 тело, 500 `internal` без текста БД | Одни и те же правила для всех, в том числе вошедших (API-09): события `booking_*` пишет только триггер брони, метрики входа — только маршруты входа. Service insert с client_id вызывающего; принадлежность филиала бизнесу проверяет БД (`tenant_reference_guard`) |
 | GET [`/admin/api/analytics/launch`](../../apps/web/src/app/admin/api/analytics/launch/route.ts) → [service](../../apps/web/src/lib/adminLaunchReportService.ts) | `CURRENT` ([requireCurrentSuperAdmin](../../apps/web/src/lib/adminHttpAccess.ts): 401/403, 503 при сбое проверки роли). `days` = 7 (по умолчанию) или 30 | `D({period{from,to,tz,days}, applications{total,pending,approved,rejected}, clientAccounts, bookings{created,online,staffMade,done,noShow}, businesses{approved,active,quietTotal,quiet[≤50 {id,name,slug,approvedAt}]}, byDay[{date,applications,clientAccounts,bookingsCreated,online,staffMade,done,noShow}], health{outboxStuck,outboxFailed24h,cronFailed24h,api5xx24h}})`; 400 `days`, 500 `server.admin.launchReportFailed` без текста БД | Только чтение, RPC `admin_launch_report(p_days)` (SECURITY DEFINER, только service_role). Дни — Бишкек, период включает сегодня. Клиенты — аккаунты без сотрудников, владельцев, супер-админов и анонимных. Онлайн/в салоне — по `bookings.created_via`, как в «Отчётах» владельца (старые записи дозаполнены миграцией 20261229130000 только по доказуемым признакам: квитанция создания, гостевая форма, живая очередь); записи с неизвестным источником не попадают ни туда, ни туда. «Активный» — запись создана/визит или позиция смены за 7 дней; «без записей» — ничего за 14 дней. `api5xx24h` покрывает только отслеживаемые API смен и финансов |
 | GET [`/admin/api/funnel-analytics`](../../apps/web/src/app/admin/api/funnel-analytics/route.ts) → [service](../../apps/web/src/lib/adminFunnelReportService.ts) | `CURRENT` (401/403, 503 при сбое проверки роли); optional UUID bizId, календарные startDate/endDate (YYYY-MM-DD), source public/quickdesk. Без дат — последние 30 дней Бишкека, включая сегодня | `D({period{startDate,endDate,tz},funnel,summary})`; rows step,stepName,uniqueSessions,totalEvents,conversionRate; summary totalViews,totalBookings,overallConversionRate,totalEvents. 400 schema/даты, `server.admin.dateRangeInverted`, `server.admin.periodTooLong` (>366 дней); 500 `server.admin.funnelReportFailed` | RPC `admin_funnel_report` считает distinct session_id по 6 шагам business_view→booking_success в SQL (без выгрузки строк и без лимита REST). Шаги не связаны в когорту, конверсия шага может быть >100%. С 2026-12-29 `booking_success` пишет сервер при создании записи (`/api/quick-hold`, `/api/quick-book-guest`) под сессией из заголовка `X-Funnel-Session`; браузерный `booking_success` в `/api/funnel-events` игнорируется; одна строка на запись (уникальный индекс) |
-
-## Чтения страниц админки (мобильное приложение)
-
-<!-- api-contract: GET /admin/api/overview -->
-<!-- api-contract: GET /admin/api/businesses/list -->
-<!-- api-contract: GET /admin/api/businesses/[id]/detail -->
-<!-- api-contract: GET /admin/api/businesses/[id]/branches/list -->
-<!-- api-contract: GET /admin/api/businesses/[id]/branches/[branchId]/detail -->
-<!-- api-contract: GET /admin/api/business-applications -->
-<!-- api-contract: GET /admin/api/users/[id]/detail -->
-<!-- api-contract: GET /admin/api/users/stats -->
-
-Страницы `/admin/*` читают эти данные в server components; эти GET отдают то же JSON-ом, тем же кодом ([read service](../../apps/web/src/lib/adminPanelReadService.ts), им пользуются и страницы), через [HTTP](../../apps/web/src/lib/adminPanelHttpService.ts). Auth во всех — `CURRENT` через [adminHttpAccess](../../apps/web/src/lib/adminHttpAccess.ts) (cookie или Bearer мобильного приложения): 401 без identity, 403 без global роли, 503 при ошибке проверки. Path ID — UUID, иначе 400 `validation`. Неудачное чтение — 503 `service_unavailable` (FE-08: ошибка, не пустые данные), отсутствующая строка — 404 `not_found`. Только чтение, без side effects.
-
-| METHOD / path и source | Страница | Успех |
-| --- | --- | --- |
-| GET [`/admin/api/overview`](../../apps/web/src/app/admin/api/overview/route.ts) | `/admin` | `R(configured,checks,day,counts,latestBusinesses,todayBookings,failures)`; без service role — только `configured:false,checks`. `counts` по businesses/branches/staff/services/bookings/categories; неудачная часть — в `failures`, её счётчик 0 |
-| GET [`/admin/api/businesses/list`](../../apps/web/src/app/admin/api/businesses/list/route.ts) | `/admin/businesses` | `R(items)`: строки businesses (новые первыми, чтение session client) + `owner_name`, `branches_count`, `staff_count` |
-| GET [`/admin/api/businesses/[id]/detail`](../../apps/web/src/app/admin/api/businesses/[id]/detail/route.ts) | `/admin/businesses/[id]` | `R(business,counts,cancellations,owner,categoryOptions)`; counts branches/staff/services/bookings; `cancellations: { total, notStated }` — отмены салоном за 30 дней и сколько из них без причины, `null` — не прочитались; `business.booking_cancel_by` — кто отменяет записи (`managers` или `masters`), только чтение; owner id/email/phone/full_name или null, активные категории slug/name |
-| GET [`/admin/api/businesses/[id]/branches/list`](../../apps/web/src/app/admin/api/businesses/[id]/branches/list/route.ts) | `/admin/businesses/[id]/branches` | `R(business,branches)`; business id/name/branch_limit, branches id/name/address/is_active/created_at |
-| GET [`/admin/api/businesses/[id]/branches/[branchId]/detail`](../../apps/web/src/app/admin/api/businesses/[id]/branches/[branchId]/detail/route.ts) | `/admin/businesses/[id]/branches/[branchId]` | `R(branch,bizName,schedule)`; branch с coords, directory_links, контактами; schedule — branch_working_hours по дням |
-| GET [`/admin/api/business-applications`](../../apps/web/src/app/admin/api/business-applications/route.ts) | `/admin/business-applications` | `R(applications,categoryNames)`; 200 новых заявок, имена активных категорий по slug и по имени в нижнем регистре |
-| GET [`/admin/api/users/[id]/detail`](../../apps/web/src/app/admin/api/users/[id]/detail/route.ts) | `/admin/users/[id]` | `R(user,isSuper,ownerBusinesses,roles,roleBusinessError,suspension)`; роли без super_admin/owner, с именем бизнеса |
-| GET [`/admin/api/users/stats`](../../apps/web/src/app/admin/api/users/stats/route.ts) | `/admin/users` | `R(stats)`: total, active, blocked, super из `admin_user_stats` |
 
 ## Открытые границы справочника
 

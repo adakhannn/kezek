@@ -66,8 +66,6 @@ HTTP 200 означает, что событие поставлено в оче�
 
 Событие уникально для брони, её ревизии и типа: повторный `notify` возвращает то же событие и не отправляет сообщения второй раз, а каждая доставка внутри события имеет свой ключ. [outboxTransport](apps/web/src/lib/notifications/outboxTransport.ts) ограничивает ожидание провайдера; HTTP 429 и неизвестный исход письма возвращают событие в очередь с учётом `Retry-After`, а неизвестный исход WhatsApp или Telegram помечается для проверки, чтобы не отправить сообщение дважды. Измеренной пропускной способности [Operations](docs/OPERATIONS.md) не объявляет.
 
-`POST /api/notify/ping` — **OPEN risk**, не health check: [HTTP](apps/web/src/lib/notifyPingHttpService.ts) и [service](apps/web/src/lib/notifyPingService.ts) отправляют настоящее Resend email по переданному адресу, без проверки пользователя в этой цепочке. Внешний `ok:true` возможен даже при отказе провайдера (`data.ok=false`). Использовать его как обычную production-проверку или доказательство готовности каналов нельзя.
-
 ## Другие события
 
 Заявки бизнеса/мастера/владельца используют отдельный [businessRoleApplicationNotificationService](apps/web/src/lib/businessRoleApplicationNotificationService.ts). Он проверяет profile preferences и verification для Telegram/WhatsApp и имеет собственные шаблоны и правила получателей. Эти проверки не исправляют booking senders и не позволяют переносить таблицу выше на все сообщения проекта.
