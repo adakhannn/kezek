@@ -89,7 +89,19 @@ const nextConfig: NextConfig = {
 
     // /favicon.ico отдаём нашу иконку (icon-192.png), а не дефолтную от Vercel/Next
     async rewrites() {
-        return [{ source: '/favicon.ico', destination: '/icon-192.png' }];
+        return {
+            // Sentry Uptime reaches a page instead of the health route, so the function of the pages stays started
+            // (app/uptime/page.tsx). Everyone else still gets {"ok":true} from /api/health.
+            beforeFiles: [
+                {
+                    source: '/api/health',
+                    has: [{ type: 'header' as const, key: 'user-agent', value: 'SentryUptimeBot/.*' }],
+                    destination: '/uptime',
+                },
+            ],
+            afterFiles: [{ source: '/favicon.ico', destination: '/icon-192.png' }],
+            fallback: [],
+        };
     },
     
     // Оптимизации для bundle size

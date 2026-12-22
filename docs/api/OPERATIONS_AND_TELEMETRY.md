@@ -67,6 +67,8 @@ Session не нужна, но с API-09 действует limiter `telemetry` (
 
 `GET /api/health`: [route](../../apps/web/src/app/api/health/route.ts). Публичный, без входа, базы и сессии; ответ 200 `{"ok":true}`, `Cache-Control: no-store`. Адрес для монитора доступности: Sentry Uptime «Kezek uptime (/api/health)» в проекте kezek-web проверяет его раз в 5 минут с 21.12.2026. Раньше монитор открывал главную каждую минуту, а это полная отрисовка страницы, около 0,15 с Vercel Active CPU за раз и 3,5 минуты в день из лимита Hobby.
 
+С 22.12.2026 запросы с User-Agent `SentryUptimeBot/…` на этот адрес получают лёгкую страницу `/uptime` ([page](../../apps/web/src/app/uptime/page.tsx), правило `beforeFiles` в `next.config.ts`), остальные — прежний JSON. Причина: страницы работают в отдельной функции Vercel, между визитами она останавливалась, и первый посетитель ждал около 2,5 с. Проверка раз в 5 минут держит её запущенной и заодно замечает, если перестали открываться сами страницы.
+
 ## Frontend metrics
 
 <!-- api-contract: POST /api/metrics/frontend -->
