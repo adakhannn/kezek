@@ -93,7 +93,7 @@ export function ClientsImportDialog({ bizId, onClose, onImported }: { bizId: str
             <input
                 ref={fileRef}
                 type="file"
-                accept=".csv,.txt,.tsv,text/csv,text/plain"
+                accept=".csv,.txt,.tsv"
                 className="hidden"
                 aria-label={t('clients.import.choose')}
                 data-testid="clients-import-file"
