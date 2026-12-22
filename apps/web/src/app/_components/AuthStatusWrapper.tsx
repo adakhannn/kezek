@@ -5,14 +5,15 @@ import { useEffect } from 'react';
 
 import { adoptLocale } from './i18n/LanguageProvider';
 
+import { hasSessionCookie, onAuthChange } from '@/lib/browserSession';
 import { getLocaleFromCookie } from '@/lib/cookies';
 import { isLocale, syncPreferredLocaleForUser, type Locale } from '@/lib/preferredLocaleSync';
-import { supabase } from '@/lib/supabaseClient';
 
 /** The language saved in the caller's profile; null when none, undefined when it cannot be read. */
 async function readProfileLocale(userId: string): Promise<Locale | null | undefined> {
     // Outside the auth callback: supabase-js must not be re-entered from inside it.
     await new Promise((resolve) => setTimeout(resolve, 0));
+    const { supabase } = await import('@/lib/supabaseClient');
     const { data, error } = await supabase.from('profiles').select('preferred_locale').eq('id', userId)
         .maybeSingle<{ preferred_locale: string | null }>();
     if (error || !data) return undefined;
@@ -26,13 +27,15 @@ const LOCALE_WAIT_MS = 2_000;
  * Keeps Server Components in sync with meaningful authentication changes.
  * Supabase emits INITIAL_SESSION immediately after subscription; that event is
  * the baseline and must not trigger a refresh, otherwise every RSC remount
- * starts another refresh cycle.
+ * starts another refresh cycle. The listener starts after the page (lib/browserSession.ts): a person who signed in
+ * before that arrives with INITIAL_SESSION on a page opened without a session, and that is a change.
  */
 export function AuthStatusUpdater() {
     const router = useRouter();
 
     useEffect(() => {
         let mounted = true;
+        const openedSignedIn = hasSessionCookie();
         let initialized = false;
         let lastUserId: string | null = null;
         let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -56,9 +59,7 @@ export function AuthStatusUpdater() {
                 },
             });
 
-        const {
-            data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, session) => {
+        const unsubscribe = onAuthChange((event, session) => {
             if (!mounted) return;
 
             const currentUserId = session?.user?.id ?? null;
@@ -66,6 +67,7 @@ export function AuthStatusUpdater() {
             if (event === 'INITIAL_SESSION' || !initialized) {
                 initialized = true;
                 lastUserId = currentUserId;
+                if (currentUserId && !openedSignedIn) queueRefresh();
                 void syncLocale(currentUserId);
                 return;
             }
@@ -91,7 +93,7 @@ export function AuthStatusUpdater() {
         return () => {
             mounted = false;
             if (refreshTimer) clearTimeout(refreshTimer);
-            subscription.unsubscribe();
+            unsubscribe();
         };
     }, [router]);
 

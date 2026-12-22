@@ -28,20 +28,30 @@ function session(userId: string): Session {
     return { user: { id: userId } } as Session;
 }
 
+/** The listener starts once the Supabase client has loaded. */
+async function open() {
+    const view = render(<AuthStatusUpdater />);
+    for (let i = 0; i < 5 && !authCallback; i += 1) await act(async () => {});
+    expect(authCallback).toBeDefined();
+    return view;
+}
+
 describe('AuthStatusUpdater', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         refresh.mockReset();
         unsubscribe.mockReset();
         authCallback = undefined;
+        document.cookie = 'sb-ref-auth-token.0=x';
     });
 
     afterEach(() => {
         jest.useRealTimers();
+        document.cookie = 'sb-ref-auth-token.0=; max-age=0';
     });
 
-    it('does not refresh for the initial session, duplicate sign-in, or token refresh', () => {
-        render(<AuthStatusUpdater />);
+    it('does not refresh for the initial session, duplicate sign-in, or token refresh', async () => {
+        await open();
 
         act(() => {
             authCallback?.('INITIAL_SESSION', session('user-1'));
@@ -53,8 +63,8 @@ describe('AuthStatusUpdater', () => {
         expect(refresh).not.toHaveBeenCalled();
     });
 
-    it('refreshes once for a real identity change and once for sign-out', () => {
-        render(<AuthStatusUpdater />);
+    it('refreshes once for a real identity change and once for sign-out', async () => {
+        await open();
 
         act(() => {
             authCallback?.('INITIAL_SESSION', session('user-1'));
@@ -70,8 +80,8 @@ describe('AuthStatusUpdater', () => {
         expect(refresh).toHaveBeenCalledTimes(2);
     });
 
-    it('cancels pending work and unsubscribes on unmount', () => {
-        const view = render(<AuthStatusUpdater />);
+    it('cancels pending work and unsubscribes on unmount', async () => {
+        const view = await open();
         act(() => {
             authCallback?.('INITIAL_SESSION', session('user-1'));
             authCallback?.('USER_UPDATED', session('user-1'));
@@ -82,5 +92,21 @@ describe('AuthStatusUpdater', () => {
 
         expect(refresh).not.toHaveBeenCalled();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('a sign-in that finished before the listener started refreshes a page opened signed out', async () => {
+        document.cookie = 'sb-ref-auth-token.0=; max-age=0';
+        await open();
+        act(() => {
+            authCallback?.('INITIAL_SESSION', session('user-1'));
+            jest.runAllTimers();
+        });
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('a page left before the client loaded never subscribes', async () => {
+        render(<AuthStatusUpdater />).unmount();
+        for (let i = 0; i < 5; i += 1) await act(async () => {});
+        expect(authCallback).toBeUndefined();
     });
 });

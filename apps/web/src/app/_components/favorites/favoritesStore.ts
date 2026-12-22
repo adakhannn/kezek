@@ -7,6 +7,7 @@ import {
 } from '@shared-client/favorites';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { hasSessionCookie } from '@/lib/browserSession';
 import { suppliesFetch as apiFetch } from '@/lib/supplies/suppliesView';
 
 /**
@@ -74,10 +75,10 @@ export function resetFavoritesStore() {
     toastSeq = 0;
 }
 
-/** A guest on a site with favorites on: known from the page itself. The session cookie is readable (createBrowserClient). */
+/** A guest on a site with favorites on: known from the page itself. */
 function isKnownGuest(): boolean {
     if (typeof document === 'undefined' || document.documentElement.dataset.favorites !== 'on') return false;
-    return !document.cookie.split(';').some((cookie) => /^\s*sb-.+-auth-token(?:\.\d+)?=/.test(cookie));
+    return !hasSessionCookie();
 }
 
 /** Reads the hearts' state once per page; later callers share the answer. */

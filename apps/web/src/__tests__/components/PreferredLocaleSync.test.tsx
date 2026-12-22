@@ -47,12 +47,15 @@ beforeEach(() => {
 });
 afterEach(() => { global.fetch = originalFetch; });
 
-function renderApp() {
+/** The listener starts once the Supabase client has loaded. */
+async function renderApp() {
+    authCallback = undefined;
     render(<LanguageProvider initialLocale="ky"><AuthStatusUpdater /><Switcher /></LanguageProvider>);
+    for (let i = 0; i < 5 && !authCallback; i += 1) await act(async () => {});
 }
 
 it('a signed-in user\'s language is saved on load once, and again on each change', async () => {
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(sentLocales()).toEqual(['ky']);
@@ -65,14 +68,14 @@ it('a signed-in user\'s language is saved on load once, and again on each change
 
 it('a language already saved for this user is not sent again on the next load', async () => {
     window.localStorage.setItem('kezek_locale_saved', 'user-1:ky');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('signed out: nothing is sent; after sign-in the current language is saved', async () => {
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', null);
     fireEvent.click(screen.getByText('ru'));
     await flush();
@@ -85,7 +88,7 @@ it('signed out: nothing is sent; after sign-in the current language is saved', a
 
 it('a browser where nobody chose a language shows the one the account has and does not overwrite it', async () => {
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
 
@@ -103,7 +106,7 @@ it('a sign-in that also brings the account\'s language refreshes the page once',
         await new Promise((resolve) => setTimeout(resolve, 250));
         return { data: { preferred_locale: 'en' }, error: null };
     });
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', null);
     signIn('SIGNED_IN', 'user-1');
     await flush(700);
@@ -113,19 +116,19 @@ it('a sign-in that also brings the account\'s language refreshes the page once',
 });
 
 /** The next page load of the same browser, optionally opened by a ?lang= link (middleware sets the cookie). */
-function reload(lang?: string) {
+async function reload(lang?: string) {
     cleanup();
     resetPreferredLocaleSyncForTests();
     if (lang) document.cookie = `kezek_lang=${lang}; path=/`;
     fetchMock.mockClear();
-    renderApp();
+    await renderApp();
 }
 
 it.each([
     ['has a language', 'en', 'en'],
     ['has none', null, 'ru'],
 ])('shared browser: the choice of the first person is not sent to the second, who %s', async (_name, saved, shown) => {
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-a');
     fireEvent.click(screen.getByText('ru'));
     await flush();
@@ -137,14 +140,14 @@ it.each([
     signIn('SIGNED_IN', 'user-b');
     await flush();
     expect(screen.getByTestId('locale').textContent).toBe(shown);
-    reload();
+    await reload();
     signIn('INITIAL_SESSION', 'user-b');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('a language picked signed out goes to the one who signs in next, and to nobody after', async () => {
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', null);
     fireEvent.click(screen.getByText('ru'));
     signIn('SIGNED_IN', 'user-a');
@@ -157,7 +160,7 @@ it('a language picked signed out goes to the one who signs in next, and to nobod
 
 it('a language adopted from one account is not saved to the next one without a language', async () => {
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-a');
     await flush();
     signIn('SIGNED_OUT', null);
@@ -173,7 +176,7 @@ it('a language adopted from one account is not saved to the next one without a l
 });
 
 it('a ?lang= link does not rewrite the profile, even in the language of an older choice', async () => {
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     fireEvent.click(screen.getByText('en'));
     await flush();
@@ -181,13 +184,13 @@ it('a ?lang= link does not rewrite the profile, even in the language of an older
 
     // Later the person switched to Kyrgyz in the app.
     profileHas('ky');
-    reload('ru');
+    await reload('ru');
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('locale').textContent).toBe('ky');
 
-    reload('en');
+    await reload('en');
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -196,7 +199,7 @@ it('a ?lang= link does not rewrite the profile, even in the language of an older
 
 it('a page opened by a ?lang= link stays in that language and saves nothing, also for an account without one', async () => {
     window.history.replaceState(null, '', '/terms?lang=ky&from=app#top');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(mockProfileRead).not.toHaveBeenCalled();
@@ -215,7 +218,7 @@ it('a choice the profile already has is not sent again after another person used
     window.localStorage.setItem('kezek_locale_chosen', JSON.stringify({ locale: 'ky', owner: 'user-a', sent: true }));
     window.localStorage.setItem('kezek_locale_saved', 'user-b:ky');
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-a');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -224,7 +227,7 @@ it('a choice the profile already has is not sent again after another person used
 
 it('the browser\'s own language is sent as a guess, a picked one is not', async () => {
     const bodies = () => fetchMock.mock.calls.map(([, init]: [string, RequestInit]) => JSON.parse(String(init.body)));
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     fireEvent.click(screen.getByText('en'));
@@ -234,7 +237,7 @@ it('the browser\'s own language is sent as a guess, a picked one is not', async 
 
 it('a guess the server did not take is not remembered as saved', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { locale: 'en' } }) });
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(window.localStorage.getItem('kezek_locale_saved')).toBeNull();
@@ -243,7 +246,7 @@ it('a guess the server did not take is not remembered as saved', async () => {
 it('the old bare flag proves no choice: the account\'s language is shown', async () => {
     window.localStorage.setItem('kezek_locale_chosen', '1');
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -252,7 +255,7 @@ it('the old bare flag proves no choice: the account\'s language is shown', async
 
 it('a language chosen here before the sign-in wins over the account\'s', async () => {
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', null);
     fireEvent.click(screen.getByText('ru'));
     signIn('SIGNED_IN', 'user-1');
@@ -265,7 +268,7 @@ it('a language chosen here before the sign-in wins over the account\'s', async (
 
 it('a choice made while the account is read stays', async () => {
     profileHas('en');
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     fireEvent.click(screen.getByText('ru'));
     await flush();
@@ -276,7 +279,7 @@ it('a choice made while the account is read stays', async () => {
 
 it('an account that cannot be read changes nothing and is asked again on the next load', async () => {
     mockProfileRead.mockResolvedValue({ data: null, error: { message: 'offline' } });
-    renderApp();
+    await renderApp();
     signIn('INITIAL_SESSION', 'user-1');
     await flush();
 
@@ -287,7 +290,7 @@ it('an account that cannot be read changes nothing and is asked again on the nex
 
 it('a 401 or a network error changes nothing in the page and is tried again later', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 401 }).mockRejectedValueOnce(new Error('offline'));
-    renderApp();
+    await renderApp();
     fireEvent.click(screen.getByText('en'));
     await flush();
     signIn('INITIAL_SESSION', 'user-3');

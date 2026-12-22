@@ -131,6 +131,9 @@ Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced 
 a page when somebody reaches for the link. A plain `next/link` prefetches every visible link, and each of those is a
 server call here: the home page made 28 of them, the owner's cabinet about 40.
 
+The header and whatever else every page loads does not import `@/lib/supabaseClient` directly (62 KB before the page
+works): `onAuthChange()` and `hasSessionCookie()` are in `src/lib/browserSession.ts`, one-off calls use `await import()`.
+
 Supabase clients in `apps/web` come from the factories (enforced by ESLint):
 
 - `createSupabaseServerClient()` — the caller's cookie session (RLS applies);

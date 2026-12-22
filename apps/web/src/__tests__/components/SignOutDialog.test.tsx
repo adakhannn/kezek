@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 
 import { SignOutButton } from '@/app/_components/SignOutButton';
@@ -34,13 +34,13 @@ test('one press only asks; «Отмена» keeps the session', () => {
     expect(signOut).not.toHaveBeenCalled();
 });
 
-test('the confirmation signs out', () => {
+test('the confirmation signs out', async () => {
     localStorage.setItem('sb-test-auth-token', 'x');
     localStorage.setItem('kezek_locale', 'ky');
     render(<Menu />);
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
-    expect(signOut).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('sb-test-auth-token')).toBeNull();
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
     expect(localStorage.getItem('kezek_locale')).toBe('ky');
 });

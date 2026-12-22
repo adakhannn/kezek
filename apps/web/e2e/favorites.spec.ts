@@ -51,7 +51,10 @@ test.describe('Избранное', () => {
         await expect(row.getByTestId('favorite-book')).toHaveAttribute('href', new RegExp(`/b/${slug}/booking\\?branch=${branchId}`));
         await row.getByTestId('favorite-remove').click();
         await expect(page.getByTestId('favorite-row').filter({ hasText: 'E2E Салон' })).toHaveCount(0);
-        const ids = await (await page.request.get('/api/me/favorites/ids')).json() as { data?: { branchIds: string[] } };
-        expect(ids.data?.branchIds ?? []).not.toContain(branchId);
+        // The row leaves at once, the DELETE follows.
+        await expect.poll(async () => {
+            const ids = await (await page.request.get('/api/me/favorites/ids')).json() as { data?: { branchIds: string[] } };
+            return ids.data?.branchIds ?? [branchId];
+        }).not.toContain(branchId);
     });
 });

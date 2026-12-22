@@ -7,7 +7,6 @@ import { useLanguage } from './i18n/LanguageProvider';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { logError } from '@/lib/log';
-import { supabase } from '@/lib/supabaseClient';
 
 const SIGN_OUT_REQUEST = 'kezek:sign-out-request';
 
@@ -18,7 +17,7 @@ export function requestSignOut() {
 
 function signOutNow() {
     // Not awaited: /auth/sign-out finishes the job on the server and clears the cookies.
-    supabase.auth.signOut().catch((err) => logError('SignOutDialog', 'Error signing out', err));
+    import('@/lib/supabaseClient').then(({ supabase }) => supabase.auth.signOut()).catch((err) => logError('SignOutDialog', 'Error signing out', err));
     try {
         const keys = Object.keys(localStorage).filter((key) => key.startsWith('sb-') || key.includes('supabase') || key.includes('auth'));
         keys.forEach((key) => localStorage.removeItem(key));

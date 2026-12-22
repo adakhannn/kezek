@@ -10,8 +10,8 @@ import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
+import { onAuthChange } from '@/lib/browserSession';
 import type { ShellAccount, ShellRoles } from '@/lib/shellAccount';
-import { supabase } from '@/lib/supabaseClient';
 
 type RoleAndBusinessSwitcherProps = {
     /** The signed-in account as the server rendered it; null when signed out. */
@@ -59,13 +59,12 @@ function useSessionChanged(accountId: string | null, onChange: () => void) {
     });
     useEffect(() => {
         if (!accountId) return;
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        return onAuthChange((event, session) => {
             if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
             if ((session?.user?.id ?? null) === accountId) return;
             onChangeRef.current();
             setChanged(true);
         });
-        return () => subscription.unsubscribe();
     }, [accountId]);
     return changed;
 }
