@@ -130,14 +130,15 @@ begin
     b := pg_temp.book(); own := pg_temp.book(null, pg_temp.i('client'));
     insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, payload, summary, status, booking_id, channel)
     select pg_temp.i('biz'), h, '{}', '{}', 'confirmed', x, 'telegram' from unnest(array[b, own]) x;
-    select start_at + interval '90 minutes' into v_start from public.bookings where id = b;
+    -- Noon of a free day: «start + 90 minutes» ran past the end of the working day at some hours of the clock.
+    v_start := (((now() at time zone 'Asia/Bishkek')::date + 20) + time '12:00') at time zone 'Asia/Bishkek';
     perform pg_temp.same('another chat', pg_temp.as_user(null, format(c, b, repeat('cd', 32))), 'BOOKING_NOT_FOUND');
     perform pg_temp.same('no hash', pg_temp.as_user(null, format(c, b, null)), 'BOOKING_NOT_FOUND');
     perform pg_temp.same('a booking of an account', pg_temp.as_user(null, format(c, own, h)), 'BOOKING_NOT_FOUND');
     perform pg_temp.same('a browser cannot', (pg_temp.as_user(pg_temp.i('client'), format(c, b, h)) like 'permission denied%')::text, 'true');
     perform pg_temp.same('another chat moves nothing', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start, repeat('cd', 32))), 'BOOKING_NOT_FOUND');
     perform pg_temp.same('the past', pg_temp.as_user(null, format(m, gen_random_uuid(), b, now() - interval '1 hour', h)), 'SLOT_IN_PAST');
-    perform pg_temp.same('the same time', pg_temp.as_user(null, format(m, gen_random_uuid(), b, v_start - interval '90 minutes', h)), 'RESCHEDULE_SAME_TIME');
+    perform pg_temp.same('the same time', pg_temp.as_user(null, format(m, gen_random_uuid(), b, (select start_at from public.bookings where id = b), h)), 'RESCHEDULE_SAME_TIME');
     v_first := public.move_booking_by_chat_guest(r, b, v_start, h);
     perform pg_temp.same('moved', (select (start_at = v_start)::text from public.bookings where id = b), 'true');
     perform pg_temp.same('a repeat answers the same', (public.move_booking_by_chat_guest(r, b, v_start, h) = v_first)::text, 'true');
