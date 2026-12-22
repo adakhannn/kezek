@@ -111,9 +111,9 @@ export async function resolveBizContextForManagers() {
     if (!bizId) {
         const totalTime = Date.now() - startTime;
         const diagnosticsData = buildNoBizAccessDiagnostics(diagnostics);
-        logError('AuthBiz', 'NO_BIZ_ACCESS: Business not found for user', {
+        // Not an error: a client or a master opened the owner's cabinet and is told so.
+        logDebug('AuthBiz', 'NO_BIZ_ACCESS: Business not found for user', {
             userId,
-            userEmail,
             isSuperAdmin: isSuper,
             diagnostics: {
                 ...diagnostics,

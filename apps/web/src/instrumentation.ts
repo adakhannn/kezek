@@ -13,4 +13,12 @@ export async function register() {
     }
 }
 
-export const onRequestError = Sentry.captureRequestError;
+/**
+ * Errors of pages and routes that nobody caught. A person without a business who opened the cabinet is not one: the
+ * layout answers with «Нет доступа», while the page under it still throws the same refusal.
+ */
+export const onRequestError: typeof Sentry.captureRequestError = (error, request, context) => {
+    const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+    if (name === 'BizAccessError' && (code === 'NO_BIZ_ACCESS' || code === 'NOT_AUTHENTICATED')) return;
+    Sentry.captureRequestError(error, request, context);
+};
