@@ -166,6 +166,7 @@ export const staffRu = {
     'staff.finance.shift.closed': 'Смена закрыта',
     'staff.finance.shift.current': 'Текущая смена',
     'staff.finance.shift.dayOff': 'Сегодня у вас выходной день. Нельзя открыть смену.',
+    'staff.finance.shift.dayOffOwner': 'Сегодня у сотрудника выходной. Чтобы открыть смену, сначала добавьте часы на сегодня в «Графике».',
     'staff.finance.shift.expectedStart': 'Плановый старт',
     'staff.finance.shift.guaranteedPayment': 'Минимум за часы',
     'staff.finance.shift.hideDetails': 'Скрыть детали',

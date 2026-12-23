@@ -44,7 +44,7 @@ export function ShiftControls({
                 <>
                     {isDayOff ? (
                         <div className="text-sm text-[var(--status-warning-text)] font-medium px-3 py-2 bg-[var(--status-warning-soft)] rounded-md border border-[var(--status-warning-border)]">
-                            {branchClosed ? t('branchClosed.short') : t('staff.finance.shift.dayOff', 'Выходной день')}
+                            {t(branchClosed ? 'branchClosed.short' : staffId ? 'staff.finance.shift.dayOffOwner' : 'staff.finance.shift.dayOff')}
                         </div>
                     ) : (
                         <Button

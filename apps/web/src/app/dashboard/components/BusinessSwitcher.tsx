@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { addressAfterBusinessSwitch } from './businessSwitchAddress';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { logWarn } from '@/lib/log';
@@ -121,6 +123,9 @@ export function BusinessSwitcher({ serverCurrentBizId }: { serverCurrentBizId?: 
             if (!result.ok) throw new Error('Business switch failed');
 
             setIsOpen(false);
+            // A filter in the address (a branch, a chat) is the previous business's too.
+            const address = addressAfterBusinessSwitch(window.location.pathname);
+            if (address !== window.location.pathname || window.location.search) router.replace(address);
             router.refresh();
         } catch (error) {
             logWarn('BusinessSwitcher', 'failed to switch business', error);

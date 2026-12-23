@@ -357,7 +357,7 @@ export const manageStaffRu = {
     'manageStaff.staff.finance.error.title': 'Ошибка загрузки данных',
     'manageStaff.staff.finance.shift.close': 'Закрыть смену',
     'manageStaff.staff.finance.shift.current': 'Текущая смена',
-    'manageStaff.staff.finance.shift.dayOff': 'Сегодня у вас выходной день. Нельзя открыть смену.',
+    'manageStaff.staff.finance.shift.dayOff': 'Сегодня у сотрудника выходной. Чтобы открыть смену, сначала добавьте часы на сегодня в «Графике».',
     'manageStaff.staff.finance.shift.guaranteedPayment': 'Минимум за часы',
     'manageStaff.staff.finance.shift.hideDetails': 'Скрыть детали',
     'manageStaff.staff.finance.shift.notCreated': 'Смена не открыта',

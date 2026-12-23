@@ -84,7 +84,7 @@ export function ClientsList({
     }, [onDuplicateItem]);
 
     // Условный UI после всех хуков
-    if (!staffId && !shift) {
+    if (!shift && items.length === 0) {
         return (
             <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-3 text-sm text-[var(--status-warning-text)]">
                 {t('staff.finance.clients.shiftNotOpen', 'Чтобы добавлять клиентов, необходимо сначала открыть смену на вкладке «Текущая смена».')}

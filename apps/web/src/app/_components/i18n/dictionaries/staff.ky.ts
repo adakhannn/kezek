@@ -172,6 +172,7 @@ export const staffKy = {
     'staff.finance.shift.closed': 'Смена жабылды',
     'staff.finance.shift.current': 'Учурдагы смена',
     'staff.finance.shift.dayOff': 'Бүгүн сизде дем алыш. Сменаны ачууга болбойт.',
+    'staff.finance.shift.dayOffOwner': 'Бүгүн кызматкерде дем алыш. Сменаны ачуу үчүн адегенде «График» бөлүмүндө бүгүнкү иш убактысын кошуңуз.',
     'staff.finance.shift.expectedStart': 'Пландалган башталыш',
     'staff.finance.shift.guaranteedPayment': 'Саат үчүн минимум',
     'staff.finance.shift.hideDetails': 'Деталдарды жашыруу',

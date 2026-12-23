@@ -19,6 +19,12 @@ it('explains a day off without offering shift opening', () => {
     expect(screen.queryByRole('button', {name:'Открыть смену'})).toBeNull();
 });
 
+it('tells the owner whose day off it is and what to do', () => {
+    render(<ShiftControls {...base} isDayOff staffId="staff" />);
+    expect(screen.getByText(staffRu['staff.finance.shift.dayOffOwner'])).toBeTruthy();
+    expect(screen.queryByText(staffRu['staff.finance.shift.dayOff'])).toBeNull();
+});
+
 it('opens an available workday through the supplied action', () => {
     render(<ShiftControls {...base} />);
     fireEvent.click(screen.getByRole('button', {name:'Открыть смену'}));

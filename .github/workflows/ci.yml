@@ -207,7 +207,10 @@ jobs:
       # Self-contained: a local Supabase stack (prod baseline + migrations + seed, as db_bootstrap)
       # and the e2e fixture. No secrets, no remote project; playwright.config.ts refuses non-local URLs.
       - name: Start local Supabase (applies baseline, migrations and seed)
-        run: pnpm db:start:check
+        run: |
+          # Linux hands these ports out to outgoing connections too, and one of them once held the database port.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          pnpm db:start:check
 
       - name: Seed the e2e fixture and export its env (local test accounts and ids)
         run: node scripts/e2e-seed.mjs >> "$GITHUB_ENV"
@@ -267,7 +270,10 @@ jobs:
       # Self-contained: a local Supabase stack (prod baseline + migrations + seed, as db_bootstrap)
       # and the e2e fixture. No secrets, no remote project; playwright.config.ts refuses non-local URLs.
       - name: Start local Supabase (applies baseline, migrations and seed)
-        run: pnpm db:start:check
+        run: |
+          # Linux hands these ports out to outgoing connections too, and one of them once held the database port.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          pnpm db:start:check
 
       - name: Seed the e2e fixture and export its env (local test accounts and ids)
         run: node scripts/e2e-seed.mjs >> "$GITHUB_ENV"
@@ -399,7 +405,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Start local Supabase (applies baseline, migrations and seed)
-        run: pnpm db:start:check
+        run: |
+          # Linux hands these ports out to outgoing connections too, and one of them once held the database port.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          pnpm db:start:check
 
       - name: Re-run from scratch with db reset
         run: pnpm exec supabase db reset

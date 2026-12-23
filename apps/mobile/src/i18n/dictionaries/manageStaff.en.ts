@@ -354,7 +354,7 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.finance.error.title': 'Could not load data',
     'manageStaff.staff.finance.shift.close': 'Close shift',
     'manageStaff.staff.finance.shift.current': 'Current shift',
-    'manageStaff.staff.finance.shift.dayOff': 'Today is your day off. Cannot open shift.',
+    'manageStaff.staff.finance.shift.dayOff': 'Today is a day off for this staff member. To open the shift, first add hours for today in Schedule.',
     'manageStaff.staff.finance.shift.guaranteedPayment': 'Hourly minimum',
     'manageStaff.staff.finance.shift.hideDetails': 'Hide details',
     'manageStaff.staff.finance.shift.notCreated': 'Shift not opened',

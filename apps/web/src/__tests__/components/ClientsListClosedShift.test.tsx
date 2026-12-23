@@ -37,6 +37,12 @@ it('preserves the no-shift staff notice', () => {
     expect(screen.getByText(staffRu['staff.finance.clients.shiftNotOpen'])).toBeTruthy();
 });
 
+it('tells the owner the same, next to a button that cannot be pressed yet', () => {
+    render(<ClientsList {...props} staffId="staff" shift={null} items={[]} isClosed={false} />);
+    expect(screen.getByText(staffRu['staff.finance.clients.shiftNotOpen'])).toBeTruthy();
+    expect(screen.queryByText(staffRu['staff.finance.clients.empty'])).toBeNull();
+});
+
 it('keeps closed shift items visible to the owner without mutation controls', () => {
     render(<ClientsList {...props} staffId="staff" isReadOnly />);
     expect(screen.getAllByText('LIVE TEST').length).toBeGreaterThan(0);

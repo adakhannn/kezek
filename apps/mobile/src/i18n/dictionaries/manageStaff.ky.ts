@@ -354,7 +354,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.finance.error.title': 'Маалыматтарды жүктөөдө ката кетти',
     'manageStaff.staff.finance.shift.close': 'Сменаны жабуу',
     'manageStaff.staff.finance.shift.current': 'Учурдагы смена',
-    'manageStaff.staff.finance.shift.dayOff': 'Бүгүн сизде дем алыш. Сменаны ачууга болбойт.',
+    'manageStaff.staff.finance.shift.dayOff': 'Бүгүн кызматкерде дем алыш. Сменаны ачуу үчүн адегенде «График» бөлүмүндө бүгүнкү иш убактысын кошуңуз.',
     'manageStaff.staff.finance.shift.guaranteedPayment': 'Саат үчүн минимум',
     'manageStaff.staff.finance.shift.hideDetails': 'Деталдарды жашыруу',
     'manageStaff.staff.finance.shift.notCreated': 'Смена ачылган жок',

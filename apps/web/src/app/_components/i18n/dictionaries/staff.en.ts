@@ -172,6 +172,7 @@ export const staffEn = {
     'staff.finance.shift.closed': 'Shift closed',
     'staff.finance.shift.current': 'Current shift',
     'staff.finance.shift.dayOff': 'Today is your day off. Cannot open shift.',
+    'staff.finance.shift.dayOffOwner': 'Today is a day off for this staff member. To open the shift, first add hours for today in Schedule.',
     'staff.finance.shift.expectedStart': 'Expected start',
     'staff.finance.shift.guaranteedPayment': 'Hourly minimum',
     'staff.finance.shift.hideDetails': 'Hide details',
