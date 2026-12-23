@@ -3,13 +3,10 @@
 import { clsx } from 'clsx';
 import { Store, UserPlus } from 'lucide-react';
 
+import { BUSINESS_PAGE_HREF, STAFF_APPLY_HREF } from './businessLinks';
 import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
-
-/** Where the two applications live; the owner of a listed business is asked on both pages. */
-export const BUSINESS_APPLY_HREF = '/business/apply';
-export const STAFF_APPLY_HREF = '/business/staff-apply';
 
 type BusinessEntryLinksProps = {
     /** «menuitem» inside the desktop account menu. */
@@ -21,13 +18,13 @@ type BusinessEntryLinksProps = {
 
 /**
  * «Подключить бизнес» and «Стать сотрудником»: the same two rows, words and icons wherever somebody
- * may look for them (Home, the header menu, the sign-in page, the cabinet profile). Quiet rows, so a
- * client who came to book is not distracted.
+ * may look for them (Home, the header menu, the sign-in page). Quiet rows, so a client who came to book is not
+ * distracted. The first one opens «Для бизнеса» (/business), and the button there the application.
  */
 export function BusinessEntryLinks({ role, onNavigate, className }: BusinessEntryLinksProps) {
     const { t } = useLanguage();
     const entries = [
-        { href: BUSINESS_APPLY_HREF, Icon: Store, title: t('cabinet.forBusiness.connect', 'Подключить бизнес'), hint: t('cabinet.forBusiness.connectHint') },
+        { href: BUSINESS_PAGE_HREF, Icon: Store, title: t('cabinet.forBusiness.connect', 'Подключить бизнес'), hint: t('cabinet.forBusiness.connectHint') },
         { href: STAFF_APPLY_HREF, Icon: UserPlus, title: t('cabinet.forBusiness.join', 'Стать сотрудником'), hint: t('cabinet.forBusiness.joinHint') },
     ];
     return (

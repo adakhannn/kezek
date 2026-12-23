@@ -76,7 +76,7 @@ test.each([
 });
 
 test.each([
-    ['ru', '45 мин', '1 ч', '1 ч 40 мин', '1 место', '12 мест'],
+    ['ru', '45 мин', '1 ч', '1 ч 40 мин', '1 вариант', '12 вариантов'],
     ['en', '45 min', '1 h', '1 h 40 min', '1 free time', '12 free times'],
 ] as const)('durations and counts in %s', (locale, minutes, hour, mixed, one, many) => {
     const t = tFor(locale);
@@ -94,7 +94,7 @@ test('the day chips: counts from S, the live count wins for the chosen day, days
     expect(items.map((item) => [item.disabled, item.count])).toEqual([[true, undefined], [true, undefined], [false, 3], [false, 4]]);
     expect(items[0].ariaLabel).toBe('Сегодня, Ср, 9 декабря, нет свободного времени');
     expect(items[1].ariaLabel).toBe('Чт, 10 декабря, выходной');
-    expect(items[2].ariaLabel).toBe('Пт, 11 декабря, 3 свободных места');
+    expect(items[2].ariaLabel).toBe('Пт, 11 декабря, 3 варианта времени');
 
     // A closed branch is said, not called a day off; an answer of an older server has no closure.
     const closed = parseDayCounts({ ok: true, data: { days: [{ day: dates[0], state: 'off', count: 0, closure: { until: dates[1], note: 'Ремонт' } }, { day: dates[1], state: 'open', count: 1, closure: { until: dates[1] } }] } });

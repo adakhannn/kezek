@@ -10985,6 +10985,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "client_booking_move_starts": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_day": string;
+                };
+                Returns: Json;
+            };
             "client_chat_claim_notices": {
                 Args: {
                     "p_lease_seconds"?: number;

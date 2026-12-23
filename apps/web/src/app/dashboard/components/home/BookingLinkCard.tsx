@@ -109,7 +109,7 @@ export function BookingLinkCard({ url, bizName, ready }: Props) {
             <p className="type-body mt-1 [color:var(--text-secondary)]" data-testid="booking-link-hint">
                 {ready
                     ? t('dashboard.bookingLink.description', 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.')
-                    : t('dashboard.bookingLink.notReady', 'Ссылка заработает для клиентов, когда вы закончите шаги запуска.')}
+                    : t('dashboard.bookingLink.notReady', 'Пока шаги запуска не закончены, часть услуг или мастеров недоступна для записи.')}
             </p>
 
             <p className="type-body mt-3 select-all break-all rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 font-medium [color:var(--text-primary)]" data-testid="booking-link-url">

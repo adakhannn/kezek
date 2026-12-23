@@ -42,7 +42,8 @@ export const homeEn = {
     'home.search.cancel': 'Cancel',
     'home.search.recent': 'Recent searches',
     'home.search.resultsFor': 'Results for “{q}”',
-    'home.search.hint': 'Try another word or remove the filter.',
+    'home.search.hint': 'Try another word: a name, a service or a street.',
+    'home.search.example': 'For example: haircut, manicure, a name or a street.',
     'home.empty.specialty': 'No one offers this yet',
     'home.empty.showAll': 'Show all',
 } as const;

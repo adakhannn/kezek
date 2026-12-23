@@ -70,6 +70,6 @@ test.each(locales)('keeps populated guarantee/review entries localized in %s', (
     const stats = {...zeroStats,totalLateMinutes:5,totalConsumables:20,totalGuaranteedAmount:40};
     render(<StaffFinanceStatsSummary stats={stats} period="month" periodLabel="October2026" locale={locale} t={t} />);
     expect(screen.getByText(dictionary['finance.flags.reviewNeeded'])).toBeTruthy();
-    expect(screen.getByText(`${dictionary['finance.flags.late']}: 5`)).toBeTruthy();
+    expect(screen.getByText(`${dictionary['finance.staffStats.late']}: 5 ${dictionary['finance.minutes']}`)).toBeTruthy();
     expect(screen.getByText(dictionary['finance.period.month'])).toBeTruthy();
 });

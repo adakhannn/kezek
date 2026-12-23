@@ -31,7 +31,7 @@ export default async function NewBranchPage() {
                                 <AlertBanner
                     variant="danger"
                     title={t('branches.new.noAccess.title', 'Нет доступа')}
-                    message={t('branches.new.noAccess.description', 'Только владелец бизнеса или суперадминистратор может создавать филиалы.')}
+                    message={t('branches.new.noAccess.description')}
                 />
             </main>
         );
@@ -52,7 +52,7 @@ export default async function NewBranchPage() {
                     title={t('branches.new.limit.title', 'Лимит филиалов достигнут')}
                     message={access?.launched
                         ? t('billing.upgrade.branchLimit', 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Команда» и «Сеть».').replace('{limit}', String(branchLimit))
-                        : t('branches.new.limit.description', 'Для бизнеса разрешено до {limit} филиалов. Обратитесь к суперадминистратору для увеличения лимита.').replace('{limit}', String(branchLimit))}
+                        : t('branches.new.limit.description').replace('{limit}', String(branchLimit))}
                     action={access?.launched ? (
                         <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
                             {t('billing.upgrade.link', 'Тариф и оплата')}

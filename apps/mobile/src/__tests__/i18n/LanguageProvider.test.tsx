@@ -181,7 +181,7 @@ describe('mobile i18n', () => {
             service: 'Haircut',
             amount: '800 KGS',
             consumables: '{amount}',
-        })).toBe('{service} · Haircut · 800 KGS · consumables {amount}');
+        })).toBe('{service} · Haircut · 800 KGS · materials {amount}');
         expect(translate('en', 'auth.whatsapp.codeSentTo', { phone: '$& $1' })).toBe('Code sent to $& $1');
         expect(translate('en', 'auth.whatsapp.codeSentTo', { other: 'x' })).toBe('Code sent to {phone}');
     });

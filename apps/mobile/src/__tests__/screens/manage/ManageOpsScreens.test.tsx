@@ -182,7 +182,7 @@ describe('business management screens', () => {
         expect(screen.getAllByText('Выручка салона').length).toBeGreaterThan(0);
         expect(screen.getByText('40% от выручки')).toBeTruthy();
         // The salon figure includes consumables: its percent leaves them out, so 40% + 60% = 100%, not 120%.
-        expect(screen.getByText('60% выручки + расходники 2 000 сом')).toBeTruthy();
+        expect(screen.getByText('6 000 сом (60%) + расходники 2 000 сом')).toBeTruthy();
         expect(screen.queryByText('80% от выручки')).toBeNull();
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
         // One screen for a master's stats (the staff section's), on the period shown here.

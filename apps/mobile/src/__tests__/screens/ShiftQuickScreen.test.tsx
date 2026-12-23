@@ -471,7 +471,7 @@ describe('ShiftQuickScreen', () => {
         expect(mockedApiRequest.mock.calls.some(([, options]) => JSON.stringify(options?.headers ?? {}).includes('staff-1'))).toBe(false);
     });
 
-    test('a very short closed shift shows «Отработано 0,0 ч», not a dash', async () => {
+    test('a very short closed shift shows «Отработано 0 мин», not a dash', async () => {
         const closedShift = {
             id: 'shift-1', ledger_revision: 4, shift_date: '2026-06-03', status: 'closed', opened_at: '2026-06-03T08:00:00.000Z',
             closed_at: '2026-06-03T08:01:00.000Z', total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0,
@@ -483,7 +483,7 @@ describe('ShiftQuickScreen', () => {
 
         renderWithProviders(<ShiftQuickScreen />);
 
-        expect((await screen.findAllByText('0,0 ч', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText('0 мин', {}, { timeout: 4000 })).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Отработано').length).toBeGreaterThan(0);
     });
 

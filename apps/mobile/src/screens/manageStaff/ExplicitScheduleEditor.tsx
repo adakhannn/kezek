@@ -362,7 +362,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                     </View>
                     {allEmpty ? (
                         <FeedbackBanner variant="info" title={t('manageStaff.scheduleForm.emptyTitle')} message={t('manageStaff.scheduleForm.emptyHint')} compact />
-                    ) : null}
+                    ) : (
                     <View style={styles.list}>
                         {snapshot.days.map((day, index) => {
                             const working = day.intervals.length > 0;
@@ -404,6 +404,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                             );
                         })}
                     </View>
+                    )}
                 </Section>
             ) : null}
 

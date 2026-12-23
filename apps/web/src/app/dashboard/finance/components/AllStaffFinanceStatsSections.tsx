@@ -7,6 +7,7 @@ import type { BranchOption, FinancePreliminary, Period, StaffStat, TotalStats } 
 import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import Link from '@/components/ui/IntentLink';
 import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
+import { salonShareWithConsumables } from '@/lib/finance/financeTexts';
 
 
 const PERIODS: readonly Period[] = ['day', 'month', 'year'];
@@ -173,7 +174,8 @@ export function AllStaffFinanceStatsTotals({
                 <div className="text-xs text-[var(--text-muted)] mt-1">
                     {totalStats.totalSalon < 0
                         ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')
-                        : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от выручки')}
+                        : salonShareWithConsumables(totalStats.totalSalon, totalStats.totalConsumables, totalStats.totalAmount, locale, t)
+                            ?? shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от выручки')}
                 </div>
             </div>
 

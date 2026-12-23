@@ -89,6 +89,12 @@ describe('booking details (§4.5)', () => {
         expect(within(hero).getByText('60 мин · 1000–1500 сом')).toBeTruthy();
     });
 
+    test('one price is one number, not «500–500»', async () => {
+        details({ service: { ...upcoming.service, price_from: 500, price_to: 500 } });
+        withClient(<BookingDetailsScreen />);
+        expect(await screen.findByText('60 мин · 500 сом')).toBeTruthy();
+    });
+
     test('quick tiles: directions, call and WhatsApp reach the existing links', async () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
         details();
@@ -177,6 +183,16 @@ describe('booking details (§4.5)', () => {
         expect(mockedApi).not.toHaveBeenCalledWith('/mobile/bookings/b-1', { method: 'POST' });
     });
 
+    test('a visit still ahead goes to the calendar of the phone, as on the website', async () => {
+        const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        details();
+        withClient(<BookingDetailsScreen />);
+
+        fireEvent.press(await screen.findByText('Добавить в календарь'));
+        await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/api\/bookings\/b-1\/calendar$/)));
+        openURL.mockRestore();
+    });
+
     test('a completed visit: «Оставить отзыв» first, then «Повторить запись»; no manage buttons', async () => {
         details({ status: 'paid', start_at: '2020-01-01T10:00:00Z', end_at: '2020-01-01T11:00:00Z', can_review: true, review: null });
         withClient(<BookingDetailsScreen />);
@@ -241,10 +257,10 @@ describe('«Мои записи» (§4.6)', () => {
 
         const rowA = await screen.findByTestId('cabinet-booking-a', {}, { timeout: 5000 });
         expect(within(rowA).getByText('дек.')).toBeTruthy();
-        expect(within(rowA).getByText('Low Fade · 20:00–20:30')).toBeTruthy();
+        expect(within(rowA).getByText('20:00–20:30 · Low Fade')).toBeTruthy();
         expect(within(rowA).queryByText('Подтверждено')).toBeNull();
-        const pastTab = screen.getByRole('tab', { name: 'Прошедшие записи' });
-        expect(within(pastTab).getByText('Прошедшие')).toBeTruthy();
+        const pastTab = screen.getByRole('tab', { name: 'История записей' });
+        expect(within(pastTab).getByText('История')).toBeTruthy();
         expect(within(pastTab).queryByText('0')).toBeNull();
         expect(within(screen.getByRole('tab', { name: 'Предстоящие записи' })).getByText('2')).toBeTruthy();
     });
@@ -259,7 +275,7 @@ describe('«Мои записи» (§4.6)', () => {
         ]);
         withClient(<CabinetScreen />);
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }, { timeout: 5000 }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }, { timeout: 5000 }));
         const done = await screen.findByTestId('cabinet-booking-done');
         expect(within(done).queryByText('Выполнено')).toBeNull();
         expect(within(screen.getByTestId('cabinet-booking-off')).getByText('Отменено')).toBeTruthy();

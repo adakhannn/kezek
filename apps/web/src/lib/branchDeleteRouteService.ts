@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { ACCESS_CHECK_FAILED_MESSAGE } from '@/lib/adminHttpAccess';
 import { runBranchDelete } from '@/lib/branchDeleteService';
@@ -48,7 +49,7 @@ export async function runBranchDeleteRoute({
             ok: false,
             status: 403,
             error: 'forbidden',
-            message: 'Только суперадмин может удалять филиалы',
+            message: serverStaffRu['server.staff.branchDeleteForbidden'],
         };
     }
 

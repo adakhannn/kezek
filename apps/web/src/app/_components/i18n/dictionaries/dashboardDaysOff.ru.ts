@@ -10,7 +10,7 @@ export const dashboardDaysOffRu = {
     'manageDaysOff.groupTitleSingle': 'Филиал {branch}',
     'manageDaysOff.groupVia': 'через {names}',
     'manageDaysOff.and': 'и',
-    'manageDaysOff.publishHint': 'Опубликуйте гостевые дни до понедельника 10:00',
+    'manageDaysOff.publishHint': 'Если мастер на следующей неделе выйдет в другой филиал, отметьте это в «Графике» до понедельника, 10:00. Потом мастера начнут выбирать выходные.',
     'manageDaysOff.frozenWeek': 'Неделя закрыта: изменения пишутся в журнал и приходят мастеру',
     'manageDaysOff.pastWeek': 'Прошедшая неделя: только просмотр',
     'manageDaysOff.week.prev': 'Прошлая',

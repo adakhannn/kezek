@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -314,9 +314,7 @@ export default function MapScreen() {
                 testID="map-list-error"
             />
         );
-    } else if (branchesQuery.data && branches.length === 0 && audience) {
-        dataBlocker = <AudienceEmptyState audience={audience} />;
-    } else if (branchesQuery.data && branches.length === 0) {
+    } else if (branchesQuery.data && branches.length === 0 && !audience) {
         dataBlocker = (
             <EmptyState
                 icon="map-outline"
@@ -326,6 +324,9 @@ export default function MapScreen() {
             />
         );
     }
+
+    // Nothing for the chosen side: said over the map and the list, so the side can be changed back in the header.
+    const emptySide = branchesQuery.data && branches.length === 0 ? audience : null;
 
     // What stops only the map: no key, a page that failed. The list still works.
     let mapBlocker: React.ReactNode = null;
@@ -424,7 +425,7 @@ export default function MapScreen() {
                             </View>
                         ) : null}
 
-                        {view === 'map' && mapReady ? (
+                        {view === 'map' && mapReady && !emptySide ? (
                             <View
                                 style={[styles.locate, { bottom: (cardOpen ? cardHeight : bottomInset) + space.lg }]}
                                 pointerEvents="box-none"
@@ -441,7 +442,13 @@ export default function MapScreen() {
                     </>
                 )}
 
-                {view === 'list' ? (
+                {emptySide ? (
+                    <View style={[styles.list, styles.blocker, { paddingBottom: bottomInset }]} testID="map-empty-side">
+                        <AudienceEmptyState audience={emptySide} />
+                    </View>
+                ) : null}
+
+                {view === 'list' && !emptySide ? (
                     <BranchList
                         loading={listLoading}
                         entries={entries}
@@ -657,7 +664,8 @@ function MapRowSkeleton() {
 /**
  * The card of a chosen branch (direction C §5.8): the 2.4 : 1 cover when there is one, the 48 thumb
  * with the name and «Акция», the address with the branch's nearest free time (package S, today) on
- * the right, then outline «Записаться» (the salon page on this branch) and ghost «Маршрут».
+ * the right, then outline «Записаться» (the salon page on this branch) and ghost «Маршрут». The photo
+ * and the name open the same page: people tap them first.
  */
 function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBook, onRoute, onShowOnMap }: {
     branch: BranchMapItem;
@@ -673,6 +681,9 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
     const { t } = useLanguage();
     const actions = branchCardActions(branch);
     const name = branch.businessName || branch.branchName;
+    const openSalon = actions.booking ? () => { if (actions.booking) onBook(actions.booking); } : undefined;
+    // The salon cover as a wide strip (cropped around the centre) so the sheet leaves the map in view; none without a cover.
+    const cover = <SalonCover uri={branch.businessCoverUrl} radius={radii.card} style={styles.cardCover} testID="map-card-cover" />;
     const routeButton = actions.directionsUrl ? (
         <View style={styles.cardButton}>
             <Button
@@ -692,29 +703,35 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
             onLayout={(event) => onLayout(event.nativeEvent.layout.height)}
             testID="map-branch-card"
         >
-            {/* The salon cover as a wide strip (cropped around the centre) so the sheet leaves the map in view; none without a cover. */}
-            <SalonCover uri={branch.businessCoverUrl} radius={radii.card} style={styles.cardCover} testID="map-card-cover" />
+            {openSalon && branch.businessCoverUrl ? (
+                // The name below says the same to a screen reader.
+                <Pressable onPress={openSalon} accessible={false} importantForAccessibility="no-hide-descendants" testID="map-card-open-cover">{cover}</Pressable>
+            ) : cover}
             <View style={styles.cardHeader}>
-                <SalonThumb size={48} name={name} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} testID="map-card-thumb" />
-                <View
-                    style={styles.cardTitle}
+                <Pressable
+                    onPress={openSalon}
+                    style={({ pressed }) => [styles.cardOpen, pressed && openSalon ? styles.pressed : null]}
                     accessible
-                    accessibilityRole="header"
+                    accessibilityRole={openSalon ? 'button' : 'header'}
                     accessibilityLabel={mapBranchA11yLabel(branch, availability, null, t)}
+                    testID="map-card-open"
                 >
-                    <Text style={styles.businessName} numberOfLines={2}>{name}</Text>
-                    {/* «★ 4.8 · Центр · Акция», as the website's card (W6). */}
-                    <Text style={styles.branchName} numberOfLines={1} testID="map-card-meta">
-                        <RatingPart branch={branch} />
-                        {branch.branchName && branch.businessName ? ` · ${branch.branchName}` : null}
-                        {availability.hasPromotion ? (
-                            <>
-                                {' · '}
-                                <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
-                            </>
-                        ) : null}
-                    </Text>
-                </View>
+                    <SalonThumb size={48} name={name} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} testID="map-card-thumb" />
+                    <View style={styles.cardTitle}>
+                        <Text style={styles.businessName} numberOfLines={2}>{name}</Text>
+                        {/* «★ 4.8 · Центр · Акция», as the website's card (W6). */}
+                        <Text style={styles.branchName} numberOfLines={1} testID="map-card-meta">
+                            <RatingPart branch={branch} />
+                            {branch.branchName && branch.businessName ? ` · ${branch.branchName}` : null}
+                            {availability.hasPromotion ? (
+                                <>
+                                    {' · '}
+                                    <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
+                                </>
+                            ) : null}
+                        </Text>
+                    </View>
+                </Pressable>
                 {/* The heart of this branch (favorites CONTRACT §5A); hidden while the feature is off. */}
                 <BranchFavoriteButton branchId={branch.id} name={name} testID="map-card-favorite" />
                 <MotionPressable
@@ -852,6 +869,8 @@ const styles = StyleSheet.create({
     },
     cardCover: { aspectRatio: 2.4 },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    cardOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md },
+    pressed: { opacity: colors.interactive.pressedOpacity },
     cardTitle: { flex: 1, minWidth: 0, gap: space.xxs },
     businessName: { ...typeScale.bodyStrong, color: colors.text.primary },
     branchName: { ...typeScale.caption, color: colors.text.secondary },

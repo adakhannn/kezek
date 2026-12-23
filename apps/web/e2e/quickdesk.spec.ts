@@ -12,7 +12,7 @@
 import { test, expect, type Page, type StorageState } from './fixtures';
 
 import { applyStorageStateCookies, createStorageStateForEmailSeed } from './authHelpers';
-import { businessDate, openBookingsTab } from './flows';
+import { businessDate, chooseService, openBookingsTab } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('quickdesk.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_CLIENT_SEARCH']);
@@ -23,9 +23,7 @@ async function fillDeskVisit(page: Page, service = 'Стрижка') {
     await page.getByRole('button', { name: 'Завтра', exact: true }).click();
     await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));
     await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
-    const serviceSelect = page.getByLabel('Услуга', { exact: true });
-    await expect(serviceSelect.locator('option', { hasText: service })).toHaveCount(1);
-    await serviceSelect.selectOption({ label: `${service} · 30 мин` });
+    await chooseService(page, service);
     const time = page.getByLabel('Время', { exact: true });
     await expect(time).toBeEnabled({ timeout: 15_000 });
     return time;
@@ -174,7 +172,7 @@ test.describe('QuickDesk - управление бронированиями', (
         const row = await bookingRow(page, 'E2E Пришёл');
         await row.getByRole('button', { name: 'Пришёл', exact: true }).click();
         await confirmDialog(page);
-        await expect(row).toContainText('пришёл');
+        await expect(row).toContainText('Выполнено');
     });
 
     test('должен отметить no-show (не пришёл)', async ({ page }) => {

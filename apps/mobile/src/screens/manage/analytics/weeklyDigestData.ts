@@ -197,7 +197,7 @@ export function changeText(change: number | null, locale: Locale): string {
     return `→ ${value}`;
 }
 
-/** The hint under a number: «↑ 12% · на прошлой неделе: 14 000 сом», or «на прошлой неделе: 0» when that week had 0. */
+/** The hint under a number: «↑ 12% · за неделю до этого: 14 000 сом», or «за неделю до этого: 0» when that week had 0. */
 export function changeHint(row: DigestMetric, t: Translate, money = false): string {
     const value = money ? formatMoney(row.previous, t) : formatNumber(row.previous, t.locale);
     return row.change_pct === null

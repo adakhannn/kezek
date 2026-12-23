@@ -8,7 +8,8 @@ import { PromotionRevertControl } from './PromotionRevertControl';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { bookingCountForm } from '@/lib/bookingCountForm';
-import { formatHours, formatMoney } from '@/lib/finance/financeFormat';
+import { formatMoney } from '@/lib/finance/financeFormat';
+import { formatHours } from '@/lib/finance/financeTexts';
 import { shiftLineBenefitLabel } from '@/lib/finance/shiftLineLabel';
 import type { StaffFinanceStatsShift } from '@/lib/finance/types';
 import { logError } from '@/lib/log';
@@ -171,7 +172,7 @@ export function StaffFinanceShiftCard({
                         </div>
                         <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
                             <p className="type-caption text-[var(--text-secondary)]">{t('finance.worked', 'Отработано')}</p>
-                            <p className="type-label mt-1 text-[var(--text-primary)]">{shift.hours_worked !== null ? formatHours(shift.hours_worked, locale, t) : '—'}</p>
+                            <p className="type-label mt-1 text-[var(--text-primary)]">{shift.hours_worked !== null ? formatHours(shift.hours_worked, t) : '—'}</p>
                         </div>
                     </div>
 

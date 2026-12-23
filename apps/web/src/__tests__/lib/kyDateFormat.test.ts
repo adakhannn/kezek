@@ -53,6 +53,12 @@ describe('formatKyDate', () => {
 });
 
 describe('formatLocalizedDate', () => {
+    it.each(['ru', 'ky', 'en'])('%s: the clock has 24 hours', (locale) => {
+        const time = { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek' } as const;
+        expect(formatLocalizedDate(new Date('2026-11-20T13:05:00Z'), locale, time)).toBe('19:05');
+        expect(formatLocalizedDate(new Date('2026-11-20T18:00:00Z'), locale, time)).toBe('00:00');
+    });
+
     const options = { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz } as const;
 
     it('uses the Kyrgyz formatter for ky', () => {

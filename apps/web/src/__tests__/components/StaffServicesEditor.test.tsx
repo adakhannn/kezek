@@ -29,4 +29,6 @@ it('renders a readable localized duration for an assigned service option', async
     // source itself stays clean for the encoding check.
     const garbledMinutes = String.fromCharCode(0x420, 0x458, 0x420, 0x451, 0x420, 0x405);
     expect(screen.queryByText(new RegExp(garbledMinutes))).toBeNull();
+    // Nothing is ticked: clients cannot book this master, and the owner is told so.
+    expect(screen.getByText('Клиенты не могут записаться к этому мастеру')).toBeTruthy();
 });

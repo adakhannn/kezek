@@ -7,18 +7,19 @@ import { formatMoney, formatNumber as opsFormatNumber } from '../../screens/mana
 import { formatAmount } from '../../screens/manageStaff/financeView';
 import { staffServicePriceKey } from '../../screens/staff/useStaffServices';
 import { createTranslate } from '../../i18n/translate';
-import { formatDate, formatDateTime, formatHours, formatNumber, formatPrice, formatYmd } from '../../utils/format';
+import { formatDate, formatDateTime, formatNumber, formatPrice, formatYmd, workedTimeText } from '../../utils/format';
 
 const NBSP = ' ';
 
-describe('formatHours', () => {
-    test('one decimal at most; zero hours of a very short shift read 0,0, not a dash', () => {
-        expect(formatHours(0, 'ru')).toBe('0,0');
-        expect(formatHours(0.02, 'ky')).toBe('0,0');
-        expect(formatHours(0, 'en')).toBe('0.0');
-        expect(formatHours(7.5, 'ru')).toBe('7,5');
-        expect(formatHours(8, 'ru')).toBe('8');
-        expect(formatHours(0.1, 'en')).toBe('0.1');
+describe('workedTimeText', () => {
+    test('hours and minutes as people say them; a very short shift is minutes, not «0,0 ч»', () => {
+        const ru = createTranslate('ru');
+        expect(workedTimeText(0, ru)).toBe('0 мин');
+        expect(workedTimeText(0.02, createTranslate('ky'))).toBe('1 мүн');
+        expect(workedTimeText(0.25, ru)).toBe('15 мин');
+        expect(workedTimeText(7.5, ru)).toBe('7 ч 30 мин');
+        expect(workedTimeText(8, ru)).toBe('8 ч');
+        expect(workedTimeText(7.33, createTranslate('en'))).toBe('7 h 20 min');
     });
 });
 

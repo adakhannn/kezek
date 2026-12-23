@@ -108,8 +108,8 @@ describe('plural forms', () => {
         expect(counted(tKy, 'booking.duration.minutesLong', [45])).toEqual(['45 мүнөт']);
 
         // «Время» (direction C §3.6): the count next to the day heading.
-        expect(counted(tRu, 'booking.time.freeCount', [1, 3, 12, 21])).toEqual(['1 место', '3 места', '12 мест', '21 место']);
-        expect(counted(tKy, 'booking.time.freeCount', [12])).toEqual(['12 бош орун']);
+        expect(counted(tRu, 'booking.time.freeCount', [1, 3, 12, 21])).toEqual(['1 вариант', '3 варианта', '12 вариантов', '21 вариант']);
+        expect(counted(tKy, 'booking.time.freeCount', [12])).toEqual(['12 бош убакыт']);
         expect(counted(tEn, 'booking.time.freeCount', [1, 12])).toEqual(['1 free time', '12 free times']);
 
         // The live queue: the master's line and the shift close warning (docs/WALK_IN_QUEUE.md §4.8).

@@ -81,12 +81,7 @@ export function BookingsList({
         return branches.find((branch) => branch.id === branchId)?.name ?? null;
     };
 
-    const getStatusLabel = (booking: BookingItem) => {
-        const isPast = new Date(booking.start_at) < new Date();
-        if (booking.status === 'no_show') return t('bookings.status.noShowShort', 'не пришел');
-        if (booking.status === 'paid' && isPast) return t('bookings.status.attended', 'пришел');
-        return t(`bookings.status.${booking.status}`, booking.status);
-    };
+    const getStatusLabel = (booking: BookingItem) => t(`bookings.status.${booking.status === 'no_show' ? 'noShow' : booking.status}`, booking.status);
 
     // Rows stay on screen while the next page or a refresh loads (FE-03).
     if (isLoading && bookings.length === 0) {

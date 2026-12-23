@@ -35,7 +35,7 @@ describe('branchDeleteRouteService', () => {
             ok: false,
             status: 403,
             error: 'forbidden',
-            message: 'Только суперадмин может удалять филиалы',
+            message: 'Удалить филиал может только команда Kezek',
         });
     });
 

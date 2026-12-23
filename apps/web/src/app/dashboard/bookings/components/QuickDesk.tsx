@@ -8,10 +8,8 @@ import { QuickDeskBookingFields } from './QuickDeskBookingFields';
 import { QuickDeskClientSection } from './QuickDeskClientSection';
 import { useQuickBooking } from './useQuickBooking';
 import { useQuickDeskClient } from './useQuickDeskClient';
-import { useQuickDeskFormResets } from './useQuickDeskFormResets';
 import { useQuickDeskSlots } from './useQuickDeskSlots';
 import { useServiceStaffMap } from './useServiceStaffMap';
-import { useSyncServiceId } from './useSyncServiceId';
 import { useTemporaryTransfers } from './useTemporaryTransfers';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -27,6 +25,8 @@ type ServiceRow = {
     name_ky?: string | null;
     name_en?: string | null;
     duration_min: number;
+    price_from?: number | null;
+    price_to?: number | null;
     branch_id: string;
 };
 
@@ -48,17 +48,29 @@ export function QuickDesk({
     staff,
     branches,
 }: QuickDeskProps) {
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const toast = useToast();
     const [branchId, setBranchId] = useState<string>('');
-    const [serviceId, setServiceId] = useState<string>('');
-    const [staffId, setStaffId] = useState<string>('');
+    const [pickedServiceId, setPickedServiceId] = useState<string>('');
+    const [pickedStaffId, setPickedStaffId] = useState<string>('');
     const [date, setDate] = useState<string>(() => todayStringInTz(timezone));
 
-    const { rows: temporaryTransfers, error: transfersError, retry: retryTransfers } = useTemporaryTransfers(bizId, date, staff);
+    const { rows: temporaryTransfers, error: transfersError, loading: transfersLoading, retry: retryTransfers } = useTemporaryTransfers(bizId, date, staff);
     const { serviceToStaffMap, error: serviceStaffError, retry: retryServiceStaff } = useServiceStaffMap(staff);
 
     const staffForSchedule = useMemo(() => staff.map((member) => ({ id: member.id, branch_id: member.branch_id })), [staff]);
+
+    // FE-08: without the day's transfers it is unknown who works in this branch, so no master is offered.
+    const staffByBranch = useMemo(() => transfersError ? [] : staff.filter(member => {
+        const context = resolveScheduleContext({
+            staffId: member.id, dayStr: date, selectedBranchId: branchId,
+            temporaryTransfers, staff: staffForSchedule,
+        });
+        return (context.isTemporaryTransfer ? context.targetBranchId : context.homeBranchId) === branchId;
+    }), [staff, date, branchId, temporaryTransfers, staffForSchedule, transfersError]);
+
+    // The chosen master stays when the day changes, unless that day he works in another branch.
+    const staffId = transfersLoading || staffByBranch.some((member) => member.id === pickedStaffId) ? pickedStaffId : '';
 
     const scheduleContext = useMemo(
         () =>
@@ -85,6 +97,8 @@ export function QuickDesk({
             isTemporaryTransfer: scheduleContext.isTemporaryTransfer,
         });
     }, [services, branchId, staffId, date, scheduleContext, serviceToStaffMap, serviceStaffError]);
+    // A service the master does not do there is not a choice; it is back with a master who does it.
+    const serviceId = servicesByBranch.some((service) => service.id === pickedServiceId) ? pickedServiceId : '';
 
     const slotsApi = useQuickDeskSlots({
         bizId,
@@ -92,29 +106,18 @@ export function QuickDesk({
         staffId,
         serviceId,
         date,
-        scheduleContext,
+        scheduleContext: transfersLoading ? null : scheduleContext,
     });
+    // Until the day's transfers are known the times are not asked for: they are still loading, not missing.
+    const slotsLoading = slotsApi.slotsLoading || Boolean(transfersLoading && staffId && serviceId);
 
-    useSyncServiceId(serviceId, setServiceId, staffId, date, servicesByBranch);
-    useQuickDeskFormResets({
-        branchId,
-        timezone,
-        date,
-        staffId,
-        setDate,
-        setServiceId,
-        setStaffId,
-        clearSlots: slotsApi.clearSlots,
-    });
-
-    // FE-08: without the day's transfers it is unknown who works in this branch, so no master is offered.
-    const staffByBranch = useMemo(() => transfersError ? [] : staff.filter(member => {
-        const context = resolveScheduleContext({
-            staffId: member.id, dayStr: date, selectedBranchId: branchId,
-            temporaryTransfers, staff: staffForSchedule,
-        });
-        return (context.isTemporaryTransfer ? context.targetBranchId : context.homeBranchId) === branchId;
-    }), [staff, date, branchId, temporaryTransfers, staffForSchedule, transfersError]);
+    /** Another branch starts the form over; another day or master only asks for the free times again. */
+    const changeBranch = (value: string) => {
+        setBranchId(value);
+        setDate(todayStringInTz(timezone));
+        setPickedStaffId('');
+        setPickedServiceId('');
+    };
 
     const client = useQuickDeskClient(bizId);
 
@@ -180,8 +183,8 @@ export function QuickDesk({
         onSuccess: (bookingId) => {
             const created = t('bookings.desk.created', 'Создана запись');
             toast.showSuccess(`${created} #${bookingId.slice(0, 8)}`);
-            setServiceId('');
-            setStaffId('');
+            setPickedServiceId('');
+            setPickedStaffId('');
             slotsApi.clearSlots();
             client.reset();
         },
@@ -189,7 +192,7 @@ export function QuickDesk({
     });
 
     const canCreate = branchId && serviceId && staffId && client.canSubmitClient &&
-        staffByBranch.some(member => member.id === staffId) && !slotsApi.slotsLoading &&
+        staffByBranch.some(member => member.id === staffId) && !slotsLoading &&
         slotsApi.slots.some(slot => slot.start_at === slotsApi.slotStartISO && slot.staff_id === staffId);
     const today = todayStringInTz(timezone);
     const tomorrow = formatDateInTz(addDays(new Date(), 1), timezone);
@@ -202,9 +205,9 @@ export function QuickDesk({
                     <QuickDeskBookingFields branches={branches} staff={staffByBranch} services={servicesByBranch}
                         branchId={branchId} date={date} staffId={staffId} serviceId={serviceId}
                         slotStartISO={slotsApi.slotStartISO} today={today} tomorrow={tomorrow}
-                        timezone={timezone} locale={locale} slots={slotsApi.slots} slotsLoading={slotsApi.slotsLoading}
-                        disabled={quickBooking.creating} setBranchId={setBranchId} setDate={setDate}
-                        setStaffId={setStaffId} setServiceId={setServiceId} setSlotStartISO={slotsApi.setSlotStartISO} t={t}
+                        timezone={timezone} slots={slotsApi.slots} slotsLoading={slotsLoading}
+                        disabled={quickBooking.creating} setBranchId={changeBranch} setDate={setDate}
+                        setStaffId={setPickedStaffId} setServiceId={setPickedServiceId} setSlotStartISO={slotsApi.setSlotStartISO}
                         slotsError={slotsApi.slotsError} onRetrySlots={slotsApi.retrySlots}
                         staffError={!!transfersError} onRetryStaff={retryTransfers}
                         servicesError={serviceStaffError} onRetryServices={retryServiceStaff} />

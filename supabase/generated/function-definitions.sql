@@ -12673,6 +12673,28 @@ end;
 $function$
 ;
 
+-- signature: public.client_booking_move_starts(uuid,date)
+CREATE OR REPLACE FUNCTION public.client_booking_move_starts(p_booking_id uuid, p_day date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_tz text;
+begin
+    select * into v_booking from public.bookings where id = p_booking_id;
+    if not found or not (coalesce(auth.role(), '') = 'service_role' or coalesce(v_booking.client_id = auth.uid(), false)) then
+        raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND';
+    end if;
+    if v_booking.staff_id = any(private.online_hidden_staff(v_booking.biz_id, auth.uid())) then return '[]'::jsonb; end if;
+    select coalesce(nullif(btrim(z.tz), ''), 'Asia/Bishkek') into v_tz from public.businesses z where z.id = v_booking.biz_id;
+    return private.booking_move_starts(v_booking, v_booking.staff_id, p_day, v_tz);
+end;
+$function$
+;
+
 -- signature: public.client_chat_claim_notices(integer,integer)
 CREATE OR REPLACE FUNCTION public.client_chat_claim_notices(p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90)
  RETURNS TABLE(id uuid, lease_token uuid, audience text, thread_id uuid, biz_id uuid, client_id uuid, sent_user_ids uuid[])

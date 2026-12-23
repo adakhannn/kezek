@@ -23,7 +23,9 @@ test.each([['ru',financeRu],['ky',financeKy],['en',financeEn]] as const)(
         expect(screen.getByText(`${dictionary['finance.consumablesRevenue']}: ${money(49)}`)).toBeTruthy();
         const pct = (value: string) => (locale === 'en' ? value : value.replace('.', ','));
         expect(screen.getByText(`${pct('60.1%')} ${dictionary['finance.share.split']}`)).toBeTruthy();
-        expect(screen.getByText(`${pct('56.1%')} ${dictionary['finance.share.split']}`)).toBeTruthy();
+        // The business part is taken apart: 181 + 120 is the turnover of 301, the consumables are paid on top of it.
+        expect(screen.getByText(dictionary['finance.share.salonWithConsumables']
+            .replace('{share}', money(120)).replace('{percent}', pct('39.9%')).replace('{amount}', money(49)))).toBeTruthy();
     },
 );
 
@@ -39,7 +41,8 @@ test('does not show NaN or Infinity for an empty period',() => {
 test('materials-only receipts: no turnover, so no misleading percent',() => {
     render(<AllStaffFinanceStatsTotals totalStats={{...totals,totalAmount:0,totalConsumables:49,totalMaster:0,totalSalon:49}}
         locale="ru" periodLabel="Materials" t={t} />);
-    expect(screen.getAllByText('0% от выручки')).toHaveLength(2);
+    expect(screen.getByText('0% от выручки')).toBeTruthy();
+    expect(screen.getByText('0 сом (0%) + расходники 49 сом')).toBeTruthy();
     expect(screen.getByText('Расходники: 49 сом')).toBeTruthy();
 });
 

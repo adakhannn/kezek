@@ -64,6 +64,7 @@ export default function BookingDetailsScreen() {
         canShowMap,
         openMap,
         openDirections,
+        openCalendar,
         openCall,
         openWhatsApp,
     } = useBookingDetailsData({
@@ -210,6 +211,7 @@ export default function BookingDetailsScreen() {
                 startedNotice={startedNotice}
                 benefitRescheduleNotice={benefitRescheduleNotice}
                 onReschedule={() => setRescheduleOpen(true)}
+                onCalendar={openCalendar}
                 onCall={openCall}
                 onWhatsApp={openWhatsApp}
                 isStaffView={isStaffView}

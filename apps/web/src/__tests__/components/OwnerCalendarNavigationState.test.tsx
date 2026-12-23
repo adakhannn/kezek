@@ -10,11 +10,7 @@ jest.mock('@/lib/time', () => ({
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
     useLanguage: () => ({ locale: 'ru', t: mockCalendarT }),
 }));
-jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: () => ({
-    select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
-    neq: jest.fn().mockReturnThis(), gte: jest.fn().mockReturnThis(), lte: jest.fn().mockReturnThis(),
-    order: () => Promise.resolve({ data: [], error: null }),
-}) } }));
+jest.mock('@/lib/dashboardBookingsPage', () => ({ fetchDashboardBookingsDay: async () => [] }));
 
 const props = {
     bizId: 'business-1', timezone: 'Asia/Bishkek', staff: [],

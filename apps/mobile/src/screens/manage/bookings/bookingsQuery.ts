@@ -171,10 +171,3 @@ export function bookingServiceNames(
     return row.service ? getServiceName(row.service, locale) : '';
 }
 
-/** The status word of a list row: a paid booking in the past reads "attended", as on the website. */
-export function bookingStatusLabelKey(status: BookingStatus, startAt: string, now: Date):
-    'ops.bookings.status.noShowShort' | 'ops.bookings.status.attended' | `ops.bookings.status.${BookingStatus}` {
-    if (status === 'no_show') return 'ops.bookings.status.noShowShort';
-    if (status === 'paid' && new Date(startAt).getTime() < now.getTime()) return 'ops.bookings.status.attended';
-    return `ops.bookings.status.${status}`;
-}

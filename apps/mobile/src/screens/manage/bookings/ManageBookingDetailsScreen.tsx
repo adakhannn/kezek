@@ -31,7 +31,7 @@ import { BookingStatusPill } from '../../staff/bookingStatusPill';
 import PinnedNotesNotice from '../clients/PinnedNotesNotice';
 import { pinnedText, usePinnedNotes } from '../clients/clientNotes';
 import { clientCardRef, clientKeyOf } from '../clients/clientsData';
-import { LoadError, ScreenSkeleton } from '../opsKit/ui';
+import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import {
     bookingRowActions,
     MANAGER_ACTION_CONFIRM,
@@ -178,7 +178,9 @@ export default function ManageBookingDetailsScreen() {
                         testID="manage-booking-client-card"
                     />
                 </ListGroup>
-                <ClientContactActions phone={row.client_phone} />
+                {row.client_phone?.trim() ? <ClientContactActions phone={row.client_phone} /> : (
+                    <Text style={ui.muted} testID="manage-booking-no-phone">{t('ops.bookings.details.noPhone')}</Text>
+                )}
             </Section>
 
             <Section title={t('ops.bookings.details.actions')}>

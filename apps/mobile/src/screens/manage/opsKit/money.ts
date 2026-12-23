@@ -27,14 +27,14 @@ export function formatShare(value: number, total: number, locale: Locale = 'ru',
 }
 
 /**
- * The «Салону» caption when the salon figure includes consumables: «40% оборота + расходники 100 сом».
- * The salon's percent of turnover leaves the consumables out ((salon − consumables) / turnover), so it
- * adds up to 100% with the masters' percent instead of 110%. Null without consumables: the caller keeps
- * its plain «N% от оборота».
+ * What the business gets, taken apart: «740 сом (38,1%) + расходники 100 сом». The masters' part and the
+ * first number add up to the revenue; consumables are paid on top. Null without consumables: the caller
+ * keeps its plain «N% от выручки».
  */
 export function salonShareWithConsumables(totalSalon: number, consumables: number, turnover: number, t: Translate): string | null {
     if (!(consumables > 0)) return null;
     return t('ops.finance.share.salonWithConsumables', {
+        share: formatMoney(totalSalon - consumables, t),
         percent: formatShare(totalSalon - consumables, turnover, t.locale),
         amount: formatMoney(consumables, t),
     });

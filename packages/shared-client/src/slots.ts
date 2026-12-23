@@ -2,7 +2,8 @@
  * Free times from the database: one loader for the site and the app (audit M10). Which function answers:
  *  - one service of one master: get_free_slots_service_day_v2;
  *  - several services of one master, or any duration: get_free_slots_complex_day_v1 with the total duration;
- *  - «any master»: get_free_slots_page_v1, in pages.
+ *  - «any master»: get_free_slots_page_v1, in pages;
+ *  - a client's own booking on its way to another time: client_booking_move_starts, where it does not stand in its own way.
  * The callers keep the branch, lead-time and own-booking filters (filterSlotsByContext in core-domain).
  */
 export type FreeSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
@@ -43,6 +44,35 @@ export async function loadMasterDaySlots(client: SlotsRpcClient, input: MasterDa
         });
     if (error) throw error;
     return (data ?? []) as FreeSlot[];
+}
+
+/** Moves start from 30 minutes ahead, as new bookings do. */
+const MOVE_LEAD_MS = 30 * 60_000;
+
+/** A client's own booking: its master, branch and length stay. */
+export type MovedBooking = { id: string; staffId: string; branchId: string; durationMin: number };
+
+/** Free starts of one day for moving the booking, without its present start (B-047: 10:00–11:00 may become 10:15). */
+export async function loadMoveSlots(client: SlotsRpcClient, booking: MovedBooking, day: string, now: Date = new Date()): Promise<FreeSlot[]> {
+    const { data, error } = await client.rpc('client_booking_move_starts', { p_booking_id: booking.id, p_day: day });
+    if (error) throw error;
+    if (!Array.isArray(data) || data.some((start) => typeof start !== 'string' || !Number.isFinite(Date.parse(start)))) throw new Error('INVALID_MOVE_STARTS');
+    const soonest = now.getTime() + MOVE_LEAD_MS;
+    return (data as string[]).filter((start) => Date.parse(start) >= soonest).map((start) => ({
+        staff_id: booking.staffId, branch_id: booking.branchId, start_at: start,
+        end_at: new Date(Date.parse(start) + booking.durationMin * 60_000).toISOString(),
+    }));
+}
+
+/**
+ * The counts of free times per day, as the window of a move may use them. They count the booking's own time as taken, so
+ * «no free time» on its own day is not known: that day stays open to a look.
+ */
+export function countsForMove<T extends { state: string }>(counts: ReadonlyMap<string, T> | null, bookingDay: string): ReadonlyMap<string, T> | null {
+    if (counts?.get(bookingDay)?.state !== 'full') return counts;
+    const known = new Map(counts);
+    known.delete(bookingDay);
+    return known;
 }
 
 export type SlotsCursor = { v: 1; scope: string; staff_id: string; start_at: string | null };

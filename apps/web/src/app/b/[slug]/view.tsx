@@ -665,7 +665,7 @@ export default function BookingForm({ data }: { data: Data }) {
                     <>
                         <ClosedDaysNotice dates={dates} counts={counts} today={todayStr} />
                         {rebookStaffNotice ? (
-                            <AlertBanner variant="warning" compact message={t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')} />
+                            <AlertBanner variant="info" compact message={t('booking.rebook.staffUnavailable')} />
                         ) : null}
                         {rebookLink.active && nearest.status === 'found' && nearest.day === dayStr ? (
                             <AlertBanner variant="success" compact message={t('booking.rebook.foundDay', 'Ближайшее свободное время — {day}').replace('{day}', dayName(dayStr, flowLocale))} />

@@ -225,7 +225,7 @@ export default function ClientCabinet({
                                         <span className="min-w-0 flex-1">
                                             <span className="kz-type-body-medium block truncate text-[var(--text-primary)]">{visit.service}</span>
                                             <span className="kz-type-caption kz-tabular block truncate text-[var(--text-secondary)]">
-                                                {[visit.salon, visit.time].filter(Boolean).join(' · ')}
+                                                {[visit.time, visit.salon].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
                                         {showStatus ? <StatusChip status={booking.status} label={t(`booking.status.${statusKey(booking.status)}`, booking.status)} /> : null}

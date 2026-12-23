@@ -90,7 +90,7 @@ export function AudienceCatalogBar({ compact = false }: { compact?: boolean }) {
     );
 }
 
-/** «Для мужчин здесь пока нет салонов» with a button that switches to the other side. */
+/** «Для мужчин здесь пока ничего нет» with the ways out: the other side, or everything («Показать все»). */
 export function AudienceEmptyState({ audience, compact }: { audience: ClientAudience; compact?: boolean }) {
     const { t } = useLanguage();
     const { choose } = useAudience();
@@ -102,13 +102,16 @@ export function AudienceEmptyState({ audience, compact }: { audience: ClientAudi
                 compact={compact}
                 title={t(audience === 'women' ? 'audience.empty.women' : 'audience.empty.men')}
                 action={(
-                    <Button
-                        title={t(other === 'women' ? 'audience.empty.showWomen' : 'audience.empty.showMen')}
-                        onPress={() => choose(other)}
-                        variant="outline"
-                        fullWidth
-                        testID={`audience-empty-show-${other}`}
-                    />
+                    <View style={styles.emptyActions}>
+                        <Button
+                            title={t(other === 'women' ? 'audience.empty.showWomen' : 'audience.empty.showMen')}
+                            onPress={() => choose(other)}
+                            variant="outline"
+                            fullWidth
+                            testID={`audience-empty-show-${other}`}
+                        />
+                        <Button title={t('audience.empty.showAll')} onPress={() => choose(null)} variant="ghost" fullWidth testID="audience-empty-show-all" />
+                    </View>
                 )}
             />
         </View>
@@ -146,5 +149,6 @@ const styles = StyleSheet.create({
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
     // Three in a row; a narrow screen or a long Kyrgyz label wraps «Всем» to the next line.
     buttonCell: { flexGrow: 1, flexBasis: 96 },
+    emptyActions: { gap: space.sm, alignSelf: 'stretch' },
     error: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: -space.sm },
 });

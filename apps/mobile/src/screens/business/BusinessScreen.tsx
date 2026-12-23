@@ -424,7 +424,9 @@ export function BusinessPageContent({
         if (branches.length > 1 && branchId) {
             blocks.push({ key: 'branch', node: <View style={styles.blockTight}><BranchSwitch branches={branches} value={branchId} onChange={chooseBranch} /></View> });
         }
-        blocks.push({
+        // Nothing to book here (no services at the branch or for the master): the services block says so,
+        // and neither «мест нет» nor «Выберите услуги» stands above it.
+        if (listed.length > 0 || salonSide) blocks.push({
             key: 'panel',
             node: (
                 <View style={styles.block}>
@@ -472,7 +474,7 @@ export function BusinessPageContent({
                 <View style={styles.section} testID="business-services">
                     <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.services')}</Text>
                     {showAudienceSwitch ? <AudienceSwitch testID="business-audience" compact /> : null}
-                    {salonSide ? <AudienceSalonHint side={salonSide} /> : listed.length > 0 ? (
+                    {salonSide ? <AudienceSalonHint side={salonSide} /> : listed.length > 0 || masterName ? (
                         <ServicePicker
                             groups={groups}
                             selectedIds={chosen}
@@ -481,9 +483,12 @@ export function BusinessPageContent({
                             master={masterName}
                             onClearMaster={() => setStaffId(null)}
                         />
-                    ) : (
-                        <Text style={styles.notice} testID="business-services-empty">{t('discovery.salon.noServices')}</Text>
-                    )}
+                    ) : null}
+                    {listed.length === 0 && !salonSide ? (
+                        <Text style={styles.notice} testID="business-services-empty">
+                            {t(masterName ? 'discovery.salon.masterNoServices' : 'discovery.salon.noServices')}
+                        </Text>
+                    ) : null}
                 </View>
             ),
         });

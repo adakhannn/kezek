@@ -42,7 +42,8 @@ export const homeKy = {
     'home.search.cancel': 'Жокко чыгаруу',
     'home.search.recent': 'Акыркы издөөлөр',
     'home.search.resultsFor': '«{q}» боюнча',
-    'home.search.hint': 'Башка сөз жазып көрүңүз же чыпканы алып салыңыз.',
+    'home.search.hint': 'Башка сөз жазып көрүңүз: аталышы, кызмат же көчө.',
+    'home.search.example': 'Мисалы: чач кыркуу, маникюр, аталышы же көчө.',
     'home.empty.specialty': 'Азырынча бул кызматты эч ким сунуштабайт',
     'home.empty.showAll': 'Баарын көрсөтүү',
 } as const;

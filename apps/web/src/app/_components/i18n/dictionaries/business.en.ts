@@ -8,6 +8,7 @@ export const businessEn = {
     'business.apply.page.title': 'Connect a business to Kezek',
     'business.apply.page.authenticatedDescription': 'Complete the application — after review, the business will be linked to your account.',
     'business.apply.page.guestDescription': 'Sign in to Kezek first so the application and created business are linked to your account.',
+    'business.apply.page.about': 'What Kezek gives a business',
     'business.apply.gate.title': 'Sign in before submitting an application',
     'business.apply.gate.description': 'It takes less than a minute. Once the application is approved, the business appears in your account right away.',
     'business.apply.gate.signIn': 'Sign in and continue',

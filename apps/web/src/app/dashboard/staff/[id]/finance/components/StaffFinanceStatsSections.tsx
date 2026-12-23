@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
+import { formatMinutes, salonShareWithConsumables } from '@/lib/finance/financeTexts';
 import type { StaffFinanceStatsPayload, StaffFinanceStatsPeriod } from '@/lib/finance/types';
 
 
@@ -97,7 +98,7 @@ export function StaffFinanceStatsSummary({
     const guaranteeUsed = topup > 0;
     const reviewFlags = [
         stats.totalLateMinutes > 0
-            ? `${t('finance.flags.late', 'Late minutes')}: ${stats.totalLateMinutes}`
+            ? `${t('finance.staffStats.late', 'Late')}: ${formatMinutes(stats.totalLateMinutes, t)}`
             : null,
         guaranteeUsed
             ? `${t('finance.flags.guarantee', 'Guarantee top-up')}: ${formatMoney(topup, locale, t)}`
@@ -129,7 +130,8 @@ export function StaffFinanceStatsSummary({
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.toBusiness', 'Бизнесу')}</p>
                     <p className="type-metric mt-2 text-[var(--accent-text)]">{formatMoney(stats.totalSalon, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {formatPercentOf(stats.totalSalon, turnover, locale)} • {t('finance.share.split', 'of turnover')}
+                        {salonShareWithConsumables(stats.totalSalon, stats.totalConsumables, turnover, locale, t)
+                            ?? `${formatPercentOf(stats.totalSalon, turnover, locale)} • ${t('finance.share.split', 'of turnover')}`}
                     </p>
                 </Card>
 
@@ -200,7 +202,7 @@ export function StaffFinanceStatsSummary({
                     </div>
                     <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
                         <p className="type-caption text-[var(--text-secondary)]">{t('finance.staffStats.late', 'Late')}</p>
-                        <p className="type-section-title mt-1 text-[var(--text-primary)]">{stats.totalLateMinutes} {t('finance.minutes', 'min')}</p>
+                        <p className="type-section-title mt-1 text-[var(--text-primary)]">{formatMinutes(stats.totalLateMinutes, t)}</p>
                     </div>
                     <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
                         <p className="type-caption text-[var(--text-secondary)]">{t('finance.period.label', 'Period')}</p>

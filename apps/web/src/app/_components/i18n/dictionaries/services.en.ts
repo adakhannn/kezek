@@ -48,7 +48,7 @@ export const servicesEn = {
     'services.form.save': 'Save',
     'services.form.saving': 'Saving…',
     'services.form.titleNew': 'New service',
-    'services.masters.empty': 'There are no active staff in this branch.',
+    'services.masters.empty': 'No staff in this branch. Add a master to this branch or switch the service off.',
     'services.masters.error': 'Error:',
     'services.masters.loading': 'Loading…',
     'services.masters.title': 'Who performs this service',

@@ -3,11 +3,10 @@ import { supabase } from '../../../lib/supabase';
 import { fetchCalendarDay, fetchDashboardBooking } from '../../../screens/manage/bookings/bookingsData';
 import { staffNamesakeNotes, staffPickerLabel } from '../../../screens/manage/bookings/staffNames';
 import { bookingRowActions } from '../../../screens/manage/bookings/BookingRowActions';
-import { calendarCsv, groupByStaff } from '../../../screens/manage/bookings/BookingsCalendarTab';
+import { calendarCsv } from '../../../screens/manage/bookings/BookingsCalendarTab';
 import {
     bookingClientLabel,
     bookingServiceNames,
-    bookingStatusLabelKey,
     DASHBOARD_BOOKINGS_PAGE_SIZE,
     dashboardBookingsRpcArgs,
     lastPage,
@@ -100,13 +99,6 @@ describe('row texts and actions', () => {
         expect(servicesSummary([], t)).toBeUndefined();
     });
 
-    test('a past paid booking reads as attended, a no-show in short form', () => {
-        const now = new Date('2026-11-26T10:00:00Z');
-        expect(bookingStatusLabelKey('paid', '2026-11-26T05:00:00Z', now)).toBe('ops.bookings.status.attended');
-        expect(bookingStatusLabelKey('paid', '2026-11-27T05:00:00Z', now)).toBe('ops.bookings.status.paid');
-        expect(bookingStatusLabelKey('no_show', '2026-11-26T05:00:00Z', now)).toBe('ops.bookings.status.noShowShort');
-    });
-
     test('actions follow the domain rules: confirm a hold, attendance only after the start, no actions when final', () => {
         const now = new Date('2026-11-26T10:00:00Z');
         expect(bookingRowActions('hold', '2026-11-27T05:00:00Z', now)).toEqual(['confirm', 'cancel']);
@@ -117,17 +109,11 @@ describe('row texts and actions', () => {
 });
 
 describe('day calendar', () => {
-    const staff = [{ id: 's-1', full_name: 'Азамат', branch_id: 'br-1' }, { id: 's-2', full_name: 'Бек', branch_id: 'br-2' }];
     const items = [
         bookingRow({ id: 'b-2', staff_id: 's-1', start_at: '2026-11-26T09:00:00Z', end_at: '2026-11-26T09:30:00Z', status: 'hold' }),
         bookingRow({ id: 'b-1', staff_id: 's-1', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z' }),
         bookingRow({ id: 'b-3', staff_id: 's-9', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z' }),
     ];
-
-    test('groups the shown masters\' bookings in time order', () => {
-        const groups = groupByStaff(staff, items);
-        expect(groups.map((group) => [group.member.id, group.bookings.map((booking) => booking.id)])).toEqual([['s-1', ['b-1', 'b-2']], ['s-2', []]]);
-    });
 
     test('the CSV has business times and stays formula-safe', () => {
         expect(calendarCsv(items.slice(0, 1), 'Asia/Bishkek')).toBe(

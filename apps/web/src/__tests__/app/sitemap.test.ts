@@ -31,5 +31,6 @@ test('without the database the public pages are still listed', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 503 });
     const entries = await sitemap();
     expect(entries.some(({ url }) => url.endsWith('/pricing'))).toBe(true);
+    expect(entries.some(({ url }) => url.endsWith('/business'))).toBe(true);
     expect(entries.every(({ url }) => !url.includes('/b/'))).toBe(true);
 });

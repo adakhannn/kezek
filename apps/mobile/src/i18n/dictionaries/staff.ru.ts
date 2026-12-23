@@ -1,8 +1,6 @@
 /** Staff workspace, my shift, shift statistics and the owner's business cabinet (screens/staff, shiftQuick, shifts, dashboard). */
 export const staffRu = {
     // Shared by the staff screens
-    'staff.hours': '{hours} ч',
-    'staff.minutes': '{minutes} мин',
     'staff.retry': 'Повторить',
     'staff.cancel': 'Отмена',
     'staff.checkConnection': 'Проверьте соединение и попробуйте снова.',

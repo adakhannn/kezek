@@ -2,28 +2,31 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QuickDesk } from '@/app/dashboard/bookings/components/QuickDesk';
 import { bookingsRu } from '@/app/_components/i18n/dictionaries/bookings.ru';
+import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
 import { createInternalBooking, getFreeSlotsForServiceDay } from '@/lib/bookingDashboardService';
 
 const mockTransfers: { staff_id: string; branch_id: string; date: string }[] = [];
 const mockServiceMap = new Map([['service1', new Set(['staff1'])]]);
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
-    useLanguage: () => ({locale: 'ru', t: (key: string, fallback: string) => bookingsRu[key as keyof typeof bookingsRu] ?? fallback}),
+    useLanguage: () => ({locale: 'ru', t: (key: string, fallback: string) => ({...bookingsRu, ...staffRu} as Record<string, string>)[key] ?? fallback}),
 }));
 jest.mock('@/app/dashboard/bookings/components/useTemporaryTransfers', () => ({useTemporaryTransfers: () => ({rows: mockTransfers, error: null, retry: () => {}})}));
 jest.mock('@/app/dashboard/bookings/components/useServiceStaffMap', () => ({useServiceStaffMap: () => ({serviceToStaffMap: mockServiceMap, error: false, retry: () => {}})}));
 jest.mock('@/app/dashboard/bookings/components/SellVisitPackageModal', () => ({SellVisitPackageModal: () => null}));
 jest.mock('@/lib/bookingDashboardService', () => ({getFreeSlotsForServiceDay: jest.fn(), createInternalBooking: jest.fn()}));
 jest.mock('@/lib/funnelEvents', () => ({trackFunnelEvent: jest.fn(), getSessionId: () => 'test-session'}));
+let mockCounts: Map<string, {state: string}> | null = null;
+jest.mock('@/app/b/[slug]/hooks/useDayCounts', () => ({useDayCounts: () => ({counts: mockCounts})}));
 
 const props = {
     bizId: 'biz1', timezone: 'Asia/Bishkek',
     branches: [{id: 'branch1', name: 'Branch One'}, {id: 'branch2', name: 'Branch Two'}],
     staff: [{id: 'staff1', branch_id: 'branch1', full_name: 'Staff One'}],
-    services: [{id: 'service1', branch_id: 'branch1', name_ru: 'Service One', duration_min: 60}],
+    services: [{id: 'service1', branch_id: 'branch1', name_ru: 'Service One', duration_min: 60, price_from: 500, price_to: 700}],
 };
 const slot = {staff_id: 'staff1', branch_id: 'branch1', start_at: '2030-10-14T03:00:00Z', end_at: '2030-10-14T04:00:00Z'};
 beforeEach(() => {
-    jest.clearAllMocks(); mockTransfers.splice(0);
+    jest.clearAllMocks(); mockTransfers.splice(0); mockCounts = null;
     jest.mocked(getFreeSlotsForServiceDay).mockResolvedValue([slot]);
     jest.mocked(createInternalBooking).mockResolvedValue('test-booking-id');
 });
@@ -57,23 +60,51 @@ it('never enables creation while loading or when the selected service has no fre
     let resolveSlots!: (slots: typeof slot[]) => void;
     jest.mocked(getFreeSlotsForServiceDay).mockReturnValue(new Promise(resolve => {resolveSlots = resolve;}));
     render(<QuickDesk {...props} />); chooseVisit();
-    expect(screen.getByText('Загрузка слотов...')).toBeTruthy();
+    expect(screen.getByText('Ищем свободное время…')).toBeTruthy();
     expect(createButton().disabled).toBe(true);
     resolveSlots([]);
-    await waitFor(() => expect(screen.getByText('Нет свободных слотов')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Свободного времени нет')).toBeTruthy());
     expect(createButton().disabled).toBe(true);
 });
 
-it('clears stale selections on date and branch changes and excludes staff from another branch', async () => {
+it('keeps the master and the service on another day, asks for its times and starts over with another branch (B-048)', async () => {
     render(<QuickDesk {...props} />); chooseVisit();
     await waitFor(() => expect(createButton().disabled).toBe(false));
     fireEvent.change(screen.getByLabelText('Дата'), {target: {value: '2030-10-15'}});
+    // The times of the former day are gone at once: nothing is created from them.
     expect(createButton().disabled).toBe(true);
-    expect((screen.getByLabelText('Мастер') as HTMLSelectElement).value).toBe('');
-    expect((screen.getByLabelText('Услуга') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Мастер') as HTMLSelectElement).value).toBe('staff1');
+    expect((screen.getByLabelText('Услуга') as HTMLSelectElement).value).toBe('service1');
+    await waitFor(() => expect(getFreeSlotsForServiceDay).toHaveBeenLastCalledWith({bizId: 'biz1', serviceId: 'service1', staffId: 'staff1', day: '2030-10-15'}));
+    await waitFor(() => expect(createButton().disabled).toBe(false));
     fireEvent.change(screen.getByLabelText('Филиал'), {target: {value: 'branch2'}});
     expect(screen.queryByRole('option', {name: 'Staff One'})).toBeNull();
     expect(createButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Филиал'), {target: {value: 'branch1'}});
+    expect((screen.getByLabelText('Мастер') as HTMLSelectElement).value).toBe('');
+});
+
+it('a day without free time says why and leads to the nearest day; a service shows its price', async () => {
+    mockCounts = new Map([['2030-10-14', {state: 'off'}], ['2030-10-15', {state: 'full'}], ['2030-10-16', {state: 'open'}]]);
+    jest.mocked(getFreeSlotsForServiceDay).mockImplementation(async ({day}) => day === '2030-10-16' ? [slot] : []);
+    render(<QuickDesk {...props} />); chooseVisit();
+    expect(screen.getByRole('option', {name: 'Service One · 60 мин · 500–700 сом'})).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('В этот день мастер не работает')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Дата'), {target: {value: '2030-10-15'}});
+    await waitFor(() => expect(screen.getByText('В этот день свободного времени уже нет')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('booking-nearest-day'));
+    expect((screen.getByLabelText('Дата') as HTMLInputElement).value).toBe('2030-10-16');
+    await waitFor(() => expect(createButton().disabled).toBe(false));
+});
+
+it('does not keep a master who works in another branch on the new day', async () => {
+    mockTransfers.push({staff_id: 'staff1', branch_id: 'branch2', date: '2030-10-15'});
+    render(<QuickDesk {...props} />); chooseVisit();
+    await waitFor(() => expect(createButton().disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Дата'), {target: {value: '2030-10-15'}});
+    expect(screen.queryByRole('option', {name: 'Staff One'})).toBeNull();
+    expect((screen.getByLabelText('Мастер') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Услуга') as HTMLSelectElement).disabled).toBe(true);
 });
 
 it('uses existing domain work-location resolution for a temporary branch transfer', () => {

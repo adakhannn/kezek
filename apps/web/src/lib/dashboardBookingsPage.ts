@@ -115,3 +115,25 @@ export async function fetchDashboardBookingsPage(args: DashboardBookingsRpcArgs,
     if (error) throw error;
     return parseDashboardBookingsPage(data);
 }
+
+/** The most rows dashboard_bookings_page gives at once. */
+const DAY_PAGE_SIZE = 100;
+const DAY_MAX_PAGES = 10;
+
+/** Every booking of one business day except the cancelled ones, for the day calendar (the app: fetchCalendarDay). */
+export async function fetchDashboardBookingsDay(bizId: string, day: { start: Date; end: Date }, signal: AbortSignal): Promise<DashboardBookingRow[]> {
+    const rows: DashboardBookingRow[] = [];
+    for (let page = 0; page < DAY_MAX_PAGES; page += 1) {
+        const result = await fetchDashboardBookingsPage({
+            p_biz_id: bizId,
+            p_status: 'notCancelled',
+            p_start_from: day.start.toISOString(),
+            p_start_before: day.end.toISOString(),
+            p_limit: DAY_PAGE_SIZE,
+            p_offset: page * DAY_PAGE_SIZE,
+        }, signal);
+        rows.push(...result.rows);
+        if (result.rows.length < DAY_PAGE_SIZE || rows.length >= result.total) break;
+    }
+    return rows;
+}

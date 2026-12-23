@@ -164,14 +164,14 @@ export function AudienceCatalogBar({ initial, signedIn }: { initial: ClientAudie
     );
 }
 
-/** «Для мужчин здесь пока нет салонов» with a button that switches to the other side. */
+/** «Для мужчин здесь пока ничего нет» with the ways out: the other side, or everything («Показать все», null). */
 export function AudienceEmptyState({
     audience,
     onSwitch,
     compact,
 }: {
     audience: ClientAudience;
-    onSwitch: (value: ClientAudience) => void;
+    onSwitch: (value: ClientAudience | null) => void;
     compact?: boolean;
 }) {
     const { t } = useLanguage();
@@ -186,6 +186,7 @@ export function AudienceEmptyState({
                         {t(other === 'women' ? 'audience.empty.showWomen' : 'audience.empty.showMen')}
                     </Button>
                 }
+                secondaryAction={<Button variant="ghost" data-audience="all" onClick={() => onSwitch(null)}>{t('audience.empty.showAll')}</Button>}
             />
         </div>
     );

@@ -1,3 +1,4 @@
+import { groupDayByMaster, type MasterDay } from '@shared-client/dayCalendar';
 import { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -27,16 +28,8 @@ import { usePinnedNotes } from '../clients/clientNotes';
 import { toCsv } from '../opsKit/csv';
 import { todayInTz } from '../opsKit/dates';
 import { LoadError } from '../opsKit/ui';
-import { fetchCalendarDay, type BookingOptions, type CalendarBooking, type StaffOption } from './bookingsData';
+import { fetchCalendarDay, type BookingOptions, type CalendarBooking } from './bookingsData';
 import { bookingClientLabel, bookingServiceNames } from './bookingsQuery';
-
-/** The day's bookings of each shown master, in time order; bookings of other masters are not shown. */
-export function groupByStaff(staff: StaffOption[], items: CalendarBooking[]): { member: StaffOption; bookings: CalendarBooking[] }[] {
-    return staff.map((member) => ({
-        member,
-        bookings: items.filter((item) => item.staff_id === member.id).sort((a, b) => a.start_at.localeCompare(b.start_at)),
-    }));
-}
 
 /** The website's CSV of the day: id, master id, start, end (business time) and status. */
 export function calendarCsv(items: CalendarBooking[], timezone: string): string {
@@ -61,7 +54,7 @@ export function TimeBox({ start }: { start: string }) {
     );
 }
 
-const NO_GROUPS: { member: StaffOption; bookings: CalendarBooking[] }[] = [];
+const NO_GROUPS: MasterDay<CalendarBooking>[] = [];
 
 export default function BookingsCalendarTab({
     bizId, timezone, options, staffNotes,
@@ -78,11 +71,10 @@ export default function BookingsCalendarTab({
         queryFn: () => fetchCalendarDay(bizId, date, timezone),
     });
 
-    const staff = useMemo(
-        () => (branchId === 'all' ? options.staff : options.staff.filter((member) => member.branch_id === branchId)),
-        [options.staff, branchId],
+    const groups = useMemo(
+        () => groupDayByMaster(options.staff, query.data ?? [], branchId === 'all' ? null : branchId),
+        [options.staff, query.data, branchId],
     );
-    const groups = useMemo(() => groupByStaff(staff, query.data ?? []), [staff, query.data]);
     // «Важно»: one pinned-notes call for the bookings shown.
     const pinned = usePinnedNotes(bizId, groups.flatMap((group) => group.bookings.map((booking) => booking.id)));
 
@@ -102,7 +94,7 @@ export default function BookingsCalendarTab({
     };
 
     // One row of the list is a master with the day's visits.
-    const renderGroup = ({ member, bookings }: { member: StaffOption; bookings: CalendarBooking[] }) => (
+    const renderGroup = ({ member, bookings }: MasterDay<CalendarBooking>) => (
         <ListGroup testID={`calendar-staff-${member.id}`}>
             <ListRow
                 leading={<Avatar name={member.full_name} size={40} />}
@@ -168,7 +160,7 @@ export default function BookingsCalendarTab({
                     <SkeletonList rows={3} testID="calendar-loading" />
                 ) : query.error ? (
                     <LoadError title={t('ops.bookings.calendar.loadError')} onRetry={() => void query.refetch()} />
-                ) : staff.length === 0 ? (
+                ) : groups.length === 0 ? (
                     <EmptyState compact icon="people-outline" title={t('ops.bookings.calendar.noStaff')} />
                 ) : null}
             </Section>

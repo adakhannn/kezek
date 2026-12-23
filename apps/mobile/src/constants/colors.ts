@@ -163,12 +163,15 @@ export const colors = {
         onAccent: 'rgba(11, 12, 15, 0.16)',
     },
 
-    /** Switches: an ink track when on carries a dark thumb; the off track a light one. */
+    /**
+     * Switches: green with a light thumb when on, a dark track with a grey thumb when off. Android draws the
+     * thumb wider than its track, so the thumb has to be seen on the card too.
+     */
     switch: {
-        trackOn: '#f1f3f6',
-        trackOff: '#262a31',
-        thumbOn: '#0b0c0f',
-        thumbOff: '#f1f3f6',
+        trackOn: '#1c8f5c',
+        trackOff: '#343943',
+        thumbOn: '#f1f3f6',
+        thumbOff: '#a6acb8',
     },
 
     interactive: {

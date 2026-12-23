@@ -42,7 +42,8 @@ export const homeRu = {
     'home.search.cancel': 'Отмена',
     'home.search.recent': 'Недавние запросы',
     'home.search.resultsFor': 'По запросу «{q}»',
-    'home.search.hint': 'Попробуйте другое слово или уберите фильтр.',
+    'home.search.hint': 'Попробуйте другое слово: название, услугу или улицу.',
+    'home.search.example': 'Например: стрижка, маникюр, название или улица.',
     'home.empty.specialty': 'Пока никто не предлагает эту услугу',
     'home.empty.showAll': 'Показать все',
 } as const;

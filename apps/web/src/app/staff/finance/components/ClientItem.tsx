@@ -11,6 +11,9 @@ import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatMoneyAmount } from '@/lib/finance/financeFormat';
 
+/** The columns of the clients table on a wide screen: the header (ClientsList) and every row stand on the same ones. */
+export const CLIENT_COLUMNS = 'min-w-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3';
+
 interface ClientItemProps {
     item: ShiftItem;
     idx: number;
@@ -49,7 +52,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
 
     return (
         <div
-            className={`group flex items-center justify-between py-3 px-4 bg-[var(--surface-card)] rounded-xl border-2 transition-all relative ${
+            className={`group flex items-center justify-between gap-3 py-3 px-4 bg-[var(--surface-card)] rounded-xl border-2 transition-all relative ${
                 canEdit
                     ? 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer hover:shadow-md hover:shadow-indigo-100 dark:hover:shadow-indigo-900/20' 
                     : 'border-[var(--border-subtle)]'
@@ -57,7 +60,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
             onClick={() => canEdit && onEdit()}
         >
             {/* Desktop view - grid */}
-            <div className="hidden sm:flex flex-1 grid grid-cols-[2fr,2fr,1fr,1fr,1fr,auto] gap-3 items-center min-w-0">
+            <div className={`hidden xl:grid ${CLIENT_COLUMNS}`}>
                 <div className="min-w-0 flex items-center gap-2">
                     {hasBooking ? (
                         <span 
@@ -105,7 +108,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
             </div>
             
             {/* Mobile view - stacked */}
-            <div className="sm:hidden flex-1 min-w-0">
+            <div className="xl:hidden flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2 mb-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1">
                         {hasBooking ? (
@@ -155,7 +158,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
             </div>
             
             {(canEdit || canDelete) && (
-                <div className="flex flex-col items-center gap-2 sm:ml-3 sm:flex-row flex-shrink-0">
+                <div className="flex flex-col items-center gap-2 sm:flex-row flex-shrink-0">
                     {canEdit ? (
                         <button
                             type="button"

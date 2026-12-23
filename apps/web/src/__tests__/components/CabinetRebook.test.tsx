@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
 import { render, screen } from '@testing-library/react';
 
+import { bookingRu as mockTexts } from '@/app/_components/i18n/dictionaries/booking.ru';
 import RebookBlock from '@/app/cabinet/components/RebookBlock';
 import type { RebookCandidate } from '@/lib/rebookPreset';
 
-jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => ({ locale: 'ru', t: (_key: string, fallback?: string) => fallback }) }));
+jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => (mockTexts as Record<string, string>)[key] ?? fallback }) }));
 
 describe('RebookBlock', () => {
     const base: RebookCandidate = {
@@ -34,7 +35,7 @@ describe('RebookBlock', () => {
         expect(screen.getAllByText(/^Последний визит: 20 нояб\./)).toHaveLength(3);
         expect(screen.getByRole('link', { name: 'Выбрать время' }).getAttribute('href')).toBe('/b/salon/booking?step=5&rebook=1');
         expect(screen.getByRole('link', { name: 'Выбрать мастера' }).getAttribute('href')).toBe('/b/salon/booking?step=3&rebook=1');
-        expect(screen.getByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
+        expect(screen.getByText('Айбек больше не принимает онлайн — выберите другого мастера')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('/b/salon');
     });
 });

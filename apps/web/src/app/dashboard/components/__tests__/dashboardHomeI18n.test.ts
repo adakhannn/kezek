@@ -39,14 +39,14 @@ describe('dashboard home localization', () => {
         ];
 
         expect(visibleStrings.join(' ')).not.toMatch(/[А-Яа-яЁё]/);
-        expect(viewModel.primaryFocus.title).toBe('Finish setting up your business workspace');
+        expect(viewModel.primaryFocus.title).toBe('Next launch step');
     });
 
     test('Kyrgyz and Russian dictionaries contain every dashboard home key', () => {
         const ky = getDashboardHomeViewModel(props, 'ky', translator(dashboardKy));
         const ru = getDashboardHomeViewModel(props, 'ru', translator(dashboardRu));
 
-        expect(ky.primaryFocus.title).toBe('Алгач кабинетти иштөөгө даярдаңыз');
+        expect(ky.primaryFocus.title).toBe('Ишке киргизүүнүн кийинки кадамы');
         expect(ky.quickActions.map((action) => action.emphasis)).toEqual([
             'Биринчи кадам',
             'Күндү көзөмөлдөө',

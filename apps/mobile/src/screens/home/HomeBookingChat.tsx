@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -40,6 +40,8 @@ export function HomeBookingChat({ onOpenPlace }: { onOpenPlace: (place: HomeChat
     const find = async () => {
         const text = input.trim();
         if (!text || busy) return;
+        // The answer is written under the field: an open keyboard would cover it.
+        Keyboard.dismiss();
         setBusy(true);
         setResult(null);
         setVoiceNote('');

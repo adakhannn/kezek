@@ -63,10 +63,12 @@ describe('booking date-time presentation', () => {
             .toBe('2027-ж., 1-январь 00:00');
     });
 
-    it.each([['ru', 'ru-RU'], ['en', 'en-US']] as const)('preserves existing %s formatting', (locale, intlLocale) => {
+    it.each([['ru', 'ru-RU'], ['en', 'en-US']] as const)('%s: the date in words and a 24-hour clock', (locale, intlLocale) => {
         const date = new Date('2026-10-19T07:15:00Z');
-        expect(formatBookingDateTime(date, 'Asia/Bishkek', locale)).toBe(new Intl.DateTimeFormat(intlLocale, {
-            day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek',
+        const shown = formatBookingDateTime(date, 'Asia/Bishkek', locale);
+        expect(shown).toBe(new Intl.DateTimeFormat(intlLocale, {
+            day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Bishkek',
         }).format(date));
+        expect(shown).toMatch(/13:15$/);
     });
 });

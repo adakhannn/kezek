@@ -249,9 +249,8 @@ function UpcomingSection({ upcoming, onOpenPlans }: { upcoming: WeeklyDigest['up
     const staff = upcoming.staff;
     return (
         <Section
-            title={t('reports.digest.upcoming.title')}
-            caption={t('reports.digest.upcoming.caption', {
-                range,
+            title={t('reports.digest.upcoming.title', { range })}
+            caption={t('reports.digest.upcoming.row', {
                 count: formatNumber(upcoming.bookings, t.locale),
                 time: bookedTimeText(upcoming.booked_minutes, t),
             })}

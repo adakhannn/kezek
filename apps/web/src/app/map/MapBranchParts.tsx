@@ -178,40 +178,51 @@ export { SalonRowSkeleton as MapBranchRowSkeleton } from '@/app/_components/home
  * The chosen branch over the map (§5.8, M6 #3): the 2.4 : 1 cover when there is one, 48 thumb + name +
  * branch + «Акция», rating and the short address with the nearest block on the right, then outline
  * «Записаться» (the salon page on this branch) and ghost «Маршрут». Surface, hairline, no shadow. The
- * heart saves this branch (favorites CONTRACT §5A; hidden while the feature is off).
+ * heart saves this branch (favorites CONTRACT §5A; hidden while the feature is off). The photo and the
+ * name open the salon page too: people tap them first; «Записаться» stays the link for a keyboard.
  */
 export function MapBranchCard({ branch, availability, className }: { branch: MapBranch; availability: MapBranchAvailability | undefined; className?: string }) {
     const { translate, nearest, none, promo, rating, distance } = useBranchTexts(branch, availability);
     const address = shortAddress(branch.address);
+    const salonHref = branch.businessSlug ? branchBookingHref(branch.businessSlug, branch.id) : null;
+    const cover = <SalonCover coverUrl={branch.businessCoverUrl} ratio="wide" eager className="mb-3 rounded-[var(--radius-card)]" />;
+    const title = (
+        <>
+            <SalonThumb name={branch.businessName} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} size={48} eager />
+            <div className="min-w-0">
+                <p className="kz-type-body-strong line-clamp-2 break-words text-[var(--text-primary)]">{branch.businessName}</p>
+                <p className="kz-type-caption mt-0.5 flex min-w-0 items-baseline gap-x-1.5 whitespace-nowrap text-[var(--text-secondary)]">
+                    <RatingPart rating={rating} t={translate} />
+                    {branch.branchName ? (
+                        <>
+                            <Dot />
+                            <span className="min-w-0 truncate">{branch.branchName}</span>
+                        </>
+                    ) : null}
+                    {promo ? (
+                        <>
+                            <Dot />
+                            <span className="shrink-0 font-medium text-[var(--promo-fg)]">{translate('home.row.promo', 'Акция')}</span>
+                        </>
+                    ) : null}
+                </p>
+            </div>
+        </>
+    );
+    const titleClass = 'grid min-w-0 flex-1 grid-cols-[48px_minmax(0,1fr)] items-center gap-3';
     return (
         <section
             className={clsx('rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3', className)}
             aria-label={branchLabel({ branch, ratingText: branchRatingText(branch, translate), distance, promo, nearest, none, t: translate })}
             data-testid="map-branch-card"
         >
-            <SalonCover coverUrl={branch.businessCoverUrl} ratio="wide" eager className="mb-3 rounded-[var(--radius-card)]" />
+            {salonHref ? <Link href={salonHref} aria-hidden="true" tabIndex={-1} className="block">{cover}</Link> : cover}
             <div className="flex items-center gap-1">
-                <div aria-hidden="true" className="grid min-w-0 flex-1 grid-cols-[48px_minmax(0,1fr)] items-center gap-3">
-                    <SalonThumb name={branch.businessName} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} size={48} eager />
-                    <div className="min-w-0">
-                        <p className="kz-type-body-strong line-clamp-2 break-words text-[var(--text-primary)]">{branch.businessName}</p>
-                        <p className="kz-type-caption mt-0.5 flex min-w-0 items-baseline gap-x-1.5 whitespace-nowrap text-[var(--text-secondary)]">
-                            <RatingPart rating={rating} t={translate} />
-                            {branch.branchName ? (
-                                <>
-                                    <Dot />
-                                    <span className="min-w-0 truncate">{branch.branchName}</span>
-                                </>
-                            ) : null}
-                            {promo ? (
-                                <>
-                                    <Dot />
-                                    <span className="shrink-0 font-medium text-[var(--promo-fg)]">{translate('home.row.promo', 'Акция')}</span>
-                                </>
-                            ) : null}
-                        </p>
-                    </div>
-                </div>
+                {salonHref ? (
+                    <Link href={salonHref} aria-hidden="true" tabIndex={-1} className={titleClass} data-testid="map-card-open">{title}</Link>
+                ) : (
+                    <div aria-hidden="true" className={titleClass}>{title}</div>
+                )}
                 <FavoriteHeart branchId={branch.id} name={branch.businessName} className="-mr-1.5" testId="map-card-favorite" />
             </div>
             {address || nearest || none ? (
@@ -228,9 +239,9 @@ export function MapBranchCard({ branch, availability, className }: { branch: Map
                 </div>
             ) : null}
             <div className="mt-3 flex gap-2">
-                {branch.businessSlug ? (
+                {salonHref ? (
                     <Link
-                        href={branchBookingHref(branch.businessSlug, branch.id)}
+                        href={salonHref}
                         className={buttonStyles({ variant: 'outline', className: 'flex-1' })}
                     >
                         {translate('common.map.book', 'Записаться')}

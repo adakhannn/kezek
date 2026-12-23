@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../lib/errors';
 import { rescheduleBookingRequest } from '../../lib/bookingReschedule';
 import { logError } from '../../lib/log';
 import { supabase } from '../../lib/supabase';
+import { bookingCalendarUrl } from '../../lib/webLinks';
 import { BookingDetailsLoadError, loadBookingDetails, type BookingDetailsFailure } from './bookingDetailsLoad';
 import { buildTimelineSteps } from './types';
 import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
@@ -123,10 +124,13 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
           })
         : null;
     const canCancel = !!booking && canCancelBooking(booking.status as BookingStatus) && !!ownActions?.canCancel;
+    // Still ahead: «Добавить в календарь», as on the website.
+    const calendarBookingId = booking && ownActions && !ownActions.started && (booking.status === 'hold' || booking.status === 'confirmed') ? booking.id : null;
     const rescheduleTarget = useMemo(
         () =>
             booking?.biz_id && booking.branch_id && booking.staff_id
                 ? {
+                      bookingId: booking.id,
                       bizId: booking.biz_id,
                       branchId: booking.branch_id,
                       staffId: booking.staff_id,
@@ -134,7 +138,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
                       endAt: booking.end_at,
                   }
                 : null,
-        [booking?.biz_id, booking?.branch_id, booking?.staff_id, booking?.start_at, booking?.end_at],
+        [booking?.id, booking?.biz_id, booking?.branch_id, booking?.staff_id, booking?.start_at, booking?.end_at],
     );
     const canReschedule = !!ownActions?.canReschedule && !!rescheduleTarget;
     const canReview = clientActionsAllowed && (!!booking?.can_review || (!!booking?.review && booking.status === 'paid'));
@@ -189,6 +193,9 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
         openMap: () => {
             if (branchPlace) void openUrl(branchMapUrl(branchPlace), t('cabinet.details.mapError'));
         },
+        openCalendar: calendarBookingId
+            ? () => void openUrl(bookingCalendarUrl(calendarBookingId), t('booking.keep.calendarFailed'))
+            : undefined,
         openDirections: () => {
             if (branchPlace) void openUrl(branchDirectionsUrl(branchPlace), t('cabinet.details.mapError'));
         },

@@ -17,6 +17,7 @@ export const commonEn: Record<keyof typeof commonRu, string> = {
     'audience.empty.men': 'Nothing for men here yet',
     'audience.empty.showWomen': 'Show services for women',
     'audience.empty.showMen': 'Show services for men',
+    'audience.empty.showAll': 'Show all',
     'audience.salon.women': 'Services here are for women only',
     'audience.salon.men': 'Services here are for men only',
     'audience.salon.description': 'There are no services for your choice here. You can view the other services, for example to book for someone close to you.',

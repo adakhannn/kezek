@@ -18,7 +18,7 @@ export const cabinetKy = {
     'cabinet.bookings.empty.past.title': 'Жазылыштардын таржымалы азырынча бош',
     'cabinet.nav.label': 'Кабинет',
     'cabinet.list.upcoming': 'Алдыда тургандар',
-    'cabinet.list.past': 'Өткөндөр',
+    'cabinet.list.past': 'Тарых',
     'cabinet.list.withCount': '{label} · {count}',
     'cabinet.list.segmentLabel': 'Кайсы жазылууларды көрсөтүү',
     'cabinet.list.nextVisit': 'Кийинки визит',

@@ -16,6 +16,7 @@ import { dashboardRu } from './dashboard.ru';
 import { dashboardDaysOffRu } from './dashboardDaysOff.ru';
 import { devRu } from './dev.ru';
 import { financeRu } from './finance.ru';
+import { forBusinessRu } from './forBusiness.ru';
 import { scheduleCycleRu } from './scheduleCycle';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
@@ -50,4 +51,5 @@ export const workRu: Translations = Object.assign(
     adminBillingRu,
     staffDaysOffRu,
     dashboardDaysOffRu,
+    forBusinessRu,
 );

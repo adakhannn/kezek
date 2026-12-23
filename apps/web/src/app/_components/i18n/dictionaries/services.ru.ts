@@ -48,7 +48,7 @@ export const servicesRu = {
     'services.form.save': 'Сохранить',
     'services.form.saving': 'Сохраняем…',
     'services.form.titleNew': 'Новая услуга',
-    'services.masters.empty': 'В этом филиале нет активных сотрудников.',
+    'services.masters.empty': 'В этом филиале нет сотрудников. Добавьте мастера в этот филиал или выключите услугу.',
     'services.masters.error': 'Ошибка:',
     'services.masters.loading': 'Загрузка…',
     'services.masters.title': 'Кто выполняет эту услугу',

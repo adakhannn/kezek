@@ -9,7 +9,7 @@ export const dashboardDaysOffKy = {
     'manageDaysOff.groupTitleSingle': '{branch} филиалы',
     'manageDaysOff.groupVia': '{names} аркылуу',
     'manageDaysOff.and': 'жана',
-    'manageDaysOff.publishHint': 'Конок күндөрдү дүйшөмбү саат 10:00гө чейин жарыялаңыз',
+    'manageDaysOff.publishHint': 'Чебер кийинки жумада башка филиалда иштесе, аны «График» бөлүмүндө дүйшөмбү саат 10:00гө чейин белгилеңиз. Андан кийин чеберлер эс алуу күндөрүн тандай баштайт.',
     'manageDaysOff.frozenWeek': 'Жума жабылды: өзгөртүүлөр журналга жазылат жана чеберге билдирилет',
     'manageDaysOff.pastWeek': 'Өткөн жума: көрүү гана',
     'manageDaysOff.week.prev': 'Өткөн',

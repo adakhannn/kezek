@@ -110,12 +110,12 @@ describe('«Итоги недели» screen', () => {
 
         expect(await screen.findByText('Неделя 7–13 дек.', undefined, { timeout: 5000 })).toBeTruthy();
         expect(api).toHaveBeenCalledWith(ENDPOINT, { headers: HEADERS });
-        expect(screen.getByLabelText(/^Выручка, 15\s000 сом, ↑ 12% · на прошлой неделе: 13\s400 сом$/)).toBeTruthy();
-        expect(screen.getByLabelText('Визиты, 13, → 0% · на прошлой неделе: 13')).toBeTruthy();
-        expect(screen.getByLabelText('Записи, 20, ↑ 11% · на прошлой неделе: 18')).toBeTruthy();
-        expect(screen.getByLabelText('Не пришли, 1, ↓ 50% · на прошлой неделе: 2')).toBeTruthy();
+        expect(screen.getByLabelText(/^Выручка, 15\s000 сом, ↑ 12% · за неделю до этого: 13\s400 сом$/)).toBeTruthy();
+        expect(screen.getByLabelText('Визиты, 13, → 0% · за неделю до этого: 13')).toBeTruthy();
+        expect(screen.getByLabelText('Записи, 20, ↑ 11% · за неделю до этого: 18')).toBeTruthy();
+        expect(screen.getByLabelText('Не пришли, 1, ↓ 50% · за неделю до этого: 2')).toBeTruthy();
         // 0 → 3: no percentage and no bare dash, only the previous week's 0.
-        expect(screen.getByLabelText('Отмены, 3, на прошлой неделе: 0')).toBeTruthy();
+        expect(screen.getByLabelText('Отмены, 3, за неделю до этого: 0')).toBeTruthy();
 
         // Up to three regulars by first name and initial; never a phone.
         expect(screen.getByLabelText('Айгуль Б., Визитов: 6 · последний 1 октября 2026, 74 дня назад')).toBeTruthy();
@@ -124,7 +124,8 @@ describe('«Итоги недели» screen', () => {
         expect(screen.queryByText(/\+996|\d{9}/)).toBeNull();
 
         // Next week: the total and each master's load; «normal» has no label.
-        expect(screen.getByText('14–20 дек. · записей: 25 · 12 ч 30 мин')).toBeTruthy();
+        expect(screen.getByText('Записи на 14–20 дек.')).toBeTruthy();
+        expect(screen.getByText('Записей: 25 · 12 ч 30 мин')).toBeTruthy();
         expect(screen.getByLabelText('Азамат, Записей: 18 · 10 ч\nПочти всё время занято')).toBeTruthy();
         expect(screen.getByLabelText('Бакыт, Записей: 5 · 2 ч 30 мин')).toBeTruthy();
         expect(screen.getByLabelText('Чолпон, Записей: 2 · 45 мин\nЕсть свободное время')).toBeTruthy();
@@ -192,7 +193,8 @@ describe('«Итоги недели» screen', () => {
 
         expect(await screen.findByText('Постоянные клиенты, которые давно не приходили, — в тарифе «Студия» и выше.', undefined, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Загрузка по мастерам — в тарифе «Студия» и выше.')).toBeTruthy();
-        expect(screen.getByText('14–20 дек. · записей: 25 · 12 ч 30 мин')).toBeTruthy();
+        expect(screen.getByText('Записи на 14–20 дек.')).toBeTruthy();
+        expect(screen.getByText('Записей: 25 · 12 ч 30 мин')).toBeTruthy();
         expect(screen.queryByText('Айгуль Б.')).toBeNull();
         expect(screen.queryByText('Азамат')).toBeNull();
         expect(screen.queryByText('Все постоянные клиенты были недавно')).toBeNull();

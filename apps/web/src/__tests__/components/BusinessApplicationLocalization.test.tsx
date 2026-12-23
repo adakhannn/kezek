@@ -35,6 +35,7 @@ describe('Business application localization', () => {
 
         expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kezek' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Войдите перед отправкой заявки' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Что Kezek даёт бизнесу' }).getAttribute('href')).toBe('/business');
 
         fireEvent.click(screen.getByTestId('language-trigger'));
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Кыргызча' }));

@@ -16,6 +16,7 @@ import { dashboardKy } from './dashboard.ky';
 import { dashboardDaysOffKy } from './dashboardDaysOff.ky';
 import { devKy } from './dev.ky';
 import { financeKy } from './finance.ky';
+import { forBusinessKy } from './forBusiness.ky';
 import { scheduleCycleKy } from './scheduleCycle';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
@@ -50,4 +51,5 @@ export const workKy: Translations = Object.assign(
     adminBillingKy,
     staffDaysOffKy,
     dashboardDaysOffKy,
+    forBusinessKy,
 );

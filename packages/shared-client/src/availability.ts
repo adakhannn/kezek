@@ -12,6 +12,28 @@ export const AVAILABILITY_CELL_MIN = 30;
 /** How far ahead the nearest free time and the day ribbon look (today + 13 days). */
 export const AVAILABILITY_LOOKAHEAD_DAYS = 14;
 
+/** Why the salon's own form of a new booking has no time to offer, and where the nearest one is. */
+export type EmptyDay = {
+    /** off: the master does not work; full: the day is taken; null: not known. */
+    reason: 'off' | 'full' | null;
+    /** The first day with free time after the chosen one, else the last before it. */
+    nearest: string | null;
+};
+
+/**
+ * Reads it from the days of GET /api/public/availability/days (one master, one service). A master whom the salon hides from online
+ * booking is «off» there on every day: such an answer says nothing about his work.
+ */
+export function emptyDay(counts: ReadonlyMap<string, { state: string }> | null, day: string): EmptyDay {
+    const state = counts?.get(day)?.state;
+    if (!counts || !state || [...counts.values()].every((item) => item.state === 'off')) return { reason: null, nearest: null };
+    const open = [...counts].filter(([key, item]) => item.state === 'open' && key !== day).map(([key]) => key).sort();
+    return {
+        reason: state === 'off' || state === 'full' ? state : null,
+        nearest: open.find((key) => key > day) ?? open[open.length - 1] ?? null,
+    };
+}
+
 /** The strip window when a branch has no hours row for that day. */
 export const AVAILABILITY_DEFAULT_WINDOW: AvailabilityWindow = { start: '09:00', end: '21:00' };
 

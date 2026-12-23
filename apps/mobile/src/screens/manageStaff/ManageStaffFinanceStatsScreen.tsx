@@ -25,7 +25,7 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
 import { rowBenefit, shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
-import { formatHours, formatNumber } from '../../utils/format';
+import { durationText, formatNumber, workedTimeText } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import { financePeriodRange, payoutQueryKeys } from '../manage/finance/payoutsData';
@@ -123,7 +123,7 @@ export default function ManageStaffFinanceStatsScreen() {
         const data = stats.data;
         const summary = statsSummary(data);
         const flags = [
-            summary.flags.lateMinutes !== null ? `${t('manageStaff.finance.flags.late')}: ${summary.flags.lateMinutes}` : null,
+            summary.flags.lateMinutes !== null ? `${t('manageStaff.finance.staffStats.late')}: ${durationText(summary.flags.lateMinutes, t)}` : null,
             summary.flags.guarantee !== null ? `${t('manageStaff.finance.flags.guarantee')}: ${money(summary.flags.guarantee)}` : null,
         ].filter((flag): flag is string => !!flag);
         body = (
@@ -165,7 +165,7 @@ export default function ManageStaffFinanceStatsScreen() {
                         <View style={ui.hairline} />
                         <KeyValueRow label={t('manageStaff.finance.staffStats.clients')} value={String(data.totalClients)} />
                         <KeyValueRow label={t('manageStaff.finance.staffStats.consumables')} value={money(data.totalConsumables)} />
-                        <KeyValueRow label={t('manageStaff.finance.staffStats.late')} value={`${data.totalLateMinutes} ${t('manageStaff.finance.minutes')}`} />
+                        <KeyValueRow label={t('manageStaff.finance.staffStats.late')} value={durationText(data.totalLateMinutes, t)} />
                         {flags.length > 0 ? (
                             <View style={ui.wrap}>{flags.map((flag) => <Badge key={flag} label={flag} tone="warning" />)}</View>
                         ) : null}
@@ -345,7 +345,7 @@ function ShiftCard({ bizId, shift, readOnly, onHoursUpdated }: { bizId: string; 
                     {shift.guaranteed_amount > 0 ? (
                         <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
                     ) : null}
-                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked != null ? t('staff.hours', { hours: formatHours(shift.hours_worked, locale) }) : '—'} />
+                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked != null ? workedTimeText(shift.hours_worked, t) : '—'} />
                     {!readOnly && (shift.status === 'closed' || editing) ? (
                         <View style={ui.gap}>
                             {!editing ? (

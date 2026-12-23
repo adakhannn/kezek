@@ -1,5 +1,6 @@
 'use client';
 
+import { countsForMove, loadMoveSlots, type FreeSlot } from '@shared-client/slots';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -15,19 +16,14 @@ import { DayStrip } from '@/components/ui/DayStrip';
 import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SlotGrid, slotPartOfDay, type SlotGridGroup } from '@/components/ui/SlotGrid';
-import {
-    loadRescheduleSlots,
-    postBookingReschedule,
-    rescheduleDays,
-    type RescheduleSlot,
-} from '@/lib/bookingRescheduleClient';
+import { postBookingReschedule, rescheduleDays } from '@/lib/bookingRescheduleClient';
 import { logWarn } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
 import { toLabel } from '@/lib/time';
 
 type SlotsState =
     | { day: string; status: 'loading' }
-    | { day: string; status: 'ready'; slots: RescheduleSlot[] }
+    | { day: string; status: 'ready'; slots: FreeSlot[] }
     | { day: string; status: 'error' };
 
 export type RescheduleBooking = {
@@ -48,8 +44,8 @@ export type RescheduleBooking = {
  * /api/public/availability/days`, without cookies, as on «Время»), the day heading with the live count
  * and the free times in Утро / День / Вечер rows; «Не переносить» and «Перенести» at the bottom. 30 days
  * as before; bars on the first 14 (S's range). Counts never block the move: without them the days are
- * just days. Slots (get_free_slots_complex_day_v1) and the POST /api/bookings/[id]/reschedule call are
- * unchanged.
+ * just days. The times are asked for the booking itself (client_booking_move_starts), so it does not
+ * stand in its own way; the move is POST /api/bookings/[id]/reschedule.
  */
 export default function RescheduleDialog({
     open,
@@ -73,7 +69,7 @@ export default function RescheduleDialog({
         [open, booking, today],
     );
     const dayCounts = useDayCounts(countsInput);
-    const counts = dayCounts.counts;
+    const counts = useMemo(() => countsForMove(dayCounts.counts, bookingDay), [dayCounts.counts, bookingDay]);
 
     // Until a day is tapped the sheet follows the booking's day (or the next day S says is open).
     const [chosenDay, setChosenDay] = useState<string | null>(null);
@@ -91,7 +87,7 @@ export default function RescheduleDialog({
         if (!open || waitingForDay) return;
         let cancelled = false;
         setSlotsState({ day, status: 'loading' });
-        loadRescheduleSlots(supabase, booking, day)
+        loadMoveSlots(supabase, booking, day)
             .then((slots) => { if (!cancelled) setSlotsState({ day, status: 'ready', slots }); })
             .catch((reason: unknown) => {
                 if (cancelled) return;

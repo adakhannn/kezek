@@ -18,7 +18,7 @@ export const cabinetEn = {
     'cabinet.bookings.empty.past.title': 'No booking history yet',
     'cabinet.nav.label': 'Cabinet',
     'cabinet.list.upcoming': 'Upcoming',
-    'cabinet.list.past': 'Past',
+    'cabinet.list.past': 'History',
     'cabinet.list.withCount': '{label} · {count}',
     'cabinet.list.segmentLabel': 'Which bookings to show',
     'cabinet.list.nextVisit': 'Next visit',

@@ -24,7 +24,7 @@ describe('Footer', () => {
         render(<Footer />);
 
         expect(screen.getByRole('link', { name: 'Бизнести кошуу' }).getAttribute('href'))
-            .toBe('/business/apply');
+            .toBe('/business');
         expect(screen.getByRole('link', { name: 'Бизнеске кошулуу' }).getAttribute('href'))
             .toBe('/business/staff-apply');
     });

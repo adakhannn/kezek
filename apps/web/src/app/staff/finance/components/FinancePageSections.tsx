@@ -91,7 +91,7 @@ export function FinanceTabsSection({
     showStats,
 }: FinanceTabsSectionProps) {
     return (
-        <div className={`min-w-0 ${staffId ? 'px-3 sm:px-4' : 'px-6'}`}>
+        <div className={`min-w-0 ${staffId ? 'px-3 pt-3 sm:px-4 sm:pt-4' : 'px-6'}`}>
             <Tabs
                 activeTab={activeTab}
                 onTabChange={onTabChange}
@@ -147,7 +147,7 @@ export function FinanceShiftTabSection({
         ? t('finance.percentNotSetOwner', 'Процент не задан — укажите его в карточке мастера')
         : t('finance.percentNotSet', 'Процент не задан — спросите владельца');
     return (
-        <div className={`space-y-4 ${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6'}`}>
+        <div className={`space-y-4 ${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6 pt-4'}`}>
             <FinanceLoadErrorBanner financeData={financeData} />
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -314,7 +314,7 @@ export function FinanceClientsTabSection({
     onDuplicateItem,
 }: FinanceClientsTabSectionProps) {
     return (
-        <div className={`space-y-4 ${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6'}`}>
+        <div className={`space-y-4 ${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6 pt-4'}`}>
             <FinanceLoadErrorBanner financeData={financeData} />
             <ClientsListHeader
                 timezone={timezone}
@@ -371,7 +371,7 @@ export function FinanceStatsTabSection({
     loadingLabel,
 }: FinanceStatsTabSectionProps) {
     return (
-        <div className={`${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6'} min-w-0 space-y-4`}>
+        <div className={`${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6 pt-4'} min-w-0 space-y-4`}>
             <FinanceLoadErrorBanner financeData={financeData} />
             {financeLoadFailed(financeData) ? null : (
                 <Suspense

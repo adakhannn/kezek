@@ -17,6 +17,7 @@ export const commonKy: Record<keyof typeof commonRu, string> = {
     'audience.empty.men': 'Бул жерде азырынча эркектер үчүн эч нерсе жок',
     'audience.empty.showWomen': 'Аялдар үчүн кызматтарды көрсөтүү',
     'audience.empty.showMen': 'Эркектер үчүн кызматтарды көрсөтүү',
+    'audience.empty.showAll': 'Баарын көрсөтүү',
     'audience.salon.women': 'Бул жерде аялдар үчүн гана кызматтар бар',
     'audience.salon.men': 'Бул жерде эркектер үчүн гана кызматтар бар',
     'audience.salon.description': 'Тандооңуз боюнча бул жерде кызмат жок. Башка тараптын кызматтарын көрө аласыз, мисалы, жакын адамыңызды жаздыруу үчүн.',

@@ -113,14 +113,6 @@ export function dayHeading(day: string, locale: Locale): string {
     return `${capitalize(format(date, 'EEEE', { locale: ruLocale }))}, ${dayMonth}`;
 }
 
-/** A visit length on a chip: «45 мин», «1 ч», «1 ч 40 мин». */
-export function durationText(minutes: number, t: Translate): string {
-    if (minutes < 60) return t('booking.duration.minutes', { minutes });
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest === 0 ? t('booking.chips.hours', { hours }) : t('booking.chips.hoursMinutes', { hours, minutes: rest });
-}
-
 type DayItemsInput = {
     dates: readonly string[];
     today: string;

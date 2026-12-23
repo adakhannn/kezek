@@ -6,7 +6,7 @@ import type { ShiftItem, Booking, ServiceName, Shift } from '../types';
 import { getItemKey } from '../utils/itemKeys';
 
 import { ClientEditForm } from './ClientEditForm';
-import { ClientItem } from './ClientItem';
+import { CLIENT_COLUMNS, ClientItem } from './ClientItem';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useNow } from '@/hooks/useNow';
@@ -102,20 +102,16 @@ export function ClientsList({
 
     return (
         <div className="space-y-2 text-sm min-w-0">
-            {/* Заголовок колонок */}
-            <div className="hidden sm:grid grid-cols-[2fr,2fr,1fr,1fr,1fr,auto] gap-3 px-3 py-2 bg-[var(--surface-raised)] rounded-lg text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                <span>{t('staff.finance.clients.client', 'Клиент')}</span>
-                <span>{t('staff.finance.clients.service', 'Услуга / комментарий')}</span>
-                <span className="text-right">{t('staff.finance.clients.amount', 'Сумма')}</span>
-                <span className="text-right">{t('staff.finance.clients.consumables', 'Расходники')}</span>
-                <span className="text-right">{t('staff.finance.clients.createdAt', 'Время заполнения')}</span>
-                <span className="text-center">
-                    {/* Для владельца: показываем заголовок, если смена не закрыта (может быть открыта или еще не создана) */}
-                    {/* Для сотрудника: показываем заголовок только если смена открыта */}
-                    {((staffId && !isReadOnly) || (!staffId && isOpen && !isReadOnly)) 
-                        ? t('staff.finance.clients.actions', 'Действия') 
-                        : ''}
-                </span>
+            {/* The side padding and the last column repeat the row: its border and its two buttons. */}
+            <div className="hidden xl:flex items-center gap-3 px-[18px] py-2 bg-[var(--surface-raised)] rounded-lg text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                <div className={`grid ${CLIENT_COLUMNS}`}>
+                    <span>{t('staff.finance.clients.client')}</span>
+                    <span>{t('staff.finance.clients.service')}</span>
+                    <span className="text-right">{t('staff.finance.clients.amount')}</span>
+                    <span className="text-right">{t('staff.finance.clients.consumables')}</span>
+                    <span className="text-right">{t('staff.finance.clients.createdAt')}</span>
+                </div>
+                {isOpen && !isReadOnly ? <span className="w-18 shrink-0 text-center">{t('staff.finance.clients.actions')}</span> : null}
             </div>
 
             {items.map((item, idx) => {

@@ -305,6 +305,35 @@ begin
     perform pg_temp.same('the new master may ask', pg_temp.as_user(null, format('select public.request_booking_cancel(%L, %L, %L)', b, pg_temp.i('master2'), 'master_unavailable')), '');
 end $$;
 
+-- The client's own times (20261231640000): the booking being moved does not stand in its own way; only for its client and the server.
+do $$
+declare b uuid; v_day date := (pg_temp.at(20, '00:00') at time zone 'Asia/Bishkek')::date; v_error text := '';
+begin
+    b := pg_temp.book(pg_temp.at(20, '10:30'), 'staff', pg_temp.i('client'), p_minutes => 60);
+    perform pg_temp.book(pg_temp.at(20, '12:00'), 'staff');
+    perform set_config('request.jwt.claim.sub', pg_temp.i('client')::text, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.i('client'), 'role', 'authenticated')::text, true);
+    -- 10:00–18:00 with a break at 13:00: around the visit itself, not its own start, not over 12:00–12:30 of another client.
+    perform pg_temp.same('the client''s times of the morning', (select string_agg(to_char(x::timestamptz at time zone 'Asia/Bishkek', 'HH24:MI'), ' ' order by x::timestamptz)
+        from jsonb_array_elements_text(public.client_booking_move_starts(b, v_day)) x where (x::timestamptz at time zone 'Asia/Bishkek')::time < '14:00'), '10:00 10:15 10:45 11:00');
+    perform pg_temp.same('the client''s last time of the day', (select to_char(max(x::timestamptz) at time zone 'Asia/Bishkek', 'HH24:MI')
+        from jsonb_array_elements_text(public.client_booking_move_starts(b, v_day)) x), '17:00');
+    perform pg_temp.same('nothing in the past', public.client_booking_move_starts(b, v_day - 40)::text, '[]');
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    -- The command takes such a time; it asks for an approved business.
+    update public.businesses set is_approved = true where id = pg_temp.i('biz');
+    perform pg_temp.same('a small move by the client', pg_temp.as_user(null, format('select public.reschedule_booking_request(%L, %L, %L, %L)', gen_random_uuid(), b, pg_temp.at(20, '10:45'), pg_temp.i('client'))), '');
+    perform pg_temp.same('the client''s new place', pg_temp.place(b), 'staff 10:45-11:45');
+    update public.businesses set is_approved = false where id = pg_temp.i('biz');
+    perform pg_temp.same('the client may ask', pg_temp.as_user(pg_temp.i('client'), format('select public.client_booking_move_starts(%L, %L)', b, v_day)), '');
+    perform pg_temp.same('the server may ask', pg_temp.as_user(null, format('select public.client_booking_move_starts(%L, %L)', b, v_day)), '');
+    perform pg_temp.same('another client', pg_temp.as_user(pg_temp.i('stranger'), format('select public.client_booking_move_starts(%L, %L)', b, v_day)), 'BOOKING_NOT_FOUND');
+    b := pg_temp.book(pg_temp.at(21, '10:30'), 'staff');
+    perform pg_temp.same('a booking without an account', pg_temp.as_user(pg_temp.i('client'), format('select public.client_booking_move_starts(%L, %L)', b, v_day)), 'BOOKING_NOT_FOUND');
+    perform pg_temp.same('closed without a sign-in', has_function_privilege('anon', 'public.client_booking_move_starts(uuid,date)', 'execute')::text, 'false');
+end $$;
+
 -- Closed to browsers; the typed text goes with the client.
 do $$
 declare b uuid; f text;

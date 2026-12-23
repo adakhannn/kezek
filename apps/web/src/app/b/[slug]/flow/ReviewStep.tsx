@@ -214,7 +214,10 @@ export function ReviewStep({
                 </section>
             ) : null}
 
-            {guestNote ? <p className="px-1 text-[13px] leading-[18px] text-[var(--text-secondary)]">{guestNote}</p> : null}
+            {/* A guest has no page of their bookings: theirs is said after «Записаться». */}
+            {guestNote || signedIn ? (
+                <p className="px-1 text-[13px] leading-[18px] text-[var(--text-secondary)]">{guestNote ?? t('booking.review.changeable')}</p>
+            ) : null}
         </div>
     );
 }

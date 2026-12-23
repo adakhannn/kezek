@@ -8,6 +8,7 @@ export const businessRu = {
     'business.apply.page.title': 'Подключить бизнес к Kezek',
     'business.apply.page.authenticatedDescription': 'Заполните заявку — после проверки бизнес будет привязан к вашему аккаунту.',
     'business.apply.page.guestDescription': 'Сначала войдите в Kezek, чтобы заявка и созданный бизнес были привязаны именно к вам.',
+    'business.apply.page.about': 'Что Kezek даёт бизнесу',
     'business.apply.gate.title': 'Войдите перед отправкой заявки',
     'business.apply.gate.description': 'Это займёт меньше минуты. После одобрения заявки бизнес сразу появится в вашем аккаунте.',
     'business.apply.gate.signIn': 'Войти и продолжить',

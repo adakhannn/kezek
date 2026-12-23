@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BackHandler, Linking } from 'react-native';
 import * as Location from 'expo-location';
@@ -26,6 +26,12 @@ jest.mock('@react-navigation/native', () => {
 const mockShowToast = jest.fn();
 jest.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
+
+let mockAudience: 'women' | 'men' | null = null;
+const mockChooseAudience = jest.fn();
+jest.mock('../../contexts/AudienceContext', () => ({
+    useAudience: () => ({ audience: mockAudience, choose: mockChooseAudience, saveFailed: false, ready: true }),
+}));
 
 const mockInject = jest.fn();
 jest.mock('react-native-webview', () => {
@@ -96,6 +102,7 @@ const ORIGINAL_KEY = process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockAudience = null;
     process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = 'test-key';
     api.mockImplementation(async (endpoint: string) => (endpoint === '/branches/map' ? { ok: true, data: BRANCHES } : { ok: true }));
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
@@ -156,11 +163,29 @@ describe('MapScreen', () => {
         // The salon cover tops the card when the salon has one.
         expect(screen.getByTestId('map-card-cover-image', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://cdn.example/cover.jpg' });
 
-        fireEvent.press(screen.getByTestId('map-card-book'));
-        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+        // The photo and the name open the salon too: people tap them first.
+        for (const part of ['map-card-book', 'map-card-open', 'map-card-open-cover']) {
+            mockNavigate.mockClear();
+            fireEvent.press(screen.getByTestId(part, { includeHiddenElements: true }));
+            expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+        }
         expect(screen.queryByTestId('map-card-business')).toBeNull();
         fireEvent.press(screen.getByTestId('map-card-route'));
         expect(Linking.openURL).toHaveBeenCalledWith(expect.stringContaining('40.513%2C72.816'));
+    });
+
+    test('nothing for the chosen side: the header and the map stay, and all salons are one tap away', async () => {
+        mockAudience = 'women';
+        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/branches/map') ? { ok: true, data: [] } : { ok: true }));
+        renderScreen();
+        const empty = await screen.findByTestId('map-empty-side', {}, { timeout: 5000 });
+        expect(within(empty).getByText('Для женщин здесь пока ничего нет')).toBeTruthy();
+        expect(screen.getByTestId('mobile-map-webview')).toBeTruthy();
+        expect(screen.getByText('Список')).toBeTruthy();
+        fireEvent.press(within(empty).getByTestId('audience-empty-show-all'));
+        expect(mockChooseAudience).toHaveBeenCalledWith(null);
+        fireEvent.press(within(empty).getByText('Показать услуги для мужчин'));
+        expect(mockChooseAudience).toHaveBeenLastCalledWith('men');
     });
 
     test('a salon without a public page shows no booking buttons', async () => {

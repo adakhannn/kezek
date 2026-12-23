@@ -131,7 +131,7 @@ describe('salon list states', () => {
         const onClear = jest.fn();
         render(<SalonListState {...base} search="zzz" onClearSearch={onClear} />);
         expect(screen.getByText('Ничего не нашли')).toBeTruthy();
-        expect(screen.getByText('Попробуйте другое слово или уберите фильтр.')).toBeTruthy();
+        expect(screen.getByText('Попробуйте другое слово: название, услугу или улицу.')).toBeTruthy();
         fireEvent.press(screen.getByText('Сбросить'));
         expect(onClear).toHaveBeenCalled();
     });

@@ -260,7 +260,7 @@ export default function ManageStaffSlotsScreen() {
             {params.staffName ? <ScreenIntro>{params.staffName}</ScreenIntro> : null}
 
             {setup.data.services.length === 0 ? (
-                <FeedbackBanner variant="warning" title={t('manageStaff.staff.services.empty.title')} message={t('manageStaff.staff.services.empty.desc')} compact />
+                <FeedbackBanner variant="warning" title={t('manageStaff.staff.services.none.title')} message={t('manageStaff.staff.services.none.slotsHint')} compact />
             ) : null}
 
             <Section>

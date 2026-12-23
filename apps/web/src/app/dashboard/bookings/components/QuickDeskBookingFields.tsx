@@ -2,6 +2,11 @@
 
 import { formatInTimeZone } from 'date-fns-tz';
 
+import { DeskEmptyDay } from './DeskEmptyDay';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { priceLabel } from '@/app/b/[slug]/flow/bookingFormat';
+import { freeCountText } from '@/app/b/[slug]/flow/timeStepModel';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,9 +16,13 @@ import type { DashboardSlot } from '@/lib/bookingDashboardService';
 type Props = {
     branches: { id: string; name: string }[];
     staff: { id: string; full_name: string }[];
-    services: { id: string; name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number }[];
+    /** The price is said where the reader may know it: the administrator's lists come without prices. */
+    services: {
+        id: string; name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number;
+        price_from?: number | null; price_to?: number | null;
+    }[];
     branchId: string; date: string; staffId: string; serviceId: string; slotStartISO: string;
-    today: string; tomorrow: string; timezone: string; locale: string;
+    today: string; tomorrow: string; timezone: string;
     slots: DashboardSlot[]; slotsLoading: boolean; disabled: boolean;
     /** FE-08: failed loads are errors with a retry, never "no masters", "no services" or "no free slots". */
     slotsError?: boolean; onRetrySlots?: () => void;
@@ -22,14 +31,16 @@ type Props = {
     setBranchId: (value: string) => void; setDate: (value: string) => void;
     setStaffId: (value: string) => void; setServiceId: (value: string) => void;
     setSlotStartISO: (value: string) => void;
-    t: (key: string, fallback?: string) => string;
+    /** False: the page does not know its branch (the laptop of the reception), so an empty day has no reason and no nearest day. */
+    dayHints?: boolean;
 };
 
 /** Selection surface only: scheduling and booking commands stay in existing hooks/domain. */
 export function QuickDeskBookingFields(props: Props) {
     const { branches, staff, services, branchId, date, staffId, serviceId, slotStartISO,
-        today, tomorrow, timezone, locale, slots, slotsLoading, disabled, t,
-        slotsError = false, staffError = false, servicesError = false } = props;
+        today, tomorrow, timezone, slots, slotsLoading, disabled,
+        slotsError = false, staffError = false, servicesError = false, dayHints = true } = props;
+    const { t, locale } = useLanguage();
     const ready = !!(branchId && date && staffId && serviceId);
     return (
         <div className="space-y-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
@@ -61,8 +72,11 @@ export function QuickDeskBookingFields(props: Props) {
                 onChange={event => props.setServiceId(event.target.value)} disabled={disabled || !staffId || servicesError}>
                 <option value="">{t(staffId && !services.length && !servicesError ? 'bookings.desk.noServices' : 'bookings.desk.selectService', 'Выбери услугу')}</option>
                 {services.map(service => <option key={service.id} value={service.id}>
-                    {(locale === 'ky' ? service.name_ky : locale === 'en' ? service.name_en : service.name_ru) || service.name_ru}
-                    {' · '}{service.duration_min} {t('staff.cabinet.services.duration', 'мин')}
+                    {[
+                        (locale === 'ky' ? service.name_ky : locale === 'en' ? service.name_en : service.name_ru) || service.name_ru,
+                        `${service.duration_min} ${t('staff.cabinet.services.duration')}`,
+                        priceLabel(service.price_from, service.price_to, t),
+                    ].filter(Boolean).join(' · ')}
                 </option>)}
             </Select>
             {servicesError ? (
@@ -80,12 +94,13 @@ export function QuickDeskBookingFields(props: Props) {
             {ready && !slotsLoading && slotsError ? (
                 <LoadFailedNotice title={t('bookings.desk.slotsLoadError', 'Не удалось загрузить свободное время')}
                     onRetry={props.onRetrySlots} />
+            ) : ready && !slotsLoading && !slots.length && dayHints ? (
+                <DeskEmptyDay branchId={branchId} serviceId={serviceId} staffId={staffId} day={date} today={today} onDay={props.setDate} />
             ) : (
                 <p role="status" className="type-caption text-[var(--text-muted)]">
-                    {!ready ? t('bookings.desk.selectParamsFirst', 'Выбери филиал, услугу и мастера')
-                        : slotsLoading ? t('bookings.desk.loadingSlots', 'Загрузка слотов...')
-                            : !slots.length ? t('bookings.desk.noSlots', 'Нет свободных слотов')
-                                : <>{slots.length} {t('bookings.desk.statusPanel.freeSlots', 'свободных слотов')}</>}
+                    {!ready ? t('bookings.desk.selectParamsFirst')
+                        : slotsLoading ? t('bookings.desk.loadingSlots')
+                            : slots.length ? freeCountText(slots.length, locale, t) : t('bookings.desk.noSlots')}
                 </p>
             )}
         </div>

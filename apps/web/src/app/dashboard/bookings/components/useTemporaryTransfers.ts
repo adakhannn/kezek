@@ -11,7 +11,8 @@ const EMPTY_TRANSFERS: TemporaryTransferRow[] = [];
 
 /**
  * The day's temporary transfers for QuickDesk. A failed read is exposed as `error` with a `retry`
- * (FE-08), like the public booking hook: no rows is not the same as "nobody is transferred".
+ * (FE-08), like the public booking hook: no rows is not the same as "nobody is transferred". `loading`: the
+ * answer for this day has not come yet.
  */
 export function useTemporaryTransfers(bizId: string, date: string, staff: StaffRow[]) {
     const staffKey = JSON.stringify(staff.map(({ id, branch_id }) => [id, branch_id]).sort(([a], [b]) => a.localeCompare(b)));
@@ -42,5 +43,5 @@ export function useTemporaryTransfers(bizId: string, date: string, staff: StaffR
 
     const current = enabled && snapshot?.request === request ? snapshot : null;
     const retry = useCallback(() => setAttempt(value => value + 1), []);
-    return { rows: current?.rows ?? EMPTY_TRANSFERS, error: current?.error ?? null, retry };
+    return { rows: current?.rows ?? EMPTY_TRANSFERS, error: current?.error ?? null, loading: enabled && !current, retry };
 }

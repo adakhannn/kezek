@@ -36,8 +36,13 @@ export async function openWebAsCurrentUser(next: string): Promise<void> {
 }
 
 /** A public page of the website, e.g. `/privacy`, in the app's language. */
-export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion'): string {
+export function webPageUrl(path: '/privacy' | '/terms' | '/data-deletion' | '/business'): string {
     return `${getMobileApiUrl()}${path}?lang=${getRequestLocale()}`;
+}
+
+/** The visit as a calendar file, the website's «Добавить в календарь»: the phone offers to add it to its calendar. */
+export function bookingCalendarUrl(bookingId: string): string {
+    return `${getMobileApiUrl()}/api/bookings/${encodeURIComponent(bookingId)}/calendar`;
 }
 
 /** The web profile: Yandex linking, whose OAuth state lives in a browser cookie, runs there. */

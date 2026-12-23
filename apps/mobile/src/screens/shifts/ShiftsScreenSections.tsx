@@ -16,7 +16,7 @@ import { space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
 import { rowBenefit, shiftLineNotes } from '../../lib/shiftLine';
 import { localizedClientName } from '../../utils/clientName';
-import { formatHours, formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
+import { durationText, formatNumber, formatPrice, formatTime, formatYmd, workedTimeText } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import { financePeriodRange } from '../manage/finance/payoutsData';
 import { FinanceOffNote, useFinanceOff } from '../manage/sections/FinanceOffNote';
@@ -105,7 +105,7 @@ export function ShiftsScreenSections({
                     <StatTile label={t('staff.consumables')} value={money(stats.totalConsumables)} icon="flask-outline" />
                     <StatTile
                         label={t('staff.shifts.late')}
-                        value={t('staff.minutes', { minutes: stats.totalLateMinutes })}
+                        value={durationText(stats.totalLateMinutes, t)}
                         icon="alarm-outline"
                         tone={stats.totalLateMinutes > 0 ? 'warning' : undefined}
                     />
@@ -148,7 +148,6 @@ export function ShiftsScreenSections({
 function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null }) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
-    const hours = (value: number) => t('staff.hours', { hours: formatHours(value, locale) });
     // The shift opened on the business clock, not the phone's.
     const clock = (iso: string) => formatTime(iso, timeZone);
     const [expanded, setExpanded] = useState(shift.status === 'open');
@@ -207,9 +206,9 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                 {(shift.tips_amount ?? 0) > 0 ? (
                     <Text style={styles.meta}>{t('finance.tipLine', { amount: money(shift.tips_amount ?? 0) })}</Text>
                 ) : null}
-                {/* A very short shift worked 0 hours: «0,0 ч», not hidden. */}
+                {/* A very short shift: «0 мин», not hidden. */}
                 {shift.hours_worked != null ? (
-                    <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: hours(shift.hours_worked) })}</Text>
+                    <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: workedTimeText(shift.hours_worked, t) })}</Text>
                 ) : null}
                 {shift.consumables_amount > 0 ? (
                     <Text style={styles.meta}>{t('staff.shifts.consumablesAmount', { amount: money(shift.consumables_amount) })}</Text>

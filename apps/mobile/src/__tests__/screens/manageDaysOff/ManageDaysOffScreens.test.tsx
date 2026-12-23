@@ -76,7 +76,7 @@ describe('ManageDaysOffScreen', () => {
         expect(screen.getByText('Филиалы Центр и Юг — общий выходной (через Айбек)')).toBeTruthy();
         expect(within(screen.getByTestId(`days-off-team-day-br-1,br-2-${dayOf(W1, 6)}`)).getByText('Филиал закрыт')).toBeTruthy();
         expect(within(screen.getByTestId(`days-off-team-day-br-1,br-2-${dayOf(W1, 0)}`)).getByText('Никто не отдыхает')).toBeTruthy();
-        expect(screen.getByText('Опубликуйте гостевые дни до понедельника 10:00')).toBeTruthy();
+        expect(screen.getByText('Если мастер на следующей неделе выйдет в другой филиал, отметьте это в «Графике» до понедельника, 10:00. Потом мастера начнут выбирать выходные.')).toBeTruthy();
         expect(screen.getByText('21 дек.–27 дек.')).toBeTruthy();
         // Modes and quotas; a pick-mode master with regular days off is flagged with «Заполнить по часам филиала».
         expect(within(screen.getByTestId('days-off-staff-staff-1')).getByText('Выбирает сам · лимит 1 · выбрано 0')).toBeTruthy();
@@ -99,7 +99,7 @@ describe('ManageDaysOffScreen', () => {
         await day(1);
         fireEvent.press(screen.getByText('Текущая'));
         expect(await screen.findByText('Неделя закрыта: изменения пишутся в журнал и приходят мастеру')).toBeTruthy();
-        expect(screen.queryByText('Опубликуйте гостевые дни до понедельника 10:00')).toBeNull();
+        expect(screen.queryByText('Если мастер на следующей неделе выйдет в другой филиал, отметьте это в «Графике» до понедельника, 10:00. Потом мастера начнут выбирать выходные.')).toBeNull();
         fireEvent.press(screen.getByText('Прошлая'));
         await waitFor(() => expect(calls.map((call) => call.endpoint)).toContain('/api/dashboard/days-off?weekStart=2026-12-07'));
     });

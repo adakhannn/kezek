@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
@@ -38,7 +39,7 @@ export async function runBranchCreateHttp(req: Request): Promise<NextResponse> {
   if (!allowed) {
     return createErrorResponse(
       'forbidden',
-      'Только владелец бизнеса или суперадминистратор может создавать филиалы',
+      serverStaffRu['server.staff.branchCreateForbidden'],
       undefined,
       403,
     );

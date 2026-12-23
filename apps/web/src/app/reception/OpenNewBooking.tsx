@@ -19,7 +19,7 @@ import type { DeskReady } from '@/lib/reception/screenTypes';
 
 /** «Новая запись» at the desk: one service, a master, a free time, a name or a phone. Nothing typed is kept by the browser. */
 export function OpenNewBooking({ request, desk, options, day, onBooked }: { request: typeof fetch; desk: DeskReady; options: DeskOptions; day: string; onBooked: (id: string) => void }) {
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const [date, setDate] = useState(day);
     const [staffId, setStaffId] = useState('');
     const [serviceId, setServiceId] = useState('');
@@ -69,7 +69,6 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
                 today={desk.today}
                 tomorrow={shiftDay(desk.today, 1)}
                 timezone={desk.time_zone}
-                locale={locale}
                 slots={slots}
                 slotsLoading={slotsLoading}
                 slotsError={slotsError}
@@ -81,7 +80,7 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
                 setStaffId={(value) => { setStaffId(value); setServiceId(''); }}
                 setServiceId={setServiceId}
                 setSlotStartISO={setSlotStartISO}
-                t={t}
+                dayHints={false}
             />
             <p className="text-sm text-[var(--text-secondary)]">{t('administrator.new.one')}</p>
             <Input label={t('administrator.new.client')} autoComplete="off" value={name} maxLength={100} disabled={busy} onChange={(event) => setName(event.target.value)} />

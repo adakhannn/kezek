@@ -9,13 +9,14 @@ import { useBookingFlowDerived } from '@/app/b/[slug]/hooks/useBookingFlowDerive
 import { useBookingSelectionState } from '@/app/b/[slug]/hooks/useBookingSelectionState';
 import type { Data, Service } from '@/app/b/[slug]/types';
 import BookingForm from '@/app/b/[slug]/view';
+import { bookingRu } from '@/app/_components/i18n/dictionaries/booking.ru';
 import { supabase } from '@/lib/supabaseClient';
 import { formatDateInTz } from '@/lib/time';
 
 // «Записаться снова» (docs/REBOOK.md): the form opens on «Время» at the master's nearest free day; a
 // master who is gone becomes «Любой мастер» with a notice and the services kept (direction C §4.4).
 
-const mockLanguage = { locale: 'ru', t: (_key: string, fallback?: string) => fallback ?? _key };
+const mockLanguage = { locale: 'ru', t: (key: string, fallback?: string) => (bookingRu as Record<string, string>)[key] ?? fallback ?? key };
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => mockLanguage }));
 
 const mockRouter = { replace: jest.fn(), push: jest.fn(), refresh: jest.fn() };
@@ -117,7 +118,7 @@ test('opens the time step on the nearest day with free time of the same master, 
     expect(url.get('staff')).toBe('staff-1');
     expect(url.getAll('service')).toEqual(['svc-1', 'svc-2']);
     expect(await screen.findByText(/Ближайшее свободное время/, undefined, { timeout: 5000 })).toBeTruthy();
-    expect(screen.queryByText('Мастер больше не принимает онлайн — выберите другого')).toBeNull();
+    expect(screen.queryByText('Прежний мастер больше не принимает онлайн. Показываем свободное время всех мастеров.')).toBeNull();
 });
 
 test('a master who no longer takes online bookings: «Любой мастер» on «Время», services kept, the notice shown', async () => {
@@ -126,7 +127,7 @@ test('a master who no longer takes online bookings: «Любой мастер» 
     mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-9&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
 
-    expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
+    expect(await screen.findByText('Прежний мастер больше не принимает онлайн. Показываем свободное время всех мастеров.')).toBeTruthy();
     expect(screen.getByTestId('booking-step-title').textContent).toBe('Время');
     await waitFor(() => expect(lastUrl().get('staff')).toBe('any'));
     expect(lastUrl().get('step')).toBe('4');
@@ -139,7 +140,7 @@ test('a master who stopped doing a preset service is not kept either', async () 
     rpc.mockResolvedValue({ data: [], error: null });
     mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
-    expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
+    expect(await screen.findByText('Прежний мастер больше не принимает онлайн. Показываем свободное время всех мастеров.')).toBeTruthy();
     // The master sheet offers the masters who do the preset service.
     fireEvent.click(within(screen.getByTestId('choice-chips')).getAllByRole('button')[1]);
     const sheet = await screen.findByTestId('booking-master-sheet');

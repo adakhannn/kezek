@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
+import { loadMoveSlots, type FreeSlot } from '@shared-client/slots';
 
 import { canMove, describeBooking, readOwnBooking, startText, zoneOf, type ReplyBooking } from './bookings';
 import { bookingButtonData, type BookingStep, type InlineButton } from './buttons';
@@ -9,7 +10,6 @@ import { bookingReplyText } from './messages';
 import { addDays, localParts } from '@/lib/assistant/assistantBookingEngine';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import type { BookingOwner } from '@/lib/bookingChat/handler';
-import { loadRescheduleSlots, type RescheduleSlot } from '@/lib/bookingRescheduleClient';
 import { moveGuestBooking, rescheduleBooking } from '@/lib/bookingRescheduleService';
 import { visitContacts } from '@/lib/businessContacts';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
@@ -24,7 +24,6 @@ import type { DbClient } from '@/lib/supabaseTypes';
 export type StepReply = { text: string; keyboard: InlineButton[][]; outcome: string };
 export type StepDeps = {
     admin: DbClient;
-    anon: Parameters<typeof loadRescheduleSlots>[0];
     origin: string;
     now?: () => number;
 };
@@ -40,8 +39,8 @@ const digits = (value: string) => value.replace(/\D/g, '');
 
 type Context = { deps: StepDeps; booking: ReplyBooking; owner: BookingOwner; locale: ReportsLocale; tz: string; now: number; today: string };
 
-const loadSlots = ({ deps, booking, now }: Context, day: string) => loadRescheduleSlots(deps.anon, {
-    bizId: booking.biz_id, branchId: booking.branch_id, staffId: booking.staff_id, startAt: booking.start_at,
+const loadSlots = ({ deps, booking, now }: Context, day: string) => loadMoveSlots(deps.admin, {
+    id: booking.id, branchId: booking.branch_id, staffId: booking.staff_id,
     durationMin: Math.round((Date.parse(booking.end_at) - Date.parse(booking.start_at)) / 60_000),
 }, day, new Date(now));
 
@@ -84,7 +83,7 @@ async function days(ctx: Context, offset: number): Promise<StepReply> {
 }
 
 /** A day of quarter hours is too many buttons to read. */
-function readable(slots: RescheduleSlot[]): RescheduleSlot[] {
+function readable(slots: FreeSlot[]): FreeSlot[] {
     if (slots.length <= CROWDED) return slots;
     let last = -Infinity;
     return slots.filter(({ start_at: start }) => {

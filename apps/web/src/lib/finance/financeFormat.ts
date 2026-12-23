@@ -1,9 +1,9 @@
 /**
  * Money and hours on the finance pages (staff shift, business finance, staff finance), in the UI
- * language: «1 200 сом» (no «,00» for whole som, «1 200,50 сом» with tyiyn), «7,5 ч».
+ * language: «1 200 сом» (no «,00» for whole som, «1 200,50 сом» with tyiyn). Hours and whole sentences: financeTexts.ts.
  */
 
-type Translate = (key: string, fallback: string) => string;
+export type Translate = (key: string, fallback: string) => string;
 
 /**
  * The Intl locale for NUMBERS in a UI language: en groups with a comma, ru/ky with a space and a decimal comma.
@@ -15,7 +15,7 @@ export function financeIntlLocale(locale: string | null | undefined): string {
     return 'ru-RU';
 }
 
-function finite(value: number | null | undefined): number {
+export function finite(value: number | null | undefined): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
@@ -54,8 +54,3 @@ export function formatPercentOf(value: number, total: number, locale: string | n
     return new Intl.NumberFormat(financeIntlLocale(locale), { maximumFractionDigits: 1 }).format((finite(value) / total) * 100) + '%';
 }
 
-/** «7,5 ч» / «7.5 h»: at most one decimal, none for whole hours. */
-export function formatHours(hours: number | null | undefined, locale: string | null | undefined, t: Translate): string {
-    const value = new Intl.NumberFormat(financeIntlLocale(locale), { maximumFractionDigits: 1 }).format(finite(hours));
-    return t('finance.hoursValue', '{hours} ч').replace('{hours}', value);
-}

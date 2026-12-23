@@ -73,9 +73,9 @@ describe('who works where that day', () => {
 
     test('services are those the master performs at the branch of the day', () => {
         const services = [
-            { id: 'sv-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, branch_id: 'br-1' },
-            { id: 'sv-2', name_ru: 'Борода', name_ky: null, name_en: null, duration_min: 15, branch_id: 'br-1' },
-            { id: 'sv-3', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, branch_id: 'br-2' },
+            { id: 'sv-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, price_from: null, price_to: null, branch_id: 'br-1' },
+            { id: 'sv-2', name_ru: 'Борода', name_ky: null, name_en: null, duration_min: 15, price_from: null, price_to: null, branch_id: 'br-1' },
+            { id: 'sv-3', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, price_from: null, price_to: null, branch_id: 'br-2' },
         ];
         const map = new Map([['sv-1', new Set(['s-1'])], ['sv-3', new Set(['s-2'])]]);
         expect(servicesForMaster({ services, staff, staffId: 's-1', branchId: 'br-1', date: '2026-11-26', transfers: [], serviceToStaffMap: map })

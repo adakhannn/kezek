@@ -158,8 +158,12 @@ describe('direction C tokens (dark, app)', () => {
         ['now tick vs surface', colors.availability.now, colors.surface.card],
         ['day bar fill vs its track', colors.availability.free, colors.availability.busy],
         ['ink ring of a selected row vs surface', colors.selected.border, colors.surface.card],
-        ['switch thumb on its ink track', colors.switch.thumbOn, colors.switch.trackOn],
+        ['switch thumb on its on track', colors.switch.thumbOn, colors.switch.trackOn],
         ['switch thumb on its off track', colors.switch.thumbOff, colors.switch.trackOff],
+        // Android: the thumb is wider than the track, its edge lies on the card.
+        ['switch thumb (on) on a card', colors.switch.thumbOn, colors.surface.card],
+        ['switch thumb (off) on a card', colors.switch.thumbOff, colors.surface.card],
+        ['switch track (on) on a card', colors.switch.trackOn, colors.surface.card],
         ['primary (ink) vs a secondary button (raised)', colors.accent.fill, colors.surface.elevated],
         ['primary (ink) vs an outline button (surface)', colors.accent.fill, colors.surface.card],
         ['active tab icon wrap vs the tab bar', colors.accent.fill, colors.surface.card],

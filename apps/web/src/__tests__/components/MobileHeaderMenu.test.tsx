@@ -81,7 +81,7 @@ describe('MobileHeaderMenu', () => {
     test('a visitor and a client without a workspace find both applications; staff and owners are not offered them', () => {
         const { unmount } = render(<MobileHeaderMenu account={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
-        expect(screen.getByRole('link', { name: 'Подключить бизнес' }).getAttribute('href')).toBe('/business/apply');
+        expect(screen.getByRole('link', { name: 'Подключить бизнес' }).getAttribute('href')).toBe('/business');
         fireEvent.click(screen.getByRole('link', { name: 'Стать сотрудником' }));
         expect(screen.queryByRole('link', { name: 'Стать сотрудником' })).toBeNull();
         unmount();

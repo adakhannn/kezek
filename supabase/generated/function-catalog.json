@@ -7613,6 +7613,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.client_booking_move_starts(uuid,date)": {
+      "arguments": "p_booking_id uuid, p_day date",
+      "body": "25e82d6bd9fa99a5f42bba6b69ebb7fe",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.client_chat_claim_notices(integer,integer)": {
       "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90",
       "body": "1d9b6e06b7625fc36961129c16801c08",

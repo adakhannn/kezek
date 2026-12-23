@@ -143,6 +143,9 @@ export default function StaffServicesEditor({
                 <p className="text-sm text-[var(--text-secondary)]">
                     {t('staff.services.hint', 'Выберите услуги, которые выполняет этот сотрудник. От выбранных услуг зависит, какие услуги клиенты смогут выбрать при записи к этому сотруднику.')}
                 </p>
+                {allowed.size === 0 && (
+                    <AlertBanner variant="warning" title={t('staff.services.none.title')} message={t('staff.services.none.hint')} />
+                )}
                 <div className="grid gap-2">
                     {services.map((s) => {
                         const isChecked = allowed.has(s.id);

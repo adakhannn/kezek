@@ -8,9 +8,9 @@ export function KezekMonthCard({ stats }: { stats: KezekMonthStats | null | unde
     const { t } = useLanguage();
     if (!stats) return null;
     const items = [
-        { key: 'online', value: stats.onlineBookings, label: t('dashboard.kezekMonth.online', 'онлайн-записей') },
-        { key: 'newClients', value: stats.newClients, label: t('dashboard.kezekMonth.newClients', 'новых клиентов') },
-        { key: 'reviews', value: stats.reviews, label: t('dashboard.kezekMonth.reviews', 'новых отзывов') },
+        { key: 'online', value: stats.onlineBookings },
+        { key: 'newClients', value: stats.newClients },
+        { key: 'reviews', value: stats.reviews },
     ];
     return (
         <section aria-labelledby="kezek-month-title" data-testid="kezek-month" className="rounded-2xl border border-[var(--border-subtle,#e5e7eb)] bg-[var(--surface-raised,#fff)] px-4 py-4 sm:px-6">
@@ -21,7 +21,7 @@ export function KezekMonthCard({ stats }: { stats: KezekMonthStats | null | unde
                 {items.map((item) => (
                     <div key={item.key} data-testid={`kezek-month-${item.key}`}>
                         <dd className="type-title kz-tabular [color:var(--text-primary)]">{item.value}</dd>
-                        <dt className="type-caption [color:var(--text-secondary)]">{item.label}</dt>
+                        <dt className="type-caption [color:var(--text-secondary)]">{t(`dashboard.kezekMonth.${item.key}`)}</dt>
                     </div>
                 ))}
             </dl>

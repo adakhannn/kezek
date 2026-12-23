@@ -4,6 +4,7 @@ import {
     AVAILABILITY_LOOKAHEAD_DAYS,
     availabilityWindowFromHours,
     buildAvailabilityMask,
+    emptyDay,
     formatFreeRanges,
     freeRanges,
     localDayAndMinutes,
@@ -125,6 +126,24 @@ describe('formatFreeRanges', () => {
 
     it('says there is no free time', () => {
         expect(formatFreeRanges([], t)).toBe('Свободного времени нет');
+    });
+});
+
+describe('emptyDay', () => {
+    const days = (...states: string[]) => new Map(states.map((state, index) => [`2026-12-${10 + index}`, { state }]));
+
+    it('names the reason and the nearest day with free time: after the chosen one, else before it', () => {
+        expect(emptyDay(days('open', 'off', 'full', 'open'), '2026-12-11')).toEqual({ reason: 'off', nearest: '2026-12-13' });
+        expect(emptyDay(days('open', 'open', 'full', 'off'), '2026-12-12')).toEqual({ reason: 'full', nearest: '2026-12-11' });
+        expect(emptyDay(days('full', 'off', 'full'), '2026-12-10')).toEqual({ reason: 'full', nearest: null });
+        expect(emptyDay(days('open', 'open'), '2026-12-10')).toEqual({ reason: null, nearest: '2026-12-11' });
+    });
+
+    it('says nothing without an answer, past the days it covers, and about a master the site never offers', () => {
+        const unknown = { reason: null, nearest: null };
+        expect(emptyDay(null, '2026-12-10')).toEqual(unknown);
+        expect(emptyDay(days('open', 'open'), '2027-02-01')).toEqual(unknown);
+        expect(emptyDay(days('off', 'off', 'off'), '2026-12-10')).toEqual(unknown);
     });
 });
 

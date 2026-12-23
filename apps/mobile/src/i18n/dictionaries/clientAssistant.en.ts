@@ -18,7 +18,7 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.home.previous.found': 'You have been there:',
     'clientChat.home.previous.signIn': 'Sign in and we will find the places you have been to. For now these fit:',
     'clientChat.home.previous.none': 'We found no past bookings of yours at these places. These fit:',
-    'clientChat.home.none': 'No place with chat booking fits. Put it another way or choose a place from the list below.',
+    'clientChat.home.none': 'AI found no matching place. It does not know every place: look at the list below, you can book there too.',
     'clientChat.home.error': 'Could not find a place. Try again or choose one from the list below.',
     'clientChat.home.smallPrint': 'AI finds the place. A booking is made only after you confirm it.',
     'clientChat.home.pending': 'You wrote: “{text}”. Sign in and the chat will answer this message.',

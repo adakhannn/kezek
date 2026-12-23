@@ -16,6 +16,7 @@ import { dashboardEn } from './dashboard.en';
 import { dashboardDaysOffEn } from './dashboardDaysOff.en';
 import { devEn } from './dev.en';
 import { financeEn } from './finance.en';
+import { forBusinessEn } from './forBusiness.en';
 import { scheduleCycleEn } from './scheduleCycle';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
@@ -50,4 +51,5 @@ export const workEn: Translations = Object.assign(
     adminBillingEn,
     staffDaysOffEn,
     dashboardDaysOffEn,
+    forBusinessEn,
 );

@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 
+import { BUSINESS_PAGE_HREF, STAFF_APPLY_HREF } from './businessLinks';
 import { useLanguage } from './i18n/LanguageProvider';
 
 import Link from '@/components/ui/IntentLink';
@@ -33,13 +34,13 @@ export function Footer({ topOpen = false }: { topOpen?: boolean }) {
                             {t('ratings.nav.top', 'Лучшие мастера')}
                         </Link>
                     ) : null}
-                    <Link href="/business/apply" className={LINK_CLASS}>
+                    <Link href={BUSINESS_PAGE_HREF} className={LINK_CLASS}>
                         {t('footer.connectBusiness')}
                     </Link>
                     <Link href="/pricing" className={LINK_CLASS}>
                         {t('footer.pricing', 'Тарифы для бизнеса')}
                     </Link>
-                    <Link href="/business/staff-apply" className={LINK_CLASS}>
+                    <Link href={STAFF_APPLY_HREF} className={LINK_CLASS}>
                         {t('footer.joinBusiness')}
                     </Link>
                     <Link href="/privacy" className={LINK_CLASS}>

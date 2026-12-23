@@ -212,8 +212,8 @@ export function ExistingVisitsNotice({ count, failed, onRetry, t }: { count: num
             compact
             title={t('booking.existingBookings.title', 'У вас уже есть запись на этот день')}
             message={count === 1
-                ? t('booking.existingBookings.warning.one', 'У вас уже есть одна активная запись в этом заведении на выбранный день.')
-                : t('booking.existingBookings.warning.many', 'Активных записей в этом заведении на выбранный день: {count}.').replace('{count}', String(count))}
+                ? t('booking.existingBookings.warning.one', 'У вас уже есть одна активная запись в этом заведении на выбранный день. Можно записаться ещё раз.')
+                : t('booking.existingBookings.warning.many', 'Активных записей в этом заведении на выбранный день: {count}. Можно записаться ещё раз.').replace('{count}', String(count))}
         />
     );
 }

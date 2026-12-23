@@ -6,25 +6,20 @@ import { bookingsEn } from '@/app/_components/i18n/dictionaries/bookings.en';
 import { bookingsKy } from '@/app/_components/i18n/dictionaries/bookings.ky';
 import { bookingsRu } from '@/app/_components/i18n/dictionaries/bookings.ru';
 import { CalendarDaySection } from '@/app/dashboard/bookings/components/BookingsViewSections';
+import type { DashboardBookingRow } from '@/lib/dashboardBookingsPage';
 
-type CalendarFixture = {
-    id: string; staff_id: string; start_at: string; end_at: string; status: 'confirmed';
-    booking_services?: { duration_min: number; service: { name_ru: string; name_en: string; name_ky: string } }[];
-};
-let mockCalendarRows: CalendarFixture[] = [];
+type DayRow = Partial<DashboardBookingRow> & Pick<DashboardBookingRow, 'id' | 'staff_id' | 'start_at' | 'end_at' | 'status'>;
+let mockCalendarRows: DayRow[] = [];
 beforeEach(() => {
     mockCalendarRows = [];
     window.history.replaceState(null, '');
 });
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
-jest.mock('@/lib/supabaseClient', () => ({
-    supabase: { from: () => ({
-        select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
-        neq: jest.fn().mockReturnThis(), gte: jest.fn().mockReturnThis(),
-        lte: jest.fn().mockReturnThis(), order: () => Promise.resolve({ data: mockCalendarRows, error: null }),
-    }) },
+jest.mock('@/lib/dashboardBookingsPage', () => ({
+    fetchDashboardBookingsDay: async () => mockCalendarRows.map((row) => ({ branch_id: 'branch-1', client_id: null, client_name: null, service: null, booking_services: [], ...row })),
 }));
+jest.mock('@/app/dashboard/clients/usePinnedNotes', () => ({ usePinnedNotes: () => new Map() }));
 
 const cases = [
     ['ru', bookingsRu, 'Фильтр по филиалу', 'Дата календаря'],
@@ -67,28 +62,28 @@ test.each(cases)('retains date and authored branch selection when switching to %
     expect(screen.getByRole('option', { name: 'Филиал 2', exact: true })).toHaveProperty('selected', true);
 });
 
-const bookingFixture: CalendarFixture = {
+const visit: DayRow = {
     id: '14c108f6-fixture', staff_id: 'staff-1', status: 'confirmed',
     start_at: '2026-10-19T09:00:00Z', end_at: '2026-10-19T10:00:00Z',
 };
 const calendarStaff = [{ id: 'staff-1', full_name: 'Authored staff', branch_id: 'branch-1' }];
 
-test.each(cases)('localizes an owner calendar booking fallback tooltip in %s', async (locale, dictionary) => {
+test.each(cases)('a visit of a client without a name still says when and in which state in %s', async (locale, dictionary) => {
     setLanguage(locale, dictionary);
-    mockCalendarRows = [bookingFixture];
+    mockCalendarRows = [visit];
     render(<CalendarDaySection {...props} staff={calendarStaff} />);
-    const link = await screen.findByRole('link', { name: '15:00–16:00', exact: true });
-    expect(link.getAttribute('title')).toBe(`${dictionary['bookings.calendar.openBooking']} #14c108f6`);
+    const link = await screen.findByRole('link', { name: `15:00–16:00, ${dictionary['bookings.workspace.walkIn']}, ${dictionary['bookings.status.confirmed']}`, exact: true });
     expect(link.getAttribute('href')).toBe('/booking/14c108f6-fixture');
 });
 
-test.each(cases)('preserves authored service tooltip rather than replacing it with a generic action in %s', async (locale, dictionary) => {
+test.each(cases)('a visit names the client and the services in %s', async (locale, dictionary) => {
     setLanguage(locale, dictionary);
     const service = { name_ru: 'Авторская услуга', name_en: 'Authored service', name_ky: 'Автордук кызмат' };
-    mockCalendarRows = [{ ...bookingFixture, booking_services: [{ duration_min: 60, service }] }];
+    const second = { name_ru: 'Вторая', name_en: 'Second', name_ky: null };
+    mockCalendarRows = [{ ...visit, client_name: 'Айгуль', booking_services: [{ duration_min: 30, service }, { duration_min: 30, service: second }] }];
     render(<CalendarDaySection {...props} staff={calendarStaff} />);
-    const link = await screen.findByRole('link', { name: '15:00–16:00', exact: true });
-    expect(link.getAttribute('title')).toContain(service[`name_${locale}`]);
-    expect(link.getAttribute('title')).not.toContain(`#14c108f6`);
-    expect(link.getAttribute('href')).toBe('/booking/14c108f6-fixture');
+    const services = `${service[`name_${locale}`]} + ${second[`name_${locale}`] ?? second.name_ru}`;
+    const link = await screen.findByRole('link', { name: new RegExp(`^15:00–16:00, Айгуль, ${services.replace('+', '\\+')}, `) });
+    expect(link.textContent).toContain('Айгуль');
+    expect(link.textContent).toContain(services);
 });

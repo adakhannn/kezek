@@ -18,7 +18,7 @@ export const cabinetRu = {
     'cabinet.bookings.empty.past.title': 'История записей пока пуста',
     'cabinet.nav.label': 'Кабинет',
     'cabinet.list.upcoming': 'Предстоящие',
-    'cabinet.list.past': 'Прошедшие',
+    'cabinet.list.past': 'История',
     'cabinet.list.withCount': '{label} · {count}',
     'cabinet.list.segmentLabel': 'Какие записи показать',
     'cabinet.list.nextVisit': 'Следующий визит',

@@ -21,6 +21,9 @@ skipIfMissingE2EEnv('hours-worked-recalculation.spec.ts', ['E2E_TEST_MANAGER_EMA
 
 const HOURLY_RATE = 100;
 
+/** «8 ч 30 мин», «9 ч»: worked time as the pages write it. */
+const workedTime = (hours: number) => `${Math.floor(hours)} ч${hours % 1 ? ` ${Math.round((hours % 1) * 60)} мин` : ''}`;
+
 test.describe('Корректировка hours_worked и перерасчёт гарантий/долей', () => {
     let managerAuthState: StorageState | null = null;
 
@@ -39,9 +42,8 @@ test.describe('Корректировка hours_worked и перерасчёт �
         await card.getByRole('button').first().click();
 
         const hoursValue = card.getByText('Отработано', { exact: true }).locator('xpath=following-sibling::p[1]');
-        // «7,5 ч»: at most one decimal, a comma in Russian.
-        const current = Number(((await hoursValue.textContent()) ?? '').replace(/[^\d,.]/g, '').replace(',', '.'));
-        const next = current === 8.5 ? 7.5 : 8.5;
+        const current = ((await hoursValue.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+        const next = current === workedTime(8.5) ? 7.5 : 8.5;
 
         await card.getByRole('button', { name: 'Исправить часы' }).click();
         await card.getByLabel('Введите фактическое количество отработанных часов').fill(String(next));
@@ -54,7 +56,7 @@ test.describe('Корректировка hours_worked и перерасчёт �
 
         const refreshed = await openStaffShiftOfDay(page, staffId, businessDate(-1));
         await refreshed.getByRole('button').first().click();
-        await expect(refreshed.getByText('Отработано', { exact: true }).locator('xpath=following-sibling::p[1]')).toHaveText(`${String(next).replace('.', ',')} ч`);
+        await expect(refreshed.getByText('Отработано', { exact: true }).locator('xpath=following-sibling::p[1]')).toHaveText(workedTime(next));
         // Hourly minimum = hours × hourly rate; it stays below the 60% share, so the shares do not change.
         const guarantee = refreshed.getByText('Минимум за часы', { exact: true }).locator('xpath=following-sibling::p[1]');
         await expect(guarantee).toContainText(String(next * HOURLY_RATE));

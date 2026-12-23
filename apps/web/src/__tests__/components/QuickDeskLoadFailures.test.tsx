@@ -53,7 +53,7 @@ describe('QuickDesk load failures', () => {
         choose('Филиал', 'branch1'); choose('Дата', '2030-10-14'); choose('Мастер', 'staff1'); choose('Услуга', 'service1');
 
         expect(await screen.findByText('Не удалось загрузить свободное время')).toBeTruthy();
-        expect(screen.queryByText('Нет свободных слотов')).toBeNull();
+        expect(screen.queryByText('Свободного времени нет')).toBeNull();
         expect(createButton().disabled).toBe(true);
 
         fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
@@ -116,7 +116,9 @@ describe('QuickDesk data hooks expose failures', () => {
         const staff = [{ id: 'staff1', branch_id: 'branch1' }];
         const { result } = renderHook(() => useTemporaryTransfers('biz1', '2030-10-14', staff));
 
+        expect(result.current.loading).toBe(true);
         await waitFor(() => expect(result.current.error).toBe('synthetic'));
+        expect(result.current.loading).toBe(false);
         expect(result.current.rows).toEqual([]);
         act(() => result.current.retry());
         await waitFor(() => expect(result.current.error).toBeNull());

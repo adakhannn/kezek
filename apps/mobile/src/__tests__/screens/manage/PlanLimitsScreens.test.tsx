@@ -126,7 +126,7 @@ describe('branches and the plan', () => {
         api.mockResolvedValue(branches({ ...LIMITS, launched: false }) as never);
         renderWithClient(<BranchesScreen {...props} />);
         expect(await screen.findByText('Лимит филиалов достигнут', undefined, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText(/Обратитесь к суперадминистратору/)).toBeTruthy();
+        expect(screen.getByText(/напишите команде Kezek/)).toBeTruthy();
         expect(screen.queryByTestId('branches-plan-limit-open')).toBeNull();
     });
 });

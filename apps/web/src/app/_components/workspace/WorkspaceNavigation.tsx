@@ -26,7 +26,7 @@ type WorkspaceNavListProps = {
 
 type WorkspaceSidebarShellProps = {
     title: string;
-    subtitle: string;
+    subtitle?: string;
     badge?: string;
     items: WorkspaceNavItem[];
     pathname: string;
@@ -103,7 +103,7 @@ function WorkspaceSidebarPanel({
     footer,
 }: {
     title: string;
-    subtitle: string;
+    subtitle?: string;
     badge?: string;
     items: WorkspaceNavItem[];
     pathname: string;
@@ -119,13 +119,13 @@ function WorkspaceSidebarPanel({
             <div className="border-b border-[var(--border-subtle)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.14),transparent_34%),radial-gradient(circle_at_bottom_right,rgba(244,114,182,0.12),transparent_30%)] px-4 py-4 sm:px-5">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        {badge ? (
+                        {badge && badge !== title ? (
                             <p className="type-caption mb-2 inline-flex rounded-full border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_86%,transparent)] px-2.5 py-1 text-[var(--text-muted)]">
                                 {badge}
                             </p>
                         ) : null}
                         <h2 className="type-section-title text-[var(--text-primary)]">{title}</h2>
-                        <p className="type-caption mt-1 text-[var(--text-muted)]">{subtitle}</p>
+                        {subtitle ? <p className="type-caption mt-1 text-[var(--text-muted)]">{subtitle}</p> : null}
                     </div>
                     {closeButton}
                 </div>

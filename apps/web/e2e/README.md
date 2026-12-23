@@ -42,6 +42,7 @@ Specs меняют данные (брони, смены, пакеты); на о�
 | `pnpm -C apps/web test:e2e:http` | `whatsapp-webhook.spec.ts`: request-level сценарий |
 | `pnpm -C apps/web test:e2e:visual` | `visual-regressions.spec.ts` |
 | `playwright test e2e/reception.spec.ts` | Общий ноутбук ресепшена. Нужен `DESK_PIN_SECRET` у сервера и у запуска: одноразовое значение от 32 знаков, например из `openssl rand -base64 48`. Без него спека пропускается (так и в CI) |
+| `playwright test e2e/for-business-shots.spec.ts` | Не проверка: снимает четыре экрана на трёх языках для страницы `/business` (`public/for-business/`). Нужен `FOR_BUSINESS_SHOTS=1`, без него пропускается. Запускать, когда один из этих экранов изменился |
 | `pnpm -C apps/web test:e2e:auth-required` | QuickDesk, ratings-admin, role-switching, shift-management |
 | `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, promotions, packages, visual |
 | `pnpm -C apps/web test:e2e:full-seeded` | Все функциональные seeded/auth specs и webhook, `--workers=1` (specs делят смену одного мастера); visual и smoke не входят |

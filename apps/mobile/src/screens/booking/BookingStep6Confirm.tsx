@@ -180,6 +180,7 @@ export default function BookingStep6Confirm() {
                 <Text style={styles.hint}>
                     {[t('booking.review.payAtSalon'), priceIsRange ? t('booking.review.priceRange') : null].filter(Boolean).join('. ')}
                 </Text>
+                {isSignedOut === false ? <Text style={styles.hint}>{t('booking.review.changeable')}</Text> : null}
             </View>
 
             {promotionNotes.length > 0 ? (

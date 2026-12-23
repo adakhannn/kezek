@@ -46,7 +46,7 @@ export function useWeeklyDigest(bizId?: string) {
     return { state, failed, hidden, setState };
 }
 
-/** The arrow against the previous week; none when that week had 0 (the «на прошлой неделе: 0» line is enough). */
+/** The arrow against the previous week; none when that week had 0 (the «за неделю до этого: 0» line is enough). */
 function change(metric: DigestMetric): { text: string; tone: string } | null {
     const pct = metric.change_pct;
     if (pct === null) return null;
@@ -165,7 +165,7 @@ export function WeeklyDigestPanel() {
                             )}
                         </div>
                         <div data-testid="weekly-digest-next-week">
-                            <h3 className="type-label text-[var(--text-primary)]">{f.t('reports.digest.nextWeekTitle')}</h3>
+                            <h3 className="type-label text-[var(--text-primary)]">{f.fill(f.t('reports.digest.nextWeekTitle'), { range: `${f.day(digest.upcoming.from)} – ${f.day(digest.upcoming.to)}` })}</h3>
                             <p className="type-caption mt-1 text-[var(--text-secondary)]">
                                 {f.fill(f.t('reports.digest.nextWeekTotal'), { count: digest.upcoming.bookings, time: bookedTime(f, digest.upcoming.booked_minutes) })}
                             </p>

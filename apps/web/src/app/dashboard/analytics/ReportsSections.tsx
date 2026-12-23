@@ -100,7 +100,7 @@ export function BookingsSection({ bookings }: { bookings: ReportsResponse['booki
                     <Stats>
                         <Stat label={f.t('reports.bookings.total')} value={f.count(bookings.total)} />
                         <Stat label={f.t('reports.bookings.done')} value={f.count(bookings.done)} />
-                        <Stat label={f.t('reports.bookings.upcoming')} value={f.count(bookings.upcoming)} />
+                        <Stat label={f.t('reports.bookings.upcoming')} value={f.count(bookings.upcoming)} hint={f.t('reports.bookings.upcomingHint')} />
                         <Stat label={f.t('reports.bookings.cancelled')} value={f.count(bookings.cancelled)} />
                         <Stat label={f.t('reports.bookings.noShow')} value={f.count(bookings.noShow)} />
                         <Stat label={f.t('reports.bookings.noShowRate')} value={f.percent(bookings.noShowRate)} />
@@ -132,7 +132,7 @@ export function MoneySection({ money }: { money: NonNullable<ReportsResponse['mo
                 <>
                     <Stats>
                         <Stat label={f.t('reports.money.turnover')} value={f.money(money.turnover)} />
-                        <Stat label={f.t('reports.money.visits')} value={f.count(money.visits)} />
+                        <Stat label={f.t('reports.money.visits')} value={f.count(money.visits)} hint={f.t('reports.money.visitsHint')} />
                         <Stat label={f.t('reports.money.avgCheck')} value={f.money(money.avgCheck)} />
                     </Stats>
                     <DayBars
@@ -151,7 +151,7 @@ export function ClientsSection({ clients, onOpenClient }: { clients: NonNullable
         <ReportCard title={f.t('reports.section.clients')} testId="reports-clients">
             {clients.served === 0 ? <Empty text={f.t('reports.clients.empty')} /> : (
                 <Stats>
-                    <Stat label={f.t('reports.clients.served')} value={f.count(clients.served)} />
+                    <Stat label={f.t('reports.clients.served')} value={f.count(clients.served)} hint={f.t('reports.clients.servedHint')} />
                     <Stat label={f.t('reports.clients.new')} value={f.count(clients.new)} />
                     <Stat label={f.t('reports.clients.returning')} value={f.count(clients.returning)} />
                     <Stat label={f.t('reports.clients.returningRate')} value={f.percent(clients.returningRate)} />

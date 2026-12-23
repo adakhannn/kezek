@@ -159,7 +159,7 @@ test('«Время» → «Проверка» → «Записаться»: one 
     // Айбек and Нурлан are free at 11:00: one button, named after who serves it.
     expect(slots).toHaveLength(1);
     expect(slots[0].getAttribute('aria-label')).toBe('11:00, мастер Айбек');
-    expect(screen.getByTestId('booking-day-count').textContent).toBe('1 место');
+    expect(screen.getByTestId('booking-day-count').textContent).toBe('1 вариант');
 
     expect(screen.queryByTestId('summary-bar')?.getAttribute('data-open')).not.toBe('true');
     fireEvent.click(slots[0]);
@@ -291,7 +291,7 @@ test('without counts the ribbon still offers the days and the free times', async
     expect(await screen.findAllByTestId('time-slot', undefined, { timeout: 5000 })).toHaveLength(1);
     // No bars from S; the chosen day says its live count, the other days just their date.
     expect(screen.queryAllByTestId('day-count-bar').length).toBeLessThanOrEqual(1);
-    expect(screen.getByRole('radio', { checked: true }).getAttribute('aria-label')).toMatch(/1 свободное место$/);
+    expect(screen.getByRole('radio', { checked: true }).getAttribute('aria-label')).toMatch(/1 вариант времени$/);
 });
 
 test('«Назад» on «Время» goes to the salon page with the choice; «×» asks before dropping it', async () => {

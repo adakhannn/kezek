@@ -1,8 +1,8 @@
 import { unstable_noStore as noStore } from 'next/cache';
 
-import { BUSINESS_APPLY_HREF } from './BusinessEntryLinks';
 import { RoleAndBusinessSwitcher } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
+import { BUSINESS_PAGE_HREF } from './businessLinks';
 import { getT } from './i18n/server';
 
 import Link from '@/components/ui/IntentLink';
@@ -38,7 +38,7 @@ export async function AuthStatusServer() {
         // Outline: the page's own primary («Записаться») stays the one filled button on the screen.
         return (
             <div className="hidden items-center gap-1 lg:flex">
-                <Link href={BUSINESS_APPLY_HREF} className={HEADER_LINK}>
+                <Link href={BUSINESS_PAGE_HREF} className={HEADER_LINK}>
                     {t('cabinet.forBusiness.connect', 'Подключить бизнес')}
                 </Link>
                 <SignInButton className={buttonStyles({ variant: 'outline', size: 'md' })} />

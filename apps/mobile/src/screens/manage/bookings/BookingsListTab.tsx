@@ -38,7 +38,6 @@ import { fetchBookingsPage, fetchCurrentStaffId, type BranchOption } from './boo
 import { invalidateBookingEverywhere } from '../../../lib/bookingQueryKeys';
 import {
     bookingClientLabel,
-    bookingStatusLabelKey,
     dashboardBookingsRpcArgs,
     lastPage,
     SEARCH_DEBOUNCE_MS,
@@ -196,7 +195,7 @@ export default function BookingsListTab({
                 />
                 <View style={styles.people}>
                     <View style={styles.statusRow}>
-                        <StatusPill label={t(bookingStatusLabelKey(row.status, row.start_at, now))} tone={STATUS_TONE[row.status]} />
+                        <StatusPill label={t(`ops.bookings.status.${row.status}`)} tone={STATUS_TONE[row.status]} />
                         {pinned[row.id] ? <PinnedMark testID={`bookings-pinned-${row.id}`} /> : null}
                     </View>
                     {branchName ? (

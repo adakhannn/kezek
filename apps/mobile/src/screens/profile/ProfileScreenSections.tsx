@@ -197,9 +197,6 @@ export function ProfileScreenSections({ data }: Props) {
                                 {...switchColors(data.telegramLinked && data.notifyTelegram)}
                             />
                         </View>
-
-                        <PushNotificationsSwitch userId={data.user?.id} />
-                        <ReturnRemindersSwitch userId={data.user?.id} />
                     </Card>
                 </Section>
 
@@ -211,6 +208,13 @@ export function ProfileScreenSections({ data }: Props) {
                     size="lg"
                     fullWidth
                 />
+
+                <Section title={t('parity.notifications.instant')} gap={0}>
+                    <Card variant="plain" padding="md" style={local.groupCard}>
+                        <PushNotificationsSwitch userId={data.user?.id} />
+                        <ReturnRemindersSwitch userId={data.user?.id} />
+                    </Card>
+                </Section>
 
                 <Section title={t('cabinet.profile.account.title')} gap={space.md}>
                     <ListGroup inset>

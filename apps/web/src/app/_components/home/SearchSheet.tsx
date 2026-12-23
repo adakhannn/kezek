@@ -251,6 +251,8 @@ export function SearchSheet({
                                     <ServiceTiles slugs={tiles} selected={selectedSpecialty} onToggle={onTile} labelledBy="home-search-tiles" />
                                 </section>
                             ) : null}
+                            {/* Without recent searches and tiles the sheet would open empty. */}
+                            <p className="kz-type-caption text-[var(--text-secondary)]" data-testid="search-example">{translate('home.search.example')}</p>
                         </div>
                     ) : results.state === 'error' ? (
                         <p role="alert" className="kz-type-body py-6 text-center text-[var(--text-secondary)]">

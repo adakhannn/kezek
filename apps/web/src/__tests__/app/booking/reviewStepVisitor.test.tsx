@@ -45,9 +45,11 @@ test('a price range says who names the exact sum; one price does not', () => {
     range.unmount();
     renderStep(null, true, [500, 500]);
     expect(screen.getByText('Оплата на месте после визита')).toBeTruthy();
+    expect(screen.getByText('Отменить или перенести запись можно до начала визита.')).toBeTruthy();
 });
 
 test('a guest gives the visitor\'s name as their own: no row', () => {
     renderStep(null, false);
     expect(screen.queryByTestId('review-visitor')).toBeNull();
+    expect(screen.queryByText('Отменить или перенести запись можно до начала визита.')).toBeNull();
 });

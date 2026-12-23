@@ -118,6 +118,11 @@ it('a list row is one button with the composed label and opens the card with «�
 
     const card = screen.getByTestId('map-branch-card');
     expect(within(card).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/other?branch=branch-2');
+    // The name opens the salon too; a screen reader and the keyboard meet the page once, by «Записаться».
+    const name = within(card).getByTestId('map-card-open');
+    expect(name.getAttribute('href')).toBe('/b/other?branch=branch-2');
+    expect(name.getAttribute('aria-hidden')).toBe('true');
+    expect(name.tabIndex).toBe(-1);
     const route = within(card).getByRole('link', { name: 'Маршрут' });
     expect(route.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=40.1%2C72.1');
     expect(route.getAttribute('target')).toBe('_blank');

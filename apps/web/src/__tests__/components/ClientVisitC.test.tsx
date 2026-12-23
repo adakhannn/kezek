@@ -76,18 +76,8 @@ function countsResponse(days: Record<string, Partial<DayCount>>, status = 200) {
     };
 }
 
-/** Slots of a day at the given local hours (Bishkek, UTC+6). */
-function slotsAt(day: string, hours: string[]) {
-    return hours.map((hour) => {
-        const start = new Date(`${day}T${hour}:00+06:00`);
-        return {
-            staff_id: 'staff-1',
-            branch_id: 'branch-1',
-            start_at: start.toISOString(),
-            end_at: new Date(start.getTime() + 3_600_000).toISOString(),
-        };
-    });
-}
+/** Starts of a day at the given local hours (Bishkek, UTC+6). */
+const slotsAt = (day: string, hours: string[]) => hours.map((hour) => new Date(`${day}T${hour}:00+06:00`).toISOString());
 
 function slotsByDay(byDay: Record<string, string[]>) {
     rpc.mockImplementation(async (_name: string, args: { p_day: string }) => ({ data: slotsAt(args.p_day, byDay[args.p_day] ?? []), error: null }));
@@ -160,15 +150,15 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         slotsByDay({ '2026-12-11': ['10:00', '15:00'] });
         renderSheet();
 
-        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 места'));
+        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 варианта'));
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe('/api/public/availability/days?branch=branch-1&service=svc-a&service=svc-b&staff=staff-1&from=2026-12-09&days=14');
         expect(init).toEqual(expect.objectContaining({ credentials: 'omit' }));
         // The slot read waited for the counts: no read of today first.
-        expect(requestedDays()).toEqual(['2026-12-11']);
+        expect(rpc.mock.calls).toEqual([['client_booking_move_starts', { p_booking_id: 'b-1', p_day: '2026-12-11' }]]);
         expect(screen.getByTestId('reschedule-day-heading').textContent).toBe('Пятница, 11 декабря');
         expect(screen.getByTestId('reschedule-month').textContent).toBe('Декабрь – январь');
-        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 2 свободных места');
+        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 2 варианта времени');
         expect(dayButton('2026-12-12').disabled).toBe(true);
         expect(dayButton('2026-12-12').getAttribute('aria-label')).toBe('Сб, 12 декабря, выходной');
         // Days after S's 14 stay possible, without bars.
@@ -177,14 +167,25 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         expect(screen.getByRole('radiogroup', { name: 'День' })).toBeTruthy();
     });
 
-    test('a fully booked booking day opens the next open day', async () => {
-        fetchMock.mockResolvedValue(countsResponse({ '2026-12-11': { state: 'full' }, '2026-12-12': { state: 'off' }, '2026-12-13': { count: 3 } }));
+    test('«full» on the booking\'s own day counts the booking itself: the sheet opens there and asks (B-047)', async () => {
+        fetchMock.mockResolvedValue(countsResponse({ '2026-12-11': { state: 'full' }, '2026-12-12': { count: 3 } }));
+        slotsByDay({ '2026-12-11': ['11:15'], '2026-12-12': ['12:00'] });
+        renderSheet();
+
+        await screen.findByRole('radio', { name: '11:15' });
+        expect(requestedDays()).toEqual(['2026-12-11']);
+        expect(dayButton('2026-12-11').disabled).toBe(false);
+        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, 1 вариант времени');
+    });
+
+    test('a booking day that became a day off opens the next open day', async () => {
+        fetchMock.mockResolvedValue(countsResponse({ '2026-12-11': { state: 'off' }, '2026-12-12': { state: 'off' }, '2026-12-13': { count: 3 } }));
         slotsByDay({ '2026-12-13': ['12:00'] });
         renderSheet();
 
         await waitFor(() => expect(screen.getByTestId('reschedule-day-heading').textContent).toBe('Воскресенье, 13 декабря'));
         await waitFor(() => expect(requestedDays()).toEqual(['2026-12-13']));
-        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, нет свободного времени');
+        expect(dayButton('2026-12-11').getAttribute('aria-label')).toBe('Пт, 11 декабря, выходной');
     });
 
     test('a chosen time is moved with the unchanged POST', async () => {
@@ -229,7 +230,7 @@ describe('«Перенести запись» sheet (direction C §5.6)', () => 
         expect(screen.getByTestId('reschedule-empty').textContent).toContain(ru['cabinet.bookings.reschedule.empty']);
         expect(nearest.textContent).toBe('Ближайшее: Вс, 13 декабря');
         fireEvent.click(nearest);
-        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 места'));
+        await waitFor(() => expect(screen.getByTestId('reschedule-day-count').textContent).toBe('2 варианта'));
     });
 
     test('a failed slot read says so and retries', async () => {
@@ -351,7 +352,7 @@ describe('«Мои записи» (direction C §5.7)', () => {
         const upcoming = screen.getByRole('radio', { name: 'Предстоящие · 2' });
         expect(upcoming.getAttribute('aria-checked')).toBe('true');
         expect(upcoming.textContent).toBe('Предстоящие2');
-        const past = screen.getByRole('radio', { name: 'Прошедшие' });
-        expect(past.textContent).toBe('Прошедшие');
+        const past = screen.getByRole('radio', { name: 'История' });
+        expect(past.textContent).toBe('История');
     });
 });

@@ -4,6 +4,8 @@ export type ServiceRow = {
     name_ky?: string | null;
     name_en?: string | null;
     duration_min: number;
+    price_from?: number | null;
+    price_to?: number | null;
     branch_id: string;
 };
 

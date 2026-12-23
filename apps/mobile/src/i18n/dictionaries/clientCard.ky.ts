@@ -61,7 +61,7 @@ export const clientCardKy: Record<keyof typeof clientCardRu, string> = {
     'clientCard.forbidden': 'Бул кардарга кирүү жок',
     'clientCard.forbiddenHint': 'Картаны бизнестин ээси көрөт, ал эми чебер — өз кардарларын гана.',
     'clientCard.notFound': 'Кардар табылган жок',
-    'clientCard.notFoundHint': 'Бул кардардын бизнесиңизде жазылуулары жок.',
+    'clientCard.notFoundHint': 'Адам сизге жазылбаса же өзү бизнесиңизде иштесе, карточкасы болбойт.',
     'clientCard.offline.title': 'Тармак жок',
     'clientCard.offline.message': '{time} абалындагы маалымат',
     'clientCard.summary.title': 'Жыйынтык',

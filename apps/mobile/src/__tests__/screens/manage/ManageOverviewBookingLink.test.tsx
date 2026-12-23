@@ -116,10 +116,10 @@ describe('owner home: «Kezek в этом месяце» (audit P18, the website
         renderScreen();
 
         expect(await screen.findByText('Kezek в этом месяце', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByTestId('overview-kezek-month-onlineBookings').props.accessibilityLabel).toBe('14 онлайн-записей');
+        expect(screen.getByTestId('overview-kezek-month-onlineBookings').props.accessibilityLabel).toBe('Онлайн-записи: 14');
         // A real zero is shown: it is what the month brought so far.
-        expect(screen.getByTestId('overview-kezek-month-newClients').props.accessibilityLabel).toBe('0 новых клиентов');
-        expect(screen.getByTestId('overview-kezek-month-reviews').props.accessibilityLabel).toBe('3 новых отзывов');
+        expect(screen.getByTestId('overview-kezek-month-newClients').props.accessibilityLabel).toBe('Новые клиенты: 0');
+        expect(screen.getByTestId('overview-kezek-month-reviews').props.accessibilityLabel).toBe('Новые отзывы: 3');
         expect(screen.getByText(t('ops.home.kezekMonth.hint'))).toBeTruthy();
     });
 

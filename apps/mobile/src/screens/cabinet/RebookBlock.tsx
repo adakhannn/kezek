@@ -74,7 +74,9 @@ function RebookCard({ candidate }: { candidate: RebookCandidate }) {
             {services ? <Text style={styles.services}>{services}</Text> : null}
             {staffLine ? <Text style={styles.meta}>{staffLine}</Text> : null}
             {candidate.action === 'choose_staff' ? (
-                <Text style={styles.warning}>{t('booking.rebook.staffUnavailable')}</Text>
+                <Text style={styles.warning}>
+                    {t('booking.rebook.staffUnavailableNamed', { name: candidate.staff ? formatStaffName(candidate.staff.full_name, locale) : t('booking.review.master') })}
+                </Text>
             ) : null}
             {candidate.action === 'business_page' ? (
                 <Text style={styles.warning}>{t('cabinet.rebook.servicesUnavailable')}</Text>

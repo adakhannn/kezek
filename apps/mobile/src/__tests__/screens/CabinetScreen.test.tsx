@@ -118,7 +118,7 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         expect(await screen.findByRole('tab', { name: 'Предстоящие записи' })).toBeTruthy();
-        expect(await screen.findByRole('tab', { name: 'Прошедшие записи' })).toBeTruthy();
+        expect(await screen.findByRole('tab', { name: 'История записей' })).toBeTruthy();
     });
 
     test('offers sign-out recovery when the session has no user', async () => {
@@ -179,8 +179,8 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         expect(await screen.findAllByText('Adult Cut')).toHaveLength(2);
-        // A row: salon · time (the master is on the details).
-        expect(screen.getByText('Low Fade · 20:00–20:30')).toBeTruthy();
+        // A row: time · salon (the time is never cut off; the master is on the details).
+        expect(screen.getByText('20:00–20:30 · Low Fade')).toBeTruthy();
     });
 
     test('shows booking times in the business time zone (ARCH-11)', async () => {

@@ -26,7 +26,7 @@ export function formatDigestMoney(amount: number, locale: NotificationLocale): s
 }
 
 /**
- * «↑ 12%», «↓ 5%», «→ 0%»; empty when the previous week had 0 (no percentage to show; the «на прошлой неделе: 0»
+ * «↑ 12%», «↓ 5%», «→ 0%»; empty when the previous week had 0 (no percentage to show; the «за неделю до этого: 0»
  * line says it, and a bare dash read like a broken value).
  */
 export function formatChange(change: number | null): string {
@@ -108,6 +108,7 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
         const level = row.level === 'busy' ? text(locale, 'staffBusy') : row.level === 'free' ? text(locale, 'staffFree') : null;
         return level ? `${line} (${level})` : line;
     });
+    const nextTitle = text(locale, 'nextWeekTitle', { range: `${dayMonth(digest.upcoming.from)}–${dayMonth(digest.upcoming.to)}` });
     const nextTotal = text(locale, 'nextWeekTotal', { count: digest.upcoming.bookings, time: formatBookedTime(digest.upcoming.booked_minutes, locale) });
 
     // ---------------------------------------------------------------- plain text
@@ -119,7 +120,7 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     else if (lapsed.length) plain.push(...lapsed.map((line) => `- ${line}`));
     else if (!lapsedMore) plain.push(text(locale, 'lapsedNone'));
     if (lapsedMore) plain.push(lapsedMore);
-    plain.push('', text(locale, 'nextWeekTitle'), nextTotal);
+    plain.push('', nextTitle, nextTotal);
     if (staffLock) plain.push(staffLock);
     else if (staff.length) plain.push(...staff.map((line) => `- ${line}`)); else plain.push(text(locale, 'noStaff'));
     if (digest.advice) plain.push('', `${text(locale, 'adviceTitle')}: ${digest.advice}`, text(locale, 'adviceNote'));
@@ -145,7 +146,7 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
             : lapsed.length ? `<ul style="margin:0;padding-left:20px">${lapsed.map((line) => `<li>${e(line)}</li>`).join('')}</ul>`
                 : lapsedMore ? '' : `<p style="margin:0">${e(text(locale, 'lapsedNone'))}</p>`,
         lapsedMore ? `<p style="margin:6px 0 0;color:#555">${e(lapsedMore)}</p>` : '',
-        `<h3 style="margin:20px 0 6px">${e(text(locale, 'nextWeekTitle'))}</h3>`,
+        `<h3 style="margin:20px 0 6px">${e(nextTitle)}</h3>`,
         `<p style="margin:0 0 6px">${e(nextTotal)}</p>`,
         staffLock ? `<p style="margin:0;color:#555">${e(staffLock)}</p>`
             : staff.length ? `<ul style="margin:0;padding-left:20px">${staff.map((line) => `<li>${e(line)}</li>`).join('')}</ul>` : `<p style="margin:0">${e(text(locale, 'noStaff'))}</p>`,

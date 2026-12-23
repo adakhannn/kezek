@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const base = getPublicSiteOrigin();
     const entries: MetadataRoute.Sitemap = [
         { url: `${base}/`, changeFrequency: 'daily', priority: 0.8 },
+        { url: `${base}/business`, changeFrequency: 'weekly', priority: 0.7 },
         { url: `${base}/pricing`, changeFrequency: 'weekly', priority: 0.6 },
     ];
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

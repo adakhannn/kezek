@@ -5,7 +5,6 @@
  */
 
 export * from './tokens';
-export * from './BookingCard';
 export * from './ShiftCard';
 export * from './StatusPanel';
 export * from './FilterPanel';

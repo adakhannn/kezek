@@ -87,7 +87,7 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
     return (
         <WorkspaceSidebarShell
             title={t('staff.cabinet.title', 'Работа')}
-            subtitle={currentBusinessName || `${t('staff.cabinet.id', 'ID:')} ${staffId.slice(0, 8)}...`}
+            subtitle={currentBusinessName}
             headerSlot={staffOptions.length > 1 ? <StaffBusinessSwitcher options={staffOptions} currentStaffId={staffId} /> : undefined}
             badge={t('staff.sidebar.workspaceBadge', 'Staff Workspace')}
             items={navItems}

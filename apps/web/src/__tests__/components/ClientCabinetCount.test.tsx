@@ -57,7 +57,7 @@ describe('«Мои записи» (client design §4.6)', () => {
     test('segments carry counts only when there are bookings; no duplicated heading or «У вас 0» line', () => {
         render(<ClientCabinet userId="u" upcoming={[NEXT]} past={[]} />);
         expect(screen.getByRole('radio', { name: 'Предстоящие · 1' })).toBeTruthy();
-        expect(screen.getByRole('radio', { name: 'Прошедшие' })).toBeTruthy();
+        expect(screen.getByRole('radio', { name: 'История' })).toBeTruthy();
         expect(screen.queryByRole('heading', { level: 1, name: 'Мои записи' })?.className).toContain('sr-only');
         expect(document.body.textContent).not.toMatch(/У вас \d/);
     });
@@ -69,13 +69,13 @@ describe('«Мои записи» (client design §4.6)', () => {
         expect(within(rows[0]).getAllByRole('link')[0].getAttribute('href')).toBe('/booking/next-1');
         expect(within(rows[0]).getByText(ru['booking.status.hold'])).toBeTruthy();
         expect(within(rows[1]).queryByText(ru['booking.status.confirmed'])).toBeNull();
-        expect(rows[1].textContent).toContain('Салон Ак · 15:00–16:00');
+        expect(rows[1].textContent).toContain('15:00–16:00 · Салон Ак');
         expect(rows[1].textContent).toContain('9дек.');
     });
 
     test('past rows show «Отменено» and «Не пришёл» but not «Выполнено»; a completed row offers «Повторить»', () => {
         render(<ClientCabinet userId="u" upcoming={[]} past={[PAID, NO_SHOW, CANCELLED]} rebook={{ 'paid-1': { action: 'slots', href: '/b/salon-ak/booking?step=4&rebook=1' } }} />);
-        fireEvent.click(screen.getByRole('radio', { name: 'Прошедшие · 3' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'История · 3' }));
         const rows = within(screen.getByTestId('cabinet-list-past')).getAllByTestId('cabinet-booking-row');
         expect(within(rows[0]).queryByText(ru['booking.status.paid'])).toBeNull();
         expect(within(rows[0]).getByRole('link', { name: 'Повторить: Стрижка, Борода' }).getAttribute('href')).toBe('/b/salon-ak/booking?step=4&rebook=1');
@@ -87,14 +87,14 @@ describe('«Мои записи» (client design §4.6)', () => {
 
     test('«Повторить» is hidden when the business takes no online bookings', () => {
         render(<ClientCabinet userId="u" upcoming={[]} past={[PAID]} rebook={{ 'paid-1': null }} />);
-        fireEvent.click(screen.getByRole('radio', { name: 'Прошедшие · 1' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'История · 1' }));
         expect(screen.queryByTestId('cabinet-row-rebook')).toBeNull();
     });
 
     test('without a server check «Повторить» carries the whole visit to the time step and clears an old draft', () => {
         window.localStorage.setItem('booking_state_biz-1', '{"day":"2020-01-01"}');
         render(<ClientCabinet userId="u" upcoming={[]} past={[PAID]} />);
-        fireEvent.click(screen.getByRole('radio', { name: 'Прошедшие · 1' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'История · 1' }));
         const link = screen.getByTestId('cabinet-row-rebook');
         const url = new URL(link.getAttribute('href')!, 'http://localhost');
         expect(url.pathname).toBe('/b/salon-ak/booking');
@@ -108,7 +108,7 @@ describe('«Мои записи» (client design §4.6)', () => {
     test('the visit date is the Bishkek date even when UTC is the previous day', () => {
         const late = booking('late-1', 'no_show', '2026-10-18T20:15:00Z', '2026-10-18T21:15:00Z');
         render(<ClientCabinet userId="u" upcoming={[]} past={[late]} />);
-        fireEvent.click(screen.getByRole('radio', { name: 'Прошедшие · 1' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'История · 1' }));
         const row = screen.getByTestId('cabinet-booking-row');
         expect(row.textContent).toContain('19окт.');
         expect(row.textContent).toContain('02:15–03:15');
@@ -127,8 +127,8 @@ describe('«Мои записи» (client design §4.6)', () => {
     });
 
     test.each([
-        ['ky', 'Алдыда тургандар · 1', 'Өткөндөр', 'Кийинки визит'],
-        ['en', 'Upcoming · 1', 'Past', 'Next visit'],
+        ['ky', 'Алдыда тургандар · 1', 'Тарых', 'Кийинки визит'],
+        ['en', 'Upcoming · 1', 'History', 'Next visit'],
     ] as const)('%s: the same list in the visitor language', (locale, upcoming, past, next) => {
         setLanguage(locale);
         render(<ClientCabinet userId="u" upcoming={[NEXT]} past={[]} />);

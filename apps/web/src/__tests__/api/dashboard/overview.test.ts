@@ -21,7 +21,7 @@ const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 function query(result: { data?: unknown; count?: number | null; error?: unknown }, calls: unknown[][] = []) {
     const settled = { data: result.data ?? null, count: result.count ?? null, error: result.error ?? null };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'limit']) {
+    for (const method of ['select', 'eq', 'neq', 'gte', 'lte', 'order', 'limit']) {
         builder[method] = jest.fn((...args: unknown[]) => { calls.push([method, ...args]); return builder; });
     }
     builder.maybeSingle = jest.fn(async () => settled);
@@ -92,6 +92,8 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         // Package 3: the link the owner shares, from the site origin (never kezek.kg).
         expect(body.data.bookingLink).toBe('https://kezek.vercel.app/b/low-fade/booking');
         expect(bookingCalls).toContainEqual(['eq', 'biz_id', 'biz-1']);
+        // As in the day calendar: a cancelled booking is not a booking of today.
+        expect(bookingCalls).toContainEqual(['neq', 'status', 'cancelled']);
         const gte = bookingCalls.find((call) => call[0] === 'gte');
         expect(String(gte?.[2])).toMatch(/T18:00:00\.000Z$/);
     });

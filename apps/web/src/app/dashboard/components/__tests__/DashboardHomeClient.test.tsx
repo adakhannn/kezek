@@ -30,10 +30,10 @@ describe('DashboardHomeClient', () => {
         const { rerender } = render(<DashboardHomeClient {...emptyProps} staffApplications={{ pending: 2 }} />);
         expect(screen.getByText('Заявки сотрудников · 2')).toBeTruthy();
         expect(screen.getByRole('link', { name: /Рассмотреть заявки/ }).getAttribute('href')).toBe('/dashboard/role-applications');
-        expect(screen.queryByText('Сначала доведите кабинет до рабочего состояния')).toBeNull();
+        expect(screen.queryByText('Следующий шаг запуска')).toBeNull();
         rerender(<DashboardHomeClient {...emptyProps} staffApplications={{ pending: 0 }} />);
         expect(screen.queryByText('Заявки сотрудников · 2')).toBeNull();
-        expect(screen.getByText('Сначала доведите кабинет до рабочего состояния')).toBeTruthy();
+        expect(screen.getByText('Следующий шаг запуска')).toBeTruthy();
     });
 
     test('рендерит базовый dashboard summary и быстрые действия', () => {
@@ -121,7 +121,7 @@ describe('DashboardHomeClient', () => {
         expect(within(checklist).getByText('Сделано 5 из 7')).toBeTruthy();
         expect(screen.getByTestId('launch-step-contacts').getAttribute('data-done')).toBe('false');
         expect(screen.getByTestId('launch-step-branch').getAttribute('data-done')).toBe('true');
-        expect(screen.queryByText('Сначала доведите кабинет до рабочего состояния')).toBeNull();
+        expect(screen.queryByText('Следующий шаг запуска')).toBeNull();
     });
 
     test('«Я сам работаю мастером» only while the owner has no card', () => {

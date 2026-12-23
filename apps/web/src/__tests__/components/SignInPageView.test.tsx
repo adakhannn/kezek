@@ -40,7 +40,7 @@ describe('SignInPageView (client design §4.8)', () => {
     test('the two applications are under the methods, except for who came from one of them', () => {
         const { unmount } = renderView();
         const links = within(screen.getByTestId('sign-in-for-business')).getAllByRole('link');
-        expect(links.map((link) => link.getAttribute('href'))).toEqual(['/business/apply', '/business/staff-apply']);
+        expect(links.map((link) => link.getAttribute('href'))).toEqual(['/business', '/business/staff-apply']);
         unmount();
         renderView({ redirectParam: '/business/apply' });
         expect(screen.queryByTestId('sign-in-for-business')).toBeNull();

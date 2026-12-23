@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 
 import { formatTimeSlot } from '@shared-client/formatters';
+import { countsForMove } from '@shared-client/slots';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Button from '../../components/ui/Button';
@@ -18,7 +19,7 @@ import { radii, space, tabular, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
 import { loadRescheduleSlots, rescheduleDays, rescheduleInitialDay, type RescheduleTarget } from '../../lib/bookingReschedule';
 import { usePublicWorkLocations, workingDaysOf } from '../../lib/workingDays';
-import { formatBookingDateLabel } from '../booking/bookingFormat';
+import { dayName } from '../booking/bookingFormat';
 import { groupSlotsByPartOfDay } from '../booking/BookingStep5Time';
 import { dayHeading, dayStripItems, monthCaption } from '../booking/timeStepModel';
 import { rescheduleNearestDay, rescheduleOpeningDay, useRescheduleDayCounts } from './useRescheduleDayCounts';
@@ -38,8 +39,8 @@ type Props = {
  * «Перенести запись» (direction C §5.6): the ribbon of «Время» with package S counts for the booking's
  * master, branch and services (the chosen day's bar is the live number of times), the day heading with
  * the count, and the C slot grid in Утро / День / Вечер rows. The booking keeps its staff, branch and
- * services; slots and the reschedule call are unchanged (get_free_slots_complex_day_v1, POST
- * /api/bookings/[id]/reschedule). Without counts the days come from the master's work schedule.
+ * services; the times are asked for the booking itself (client_booking_move_starts), the move is POST
+ * /api/bookings/[id]/reschedule. Without counts the days come from the master's work schedule.
  * Keep it mounted and drive `visible`, so the sheet animates out.
  */
 export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmitting, onClose, onConfirm }: Props) {
@@ -55,9 +56,8 @@ export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmi
     );
     const isWorkingDay = (value: string) => !workingDays || workingDays.has(value);
     const dayCounts = useRescheduleDayCounts({ serviceIds, target, from: today, enabled: visible });
-    const counts = dayCounts.counts;
-
     const bookingDay = formatInTimeZone(new Date(target.startAt), tz, 'yyyy-MM-dd');
+    const counts = countsForMove(dayCounts.counts, bookingDay);
     // Until a day is tapped the sheet follows the booking's day (or the next day with free time).
     const [chosenDay, setChosenDay] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmi
     const waitingForDay = !chosenDay && dayCounts.isLoading;
 
     const slotsQuery = useQuery({
-        queryKey: ['reschedule-slots', target.bizId, target.staffId, target.branchId, target.startAt, target.endAt, day],
+        queryKey: ['reschedule-slots', target.bookingId, target.startAt, target.endAt, day],
         queryFn: () => loadRescheduleSlots(target, day),
         enabled: visible && !waitingForDay,
         staleTime: 0,
@@ -209,11 +209,6 @@ export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmi
             </View>
         </Sheet>
     );
-}
-
-function dayName(day: string, locale: Parameters<typeof formatBookingDateLabel>[1]) {
-    const label = formatBookingDateLabel(day, locale);
-    return `${label.weekday}, ${label.dayMonth}`;
 }
 
 const styles = StyleSheet.create({

@@ -26,7 +26,8 @@ test('staff statistics: the turnover is services only and the shares are percent
     expect(screen.getAllByText('600 сом').length).toBeGreaterThan(0);
     expect(screen.getByText('Расходники: 50 сом')).toBeTruthy();
     expect(screen.getByText('100% • от выручки')).toBeTruthy();
-    expect(screen.getByText('8,3% • от выручки')).toBeTruthy();
+    // All of the turnover went to the master (the guarantee); the business has only the consumables.
+    expect(screen.getByText('0 сом (0%) + расходники 50 сом')).toBeTruthy();
     expect(screen.getByText('240 сом')).toBeTruthy();
     expect(screen.getByText('Доплата до минимума: 240 сом')).toBeTruthy();
 });

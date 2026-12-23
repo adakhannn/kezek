@@ -25,10 +25,11 @@ import OfflineBanner from '../../components/ui/OfflineBanner';
 import { SkeletonBlock } from '../../components/ui/Skeleton';
 import SlotGrid, { type SlotGridGroup } from '../../components/ui/SlotGrid';
 import SummaryBar from '../../components/ui/SummaryBar';
-import { translatePlural, useLanguage, type Translate } from '../../i18n';
+import { translatePlural, useLanguage } from '../../i18n';
 import { RootStackParamList } from '../../navigation/types';
 import { trackMobileEvent } from '../../lib/analytics';
 import { workingDaysOf } from '../../lib/workingDays';
+import { durationText } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { useBookingPromotions } from '../bookingFlow/useBookingScreenData';
 import { useBusinessPageData } from '../business/useBusinessPageData';
@@ -37,12 +38,11 @@ import BranchSheet from './BranchSheet';
 import MasterSheet, { SHEET_CLOSE_DELAY_MS } from './MasterSheet';
 import { ANY_STAFF, pickSelectedServices, summarizeServices } from './bookingSelection';
 import { BookingStepScreen, bookingStepStyles } from './BookingStepLayout';
-import { formatBookingDateLabel, formatBookingPrice } from './bookingFormat';
+import { dayName, formatBookingPrice } from './bookingFormat';
 import {
     TIME_STEP_DAYS,
     dayHeading,
     dayStripItems,
-    durationText,
     monthCaption,
     nextOpenDay,
     nothingInRibbon,
@@ -469,7 +469,7 @@ export default function BookingStep5Time() {
             {/* «Записаться снова» whose master no longer takes online bookings (docs/REBOOK.md). */}
             {rebook?.staffNotice && isAny ? (
                 <View testID="rebook-staff-notice">
-                    <FeedbackBanner variant="warning" compact message={t('booking.rebook.staffUnavailable')} style={bookingStepStyles.banner} />
+                    <FeedbackBanner variant="info" compact message={t('booking.rebook.staffUnavailable')} style={bookingStepStyles.banner} />
                 </View>
             ) : null}
             {searchingDay ? (
@@ -480,7 +480,7 @@ export default function BookingStep5Time() {
                     <FeedbackBanner
                         variant="success"
                         compact
-                        message={t('booking.rebook.foundDay', { day: dayName(t, selectedDate) })}
+                        message={t('booking.rebook.foundDay', { day: dayName(selectedDate, locale) })}
                         style={bookingStepStyles.banner}
                     />
                 </View>
@@ -603,17 +603,12 @@ function totalDuration(bookingData: { serviceIds: string[]; services: { id: stri
     );
 }
 
-function dayName(t: Translate, day: string) {
-    const label = formatBookingDateLabel(day, t.locale);
-    return `${label.weekday}, ${label.dayMonth}`;
-}
-
 /** «Ближайшее: чт, 10 декабря» — selects that day. */
 function NearestButton({ day, onSelect }: { day: string; onSelect: (day: string) => void }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     return (
         <Button
-            title={t('booking.time.nearest', { day: dayName(t, day) })}
+            title={t('booking.time.nearest', { day: dayName(day, locale) })}
             onPress={() => onSelect(day)}
             variant="ghost"
             size="sm"

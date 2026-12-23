@@ -7,7 +7,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { formatInTimeZone } from 'date-fns-tz';
 import * as SecureStore from 'expo-secure-store';
 
@@ -109,9 +109,7 @@ function emptyTables() {
 /** Two free starts at 12:00 and 15:00 of master st-1 on every asked day. */
 function slotsEveryDay(perDay: (day: string) => number[] = () => [12, 15]) {
     rpc.mockImplementation(async (_name: string, args: { p_day: string }) => ({
-        data: perDay(args.p_day).map((hour) => ({
-            staff_id: 'st-1', branch_id: 'br-1', start_at: bishkek(args.p_day, hour), end_at: bishkek(args.p_day, hour + 1),
-        })),
+        data: perDay(args.p_day).map((hour) => bishkek(args.p_day, hour)),
         error: null,
     }));
 }
@@ -162,7 +160,7 @@ describe('«Перенести запись» (§5.6)', () => {
     test('the ribbon has S counts for the booking\'s master, branch and services; the day moves to free time; the live count wins', async () => {
         serve(upcoming, [
             { day: D0, state: 'open', count: 4 },
-            { day: D2, state: 'full', count: 0 },
+            { day: D2, state: 'off', count: 0 },
             { day: D3, state: 'open', count: 9 },
         ]);
         slotsEveryDay();
@@ -173,19 +171,17 @@ describe('«Перенести запись» (§5.6)', () => {
             `/public/availability/days?branch=br-1&service=sv-1&service=sv-2&staff=st-1&from=${D0}&days=14`,
             { skipAuth: true },
         ));
-        // The booking's day is full: the sheet opens on the next day with free time.
-        await waitFor(() => expect(rpc).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({
-            p_staff_id: 'st-1', p_day: D3, p_duration_min: 60,
-        })));
-        expect(rpc).not.toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_day: D2 }));
+        // The booking's day became a day off: the sheet opens on the next day with free time.
+        await waitFor(() => expect(rpc).toHaveBeenCalledWith('client_booking_move_starts', { p_booking_id: 'b-1', p_day: D3 }));
+        expect(rpc).not.toHaveBeenCalledWith('client_booking_move_starts', expect.objectContaining({ p_day: D2 }));
         expect(await screen.findByText('12:00')).toBeTruthy();
         expect(screen.getByTestId('reschedule-day-heading').props.children).toBe(dayHeading(D3, 'ru'));
-        expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 места');
+        expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 варианта');
         expect(screen.getByTestId('reschedule-month').props.children).toBe(monthCaption(DAYS, 'ru'));
         // S said 9 for the chosen day, the grid has 2: the ribbon says 2.
-        expect(chip(D3).props.accessibilityLabel).toMatch(/, 2 свободных места$/);
-        expect(chip(D0).props.accessibilityLabel).toMatch(/, 4 свободных места$/);
-        expect(chip(D2).props.accessibilityLabel).toMatch(/нет свободного времени$/);
+        expect(chip(D3).props.accessibilityLabel).toMatch(/, 2 варианта времени$/);
+        expect(chip(D0).props.accessibilityLabel).toMatch(/, 4 варианта времени$/);
+        expect(chip(D2).props.accessibilityLabel).toMatch(/выходной$/);
         expect(chip(D2).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
 
         // The rows are Утро / День; the move itself is the existing POST.
@@ -198,18 +194,31 @@ describe('«Перенести запись» (§5.6)', () => {
         })));
     });
 
+    test('«full» on the booking\'s own day counts the booking itself: the sheet opens there and asks (B-047)', async () => {
+        serve(upcoming, [{ day: D2, state: 'full', count: 0 }, { day: D3, state: 'open', count: 9 }]);
+        slotsEveryDay((day) => (day === D2 ? [15] : [12]));
+        withClient(<BookingDetailsScreen />);
+        await openSheet();
+
+        expect(await screen.findByText('15:00')).toBeTruthy();
+        expect(rpc).toHaveBeenCalledWith('client_booking_move_starts', { p_booking_id: 'b-1', p_day: D2 });
+        expect(screen.getByTestId('reschedule-day-heading').props.children).toBe(dayHeading(D2, 'ru'));
+        expect(chip(D2).props.accessibilityLabel).toMatch(/, 1 вариант времени$/);
+        expect(chip(D2).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+    });
+
     test('S unavailable (503): no bars, the booking\'s day and the slots as before', async () => {
         serve(upcoming, 'unavailable');
         slotsEveryDay();
         withClient(<BookingDetailsScreen />);
         await openSheet();
 
-        await waitFor(() => expect(rpc).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_day: D2 })));
+        await waitFor(() => expect(rpc).toHaveBeenCalledWith('client_booking_move_starts', expect.objectContaining({ p_day: D2 })));
         expect(await screen.findByText('12:00')).toBeTruthy();
         expect(screen.queryByTestId('reschedule-error-retry')).toBeNull();
         // Only the chosen day knows its count (the live one); the others have plain labels.
-        expect(chip(D2).props.accessibilityLabel).toMatch(/, 2 свободных места$/);
-        expect(chip(D3).props.accessibilityLabel).not.toMatch(/мест/);
+        expect(chip(D2).props.accessibilityLabel).toMatch(/, 2 варианта времени$/);
+        expect(chip(D3).props.accessibilityLabel).not.toMatch(/вариант/);
         expect(chip(D3).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     });
 
@@ -237,7 +246,7 @@ describe('«Перенести запись» (§5.6)', () => {
         const empty = await screen.findByTestId('reschedule-empty');
         expect(within(empty).getByText('На этот день свободного времени нет. Выберите другой день.')).toBeTruthy();
         fireEvent.press(within(empty).getByTestId('reschedule-nearest'));
-        await waitFor(() => expect(rpc).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_day: D4 })));
+        await waitFor(() => expect(rpc).toHaveBeenCalledWith('client_booking_move_starts', expect.objectContaining({ p_day: D4 })));
         expect(await screen.findByText('15:00')).toBeTruthy();
     });
 
@@ -270,7 +279,7 @@ describe('«Перенести запись» (§5.6)', () => {
             expect(await screen.findByText('12:00')).toBeTruthy();
             expect(screen.getByTestId('reschedule-day-heading').props.children).toBe(dayHeading(D2, 'ky'));
             expect(screen.getByTestId('reschedule-month').props.children).toBe(monthCaption(DAYS, 'ky'));
-            expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 бош орун');
+            expect(screen.getByTestId('reschedule-day-count').props.children).toBe('2 бош убакыт');
             expect(screen.getByText('Күндүз')).toBeTruthy();
         } finally {
             (SecureStore.getItemAsync as jest.Mock).mockReset();
@@ -341,6 +350,19 @@ describe('«Вы записаны» (§5.5)', () => {
         expect(meta.props.children).toBe('Салон Ала-Тоо · Айбек Асанов');
         expect(StyleSheet.flatten(meta.props.style)).toEqual(expect.objectContaining({ fontSize: typeScale.caption.fontSize }));
         expect(screen.getByText('Вы записаны')).toBeTruthy();
+    });
+
+    test('where, for how much, and into the calendar of the phone', async () => {
+        const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        mockParams = { id: 'b-1', when: 'Ср, 9 декабря • 14:00–15:00', salon: 'Салон Ала-Тоо', master: 'Айбек Асанов' };
+        serve({ ...upcoming, branch: { name: 'Центр', address: 'Кыргызстан, Бишкек, улица Чуй, 1' } }, 'unavailable');
+        withClient(<BookingDoneScreen />);
+
+        expect((await screen.findByTestId('booking-done-address', {}, { timeout: 5000 })).props.children).toBe('улица Чуй, 1');
+        expect(screen.getByTestId('booking-done-price').props.children).toBe('Стоимость: 1000–1500 сом');
+        fireEvent.press(screen.getByText('Добавить в календарь'));
+        expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/api\/bookings\/b-1\/calendar$/));
+        openURL.mockRestore();
     });
 });
 

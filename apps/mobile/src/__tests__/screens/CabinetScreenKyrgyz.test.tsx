@@ -77,13 +77,13 @@ describe('CabinetScreen in Kyrgyz', () => {
         // The header carries «Менин жазылууларым»; the screen opens with the person and the next visit.
         expect(await screen.findByText('Кийинки визит', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByRole('tab', { name: 'Алдыдагы жазылуулар' })).toBeTruthy();
-        expect(screen.getByRole('tab', { name: 'Өткөн жазылуулар' })).toBeTruthy();
+        expect(screen.getByRole('tab', { name: 'Жазылуулар тарыхы' })).toBeTruthy();
         expect(screen.getByText('Аккаунттан чыгуу')).toBeTruthy();
         // 14:00 UTC is 20:00 in Bishkek; the month is Kyrgyz, not Intl's.
-        // The next-visit date block: the Kyrgyz month under the day; the row: a short month, salon · time.
+        // The next-visit date block: the Kyrgyz month under the day; the row: a short month, time · salon.
         expect(screen.getByText('декабрь')).toBeTruthy();
         expect(screen.getByText('дек.')).toBeTruthy();
-        expect(screen.getByText('Low Fade · 20:00–20:30')).toBeTruthy();
+        expect(screen.getByText('20:00–20:30 · Low Fade')).toBeTruthy();
         expect(screen.queryByText('Кабинет клиента')).toBeNull();
     });
 

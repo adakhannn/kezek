@@ -18,6 +18,8 @@ export type ServiceOption = {
     name_ky: string | null;
     name_en: string | null;
     duration_min: number;
+    price_from: number | null;
+    price_to: number | null;
     branch_id: string;
 };
 export type StaffOption = { id: string; full_name: string; branch_id: string };
@@ -29,7 +31,7 @@ export async function fetchBookingOptions(bizId: string): Promise<BookingOptions
     const [services, staff, branches] = await Promise.all([
         supabase
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,active,branch_id')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id')
             .eq('biz_id', bizId)
             .eq('active', true)
             .order('name_ru'),

@@ -48,7 +48,7 @@ export const servicesKy = {
     'services.form.save': 'Сактоо',
     'services.form.saving': 'Сактап жатабыз…',
     'services.form.titleNew': 'Жаңы кызмат',
-    'services.masters.empty': 'Бул филиалда активдүү кызматкерлер жок.',
+    'services.masters.empty': 'Бул филиалда кызматкер жок. Бул филиалга чебер кошуңуз же кызматты өчүрүңүз.',
     'services.masters.error': 'Ката:',
     'services.masters.loading': 'Жүктөп жатабыз…',
     'services.masters.title': 'Бул кызматты ким аткарат',

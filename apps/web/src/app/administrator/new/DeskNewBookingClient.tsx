@@ -24,7 +24,7 @@ import { createInternalBooking } from '@/lib/bookingDashboardService';
 export function DeskNewBookingClient({ branches, branch, today, day, options }: {
     branches: AdministratorBranch[]; branch: AdministratorBranch; today: string; day: string; options: DeskOptions;
 }) {
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const router = useRouter();
     const [date, setDate] = useState(day);
     const [staffId, setStaffId] = useState('');
@@ -76,7 +76,6 @@ export function DeskNewBookingClient({ branches, branch, today, day, options }: 
                     today={today}
                     tomorrow={shiftDay(today, 1)}
                     timezone={branch.timeZone}
-                    locale={locale}
                     slots={slots}
                     slotsLoading={slotsLoading}
                     slotsError={slotsError}
@@ -88,7 +87,6 @@ export function DeskNewBookingClient({ branches, branch, today, day, options }: 
                     setStaffId={(value) => { setStaffId(value); setServiceId(''); }}
                     setServiceId={setServiceId}
                     setSlotStartISO={setSlotStartISO}
-                    t={t}
                 />
                 <p className="text-sm text-[var(--text-secondary)]">{t('administrator.new.one')}</p>
                 <Input label={t('administrator.new.client')} value={name} maxLength={100} disabled={creating} onChange={(event) => setName(event.target.value)} />

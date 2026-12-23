@@ -12,13 +12,13 @@ describe('weekly digest letter', () => {
     test('Russian: subject, numbers with arrows, names, next week, advice marked as AI, links', () => {
         const letter = buildWeeklyDigestLetter(digest, { ...params, locale: 'ru' });
         expect(letter.subject).toBe('Итоги недели 7–13.12.2026: Barber <X>');
-        expect(letter.text).toContain('Выручка: 15 400 сом ↑ 10% (на прошлой неделе: 14 000 сом)');
-        expect(letter.text).toContain('Визиты: 22 ↓ 12% (на прошлой неделе: 25)');
-        expect(letter.text).toContain('Записи: 30 → 0% (на прошлой неделе: 30)');
+        expect(letter.text).toContain('Выручка: 15 400 сом ↑ 10% (за неделю до этого: 14 000 сом)');
+        expect(letter.text).toContain('Визиты: 22 ↓ 12% (за неделю до этого: 25)');
+        expect(letter.text).toContain('Записи: 30 → 0% (за неделю до этого: 30)');
         // 0 → 2: no percentage and no bare dash, only the previous week's 0.
-        expect(letter.text).toContain('Не пришли: 2 (на прошлой неделе: 0)');
-        expect(letter.text).not.toContain('неделей раньше');
-        expect(letter.html).toContain('на прошлой неделе: 14 000 сом');
+        expect(letter.text).toContain('Не пришли: 2 (за неделю до этого: 0)');
+        expect(letter.text).not.toContain('на прошлой неделе');
+        expect(letter.html).toContain('за неделю до этого: 14 000 сом');
         expect(letter.html).not.toMatch(/>—</);
         expect(letter.text).toContain('- Айгуль Б. — визитов: 6, последний 20.10');
         expect(letter.text).toContain('Всего постоянных клиентов, которые давно не были: 5.');
@@ -49,12 +49,12 @@ describe('weekly digest letter', () => {
     test('Kyrgyz and English come from their dictionaries', () => {
         const ky = buildWeeklyDigestLetter(digest, { ...params, locale: 'ky' });
         expect(ky.subject).toBe('Жуманын жыйынтыгы 7–13.12.2026: Barber <X>');
-        expect(ky.text).toContain('Түшкөн акча: 15 400 сом ↑ 10% (өткөн жумада: 14 000 сом)');
+        expect(ky.text).toContain('Түшкөн акча: 15 400 сом ↑ 10% (андан мурунку жумада: 14 000 сом)');
         expect(ky.text).toContain('Кеңеш: ');
         const en = buildWeeklyDigestLetter(digest, { ...params, locale: 'en' });
         expect(en.subject).toBe('Weekly summary 7–13.12.2026: Barber <X>');
-        expect(en.text).toContain('Revenue: 15,400 som ↑ 10% (last week: 14,000 som)');
-        expect(en.text).toContain('No-shows: 2 (last week: 0)');
+        expect(en.text).toContain('Revenue: 15,400 som ↑ 10% (the week before: 14,000 som)');
+        expect(en.text).toContain('No-shows: 2 (the week before: 0)');
         expect(en.text).toContain('- Азамат: 12 bookings, 15 h (fully booked)');
         expect(en.text).toContain('Unsubscribe from the weekly summary');
         for (const letter of [ky, en]) expect(letter.text).not.toMatch(/Выручка|Итоги недели/);

@@ -78,7 +78,8 @@ export function formatKyDate(date: Date, options: LocalizedDateOptions = {}): st
 
 /**
  * Formats a date for a UI locale: Kyrgyz through formatKyDate (no ICU needed),
- * Russian with ru-RU and English with `englishLocale` through Intl.
+ * Russian with ru-RU and English with `englishLocale` through Intl. The clock has 24 hours in every
+ * language, as everywhere in the product: en-US alone would write «09:00 AM».
  * Unknown locales fall back to ru-RU.
  */
 export function formatLocalizedDate(
@@ -89,7 +90,7 @@ export function formatLocalizedDate(
 ): string {
     if (locale === 'ky') return formatKyDate(date, options);
     if (Number.isNaN(date.getTime())) return 'Invalid Date';
-    return new Intl.DateTimeFormat(locale === 'en' ? englishLocale : 'ru-RU', options).format(date);
+    return new Intl.DateTimeFormat(locale === 'en' ? englishLocale : 'ru-RU', { ...options, hourCycle: 'h23' }).format(date);
 }
 
 /**

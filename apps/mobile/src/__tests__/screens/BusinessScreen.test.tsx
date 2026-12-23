@@ -437,6 +437,22 @@ describe('BusinessPageContent', () => {
         expect(screen.getByTestId('business-service-s-1')).toBeTruthy();
     });
 
+    test('a master without services: one sentence instead of «мест нет», and «×» brings the salon back', async () => {
+        mockSupabase({ links: [{ service_id: 's-1', staff_id: 'st-1' }] });
+        renderContent();
+        await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('service_staff'));
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
+
+        fireEvent.press(screen.getByTestId('business-master-st-2'));
+        expect((await screen.findByTestId('business-services-empty')).props.children).toBe('У этого мастера нет услуг в этом филиале');
+        expect(screen.queryByTestId('business-panel-scope')).toBeNull();
+        expect(screen.queryByText('Выберите услуги — покажем точное время')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('business-master-filter-clear'));
+        expect(screen.queryByTestId('business-services-empty')).toBeNull();
+        expect(screen.getByTestId('business-panel-scope').props.children).toBe('все мастера');
+    });
+
     test('two branches: the switch changes the services and the panel, and keeps a service both have', async () => {
         const twoBranches: BusinessPageData = {
             ...data,

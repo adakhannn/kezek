@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -16,7 +16,9 @@ import Screen from '../../components/ui/Screen';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { colors } from '../../constants/colors';
+import { useToast } from '../../contexts/ToastContext';
 import { selectionHaptic } from '../../lib/haptics';
+import { webPageUrl } from '../../lib/webLinks';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { useNavigationSession } from '../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -52,6 +54,7 @@ export default function BusinessApplyScreen() {
     const { t } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { hasSession } = useNavigationSession();
+    const { showToast } = useToast();
     const [form, setForm] = useState<BusinessApplicationForm>(EMPTY_BUSINESS_APPLICATION);
     const [categoryChoice, setCategoryChoice] = useState('');
     const [proposedCategory, setProposedCategory] = useState('');
@@ -147,6 +150,14 @@ export default function BusinessApplyScreen() {
             <Text style={styles.description}>
                 {hasSession ? t('parity.apply.page.authenticatedDescription') : t('parity.apply.page.guestDescription')}
             </Text>
+            {/* «Для бизнеса» of the website: what Kezek gives, how it looks, the price and a contact. */}
+            <Button
+                title={t('parity.apply.page.about')}
+                variant="ghost"
+                size="sm"
+                onPress={() => { Linking.openURL(webPageUrl('/business')).catch(() => showToast(t('auth.signIn.legalOpenError'), 'error')); }}
+                testID="business-apply-about"
+            />
         </View>
     );
 

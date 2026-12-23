@@ -27,7 +27,7 @@ import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage, type Translate } from '../../i18n';
 import { shiftLineNotes, type ManualPaymentMethod, type ShiftPaymentMethod } from '../../lib/shiftLine';
-import { formatDate, formatHours, formatPrice, formatTime } from '../../utils/format';
+import { formatDate, formatPrice, formatTime, workedTimeText } from '../../utils/format';
 import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
 import { pinnedText, type PinnedByBooking } from '../manage/clients/clientNotes';
 import type { FinanceData, ShiftClientDraft, ShiftItem, ShiftQuickMetrics } from './types';
@@ -232,7 +232,7 @@ export function ShiftQuickSections({
                     <KeyValueRow label={t('staff.shiftQuick.openedAt')} value={shift?.opened_at ? formatTime(shift.opened_at, timeZone) : '—'} />
                     <KeyValueRow
                         label={t('staff.shiftQuick.worked')}
-                        value={workedHours != null ? t('staff.hours', { hours: formatHours(workedHours, locale) }) : '—'}
+                        value={workedHours != null ? workedTimeText(workedHours, t) : '—'}
                     />
                 </View>
 
@@ -323,9 +323,9 @@ export function ShiftQuickSections({
                         <View style={styles.timeline}>
                             <KeyValueRow label={t('staff.shiftQuick.clients')} value={String(items.length)} />
                             <KeyValueRow label={t('staff.turnover')} value={money(shift.total_amount)} />
-                            {/* A very short shift worked 0 hours: «0,0 ч», not hidden. */}
+                            {/* A very short shift: «0 мин», not hidden. */}
                             {shift.hours_worked != null ? (
-                                <KeyValueRow label={t('staff.shiftQuick.worked')} value={t('staff.hours', { hours: formatHours(shift.hours_worked, locale) })} />
+                                <KeyValueRow label={t('staff.shiftQuick.worked')} value={workedTimeText(shift.hours_worked, t)} />
                             ) : null}
                             {shift.consumables_amount > 0 ? (
                                 <KeyValueRow label={t('staff.consumables')} value={money(shift.consumables_amount)} />

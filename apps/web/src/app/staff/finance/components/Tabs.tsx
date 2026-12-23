@@ -14,41 +14,30 @@ interface TabsProps {
 export function Tabs({ activeTab, onTabChange, itemsCount, showStats }: TabsProps) {
     const { t } = useLanguage();
 
+    const tabs: { key: TabKey; label: string }[] = [
+        { key: 'shift', label: t('staff.finance.tabs.shift', 'Текущая смена') },
+        { key: 'clients', label: [t('staff.finance.tabs.clients', 'Клиенты'), itemsCount > 0 ? `(${itemsCount})` : ''].filter(Boolean).join(' ') },
+        ...(showStats ? [{ key: 'stats' as const, label: t('staff.finance.tabs.stats', 'Статистика') }] : []),
+    ];
+
+    // The look of components/ui/Tabs: the open tab is the raised one.
     return (
-        <div className="flex flex-wrap gap-2 bg-[var(--surface-raised)] p-1.5 sm:p-1 rounded-lg">
-            <button
-                onClick={() => onTabChange('shift')}
-                className={`px-3 py-2 sm:px-4 rounded-lg font-medium text-sm sm:text-base transition-all duration-200 whitespace-nowrap ${
-                    activeTab === 'shift'
-                        ? 'bg-[var(--surface-raised)] text-[var(--accent-text)] border border-[var(--border-default)]'
-                        : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--surface-raised)]'
-                }`}
-            >
-                {t('staff.finance.tabs.shift', 'Текущая смена')}
-            </button>
-            <button
-                onClick={() => onTabChange('clients')}
-                className={`px-3 py-2 sm:px-4 rounded-lg font-medium text-sm sm:text-base transition-all duration-200 whitespace-nowrap ${
-                    activeTab === 'clients'
-                        ? 'bg-[var(--surface-raised)] text-[var(--accent-text)] border border-[var(--border-default)]'
-                        : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--surface-raised)]'
-                }`}
-            >
-                {t('staff.finance.tabs.clients', 'Клиенты')} {itemsCount > 0 && `(${itemsCount})`}
-            </button>
-            {showStats && (
+        <div className="flex flex-wrap gap-1 rounded-[var(--radius-lg)] bg-[var(--surface-emphasis)] p-1" data-testid="finance-tabs">
+            {tabs.map(({ key, label }) => (
                 <button
-                    onClick={() => onTabChange('stats')}
-                    className={`px-3 py-2 sm:px-4 rounded-lg font-medium text-sm sm:text-base transition-all duration-200 whitespace-nowrap ${
-                        activeTab === 'stats'
-                            ? 'bg-[var(--surface-raised)] text-[var(--accent-text)] border border-[var(--border-default)]'
-                            : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--surface-raised)]'
+                    key={key}
+                    type="button"
+                    aria-pressed={activeTab === key}
+                    onClick={() => onTabChange(key)}
+                    className={`motion-interactive min-h-11 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium sm:px-4 sm:text-base ${
+                        activeTab === key
+                            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
-                    {t('staff.finance.tabs.stats', 'Статистика')}
+                    {label}
                 </button>
-            )}
+            ))}
         </div>
     );
 }
-

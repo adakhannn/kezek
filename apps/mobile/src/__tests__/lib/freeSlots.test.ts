@@ -40,14 +40,17 @@ describe('free times come from one loader (audit M10)', () => {
         expect(rpc).not.toHaveBeenCalled();
     });
 
-    test('moving a visit keeps the booked duration, the master, the branch and leaves out its own start', async () => {
-        rpc.mockResolvedValue({ data: [slot('m1', 'b1', '12'), slot('m1', 'b2', '11'), slot('m1', 'b1', '10'), slot('m1', 'b1', '09')], error: null });
-        const target = { bizId: 'biz', branchId: 'b1', staffId: 'm1', startAt: `${DAY}T10:00:00Z`, endAt: `${DAY}T10:45:00Z` };
+    test('moving a visit asks for the booking itself and keeps the master, the branch and the booked duration', async () => {
+        rpc.mockResolvedValue({ data: [`${DAY}T09:00:00Z`, `${DAY}T10:15:00Z`], error: null });
+        const target = { bookingId: 'v1', bizId: 'biz', branchId: 'b1', staffId: 'm1', startAt: `${DAY}T10:00:00Z`, endAt: `${DAY}T10:45:00Z` };
 
         const free = await loadRescheduleSlots(target, DAY, new Date(`${DAY}T00:00:00Z`));
 
-        expect(rpc).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_branch_id: null, p_duration_min: 45 }));
-        expect(free.map((item) => item.start_at)).toEqual([`${DAY}T09:00:00Z`, `${DAY}T12:00:00Z`]);
+        expect(rpc).toHaveBeenCalledWith('client_booking_move_starts', { p_booking_id: 'v1', p_day: DAY });
+        expect(free).toEqual([
+            { staff_id: 'm1', branch_id: 'b1', start_at: `${DAY}T09:00:00Z`, end_at: `${DAY}T09:45:00.000Z` },
+            { staff_id: 'm1', branch_id: 'b1', start_at: `${DAY}T10:15:00Z`, end_at: `${DAY}T11:00:00.000Z` },
+        ]);
     });
 
     test('a refused read is an error, never an empty day', async () => {

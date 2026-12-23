@@ -14,7 +14,7 @@
 import { test, expect, type StorageState } from './fixtures';
 
 import { applyStorageStateCookies, createStorageStateForEmailSeed, signInWithEmailSeed } from './authHelpers';
-import { openBookingsTab } from './flows';
+import { chooseService, openBookingsTab } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('visit-packages-flow.spec.ts', [
@@ -92,7 +92,7 @@ test.describe('Пакеты визитов: план → продажа → бр
             await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
             await page.getByRole('button', { name: 'Завтра', exact: true }).click();
             await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
-            await page.getByLabel('Услуга', { exact: true }).selectOption({ label: 'Стрижка · 30 мин' });
+            await chooseService(page);
             const time = page.getByLabel('Время', { exact: true });
             await expect(time).toBeEnabled({ timeout: 15_000 });
             await time.selectOption({ index: 1 });
@@ -108,7 +108,7 @@ test.describe('Пакеты визитов: план → продажа → бр
             await expect(row).toHaveCount(1);
             await row.getByRole('button', { name: 'Пришёл', exact: true }).click();
             await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить', exact: true }).click();
-            await expect(row).toContainText('пришёл');
+            await expect(row).toContainText('Выполнено');
         });
 
         await test.step('5. Проверить остатки в «Проданные пакеты»: списана карта, проданная до визита', async () => {
@@ -130,8 +130,8 @@ test.describe('Пакеты визитов: план → продажа → бр
     test('в кабинете клиента отображается «По пакету визитов»', async ({ page }) => {
         await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
         await page.goto('/cabinet');
-        // Yesterday's visit is under «Прошедшие»; its row opens the booking, which names the package.
-        const past = page.getByRole('radio', { name: /^Прошедшие/ });
+        // Yesterday's visit is under «История»; its row opens the booking, which names the package.
+        const past = page.getByRole('radio', { name: /^История/ });
         await expect(async () => {
             await past.click();
             await expect(past).toHaveAttribute('aria-checked', 'true', { timeout: 2_000 });

@@ -6,7 +6,7 @@
 'use client';
 
 
-import { BUSINESS_APPLY_HREF, STAFF_APPLY_HREF } from '@/app/_components/BusinessEntryLinks';
+import { BUSINESS_APPLY_HREF, STAFF_APPLY_HREF } from '@/app/_components/businessLinks';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';

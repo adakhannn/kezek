@@ -3,7 +3,7 @@ import type { financeLedgerRu } from './financeLedger.ru';
 export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'finance.payouts.title': 'Payouts to masters',
     'finance.payouts.mine': 'Your payouts',
-    'finance.payouts.description': 'Accrued: earnings and tips of the closed shifts of the period. Paid: payouts, advances and corrections of the period. To pay: everything accrued minus everything paid by the end of the period.',
+    'finance.payouts.description': 'Accrued: earnings of the closed shifts of the period and card or transfer tips (cash tips go to the master on the spot). Paid: payouts, advances and corrections of the period. To pay: everything accrued minus everything paid by the end of the period.',
     'finance.payouts.mineHint': 'To pay: everything you earned minus everything paid to you, by the end of the period.',
     'finance.payouts.accrued': 'Accrued',
     'finance.payouts.paid': 'Paid',

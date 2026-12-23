@@ -7,7 +7,8 @@ import { shiftSummaryAmounts } from '../utils/summaryAmounts';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
-import { formatHours, formatMoney, formatMoneyAmount } from '@/lib/finance/financeFormat';
+import { formatMoney, formatMoneyAmount } from '@/lib/finance/financeFormat';
+import { formatHours } from '@/lib/finance/financeTexts';
 
 interface ShiftSummaryProps {
     /** The owner looks at a master's shift: «Мастеру» instead of «Ваш заработок». */
@@ -137,7 +138,7 @@ export function ShiftSummary({
                             {t('finance.hourlyMinimumHint', 'если доля меньше, бизнес доплатит до минимума')}
                         </div>
                         <div className="text-xs text-[var(--status-success-text)]">
-                            {t('finance.worked', 'Отработано')}: <span className="font-semibold">{formatHours(isOpen ? currentHoursWorked : shift?.hours_worked, locale, tr)}</span>
+                            {t('finance.worked', 'Отработано')}: <span className="font-semibold">{formatHours(isOpen ? currentHoursWorked : shift?.hours_worked, tr)}</span>
                         </div>
                     </div>
                 )}

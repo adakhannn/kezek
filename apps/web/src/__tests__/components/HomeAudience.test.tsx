@@ -135,6 +135,9 @@ it('an empty side says so and offers the other side', async () => {
     expect(empty.textContent).toContain(ru['audience.empty.men']);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.empty.showWomen'] })); });
     expect(document.cookie).toContain('kezek_audience=women');
+    // «Показать все»: the choice of a side can be dropped right here.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.empty.showAll'] })); });
+    expect(document.cookie).not.toMatch(/kezek_audience=(women|men)/);
 });
 
 it('a search with no result is «Ничего не нашли», not the side message', async () => {

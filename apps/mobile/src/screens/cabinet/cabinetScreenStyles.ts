@@ -11,7 +11,7 @@ const TABS_PADDING = 3;
  * «Мои записи» (direction C §5.7, docs/mobile/UI_GUIDE.md): `Screen` gives the page background,
  * the 16dp gutter and sections 24 apart; one card level, radius 12, no shadows. The screen opens with
  * the person, then the next visit (date block: day in `display` over the month; time `headline`
- * tabular; service; salon), then the «Предстоящие | Прошедшие» segmented control (home's day switch:
+ * tabular; service; salon), then the «Предстоящие | История» segmented control (home's day switch:
  * the chosen segment lifted to the canvas with a hairline-strong ring) and rows with the 48 date block.
  */
 export const styles = StyleSheet.create({

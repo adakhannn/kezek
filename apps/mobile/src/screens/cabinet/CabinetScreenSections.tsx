@@ -116,7 +116,7 @@ type Props = {
 
 /**
  * «Мои записи» (client design §4.6): the person (opens the profile), the next visit with its date
- * block, invitations, «Предстоящие | Прошедшие» with compact rows, then «Записаться снова» and the
+ * block, invitations, «Предстоящие | История» with compact rows, then «Записаться снова» and the
  * packages, «Для бизнеса» for who has no workspace yet, then account links.
  * The data state shows only when it matters: an offline copy or a failed refresh.
  * The visits are the rows of a virtualized list, everything else is its header and footer (audit M11).
@@ -451,7 +451,8 @@ function BookingRow({ booking, isHistory, onPress, onReview, onRebook }: {
                     </View>
                     <View style={styles.rowText}>
                         <Text style={styles.rowService} numberOfLines={1}>{service}</Text>
-                        <Text style={styles.rowMeta} numberOfLines={1}>{`${salon} · ${time}`}</Text>
+                        {/* The time first: beside a status there is no room for both, and the salon's name is the part that may be cut. */}
+                        <Text style={styles.rowMeta} numberOfLines={1}>{`${time} · ${salon}`}</Text>
                     </View>
                     {showPill ? (
                         <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} />

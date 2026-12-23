@@ -294,7 +294,8 @@ function BookingsSection({ bookings }: { bookings: ReportsResponse['bookings'] }
     const { t } = useLanguage();
     const n = (value: number) => formatNumber(value, t.locale);
     const unknown = unknownSourceCount(bookings);
-    const maxDay = Math.max(0, ...bookings.byDay.map((day) => day.total));
+    const days = bookings.byDay.filter((day) => day.total > 0);
+    const maxDay = Math.max(0, ...days.map((day) => day.total));
     return (
         <Section title={t('reports.bookings.title')} testID="reports-bookings">
             <StatGrid>
@@ -306,7 +307,7 @@ function BookingsSection({ bookings }: { bookings: ReportsResponse['bookings'] }
                     value={n(bookings.noShow)}
                     hint={bookings.noShowRate === null ? undefined : t('reports.bookings.noShowRate', { percent: percent(bookings.noShowRate, t) })}
                 />
-                <StatTile icon="time-outline" label={t('reports.bookings.upcoming')} value={n(bookings.upcoming)} />
+                <StatTile icon="time-outline" label={t('reports.bookings.upcoming')} value={n(bookings.upcoming)} hint={t('reports.bookings.upcomingHint')} />
                 <StatTile
                     label={t('reports.bookings.notClosed')}
                     value={n(bookings.notClosed)}
@@ -318,16 +319,17 @@ function BookingsSection({ bookings }: { bookings: ReportsResponse['bookings'] }
                 {t('reports.bookings.source', { online: n(bookings.online), staff: n(bookings.staffMade) })}
                 {unknown > 0 ? `\n${t('reports.bookings.sourceUnknown', { count: n(unknown) })}` : ''}
             </Text>
-            {bookings.byDay.length > 1 ? (
+            {bookings.byDay.length > 1 && days.length > 0 ? (
                 <Card variant="plain" padding="md">
                     <Text style={styles.chartTitle}>{t('reports.bookings.byDay')}</Text>
                     <BarList
-                        data={bookings.byDay.map((day) => ({ key: day.date, label: chartDay(day.date), value: day.total, display: n(day.total), accessibilityLabel: `${formatYmd(day.date, t.locale)}: ${day.total}` }))}
+                        data={days.map((day) => ({ key: day.date, label: chartDay(day.date), value: day.total, display: n(day.total), accessibilityLabel: `${formatYmd(day.date, t.locale)}: ${day.total}` }))}
                         color={CHART_COLOR.bookings}
                         axisMax={n(maxDay)}
                         valueWidth={48}
                         testID="reports-bookings-by-day"
                     />
+                    {days.length < bookings.byDay.length ? <Text style={styles.gridLegend}>{t('reports.daysHidden')}</Text> : null}
                 </Card>
             ) : null}
         </Section>
@@ -336,19 +338,20 @@ function BookingsSection({ bookings }: { bookings: ReportsResponse['bookings'] }
 
 function MoneyBody({ money }: { money: NonNullable<ReportsResponse['money']> }) {
     const { t } = useLanguage();
-    const maxDay = Math.max(0, ...money.byDay.map((day) => day.turnover));
+    const days = money.byDay.filter((day) => day.turnover !== 0);
+    const maxDay = Math.max(0, ...days.map((day) => day.turnover));
     return (
         <>
             <StatTile icon="cash-outline" tone="success" label={t('reports.money.turnover')} value={formatMoney(money.turnover, t)} />
             <StatGrid>
-                <StatTile label={t('reports.money.visits')} value={formatNumber(money.visits, t.locale)} />
+                <StatTile label={t('reports.money.visits')} value={formatNumber(money.visits, t.locale)} hint={t('reports.money.visitsHint')} />
                 <StatTile label={t('reports.money.avgCheck')} value={money.avgCheck === null ? '—' : formatMoney(money.avgCheck, t)} />
             </StatGrid>
-            {money.byDay.length > 1 ? (
+            {money.byDay.length > 1 && days.length > 0 ? (
                 <Card variant="plain" padding="md">
                     <Text style={styles.chartTitle}>{t('reports.money.byDay')}</Text>
                     <BarList
-                        data={money.byDay.map((day) => ({
+                        data={days.map((day) => ({
                             key: day.date,
                             label: chartDay(day.date),
                             value: day.turnover,
@@ -360,6 +363,7 @@ function MoneyBody({ money }: { money: NonNullable<ReportsResponse['money']> }) 
                         valueWidth={96}
                         testID="reports-money-by-day"
                     />
+                    {days.length < money.byDay.length ? <Text style={styles.gridLegend}>{t('reports.daysHidden')}</Text> : null}
                 </Card>
             ) : null}
         </>
@@ -372,7 +376,7 @@ function ClientsBody({ clients, onOpen }: { clients: NonNullable<ReportsResponse
     return (
         <>
             <StatGrid>
-                <StatTile icon="people-outline" label={t('reports.clients.served')} value={n(clients.served)} />
+                <StatTile icon="people-outline" label={t('reports.clients.served')} value={n(clients.served)} hint={t('reports.clients.servedHint')} />
                 <StatTile label={t('reports.clients.new')} value={n(clients.new)} />
                 <StatTile label={t('reports.clients.returning')} value={n(clients.returning)} />
                 <StatTile label={t('reports.clients.returningRate')} value={percent(clients.returningRate, t)} />

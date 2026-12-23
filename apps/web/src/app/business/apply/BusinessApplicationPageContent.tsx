@@ -4,6 +4,7 @@
 import type { BusinessApplicationInitialValues, BusinessCategoryOption } from './BusinessApplicationForm';
 import { BusinessApplicationFlow } from './BusinessApplicationStatus';
 
+import { BUSINESS_PAGE_HREF } from '@/app/_components/businessLinks';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -30,7 +31,10 @@ export function BusinessApplicationPageContent({
                         ? t('business.apply.page.authenticatedDescription')
                         : t('business.apply.page.guestDescription')}
                 </p>
-                <p className="mt-2 text-sm">
+                <p className="mt-2 flex flex-wrap justify-center gap-x-5 text-sm">
+                    <Link href={BUSINESS_PAGE_HREF} className="inline-flex min-h-11 items-center text-[var(--accent-text)] underline-offset-4 hover:underline">
+                        {t('business.apply.page.about')}
+                    </Link>
                     <Link href="/pricing" className="inline-flex min-h-11 items-center text-[var(--accent-text)] underline-offset-4 hover:underline">
                         {t('pricing.applyLink', 'Тарифы и цены: онлайн-запись бесплатна на любом тарифе')}
                     </Link>

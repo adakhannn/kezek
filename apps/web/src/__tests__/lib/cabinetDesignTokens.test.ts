@@ -31,3 +31,14 @@ test('the owner and master screens use tokens, not raw greys and indigo', () => 
     }
     expect(found).toEqual(ALLOWED);
 });
+
+/** Tailwind 4 keeps the comma: `grid-cols-[2fr,1fr]` is no track list, and the grid falls into one column (B-050). */
+test('grid tracks are divided with an underscore, not with a comma', () => {
+    const outsideFunctions = (tracks: string): string => {
+        const next = tracks.replace(/\([^()]*\)/g, '');
+        return next === tracks ? tracks : outsideFunctions(next);
+    };
+    const broken = [...sources(APP), ...sources(join(APP, '../components'))].filter((file) =>
+        [...readFileSync(file, 'utf8').matchAll(/grid-(?:cols|rows)-\[([^\]]+)\]/g)].some(([, tracks]) => outsideFunctions(tracks).includes(',')));
+    expect(broken).toEqual([]);
+});

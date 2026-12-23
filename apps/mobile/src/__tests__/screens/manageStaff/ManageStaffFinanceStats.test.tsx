@@ -133,7 +133,7 @@ describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () 
         expect(screen.getByText('Бизнесу')).toBeTruthy();
         // «Мастеру» keeps its caption; «Салону» leaves the consumables out of its percent: (6 000 − 2 000) / 10 000.
         expect(screen.getByText('60% · от выручки')).toBeTruthy();
-        expect(screen.getByText('40% выручки + расходники 2 000 сом')).toBeTruthy();
+        expect(screen.getByText('4 000 сом (40%) + расходники 2 000 сом')).toBeTruthy();
     });
 });
 

@@ -166,7 +166,7 @@ describe('the reception', () => {
     const options = {
         branches: [{ id: 'branch-1', name: 'Центр' }],
         staff: [{ id: STAFF, full_name: 'Азамат', branch_id: 'branch-1' }],
-        services: [{ id: 'svc-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, branch_id: 'branch-1' }],
+        services: [{ id: 'svc-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, price_from: null, price_to: null, branch_id: 'branch-1' }],
     };
     const onCreate = jest.fn();
     const desk = (initialTab?: 'queue') => renderWith(

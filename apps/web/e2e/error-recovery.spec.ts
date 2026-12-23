@@ -12,6 +12,7 @@ import { test, expect } from './fixtures';
 import { signInWithEmailSeed } from './authHelpers';
 import {
     businessDate,
+    chooseService,
     expectBookingCreated,
     expectBookingStep,
     openBookingsTab,
@@ -65,7 +66,7 @@ test.describe('Восстановление после ошибок', () => {
         await page.getByLabel('Филиал', { exact: true }).selectOption({ label: 'E2E Филиал Центр' });
         await page.getByRole('button', { name: 'Завтра', exact: true }).click();
         await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
-        await page.getByLabel('Услуга', { exact: true }).selectOption({ label: 'Стрижка · 30 мин' });
+        await chooseService(page);
 
         await expect(page.getByText('Не удалось загрузить свободное время')).toBeVisible({ timeout: 20_000 });
         await expect(page.getByLabel('Время', { exact: true })).toBeDisabled();
@@ -73,7 +74,7 @@ test.describe('Восстановление после ошибок', () => {
         failing = false;
         await page.getByRole('button', { name: /Повторить|Попробовать/ }).first().click();
         await expect(page.getByLabel('Время', { exact: true })).toBeEnabled({ timeout: 20_000 });
-        await expect(page.getByText(/\d+ свободных слотов/)).toBeVisible();
+        await expect(page.getByText(/^\d+ вариант/)).toBeVisible();
     });
 
     test('публичное бронирование показывает ошибку и позволяет повторить после неудачи', async ({ page }) => {

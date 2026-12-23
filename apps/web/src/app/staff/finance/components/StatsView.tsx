@@ -13,6 +13,7 @@ import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import { Card } from '@/components/ui/Card';
 import { formatMoney } from '@/lib/finance/financeFormat';
+import { formatMinutes } from '@/lib/finance/financeTexts';
 
 /** The business-local first and last day of the stats period; all time = today only. */
 export function statsPayoutRange(period: PeriodKey, date: Date, month: Date, year: number, tz: string, now = new Date()): { dateFrom: string; dateTo: string } {
@@ -117,7 +118,7 @@ export function StatsView({
             <MyPayoutsSummary dateFrom={payoutRange.dateFrom} dateTo={payoutRange.dateTo} allTime={statsPeriod === 'all'} />
             {stats.totalLateMinutes > 0 && (
                 <div className="mt-3 text-sm text-[var(--status-warning-text)]">
-                    {t('staff.finance.stats.totalLate', 'Опоздания')}: {stats.totalLateMinutes} {t('staff.finance.shift.minutes', 'мин')}
+                    {t('staff.finance.stats.totalLate', 'Опоздания')}: {formatMinutes(stats.totalLateMinutes, t)}
                 </div>
             )}
         </Card>

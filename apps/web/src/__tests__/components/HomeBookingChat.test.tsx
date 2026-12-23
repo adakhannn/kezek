@@ -54,7 +54,7 @@ test('says when nothing fits and shows the reason of a refusal', async () => {
     render(<HomeBookingChat />);
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, businesses: [] }));
     await ask('космос');
-    expect((await screen.findByText(/Подходящего места с записью в чате нет/))).toBeTruthy();
+    expect((await screen.findByText(/ИИ не нашёл подходящего места/))).toBeTruthy();
     fetchMock.mockResolvedValueOnce(json(429, { ok: false, message: 'Подождите' }));
     await ask('стрижка');
     expect(await screen.findByText('Подождите')).toBeTruthy();

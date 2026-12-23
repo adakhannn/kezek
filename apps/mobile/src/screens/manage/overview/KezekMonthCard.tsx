@@ -30,7 +30,7 @@ export function KezekMonthCard({ stats }: { stats: KezekMonthStats | null | unde
                         key={item.key}
                         style={styles.item}
                         accessible
-                        accessibilityLabel={`${stats[item.key]} ${t(item.label)}`}
+                        accessibilityLabel={`${t(item.label)}: ${stats[item.key]}`}
                         testID={`overview-kezek-month-${item.key}`}
                     >
                         <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{String(stats[item.key])}</Text>

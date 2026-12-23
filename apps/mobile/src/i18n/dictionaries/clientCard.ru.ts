@@ -65,7 +65,7 @@ export const clientCardRu = {
     'clientCard.forbidden': 'Нет доступа к этому клиенту',
     'clientCard.forbiddenHint': 'Карточку видит владелец бизнеса, а мастер — только своих клиентов.',
     'clientCard.notFound': 'Клиент не найден',
-    'clientCard.notFoundHint': 'У этого клиента нет записей в вашем бизнесе.',
+    'clientCard.notFoundHint': 'Карточки нет, если человек у вас не записывался или сам работает в вашем бизнесе.',
     'clientCard.offline.title': 'Нет сети',
     'clientCard.offline.message': 'Данные на {time}',
     'clientCard.summary.title': 'Сводка',

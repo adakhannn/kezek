@@ -205,6 +205,7 @@ describe('«Проверка»', () => {
         expect(screen.getByText('Стоимость')).toBeTruthy();
         expect(screen.getByText('от 400 сом')).toBeTruthy();
         expect(screen.getByText('Оплата на месте после визита')).toBeTruthy();
+        expect(screen.getByText('Отменить или перенести запись можно до начала визита.')).toBeTruthy();
 
         fireEvent.press(screen.getByLabelText('Изменить: Когда'));
         expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep5Time');
@@ -250,6 +251,7 @@ describe('«Проверка»', () => {
         mockSessionUser = { userId: null, ready: true };
         renderStep(<BookingStep6Confirm />, { ...seed, promotions });
         expect(await screen.findByText(/Войдите, чтобы получить скидку по акции/)).toBeTruthy();
+        expect(screen.queryByText('Отменить или перенести запись можно до начала визита.')).toBeNull();
         expect(screen.getByText(/Действует одна акция на визит[\s\S]*Войдите, чтобы получить скидку по акции$/)).toBeTruthy();
     });
 

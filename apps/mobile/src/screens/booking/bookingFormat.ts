@@ -75,6 +75,12 @@ export function formatBookingPrice(
     return null;
 }
 
+/** «Чт, 10 декабря» of a YYYY-MM-DD day. */
+export function dayName(day: string, locale: Locale): string {
+    const label = formatBookingDateLabel(day, locale);
+    return `${label.weekday}, ${label.dayMonth}`;
+}
+
 /** The chosen visit in one line: «Пн, 7 декабря • 15:00–16:00» (times in the business zone). */
 export function formatBookingWhen(
     day: string,
@@ -82,8 +88,7 @@ export function formatBookingWhen(
     timeZone: string,
     locale: Locale,
 ): string {
-    const label = formatBookingDateLabel(day, locale);
-    const date = `${label.weekday}, ${label.dayMonth}`;
+    const date = dayName(day, locale);
     if (!slot) return date;
     return `${date} • ${formatTimeSlot(slot.start_at, timeZone)}–${formatTimeSlot(slot.end_at, timeZone)}`;
 }

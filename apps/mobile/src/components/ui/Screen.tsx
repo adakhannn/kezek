@@ -1,9 +1,12 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useRef, type ReactNode, type RefObject } from 'react';
 import {
+    Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
+    TextInput,
     View,
+    type LayoutChangeEvent,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
     type StyleProp,
@@ -33,6 +36,28 @@ export function screenRefreshControl(refreshing: boolean | undefined, onRefresh:
             progressBackgroundColor={colors.surface.card}
         />
     );
+}
+
+/**
+ * Android: when the keyboard takes a part of the page, the field that opened it is scrolled whole into view, with a line under it
+ * (its hint). The system alone leaves it half under the footer when the field has just appeared (device check of 23 December 2026).
+ */
+function useFieldAboveKeyboard() {
+    const scroll = useRef<ScrollView>(null);
+    const content = useRef<View>(null);
+    const offset = useRef(0);
+    const height = useRef(0);
+    const onLayout = (event: LayoutChangeEvent) => {
+        const next = event.nativeEvent.layout.height;
+        const field = next < height.current ? TextInput.State.currentlyFocusedInput() : null;
+        height.current = next;
+        if (!field || !content.current) return;
+        field.measureLayout(content.current, (_x, y, _width, fieldHeight) => {
+            const bottom = y + fieldHeight + space.xxl;
+            if (bottom > offset.current + next) scroll.current?.scrollTo({ y: bottom - next, animated: true });
+        });
+    };
+    return { scroll, content, offset, onLayout };
 }
 
 type ScreenProps = {
@@ -79,17 +104,26 @@ export default function Screen({
     const bottomSpace = useScreenBottomSpace(tabBar);
     const bottom = footer && !tabBar ? space.xxl : bottomSpace;
     const content = [styles.content, { gap, paddingBottom: bottom }, contentStyle];
+    const field = useFieldAboveKeyboard();
+    const lift = keyboard && Platform.OS === 'android';
 
     const body = scroll ? (
         <ScrollView
+            ref={field.scroll}
+            // React Native's type of this prop predates React 19: a ref starts at null.
+            innerViewRef={field.content as RefObject<View>}
+            onLayout={lift ? field.onLayout : undefined}
             style={styles.scroll}
             contentContainerStyle={content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={keyboard ? 'on-drag' : undefined}
             automaticallyAdjustKeyboardInsets={keyboard}
             testID={testID}
-            onScroll={onScroll}
-            scrollEventThrottle={scrollEventThrottle}
+            onScroll={lift ? (event) => {
+                field.offset.current = event.nativeEvent.contentOffset.y;
+                onScroll?.(event);
+            } : onScroll}
+            scrollEventThrottle={scrollEventThrottle ?? (lift ? 32 : undefined)}
             refreshControl={screenRefreshControl(refreshing, onRefresh)}
         >
             {children}

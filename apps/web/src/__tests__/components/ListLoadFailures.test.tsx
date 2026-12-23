@@ -33,12 +33,16 @@ jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: () => {
     return query;
 } } }));
 
+const mockDay = jest.fn();
+jest.mock('@/lib/dashboardBookingsPage', () => ({ fetchDashboardBookingsDay: (...args: unknown[]) => mockDay(...args) }));
+
 const jsonReply = (body: unknown) => Promise.resolve({ ok: true, json: async () => body });
 const retry = () => fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
 
 beforeEach(() => {
     jest.clearAllMocks();
     mockQueryResult.mockReset();
+    mockDay.mockReset();
 });
 
 describe('client cabinet visit packages', () => {
@@ -77,22 +81,19 @@ describe('owner day calendar', () => {
     };
     const exportButton = () => screen.getByRole('button', { name: 'Экспорт CSV' }) as HTMLButtonElement;
 
-    test('a failed day load is an error with a retry, not a free day of dashes', async () => {
-        mockQueryResult.mockResolvedValueOnce({ data: null, error: { message: 'synthetic' } })
-            .mockResolvedValueOnce({ data: [], error: null });
+    test('a failed day load is an error with a retry, not a free day', async () => {
+        mockDay.mockRejectedValueOnce(new Error('synthetic')).mockResolvedValueOnce([]);
         render(<CalendarDaySection {...props} />);
 
         expect(await screen.findByText('Не удалось загрузить записи на этот день')).toBeTruthy();
-        expect(screen.queryByRole('table')).toBeNull();
-        expect(screen.queryAllByText('—')).toHaveLength(0);
+        expect(screen.queryByTestId('calendar-master')).toBeNull();
         expect(exportButton().disabled).toBe(true);
 
         retry();
-        expect(await screen.findByRole('table')).toBeTruthy();
-        // A day that loaded and has no bookings keeps its "—" cells.
-        expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+        // A day that loaded and has no bookings shows the masters as free.
+        expect((await screen.findByTestId('calendar-master')).textContent).toContain('Мастер');
         expect(exportButton().disabled).toBe(false);
-        expect(mockQueryResult).toHaveBeenCalledTimes(2);
+        expect(mockDay).toHaveBeenCalledTimes(2);
     });
 });
 

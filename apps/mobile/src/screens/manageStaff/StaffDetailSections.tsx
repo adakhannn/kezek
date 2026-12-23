@@ -210,6 +210,9 @@ export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: strin
     }
     return (
         <View style={ui.gap}>
+            {allowed.size === 0 ? (
+                <FeedbackBanner variant="warning" title={t('manageStaff.staff.services.none.title')} message={t('manageStaff.staff.services.none.hint')} compact />
+            ) : null}
             <Card variant="plain" padding="md" style={styles.list}>
                 {services.map((service) => (
                     <CheckboxRow

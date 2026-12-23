@@ -1,6 +1,7 @@
 import { cityFromCoordinates, isRankingCity } from '@shared-client/rankings';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { type PublicContactFields, validatePublicContacts } from '@/lib/businessContacts';
 import { sanitizeDirectoryLinks, validateDirectoryLinks } from '@/lib/directoryLinks';
@@ -35,7 +36,7 @@ export function branchCreateError(error: { message: string }) {
   if (match) {
     return {
       error: 'conflict' as const,
-      message: `Достигнут лимит филиалов: ${match[1]} из ${match[2]}. Обратитесь к суперадминистратору для увеличения лимита.`,
+      message: serverStaffRu['server.staff.branchLimitReached'].replace('{count}', match[1]).replace('{limit}', match[2]),
       status: 409,
     };
   }

@@ -2,21 +2,16 @@ import { format, type Locale } from 'date-fns';
 import { enGB, ru } from 'date-fns/locale';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
-import { formatKyDate, KY_WEEKDAYS } from './kyDateFormat';
+import { formatLocalizedDate, KY_WEEKDAYS } from './kyDateFormat';
 
 export type BookingDayLocale = Locale | 'ru' | 'ky' | 'en';
 
 // date-fns has no Kyrgyz locale. Kyrgyz labels come from kyDateFormat, which is
 // deterministic across server/browser ICU installations and uses the business timezone.
 
-/** Keep Kyrgyz visit dates stable even in browsers without the Kyrgyz ICU locale. */
+/** The date and time of a visit in words: «27 ноября 2026 г. в 19:00». */
 export function formatBookingDateTime(date: Date, timezone: string, locale: 'ru' | 'ky' | 'en'): string {
-    if (locale === 'ky') {
-        return formatKyDate(date, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timezone });
-    }
-    return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'ru-RU', {
-        day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timezone,
-    }).format(date);
+    return formatLocalizedDate(date, locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timezone });
 }
 
 export function toBookingCalendarDate(date: Date, timezone: string): Date {

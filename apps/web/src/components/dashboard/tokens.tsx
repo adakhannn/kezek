@@ -61,35 +61,6 @@ export const sizes = {
     panelBorderRadius: '0.5rem', // 8px
 } as const;
 
-// Цвета статусов бронирований
-export const bookingStatusColors = {
-    hold: {
-        bg: 'bg-yellow-100 dark:bg-yellow-900/30',
-        text: 'text-yellow-800 dark:text-yellow-400',
-        border: 'border-yellow-300 dark:border-yellow-800',
-    },
-    confirmed: {
-        bg: 'bg-blue-100 dark:bg-blue-900/30',
-        text: 'text-blue-800 dark:text-blue-400',
-        border: 'border-blue-300 dark:border-blue-800',
-    },
-    paid: {
-        bg: 'bg-green-100 dark:bg-green-900/30',
-        text: 'text-green-800 dark:text-green-400',
-        border: 'border-green-300 dark:border-green-800',
-    },
-    cancelled: {
-        bg: 'bg-gray-100 dark:bg-gray-800',
-        text: 'text-gray-600 dark:text-gray-400',
-        border: 'border-gray-300 dark:border-gray-700',
-    },
-    no_show: {
-        bg: 'bg-red-100 dark:bg-red-900/30',
-        text: 'text-red-800 dark:text-red-400',
-        border: 'border-red-300 dark:border-red-800',
-    },
-} as const;
-
 // Цвета статусов смен
 export const shiftStatusColors = {
     open: {
@@ -117,5 +88,4 @@ export const statusIcons: Record<string, ReactNode> = {
 };
 
 // Типы статусов
-export type BookingStatus = keyof typeof bookingStatusColors;
 export type ShiftStatus = keyof typeof shiftStatusColors;

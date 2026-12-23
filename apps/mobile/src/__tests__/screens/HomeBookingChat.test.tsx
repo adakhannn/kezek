@@ -41,7 +41,7 @@ test('finds places by the person\'s words and opens the chosen one with them', a
     expect(onOpenPlace).toHaveBeenCalledWith(PLACE, 'стрижка завтра');
     api.mockResolvedValueOnce({ ok: true, businesses: [] });
     fireEvent.press(screen.getByTestId('home-chat-send'));
-    expect(await screen.findByText(/Подходящего места с записью в чате нет/)).toBeTruthy();
+    expect(await screen.findByText(/ИИ не нашёл подходящего места/)).toBeTruthy();
 });
 
 test('«the same place as last time»: says whether it was found', async () => {

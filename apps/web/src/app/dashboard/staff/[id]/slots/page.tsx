@@ -135,13 +135,10 @@ export default async function StaffSlotsPage({
                         </svg>
                         <div>
                             <p className="text-sm font-medium text-[var(--status-warning-text)]">
-                                {t('staff.services.empty.title', 'Этому сотруднику пока не назначены услуги')}
+                                {t('staff.services.none.title')}
                             </p>
                             <p className="text-xs text-[var(--status-warning-text)] mt-1">
-                                {t(
-                                    'staff.services.empty.desc',
-                                    'Назначьте услуги на странице сотрудника (раздел «Компетенции»), чтобы видеть свободные слоты.',
-                                )}
+                                {t('staff.services.none.slotsHint')}
                             </p>
                         </div>
                     </div>

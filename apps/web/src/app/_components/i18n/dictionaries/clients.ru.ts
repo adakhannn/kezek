@@ -122,6 +122,7 @@ export const clientsRu = {
     'clients.card.whatsapp': 'WhatsApp',
     'clients.card.close': 'Закрыть',
     'clients.card.notFound': 'Клиент не найден',
+    'clients.card.notFoundHint': 'Карточки нет, если человек у вас не записывался или сам работает в вашем бизнесе.',
     'clients.card.summary.lastVisit': 'Последний визит',
     'clients.card.summary.visits': 'Визитов',
     'clients.card.summary.noShows': 'Неявок',

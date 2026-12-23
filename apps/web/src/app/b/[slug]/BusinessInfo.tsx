@@ -128,6 +128,8 @@ export default function BusinessInfo({
     const showAudienceSwitch = audienceSwitchUseful(services.map((service) => service.audience), audience);
     const listed = listedServices(audienceServices, branchId, rules);
     const listedIds = listed.map((service) => service.id);
+    // Nothing to book here (no services at the branch or for the master): that is said once, without «мест нет» above it.
+    const nothingToBook = listed.length === 0 && !salonSide;
     const choice = validSelection(selected, listedIds, rules);
     const chosen = choice.map((id) => listed.find((service) => service.id === id)).filter((service) => !!service);
     const groups = groupServicesBySpecialty(listed, params.specialty);
@@ -226,19 +228,25 @@ export default function BusinessInfo({
                         </p>
                     ) : (
                         <div>
-                            <AvailabilityPanel
-                                state={availability.value}
-                                refreshing={availability.refreshing}
-                                animate={availability.animate}
-                                day={panelDay}
-                                today={today}
-                                scope={scope}
-                                locale={visitLocale}
-                                t={t}
-                                onRetry={availability.retry}
-                                onShowDay={setPanelDay}
-                            />
-                            {choice.length === 0 && !salonSide ? (
+                            {nothingToBook ? (services.length > 0 ? null : (
+                                <p role="status" className="kz-type-body rounded-[var(--radius-card)] bg-[var(--surface-raised)] px-4 py-3 text-[var(--text-secondary)]">
+                                    {t('business.services.empty')}
+                                </p>
+                            )) : (
+                                <AvailabilityPanel
+                                    state={availability.value}
+                                    refreshing={availability.refreshing}
+                                    animate={availability.animate}
+                                    day={panelDay}
+                                    today={today}
+                                    scope={scope}
+                                    locale={visitLocale}
+                                    t={t}
+                                    onRetry={availability.retry}
+                                    onShowDay={setPanelDay}
+                                />
+                            )}
+                            {choice.length === 0 && !salonSide && !nothingToBook ? (
                                 <p className="kz-type-caption mt-2 text-[var(--text-muted)]" data-testid="panel-pick-hint">{t('business.panel.pickHint')}</p>
                             ) : null}
                             {firstPromotion ? (

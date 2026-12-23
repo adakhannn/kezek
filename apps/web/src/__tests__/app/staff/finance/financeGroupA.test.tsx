@@ -7,7 +7,8 @@ import { CloseShiftConfirm } from '@/app/staff/finance/components/CloseShiftConf
 import { ShiftControls } from '@/app/staff/finance/components/ShiftControls';
 import { useFinanceShiftActions } from '@/app/staff/finance/hooks/useFinanceShiftActions';
 import { canDeleteShiftItem, checkPermissions } from '@/app/staff/finance/utils/permissions';
-import { formatHours, formatMoney, formatMoneyAmount } from '@/lib/finance/financeFormat';
+import { formatMoney, formatMoneyAmount } from '@/lib/finance/financeFormat';
+import { formatHours, formatMinutes, salonShareWithConsumables } from '@/lib/finance/financeTexts';
 
 const dictionary: Record<string, string> = { ...financeRu, ...staffRu };
 let mockLocale = 'ru';
@@ -29,10 +30,17 @@ describe('finance money and hours format', () => {
         expect(formatMoneyAmount(-1200.5, 'en')).toBe('−1,200.50');
     });
 
-    test('hours keep at most one decimal', () => {
-        expect(formatHours(7.5, 'ru', t)).toBe('7,5 ч');
-        expect(formatHours(8, 'ru', t)).toBe('8 ч');
-        expect(formatHours(7.25, 'en', (_key, fallback) => fallback.replace('ч', 'h'))).toBe('7.3 h');
+    test('hours and minutes as people say them, as in the app', () => {
+        expect(formatHours(7.5, t)).toBe('7 ч 30 мин');
+        expect(formatHours(8, t)).toBe('8 ч');
+        expect(formatHours(0.25, t)).toBe('15 мин');
+        expect(formatHours(0, t)).toBe('0 мин');
+        expect(formatMinutes(562, t)).toBe('9 ч 22 мин');
+    });
+
+    test('the business figure adds up: its part of the revenue plus the consumables', () => {
+        expect(nbsp(salonShareWithConsumables(840, 100, 1940, 'ru', t) ?? '')).toBe('740 сом (38,1%) + расходники 100 сом');
+        expect(salonShareWithConsumables(740, 0, 1940, 'ru', t)).toBeNull();
     });
 });
 

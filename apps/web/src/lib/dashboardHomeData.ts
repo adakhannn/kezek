@@ -106,6 +106,8 @@ export async function loadDashboardHomeData(
             .from('bookings')
             .select('id', { count: 'exact', head: true })
             .eq('biz_id', bizId)
+            // The number leads to the day calendar, which has no cancelled bookings.
+            .neq('status', 'cancelled')
             .gte('start_at', start)
             .lte('start_at', end),
         supabase

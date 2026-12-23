@@ -1,4 +1,5 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
@@ -131,6 +132,14 @@ describe('BusinessApplyScreen', () => {
         expect(screen.getByTestId('application-auth-gate')).toBeTruthy();
         fireEvent.press(screen.getByText('Войти и продолжить'));
         expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
+    });
+
+    test('«Что Kezek даёт бизнесу» opens the page of the website in the language of the app', () => {
+        const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        renderSignedIn(<BusinessApplyScreen />, false);
+        fireEvent.press(screen.getByText('Что Kezek даёт бизнесу'));
+        expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/business\?lang=ru$/));
+        openURL.mockRestore();
     });
 
     test('prefills the applicant and sends the application with the chosen category', async () => {

@@ -141,6 +141,8 @@ export function SearchSheet({ visible, initialQuery, recent, tiles, specialty, o
                                 onChange={onPickSpecialty}
                                 testID="home-search-tiles"
                             />
+                            {/* Without recent searches and tiles the sheet would open empty. */}
+                            <Text style={styles.hint} testID="home-search-hint">{t('discovery.search.hint')}</Text>
                         </>
                     )}
                 </ScrollView>
@@ -227,5 +229,6 @@ const styles = StyleSheet.create({
     blockTitle: { ...typeScale.label, color: colors.text.secondary },
     recentRow: { minHeight: MIN_TOUCH_TARGET + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.md },
     recentText: { ...typeScale.body, color: colors.text.primary, flex: 1 },
+    hint: { ...typeScale.caption, color: colors.text.secondary },
     rows: { gap: space.sm },
 });

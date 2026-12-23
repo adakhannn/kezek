@@ -19,7 +19,7 @@ import { shortAddress } from '../../utils/address';
 import { businessTodayYmd } from '../../utils/businessWeek';
 import { formatDate, formatPrice, formatTime } from '../../utils/format';
 import { getLocalizedText, getServiceName, getStatusText } from '../../utils/i18n';
-import { formatBookingWhen } from '../booking/bookingFormat';
+import { formatBookingPrice, formatBookingWhen } from '../booking/bookingFormat';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
 import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
 import { styles } from './bookingDetailsStyles';
@@ -47,6 +47,8 @@ type Props = {
     /** The client refuses a move by the salon: one tap, no question. */
     onRefuseMove?: () => void;
     onReschedule: () => void;
+    /** The client's own visit that is still ahead: add it to the phone's calendar. */
+    onCalendar?: () => void;
     onCall: () => void;
     onWhatsApp: () => void;
     /** A master or manager reads the booking (B1): no client actions. */
@@ -89,6 +91,7 @@ export function BookingDetailsSections({
     onCancel,
     onRefuseMove,
     onReschedule,
+    onCalendar,
     onCall,
     onWhatsApp,
     isStaffView = false,
@@ -121,13 +124,7 @@ export function BookingDetailsSections({
     const finalAmount = promotion?.final_amount ?? (prepaidPackage ? null : visitPackage?.final_amount ?? null);
     const review = booking.review ?? null;
     const isOffline = !!offlineSavedAt;
-    const price = booking.service && (booking.service.price_from || booking.service.price_to)
-        ? booking.service.price_from && booking.service.price_to
-            ? t('cabinet.details.priceRange', { from: booking.service.price_from, to: booking.service.price_to })
-            : booking.service.price_from
-              ? t('cabinet.details.priceFrom', { from: booking.service.price_from })
-              : t('cabinet.details.priceTo', { to: booking.service.price_to ?? '' })
-        : null;
+    const price = formatBookingPrice(booking.service, t);
     const servicesTitle = services.length > 1
         ? services.map((item) => getServiceName(item, locale)).join(' + ')
         : getServiceName(booking.service, locale) || t('cabinet.ui.serviceFallback');
@@ -378,7 +375,7 @@ export function BookingDetailsSections({
             ) : null}
             {benefitRescheduleNotice ? <Notice text={t('cabinet.details.benefitRescheduleNotice')} /> : null}
 
-            {canReschedule || canCancel || showReview || showRepeat ? (
+            {canReschedule || canCancel || onCalendar || showReview || showRepeat ? (
                 <View style={styles.manage} testID="booking-details-manage">
                     {showReview && !review ? (
                         <Button title={t('cabinet.review.create')} onPress={onReview as () => void} size="lg" fullWidth testID="booking-details-review-action" />
@@ -395,6 +392,9 @@ export function BookingDetailsSections({
                     ) : null}
                     {showReview && review ? (
                         <Button title={t('cabinet.review.edit')} onPress={onReview as () => void} variant="outline" fullWidth testID="booking-details-review-action" />
+                    ) : null}
+                    {onCalendar ? (
+                        <Button title={t('booking.keep.calendar')} onPress={onCalendar} variant="outline" size="lg" fullWidth testID="booking-details-calendar" />
                     ) : null}
                     {canReschedule ? (
                         <Button

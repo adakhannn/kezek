@@ -538,10 +538,7 @@ describe('BookingDetailsScreen', () => {
         jest.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => { store.delete(key); });
         jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null } as never);
         jest.mocked(supabase.rpc).mockResolvedValue({
-            data: [
-                { staff_id: 'staff-1', branch_id: 'branch-1', start_at: '2099-01-02T12:00:00+00:00', end_at: '2099-01-02T13:00:00+00:00' },
-                { staff_id: 'staff-2', branch_id: 'branch-1', start_at: '2099-01-02T13:00:00+00:00', end_at: '2099-01-02T14:00:00+00:00' },
-            ],
+            data: ['2099-01-02T12:00:00+00:00'],
             error: null,
         } as never);
         const details = {
@@ -560,12 +557,9 @@ describe('BookingDetailsScreen', () => {
 
         fireEvent.press(await screen.findByText('Перенести запись'));
         expect(await screen.findByTestId('reschedule-sheet')).toBeTruthy();
-        expect(jest.mocked(supabase.rpc)).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({
-            p_biz_id: 'biz-1', p_staff_id: 'staff-1', p_duration_min: 60,
-        }));
-        // 12:00Z is 18:00 in Asia/Bishkek; the other master's start is not offered.
+        expect(jest.mocked(supabase.rpc)).toHaveBeenCalledWith('client_booking_move_starts', expect.objectContaining({ p_booking_id: 'test-booking-id' }));
+        // 12:00Z is 18:00 in Asia/Bishkek.
         fireEvent.press(await screen.findByText('18:00'));
-        expect(screen.queryByText('19:00')).toBeNull();
         fireEvent.press(screen.getByText('Перенести'));
 
         await waitFor(() => {

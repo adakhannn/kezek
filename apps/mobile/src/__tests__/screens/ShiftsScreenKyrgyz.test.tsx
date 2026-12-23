@@ -123,6 +123,6 @@ describe('ShiftsScreen in Kyrgyz', () => {
 
         expect(await screen.findByText('Кардарлардын тизмеси')).toBeTruthy();
         expect(screen.getByText('Кардар көрсөтүлгөн эмес')).toBeTruthy();
-        expect(screen.getAllByText('Чыгымдар: 120 сом')).toHaveLength(2);
+        expect(screen.getAllByText('Материалдар: 120 сом')).toHaveLength(2);
     });
 });

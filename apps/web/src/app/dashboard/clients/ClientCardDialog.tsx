@@ -186,7 +186,9 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
                         ? t('clients.error.description', 'Проверьте соединение и попробуйте ещё раз.')
                         : error === 'forbidden'
                           ? t('clients.forbidden.hint', 'Мастер видит карточки только своих клиентов — тех, кто к нему записывался.')
-                          : undefined}
+                          : error === 'notFound'
+                            ? t('clients.card.notFoundHint')
+                            : undefined}
                     action={error === 'network' && clientKey
                         ? <Button type="button" onClick={() => setAttempt((value) => value + 1)}>{t('clients.retry', 'Повторить')}</Button>
                         : undefined}

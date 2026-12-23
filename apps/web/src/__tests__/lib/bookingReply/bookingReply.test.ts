@@ -14,7 +14,6 @@ import { answerTelegramCallbackQuery, editTelegramBotMessageText, sendTelegramBo
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/bookingRescheduleService', () => ({ rescheduleBooking: jest.fn(), moveGuestBooking: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn(() => ({ rpc: jest.fn(async () => ({ data: [], error: null })) })) }));
 jest.mock('@/lib/telegramBotApiService', () => ({
     answerTelegramCallbackQuery: jest.fn(async () => undefined), editTelegramBotMessageText: jest.fn(async () => undefined), sendTelegramBotMessage: jest.fn(async () => ({ message_id: 2 })),
 }));
@@ -40,10 +39,9 @@ function setup(row: Partial<ReplyBooking> | null = {}, made: string[] = [ID]) {
     q.maybeSingle = async () => ({ data: row && { ...booking, ...row }, error: null });
     const rpc = jest.fn(async (..._args: unknown[]): Promise<{ data: unknown; error: unknown }> => ({ data: { ok: true }, error: null }));
     // Free on 24 December at 10:00 and 11:30 (Bishkek, UTC+6).
-    const slots = jest.fn(async (_name: string, args: Record<string, unknown>) => ({
-        data: args.p_day === '2026-12-24' ? ['04:00', '05:30'].map((time) => ({ staff_id: STAFF, branch_id: BRANCH, start_at: `2026-12-24T${time}:00Z`, end_at: `2026-12-24T07:00:00Z` })) : [], error: null,
-    }));
-    const deps = { admin: { from: () => q, rpc }, anon: { rpc: slots }, origin: 'https://kezek.test', now: () => NOW } as unknown as StepDeps;
+    const slots = jest.fn(async (args: Record<string, unknown>) => ({ data: args.p_day === '2026-12-24' ? ['04:00', '05:30'].map((time) => `2026-12-24T${time}:00Z`) : [], error: null }));
+    const ask = (name: string, args: Record<string, unknown>) => name === 'client_booking_move_starts' ? slots(args) : rpc(name, args);
+    const deps = { admin: { from: () => q, rpc: ask }, origin: 'https://kezek.test', now: () => NOW } as unknown as StepDeps;
     const run = (step: BookingStep, arg: string | null = null, owner: Parameters<typeof runBookingStep>[1] = { accountId: ACCOUNT }) => runBookingStep(deps, owner, { step, bookingId: ID, arg }, 'ru');
     return { run, rpc, slots, filters };
 }
@@ -96,9 +94,11 @@ test('what cannot be cancelled is explained with the phone of the business', asy
 });
 
 test('moving: days with free time, times, a question, the move', async () => {
-    const { run } = setup();
+    const { run, slots } = setup();
     const days = await run('m');
     expect(datas(days)).toEqual(['d:20261224', 'm:14', 'k']);
+    // The times are asked for the booking itself: it does not stand in its own way (docs/BUGS.md B-047).
+    expect(slots).toHaveBeenCalledWith({ p_booking_id: ID, p_day: '2026-12-24' });
     expect(datas(await run('d', '20261224'))).toEqual(['t:202612241000', 't:202612241130', 'm:0', 'k']);
     const ask = await run('t', '202612241130');
     expect(ask.text).toContain('11:30');

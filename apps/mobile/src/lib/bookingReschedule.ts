@@ -1,22 +1,18 @@
-import { loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
+import { loadMoveSlots, type FreeSlot } from '@shared-client/slots';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { apiRequest } from './api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from './bookingRequest';
 import { supabase } from './supabase';
 
-export type RescheduleSlot = FreeSlot;
-
 export type RescheduleTarget = {
+    bookingId: string;
     bizId: string;
     branchId: string;
     staffId: string;
     startAt: string;
     endAt: string;
 };
-
-/** Slots offered from 30 minutes ahead, as the booking flow does. */
-const MIN_LEAD_MS = 30 * 60_000;
 
 /** The booked duration in minutes: the reschedule command keeps end_at - start_at. */
 export function bookedDurationMin(target: Pick<RescheduleTarget, 'startAt' | 'endAt'>): number {
@@ -29,21 +25,11 @@ export function rescheduleDays(timeZone: string, count = 30, now: Date = new Dat
         formatInTimeZone(new Date(now.getTime() + index * 86_400_000), timeZone, 'yyyy-MM-dd'));
 }
 
-/**
- * Free starts of the same master for the booked duration on one day, in the booking's branch.
- * get_free_slots_complex_day_v1 takes any duration, so one source serves single and complex visits;
- * the booking's own time counts as taken there.
- */
-export async function loadRescheduleSlots(target: RescheduleTarget, day: string, now: Date = new Date()): Promise<RescheduleSlot[]> {
-    const free = await loadMasterDaySlots(supabase, {
-        bizId: target.bizId, staffId: target.staffId, day, serviceIds: [], durationMin: bookedDurationMin(target),
-    });
-    const minStart = now.getTime() + MIN_LEAD_MS;
-    const current = Date.parse(target.startAt);
-    return free
-        .filter((slot) => slot.staff_id === target.staffId && slot.branch_id === target.branchId &&
-            Date.parse(slot.start_at) >= minStart && Date.parse(slot.start_at) !== current)
-        .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
+/** Free starts of one day for the booking: same master, branch and length; its own time does not stand in the way. */
+export function loadRescheduleSlots(target: RescheduleTarget, day: string, now: Date = new Date()): Promise<FreeSlot[]> {
+    return loadMoveSlots(supabase, {
+        id: target.bookingId, staffId: target.staffId, branchId: target.branchId, durationMin: bookedDurationMin(target),
+    }, day, now);
 }
 
 type RescheduleResponse = { ok?: boolean; data?: { start_at?: string; end_at?: string; rescheduled?: boolean } };

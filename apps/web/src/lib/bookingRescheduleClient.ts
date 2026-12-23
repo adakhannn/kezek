@@ -1,4 +1,3 @@
-import { loadMasterDaySlots, type SlotsRpcClient } from '@shared-client/slots';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from '@/lib/bookingRequestClient';
@@ -7,33 +6,6 @@ import { acknowledgeBookingRequest, getBookingRequestHeaders } from '@/lib/booki
 export function rescheduleDays(timeZone: string, count = 30, now: Date = new Date()): string[] {
     return Array.from({ length: count }, (_, index) =>
         formatInTimeZone(new Date(now.getTime() + index * 86_400_000), timeZone, 'yyyy-MM-dd'));
-}
-
-export type RescheduleSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
-
-/** Slots offered from 30 minutes ahead, as the booking form does. */
-const MIN_LEAD_MS = 30 * 60_000;
-
-/**
- * Free starts of the same master for the booked duration on one day, in the booking's branch.
- * get_free_slots_complex_day_v1 takes any duration, so one source serves single and complex visits.
- * The booking's own time counts as taken there: starts overlapping it are not offered.
- */
-export async function loadRescheduleSlots(
-    supabase: SlotsRpcClient,
-    booking: { bizId: string; branchId: string; staffId: string; startAt: string; durationMin: number },
-    day: string,
-    now: Date = new Date(),
-): Promise<RescheduleSlot[]> {
-    // No service ids: the booked duration decides, whatever the services last now.
-    const slots = await loadMasterDaySlots(supabase, { bizId: booking.bizId, staffId: booking.staffId, day, serviceIds: [], durationMin: booking.durationMin })
-        .catch((error: { message?: string }) => { throw new Error(error?.message); });
-    const minStart = now.getTime() + MIN_LEAD_MS;
-    const current = Date.parse(booking.startAt);
-    return slots
-        .filter((slot) => slot.staff_id === booking.staffId && slot.branch_id === booking.branchId &&
-            Date.parse(slot.start_at) >= minStart && Date.parse(slot.start_at) !== current)
-        .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
 }
 
 export type RescheduleOutcome =

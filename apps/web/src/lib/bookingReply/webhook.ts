@@ -5,7 +5,6 @@ import { runBookingStep, type StepReply } from './steps';
 import { logDebug, logError } from '@/lib/log';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
-import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { telegramSenderHash } from '@/lib/telegramAssistant/config';
 import { answerTelegramCallbackQuery, editTelegramBotMessageText, sendTelegramBotMessage } from '@/lib/telegramBotApiService';
@@ -46,7 +45,7 @@ export async function handleBookingReplyUpdate(update: BookingReplyUpdate): Prom
         // Without a linked account: the bookings made in this very chat.
         const guestHash = data ? null : telegramSenderHash(from.id);
         const person = data ? { accountId: data.id } : guestHash ? { guestHash } : null;
-        reply = await runBookingStep({ admin, anon: createSupabaseAnonClient() as never, origin: getPublicSiteOrigin() }, person, press, locale);
+        reply = await runBookingStep({ admin, origin: getPublicSiteOrigin() }, person, press, locale);
         logDebug('BookingReply', 'A button of a reminder was pressed', { step: press.step, outcome: reply.outcome });
     } catch (error) {
         logError('BookingReply', 'A button of a reminder failed', error);

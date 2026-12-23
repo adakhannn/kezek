@@ -97,7 +97,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
         expect(await screen.findByText('Услуга a')).toBeTruthy();
         fireEvent.press(screen.getByText('Показать ещё'));
 
@@ -126,7 +126,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
         fireEvent.press(await screen.findByText('Показать ещё'));
         expect(await screen.findByText('Не удалось загрузить ещё записи')).toBeTruthy();
         expect(screen.getByText('Услуга a')).toBeTruthy();
@@ -165,7 +165,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
         expect(await screen.findByText('Стрижка + Борода')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Оставить отзыв'));

@@ -61,7 +61,7 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.forbidden': 'No access to this client',
     'clientCard.forbiddenHint': 'The business owner sees the card; a master sees only their own clients.',
     'clientCard.notFound': 'Client not found',
-    'clientCard.notFoundHint': 'This client has no bookings with your business.',
+    'clientCard.notFoundHint': 'There is no card if the person never booked with you or works in your business.',
     'clientCard.offline.title': 'No connection',
     'clientCard.offline.message': 'Data as of {time}',
     'clientCard.summary.title': 'Summary',

@@ -1,4 +1,4 @@
-import { loadAnyMasterSlotsPage, loadMasterDaySlots, parseSlotsPage, type SlotsCursor } from './slots';
+import { countsForMove, loadAnyMasterSlotsPage, loadMasterDaySlots, loadMoveSlots, parseSlotsPage, type SlotsCursor } from './slots';
 
 const slot = { staff_id: 'm1', branch_id: 'b1', start_at: '2026-12-22T04:00:00Z', end_at: '2026-12-22T05:00:00Z' };
 const cursor: SlotsCursor = { v: 1, scope: 's', staff_id: 'm1', start_at: null };
@@ -44,5 +44,33 @@ describe('free slots loader (audit M10)', () => {
         await expect(loadAnyMasterSlotsPage(client({ slots: [], next_cursor: cursor }), input)).rejects.toThrow('SLOTS_CURSOR_DID_NOT_ADVANCE');
         for (const bad of [null, { slots: [] }, { slots: [{ ...slot, start_at: 'x' }], next_cursor: null }]) expect(() => parseSlotsPage(bad)).toThrow('INVALID_SLOTS_PAGE');
         expect(() => parseSlotsPage({ slots: [], next_cursor: { v: 2 } })).toThrow('INVALID_SLOTS_CURSOR');
+    });
+});
+
+describe('moving a client\'s own booking (B-047)', () => {
+    const booking = { id: 'b', staffId: 'm1', branchId: 'b1', durationMin: 60 };
+    const now = new Date('2026-12-22T04:00:00Z');
+
+    test('the starts come from the booking itself, from 30 minutes ahead, with the booked length', async () => {
+        const db = client(['2026-12-22T04:15:00+00:00', '2026-12-22T04:30:00+00:00', '2026-12-22T05:15:00+00:00']);
+        await expect(loadMoveSlots(db, booking, '2026-12-22', now)).resolves.toEqual([
+            { staff_id: 'm1', branch_id: 'b1', start_at: '2026-12-22T04:30:00+00:00', end_at: '2026-12-22T05:30:00.000Z' },
+            { staff_id: 'm1', branch_id: 'b1', start_at: '2026-12-22T05:15:00+00:00', end_at: '2026-12-22T06:15:00.000Z' },
+        ]);
+        expect(db.rpc).toHaveBeenCalledWith('client_booking_move_starts', { p_booking_id: 'b', p_day: '2026-12-22' });
+    });
+
+    test('a refusal and an answer of another shape are errors, never an empty day', async () => {
+        const error = { message: 'BOOKING_NOT_FOUND', code: 'P0002' };
+        await expect(loadMoveSlots(client(null, error), booking, '2026-12-22', now)).rejects.toBe(error);
+        for (const bad of [null, {}, ['x'], [1]]) await expect(loadMoveSlots(client(bad), booking, '2026-12-22', now)).rejects.toThrow('INVALID_MOVE_STARTS');
+    });
+
+    test('«no free time» on the booking\'s own day is not known; a day off and the other days are', () => {
+        const counts = new Map([['d1', { state: 'full' }], ['d2', { state: 'full' }], ['d3', { state: 'off' }], ['d4', { state: 'open' }]]);
+        expect([...countsForMove(counts, 'd1')!.keys()]).toEqual(['d2', 'd3', 'd4']);
+        expect(countsForMove(counts, 'd3')).toBe(counts);
+        expect(countsForMove(counts, 'd4')).toBe(counts);
+        expect(countsForMove(null, 'd1')).toBeNull();
     });
 });

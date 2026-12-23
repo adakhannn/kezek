@@ -123,6 +123,7 @@ export const clientsKy: Record<keyof typeof clientsRu, string> = {
     'clients.card.whatsapp': 'WhatsApp',
     'clients.card.close': 'Жабуу',
     'clients.card.notFound': 'Кардар табылган жок',
+    'clients.card.notFoundHint': 'Адам сизге жазылбаса же өзү бизнесиңизде иштесе, карточкасы болбойт.',
     'clients.card.summary.lastVisit': 'Акыркы келүү',
     'clients.card.summary.visits': 'Келүүлөр',
     'clients.card.summary.noShows': 'Келбей калган',

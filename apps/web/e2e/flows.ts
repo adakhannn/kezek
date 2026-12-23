@@ -285,6 +285,14 @@ export async function shiftSummaryAmount(page: Page, label: string): Promise<num
     return Number(text.replace(/[^\d,.-]/g, '').replace(',', '.'));
 }
 
+/** A service of the form of a new booking, by its name: the option also says the minutes and, to the owner, the price. */
+export async function chooseService(page: Page, name = 'Стрижка') {
+    const service = page.getByLabel('Услуга', { exact: true });
+    const option = service.locator('option', { hasText: name });
+    await expect(option).toHaveCount(1);
+    await service.selectOption(await option.getAttribute('value'));
+}
+
 /** The owner books a client for tomorrow with «E2E Мастер»: a new guest, or (null) the account of the seed. Returns the start of the booking id. */
 export async function bookForMaster(page: Page, clientName: string | null): Promise<string> {
     await openBookingsTab(page, 'Новая запись');
@@ -292,9 +300,7 @@ export async function bookForMaster(page: Page, clientName: string | null): Prom
     await page.getByRole('button', { name: 'Завтра', exact: true }).click();
     await expect(page.getByLabel('Дата', { exact: true })).toHaveValue(businessDate(1));
     await page.getByLabel('Мастер', { exact: true }).selectOption({ label: 'E2E Мастер' });
-    const service = page.getByLabel('Услуга', { exact: true });
-    await expect(service.locator('option', { hasText: 'Стрижка' })).toHaveCount(1);
-    await service.selectOption({ label: 'Стрижка · 30 мин' });
+    await chooseService(page);
     const time = page.getByLabel('Время', { exact: true });
     await expect(time).toBeEnabled({ timeout: 15_000 });
     await time.selectOption({ index: 1 });

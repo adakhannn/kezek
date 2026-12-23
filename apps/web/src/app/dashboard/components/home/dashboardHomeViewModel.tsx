@@ -93,12 +93,12 @@ export function getDashboardHomeViewModel(
           }
         : props.needOnboarding
         ? {
-              title: t('dashboard.commandCenter.focus.setupTitle', 'Сначала доведите кабинет до рабочего состояния'),
+              title: t('dashboard.commandCenter.focus.setupTitle', 'Следующий шаг запуска'),
               description:
                   nextItem?.hint ??
                   t(
                       'dashboard.commandCenter.focus.setupDesc',
-                      'Добавьте базовые сущности и проверьте настройки, чтобы команда и клиенты могли работать без блокеров.',
+                      'Проверьте филиалы, услуги и мастеров, чтобы клиенты могли записаться.',
                   ),
               ctaLabel: t('dashboard.commandCenter.focus.setupCta', 'Завершить настройку'),
               href: nextItem?.href ?? '/dashboard/bookings',
@@ -173,7 +173,7 @@ export function getDashboardHomeViewModel(
             key: 'activeServices',
             value: props.servicesActive,
             title: t('dashboard.kpi.activeServices', 'Активные услуги'),
-            hint: t('dashboard.kpi.activeServicesHint', 'доступны для записи'),
+            hint: t('dashboard.kpi.activeServicesHint', 'во всех филиалах'),
             href: '/dashboard/services',
             actionLabel: t('dashboard.kpi.goToServices', 'Перейти к услугам'),
             borderClassName: 'border-[var(--status-info-border)] hover:border-[var(--status-info-border)]',

@@ -210,7 +210,6 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
     return (
         <WorkspaceSidebarShell
             title={t('dashboard.sidebar.title', 'Бизнес')}
-            subtitle={`ID: ${bizId.slice(0, 8)}...`}
             badge={t('dashboard.sidebar.workspaceBadge', 'Owner Workspace')}
             items={navItems}
             pathname={pathname}

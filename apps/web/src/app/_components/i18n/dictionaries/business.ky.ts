@@ -8,6 +8,7 @@ export const businessKy = {
     'business.apply.page.title': 'Бизнести Kezekке кошуу',
     'business.apply.page.authenticatedDescription': 'Арызды толтуруңуз — текшерүүдөн кийин бизнес аккаунтуңузга байланыштырылат.',
     'business.apply.page.guestDescription': 'Арыз жана түзүлгөн бизнес сизге байланыштырылышы үчүн адегенде Kezekке кириңиз.',
+    'business.apply.page.about': 'Kezek бизнеске эмне берет',
     'business.apply.gate.title': 'Арыз жөнөтүүдөн мурун кириңиз',
     'business.apply.gate.description': 'Бул бир мүнөткө жетпейт. Арыз жактырылгандан кийин бизнес дароо аккаунтуңузда пайда болот.',
     'business.apply.gate.signIn': 'Кирүү жана улантуу',

@@ -65,7 +65,8 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
                                 ) : null}
                                 {candidate.action === 'choose_staff' ? (
                                     <p className="type-caption text-[var(--status-warning)]">
-                                        {t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')}
+                                        {t('booking.rebook.staffUnavailableNamed')
+                                            .replace('{name}', candidate.staff ? formatStaffName(candidate.staff.full_name, locale) : t('booking.review.master'))}
                                     </p>
                                 ) : null}
                                 {candidate.action === 'business_page' ? (

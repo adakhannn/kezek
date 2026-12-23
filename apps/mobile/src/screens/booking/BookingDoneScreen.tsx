@@ -1,5 +1,5 @@
 import { useContext, useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -13,12 +13,16 @@ import SuccessCheck from '../../components/ui/SuccessCheck';
 import { colors } from '../../constants/colors';
 import { motion } from '../../constants/motion';
 import { layout, space, typeScale } from '../../constants/theme';
+import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
 import { successHaptic } from '../../lib/haptics';
+import { bookingCalendarUrl } from '../../lib/webLinks';
 import type { RootStackParamList } from '../../navigation/types';
+import { shortAddress } from '../../utils/address';
 import { getStatusText } from '../../utils/i18n';
 import { loadBookingDetails } from '../bookingDetails/bookingDetailsLoad';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
+import { formatBookingPrice } from './bookingFormat';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -26,13 +30,15 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  * «Вы записаны» (direction C §5.5: `display` title, the visit in `time`, salon · master in `caption`
  * ink2): the moment that says the booking exists, between «Записаться»
  * and the booking details. The check with the ribbon ring and one success haptic, the visit in one
- * line, the salon and master, the status the salon gave it (with a line when it still has to
- * confirm), then «Открыть запись» or «На главную». The flow is gone from the stack under it.
+ * line, the salon and master, where and for how much, the status the salon gave it (with a line when
+ * it still has to confirm), then «Открыть запись», «Добавить в календарь» or «На главную». The flow is
+ * gone from the stack under it.
  */
 export default function BookingDoneScreen() {
     const navigation = useNavigation<NavigationProp>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'BookingDone'>>();
     const { t, locale } = useLanguage();
+    const { showToast } = useToast();
     const reduceMotion = useReducedMotion();
     const insets = useContext(SafeAreaInsetsContext);
     // The details screen reads the same query: opening the booking next shows it at once.
@@ -43,6 +49,11 @@ export default function BookingDoneScreen() {
     });
     const status = booking.data?.booking.status ?? null;
     const visitor = booking.data?.booking.visitor_name;
+    const address = shortAddress(booking.data?.booking.branch?.address);
+    const price = formatBookingPrice(booking.data?.booking.service, t);
+    const addToCalendar = () => {
+        Linking.openURL(bookingCalendarUrl(params.id)).catch(() => showToast(t('booking.keep.calendarFailed'), 'error'));
+    };
 
     useEffect(() => {
         successHaptic();
@@ -65,6 +76,13 @@ export default function BookingDoneScreen() {
                         testID="booking-done-open"
                     />
                     <Button
+                        title={t('booking.keep.calendar')}
+                        onPress={addToCalendar}
+                        variant="outline"
+                        fullWidth
+                        testID="booking-done-calendar"
+                    />
+                    <Button
                         title={t('booking.done.home')}
                         onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Home' } }] })}
                         variant="ghost"
@@ -79,6 +97,8 @@ export default function BookingDoneScreen() {
                 <Text style={styles.title} accessibilityRole="header">{t('booking.done.title')}</Text>
                 {params.when ? <Text style={styles.when} testID="booking-done-when">{params.when}</Text> : null}
                 <Text style={styles.meta} testID="booking-done-meta">{[params.salon, params.master].filter(Boolean).join(' · ')}</Text>
+                {address ? <Text style={styles.meta} testID="booking-done-address">{address}</Text> : null}
+                {price ? <Text style={styles.meta} testID="booking-done-price">{`${t('booking.review.price')}: ${price}`}</Text> : null}
                 {visitor ? <Text style={styles.meta} testID="booking-done-visitor">{t('clientChat.draft.for', { name: visitor })}</Text> : null}
                 {status ? (
                     <StatusPill

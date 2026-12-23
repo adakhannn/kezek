@@ -4,22 +4,6 @@
 
 ## Компоненты
 
-### BookingCard
-Карточка бронирования с едиными стилями статусов.
-
-```tsx
-import { BookingCard } from '@/components/dashboard';
-
-<BookingCard
-    id="booking-id"
-    startISO="2024-01-01T10:00:00Z"
-    endISO="2024-01-01T11:00:00Z"
-    status="confirmed"
-    timezone="Asia/Bishkek"
-    href="/booking/123"
-/>
-```
-
 ### ShiftCard
 Карточка смены с возможностью раскрытия.
 
@@ -110,12 +94,11 @@ import { ConfirmDialog } from '@/components/dashboard';
 
 - `spacing` - отступы
 - `sizes` - размеры компонентов, иконок, текста
-- `bookingStatusColors` - цвета статусов бронирований
 - `shiftStatusColors` - цвета статусов смен
 - `statusIcons` - иконки статусов
 
 ```tsx
-import { spacing, sizes, bookingStatusColors } from '@/components/dashboard/tokens';
+import { spacing, sizes, shiftStatusColors } from '@/components/dashboard/tokens';
 ```
 
 ## Использование
@@ -124,14 +107,12 @@ import { spacing, sizes, bookingStatusColors } from '@/components/dashboard/toke
 
 ```tsx
 import {
-    BookingCard,
     ShiftCard,
     StatusPanel,
     StatusItem,
     FilterPanel,
     FilterSelect,
     ConfirmDialog,
-    bookingStatusColors,
     spacing,
     sizes,
 } from '@/components/dashboard';

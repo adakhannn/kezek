@@ -188,6 +188,27 @@ describe('salon page (direction C §5.2)', () => {
         expect(screen.queryByTestId('panel-pick-hint')).toBeNull();
     });
 
+    it('a branch or a master without services: one sentence, no «мест нет» and no «Выберите услуги»', async () => {
+        setLanguage('ru');
+        answer = { mask: '00000000', freeCount: 0, nearest: null };
+        const elsewhere = { ...fixture, services: fixture.services.map((service) => ({ ...service, branch_id: 'branch-9' })) } as typeof fixture;
+        const view = render(<BusinessInfo data={elsewhere} />);
+        expect(screen.getByText('В этом филиале пока нет услуг для онлайн-записи')).toBeTruthy();
+        expect(screen.queryByTestId('availability-panel-scope')).toBeNull();
+        expect(screen.queryByTestId('panel-pick-hint')).toBeNull();
+        view.unmount();
+
+        (useServiceStaff as jest.Mock).mockReturnValue({ data: links.filter((link) => link.staff_id === 'staff-1') });
+        render(<BusinessInfo data={fixture} />);
+        expect(screen.getByTestId('availability-panel-scope').textContent).toBe('Все мастера');
+        fireEvent.click(screen.getByRole('button', { name: 'Показать услуги мастера Nail master' }));
+        expect(screen.getByText('У этого мастера нет услуг в этом филиале')).toBeTruthy();
+        expect(screen.queryByTestId('availability-panel-scope')).toBeNull();
+        // The way back: the master's chip over the empty list.
+        fireEvent.click(screen.getByRole('button', { name: 'Убрать мастера' }));
+        expect(screen.getByTestId('availability-panel-scope').textContent).toBe('Все мастера');
+    });
+
     it('names the nearest time on a day without free time and moves the panel there', async () => {
         setLanguage('ru');
         const today = homeToday();

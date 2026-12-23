@@ -3,7 +3,7 @@ import { enUS, ru } from 'date-fns/locale';
 
 import { formatKyDate } from '../i18n/kyDate';
 import type { Locale } from '../i18n/locale';
-import { createTranslate } from '../i18n/translate';
+import { createTranslate, type Translate } from '../i18n/translate';
 
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
@@ -95,13 +95,17 @@ export function formatNumber(value: number, locale: Locale, maxFractionDigits = 
     return `${negative && rounded !== 0 ? MINUS : ''}${grouped}${fraction ? decimalMark + fraction : ''}`;
 }
 
-/**
- * Hours worked with one decimal at most («7,5», «8»). A shift shorter than three minutes rounds to
- * zero and reads «0,0» (en «0.0»): a measured duration, never a dash for «unknown».
- */
-export function formatHours(value: number, locale: Locale): string {
-    const text = formatNumber(value, locale, 1);
-    return text === '0' ? `0${locale === 'en' ? '.' : ','}0` : text;
+/** A length of time as people say it: «45 мин», «1 ч», «1 ч 40 мин»; a measured zero is «0 мин», not a dash. */
+export function durationText(minutes: number, t: Translate): string {
+    if (minutes < 60) return t('booking.duration.minutes', { minutes });
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? t('booking.chips.hours', { hours }) : t('booking.chips.hoursMinutes', { hours, minutes: rest });
+}
+
+/** The hours of a shift, kept as a decimal number (7.5), in the same words: «7 ч 30 мин». */
+export function workedTimeText(hours: number, t: Translate): string {
+    return durationText(Math.max(0, Math.round(hours * 60)) || 0, t);
 }
 
 /**
