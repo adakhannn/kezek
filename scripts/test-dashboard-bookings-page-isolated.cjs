@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyStatusCorrection, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -117,6 +117,12 @@ let created = false;
             liveFunctionSql('public.finance_can_manage_business(uuid,uuid)'),
         ].join('\n'));
         await sql(read('20261118190000_dashboard_bookings_page.sql'));
+        // 20261231660000: until when a finished visit may be corrected, on every row.
+        await sql(`create schema private;
+            create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid);
+            create table public.booking_events(booking_id uuid not null, old_status text, new_status text, created_at timestamptz not null default now());`);
+        await sql(['private.booking_correction_until(uuid)', 'private.booking_correctable_until(public.bookings)'].map(liveFunctionSql).join('\n'));
+        await applyStatusCorrection(sql);
 
         const page = async (args, who = manager) => JSON.parse(await sql(`${as('authenticated', who)} ${callA(args)}`));
 
@@ -191,6 +197,15 @@ let created = false;
             from pg_proc where proname = 'dashboard_bookings_page'`), 'true,s,search_path=pg_catalog, public');
         const all = await page(`p_status => 'any', p_limit => 100, p_offset => 0`);
         assert.ok(!all.rows.some((row) => row.branch_id === branchB));
+
+        // (12) only a visit marked within the last 24 hours says until when; after a review it is final
+        const until = async (rowId) => (await page(`p_search => '${rowId}'`)).rows[0].correctable_until;
+        assert.equal(await until(oldest), null, 'nobody marked it');
+        await sql(`insert into public.booking_events values ('${oldest}', 'confirmed', 'paid', now() - interval '1 hour'), ('${legacy}', 'hold', 'confirmed', now())`);
+        assert.ok(Math.abs(new Date(await until(oldest)) - Date.now() - 23 * 3600e3) < 120e3, 'a day from the mark');
+        assert.equal(await until(legacy), null, 'not finished');
+        await sql(`insert into public.reviews(booking_id) values ('${oldest}')`);
+        assert.equal(await until(oldest), null, 'the client was there');
 
         // A large business stays fast: 20k bookings, a search scans them within a second.
         await sql(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_name, client_phone, status, start_at, end_at)

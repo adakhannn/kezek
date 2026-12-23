@@ -5,12 +5,15 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CancelReason } from '@core-domain/booking';
+import { isCorrectable } from '@shared-client/bookingCorrection';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
+import { formatVisitWhen } from '@shared-client/visitFormat';
 
 import BookingHistorySection, { bookingHistoryKey } from '../../../components/BookingHistorySection';
 import BookingTeamActions from '../../../components/BookingTeamActions';
 import { useCancelReason } from '../../../components/CancelReasonSheet';
 import ClientContactActions from '../../../components/ClientContactActions';
+import { useCorrectStatus } from '../../../components/CorrectStatusSheet';
 import Card from '../../../components/ui/Card';
 import EmptyState from '../../../components/ui/EmptyState';
 import ListRow, { KeyValueRow, ListGroup } from '../../../components/ui/ListRow';
@@ -55,7 +58,7 @@ export const manageBookingDetailsKey = (bizId: string, bookingId: string) => ['m
 /**
  * One booking in the business cabinet (the website's /dashboard/bookings card): the visit, the
  * client with contacts, the master and branch, and what the owner or manager may do with it now
- * (confirm, mark attended / no-show, cancel; the domain rules of the list). The client's screen
+ * (confirm, mark attended / no-show, cancel; the domain rules of the list; for a day after the visit, correct a wrong mark). The client's screen
  * (BookingDetails) stays for the client and the master's push.
  */
 export default function ManageBookingDetailsScreen() {
@@ -66,6 +69,7 @@ export default function ManageBookingDetailsScreen() {
     const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
     const { askReason, sheet } = useCancelReason();
+    const { correctStatus, sheet: correctionSheet } = useCorrectStatus(bookingId);
     const { showToast } = useToast();
     const { now } = useNow();
     const queryClient = useQueryClient();
@@ -154,7 +158,7 @@ export default function ManageBookingDetailsScreen() {
             </Card>
 
             {/* A master's «Не смогу принять» waits for a decision: before the details. */}
-            <BookingTeamActions bookingId={bookingId} startAt={row.start_at} timezone={timezone} ownCancel={false} openMove={params.move} />
+            <BookingTeamActions bookingId={bookingId} startAt={row.start_at} timezone={timezone} ownActions openMove={params.move} />
 
             <Section gap={space.md}>
                 <PinnedNotesNotice text={pinnedText(pinned, bookingId)} testID="manage-booking-pinned" />
@@ -184,7 +188,18 @@ export default function ManageBookingDetailsScreen() {
             </Section>
 
             <Section title={t('ops.bookings.details.actions')}>
-                {actions.length === 0 ? (
+                {isCorrectable(row.correctable_until, now) ? (
+                    <ListGroup inset>
+                        <ListRow
+                            icon="create-outline"
+                            title={t('bookingCorrect.open')}
+                            subtitle={t('bookingCorrect.until', { when: formatVisitWhen(row.correctable_until, null, locale, timezone) })}
+                            onPress={() => correctStatus(row.status === 'paid' ? 'no_show' : 'paid')}
+                            chevron={false}
+                            testID="manage-booking-correct"
+                        />
+                    </ListGroup>
+                ) : actions.length === 0 ? (
                     <View style={styles.notice} testID="manage-booking-final">
                         <Ionicons name="information-circle-outline" size={18} color={colors.tone.info.fg} />
                         <Text style={styles.noticeText}>{t('ops.bookings.details.final')}</Text>
@@ -209,6 +224,7 @@ export default function ManageBookingDetailsScreen() {
             </Section>
             <BookingHistorySection bookingId={bookingId} timezone={timezone} />
             {sheet}
+            {correctionSheet}
         </Screen>
     );
 }

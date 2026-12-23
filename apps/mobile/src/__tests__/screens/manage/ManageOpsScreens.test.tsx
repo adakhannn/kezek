@@ -470,6 +470,31 @@ describe('business management screens', () => {
         expect(screen.getByLabelText('Клиент: Клиент')).toBeTruthy();
     });
 
+    test('business booking card: a finished visit is corrected for a day, then it is final', async () => {
+        const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+        mockApi(() => ({ ok: true, data: { booking_id: 'b-12345678', status: 'no_show', applied: false, already: false, until: null, money: 'none', benefit: null, line: null, sum: null, shift: null } }));
+        const finished = (until: string) => rpc.mockResolvedValue({
+            data: { total: 1, rows: [{
+                id: 'b-12345678', status: 'paid', start_at: inHours(-3), end_at: inHours(-2), branch_id: null,
+                staff_id: 's-1', client_id: 'u-1', client_name: 'Айбек', client_phone: null, service: { name_ru: 'Стрижка', name_ky: null, name_en: null },
+                staff_name: 'Азамат', booking_services: [], correctable_until: until,
+            }] },
+            error: null,
+        });
+        finished(inHours(20));
+        const { unmount } = renderScreen(ManageBookingDetailsScreen);
+        fireEvent.press(await screen.findByTestId('manage-booking-correct'));
+        expect(screen.getByText(/^Можно до /)).toBeTruthy();
+        expect(screen.queryByTestId('manage-booking-final')).toBeNull();
+        expect(await screen.findByText('Исправить на «Не пришёл»?')).toBeTruthy();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/correct-status', expect.objectContaining({ body: JSON.stringify({ attended: false }) })));
+        unmount();
+        finished(inHours(-1));
+        renderScreen(ManageBookingDetailsScreen);
+        expect(await screen.findByTestId('manage-booking-final')).toBeTruthy();
+        expect(screen.queryByTestId('manage-booking-correct')).toBeNull();
+    });
+
     test('day calendar rows name the service and the client, never the id', async () => {
         mockApi(() => ({ ok: true }));
         const from = supabase.from as jest.Mock;

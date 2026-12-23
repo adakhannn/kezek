@@ -36,6 +36,7 @@ import { useBookingSlotsState } from './hooks/useBookingSlotsState';
 import { BOOKING_STEP, useBookingSteps } from './hooks/useBookingSteps';
 import { useBookingViewerMeta } from './hooks/useBookingViewerMeta';
 import { useBookingWindowLocations } from './hooks/useBookingWindowLocations';
+import { useClientPhone } from './hooks/useClientPhone';
 import { useDayCounts } from './hooks/useDayCounts';
 import { useGuestBooking } from './hooks/useGuestBooking';
 import { useNearestFreeDayAfter, useNearestSlotDay } from './hooks/useNearestSlotDay';
@@ -268,6 +269,7 @@ export default function BookingForm({ data }: { data: Data }) {
     const [authSlot, setAuthSlot] = useState<{ time: Date; staffId: string | null } | null>(null);
     const [exitOpen, setExitOpen] = useState(false);
     const [visitor, setVisitor] = useState<Visitor>(null);
+    const clientPhone = useClientPhone(isAuthed, t);
 
     const { createBooking, loading: bookingLoading } = useBookingCreation({
         businessTz,
@@ -283,6 +285,7 @@ export default function BookingForm({ data }: { data: Data }) {
             setSlotChoice(null);
             refreshAvailability();
         },
+        onPhoneRequired: clientPhone.ask,
         onAuthChoiceRequest: (slotTime, slotStaffId) => {
             setAuthSlot({ time: slotTime, staffId: slotStaffId || null });
             setAuthChoiceModalOpen(true);
@@ -724,6 +727,8 @@ export default function BookingForm({ data }: { data: Data }) {
                 }}
                 visitor={visitor}
                 onVisitorChange={(name) => setVisitor(name === null ? null : { name, error: null })}
+                phone={clientPhone.field}
+                phoneInput={clientPhone.input}
                 promotions={branchPromotions}
                 signedIn={isAuthed}
                 guestNote={isAuthed ? null : t('booking.review.guestNote', 'После «Записаться» войдите в аккаунт или продолжите без регистрации — понадобятся имя и телефон.')}
@@ -742,9 +747,10 @@ export default function BookingForm({ data }: { data: Data }) {
                 const visitorName = isAuthed && visitor ? normalizePersonName(visitor.name) : undefined;
                 if (visitorName === null) {
                     setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid', 'Укажите имя буквами, без цифр') });
-                    return;
                 }
-                void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId, visitorName);
+                const phone = clientPhone.read();
+                if (visitorName === null || phone === null) return;
+                void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId, visitorName, phone);
             },
             testId: 'booking-submit',
         };

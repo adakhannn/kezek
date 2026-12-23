@@ -599,6 +599,37 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_correctable_until(public.bookings)
+CREATE OR REPLACE FUNCTION private.booking_correctable_until(p_booking public.bookings)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select c.until
+      from (select case when p_booking.status::text in ('paid', 'no_show') then private.booking_correction_until(p_booking.id) end as until) c
+     where c.until > now()
+       and not (p_booking.status::text = 'paid' and exists (select 1 from public.reviews r where r.booking_id = p_booking.id));
+$function$
+;
+
+-- signature: private.booking_correction_until(uuid)
+CREATE OR REPLACE FUNCTION private.booking_correction_until(p_booking uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    -- The first mark since the visit was last open: a correction is a mark too, and does not start the day again.
+    select min(e.created_at) + interval '24 hours'
+      from public.booking_events e
+     where e.booking_id = p_booking and e.new_status in ('paid', 'no_show')
+       and not exists (select 1 from public.booking_events x
+            where x.booking_id = p_booking and x.created_at > e.created_at
+              and x.old_status in ('paid', 'no_show') and x.new_status not in ('paid', 'no_show'));
+$function$
+;
+
 -- signature: private.booking_created_event(uuid,uuid,text,boolean)
 CREATE OR REPLACE FUNCTION private.booking_created_event(p_booking_id uuid, p_actor uuid, p_via text, p_by_client boolean)
  RETURNS void
@@ -690,7 +721,7 @@ begin
         elsif v_stack ~ '\m(save|close)_staff_shift_command' then v_via := 'shift'; end if;
         -- A client acts as one only for themselves: a manager working in the cabinet or the queue keeps their role.
         v_role := private.booking_actor_role(v_actor, new.biz_id, new.branch_id,
-            case when v_stack ~ '\m(cancel_booking_by_business|move_booking_by_business|mark_booking_attendance_command|(save|close)_staff_shift_command)' then null else new.client_id end);
+            case when v_stack ~ '\m(cancel_booking_by_business|move_booking_by_business|mark_booking_attendance_command|correct_booking_status_command|(save|close)_staff_shift_command)' then null else new.client_id end);
         v_via := coalesce(v_via, case v_role when 'client' then 'client' when 'system' then 'job' else 'cabinet' end);
     end if;
 
@@ -1879,6 +1910,20 @@ begin
         select 1 from public.client_chat_threads t where t.id = p_thread and t.telegram_sent_id is not null) then now() + interval '1 minute' else now() end)
     on conflict (thread_id, audience) where status = 'pending' do nothing;
 end;
+$function$
+;
+
+-- signature: private.client_contact_phone(uuid)
+CREATE OR REPLACE FUNCTION private.client_contact_phone(p_user uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(public.normalize_booking_phone(p.phone), public.normalize_booking_phone(u.phone),
+                    case when p.whatsapp_verified then public.normalize_booking_phone(p.whatsapp_phone) end)
+      from auth.users u left join public.profiles p on p.id = u.id
+     where u.id = p_user;
 $function$
 ;
 
@@ -5020,7 +5065,8 @@ begin
         union select v_booking.service_id where v_booking.service_id is not null
             and not exists (select 1 from public.booking_services bs where bs.booking_id = p_booking_id));
     -- The package's own terms (D1); a cancelled package never matches; a prepaid package first, then the card that
-    -- gives the most, then the earliest expiry; a card giving nothing does not use a visit (M4). Not a visit before the
+    -- gives the most, then the earliest expiry; a card giving nothing does not use a visit (M4). Before all of them the one a
+    -- correction of the status gave the visit back to (20261231660000). Not a visit before the
     -- sale, nor a booking whose shift line was entered before the sale (S1: created_at only, whatever the line
     -- carries); not a package already reverted for this booking (M2).
     select cvp.id into v_package_id
@@ -5035,11 +5081,16 @@ begin
         and (cvp.service_id is null or cvp.service_id = any(v_services))
         and (cvp.branch_ids is null or array_length(cvp.branch_ids, 1) is null or v_booking.branch_id = any(cvp.branch_ids))
         and not exists (select 1 from public.client_visit_package_uses u
-            where u.booking_id = p_booking_id and u.client_visit_package_id = cvp.id)
+            where u.booking_id = p_booking_id and u.client_visit_package_id = cvp.id
+              -- 20261231660000: a visit given back only because the status of the booking was corrected is debited again when
+              -- the status is corrected back.
+              and not (u.reverted_at is not null and u.status_correction))
         and not exists (select 1 from public.staff_shift_items i
             where i.booking_id = p_booking_id and i.created_at < cvp.purchased_at)
         and (cvp.kind = 'prepaid' or q.card_benefit > 0)
-    order by (cvp.kind <> 'prepaid'), q.card_benefit desc nulls first, cvp.valid_until, cvp.id
+    order by exists (select 1 from public.client_visit_package_uses u where u.booking_id = p_booking_id and u.client_visit_package_id = cvp.id
+            and u.reverted_at is not null and u.status_correction) desc,
+        (cvp.kind <> 'prepaid'), q.card_benefit desc nulls first, cvp.valid_until, cvp.id
     limit 1;
     return v_package_id;
 end;
@@ -8225,6 +8276,10 @@ begin
         'created_by', (select jsonb_build_object('actor_role', c.actor_role, 'via', c.via,
                 'actor_name', case when c.actor_role <> 'client' then private.booking_actor_name(c.actor_id, c.biz_id) end)
             from public.booking_events c where c.booking_id = p_booking_id and c.kind = 'created' order by c.created_at, c.id limit 1),
+        -- 20261231660000: «Выполнено» or «Не пришёл» may still be corrected; the owner does it, the rest of the team reads until when.
+        'correction', (select jsonb_build_object('to', case when v_booking.status::text = 'paid' then 'no_show' else 'paid' end,
+                'until', c.until, 'allowed', public.finance_can_manage_business(p_actor_id, v_booking.biz_id))
+            from (select private.booking_correctable_until(v_booking) as until) c where c.until is not null),
         'request', case when v_request.id is not null then jsonb_build_object('id', v_request.id, 'at', v_request.created_at,
             'staff_name', private.booking_actor_name(v_request.requested_by, v_booking.biz_id), 'mine', v_mine,
             'reason_code', v_request.reason_code, 'reason_text', v_request.reason_text) end,
@@ -8237,6 +8292,7 @@ begin
             select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'at', e.created_at,
                        'actor_role', e.actor_role, 'actor_name', case when e.actor_role <> 'client' then private.booking_actor_name(e.actor_id, e.biz_id) end,
                        'via', e.via, 'reason_code', e.reason_code, 'reason_text', e.reason_text, 'client_told', e.client_told,
+                       'correction', e.kind in ('attended', 'no_show') and e.old_status in ('paid', 'no_show'),
                        'after_move', private.booking_event_after_move(e.booking_id, e.kind, e.actor_role, e.notification_revision),
                        'old_start_at', e.old_start_at, 'new_start_at', e.new_start_at,
                        'old_staff_name', (select s.full_name from public.staff s where s.id = e.old_staff_id),
@@ -11598,6 +11654,14 @@ begin
         confirms:=old.status::text='hold' and new.status::text in ('confirmed','paid');
     end if;
     perform 1 from public.staff where id=new.staff_id for update;
+    -- 20261231660000: the owner corrects a visit that took place («Не пришёл» to «Выполнено», correct_booking_status_command names
+    -- the booking): it lands nowhere new, whatever the schedule became since. Another booking in its time is still refused, by no_overlap.
+    if TG_OP='UPDATE' and old.status::text='no_show' and new.status::text='paid'
+        and current_setting('kezek.status_correction',true)=new.id::text
+        and new.staff_id=old.staff_id and new.branch_id is not distinct from old.branch_id
+        and new.start_at=old.start_at and new.end_at=old.end_at then
+        return new;
+    end if;
     if new.status::text in ('hold','confirmed','paid')
         and (TG_OP='INSERT' or confirms or (not stays and (new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
              or new.staff_id is distinct from old.staff_id
@@ -13889,6 +13953,218 @@ AS $function$
 $function$
 ;
 
+-- signature: public.correct_booking_status_command(uuid,uuid,uuid,boolean,text,boolean,numeric,text,bigint)
+CREATE OR REPLACE FUNCTION public.correct_booking_status_command(p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean, p_reason text, p_apply boolean DEFAULT false, p_amount numeric DEFAULT NULL::numeric, p_payment_method text DEFAULT NULL::text, p_expected_revision bigint DEFAULT NULL::bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_role text := coalesce(nullif(current_setting('role', true), 'none'), session_user);
+    -- Why the package visit or the promotion came back, in the owner's language (the site gives the words).
+    v_reason text := btrim(coalesce(p_reason, ''));
+    v_target public.booking_status;
+    v_seen public.bookings%rowtype; v_booking public.bookings%rowtype; v_after public.bookings%rowtype;
+    v_shift public.staff_shifts%rowtype; v_counted public.staff_shifts%rowtype; v_line public.staff_shift_items%rowtype;
+    v_until timestamptz; v_finance boolean;
+    v_sign integer := 0; -- the line leaves the shift (-1), enters it (1), or no money moves (0)
+    v_kept jsonb; -- {line, benefit}: the line a correction took out of the shift
+    v_restored boolean := false; -- it returns as it was
+    v_base numeric; v_method text; v_name text; v_benefit jsonb; v_given jsonb; v_pm numeric; v_ps numeric; v_money record; v_use uuid;
+begin
+    if v_role not in ('service_role', 'postgres', 'supabase_admin') or p_actor_id is null
+        or not public.finance_can_manage_business(p_actor_id, p_biz_id) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    if p_attended is null then raise exception using errcode = '22023', message = 'ATTENDANCE_REQUIRED'; end if;
+    if length(v_reason) not between 3 and 500 then raise exception using errcode = '22023', message = 'CORRECTION_REASON_REQUIRED'; end if;
+    v_target := case when p_attended then 'paid' else 'no_show' end;
+
+    -- The lock order of save and close: the master, the shift, the booking.
+    select * into v_seen from public.bookings where id = p_booking_id;
+    if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    if v_seen.biz_id is distinct from p_biz_id then raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN'; end if;
+    perform 1 from public.staff where id = v_seen.staff_id for update;
+    -- «Финансы» are not switched while the money is counted (docs/BUSINESS_SECTIONS.md).
+    perform pg_advisory_xact_lock_shared(hashtextextended('section:' || p_biz_id::text || ':finance', 0));
+    v_finance := private.business_section_on(p_biz_id, 'finance');
+    select * into v_line from public.staff_shift_items where booking_id = p_booking_id;
+    -- One shift a day for a master; a booking's line is always in the shift of its master and day (SHIFT_BOOKING_SCOPE).
+    select * into v_shift from public.staff_shifts
+     where biz_id = p_biz_id and staff_id = v_seen.staff_id
+       and (id = v_line.shift_id or (v_line.id is null
+            and shift_date = (v_seen.start_at at time zone public.finance_business_timezone(p_biz_id))::date))
+     for update;
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if row(v_booking.biz_id, v_booking.staff_id, v_booking.start_at) is distinct from row(v_seen.biz_id, v_seen.staff_id, v_seen.start_at)
+        or (v_line.id is not null and v_shift.id is null) then
+        raise exception using errcode = 'PT409', message = 'BOOKING_CHANGED';
+    end if;
+
+    v_until := private.booking_correction_until(p_booking_id);
+    if v_booking.status = v_target then
+        return jsonb_build_object('ok', true, 'status', v_booking.status, 'applied', false, 'already', true, 'until', v_until);
+    end if;
+    if v_booking.status not in ('paid', 'no_show') then raise exception using errcode = 'PT409', message = 'CORRECTION_NOT_FINISHED'; end if;
+    if v_until is null or v_until <= statement_timestamp() then raise exception using errcode = 'PT409', message = 'CORRECTION_TOO_LATE'; end if;
+    -- A review says the client was there; without this a bad one could be taken off the rating.
+    if not p_attended and exists (select 1 from public.reviews r where r.booking_id = p_booking_id) then
+        raise exception using errcode = 'PT409', message = 'CORRECTION_HAS_REVIEW';
+    end if;
+
+    if p_attended and v_line.id is null and v_shift.id is not null and v_finance then
+        if p_amount::text in ('NaN', 'Infinity', '-Infinity') or p_amount < 0 or p_amount > 100000000 or p_payment_method not in ('cash', 'card', 'transfer') then
+            raise exception using errcode = '22023', message = 'CORRECTION_AMOUNT_INVALID';
+        end if;
+        select e.shift_line into v_kept from public.booking_events e
+         where e.booking_id = p_booking_id and e.old_status is distinct from e.new_status order by e.created_at desc, e.id limit 1;
+        -- The price before the benefit, as in a line of the shift: given now, or the one the line had, or the price list.
+        v_base := round(coalesce(p_amount, (v_kept #>> '{benefit,base}')::numeric, (v_kept #>> '{line,service_amount}')::numeric,
+            private.booking_catalog_amount(p_booking_id)), 2);
+        v_method := coalesce(p_payment_method, nullif(v_kept #>> '{line,payment_method}', 'package'), 'cash');
+    end if;
+
+    begin
+        -- The history names who corrected it; the flag opens a closed shift to this booking's line and nothing else.
+        perform set_config('kezek.booking_actor', p_actor_id::text, true);
+        perform set_config('kezek.status_correction', p_booking_id::text, true);
+        if not p_attended then
+            v_given := coalesce(v_booking.subscription_applied, v_booking.promotion_applied);
+            if v_line.id is not null then
+                v_sign := -1;
+                v_kept := jsonb_build_object('line', to_jsonb(v_line) - 'client_name' - 'note', 'benefit', private.booking_line_benefit(p_booking_id));
+                -- The line first: a visit of a closed shift is otherwise not given back (PACKAGE_USE_SHIFT_CLOSED).
+                delete from public.staff_shift_items where id = v_line.id;
+            end if;
+            for v_use in select u.id from public.client_visit_package_uses u where u.booking_id = p_booking_id and u.reverted_at is null loop
+                perform public.revert_visit_package_use(p_biz_id, p_actor_id, v_use, v_reason);
+                update public.client_visit_package_uses set status_correction = true where id = v_use;
+            end loop;
+            if v_booking.promotion_applied is not null then
+                perform public.revert_promotion_use(p_biz_id, p_actor_id, p_booking_id, v_reason);
+            end if;
+            perform public.update_booking_status_no_check(p_booking_id, v_target);
+            update public.booking_events set shift_line = v_kept
+             where v_sign <> 0 and id = (select e.id from public.booking_events e where e.booking_id = p_booking_id order by e.created_at desc, e.id limit 1);
+        elsif v_line.id is not null then
+            -- The shift already has the money of this visit, entered by hand: only the status was wrong.
+            perform public.update_booking_status_no_check(p_booking_id, v_target);
+        else
+            if v_kept is not null or v_shift.status = 'closed' then
+                perform set_config('kezek.promotion_base', jsonb_build_object(p_booking_id::text, v_base)::text, true);
+            end if;
+            if v_base = 0 and (p_amount is not null or v_kept is not null)
+                and not exists (select 1 from public.client_visit_packages c where c.id = private.visit_package_pick(p_booking_id) and c.kind = 'prepaid') then
+                -- A free visit has nothing to discount; without this the price list would be counted (private.promotion_base_amount).
+                perform public.update_booking_status_no_check(p_booking_id, v_target);
+            else
+                perform public.update_booking_status_with_promotion(p_booking_id, v_target);
+            end if;
+            v_benefit := private.booking_line_benefit(p_booking_id);
+            v_restored := v_kept is not null and p_amount is null and v_benefit is not distinct from nullif(v_kept -> 'benefit', 'null'::jsonb);
+            v_sign := case when v_restored or (v_finance and v_shift.status = 'closed') then 1 else 0 end;
+        end if;
+        if p_apply then
+            -- The owner saw another shift, or was asked for a sum that has no place any more: the window counts again.
+            if (v_sign <> 0 and p_expected_revision is distinct from v_shift.ledger_revision) or (p_attended and p_amount is not null and v_sign <> 1) then
+                raise exception using errcode = 'PT409', message = 'SHIFT_STALE';
+            end if;
+            if v_sign = 1 and p_amount is null and not v_restored then raise exception using errcode = '22023', message = 'CORRECTION_AMOUNT_REQUIRED'; end if;
+        end if;
+        select * into v_after from public.bookings where id = p_booking_id;
+        if v_after.status is distinct from v_target then raise exception using errcode = 'P0001', message = 'CORRECTION_UNCONFIRMED'; end if;
+        if p_attended then v_given := coalesce(v_after.subscription_applied, v_after.promotion_applied); end if;
+
+        if v_sign = 1 then
+            v_name := left(coalesce(nullif(btrim(v_after.client_name), ''), (select nullif(btrim(pr.full_name), '') from public.profiles pr where pr.id = v_after.client_id)), 200);
+        end if;
+        if v_restored then
+            insert into public.staff_shift_items select r.* from jsonb_populate_record(null::public.staff_shift_items,
+                (v_kept -> 'line') || jsonb_build_object('id', gen_random_uuid(), 'shift_id', v_shift.id, 'client_name', v_name)) r
+            returning * into v_line;
+        elsif v_sign = 1 then
+            -- The tips and the materials of a line that left the shift return with it whatever the price is now.
+            insert into public.staff_shift_items (shift_id, booking_id, client_name, service_name, service_amount, consumables_amount, tip_amount,
+                payment_method, benefit_price, discount_amount, package_amount, benefit_base)
+            values (v_shift.id, p_booking_id, v_name,
+                left(coalesce(
+                    (select string_agg(s.name_ru, ', ' order by bs.order_index nulls last, bs.id) from public.booking_services bs
+                        join public.services s on s.id = bs.service_id where bs.booking_id = p_booking_id),
+                    (select s.name_ru from public.services s where s.id = v_after.service_id)), 200),
+                coalesce((v_benefit ->> 'final')::numeric, v_base),
+                coalesce((v_kept #>> '{line,consumables_amount}')::numeric, 0), coalesce((v_kept #>> '{line,tip_amount}')::numeric, 0),
+                case when coalesce((v_benefit ->> 'package_only')::boolean, false) then 'package' else v_method end,
+                (v_benefit ->> 'final')::numeric, coalesce((v_benefit ->> 'discount')::numeric, 0),
+                coalesce((v_benefit ->> 'package_amount')::numeric, 0), (v_benefit ->> 'base')::numeric)
+            returning * into v_line;
+        end if;
+
+        if v_sign <> 0 then
+            -- The shift changes by exactly this line. A closed one keeps the terms, hours and rate it was closed with; an open one
+            -- has no hours yet (as in recompute_open_shift_totals).
+            v_pm := v_shift.percent_master; v_ps := v_shift.percent_salon;
+            if v_shift.status = 'open' and not private.shift_uses_own_terms(v_shift) then
+                select s.percent_master, s.percent_salon into v_pm, v_ps from public.staff s where s.id = v_shift.staff_id;
+            end if;
+            select * into v_money from private.shift_money(
+                greatest(coalesce(v_shift.total_amount, 0) + v_sign * v_line.service_amount, 0),
+                greatest(coalesce(v_shift.consumables_amount, 0) + v_sign * v_line.consumables_amount, 0),
+                greatest(coalesce(v_shift.discount_amount, 0) + v_sign * v_line.discount_amount, 0),
+                v_pm, v_ps, case when v_shift.status = 'closed' then v_shift.hours_worked end, case when v_shift.status = 'closed' then v_shift.hourly_rate end);
+            update public.staff_shifts set total_amount = v_money.total_amount, consumables_amount = v_money.consumables_amount,
+                discount_amount = greatest(coalesce(discount_amount, 0) + v_sign * v_line.discount_amount, 0),
+                tips_amount = greatest(coalesce(tips_amount, 0) + v_sign * v_line.tip_amount, 0),
+                master_share = v_money.master_share, salon_share = v_money.salon_share,
+                guaranteed_amount = case when status = 'closed' then v_money.guaranteed_amount else guaranteed_amount end,
+                topup_amount = case when status = 'closed' then v_money.topup_amount else topup_amount end
+             where id = v_shift.id returning * into v_counted;
+            if v_shift.status = 'closed' then
+                perform public.update_shift_aggregates(v_shift.staff_id, v_shift.biz_id, v_shift.shift_date, 0, 0, 0, 0, 0, 0);
+            end if;
+        end if;
+        -- A visit of the live queue ends there the same way.
+        update public.walk_in_queue_entries set status = case when p_attended then 'done' else 'skipped' end,
+                close_reason = case when p_attended then null else 'no_show' end
+         where booking_id = p_booking_id and status in ('done', 'skipped');
+
+        if not coalesce(p_apply, false) then raise exception using errcode = 'P0001', message = 'CORRECTION_PREVIEW_ROLLBACK'; end if;
+        perform set_config('kezek.promotion_base', '', true);
+        perform set_config('kezek.status_correction', '', true);
+        perform set_config('kezek.booking_actor', '', true);
+    exception
+        -- «Не пришёл» gave the time to somebody else.
+        when exclusion_violation then raise exception using errcode = 'PT409', message = 'CORRECTION_TIME_TAKEN';
+        when others then
+            if sqlerrm <> 'CORRECTION_PREVIEW_ROLLBACK' then raise; end if;
+    end;
+
+    return jsonb_build_object('ok', true, 'status', v_target, 'applied', coalesce(p_apply, false), 'already', false, 'until', v_until,
+        -- What becomes of the money: the shift is counted again; the shift already has the visit, entered by hand; its open shift takes the
+        -- line as always; or no money at all.
+        'money', case when v_sign <> 0 then 'moved' when p_attended and v_line.id is not null then 'entered'
+            when p_attended and v_finance and v_shift.status = 'open' then 'to_enter' else 'none' end,
+        -- Given back to the client (to «Не пришёл») or used (to «Выполнено»).
+        'benefit', case when v_given ? 'client_visit_package_id' then jsonb_build_object('kind', 'package',
+                'name_ru', v_given ->> 'plan_name_ru', 'name_ky', v_given ->> 'plan_name_ky', 'name_en', v_given ->> 'plan_name_en')
+            when v_given ? 'promotion_id' then (select jsonb_build_object('kind', 'promotion',
+                'name_ru', coalesce(p.title_ru, v_given ->> 'promotion_title'), 'name_ky', p.title_ky, 'name_en', p.title_en)
+                from (select 1) one left join public.branch_promotions p on p.id = (v_given ->> 'promotion_id')::uuid) end,
+        'line', case when v_sign <> 0 then jsonb_build_object('amount', v_line.service_amount, 'discount', v_line.discount_amount,
+            'tips', v_line.tip_amount, 'consumables', v_line.consumables_amount, 'payment_method', v_line.payment_method, 'restored', v_restored) end,
+        -- The owner gives the price (before the benefit); «base» is the one counted here, 0 when nothing says it. A restored line asks nothing.
+        'sum', case when v_sign = 1 and not v_restored then jsonb_build_object('base', v_base) end,
+        'shift', case when v_shift.id is not null then jsonb_build_object('id', v_shift.id, 'day', v_shift.shift_date, 'status', v_shift.status,
+            'revision', v_shift.ledger_revision,
+            'before', case when v_sign <> 0 then jsonb_build_object('total', coalesce(v_shift.total_amount, 0),
+                'master', coalesce(v_shift.master_share, 0), 'salon', coalesce(v_shift.salon_share, 0)) end,
+            'after', case when v_sign <> 0 then jsonb_build_object('total', v_counted.total_amount,
+                'master', v_counted.master_share, 'salon', v_counted.salon_share) end) end);
+end;
+$function$
+;
+
 -- signature: public.create_administrator_invitation(uuid,uuid,text,boolean,uuid[],uuid)
 CREATE OR REPLACE FUNCTION public.create_administrator_invitation(p_biz uuid, p_actor uuid, p_token_hash text, p_all_branches boolean, p_branch_ids uuid[], p_target uuid)
  RETURNS jsonb
@@ -13984,6 +14260,7 @@ declare
   v_start timestamptz;
   v_services jsonb;
   v_phone text;
+  v_own_phone text;
   v_booking_id uuid;
   v_visitor text;
   v_response jsonb;
@@ -14066,6 +14343,20 @@ begin
       raise exception using errcode = '22023', message = 'INVALID_GUEST_PHONE';
     end if;
     perform public.assert_guest_booking_limits(v_biz_id, v_phone);
+  else
+    -- 20261231670000: the business can call everyone who booked. The number typed with this booking, else the one the
+    -- account has. It is not in the hash above: the same request sent again without the number (the profile has it by
+    -- then) or with it is the same booking, not another one.
+    if nullif(p_payload->'client_phone', 'null'::jsonb) is not null then
+      v_own_phone := public.normalize_booking_phone(p_payload->>'client_phone');
+      if v_own_phone is null then
+        raise exception using errcode = '22023', message = 'INVALID_CLIENT_PHONE';
+      end if;
+    end if;
+    v_phone := coalesce(v_own_phone, private.client_contact_phone(v_user_id));
+    if v_phone is null then
+      raise exception using errcode = '22023', message = 'CLIENT_PHONE_REQUIRED';
+    end if;
   end if;
 
   if v_branch_id is null then
@@ -14101,14 +14392,22 @@ begin
         client_locale = case when p_payload->>'client_locale' in ('ru', 'ky', 'en') then p_payload->>'client_locale' end
       where id = v_booking_id;
   else
+    -- The profile keeps the number typed here unless it has one that works; a new account gets its profile row now (a
+    -- booking of several services needs it).
+    if v_own_phone is not null or not exists (select 1 from public.profiles where id = v_user_id) then
+      insert into public.profiles as p (id, full_name, phone)
+        select u.id, coalesce(u.raw_user_meta_data->>'full_name', u.email, 'Пользователь'), v_phone
+          from auth.users u where u.id = v_user_id
+        on conflict (id) do update set phone = excluded.phone where public.normalize_booking_phone(p.phone) is null;
+    end if;
     if coalesce(jsonb_array_length(v_services), 0) > 0 then
       v_booking_id := public._hold_complex_slot_for_actor(v_biz_id, v_branch_id, v_staff_id, v_start, v_services, v_user_id);
     else
       v_booking_id := public._hold_slot_for_actor(v_biz_id, v_branch_id, v_service_id, v_staff_id, v_start, v_user_id);
     end if;
-  end if;
-  if v_visitor is not null then
-    update public.bookings set client_name = v_visitor, for_other = true where id = v_booking_id;
+    update public.bookings
+       set client_phone = v_phone, client_name = coalesce(v_visitor, client_name), for_other = v_visitor is not null
+     where id = v_booking_id;
   end if;
   perform public._confirm_created_booking(v_booking_id, v_user_id);
   -- 20261231290000: who booked. The caller is the client here, with an account or without one.
@@ -14599,6 +14898,8 @@ begin
                        'client_id', b.client_id,
                        'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(pr.full_name), '')),
                        'client_phone', b.client_phone,
+                       -- 20261231660000: until when «Выполнено» or «Не пришёл» may be corrected; null when it may not.
+                       'correctable_until', private.booking_correctable_until(b),
                        'service', case when sv.id is null then null
                                        else jsonb_build_object('name_ru', sv.name_ru, 'name_ky', sv.name_ky, 'name_en', sv.name_en) end,
                        'staff_name', st.full_name,
@@ -18440,7 +18741,13 @@ begin
     select * into v_shift from public.staff_shifts where id=v_shift_id for update;
     if found then
         perform public.assert_finance_access(v_shift.biz_id,v_shift.staff_id);
-        if v_shift.status<>'open' then raise exception using errcode='PT409',message='SHIFT_CLOSED'; end if;
+        -- 20261231660000: the owner corrects the status of a finished visit. Only inside correct_booking_status_command (the
+        -- transaction-local flag names the booking) the line of that booking leaves or enters a closed shift; the command
+        -- counts the shift again.
+        if v_shift.status<>'open' and not coalesce(tg_op in ('INSERT','DELETE')
+            and (case when tg_op='DELETE' then old.booking_id else new.booking_id end)::text=nullif(current_setting('kezek.status_correction',true),''),false) then
+            raise exception using errcode='PT409',message='SHIFT_CLOSED';
+        end if;
         if tg_op<>'DELETE' and new.booking_id is not null then
             select * into v_booking from public.bookings where id=new.booking_id for update;
             if not found or v_booking.biz_id is distinct from v_shift.biz_id or v_booking.staff_id is distinct from v_shift.staff_id
@@ -24848,7 +25155,7 @@ begin
         return jsonb_build_object('outcome', 'attached', 'id', v_id);
     end if;
     select d.id, d.status = 'proposed' and d.expires_at > now() into v_id, v_open from public.whatsapp_assistant_drafts d
-     where d.phone_hash = p_phone_hash and d.channel = 'telegram' and d.client_id is null and d.contact is null
+     where d.phone_hash = p_phone_hash and d.channel = 'telegram' and d.contact is null
        and d.contact_message_id is null and d.contact_requested_at > now() - interval '24 hours' and d.status in ('proposed', 'expired')
      order by d.contact_requested_at desc limit 1
      for update;
@@ -26974,10 +27281,12 @@ begin
          where id = v_row.id;
         return jsonb_build_object('outcome', 'expired');
     end if;
-    -- A Telegram guest without a number: the press asks for it, the draft stays proposed.
-    if v_row.channel = 'telegram' and v_row.client_id is null and v_row.contact is null then
+    -- A Telegram person without a number: the press asks for it, the draft stays proposed. A guest always; since
+    -- 20261231670000 an account too, when it has no number for the business to call.
+    if v_row.channel = 'telegram' and v_row.contact is null
+       and (v_row.client_id is null or private.client_contact_phone(v_row.client_id) is null) then
         update public.whatsapp_assistant_drafts set contact_requested_at = now() where id = v_row.id;
-        return jsonb_build_object('outcome', 'contact_required', 'biz_id', v_row.biz_id);
+        return jsonb_build_object('outcome', 'contact_required', 'biz_id', v_row.biz_id, 'client_id', v_row.client_id);
     end if;
     update public.whatsapp_assistant_drafts set status = 'confirming', claimed_at = now() where id = v_row.id;
     return jsonb_build_object('outcome', 'claimed', 'retry', false, 'biz_id', v_row.biz_id, 'client_id', v_row.client_id,

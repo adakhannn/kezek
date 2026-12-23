@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration, migrationPart, dropRetiredFunctions } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, applyStatusCorrection, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-booking-finance-${randomUUID()}`;
 function docker(args,input='') { return new Promise((resolve,reject)=>{
  const p=spawn('docker',args,{windowsHide:true});let out='',err='';
@@ -46,6 +46,8 @@ try {
  await applyMigrationFunctionsWhereExist(sql,'20261228105900_client_erasure_shift_triggers.sql');
  // The visit packages fix pack redefines the shift save/close and the status command after it; both migrations re-run cleanly.
  for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql','20261227090200_visit_package_review_fixes.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
+ // 20261231660000 after them: the package lookup and the guard of a shift's lines know a corrected status.
+ await applyStatusCorrection(sql);
  await race(cancel,save(await revision()),/SHIFT_BOOKING_CANCELLED/);
  assert.equal(await sql(`select status from bookings where id='${ids.booking}'`),'cancelled');
  assert.equal(await sql('select count(*) from staff_shift_items'),'0');

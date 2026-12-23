@@ -11,6 +11,8 @@ export type QuickHoldClientInput = {
     start_at: string;
     /** The client books for someone else: the name of the person who comes. */
     visitor_name?: string;
+    /** The client's own number, asked for when the account has none. */
+    client_phone?: string;
 };
 
 type QuickHoldSuccessPayload = {
@@ -75,7 +77,9 @@ export async function createQuickHoldBooking(
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
-    const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(input, false);
+    // The number is not what the attempt is about: the same visit sent again with it is the same request (as in the database).
+    const { client_phone: _phone, ...attempt } = input;
+    const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(attempt, false);
     const response = await fetchImpl('/api/quick-hold', {
         method: 'POST',
         headers: {
@@ -115,6 +119,6 @@ export async function createQuickHoldBooking(
 
     // Cleanup failure must not turn an acknowledged booking into an error. The
     // retained identity remains safe to replay if browser storage is unavailable.
-    try { await (deps.acknowledgeRequest ?? acknowledgeBookingRequest)(input, false, requestHeaders); } catch { /* Keep the receipt identity. */ }
+    try { await (deps.acknowledgeRequest ?? acknowledgeBookingRequest)(attempt, false, requestHeaders); } catch { /* Keep the receipt identity. */ }
     return { bookingId };
 }

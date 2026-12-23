@@ -31,6 +31,8 @@ export const quickHoldSchema = z
         start_at: isoDateTimeSchema,
         /** Booking for someone else: the name of the person who comes (create_confirmed_booking, 20261231380000). */
         visitor_name: z.string().trim().min(1).max(60).regex(/^\p{L}[\p{L}\p{M}' \u2019-]*$/u).optional(),
+        /** The client's own number when the account has none (20261231670000); kept in an empty profile. */
+        client_phone: phoneSchema.optional(),
     })
     .refine(
         (data) =>

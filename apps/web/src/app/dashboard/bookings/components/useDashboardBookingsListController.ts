@@ -35,6 +35,7 @@ function toBookingItem(row: DashboardBookingRow, locale: string, t: Translate): 
         client_id: row.client_id,
         client_name: row.client_name ?? undefined,
         client_phone: row.client_phone ?? undefined,
+        correctable_until: row.correctable_until,
     };
 
     if (row.booking_services.length > 0) {

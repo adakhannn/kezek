@@ -20,7 +20,7 @@ const items = { type: 'array', maxItems: 1000, items: ref('ShiftItemInput') };
 export const schemas = {
     ApiErrorEnvelope: object({ ok: { type: 'boolean', enum: [false] }, error: { type: 'string' }, message: { type: 'string' }, details: {} }, ['ok', 'error']),
     BookingServiceInput: object({ service_id: uuid, duration_min: { type: 'integer', minimum: 1 }, order_index: { type: 'integer', minimum: 0 } }, ['service_id', 'duration_min']),
-    QuickHoldInput: object(bookingProperties, commonBookingRequired, { anyOf: serviceChoice, description: 'Either service_id or a non-empty services array is required. If services is supplied it must be non-empty even when service_id is also supplied. Unknown keys are stripped. Calendar, schedule and tenant validity are enforced by the server.' }),
+    QuickHoldInput: object({ ...bookingProperties, client_phone: { type: 'string', pattern: '^\\+[1-9]\\d{7,14}$', description: 'The number of a client whose account has none (400 client_phone_required). Kept in an empty profile.' } }, commonBookingRequired, { anyOf: serviceChoice, description: 'Either service_id or a non-empty services array is required. If services is supplied it must be non-empty even when service_id is also supplied. Unknown keys are stripped. Calendar, schedule and tenant validity are enforced by the server.' }),
     QuickBookGuestInput: object({ ...bookingProperties, client_name: { type: 'string', minLength: 2, maxLength: 100, description: 'Must contain non-whitespace characters.' }, client_phone: { type: 'string', pattern: '^\\+[1-9]\\d{7,14}$' }, client_email: { type: 'string', format: 'email', maxLength: 255, nullable: true } }, [...commonBookingRequired, 'branch_id', 'client_name', 'client_phone'], { anyOf: serviceChoice, description: 'Unknown keys are stripped. Business rules and service availability are validated on the server.' }),
     BookingSuccess: success(object({ booking_id: { type: 'string' }, confirmed: { type: 'boolean', enum: [true] } }, ['booking_id', 'confirmed'])),
     ShiftItemInput: object({
@@ -103,4 +103,5 @@ export const reviewedSources = [
     'supabase/migrations/20261110101000_atomic_booking_requests.sql',
     'supabase/migrations/20261110114000_finance_calendar.sql',
     'supabase/migrations/20261110123000_service_only_booking_commands.sql',
+    'supabase/migrations/20261231670000_client_phone_before_booking.sql',
 ];

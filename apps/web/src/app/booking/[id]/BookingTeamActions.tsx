@@ -1,13 +1,16 @@
 'use client';
 
 import type { CancelReason } from '@core-domain/booking';
+import { isCorrectable } from '@shared-client/bookingCorrection';
 import { requestReasonLabel } from '@shared-client/bookingHistory';
 import type { BookingHistoryDto } from '@shared-client/types';
+import { formatVisitWhen } from '@shared-client/visitFormat';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { CancelReasonDialog } from '@/components/dashboard/CancelReasonDialog';
+import { CorrectStatusDialog } from '@/components/dashboard/CorrectStatusDialog';
 import { MoveBookingDialog } from '@/components/dashboard/MoveBookingDialog';
 import { buttonStyles } from '@/components/ui/Button';
 
@@ -19,16 +22,19 @@ const CARD = 'space-y-3 rounded-[var(--radius-card)] border border-[var(--border
 /**
  * What the team may do about a visit that will not happen (docs/BOOKING_CANCELLATION.md): a master says «Не смогу
  * принять» or takes it back, a manager decides or moves it, whoever may cancel cancels with a reason. The server sends what the
- * reader may do now (`actions`), so a server of before the requests shows nothing here.
+ * reader may do now (`actions`), so a server of before the requests shows nothing here. A finished visit has none of it: its owner
+ * corrects a wrong «Выполнено» or «Не пришёл» for a day (docs/FINANCE_RULES.md), the others read who can and until when.
  */
 export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { bookingId: string; history: BookingHistoryDto; startAt: string; timeZone: string }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const router = useRouter();
     const [asking, setAsking] = useState<Asking | null>(null);
     const [moving, setMoving] = useState(false);
+    const [correcting, setCorrecting] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { request, actions } = history;
+    const correction = isCorrectable(history.correction?.until) ? history.correction ?? null : null;
     const canMove = actions?.can_move === true;
     const canCancel = actions?.can_cancel === true && actions.can_decide !== true;
     // «/booking/<id>#move» and «#cancel» (the list of a refused schedule change, «Нужно решить»): the step opens at once, and only once.
@@ -40,7 +46,7 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
         else setAsking('cancel');
     }, [canMove, canCancel]);
     // The error outlives the buttons: «уже решили» comes together with a page that has none.
-    if (!error && (!actions || !Object.values(actions).some(Boolean))) return null;
+    if (!error && !correction && (!actions || !Object.values(actions).some(Boolean))) return null;
 
     /** The dialog closes either way: the page shows what is true now, and a refusal is said under the buttons. */
     const send = async (path: 'cancel' | 'cancel-request', body: Record<string, unknown>): Promise<boolean> => {
@@ -71,6 +77,7 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
     const label = request ? requestReasonLabel(request) : null;
     const reasonText = !label ? '' : label.kind === 'text' ? label.text
         : t(label.kind === 'busy' ? 'booking.cancelRequest.askReason' : `booking.cancelReason.${label.code}`);
+    const correctUntil = correction ? formatVisitWhen(correction.until, null, locale, timeZone) : '';
     const reasonLine = reasonText ? (
         <p className="break-words text-[15px] text-[var(--text-primary)]">
             {t('booking.cancelRequest.reason', 'Причина: {reason}').replace('{reason}', () => reasonText)}
@@ -149,6 +156,16 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
                     {t('booking.visit.cancel', 'Отменить запись')}
                 </button>
             ) : null}
+            {correction?.allowed ? (
+                <div className="space-y-2">
+                    <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} disabled={busy} onClick={() => setCorrecting(true)} data-testid="booking-correct">
+                        {t('booking.correct.open')}
+                    </button>
+                    <p className="text-center text-sm text-[var(--text-secondary)]">{t('booking.correct.until').replace('{when}', correctUntil)}</p>
+                </div>
+            ) : correction ? (
+                <p className="text-sm text-[var(--text-secondary)]" data-testid="booking-correct-owner">{t('booking.correct.ownerOnly').replace('{when}', correctUntil)}</p>
+            ) : null}
             {error ? <p role="alert" className="text-center text-sm text-[var(--status-danger)]">{error}</p> : null}
             <CancelReasonDialog
                 open={asking !== null}
@@ -164,6 +181,14 @@ export function BookingTeamActions({ bookingId, history, startAt, timeZone }: { 
                     request={actions?.can_decide && request ? { id: request.id, reasonCode: request.reason_code !== 'other' ? request.reason_code : null } : null}
                     onClose={() => setMoving(false)}
                     onMoved={() => { setMoving(false); setError(null); router.refresh(); }}
+                />
+            ) : null}
+            {correcting && correction ? (
+                <CorrectStatusDialog
+                    bookingId={bookingId}
+                    to={correction.to}
+                    onClose={() => setCorrecting(false)}
+                    onCorrected={() => { setCorrecting(false); setError(null); router.refresh(); }}
                 />
             ) : null}
         </section>

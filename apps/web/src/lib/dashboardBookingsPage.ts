@@ -46,6 +46,8 @@ export type DashboardBookingRow = {
     client_id: string | null;
     client_name: string | null;
     client_phone: string | null;
+    /** Until when «Выполнено» or «Не пришёл» may be corrected; null when it may not, or on a database without 20261231660000. */
+    correctable_until: string | null;
     service: ServiceNames | null;
     staff_name: string | null;
     booking_services: Array<{ duration_min: number | null; service: ServiceNames | null }>;
@@ -102,6 +104,7 @@ export function parseDashboardBookingsPage(data: unknown): { total: number; rows
             client_id: (row.client_id as string | null | undefined) ?? null,
             client_name: (row.client_name as string | null | undefined) ?? null,
             client_phone: (row.client_phone as string | null | undefined) ?? null,
+            correctable_until: typeof row.correctable_until === 'string' ? row.correctable_until : null,
             service: (row.service as ServiceNames | null | undefined) ?? null,
             staff_name: (row.staff_name as string | null | undefined) ?? null,
             booking_services: (row.booking_services as DashboardBookingRow['booking_services'] | undefined) ?? [],

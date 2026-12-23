@@ -129,7 +129,8 @@ export function Dialog({
     return (
         <div
             className={clsx(
-                'kz-fade-in fixed inset-0 z-[130] flex justify-center bg-[var(--surface-overlay)]',
+                // m-0: drawn in place, so a `space-y-*` parent would push the sheet and the scrim up from the bottom edge.
+                'kz-fade-in fixed inset-0 z-[130] m-0 flex justify-center bg-[var(--surface-overlay)]',
                 variant === 'sheet' ? 'items-end min-[900px]:items-center min-[900px]:p-4' : 'items-center p-4',
             )}
             data-testid="dialog-scrim"

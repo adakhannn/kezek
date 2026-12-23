@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "4fff35d98056b24090e44d1a3eb7004dae7f04c4b1fa10f34cce56508e638dd4",
+  "x-reviewed-source-sha256": "944e465f414c75038754c5df958d907866b7cb1eed72d2b3f54a2ef2cd436176",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -44,7 +44,8 @@
     "supabase/migrations/20261110100000_finance_draft_revision.sql",
     "supabase/migrations/20261110101000_atomic_booking_requests.sql",
     "supabase/migrations/20261110114000_finance_calendar.sql",
-    "supabase/migrations/20261110123000_service_only_booking_commands.sql"
+    "supabase/migrations/20261110123000_service_only_booking_commands.sql",
+    "supabase/migrations/20261231670000_client_phone_before_booking.sql"
   ],
   "x-inventory-boundary": "Explicit route exports including .tsx and local re-exports; no implicit framework HEAD/OPTIONS, middleware, rewrites, direct Supabase or deployment validation.",
   "components": {
@@ -129,6 +130,11 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:?\\d{2})$",
             "description": "A valid date with seconds and timezone; fractional seconds are not accepted by the HTTP validator."
+          },
+          "client_phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{7,14}$",
+            "description": "The number of a client whose account has none (400 client_phone_required). Kept in an empty profile."
           }
         },
         "required": [

@@ -1,4 +1,4 @@
-import { bookingSearchTerm, editPhoneField, isPhoneIncomplete, phoneCaretFromEnd, phoneFieldView, phoneSearchDigits, phoneToSend } from './phoneInput';
+import { bookingSearchTerm, clientContactPhone, editPhoneField, isPhoneIncomplete, phoneCaretFromEnd, phoneFieldView, phoneSearchDigits, phoneToSend } from './phoneInput';
 
 /** Types a text one character at a time at the end of the field, as a person does. */
 function typed(text: string): string {
@@ -79,6 +79,16 @@ describe('phone field model', () => {
     test('the bookings search: a local number without its 0, a booking number as typed', () => {
         expect(bookingSearchTerm('0555 12-34-56')).toBe('555123456');
         for (const query of ['05551234', '0a3f', '555 123', 'Айгуль', '+996555']) expect(bookingSearchTerm(query)).toBe(query);
+    });
+
+    test('whom the salon calls: the profile, then the sign-in number; else the client is asked, with the confirmed WhatsApp number offered', () => {
+        expect(clientContactPhone({ profilePhone: '0555 123 456', accountPhone: '996700000001', whatsappPhone: '+996700000002', whatsappVerified: true }).phone).toBe(KG);
+        // Supabase Auth keeps the number without its «+».
+        expect(clientContactPhone({ profilePhone: 'нет', accountPhone: '996700000001' }).phone).toBe('+996700000001');
+        expect(clientContactPhone({ profilePhone: null, accountPhone: '', whatsappPhone: '+996700000002', whatsappVerified: true })).toEqual({ phone: null, suggested: '+996700000002' });
+        for (const known of [{ whatsappPhone: '+996700000002', whatsappVerified: false }, { whatsappPhone: null, whatsappVerified: true }, {}]) {
+            expect(clientContactPhone(known)).toEqual({ phone: null, suggested: '' });
+        }
     });
 
     test('phoneToSend and phoneSearchDigits', () => {

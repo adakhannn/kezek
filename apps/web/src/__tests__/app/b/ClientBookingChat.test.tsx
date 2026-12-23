@@ -119,6 +119,32 @@ test('slot taken on confirm: the card says so', async () => {
     expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
 });
 
+test('an account without a number: the card asks for it and the same draft is booked with it', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
+        { role: 'user', content: 'Хочу завтра' },
+        { role: 'assistant', content: 'Вот', drafts: [{ id: 'd4', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    expect(screen.queryByTestId('client-chat-draft-phone')).toBeNull();
+    fetchMock.mockResolvedValueOnce(json(400, { ok: false, error: 'client_phone_required', message: 'Укажите номер телефона' }));
+    fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+    const field = await screen.findByTestId('client-chat-draft-phone');
+    const sent = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByTestId('client-chat-draft-book'));
+    expect(await screen.findByText('Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(sent);
+    fireEvent.change(field, { target: { value: '555 123 456' } });
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-4', already_confirmed: false }));
+    fireEvent.click(screen.getByTestId('client-chat-draft-book'));
+    expect(await screen.findByTestId('client-chat-draft-booked')).toBeTruthy();
+    expect(fetchMock.mock.calls.at(-1)).toEqual(['/api/public/salons/test-2/assistant/drafts/d4/confirm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Funnel-Session': 'sess-1' }, body: JSON.stringify({ client_phone: '+996555123456' }),
+    }]);
+    expect(screen.queryByTestId('client-chat-draft-phone')).toBeNull();
+});
+
 test('«Записаться» twice sends one confirm; draft_busy keeps the card confirming and asks again', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
     window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([

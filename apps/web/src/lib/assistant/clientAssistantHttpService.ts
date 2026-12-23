@@ -2,9 +2,11 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { salonToday } from '@shared-client/salonToday';
+import { normalizePhoneE164 } from '@shared-client/validation';
 import { after, type NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
@@ -467,13 +469,27 @@ async function resolveDraftScope(req: Request, context: unknown, guestAllowed: b
     return { bizId, client, draftId, admin };
 }
 
-/** POST …/drafts/[id]/confirm → {ok, booking_id, already_confirmed}. Does not use the salon's message quota. */
+/** The optional body of a confirm, {client_phone}: the number typed on the card after client_phone_required. */
+async function readTypedPhone(req: Request): Promise<string | undefined | NextResponse> {
+    const body = await req.json().catch(() => null) as { client_phone?: unknown } | null;
+    const typed = body && typeof body === 'object' ? body.client_phone : undefined;
+    if (typed === undefined || typed === null) return undefined;
+    return (typeof typed === 'string' ? normalizePhoneE164(typed) : null)
+        ?? createErrorResponse('invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid'], undefined, 400);
+}
+
+/**
+ * POST …/drafts/[id]/confirm → {ok, booking_id, already_confirmed}. Does not use the salon's message quota. A client without a
+ * number of their own is answered 400 client_phone_required: the card asks for it, and the same draft is confirmed with it.
+ */
 export async function runClientDraftConfirmHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = await resolveDraftScope(req, context, false);
     if (isResponse(scope)) return scope;
     if (scope.client.userId === null) return authRequired();
+    const clientPhone = await readTypedPhone(req);
+    if (isResponse(clientPhone)) return clientPhone;
     const result = await confirmClientDraft({
-        admin: scope.admin as unknown as ClientDraftRpc, req, bizId: scope.bizId, clientId: scope.client.userId, draftId: scope.draftId,
+        admin: scope.admin as unknown as ClientDraftRpc, req, bizId: scope.bizId, clientId: scope.client.userId, draftId: scope.draftId, clientPhone,
     });
     switch (result.kind) {
         case 'confirmed':

@@ -19,6 +19,8 @@ export type QuickHoldRequestBody = {
     start_at: string;
     /** Someone else comes: their name (bookings.for_other). */
     visitor_name?: string;
+    /** The client's own number when the account has none: goes to the booking and to the empty profile. */
+    client_phone?: string;
 };
 
 function normalizeQuickHoldInput(raw: QuickHoldRequestBody) {

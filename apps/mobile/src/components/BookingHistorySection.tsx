@@ -34,6 +34,9 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
         event.kind === 'moved' && event.old_start_at && event.new_start_at ? `${when(event.old_start_at)} → ${when(event.new_start_at)}` : '',
         (event.kind === 'moved' || event.kind === 'staff_changed') && event.new_staff_name ? [event.old_staff_name, event.new_staff_name].filter(Boolean).join(' → ') : '',
     ].filter(Boolean);
+    // «Клиент пришёл» for a mark, «Исправлено на «Выполнено»» when the owner changed it afterwards.
+    const what = (event: BookingHistoryEventDto): string => event.correction && (event.kind === 'attended' || event.kind === 'no_show')
+        ? t(`bookingHistory.corrected.${event.kind}`) : t(`bookingHistory.kind.${event.kind}`);
     const note = (event: BookingHistoryEventDto): string => {
         const role = t(`bookingHistory.actor.${bookingActorRole(event.actor_role)}`);
         const via = bookingEventVia(event);
@@ -56,7 +59,7 @@ export default function BookingHistorySection({ bookingId, timezone }: { booking
                 {data.events.map((event) => {
                     return (
                         <View key={event.id} style={styles.row} accessible testID="booking-history-event">
-                            <Text style={styles.what}>{t(`bookingHistory.kind.${event.kind}`)}</Text>
+                            <Text style={styles.what}>{what(event)}</Text>
                             {changes(event).map((line) => <Text key={line} style={styles.changed}>{line}</Text>)}
                             <Text style={styles.who}>{note(event)}</Text>
                             <Text style={styles.who}>{when(event.at)}</Text>

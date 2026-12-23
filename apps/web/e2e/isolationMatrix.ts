@@ -31,6 +31,7 @@ export const ISOLATION_CASES: IsolationCase[] = [
     // Bookings
     { method: 'POST', route: 'bookings/[id]/cancel', path: 'bookings/{booking}/cancel', body: reason },
     { method: 'POST', route: 'bookings/[id]/confirm', path: 'bookings/{booking}/confirm' },
+    { method: 'POST', route: 'bookings/[id]/correct-status', path: 'bookings/{booking}/correct-status', body: { attended: false, apply: true } },
     { method: 'GET', route: 'bookings/[id]/history', path: 'bookings/{booking}/history' },
     { method: 'POST', route: 'bookings/[id]/mark-attendance', path: 'bookings/{booking}/mark-attendance', body: { attended: true } },
     { method: 'GET', route: 'bookings/[id]/move', path: 'bookings/{booking}/move?day={tomorrow}' },

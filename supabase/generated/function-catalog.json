@@ -633,6 +633,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_correctable_until(public.bookings)": {
+      "arguments": "p_booking public.bookings",
+      "body": "b0ebe0eef48057334629286b4c05edcd",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.booking_correction_until(uuid)": {
+      "arguments": "p_booking uuid",
+      "body": "c8681736d9d8c74cb6bb7d8ef5723d61",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_created_event(uuid,uuid,text,boolean)": {
       "arguments": "p_booking_id uuid, p_actor uuid, p_via text, p_by_client boolean",
       "body": "1d2a1568a47ef569d7d1355036236acd",
@@ -695,7 +735,7 @@
     },
     "private.booking_events_record()": {
       "arguments": "",
-      "body": "fd605b4ec2e64c5712b4ff68b79ec395",
+      "body": "97e6989092aa545db3b9da032d7f720a",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1712,6 +1752,26 @@
       "result": "void",
       "strict": false,
       "volatility": "v"
+    },
+    "private.client_contact_phone(uuid)": {
+      "arguments": "p_user uuid",
+      "body": "b1ce72a26bb8ca6af1260981c0f9ba55",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
     },
     "private.client_visit_packages_snapshot_terms()": {
       "arguments": "",
@@ -4256,7 +4316,7 @@
     },
     "private.visit_package_pick(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_only uuid DEFAULT NULL::uuid",
-      "body": "3178be0958573c2f997d0ea569bcdf3a",
+      "body": "a3278338357cac87347d6b636a03492e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5858,7 +5918,7 @@
     },
     "public.booking_history(uuid,uuid)": {
       "arguments": "p_booking_id uuid, p_actor_id uuid",
-      "body": "435099106e2d98a82aa0f872f4139731",
+      "body": "2a38d14c24a9ea6f5649802b2ba781c8",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6991,7 +7051,7 @@
     },
     "public.check_explicit_schedule_booking()": {
       "arguments": "",
-      "body": "7f32fe358a72e83ca8a44fdaaec88cfd",
+      "body": "2bed7a7721c7b87719f10fcdfa749fb5",
       "config": [
         "search_path=public"
       ],
@@ -8195,6 +8255,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.correct_booking_status_command(uuid,uuid,uuid,boolean,text,boolean,numeric,text,bigint)": {
+      "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean, p_reason text, p_apply boolean DEFAULT false, p_amount numeric DEFAULT NULL::numeric, p_payment_method text DEFAULT NULL::text, p_expected_revision bigint DEFAULT NULL::bigint",
+      "body": "47cacae52d304fb404df92e0f42b9a22",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.create_administrator_invitation(uuid,uuid,text,boolean,uuid[],uuid)": {
       "arguments": "p_biz uuid, p_actor uuid, p_token_hash text, p_all_branches boolean, p_branch_ids uuid[], p_target uuid",
       "body": "c07223044d7030c60be1ef007623bfaa",
@@ -8237,7 +8318,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "3a3a321cc70684d36d7cd80617602647",
+      "body": "4db5896e3543e05ea1c71409c86c13f7",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -8382,7 +8463,7 @@
     },
     "public.dashboard_bookings_page(uuid,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,integer,integer)": {
       "arguments": "p_biz_id uuid, p_status text DEFAULT 'notCancelled'::text, p_branch_id uuid DEFAULT NULL::uuid, p_staff_id uuid DEFAULT NULL::uuid, p_start_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_start_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0",
-      "body": "94d7eae189c72f53916c93ba4bc78e52",
+      "body": "e4b4f8f58eaa321d0e3cb614e985da4d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10197,7 +10278,7 @@
     },
     "public.lock_shift_for_item_write()": {
       "arguments": "",
-      "body": "f261db2f43b7717a601f75400f5e9e23",
+      "body": "1fd316c113dd35165e6cbdef688dc0e0",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -13259,7 +13340,7 @@
     },
     "public.telegram_assistant_share_contact(text,jsonb,uuid)": {
       "arguments": "p_phone_hash text, p_contact jsonb, p_message uuid",
-      "body": "b09b3229385cdcb99ee9234d2a14c948",
+      "body": "1274ffcb69408e3cb18acec28dce58bf",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -14188,7 +14269,7 @@
     },
     "public.whatsapp_assistant_claim_draft(uuid,text)": {
       "arguments": "p_id uuid, p_phone_hash text",
-      "body": "ff7bb14046a76b744e39f7f4495bb97a",
+      "body": "2d700365d1fcf79deb433b4342626e9f",
       "config": [
         "search_path=pg_catalog, public"
       ],

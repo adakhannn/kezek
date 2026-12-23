@@ -30,6 +30,7 @@ type BookingItem = {
     client_name?: string | null;
     client_id?: string | null;
     client_phone?: string | null;
+    correctable_until?: string | null;
     servicesSummary?: string;
 };
 
@@ -40,6 +41,7 @@ type BookingsListProps = {
     onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
     onMarkAttendance: (id: string, attended: boolean) => void;
     onMoved: () => void;
+    onCorrected: () => void;
     isLoading: boolean;
     /** The last load failed: an empty list is an error, not "no bookings" (FE-03). */
     loadFailed?: boolean;
@@ -57,6 +59,7 @@ export function BookingsList({
     onCancel,
     onMarkAttendance,
     onMoved,
+    onCorrected,
     isLoading,
     loadFailed = false,
     onRetry,
@@ -118,23 +121,23 @@ export function BookingsList({
                 <table className="min-w-full">
                     <thead className="sticky top-0 z-[96] bg-[var(--surface-emphasis)]">
                         <tr className="border-b border-[var(--border-subtle)]">
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">ID</th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">ID</th>
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.list.service', 'Услуга')}
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.workspace.client', 'Клиент')}
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.list.master', 'Мастер')}
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.list.start', 'Начало')}
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.list.status', 'Статус')}
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                            <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                 {t('bookings.list.actions', 'Действия')}
                             </th>
                         </tr>
@@ -148,19 +151,19 @@ export function BookingsList({
 
                             return (
                                 <tr key={booking.id} className="align-top transition hover:bg-[var(--surface-elevated)]">
-                                    <td className="px-4 py-4 text-sm font-mono text-[var(--text-secondary)]">
+                                    <td className="px-3 py-4 text-sm font-mono text-[var(--text-secondary)]">
                                         <Link href={`/booking/${booking.id}`} className="hover:text-[var(--accent-primary)]">
                                             {String(booking.id).slice(0, 8)}
                                         </Link>
                                     </td>
-                                    <td className="px-4 py-4">
+                                    <td className="px-3 py-4">
                                         <div className="max-w-[20rem]">
                                             <p className="type-label text-[var(--text-primary)]">{serviceLabel}</p>
                                             {branchName ? <p className="type-caption mt-1 text-[var(--text-muted)]">{branchName}</p> : null}
                                         </div>
                                     </td>
-                                    <td className="px-4 py-4">
-                                        <div className="min-w-[12rem]">
+                                    <td className="px-3 py-4">
+                                        <div className="min-w-[10rem]">
                                             <p className="type-label flex items-center gap-1.5 text-[var(--text-primary)]">{isDeletedClientName(booking.client_name) ? t('clients.deleted', 'Удалённый клиент') : booking.client_name || (booking.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'))}{pins.has(booking.id) ? <ImportantBadge /> : null}</p>
                                             {booking.client_phone ? (
                                                 <p className="type-caption mt-1 text-[var(--text-muted)]">{booking.client_phone}</p>
@@ -168,9 +171,9 @@ export function BookingsList({
                                             <ClientCardLauncher className="mt-1 block" clientId={booking.client_id} clientPhone={booking.client_phone} clientName={booking.client_name} booking={{ id: booking.id, startAt: booking.start_at }} />
                                         </div>
                                     </td>
-                                    <td className="px-4 py-4 text-sm text-[var(--text-secondary)]">{master?.full_name || '—'}</td>
-                                    <td className="px-4 py-4">
-                                        <div className="min-w-[11rem]">
+                                    <td className="px-3 py-4 text-sm text-[var(--text-secondary)]">{master?.full_name || '—'}</td>
+                                    <td className="px-3 py-4">
+                                        <div className="min-w-[6.5rem]">
                                             <p className="type-label text-[var(--text-primary)]">
                                                 {formatVisitDate(booking.start_at, locale, tz)}
                                             </p>
@@ -179,14 +182,14 @@ export function BookingsList({
                                             </p>
                                         </div>
                                     </td>
-                                    <td className="px-4 py-4">
+                                    <td className="whitespace-nowrap px-3 py-4">
                                         <StatusChip
                                             status={booking.status}
                                             tone="soft"
                                             label={getStatusLabel(booking)}
                                         />
                                     </td>
-                                    <td className="px-4 py-4">
+                                    <td className="px-3 py-4">
                                         <QuickActions
                                             bookingId={booking.id}
                                             status={booking.status}
@@ -195,6 +198,8 @@ export function BookingsList({
                                             onCancel={onCancel}
                                             onMarkAttendance={onMarkAttendance}
                                             onMoved={onMoved}
+                                            correctableUntil={booking.correctable_until}
+                                            onCorrected={onCorrected}
                                             compact
                                         />
                                     </td>
@@ -255,6 +260,8 @@ export function BookingsList({
                                     onCancel={onCancel}
                                     onMarkAttendance={onMarkAttendance}
                                     onMoved={onMoved}
+                                    correctableUntil={booking.correctable_until}
+                                    onCorrected={onCorrected}
                                 />
                             </div>
                         </div>

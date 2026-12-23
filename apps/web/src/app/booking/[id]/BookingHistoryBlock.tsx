@@ -58,7 +58,7 @@ export function BookingHistoryBlock({ history, timeZone }: { history: BookingHis
                 {history.events.map((event) => {
                     return (
                         <li key={event.id} className="px-4 py-3" data-testid="booking-history-event">
-                            <p className="text-[15px] text-[var(--text-primary)]">{t(`booking.history.kind.${event.kind}`)}</p>
+                            <p className="text-[15px] text-[var(--text-primary)]">{t(event.correction ? `booking.history.corrected.${event.kind}` : `booking.history.kind.${event.kind}`)}</p>
                             {changes(event).map((line) => <p key={line} className="text-sm text-[var(--text-primary)]">{line}</p>)}
                             <p className="break-words text-sm text-[var(--text-secondary)]">{eventNote(event, t)}</p>
                             <p className="text-sm text-[var(--text-secondary)]">{when(event.at)}</p>

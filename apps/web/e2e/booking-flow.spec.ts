@@ -6,13 +6,16 @@
 import { test, expect } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
-import { businessDate, completeGuestBooking, expectBookingCreated, reviewBooking, submitBooking, walkPublicBookingToSlots } from './flows';
+import { businessDate, completeGuestBooking, expectBookingCreated, expectBookingStep, reviewBooking, submitBooking, walkPublicBookingToSlots } from './flows';
+import { serviceClient } from './ownSalon';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
-skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL']);
+skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL', 'SUPABASE_SERVICE_ROLE_KEY']);
 
 /** The client's confirmed visit tomorrow at 12:00 (fixed id in scripts/e2e-seed.mjs). */
 const CLIENT_FUTURE_BOOKING_ID = 'e2e00000-0000-4000-8000-000000000054';
+/** The seeded client and the number of their profile (scripts/e2e-seed.mjs). */
+const CLIENT = { id: 'e2e00000-0000-4000-8000-0000000000a3', phone: '+996700000003' };
 
 test.describe('Полный цикл бронирования', () => {
     test('на странице салона выбирают услугу и переходят ко времени', async ({ page }) => {
@@ -52,6 +55,31 @@ test.describe('Полный цикл бронирования', () => {
         await expectBookingCreated(page);
         await expect(page.locator('body')).toContainText('Стрижка');
         await expect(page.locator('body')).toContainText('E2E Мастер');
+    });
+
+    test('у аккаунта нет телефона: номер спрашивают до записи и сохраняют в профиле', async ({ page }) => {
+        const admin = serviceClient();
+        const setPhone = async (phone: string | null) => {
+            const { error } = await admin.from('profiles').update({ phone }).eq('id', CLIENT.id);
+            if (error) throw new Error(`E2E profiles: ${error.message}`);
+        };
+        await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
+        await setPhone(null);
+        try {
+            const slot = await walkPublicBookingToSlots(page, { slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'), day: businessDate(4) });
+            await reviewBooking(page, slot);
+            await submitBooking(page);
+            await expect(page.getByText('Укажите номер телефона: по нему с вами свяжутся')).toBeVisible();
+            await expectBookingStep(page, 'Проверка');
+
+            await page.getByTestId('booking-client-phone').fill('555 123 456');
+            await submitBooking(page);
+            const id = await expectBookingCreated(page);
+            expect((await admin.from('bookings').select('client_phone').eq('id', id).single()).data).toEqual({ client_phone: '+996555123456' });
+            expect((await admin.from('profiles').select('phone').eq('id', CLIENT.id).single()).data).toEqual({ phone: '+996555123456' });
+        } finally {
+            await setPhone(CLIENT.phone);
+        }
     });
 
     test('должен пройти полный цикл бронирования с гостем (без регистрации)', async ({ page }) => {

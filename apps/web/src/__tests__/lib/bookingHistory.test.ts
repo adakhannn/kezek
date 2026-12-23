@@ -48,7 +48,7 @@ describe('GET /api/bookings/[id]/history', () => {
         const response = await get();
         expect(response.status).toBe(200);
         // A database of before the requests says nothing about them: no buttons.
-        expect(await response.json()).toEqual({ ok: true, data: { ...history, created_by: null, request: null, actions: null } });
+        expect(await response.json()).toEqual({ ok: true, data: { ...history, created_by: null, request: null, actions: null, correction: null } });
         expect(rpc).toHaveBeenCalledWith('booking_history', { p_booking_id: BOOKING, p_actor_id: 'u-1' });
     });
 
@@ -64,6 +64,17 @@ describe('GET /api/bookings/[id]/history', () => {
         const request = { id: 'r-1', staff_name: 'Айгуль', mine: false, reason_code: 'mistake', reason_text: null };
         rpc.mockResolvedValue({ data: { created_at: '2026-12-16T05:00:00Z', events: [], request, actions: { can_cancel: true, can_decide: 'yes' } }, error: null });
         expect((await (await get()).json()).data).toMatchObject({ request, actions: { can_cancel: true, can_request: false, can_withdraw: false, can_decide: false } });
+    });
+
+    test('until when a finished visit may be corrected, and whether by the reader', async () => {
+        const read = async (correction: unknown) => {
+            rpc.mockResolvedValue({ data: { created_at: '2026-12-16T05:00:00Z', events: [], correction }, error: null });
+            return (await (await get()).json()).data.correction;
+        };
+        const until = '2026-12-17T05:00:00Z';
+        expect(await read({ to: 'no_show', until, allowed: true })).toEqual({ to: 'no_show', until, allowed: true });
+        expect(await read({ to: 'paid', until, allowed: 'yes' })).toEqual({ to: 'paid', until, allowed: false });
+        for (const nothing of [null, { to: 'cancelled', until, allowed: true }, { to: 'paid', until: null, allowed: true }]) expect(await read(nothing)).toBeNull();
     });
 
     test.each(['BOOKING_NOT_FOUND', 'BOOKING_FORBIDDEN'])('%s is the same 404: the answer does not tell that the booking exists', async (message) => {

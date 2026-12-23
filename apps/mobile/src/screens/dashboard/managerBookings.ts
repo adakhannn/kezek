@@ -24,7 +24,7 @@ export async function fetchManagerBookingsPage(bizId: string, scope: ManagerBook
 /**
  * What the manager may do with a booking in the app (O1), the server's rules: confirm a pending
  * booking; cancel a pending or confirmed one; mark attendance (paid / no-show) once it has started.
- * Paid, no-show and cancelled bookings are final here; corrections stay on the website.
+ * Paid, no-show and cancelled bookings are final here; a wrong «Выполнено» or «Не пришёл» is corrected on the booking's card.
  */
 export function availableManagerActions(booking: Pick<ManagerBooking, 'status' | 'start_at'>, now: Date): ManagerBookingAction[] {
     const open = booking.status === 'hold' || booking.status === 'confirmed';

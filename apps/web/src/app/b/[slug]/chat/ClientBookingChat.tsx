@@ -1,6 +1,7 @@
 'use client';
 
 import { STAFF_CHAT_LIMITS } from '@shared-client/clientChat';
+import { normalizePhoneE164 } from '@shared-client/validation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { staffTalkForBot, useStaffChat } from './useStaffChat';
@@ -12,6 +13,7 @@ import { StaffChatMessages } from '@/components/clientChat/StaffChatMessages';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import Link from '@/components/ui/IntentLink';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { parseSseFrames, spreadSlots, type BookingsEvent, type SlotsEvent } from '@/lib/assistant/assistantSse';
@@ -36,7 +38,9 @@ type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'exp
 /** A draft another request is booking (409 client_assistant_draft_busy): asked again this many times, this far apart. */
 const DRAFT_BUSY_RETRIES = 3;
 const DRAFT_BUSY_RETRY_MS = 1500;
-export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
+export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null;
+    /** The account has no number for the business to call: the card asks for it (400 client_phone_required). */
+    askPhone?: boolean };
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[]; slots?: SlotsEvent; bookings?: BookingsEvent };
 /** Time buttons under the last answer. */
 const MAX_SLOT_BUTTONS = 6;
@@ -134,9 +138,12 @@ const textOnly = (list: ChatMessage[]) => list.filter((message) => message.conte
 function DraftCard({ draft, locale, t, signIn, onConfirm, onChange }: {
     draft: ClientDraftCard; locale: string; t: Translate;
     /** A visitor without an account: the button signs in, and the card is there again afterwards. */
-    signIn: { href: string; onClick: () => void } | null; onConfirm: () => void; onChange: () => void;
+    signIn: { href: string; onClick: () => void } | null; onConfirm: (phone?: string) => void; onChange: () => void;
 }) {
     const [now, setNow] = useState(() => Date.now());
+    const [phone, setPhone] = useState('');
+    const [phoneError, setPhoneError] = useState<string | null>(null);
+    const phoneInput = useRef<HTMLInputElement>(null);
     useEffect(() => {
         if (draft.status !== 'proposed') return undefined;
         const timer = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -147,6 +154,13 @@ function DraftCard({ draft, locale, t, signIn, onConfirm, onChange }: {
         : draft.status === 'slot_taken' ? t('clientChat.draft.slotTaken')
             : draft.status === 'cancelled' ? t('clientChat.draft.cancelled')
                 : draft.status === 'error' ? (draft.error || t('clientChat.draft.error')) : null;
+    const confirm = () => {
+        if (!draft.askPhone) return onConfirm();
+        const typed = normalizePhoneE164(phone);
+        if (typed) return onConfirm(typed);
+        setPhoneError(t(phone.trim() ? 'booking.guest.phoneInvalid' : 'booking.error.clientPhoneRequired'));
+        phoneInput.current?.focus();
+    };
     return (
         <div className="mt-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3" data-testid="client-chat-draft">
             <p className="kz-type-caption text-[var(--text-muted)]">{t('clientChat.draft.title')}</p>
@@ -163,13 +177,28 @@ function DraftCard({ draft, locale, t, signIn, onConfirm, onChange }: {
             ) : note ? (
                 <p className="kz-type-caption mt-2 text-[var(--text-secondary)]" role="status">{note}</p>
             ) : null}
+            {draft.askPhone && !signIn && ((draft.status === 'proposed' && !expired) || draft.status === 'confirming' || draft.status === 'error') ? (
+                <div className="mt-3">
+                    <PhoneField
+                        ref={phoneInput}
+                        label={t('booking.review.phone')}
+                        value={phone}
+                        onChange={(value) => { setPhone(value); setPhoneError(null); }}
+                        error={phoneError ?? undefined}
+                        helperText={t('booking.review.phoneHint')}
+                        disabled={draft.status === 'confirming'}
+                        autoFocus
+                        data-testid="client-chat-draft-phone"
+                    />
+                </div>
+            ) : null}
             {(draft.status === 'proposed' && !expired) || draft.status === 'confirming' || draft.status === 'error' ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                     {signIn ? (
                         <Link href={signIn.href} onClick={signIn.onClick} className={buttonStyles({ size: 'sm' })} data-testid="client-chat-draft-sign-in">
                             {t('clientChat.draft.signInBook')}
                         </Link>
-                    ) : <Button size="sm" onClick={onConfirm} isLoading={draft.status === 'confirming'} disabled={draft.status === 'confirming'} data-testid="client-chat-draft-book">
+                    ) : <Button size="sm" onClick={confirm} isLoading={draft.status === 'confirming'} disabled={draft.status === 'confirming'} data-testid="client-chat-draft-book">
                         {draft.status === 'confirming' ? t('clientChat.draft.booking') : t('clientChat.draft.book')}
                     </Button>}
                     <Button size="sm" variant="ghost" onClick={onChange} disabled={draft.status === 'confirming'} data-testid="client-chat-draft-change">
@@ -414,7 +443,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     /** Drafts with a «Записаться» request in flight: a second tap (or a fast double click) sends nothing. */
     const confirmingRef = useRef(new Set<string>());
 
-    const confirmDraft = useCallback(async (draft: ClientDraftCard) => {
+    const confirmDraft = useCallback(async (draft: ClientDraftCard, phone?: string) => {
         if (confirmingRef.current.has(draft.id)) return;
         confirmingRef.current.add(draft.id);
         updateDraft(draft.id, { status: 'confirming', error: null });
@@ -426,7 +455,11 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             for (let attempt = 0; ; attempt += 1) {
                 const response = await fetch(`${base}/drafts/${draft.id}/confirm`, {
                     method: 'POST',
-                    headers: { ...(session ? { [FUNNEL_SESSION_HEADER]: session } : {}), ...(token ? { [CHAT_GUEST_HEADER]: token } : {}) },
+                    headers: {
+                        ...(phone ? { 'Content-Type': 'application/json' } : {}),
+                        ...(session ? { [FUNNEL_SESSION_HEADER]: session } : {}), ...(token ? { [CHAT_GUEST_HEADER]: token } : {}),
+                    },
+                    ...(phone ? { body: JSON.stringify({ client_phone: phone }) } : {}),
                 });
                 const json = (await response.json().catch(() => null)) as { booking_id?: string; error?: string; message?: string } | null;
                 if (response.ok && json?.booking_id) {
@@ -446,7 +479,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                     });
                     continue;
                 }
-                if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
+                if (code === 'client_phone_required') updateDraft(draft.id, { status: 'proposed', askPhone: true });
+                else if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
                 else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
                 else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
                 else updateDraft(draft.id, { status: 'error', error: json?.message || null });
@@ -646,7 +680,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                                         locale={locale}
                                         t={t}
                                         signIn={guest ? signInFromChat('') : null}
-                                        onConfirm={() => void confirmDraft(draft)}
+                                        onConfirm={(phone) => void confirmDraft(draft, phone)}
                                         onChange={() => void changeDraft(draft)}
                                     />
                                 ))}

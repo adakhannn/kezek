@@ -26,7 +26,8 @@ export function isFinalBookingFailure(response: Response): boolean {
 type Failure = readonly [error: string, message: string, status: number];
 
 /**
- * The limits of 20261201090000_guest_booking_limits as public answers: the SQL code, never its text.
+ * The limits of 20261201090000_guest_booking_limits and the number a booking needs (20261231670000) as public answers: the SQL
+ * code, never its text.
  * Messages in Russian: src/lib/serverMessages.ts answers them in the request language.
  */
 export const BOOKING_LIMIT_FAILURES: Readonly<Record<string, Failure>> = {
@@ -35,6 +36,8 @@ export const BOOKING_LIMIT_FAILURES: Readonly<Record<string, Failure>> = {
     GUEST_BUSINESS_DAILY_LIMIT: ['guest_business_daily_limit', serverBookingRu['server.booking.guestBusinessDailyLimit'], 429],
     BOOKING_TOO_FAR_AHEAD: ['booking_too_far_ahead', serverBookingRu['server.booking.tooFarAhead'], 400],
     INVALID_GUEST_PHONE: ['invalid_guest_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
+    CLIENT_PHONE_REQUIRED: ['client_phone_required', serverBookingRu['server.booking.clientPhoneRequired'], 400],
+    INVALID_CLIENT_PHONE: ['invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
 };
 
 /** What an administrator or a master may not do in a booking of the business (20261231300000). */

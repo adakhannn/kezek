@@ -347,7 +347,7 @@ export function BookingDetailsSections({
                 </Section>
             ) : null}
 
-            {isStaffView ? (
+            {isStaffView && (booking.status === 'hold' || booking.status === 'confirmed') ? (
                 <Notice text={t('cabinet.details.staffViewNotice')} testID="booking-staff-view-notice" />
             ) : null}
             {isStaffView && clientCard ? (

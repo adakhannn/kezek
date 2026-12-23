@@ -110,7 +110,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
             create table public.super_admins_legacy(user_id uuid);
-            create table public.profiles(id uuid primary key, full_name text, phone text);
+            create table public.profiles(id uuid primary key, full_name text, phone text, whatsapp_phone text, whatsapp_verified boolean default false);
             create table public.staff(id uuid primary key, biz_id uuid, full_name text, user_id uuid, phone text, is_active boolean default true, branch_id uuid);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid, branch_id uuid,
                 staff_id uuid, client_id uuid, client_name text, client_phone text,
@@ -162,6 +162,9 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         await sql(read('20261231370000_client_assistant_guests.sql'));
         await sql(bookingChatCompletionSql(3));
         await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
+        // 20261231670000: Telegram asks an account without a number for one; a WhatsApp draft never waits for it.
+        await sql(['private.client_contact_phone(uuid)', 'public.whatsapp_assistant_claim_draft(uuid,text)',
+            'public.telegram_assistant_share_contact(text,jsonb,uuid)'].map(liveFunctionSql).join('\n'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, platformAdmin, account].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, slug, is_approved) values

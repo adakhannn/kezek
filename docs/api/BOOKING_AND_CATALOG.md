@@ -14,6 +14,7 @@
 | `POST /api/quick-book-guest` | Без пользовательской сессии | 30 / мин на адрес (пакет 3B; Turnstile и лимиты телефона/бизнеса в SQL) |
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/mark-own-visit` | Мастер этой записи, пока «Финансы» выключены | `normal` |
+| `POST /api/bookings/[id]/correct-status` | Владелец бизнеса этой брони (cookie или Bearer) | 60 / мин |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `POST /api/bookings/[id]/review-link` | Мастер этой записи или управление её бизнесом (cookie или Bearer) | `normal` |
 | `POST /api/bookings/[id]/telegram-reminders` | Гость с квитанцией: id брони — её ключ | `normal` |
@@ -74,6 +75,9 @@ JSON-примеры ниже показывают форму данных; UUID,
 | `service_id` | UUID; обязателен, если нет непустого `services` |
 | `services` | Необязательный массив `{ service_id: UUID, duration_min: positive integer, order_index?: integer >= 0 }`; переданный пустой массив отклоняет доменная проверка, даже при наличии `service_id` |
 | `start_at` | Обязательная строка: `YYYY-MM-DDTHH:mm:ssZ`, с offset `+06:00` или `+0600`; дробные секунды схема не принимает. После regex домен проверяет разбираемость даты |
+| `client_phone` | Необязательная строка E.164, `+996555123456`: номер клиента, если у аккаунта своего нет. Уходит в запись и в пустой профиль; номер, который в профиле уже есть, не меняет ([20261231670000](../../supabase/migrations/20261231670000_client_phone_before_booking.sql)) |
+
+**У записи всегда есть телефон** (решение владельца от 23 декабря 2026). Номер берётся из запроса, затем из профиля, затем номер, с которым человек вошёл, затем подтверждённый WhatsApp. Нет ни одного — `400 / client_phone_required`: экран спрашивает номер и повторяет ту же запись. Сайт и приложение спрашивают его заранее, на последнем шаге; подтверждённый WhatsApp подставлен в поле.
 
 Если `service_id` отсутствует, он подставляется из первого элемента `services`. Непустой `services`, в том числе из одного элемента, выбирает внутреннюю complex-ветку; без него используется single-service ветка. `order_index` по умолчанию равен индексу элемента. После auth и валидации HTTP создаёт service client и передаёт `authContext.user.id` отдельным `p_actor_id`; поля identity в JSON не определяют автора. SQL получает явного actor, не меняет JWT claims и записывает `client_id` сразу при INSERT. Создание, подтверждение, receipt и outbox выполняются одной транзакцией.
 
@@ -99,7 +103,7 @@ JSON-примеры ниже показывают форму данных; UUID,
 }
 ```
 
-Ошибки: `401 / auth`; `400 / validation` для identity headers, JSON/схемы/доменного входа и известных SQL validation errors; `400 / booking_too_far_ahead` — день визита (часовой пояс бизнеса) позже сегодняшнего + 60 дней ([20261201090000](../../supabase/migrations/20261201090000_guest_booking_limits.sql), `booking_horizon_days()`); `409 / booking_slot_unavailable`; `409 / booking_request_conflict` для повторного request ID с другим caller или эффективным payload; `503 / service_unavailable` для неопределённого результата/неизвестной SQL ошибки; `429` от limiter. После потери ответа/503 повторяются **тот же** ключ и payload: [durable receipt](../../supabase/migrations/20261110101000_atomic_booking_requests.sql) возвращает первоначальный результат. Новый ключ означает новую попытку бронирования. HTTP успех подтверждает транзакцию и enqueue, а не внешнюю доставку уведомления.
+Ошибки: `401 / auth`; `400 / validation` для identity headers, JSON/схемы/доменного входа и известных SQL validation errors; `400 / client_phone_required` и `400 / invalid_client_phone` (номер, по которому нельзя позвонить); `400 / booking_too_far_ahead` — день визита (часовой пояс бизнеса) позже сегодняшнего + 60 дней ([20261201090000](../../supabase/migrations/20261201090000_guest_booking_limits.sql), `booking_horizon_days()`); `409 / booking_slot_unavailable`; `409 / booking_request_conflict` для повторного request ID с другим caller или эффективным payload; `503 / service_unavailable` для неопределённого результата/неизвестной SQL ошибки; `429` от limiter. После потери ответа/503 повторяются **тот же** ключ и payload: [durable receipt](../../supabase/migrations/20261110101000_atomic_booking_requests.sql) возвращает первоначальный результат. Новый ключ означает новую попытку бронирования. HTTP успех подтверждает транзакцию и enqueue, а не внешнюю доставку уведомления.
 
 Прямой `create_confirmed_booking` с anon/authenticated ключом запрещён: старая three-argument функция удалена миграцией [20261202090000](../../supabase/migrations/20261202090000_drop_legacy_create_confirmed_booking.sql) (до неё была отозвана у всех клиентских ролей), four-argument доступна только service role. Таким образом создание проходит через HTTP boundary с limiter; ключ service role остаётся только на сервере.
 
@@ -194,6 +198,38 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 | 409 conflict | «Финансы» включены: визит завершается в смене (`ATTENDANCE_NEEDS_SHIFT`); или визит был до дня выключения, его отмечает руководитель (`ATTENDANCE_BEFORE_FINANCE_OFF`) |
 | 409 validation, 500 | Как у mark-attendance |
 
+<!-- api-contract: POST /api/bookings/[id]/correct-status -->
+### POST `/api/bookings/[id]/correct-status`
+
+«Исправить статус»: владелец меняет «Выполнено» на «Не пришёл» или обратно в течение суток после отметки, вместе с деньгами смены. Правила — [FINANCE_RULES](../FINANCE_RULES.md#исправление-статуса-визита). Источники: [route](../../apps/web/src/app/api/bookings/[id]/correct-status/route.ts) → [HTTP](../../apps/web/src/lib/bookingCorrectionHttpService.ts) → [service](../../apps/web/src/lib/bookingCorrectionService.ts) → `correct_booking_status_command` ([20261231660000](../../supabase/migrations/20261231660000_correct_booking_status.sql)).
+
+Доступ: cookie-сессия или `Authorization: Bearer`; кто может, решает SQL: владелец бизнеса или супер-админ. Limiter — 60 в минуту: окно спрашивает заново после каждой набранной суммы. Лишние поля отклоняются.
+
+| Поле | Значение |
+| --- | --- |
+| `attended` | `true` — «Выполнено», `false` — «Не пришёл» |
+| `apply` | Без него ничего не меняется: ответ говорит, что изменится |
+| `amount` | Стоимость визита до скидки, 0…100 000 000. Нужна, когда в ответе есть `sum`: визит входит в закрытую смену, и вернуть его прежним нельзя. Без неё ответ считается по прежней цене визита, иначе по прайсу |
+| `payment_method` | `cash`, `card` или `transfer`; без него — как визит был оплачен раньше, иначе `cash` |
+| `revision` | `shift.revision` из ответа, который видел владелец. Обязательна с `apply`, если меняются деньги смены |
+
+Успех: `{ "ok": true, "data": {...} }`: `booking_id`, `status`, `applied`, `already` (статус уже такой, ничего не изменилось: повтор безопасен), `until` — до какого времени можно исправлять; `money`: `moved` (сумма ушла из смены или вошла в неё), `entered` (визит уже внесён в смену руками), `to_enter` (смена открыта, визит вносят как обычно), `none`; `benefit` — пакет или акция, которые вернулись или применились; `line` — строка смены, `restored` — её убрало прошлое исправление, и она возвращается такой же; `sum` — если сумму задаёт владелец: `base`, посчитанная цена до скидки (0 — цены нет); `shift` — день, состояние, `revision` и суммы `before` и `after`.
+
+| Ошибка | Условие |
+| --- | --- |
+| 400 `validation`; `amount_invalid` | Неверный UUID или JSON; сумма или способ оплаты не подходят |
+| 400 `amount_required` | Нет суммы: пакет или акция визита изменились, вернуть его прежним уже нельзя. Спросить ещё раз |
+| 401 `auth`; 403 `forbidden`; 404 `not_found` | Нет сессии; не владелец; записи нет |
+| 409 `correction_too_late` | Прошли сутки с отметки |
+| 409 `correction_has_review` | Клиент оставил отзыв: он был |
+| 409 `not_finished`, `booking_changed` | Визит не завершён; запись изменилась |
+| 409 `booking_slot_unavailable` | Обратно на «Выполнено»: это время у мастера уже занято другой записью |
+| 409 `shift_changed` | Смена изменилась после того, как её показали, или сумма больше не нужна: спросить ещё раз |
+| 409 `package_cancelled`, `section_off` | Продажа пакета отменена; визит в закрытой смене, а «Финансы» выключены |
+| 429; 503 `service_unavailable`; 500 `internal` | Лимит; смена занята или ответа нет, повторить; ошибка SQL |
+
+Сообщения об исправлении никому не уходит; после «Выполнено» просьба об отзыве идёт как обычно, но не второй раз по одной записи. Проверки: [probe-correct-booking-status.sql](../../scripts/sql/probe-correct-booking-status.sql) (всё в откатываемой транзакции), [correctStatus.test.ts](../../apps/web/src/__tests__/api/bookings/correctStatus.test.ts).
+
 <!-- api-contract: POST /api/bookings/internal -->
 ### POST `/api/bookings/internal`
 
@@ -270,7 +306,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Доступ: cookie-сессия или `Authorization: Bearer`. Читают владелец и admin бизнеса, администратор филиала и мастер этой брони, супер-админ — решает SQL. Клиенту истории нет: сторону и причину отмены он видит в `cancellation` своей записи. `[id]` — UUID. Локального limiter wrapper нет.
 
-Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`, `cancel_requested`, `cancel_declined`, `cancel_withdrawn`), `actor_role` (`client`, `owner`, `admin`, `manager` (только в событиях до 18 декабря 2026), `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`, `desk` — [общий ноутбук](../RECEPTION_DESK.md)), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`; перенос салоном (20261231220000) может нести и то и другое, причину и `client_told`, а отмена клиентом сразу после него — `after_move: true`. Изменения до 20261231160000 не записаны. С [20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql) ещё `request` — открытый запрос «Не смогу принять» (`id`, `at`, `staff_name`, `mine`, `reason_code`, `reason_text`) или null — и `actions`: что читающий может сделать сейчас (`can_cancel`, `can_request`, `can_withdraw`, `can_decide`, с 20261231220000 — `can_move`); на базе без миграции оба null. С [20261231290000](../../supabase/migrations/20261231290000_booking_author.sql) ещё `created_by` — кто создал запись: `actor_role`, `actor_name` (у клиента null) и `via` (`client`, `cabinet`, `queue`); null у записей, созданных раньше. Это отдельное поле, а не событие списка: установленное приложение не встретит вид, которого не знает.
+Успех: `{ "ok": true, "data": { "created_at": ISO, "events": [...] } }`, события от старых к новым: `id`, `at`, `kind` (`confirmed`, `restored`, `attended`, `no_show`, `cancelled`, `moved`, `staff_changed`, `cancel_requested`, `cancel_declined`, `cancel_withdrawn`), `actor_role` (`client`, `owner`, `admin`, `manager` (только в событиях до 18 декабря 2026), `branch_admin`, `master`, `platform`, `system`), `actor_name` или null (имя клиента не отдаётся), `via` (`client`, `cabinet`, `whatsapp`, `queue`, `shift`, `job`, `desk` — [общий ноутбук](../RECEPTION_DESK.md)), `reason_code` и `reason_text` или null, у переноса — `old_start_at` / `new_start_at`, у смены мастера — `old_staff_name` / `new_staff_name`; перенос салоном (20261231220000) может нести и то и другое, причину и `client_told`, а отмена клиентом сразу после него — `after_move: true`. Изменения до 20261231160000 не записаны. С [20261231200000](../../supabase/migrations/20261231200000_booking_cancel_requests.sql) ещё `request` — открытый запрос «Не смогу принять» (`id`, `at`, `staff_name`, `mine`, `reason_code`, `reason_text`) или null — и `actions`: что читающий может сделать сейчас (`can_cancel`, `can_request`, `can_withdraw`, `can_decide`, с 20261231220000 — `can_move`); на базе без миграции оба null. С [20261231290000](../../supabase/migrations/20261231290000_booking_author.sql) ещё `created_by` — кто создал запись: `actor_role`, `actor_name` (у клиента null) и `via` (`client`, `cabinet`, `queue`); null у записей, созданных раньше. Это отдельное поле, а не событие списка: установленное приложение не встретит вид, которого не знает. С [20261231660000](../../supabase/migrations/20261231660000_correct_booking_status.sql) ещё `correction`: `{ to, until, allowed }`, пока завершённый визит можно исправить (`allowed` — читает владелец), иначе null; событие исправления — обычные `attended` или `no_show` с `correction: true`.
 
 Ошибки: `401 / auth`; `400 / validation` (UUID); `404 / not_found` — брони нет или она чужая (ответ один); `500 / internal` — ошибка чтения.
 
@@ -853,9 +889,10 @@ Browser сохраняет только request ID под хешем actor/actio
 | --- | --- |
 | Доступ | Только вошедший клиент. Черновик, подготовленный до входа, становится своим по ключу той же вкладки в `X-Kezek-Chat-Guest` (`client_assistant_adopt_guest_draft`, один раз); дальше — только свой и этого салона (`client_assistant_claim_booking_draft`), иначе 404 `client_assistant_draft_not_found`; салон выключил чат — 503 `client_assistant_unavailable` |
 | Лимиты | 20 нажатий в минуту на клиента (общий с cancel) → 429 `rate_limit`; квоту сообщений не тратит |
+| Тело | Необязательно: `{ "client_phone": "+996555123456" }` — номер, который клиент набрал на карточке после `client_phone_required`. Без него подтверждают, как раньше |
 | Запись | Та же серверная команда, что `POST /api/quick-hold` вошедшего клиента (`createSignedInQuickHold` → `create_confirmed_booking`, актор — клиент, ключ идемпотентности = id черновика): горизонт 60 дней, лимиты, уведомления, `created_via = 'online'`, серверный `booking_success` воронки с заголовком `X-Funnel-Session` этого запроса. Второй вставки записи нет |
 | Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повтор — тот же `booking_id` |
-| Ошибки | 401; 404; 409 `client_assistant_draft_busy` / `client_assistant_draft_cancelled` / `client_assistant_slot_taken` (время заняли — черновик снова можно изменить); 410 `client_assistant_draft_expired`; прочие отказы команды записи — её ответ как есть; 503 — команда точно откатилась (ошибка SQL) — черновик освобождён; исход неизвестен — черновик остаётся захваченным (повтор через 60 с — тот же идемпотентный запрос; после `expires_at` + 10 минут решает квитанция команды записи с хэшем `user:<клиент>`) |
+| Ошибки | 401; 404; 400 `client_phone_required` (у аккаунта нет номера: карточка спрашивает его и подтверждает тот же черновик) / `invalid_client_phone`; 409 `client_assistant_draft_busy` / `client_assistant_draft_cancelled` / `client_assistant_slot_taken` (время заняли — черновик снова можно изменить); 410 `client_assistant_draft_expired`; прочие отказы команды записи — её ответ как есть; 503 — команда точно откатилась (ошибка SQL) — черновик освобождён; исход неизвестен — черновик остаётся захваченным (повтор через 60 с — тот же идемпотентный запрос; после `expires_at` + 10 минут решает квитанция команды записи с хэшем `user:<клиент>`) |
 
 ### POST `/api/public/salons/[slug]/assistant/drafts/[id]/cancel`
 

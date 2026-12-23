@@ -1,5 +1,5 @@
 import { cancelledBy, isCancelReasonCode } from '@core-domain/booking';
-import type { BookingCancellationDto, BookingCancelReasonCode, BookingHistoryActionsDto, BookingHistoryDto, BookingHistoryEventDto, BookingHistoryRequestDto, BookingMoveDto } from '@shared-client/types';
+import type { BookingCancellationDto, BookingCancelReasonCode, BookingCorrectionDto, BookingHistoryActionsDto, BookingHistoryDto, BookingHistoryEventDto, BookingHistoryRequestDto, BookingMoveDto } from '@shared-client/types';
 
 /**
  * The booking history of 20261231160000 (docs/BOOKING_CANCELLATION.md), read with the service role:
@@ -94,6 +94,13 @@ export function publicMove(move: BookingMove | null, now: Date = new Date()): Bo
     } : null;
 }
 
+/** «Выполнено» or «Не пришёл» may still be corrected; null when not, and on a database without 20261231660000. */
+function correctionOf(value: unknown): BookingCorrectionDto | null {
+    const row = record(value);
+    const until = text(row?.until);
+    return row && until && (row.to === 'paid' || row.to === 'no_show') ? { to: row.to, until, allowed: row.allowed === true } : null;
+}
+
 /** Null: no such booking, or it is not the reader's to see. Throws on a failed read. */
 export async function readBookingHistory(admin: unknown, bookingId: string, actorId: string): Promise<BookingHistoryDto | null> {
     const { data, error } = await (admin as HistoryRpcPort).rpc('booking_history', { p_booking_id: bookingId, p_actor_id: actorId });
@@ -115,6 +122,7 @@ export async function readBookingHistory(admin: unknown, bookingId: string, acto
         } as BookingHistoryDto['created_by'] : null,
         events: (Array.isArray(row.events) ? row.events : []) as BookingHistoryEventDto[],
         request: request as BookingHistoryRequestDto | null,
+        correction: correctionOf(row.correction),
         actions: actions && Object.fromEntries((['can_cancel', 'can_request', 'can_withdraw', 'can_decide', 'can_move'] as const)
             .map((key) => [key, actions[key] === true])) as BookingHistoryActionsDto | null,
     };

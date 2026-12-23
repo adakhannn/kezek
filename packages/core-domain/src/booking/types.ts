@@ -66,6 +66,8 @@ export type CreateBookingParams = {
     services?: BookingServiceItem[];
     /** The signed-in client books for someone else: the name of the person who comes. */
     visitor_name?: string;
+    /** The signed-in client's own number, asked for when neither the profile nor the account has one. */
+    client_phone?: string;
 };
 
 /**

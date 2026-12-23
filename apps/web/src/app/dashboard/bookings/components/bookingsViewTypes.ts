@@ -33,6 +33,7 @@ export type BookingItem = {
     client_name?: string | null;
     client_id?: string | null;
     client_phone?: string | null;
+    correctable_until?: string | null;
 };
 
 export type TabKey = 'calendar' | 'list' | 'desk' | 'queue';

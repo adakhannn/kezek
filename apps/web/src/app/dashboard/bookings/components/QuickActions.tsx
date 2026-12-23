@@ -7,11 +7,12 @@
 'use client';
 
 import { canMarkAttendance as canMarkAttendanceRule, canCancel, canConfirm, type CancelReason } from '@core-domain/booking';
+import { isCorrectable } from '@shared-client/bookingCorrection';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
-import { CancelReasonDialog, ConfirmDialog, MoveBookingDialog } from '@/components/dashboard';
+import { CancelReasonDialog, ConfirmDialog, CorrectStatusDialog, MoveBookingDialog } from '@/components/dashboard';
 
 interface QuickActionsProps {
     bookingId: string;
@@ -23,6 +24,9 @@ interface QuickActionsProps {
     onMarkAttendance: (id: string, attended: boolean) => void;
     /** The booking was moved to another time or master: the list is read again. */
     onMoved: () => void;
+    /** «Выполнено» or «Не пришёл» may be corrected until this time (docs/FINANCE_RULES.md); null when it may not. */
+    correctableUntil?: string | null;
+    onCorrected: () => void;
     compact?: boolean;
 }
 
@@ -34,17 +38,21 @@ export function QuickActions({
     onCancel,
     onMarkAttendance,
     onMoved,
+    correctableUntil,
+    onCorrected,
     compact = false,
 }: QuickActionsProps) {
     const { t } = useLanguage();
     const timeZone = useBusinessTimeZone();
     const [moving, setMoving] = useState(false);
+    const [correcting, setCorrecting] = useState(false);
     const [confirmDialog, setConfirmDialog] = useState<'confirm' | 'cancel' | 'attended' | 'noShow' | null>(null);
 
     const showMarkAttendance = canMarkAttendanceRule(status, { bookingStartAt: startAt });
     const showConfirm = canConfirm(status);
     const showCancel = canCancel(status);
     const showMove = status === 'confirmed' && new Date(startAt) > new Date();
+    const showCorrect = (status === 'paid' || status === 'no_show') && isCorrectable(correctableUntil);
 
     const handleConfirm = () => {
         setConfirmDialog('confirm');
@@ -116,6 +124,14 @@ export function QuickActions({
                     onMoved={() => { setMoving(false); onMoved(); }}
                 />
             ) : null}
+            {correcting ? (
+                <CorrectStatusDialog
+                    bookingId={bookingId}
+                    to={status === 'paid' ? 'no_show' : 'paid'}
+                    onClose={() => setCorrecting(false)}
+                    onCorrected={() => { setCorrecting(false); onCorrected(); }}
+                />
+            ) : null}
         </>
     );
 
@@ -179,6 +195,18 @@ export function QuickActions({
                             </button>
                         </>
                     )}
+                    {showCorrect && (
+                        <button
+                            onClick={() => setCorrecting(true)}
+                            className="p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] rounded transition-colors"
+                            title={t('booking.correct.open')}
+                            aria-label={t('booking.correct.open')}
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16.5 4.5l3 3L8 19H5v-3L16.5 4.5z" />
+                            </svg>
+                        </button>
+                    )}
                 </div>
                 {dialogs}
             </>
@@ -228,6 +256,15 @@ export function QuickActions({
                             {t('bookings.actions.noShow', 'Не пришел')}
                         </button>
                     </>
+                )}
+                {showCorrect && (
+                    <button
+                        onClick={() => setCorrecting(true)}
+                        className="px-3 py-2 text-xs sm:text-sm font-medium border border-[var(--border-default)] text-[var(--text-primary)] rounded-lg hover:bg-[var(--surface-raised)] transition-colors"
+                        data-testid="booking-correct"
+                    >
+                        {t('booking.correct.open')}
+                    </button>
                 )}
             </div>
             {dialogs}

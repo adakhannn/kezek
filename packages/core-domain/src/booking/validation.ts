@@ -126,6 +126,7 @@ export function validateCreateBookingParams(params: unknown): {
             start_at: p.start_at.trim(),
             services,
             ...(typeof p.visitor_name === 'string' && p.visitor_name.trim() ? { visitor_name: p.visitor_name.trim() } : {}),
+            ...(typeof p.client_phone === 'string' && p.client_phone.trim() ? { client_phone: p.client_phone.trim() } : {}),
         },
     };
 }

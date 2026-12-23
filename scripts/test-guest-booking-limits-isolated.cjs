@@ -101,7 +101,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
       create schema auth;
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       create table auth.users(id uuid primary key, email text, phone text, raw_user_meta_data jsonb default '{}');
-      create table profiles(id uuid primary key references auth.users, full_name text, phone text);
+      create table profiles(id uuid primary key references auth.users, full_name text, phone text, whatsapp_phone text, whatsapp_verified boolean default false);
       create table businesses(id uuid primary key,owner_id uuid,is_approved boolean default true,tz text default 'Asia/Bishkek');
       create table branches(id uuid primary key, biz_id uuid references businesses, is_active boolean default true);
       create table staff(id uuid primary key, biz_id uuid references businesses, branch_id uuid references branches, is_active boolean default true,user_id uuid,full_name text);
@@ -331,6 +331,8 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     applyTeamDeliveryRecipients(sql);
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
+    // 20261231670000: a signed-in client books with a number the business can call.
+    installLiveFunction(sql, 'private.client_contact_phone(uuid)');
     installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
     // 20261231380000: a signed-in client books for someone else; the history call is a stub for these bookings only.
     sql(`alter table public.bookings add column if not exists for_other boolean not null default false;
@@ -348,6 +350,19 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
       }
       const own = JSON.parse(sql(command(randomUUID(), { ...forOther, start_at: at(22), visitor_name: null }, false)));
       assert.match(read(own.booking_id), /\|false$/, 'no name: the client books for themselves');
+      // The number typed above is in the empty profile now; another account without one is refused until it gives one, and the
+      // refused request may be sent again with it (scripts/sql/probe-client-phone.sql covers the rest on the full chain).
+      const phoneOf = (table, key) => sql(`select ${table === 'profiles' ? 'phone' : 'client_phone'} from public.${table} where id = '${key}';`);
+      assert.equal(phoneOf('profiles', user), phoneA);
+      const again = '00000000-0000-4000-8000-0000000f0002';
+      const { client_phone: _phone, visitor_name: _visitor, ...noPhone } = { ...forOther, start_at: at(23) };
+      expectFailure(command(again, noPhone, false, other), /CLIENT_PHONE_REQUIRED/);
+      expectFailure(command(again, { ...noPhone, client_phone: '12' }, false, other), /INVALID_CLIENT_PHONE/);
+      const withPhone = JSON.parse(sql(command(again, { ...noPhone, client_phone: phoneB }, false, other)));
+      assert.deepEqual([phoneOf('bookings', withPhone.booking_id), phoneOf('profiles', other)], [phoneB, phoneB]);
+      assert.deepEqual(JSON.parse(sql(command(again, noPhone, false, other))), withPhone, 'the answer that was lost: the same booking');
+      const next = JSON.parse(sql(command(randomUUID(), { ...noPhone, start_at: at(24) }, false, other)));
+      assert.equal(phoneOf('bookings', next.booking_id), phoneB, 'the next booking has it already');
       sql('drop function private.booking_created_event(uuid, uuid, text, boolean);');
     }
     installLiveFunction(sql, 'public.create_internal_booking_request(uuid,jsonb,uuid)');

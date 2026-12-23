@@ -65,7 +65,7 @@ describe('the booking', () => {
             if (String(url).endsWith('/history')) return { ok: true, data: history({ can_decide: true, can_cancel: true }, request) } as never;
             throw refusal;
         });
-        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownCancel={false} />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownActions />);
         expect(await screen.findByText('Айгуль не сможет принять')).toBeTruthy();
         expect(screen.getByText('Причина: Не смогу в это время')).toBeTruthy();
         fireEvent.press(screen.getByTestId('booking-request-decline'));
@@ -98,7 +98,7 @@ describe('the booking', () => {
         await waitFor(() => expect(posted()).toEqual([['/api/bookings/b-1/cancel', { reason_code: 'mistake' }]]));
         first.unmount();
         api.mockClear();
-        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownCancel={false} />);
+        show(<BookingTeamActions bookingId="b-1" startAt="2034-01-02T05:00:00Z" ownActions />);
         await waitFor(() => expect(api).toHaveBeenCalled());
         expect(screen.queryByTestId('booking-team-actions')).toBeNull();
     });

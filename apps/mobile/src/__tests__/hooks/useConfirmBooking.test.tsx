@@ -147,6 +147,24 @@ describe('useConfirmBooking', () => {
         expect(mockApiRequest.mock.calls[1][1]?.headers).toEqual(first);
     });
 
+    test('the same visit sent again with the number is the same request; the profile is read anew', async () => {
+        const queryClient = createTestQueryClient();
+        const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+        mockApiRequest.mockRejectedValueOnce(new Error('client_phone_required'));
+        mockApiRequest.mockResolvedValueOnce({ data: { booking_id: 'b-1', confirmed: true } });
+        const { result } = renderHook(() => useConfirmBooking(), {
+            wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+        });
+        await act(async () => {
+            await expect(result.current.createBookingAsync(params)).rejects.toThrow('client_phone_required');
+            await result.current.createBookingAsync({ ...params, client_phone: '+996555123456' });
+        });
+        const [refused, booked] = mockApiRequest.mock.calls.map(([, init]) => init);
+        expect(booked?.headers).toEqual(refused?.headers);
+        expect(JSON.parse(String(booked?.body))).toEqual({ ...params, client_phone: '+996555123456' });
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: ['profile'] });
+    });
+
     test('an unconfirmed response cannot report booking success', async () => {
         const onSuccess = jest.fn();
         mockApiRequest.mockResolvedValueOnce({ data: { booking_id: 'hold-only', confirmed: false } });

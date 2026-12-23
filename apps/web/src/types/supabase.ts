@@ -1220,6 +1220,7 @@ export type Database = {
                     "old_status": string;
                     "reason_code": string | null;
                     "reason_text": string | null;
+                    "shift_line": Json | null;
                     "via": string;
                 };
                 ComputedFields: never;
@@ -1242,6 +1243,7 @@ export type Database = {
                     "old_status": string;
                     "reason_code"?: string | null;
                     "reason_text"?: string | null;
+                    "shift_line"?: Json | null;
                     "via": string;
                 };
                 Update: {
@@ -1263,6 +1265,7 @@ export type Database = {
                     "old_status"?: string;
                     "reason_code"?: string | null;
                     "reason_text"?: string | null;
+                    "shift_line"?: Json | null;
                     "via"?: string;
                 };
                 Relationships: [
@@ -3829,6 +3832,7 @@ export type Database = {
                     "revert_reason": string | null;
                     "reverted_at": string | null;
                     "reverted_by": string | null;
+                    "status_correction": boolean;
                     "used_at": string;
                     "visit_amount": number | null;
                 };
@@ -3840,6 +3844,7 @@ export type Database = {
                     "revert_reason"?: string | null;
                     "reverted_at"?: string | null;
                     "reverted_by"?: string | null;
+                    "status_correction"?: boolean;
                     "used_at"?: string;
                     "visit_amount"?: number | null;
                 };
@@ -3850,6 +3855,7 @@ export type Database = {
                     "revert_reason"?: string | null;
                     "reverted_at"?: string | null;
                     "reverted_by"?: string | null;
+                    "status_correction"?: boolean;
                     "used_at"?: string;
                     "visit_amount"?: number | null;
                 };
@@ -11217,6 +11223,20 @@ export type Database = {
                     "p_flow": string;
                     "p_state_hash": string;
                     "p_user_id": string;
+                };
+                Returns: Json;
+            };
+            "correct_booking_status_command": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_amount"?: number;
+                    "p_apply"?: boolean;
+                    "p_attended": boolean;
+                    "p_biz_id": string;
+                    "p_booking_id": string;
+                    "p_expected_revision"?: number;
+                    "p_payment_method"?: string;
+                    "p_reason": string;
                 };
                 Returns: Json;
             };

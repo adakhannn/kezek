@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 
 import BookingCancelButton, { hasBookingChoices } from '../../components/BookingCancelButton';
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
+import { supabase } from '../../lib/supabase';
 import BookingDoneScreen from '../../screens/booking/BookingDoneScreen';
 import BookingStep5Time, { groupSlotsByPartOfDay } from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
@@ -71,10 +72,12 @@ let mockSessionUser: { userId: string | null; ready: boolean } = { userId: 'user
 jest.mock('../../screens/booking/useBookingSessionUser', () => ({ useBookingSessionUser: () => mockSessionUser }));
 jest.mock('../../screens/booking/useNearestSlotDay', () => ({ useNearestSlotDay: () => 'idle' }));
 let mockCreateSuccess: ((id: string) => void) | undefined;
+let mockCreateError: ((error: Error) => void) | undefined;
 const mockCreate = jest.fn();
 jest.mock('../../hooks/useConfirmBooking', () => ({
-    useConfirmBooking: (options: { onSuccess?: (id: string) => void }) => {
+    useConfirmBooking: (options: { onSuccess?: (id: string) => void; onError?: (error: Error) => void }) => {
         mockCreateSuccess = options.onSuccess;
+        mockCreateError = options.onError;
         return { createBooking: mockCreate, isPending: false };
     },
 }));
@@ -269,6 +272,64 @@ describe('«Проверка»', () => {
         fireEvent.press(screen.getByTestId('booking-review-visitor-change'));
         fireEvent.press(screen.getByTestId('booking-book'));
         expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('visitor_name');
+    });
+
+    describe('«Ваш телефон»', () => {
+        /** What is known about the client's number: the profile row and the sign-in number; null = the read failed. */
+        const known = (row: Record<string, unknown> | null, accountPhone = '') => {
+            jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1', phone: accountPhone } } }, error: null } as never);
+            const query = { select: () => query, eq: () => query, maybeSingle: async () => (row ? { data: row, error: null } : { data: null, error: new Error('down') }) };
+            jest.mocked(supabase.from).mockReturnValueOnce(query as never);
+        };
+        const REQUIRED = 'Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.';
+
+        test('a client with a number, in the profile or by signing in, is not asked', async () => {
+            for (const [row, account] of [[{ phone: '+996555000222' }, ''], [{ phone: null }, '996555000222']] as const) {
+                known(row, account);
+                const view = renderStep(<BookingStep6Confirm />, seed);
+                await screen.findByTestId('booking-book');
+                await act(async () => undefined);
+                expect(screen.queryByTestId('booking-client-phone')).toBeNull();
+                fireEvent.press(screen.getByTestId('booking-book'));
+                expect(mockCreate.mock.calls.at(-1)?.[0]).not.toHaveProperty('client_phone');
+                view.unmount();
+            }
+            expect(mockCreate).toHaveBeenCalledTimes(2);
+        });
+
+        test('a client without one gives it before the booking', async () => {
+            known({ phone: null, whatsapp_phone: '+996700000002', whatsapp_verified: false });
+            renderStep(<BookingStep6Confirm />, seed);
+            const field = await screen.findByTestId('booking-client-phone');
+            fireEvent.press(screen.getByTestId('booking-book'));
+            expect(screen.getByText(REQUIRED)).toBeTruthy();
+            fireEvent.changeText(field, '55512');
+            expect(screen.queryByText(REQUIRED)).toBeNull();
+            fireEvent.press(screen.getByTestId('booking-book'));
+            expect(screen.getByText('Введите 9 цифр после +996. Номер другой страны начните с «+».')).toBeTruthy();
+            expect(mockCreate).not.toHaveBeenCalled();
+            fireEvent.changeText(field, '555 123 456');
+            fireEvent.press(screen.getByTestId('booking-book'));
+            expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ client_phone: '+996555123456', service_id: 'sv-1' }));
+        });
+
+        test('a confirmed WhatsApp number is already there: one press books', async () => {
+            known({ phone: '', whatsapp_phone: '+996700000002', whatsapp_verified: true });
+            renderStep(<BookingStep6Confirm />, seed);
+            expect((await screen.findByTestId('booking-client-phone')).props.value).toBe('700 000 002');
+            fireEvent.press(screen.getByTestId('booking-book'));
+            expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ client_phone: '+996700000002' }));
+        });
+
+        test('a failed read stops nobody; the refusal of the server opens the field', async () => {
+            known(null);
+            renderStep(<BookingStep6Confirm />, seed);
+            fireEvent.press(await screen.findByTestId('booking-book'));
+            expect(mockCreate).toHaveBeenCalledTimes(1);
+            act(() => mockCreateError?.(Object.assign(new Error('Укажите номер'), { status: 400, details: { ok: false, error: 'client_phone_required' } })));
+            expect(await screen.findByTestId('booking-client-phone')).toBeTruthy();
+            expect(screen.getByText(REQUIRED)).toBeTruthy();
+        });
     });
 
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {

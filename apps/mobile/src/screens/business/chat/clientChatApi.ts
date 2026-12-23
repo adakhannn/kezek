@@ -84,9 +84,9 @@ export type ClientDraftAnswer = {
     details?: { booking_id?: string | null } | null;
 };
 
-async function postDraft(path: string): Promise<ClientDraftAnswer> {
+async function postDraft(path: string, body: { client_phone?: string } = {}): Promise<ClientDraftAnswer> {
     try {
-        return await apiRequest<ClientDraftAnswer>(path, { method: 'POST', headers: guestHeader(), body: '{}' });
+        return await apiRequest<ClientDraftAnswer>(path, { method: 'POST', headers: guestHeader(), body: JSON.stringify(body) });
     } catch (error) {
         // A 4xx/5xx with a JSON body is an answer: its code decides the card.
         if (error instanceof ApiError && error.status && error.details && typeof error.details === 'object') {
@@ -96,9 +96,12 @@ async function postDraft(path: string): Promise<ClientDraftAnswer> {
     }
 }
 
-/** «Записаться»: the salon page's own booking command on the server; the idempotency key is the draft id. */
-export function confirmClientDraft(slug: string, draftId: string): Promise<ClientDraftAnswer> {
-    return postDraft(`${base(slug)}/drafts/${encodeURIComponent(draftId)}/confirm`);
+/**
+ * «Записаться»: the salon page's own booking command on the server; the idempotency key is the draft id. phone: typed on the
+ * card after client_phone_required.
+ */
+export function confirmClientDraft(slug: string, draftId: string, phone?: string): Promise<ClientDraftAnswer> {
+    return postDraft(`${base(slug)}/drafts/${encodeURIComponent(draftId)}/confirm`, phone ? { client_phone: phone } : {});
 }
 
 /** «Изменить»: the draft can no longer be booked. */

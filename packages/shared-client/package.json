@@ -31,6 +31,7 @@
     "./promotions": "./src/promotions.ts",
     "./visitFormat": "./src/visitFormat.ts",
     "./bookingHistory": "./src/bookingHistory.ts",
+    "./bookingCorrection": "./src/bookingCorrection.ts",
     "./scheduleConflicts": "./src/scheduleConflicts.ts",
     "./teamWeek": "./src/teamWeek.ts",
     "./scheduleCycle": "./src/scheduleCycle.ts",

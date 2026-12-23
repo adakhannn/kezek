@@ -22,6 +22,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestBusinessDailyLimit': 'No more bookings can be made here without an account today. Sign in or try again tomorrow.',
     'booking.error.tooFarAhead': 'You can book at most 60 days ahead. Choose an earlier date.',
     'booking.error.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
+    'booking.error.clientPhoneRequired': 'Enter your phone number: it is used to reach you if something changes.',
     'booking.error.guestCaptchaSignIn': 'Booking without an account is currently available on the website only. Sign in to the app to book here.',
 
     // Step 1: branch
@@ -191,6 +192,8 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.review.visitorMe': 'I am coming',
     'booking.review.visitorName': 'Name of the person who is coming',
     'booking.review.visitorHint': 'The salon will see the name. Messages about the booking come to you, and you can cancel or move it.',
+    'booking.review.phone': 'Your phone',
+    'booking.review.phoneHint': 'The salon sees this number to contact you. We will save it in your profile.',
     'booking.review.visitorInvalid': 'Enter the name in letters, without digits',
     'booking.review.change': 'Change',
     'booking.review.changeLabel': 'Change: {item}',

@@ -34,7 +34,7 @@ export type ChatCommand =
     | { kind: 'code'; code: string; locale: ReportsLocale | null };
 
 /** The texts only a channel with `direct` needs. */
-export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked' | 'startChoice'
+export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.askAccount' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked' | 'startChoice'
     | 'menu.branch' | 'menu.empty' | 'menu.service' | 'menu.master' | 'menu.masterLine' | 'menu.day' | 'menu.time' | 'menu.noTime' | 'menu.dayFull' | 'menu.taken'
     | 'menu.failed' | 'menu.price' | 'menu.minutes' | 'button.other' | 'button.moreServices' | 'button.otherBranch' | 'button.otherService'
     | 'button.anyMaster' | 'button.moreDays' | 'button.otherDay' | 'button.steps'

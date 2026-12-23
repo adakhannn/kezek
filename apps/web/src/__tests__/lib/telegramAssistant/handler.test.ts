@@ -368,6 +368,27 @@ describe('booking', () => {
         }
     });
 
+    test('an account without a number is asked to share one; the shared number books its own draft', async () => {
+        const { run, deps, store } = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
+        store.claimDraft.mockResolvedValue({ outcome: 'contact_required', bizId: BIZ, clientId: ACCOUNT });
+        const { replies: [asked], outcome } = await run(press(`kb1:c:${DRAFT}`));
+        expect([outcome, asked.text]).toEqual(['contact_required', t('contact.askAccount')]);
+        expect(markup(asked)).toEqual({ keyboard: [[{ text: 'Поделиться номером', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
+        expect(store.cancelDraft).not.toHaveBeenCalled();
+        store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT }));
+        expect((await run(lease({ kind: 'contact', message_text: '+996555000111' }))).outcome).toBe('booked');
+        expect(deps.bookSignedIn).toHaveBeenCalledWith(expect.anything(), { actorId: ACCOUNT, identity: { requestId: DRAFT } }, expect.objectContaining({ client_phone: '+996555000111' }));
+        expect(deps.bookGuest).not.toHaveBeenCalled();
+    });
+
+    test('an account draft pressed from a chat that no longer belongs to the account asks for nothing', async () => {
+        const { run, store } = setup(bound, { findOwner: jest.fn(async () => OTHER) });
+        store.claimDraft.mockResolvedValue({ outcome: 'contact_required', bizId: BIZ, clientId: ACCOUNT });
+        const { replies: [reply], outcome } = await run(press(`kb1:c:${DRAFT}`));
+        expect(outcome).toBe('owner_changed');
+        expect(markup(reply)?.keyboard).toBeUndefined();
+    });
+
     test('an account linked after a guest proposal: the guest draft goes, the booking is proposed again', async () => {
         const { run, deps, store } = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
         expect((await run(press(`kb1:c:${DRAFT}`))).replies[0].text).toBe(t('contact.linked'));
@@ -585,7 +606,7 @@ describe('booking by buttons', () => {
 });
 
 describe('texts', () => {
-    const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.foreign', 'contact.notNeeded', 'contact.linked', 'startChoice', 'choose.last',
+    const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.askAccount', 'contact.foreign', 'contact.notNeeded', 'contact.linked', 'startChoice', 'choose.last',
         'otherSalon', 'choose.body', 'choose.stayHint', 'choose.found', 'choose.notFound', 'choose.none', 'choose.stay', 'choose.left', 'choose.limited', 'choose.unavailable', 'codeUnknown',
         'stopped', 'started', 'unavailable', 'busy', 'salonBusy', 'monthLimit', 'dayLimit', 'draft.title', 'draft.hint', 'booked', 'manageLink', 'manageCall', 'manageSalon', 'alreadyBooked',
         'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain',

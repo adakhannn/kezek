@@ -187,7 +187,7 @@ export function MoveBookingDialog({ booking, request = null, onClose, onMoved, a
                     )}
                 </section>
                 <section className="space-y-2">
-                    <h4 className="kz-type-title text-[var(--text-primary)]">{t('booking.move.reason', 'Почему переносите?')}</h4>
+                    <h4 className="kz-type-headline text-[var(--text-primary)]">{t('booking.move.reason', 'Почему переносите?')}</h4>
                     <CancelReasonFields label={t('booking.move.reason', 'Почему переносите?')} code={code} text={text} onCode={setCode} onText={setText} disabled={busy} />
                 </section>
                 {askTold ? (

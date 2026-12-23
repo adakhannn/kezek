@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, installLiveFunction, liveFunctionSql }=require('./live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, applyStatusCorrection, installLiveFunction, liveFunctionSql }=require('./live-schema.cjs');
 const { deskAccessSql }=require('./reception-desk-access.cjs');
 export const ids = {
  biz:'a0000000-0000-4000-8000-000000000001', otherBiz:'a0000000-0000-4000-8000-000000000002',
@@ -169,6 +169,8 @@ export async function setupFinanceFixture(sql) {
  await sql(await migration('20261231570000_cheaper_shift_and_reminder_crons.sql'));
  // 20261231620000: the old schedule model is gone; the deletion commands of 20261220090000 no longer name its tables.
  await applyOldScheduleRemoval(sql);
+ // 20261231660000: the owner corrects the status of a finished visit; the package lookup and the guard of a shift's lines know it.
+ await applyStatusCorrection(sql);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

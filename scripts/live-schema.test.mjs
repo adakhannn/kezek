@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, checkAgainstRatchet, compareFunctions, lastJsonLine, liveFunctionSql, loadCatalog, migrationFunctionsWhereExistSql, migrationWhereObjectsExistSql } = require('./lib/live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, checkAgainstRatchet, compareFunctions, lastJsonLine, liveFunctionSql, loadCatalog, migrationFunctionsWhereExistSql, migrationWhereObjectsExistSql, statusCorrectionSql } = require('./lib/live-schema.cjs');
 
 const fingerprint = (overrides = {}) => ({
     arguments: 'p_biz_id uuid, p_window_minutes integer DEFAULT 60',
@@ -24,6 +24,14 @@ const fingerprint = (overrides = {}) => ({
 const SIG = 'public.get_stats(uuid,integer)';
 const catalog = { functions: { [SIG]: fingerprint(), 'public.other()': fingerprint({ arguments: '' }) }, dropped: ['public.purge_user'] };
 const fields = (problems) => problems.map((problem) => `${problem.signature}:${problem.field}`);
+
+test('the status correction brings its six redefinitions and its column, not the command itself', () => {
+    const sql = statusCorrectionSql();
+    assert.deepEqual([...sql.matchAll(/CREATE OR REPLACE FUNCTION ([a-z_.]+)\(/g)].map((match) => match[1]), ['private.visit_package_pick',
+        'public.lock_shift_for_item_write', 'public.check_explicit_schedule_booking', 'private.booking_events_record', 'public.booking_history', 'public.dashboard_bookings_page']);
+    assert.match(sql, /to_regclass\('public\.client_visit_package_uses'\) is not null then alter table public\.client_visit_package_uses add column if not exists status_correction /);
+    assert.doesNotMatch(sql, /create or replace function/);
+});
 
 test('identical fingerprints and functions unknown to the chain pass', () => {
     assert.deepEqual(compareFunctions(catalog, { [SIG]: fingerprint(), 'public.fixture_helper()': fingerprint() }), []);

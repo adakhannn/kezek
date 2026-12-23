@@ -16,5 +16,9 @@ export type QuickHoldInput = {
      * A valid date with seconds and timezone; fractional seconds are not accepted by the HTTP validator.
      */
     start_at: string;
+    /**
+     * The number of a client whose account has none (400 client_phone_required). Kept in an empty profile.
+     */
+    client_phone?: string;
 };
 

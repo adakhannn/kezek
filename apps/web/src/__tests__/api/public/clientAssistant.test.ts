@@ -479,6 +479,27 @@ describe('POST …/assistant/drafts/[id]/confirm and /cancel', () => {
         expect(rpc).toHaveBeenCalledWith('client_assistant_finish_booking_draft', { p_id: DRAFT, p_biz: BIZ, p_client: CLIENT, p_booking_id: BOOKING });
     });
 
+    test('a client without a number: the draft waits, and the typed number goes with the next confirm', async () => {
+        const typed = (body: unknown) => confirmPOST(new Request(`http://localhost/api/public/salons/test-2/assistant/drafts/${DRAFT}/confirm`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        }), ctx({ slug: 'test-2', id: DRAFT }));
+        createSignedInQuickHold.mockResolvedValueOnce(Response.json({ ok: false, error: 'client_phone_required', message: 'Укажите' }, { status: 400 }));
+        // An installed app sends «{}».
+        const refused = await typed({});
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toMatchObject({ error: 'client_phone_required' });
+        expect(createSignedInQuickHold.mock.calls[0][2]).not.toHaveProperty('client_phone');
+        expect(rpc).toHaveBeenCalledWith('client_assistant_finish_booking_draft', expect.objectContaining({ p_booking_id: null }));
+        expect((await typed({ client_phone: '0555 12-34-56' })).status).toBe(200);
+        expect(createSignedInQuickHold.mock.calls[1][2]).toMatchObject({ client_phone: '+996555123456', service_id: SERVICE });
+        for (const client_phone of ['12', 5, '']) {
+            const wrong = await typed({ client_phone });
+            expect(wrong.status).toBe(400);
+            expect(await wrong.json()).toMatchObject({ error: 'invalid_client_phone' });
+        }
+        expect(createSignedInQuickHold).toHaveBeenCalledTimes(2);
+    });
+
     test('a second confirm answers the same booking without booking again', async () => {
         rpcAnswers({
             client_assistant_status: { data: { enabled: true, available: true } },

@@ -821,8 +821,9 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
 type DraftScope = { draftId: string; hash: string; sender: string; locale: ReportsLocale };
 
 /**
- * The number a guest shared with the messenger's own button: it completes the booking whose «Записаться» asked for it. The
- * webhook passes only the sender's own number; it goes to the business with the booking and never looks for an account.
+ * The number a guest, or an account without one, shared with the messenger's own button: it completes the booking whose
+ * «Записаться» asked for it. The webhook passes only the sender's own number; it goes to the business with the booking (and to
+ * the empty profile of the account) and never looks for an account.
  */
 async function sharedContact(deps: ChatDeps, channel: ChatChannel, direct: NonNullable<ChatChannel['direct']>,
     scope: { phone: string | null; messageId: string; profileName: string | null; hash: string; sender: string; locale: ReportsLocale }): Promise<ChatResult> {
@@ -848,7 +849,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         case 'busy': return DONE([say(clientAssistantText(locale, 'server.clientAssistant.draft.busy'))], 'draft_busy');
         case 'confirmed': return DONE([say(tr('alreadyBooked'))], 'draft_already_confirmed');
         case 'disabled': return DONE([say(tr('codeUnknown'))], 'disabled');
-        case 'contact_required': return askContact(deps, channel, scope, claim.bizId);
+        case 'contact_required': return askContact(deps, channel, scope, claim);
         case 'claimed': break;
     }
     const release = () => deps.store.finishDraft(scope.draftId, scope.hash, null);
@@ -875,7 +876,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         await deps.rememberLocale?.(claim.clientId, locale);
         // A server-built request: no funnel session header, so booking_success is not recorded twice.
         result = await deps.bookSignedIn(new Request(`${deps.origin}/api/quick-hold`, { method: 'POST' }),
-            { actorId: claim.clientId, identity: { requestId: scope.draftId } }, input);
+            { actorId: claim.clientId, identity: { requestId: scope.draftId } }, claim.contact ? { ...input, client_phone: claim.contact.phone } : input);
     } else {
         if (!claim.contact) {
             await release();
@@ -926,13 +927,23 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
     return DONE([say(await bookedText(deps, channel, { salon, payload: claim.payload as ClientPayload & { end_at?: string }, bookingId: result.bookingId, signedIn: !!claim.clientId, locale }))], 'booked');
 }
 
-/** «Записаться» by a guest without a number. An account linked since the proposal books as itself: propose again. */
-async function askContact(deps: ChatDeps, channel: ChatChannel, scope: DraftScope, bizId: string): Promise<ChatResult> {
+/**
+ * «Записаться» with nobody to call: a guest, or an account whose profile has no number (its own draft waits for it). A guest's
+ * account linked since the proposal books as itself: propose again.
+ */
+async function askContact(deps: ChatDeps, channel: ChatChannel, scope: DraftScope, waiting: { bizId: string; clientId: string | null }): Promise<ChatResult> {
     const { direct } = channel;
     const { locale } = scope;
     if (!direct) return DONE([say(channel.text(locale, 'staleButton'))], 'contact_required');
-    if (!await deps.store.salon(bizId)) return DONE([say(channel.text(locale, 'codeUnknown'))], 'salon_off');
-    if (await deps.findOwner(scope.sender)) {
+    const salon = await deps.store.salon(waiting.bizId);
+    if (!salon) return DONE([say(channel.text(locale, 'codeUnknown'))], 'salon_off');
+    const owner = await deps.findOwner(scope.sender);
+    if (waiting.clientId) {
+        return owner === waiting.clientId
+            ? DONE([{ type: 'ask_contact', body: direct.text(locale, 'contact.askAccount'), locale }], 'contact_required')
+            : DONE([say(channel.text(locale, 'bookingFailed', { link: `${deps.origin}/b/${salon.slug}` }))], 'owner_changed');
+    }
+    if (owner) {
         await deps.store.cancelDraft(scope.draftId, scope.hash);
         return DONE([say(direct.text(locale, 'contact.linked'))], 'account_linked');
     }

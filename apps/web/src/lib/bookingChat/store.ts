@@ -56,8 +56,11 @@ export type ReserveResult =
 export type DraftClaim =
     | { outcome: 'claimed'; retry: boolean; bizId: string; clientId: string | null; payload: unknown; summary: unknown; contact: { phone: string; name: string; secret: string } | null }
     | { outcome: 'confirmed'; bookingId: string; bizId: string; clientId: string | null; summary: unknown }
-    /** A guest of a messenger that gives no number: it must be shared first, the draft waits. */
-    | { outcome: 'contact_required'; bizId: string }
+    /**
+     * A messenger that gives no number, and nobody to call: a guest, or an account without a number of its own (clientId,
+     * 20261231670000). It must be shared first, the draft waits.
+     */
+    | { outcome: 'contact_required'; bizId: string; clientId: string | null }
     | { outcome: 'not_found' | 'expired' | 'cancelled' | 'busy' | 'disabled' };
 
 export type SharedContact = { outcome: 'attached'; draftId: string } | { outcome: 'expired' | 'none' };
@@ -242,7 +245,7 @@ export function createBookingChatStore(db: DbQueryClient, channel: 'whatsapp' | 
                     return { outcome: 'confirmed', bookingId: r.booking_id, bizId, clientId, summary: r.summary };
                 case 'contact_required':
                     if (!bizId) break;
-                    return { outcome: 'contact_required', bizId };
+                    return { outcome: 'contact_required', bizId, clientId };
                 case 'not_found': case 'expired': case 'cancelled': case 'busy': case 'disabled':
                     return { outcome: r.outcome };
             }

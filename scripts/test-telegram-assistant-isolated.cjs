@@ -8,7 +8,7 @@
 //   * receive: private-chat updates by route, duplicates, the switch, STOP, media, strangers' contacts, flood, bad input;
 //   * order: one person's queue by update_id, one at a time;
 //   * guests: contact_required, the shared number only on the sender's own latest draft that asked for it, never twice, never
-//     late, never across people or channels; accounts need no number; cancel and STOP;
+//     late, never across people or channels; an account is asked only when it has no number (20261231670000); cancel and STOP;
 //   * forget and the sweep take Telegram rows; the search by name drops the generic words of docs/GLOSSARY.md.
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
@@ -147,7 +147,7 @@ const whatsAppAnswers = async (n) => {
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
             create table public.super_admins_legacy(user_id uuid);
-            create table public.profiles(id uuid primary key, full_name text, phone text);
+            create table public.profiles(id uuid primary key, full_name text, phone text, whatsapp_phone text, whatsapp_verified boolean default false);
             create table public.staff(id uuid primary key, biz_id uuid, full_name text, user_id uuid, phone text, is_active boolean default true, branch_id uuid);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid, branch_id uuid,
                 staff_id uuid, client_id uuid, client_name text, client_phone text,
@@ -197,6 +197,9 @@ const whatsAppAnswers = async (n) => {
         await sql(read('20261231370000_client_assistant_guests.sql'));
         await sql(bookingChatCompletionSql(3));
         await sql(visitorTriggerSql(read, ['assistant_booking_drafts', 'whatsapp_assistant_drafts']));
+        // 20261231670000: an account without a number for the business to call is asked for one too.
+        await sql(['private.client_contact_phone(uuid)', 'public.whatsapp_assistant_claim_draft(uuid,text)',
+            'public.telegram_assistant_share_contact(text,jsonb,uuid)'].map(liveFunctionSql).join('\n'));
 
         // ---------------------------------------------------------------- grants, restored on every recreated function
         const after = await surface();
@@ -403,11 +406,11 @@ const whatsAppAnswers = async (n) => {
             update public.billing_settings set client_assistant_prelaunch_quota = 100;`);
         console.log('PASS strangers: a fifth of the quota a day for Telegram people who have not booked here, nobody else is limited');
 
-        // ---------------------------------------------------------------- guests share their number, accounts do not
+        // ---------------------------------------------------------------- guests share their number, accounts that have one do not
         const one = await draft(51);
         assert.deepEqual(await share(51), { outcome: 'none' }, 'a number before the press goes nowhere');
         assert.deepEqual(await press(one.id, 52), { outcome: 'not_found' }, 'another person\'s draft');
-        assert.deepEqual(await press(one.id, 51), { outcome: 'contact_required', biz_id: biz.a });
+        assert.deepEqual(await press(one.id, 51), { outcome: 'contact_required', biz_id: biz.a, client_id: null });
         assert.deepEqual([(await draftRow(one.id)).status, (await draftRow(one.id)).channel], ['proposed', 'telegram'], 'still only proposed');
         assert.deepEqual(await share(52), { outcome: 'none' }, 'another person\'s number does not reach it');
         const firstContact = id();
@@ -488,10 +491,27 @@ const whatsAppAnswers = async (n) => {
         await press(stopped.id, 56);
         await svc(`select public.whatsapp_assistant_cancel_open_drafts('${hash(56)}', null);`);
         assert.deepEqual(await share(56), { outcome: 'none' }, 'STOP: the same');
-        // An account books as itself, no number is asked.
-        const own = await draft(57, { who: account });
-        assert.deepEqual([(await press(own.id, 57)).outcome, (await draftRow(own.id)).contact_requested_at], ['claimed', null]);
-        assert.deepEqual(await share(57), { outcome: 'none' });
+        // An account books as itself. With a number of its own (in the profile, the one it signs in with, or a confirmed WhatsApp) none is asked.
+        await sql(`insert into public.profiles(id, full_name) values ('${account}', 'Айгерим');`);
+        for (const known of ["update public.profiles set phone = '0555 000 111'", "update auth.users set phone = '996555000111'",
+            "update public.profiles set whatsapp_phone = '+996555000111', whatsapp_verified = true"]) {
+            await sql(`update public.profiles set phone = null, whatsapp_phone = null, whatsapp_verified = false where id = '${account}';
+                update auth.users set phone = null where id = '${account}'; ${known} where id = '${account}';`);
+            const own = await draft(57, { who: account });
+            assert.deepEqual([(await press(own.id, 57)).outcome, (await draftRow(own.id)).contact_requested_at], ['claimed', null], known);
+            assert.deepEqual(await share(57), { outcome: 'none' });
+        }
+        // Without one it is asked like a guest, the draft stays the account's, and the number leaves with the booking.
+        await sql(`update public.profiles set phone = 'уточнить', whatsapp_phone = '+996555000111', whatsapp_verified = false where id = '${account}';`);
+        const nobodyToCall = await draft(64, { who: account });
+        assert.deepEqual(await press(nobodyToCall.id, 64), { outcome: 'contact_required', biz_id: biz.a, client_id: account });
+        assert.deepEqual(await share(64), { outcome: 'attached', id: nobodyToCall.id });
+        const asked = await press(nobodyToCall.id, 64);
+        assert.deepEqual([asked.outcome, asked.client_id, asked.contact], ['claimed', account, contact()]);
+        const itsBooking = id();
+        await sql(`insert into public.bookings(id, biz_id, client_id) values ('${itsBooking}', '${biz.a}', '${account}');`);
+        await svc(`select public.whatsapp_assistant_finish_draft('${nobodyToCall.id}', '${hash(64)}', '${itsBooking}');`);
+        assert.deepEqual([(await draftRow(nobodyToCall.id)).status, (await draftRow(nobodyToCall.id)).contact], ['confirmed', null]);
         await fails(`set role service_role; select public.whatsapp_assistant_create_draft('${biz.a}', '${hash(57)}', '${account}', ${q(payload)}::jsonb, ${q(summary)}::jsonb, ${q(JSON.stringify(contact()))}::jsonb, 'telegram');`, /ARGUMENT_INVALID/);
         // The switch of the draft's own channel.
         const waiting = await draft(58);
@@ -504,7 +524,7 @@ const whatsAppAnswers = async (n) => {
         for (const bad of [{ phone: '0555' }, { secret: 'x' }, { name: '' }, { name: 'x'.repeat(61) }]) {
             await fails(`set role service_role; select public.telegram_assistant_share_contact('${hash(58)}', ${q(JSON.stringify({ ...contact(), ...bad }))}::jsonb, '${id()}');`, /ARGUMENT_INVALID/);
         }
-        console.log('PASS guests: the number is asked after the press, lands once on the own latest draft, never late, never across people');
+        console.log('PASS guests: the number is asked after the press, lands once on the own latest draft, never late, never across people; an account without a number is asked too');
 
         // ---------------------------------------------------------------- privacy
         await talk(58);
@@ -512,12 +532,12 @@ const whatsAppAnswers = async (n) => {
         assert.ok(Number(await svc(`select public.whatsapp_assistant_forget(array['${hash(58)}']);`)) >= 3);
         assert.equal(await sql(`select count(*) from public.whatsapp_assistant_contacts where phone_hash = '${hash(58)}';`), '0');
         assert.equal(await draftRow(waiting.id), null, 'forget: the Telegram draft is gone');
-        const asked = await draft(60);
-        await press(asked.id, 60);
+        const unused = await draft(60);
+        await press(unused.id, 60);
         await share(60);
-        await sql(`update public.whatsapp_assistant_drafts set expires_at = now() - interval '1 minute' where id = '${asked.id}';`);
+        await sql(`update public.whatsapp_assistant_drafts set expires_at = now() - interval '1 minute' where id = '${unused.id}';`);
         await svc(`select public.whatsapp_assistant_sweep(500);`);
-        assert.deepEqual([(await draftRow(asked.id)).status, (await draftRow(asked.id)).contact], ['expired', null], 'the sweep drops an unused number');
+        assert.deepEqual([(await draftRow(unused.id)).status, (await draftRow(unused.id)).contact], ['expired', null], 'the sweep drops an unused number');
         console.log('PASS privacy: forget and the sweep take Telegram rows');
 
         // ---------------------------------------------------------------- the search by name: generic words

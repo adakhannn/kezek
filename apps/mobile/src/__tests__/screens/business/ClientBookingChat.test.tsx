@@ -165,6 +165,30 @@ describe('«Записаться в чате»', () => {
         expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', { id: 'bk-1' });
     });
 
+    test('an account without a number: the card asks for it and books the same draft with it', async () => {
+        stream([
+            { event: 'draft', data: { draft_id: 'd-1', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'done', data: {} },
+        ]);
+        const path = '/api/public/salons/salon/assistant/drafts/d-1/confirm';
+        drafts[path] = { ok: false, error: 'client_phone_required', message: 'Укажите номер' };
+        renderChat();
+        await openChat();
+        fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+        fireEvent.press(await screen.findByText('Записаться'));
+        const field = await screen.findByTestId('client-chat-draft-phone');
+        const sent = api.mock.calls.length;
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(screen.getByText('Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.')).toBeTruthy();
+        expect(api).toHaveBeenCalledTimes(sent);
+        fireEvent.changeText(field, '555 123 456');
+        drafts[path] = { ok: true, booking_id: 'bk-1', already_confirmed: false };
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(await screen.findByText('Вы записаны')).toBeTruthy();
+        expect(api).toHaveBeenLastCalledWith(path, { method: 'POST', headers: {}, body: JSON.stringify({ client_phone: '+996555123456' }) });
+        expect(screen.queryByTestId('client-chat-draft-phone')).toBeNull();
+    });
+
     test('«Изменить» cancels the draft and puts the request for another time into the field; slot taken says so', async () => {
         stream([
             { event: 'draft', data: { draft_id: 'd-1', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },

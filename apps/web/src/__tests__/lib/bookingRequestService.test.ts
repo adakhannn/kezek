@@ -119,6 +119,8 @@ test.each([
     ['GUEST_BUSINESS_DAILY_LIMIT', 'P0001', 429, 'guest_business_daily_limit', 'server.booking.guestBusinessDailyLimit'],
     ['BOOKING_TOO_FAR_AHEAD', '22023', 400, 'booking_too_far_ahead', 'server.booking.tooFarAhead'],
     ['INVALID_GUEST_PHONE', '22023', 400, 'invalid_guest_phone', 'server.booking.guestPhoneInvalid'],
+    ['CLIENT_PHONE_REQUIRED', '22023', 400, 'client_phone_required', 'server.booking.clientPhoneRequired'],
+    ['INVALID_CLIENT_PHONE', '22023', 400, 'invalid_client_phone', 'server.booking.guestPhoneInvalid'],
 ] as const)('maps the booking limit %s', async (message, code, status, error, key) => {
     const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message, code, details: guestSecret } }));
     const response = await createConfirmedBooking({ rpc }, { requestId, guestSecret }, { biz_id: 'test-biz' }, null);

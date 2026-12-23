@@ -320,6 +320,45 @@ export type BookingHistoryEventDto = {
     client_told?: boolean | null;
     /** The client cancelled right after the business moved the booking. */
     after_move?: boolean;
+    /** «Выполнено» or «Не пришёл» corrected by the owner (20261231660000), not the first mark. */
+    correction?: boolean;
+};
+
+/** A finished visit whose status may still be corrected: the owner does it (`allowed`), the rest of the team reads until when. */
+export type BookingCorrectionDto = { to: 'paid' | 'no_show'; until: string; allowed: boolean };
+
+export type VisitPaymentMethod = 'cash' | 'card' | 'transfer';
+/** Without `apply` it only asks what would change. `amount`: the price of the visit before its discount; `revision`: of the shift that was seen. */
+export type BookingCorrectionRequestDto = { attended: boolean; apply?: true; amount?: number; payment_method?: VisitPaymentMethod; revision?: number };
+
+/** The money of one shift: the turnover, the master's part and the business's. */
+export type ShiftMoneyDto = { total: number; master: number; salon: number };
+
+/**
+ * What correcting the status of a finished visit changes (POST /api/bookings/{id}/correct-status, docs/FINANCE_RULES.md): asked
+ * first, then done with `apply`.
+ */
+export type BookingCorrectionResultDto = {
+    booking_id: string;
+    status: 'paid' | 'no_show';
+    /** False for the question, and when the booking already had this status. */
+    applied: boolean;
+    already: boolean;
+    until: string | null;
+    /** The shift is counted again; it already has the visit, entered by hand; its open shift takes the visit as always; no money. */
+    money: 'moved' | 'entered' | 'to_enter' | 'none';
+    /** Given back to the client (to «Не пришёл») or used (to «Выполнено»). */
+    benefit: { kind: 'package' | 'promotion'; name_ru: string | null; name_ky: string | null; name_en: string | null } | null;
+    /** The line that leaves the shift or enters it. `restored`: an earlier correction took it out, and it returns as it was. */
+    line: { amount: number; discount: number; tips: number; consumables: number; payment_method: string; restored: boolean } | null;
+    /** The owner gives the price of the visit, before its discount; `base` is the one counted here, 0 when nothing says it. */
+    sum: { base: number } | null;
+    shift: {
+        id: string; day: string; status: 'open' | 'closed';
+        /** The shift the owner saw: sent back with `apply`. */
+        revision: number;
+        before: ShiftMoneyDto | null; after: ShiftMoneyDto | null;
+    } | null;
 };
 
 /** The open «Не смогу принять» of a booking (docs/BOOKING_CANCELLATION.md); the team only. */
@@ -381,6 +420,8 @@ export type BookingHistoryDto = {
     /** Absent from a server of before the requests; null when none is open. */
     request?: BookingHistoryRequestDto | null;
     actions?: BookingHistoryActionsDto | null;
+    /** «Выполнено» or «Не пришёл» may still be corrected; null when it may not, absent from a server of before 20261231660000. */
+    correction?: BookingCorrectionDto | null;
 };
 
 /** One open request in the list of a business (GET /api/bookings/cancel-requests). */

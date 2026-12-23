@@ -1,14 +1,16 @@
 'use client';
 
 import { PERSON_NAME_MAX } from '@core-domain/booking';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
+import type { ClientPhoneField } from '../hooks/useClientPhone';
 import type { Promotion, Service, Staff } from '../types';
 
 import { durationLabel, priceLabel, type FlowLocale } from './bookingFormat';
 
 import { Input } from '@/components/ui/Input';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
 import { promotionLine } from '@/lib/promotionCondition';
 
@@ -34,6 +36,9 @@ type ReviewStepProps = {
     /** «Кто придёт»: only with an account, a guest gives the visitor's name as their own. */
     visitor?: Visitor;
     onVisitorChange?: (name: string | null) => void;
+    /** Asked only of a client with an account and without a number: the salon would have nobody to call. */
+    phone?: ClientPhoneField | null;
+    phoneInput?: RefObject<HTMLInputElement | null>;
     promotions: Promotion[];
     /** A guest is told to sign in: promotions apply only to clients with an account (R9). */
     signedIn?: boolean;
@@ -84,11 +89,11 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
 /**
  * Step «Проверка» (direction C §5.4), the only confirmation: one card Когда / Услуга / Мастер / Где
  * with «Изменить» on each row (Когда, Мастер and Где open «Время», Услуга the salon page), the price with «Оплата в салоне после визита», the branch promotions
- * and, for a guest, what comes after «Записаться». No dialog follows it.
+ * and, for a guest, what comes after «Записаться». A client without a number gives one here. No dialog follows it.
  */
 export function ReviewStep({
     when, services, totalDuration, priceFrom, priceTo, master, salonName, branchName, branchAddress, canChangeBranch,
-    onChange, visitor = null, onVisitorChange, promotions, signedIn = true, guestNote, locale, t,
+    onChange, visitor = null, onVisitorChange, phone = null, phoneInput, promotions, signedIn = true, guestNote, locale, t,
 }: ReviewStepProps) {
     const promotionLines = promotions
         .map((promotion) => ({ id: promotion.id, text: promotionText(promotion, t, locale) }))
@@ -175,6 +180,19 @@ export function ReviewStep({
                             autoComplete="off"
                             autoFocus
                             data-testid="booking-visitor-name"
+                        />
+                    </div>
+                ) : null}
+                {signedIn && phone ? (
+                    <div className="px-4 py-3">
+                        <PhoneField
+                            ref={phoneInput}
+                            label={t('booking.review.phone')}
+                            value={phone.value}
+                            onChange={phone.onChange}
+                            error={phone.error ?? undefined}
+                            helperText={t('booking.review.phoneHint')}
+                            data-testid="booking-client-phone"
                         />
                     </div>
                 ) : null}

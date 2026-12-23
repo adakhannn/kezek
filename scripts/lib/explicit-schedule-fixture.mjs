@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, liveFunctionSql,
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, applyStatusCorrection, liveFunctionSql,
     withoutOldScheduleTables } = require('./live-schema.cjs');
 
 export const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -206,6 +206,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
     // 20261231620000: the functions that read the old schedule model, as they are without it.
     await applyOldScheduleRemoval(sql);
+    // 20261231660000: the booking guard lets the owner correct «no_show» of a visit that took place.
+    await applyStatusCorrection(sql);
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

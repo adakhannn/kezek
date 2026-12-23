@@ -129,7 +129,7 @@ export default function MoveBookingSheet({ bookingId, startAt, timezone, request
                             />
                         </View>
                         <View style={styles.block}>
-                            <Text style={styles.heading} accessibilityRole="header">{dayHeading(day, locale)}</Text>
+                            <Text style={styles.title} accessibilityRole="header">{dayHeading(day, locale)}</Text>
                             {query.isError && !data ? (
                                 <ErrorState
                                     compact
@@ -161,7 +161,7 @@ export default function MoveBookingSheet({ bookingId, startAt, timezone, request
                             )}
                         </View>
                         <View style={styles.block}>
-                            <Text style={styles.heading} accessibilityRole="header">{t('bookingMove.reason')}</Text>
+                            <Text style={styles.title} accessibilityRole="header">{t('bookingMove.reason')}</Text>
                             <CancelReasonFields code={code} text={text} onCode={setCode} onText={setText} />
                         </View>
                         {data && askTold ? (
@@ -214,7 +214,6 @@ const styles = StyleSheet.create({
     content: { paddingHorizontal: layout.gutter, gap: space.lg, paddingBottom: space.sm },
     block: { gap: space.sm },
     title: { ...typeScale.headline, color: colors.text.primary },
-    heading: { ...typeScale.title, color: colors.text.primary },
     hint: { ...typeScale.caption, color: colors.text.secondary },
     body: { ...typeScale.body, color: colors.text.primary },
     empty: { ...typeScale.body, color: colors.text.secondary, paddingVertical: space.sm },

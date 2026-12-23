@@ -25,6 +25,8 @@ type UseBookingCreationParams = {
     onAuthChoiceRequest: (slotTime: Date, slotStaffId?: string) => void;
     onBookingCreated?: () => void;
     onSlotUnavailable?: () => void;
+    /** The server knows no number of the client: the page asks for one. */
+    onPhoneRequired?: () => void;
     feedback: BookingFeedbackApi;
 };
 
@@ -40,12 +42,13 @@ export function useBookingCreation(params: UseBookingCreationParams) {
         onAuthChoiceRequest,
         onBookingCreated,
         onSlotUnavailable,
+        onPhoneRequired,
         feedback,
     } = params;
     const [loading, setLoading] = useState(false);
     const inFlight = useRef(false);
 
-    async function createBooking(slotTime: Date, slotStaffId?: string, visitorName?: string) {
+    async function createBooking(slotTime: Date, slotStaffId?: string, visitorName?: string, clientPhone?: string) {
         if (inFlight.current) return;
         if (!services.length) {
             feedback.showError(
@@ -108,7 +111,10 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 businessTz,
                 "yyyy-MM-dd'T'HH:mm:ssXXX",
             );
-            const visitor = visitorName ? { visitor_name: visitorName } : {};
+            const people = {
+                ...(visitorName ? { visitor_name: visitorName } : {}),
+                ...(clientPhone ? { client_phone: clientPhone } : {}),
+            };
             const requestBody =
                 services.length === 1
                     ? {
@@ -117,14 +123,14 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                           service_id: services[0].id,
                           staff_id: actualStaffId,
                           start_at: startISO,
-                          ...visitor,
+                          ...people,
                       }
                     : {
                           biz_id: bizId,
                           branch_id: branchId,
                           staff_id: actualStaffId,
                           start_at: startISO,
-                          ...visitor,
+                          ...people,
                           services: services.map((service, index) => ({
                               service_id: service.id,
                               duration_min: service.duration_min,
@@ -159,6 +165,10 @@ export function useBookingCreation(params: UseBookingCreationParams) {
             if (e instanceof QuickHoldClientError && e.code === 'booking_slot_unavailable') {
                 feedback.showError(fmtErr(e, t));
                 onSlotUnavailable?.();
+                return;
+            }
+            if (e instanceof QuickHoldClientError && e.code === 'client_phone_required' && onPhoneRequired) {
+                onPhoneRequired();
                 return;
             }
             if (!isBookingLimitError(e)) {

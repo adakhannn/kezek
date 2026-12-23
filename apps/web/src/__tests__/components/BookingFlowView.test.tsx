@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { addDays } from 'date-fns';
 
 import type { DayCount, DayCountsInput } from '@/app/b/[slug]/flow/timeStepModel';
 import type { Data } from '@/app/b/[slug]/types';
 import BookingForm from '@/app/b/[slug]/view';
+import { bookingRu } from '@/app/_components/i18n/dictionaries/booking.ru';
 import { supabase } from '@/lib/supabaseClient';
 import { formatDateInTz } from '@/lib/time';
 
@@ -56,8 +57,12 @@ jest.mock('@/app/b/[slug]/hooks/useTemporaryTransfers', () => ({
 }));
 jest.mock('@/app/b/[slug]/hooks/useBookingViewerMeta', () => ({ useBookingViewerMeta: () => ({ isAuthed: true }) }));
 const mockCreateBooking = jest.fn();
+let mockPhoneRequired: (() => void) | undefined;
 jest.mock('@/app/b/[slug]/hooks/useBookingCreation', () => ({
-    useBookingCreation: () => ({ createBooking: mockCreateBooking, loading: false }),
+    useBookingCreation: (params: { onPhoneRequired?: () => void }) => {
+        mockPhoneRequired = params.onPhoneRequired;
+        return { createBooking: mockCreateBooking, loading: false };
+    },
 }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ trackBookingFlowStep: jest.fn() }));
 jest.mock('@/lib/funnelEvents', () => ({ getSessionId: () => 'test-session', trackFunnelEvent: jest.fn() }));
@@ -65,7 +70,11 @@ jest.mock('@/lib/performance', () => ({ measurePerformance: (_name: string, run:
 jest.mock('@/lib/log', () => ({
     logDebug: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), maskToken: (v: string) => v, maskUrl: (v: string) => v,
 }));
-jest.mock('@/lib/supabaseClient', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
+// What is known about the client's number: a profile row, or null for a read that failed.
+let mockProfile: { phone: string | null; whatsapp_phone?: string | null; whatsapp_verified?: boolean } | null = { phone: '+996555000222' };
+jest.mock('@/lib/supabaseClient', () => ({
+    supabase: { rpc: jest.fn(), from: jest.fn(), auth: { getSession: async () => ({ data: { session: { user: { id: 'client-1', phone: '' } } } }) } },
+}));
 
 const rpc = supabase.rpc as jest.Mock;
 const from = supabase.from as jest.Mock;
@@ -127,9 +136,11 @@ beforeEach(() => {
     // Today is booked out, tomorrow has free time, the rest is open.
     mockCounts = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [dayAt(index), index === 0 ? full : open(index === 1 ? 1 : 3)]));
     freeAt11();
+    mockProfile = { phone: '+996555000222' };
     from.mockImplementation(() => {
         const query: Record<string, jest.Mock> = {};
         for (const name of ['select', 'eq', 'in', 'not', 'gte', 'order']) query[name] = jest.fn(() => query);
+        query.maybeSingle = jest.fn(async () => (mockProfile ? { data: mockProfile, error: null } : { data: null, error: new Error('down') }));
         query.lte = jest.fn(async () => ({ data: [], error: null }));
         return query;
     });
@@ -176,6 +187,61 @@ test('«Время» → «Проверка» → «Записаться»: one 
     const [startAt, staffId] = mockCreateBooking.mock.calls[0];
     expect((startAt as Date).toISOString()).toBe(`${tomorrow}T05:00:00.000Z`);
     expect(staffId).toBe('staff-1');
+});
+
+describe('the number the salon calls', () => {
+    const toReview = async () => {
+        openLink(`branch=branch-1&service=svc-1`);
+        fireEvent.click((await screen.findAllByTestId('time-slot', undefined, { timeout: 5000 }))[0]);
+        fireEvent.click(screen.getByTestId('booking-next'));
+        await waitFor(() => expect(title()).toBe('Проверка'));
+    };
+    const field = () => screen.queryByTestId('booking-client-phone') as HTMLInputElement | null;
+    const book = () => fireEvent.click(screen.getByTestId('booking-submit'));
+
+    test('a client with a number is not asked', async () => {
+        await toReview();
+        expect(field()).toBeNull();
+        book();
+        expect(mockCreateBooking.mock.calls[0][3]).toBeUndefined();
+    });
+
+    test('a client without one gives it before the booking', async () => {
+        mockProfile = { phone: null, whatsapp_phone: '+996700000002', whatsapp_verified: false };
+        await toReview();
+        expect(field()?.value).toBe('');
+        book();
+        expect(await screen.findByText(bookingRu['booking.error.clientPhoneRequired'])).toBeTruthy();
+        expect(document.activeElement).toBe(field());
+        fireEvent.change(field()!, { target: { value: '55512' } });
+        expect(screen.queryByText(bookingRu['booking.error.clientPhoneRequired'])).toBeNull();
+        book();
+        expect(await screen.findByText(bookingRu['booking.guest.phoneInvalid'])).toBeTruthy();
+        expect(mockCreateBooking).not.toHaveBeenCalled();
+        fireEvent.change(field()!, { target: { value: '555 123 456' } });
+        book();
+        expect(mockCreateBooking).toHaveBeenCalledTimes(1);
+        expect(mockCreateBooking.mock.calls[0][3]).toBe('+996555123456');
+    });
+
+    test('a confirmed WhatsApp number is already there: one press books', async () => {
+        mockProfile = { phone: null, whatsapp_phone: '+996700000002', whatsapp_verified: true };
+        await toReview();
+        expect(field()?.value).toBe('700 000 002');
+        book();
+        expect(mockCreateBooking.mock.calls[0][3]).toBe('+996700000002');
+    });
+
+    test('a failed read stops nobody; the refusal of the server opens the field', async () => {
+        mockProfile = null;
+        await toReview();
+        expect(field()).toBeNull();
+        book();
+        expect(mockCreateBooking).toHaveBeenCalledTimes(1);
+        act(() => mockPhoneRequired?.());
+        expect(document.activeElement).toBe(field());
+        expect(screen.getByText(bookingRu['booking.error.clientPhoneRequired'])).toBeTruthy();
+    });
 });
 
 test('the master sheet: «Любой мастер» first, a master narrows the counts and the free times', async () => {

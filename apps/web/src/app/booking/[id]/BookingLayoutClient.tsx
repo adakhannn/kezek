@@ -243,8 +243,8 @@ export default function BookingLayoutClient({
 
     let notice: string | null = null;
     if (viewer === 'staff') {
-        // Not next to buttons that do change it, nor on a cancelled booking: nothing changes it any more.
-        if (status !== 'cancelled' && !Object.values(history?.actions ?? {}).some(Boolean)) notice = t('booking.visit.staffView');
+        // Not next to buttons that do change it, nor on a cancelled or finished booking: no cabinet changes it any more.
+        if ((status === 'hold' || status === 'confirmed') && !Object.values(history?.actions ?? {}).some(Boolean)) notice = t('booking.visit.staffView');
     } else if (actions.started && (status === 'hold' || status === 'confirmed')) {
         notice = t('booking.details.startedNotice');
     } else if (isClient && actions.rescheduleNeedsBusiness) {

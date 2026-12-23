@@ -83,6 +83,10 @@ export function DashboardBookingsListSection({
                         toast.showSuccess(t('booking.move.done', 'Запись перенесена.'));
                         void refresh();
                     }}
+                    onCorrected={() => {
+                        toast.showSuccess(t('booking.correct.done'));
+                        void refresh();
+                    }}
                     isLoading={isLoading}
                     loadFailed={loadFailed}
                     onRetry={() => void refresh()}

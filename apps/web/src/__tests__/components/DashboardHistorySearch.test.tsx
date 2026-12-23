@@ -190,10 +190,16 @@ describe('dashboard bookings page helpers', () => {
         expect(() => parseDashboardBookingsPage({ total: 1, rows: [{ id: 1 }] })).toThrow('Unexpected dashboard_bookings_page row');
         expect(parseDashboardBookingsPage({ total: 1, rows: [row('a', { booking_services: undefined })] }).rows[0].booking_services).toEqual([]);
     });
+
+    test('until when a finished visit may be corrected; a database without it says nothing', () => {
+        const until = (extra: Record<string, unknown>) => parseDashboardBookingsPage({ total: 1, rows: [row('a', extra)] }).rows[0].correctable_until;
+        expect(until({ correctable_until: '2026-11-19T06:00:00Z' })).toBe('2026-11-19T06:00:00Z');
+        expect([until({}), until({ correctable_until: null })]).toEqual([null, null]);
+    });
 });
 
 describe('BookingsList states', () => {
-    const props = { branches: [], onConfirm: jest.fn(), onCancel: jest.fn(), onMarkAttendance: jest.fn(), onMoved: jest.fn(), currentPage: 1, totalCount: 1, onPageChange: jest.fn() };
+    const props = { branches: [], onConfirm: jest.fn(), onCancel: jest.fn(), onMarkAttendance: jest.fn(), onMoved: jest.fn(), onCorrected: jest.fn(), currentPage: 1, totalCount: 1, onPageChange: jest.fn() };
     const item = { id: 'b-1', status: 'confirmed' as const, start_at: '2026-11-18T05:00:00Z', end_at: '2026-11-18T06:00:00Z', client_name: 'Айгерим' };
 
     test('rows stay on screen while the next load runs', () => {

@@ -7,7 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { useConfirmBooking } from '../../hooks/useConfirmBooking';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useLanguage } from '../../i18n';
-import { getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isNetworkError } from '../../lib/errors';
+import { getApiErrorCode, getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isNetworkError } from '../../lib/errors';
 import { logError } from '../../lib/log';
 import { RootStackParamList } from '../../navigation/types';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
@@ -22,6 +22,7 @@ import {
     summarizeServices,
 } from './bookingSelection';
 import { useBookingSessionUser } from './useBookingSessionUser';
+import { useClientPhone } from './useClientPhone';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -36,6 +37,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
     const { isOffline } = useNetworkStatus();
     const { locale, t } = useLanguage();
     const session = useBookingSessionUser();
+    const phone = useClientPhone(session.userId);
 
     /** «Кто придёт»: the typed name of someone else; null = the client comes. */
     const [visitor, setVisitor] = useState<{ name: string; error: string | null } | null>(null);
@@ -60,6 +62,10 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
 
     const handleFailure = (error: Error) => {
         errorHaptic();
+        if (getApiErrorCode(error) === 'client_phone_required') {
+            phone.ask();
+            return;
+        }
         // A booking limit (60-day horizon …): the site's text in the app language.
         const limitMessage = getBookingLimitMessage(error, t);
         if (limitMessage) {
@@ -115,9 +121,10 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             return;
         }
         const visitorName = visitor ? normalizePersonName(visitor.name) : undefined;
-        if (visitorName === null) {
+        if (visitorName === null) setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid') });
+        const clientPhone = phone.read();
+        if (visitorName === null || clientPhone === null) {
             errorHaptic();
-            setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid') });
             return;
         }
         // This step is the summary the client confirms; a second «Создать запись?» dialog only added a tap.
@@ -128,6 +135,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             startAt: bookingData.selectedSlot.start_at,
             services: selectedServices,
             visitorName,
+            clientPhone,
         }));
     };
 
@@ -144,6 +152,9 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         promotionNotes,
         visitor,
         changeVisitor: (name: string | null) => setVisitor(name === null ? null : { name, error: null }),
+        /** «Ваш телефон»: only for a client without a number. */
+        phone: phone.field,
+        phoneInput: phone.input,
         handleCreateBooking,
         isOffline,
         isPending,

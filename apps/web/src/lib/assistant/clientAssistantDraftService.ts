@@ -76,6 +76,8 @@ export async function confirmClientDraft(params: Scope & {
     admin: ClientDraftRpc;
     /** The confirm request: its funnel session header goes with booking_success, as on the booking page. */
     req: Request;
+    /** The number the client typed on the card after client_phone_required: the account has none. */
+    clientPhone?: string;
     /** Injected in tests; the real one is the salon page's booking command. */
     book?: typeof createSignedInQuickHold;
 }): Promise<ClientConfirmResult> {
@@ -102,7 +104,8 @@ export async function confirmClientDraft(params: Scope & {
         return { kind: 'unavailable' };
     }
 
-    const result = await (params.book ?? createSignedInQuickHold)(params.req, { actorId: scope.clientId, identity: { requestId: scope.draftId } }, input);
+    const result = await (params.book ?? createSignedInQuickHold)(params.req, { actorId: scope.clientId, identity: { requestId: scope.draftId } },
+        params.clientPhone ? { ...input, client_phone: params.clientPhone } : input);
     if (result instanceof Response) {
         // 503: a command that certainly rolled back (a SQL error) releases the draft; an unknown outcome (timeout, missing
         // result) keeps it claimed, and a later confirm repeats the same request.

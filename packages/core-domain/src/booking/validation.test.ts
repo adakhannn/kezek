@@ -21,6 +21,12 @@ describe('core-domain/booking/validation', () => {
         });
     });
 
+    test('the number a client typed goes on with the booking; nothing is added without one', () => {
+        const booking = { biz_id: 'biz-1', branch_id: 'branch-1', service_id: 'service-1', staff_id: 'staff-1', start_at: '2025-01-01T10:00:00.000Z' };
+        expect(validateCreateBookingParams({ ...booking, client_phone: ' +996555123456 ' }).data).toMatchObject({ client_phone: '+996555123456' });
+        for (const client_phone of [undefined, '', '  ', 5]) expect(validateCreateBookingParams({ ...booking, client_phone }).data).not.toHaveProperty('client_phone');
+    });
+
     test('validateCreateBookingParams валидирует массив services и нормализует элементы', () => {
         const result = validateCreateBookingParams({
             biz_id: 'biz-1',

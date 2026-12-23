@@ -36,6 +36,8 @@ describe('fmtErr and the booking limits', () => {
         ['guest_business_daily_limit', 'booking.error.guestBusinessDailyLimit'],
         ['booking_too_far_ahead', 'booking.error.tooFarAhead'],
         ['invalid_guest_phone', 'booking.error.guestPhoneInvalid'],
+        ['client_phone_required', 'booking.error.clientPhoneRequired'],
+        ['invalid_client_phone', 'booking.error.guestPhoneInvalid'],
     ] as const)('shows %s in the page language, whatever the server text', (code, key) => {
         expect(fmtErr({ code, message: 'GUEST_RAW_SQL_TEXT' }, english)).toBe(bookingEn[key]);
     });

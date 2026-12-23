@@ -35,7 +35,9 @@ async function createBooking(params: ConfirmBookingParams, t: Translate): Promis
     } = await supabase.auth.getSession();
     const userId = session?.user?.id;
     if (!userId) throw new Error(t('cabinet.error.sessionExpired'));
-    const requestId = await getBookingRequestKey(userId, params);
+    // The number is not what the attempt is about: the same visit sent again with it is the same request (as in the database).
+    const { client_phone: _phone, ...attempt } = params;
+    const requestId = await getBookingRequestKey(userId, attempt);
     const response = await apiRequest<QuickHoldApiResponse>('/api/quick-hold', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId },
@@ -45,7 +47,7 @@ async function createBooking(params: ConfirmBookingParams, t: Translate): Promis
     const confirmed = normalizeConfirmBookingResponse(response, t);
     // A storage failure keeps the safe replay identity; it must not report a
     // failed booking after the server's confirmed response has been received.
-    try { await acknowledgeBookingRequest(userId, params, requestId); } catch { /* Keep the receipt identity. */ }
+    try { await acknowledgeBookingRequest(userId, attempt, requestId); } catch { /* Keep the receipt identity. */ }
     return confirmed;
 }
 
@@ -74,7 +76,9 @@ export function useConfirmBooking(options: UseConfirmBookingOptions = {}) {
 
     const mutation = useMutation({
         mutationFn: (params: ConfirmBookingParams) => createBooking(params, t),
-        onSuccess: (data) => {
+        onSuccess: (data, params) => {
+            // The number went to the empty profile as well.
+            if (params.client_phone) void queryClient.invalidateQueries({ queryKey: ['profile'] });
             // Home «Следующий визит», the cabinet lists (staleTime 5 min) and the slot grid must
             // show the new booking at once, as cancellation already does (MOB-04, M1).
             void invalidateBookingEverywhere(queryClient);

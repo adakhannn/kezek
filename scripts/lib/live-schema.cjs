@@ -334,6 +334,28 @@ function applyOldScheduleRemoval(query) {
 }
 
 /**
+ * SQL of 20261231660000 (the owner corrects a finished visit) for a suite with a part of the schema: its column where the table of the
+ * package visits is, and its redefinitions of older functions, each only where the suite has the function. The correction itself runs in the
+ * full chain (scripts/sql/probe-correct-booking-status.sql).
+ */
+function statusCorrectionSql() {
+    const file = '20261231660000_correct_booking_status.sql';
+    // The file ends a body with «$function$;», functionBlocks looks for the two on their own lines.
+    const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '').replace(/^\$function\$;$/gm, '$$function$$\n;');
+    const column = /^alter table public\.client_visit_package_uses add column [^;]+;$/m.exec(text);
+    if (!column || !functionBlocks(text).length) throw new Error(`${file}: no column of the package visits or no redefinitions`);
+    return `set check_function_bodies = off;
+do $column$ begin
+    if to_regclass('public.client_visit_package_uses') is not null then ${column[0]} end if;
+end $column$;
+${functionBlocks(text).map(([definition, schema, name]) => whereFunctionExists(file, schema, name, [definition])).join('\n')}`;
+}
+
+function applyStatusCorrection(query) {
+    return query(statusCorrectionSql());
+}
+
+/**
  * 20261231420000 (B-023): the person a prepared team message is for, after the outbox functions it replaces. The access check
  * reads tables a synthetic schema may lack, so its body is not validated here; booking-cancel-requests-checks.sql runs it.
  * Then 20261231520000 (audit A11 step 2) for the functions the suite has: team_recipient_allowed without the retired key admin.
@@ -366,6 +388,7 @@ module.exports = {
     applyMigrationFunctionsWhereExist,
     applyMigrationWhereObjectsExist,
     applyOldScheduleRemoval,
+    applyStatusCorrection,
     applyTeamDeliveryRecipients,
     assertLiveFunctions,
     bookingChatCompletionSql,
@@ -381,5 +404,6 @@ module.exports = {
     migrationWhereObjectsExistSql,
     oldScheduleRemovalSql,
     sortKeys,
+    statusCorrectionSql,
     withoutOldScheduleTables,
 };

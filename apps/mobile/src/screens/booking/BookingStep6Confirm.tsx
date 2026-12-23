@@ -11,6 +11,7 @@ import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Input from '../../components/ui/Input';
 import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
+import PhoneField from '../../components/ui/PhoneField';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
@@ -44,6 +45,8 @@ export default function BookingStep6Confirm() {
         promotionNotes,
         visitor,
         changeVisitor,
+        phone,
+        phoneInput,
         handleCreateBooking,
         isOffline,
         isPending,
@@ -168,6 +171,18 @@ export default function BookingStep6Confirm() {
                         testID="booking-visitor-name"
                     />
                 ) : null}
+                {isSignedOut === false && phone ? (
+                    <PhoneField
+                        ref={phoneInput}
+                        label={t('booking.review.phone')}
+                        value={phone.value}
+                        onChangeText={phone.onChange}
+                        error={phone.error ?? undefined}
+                        hint={t('booking.review.phoneHint')}
+                        containerStyle={styles.phone}
+                        testID="booking-client-phone"
+                    />
+                ) : null}
             </View>
 
             <View style={styles.price}>
@@ -272,6 +287,7 @@ const styles = StyleSheet.create({
     },
     changeText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
     visitor: { paddingBottom: space.md },
+    phone: { marginBottom: 0, paddingBottom: space.lg },
     price: { gap: space.xs },
     priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
     priceLabel: { ...typeScale.body, color: colors.text.secondary },

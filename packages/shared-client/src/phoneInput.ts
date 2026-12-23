@@ -99,6 +99,24 @@ export function phoneToSend(value: string | null | undefined): string {
     return normalizePhoneE164(value) ?? (value ?? '').trim();
 }
 
+/**
+ * The number a business gets with the booking of a signed-in client: the profile's, else the one the account signs in with.
+ * Without either the client is asked for one before booking, with a confirmed WhatsApp number already filled in. The database
+ * is less strict (private.client_contact_phone, 20261231670000): it takes the confirmed WhatsApp number by itself, for the
+ * chats and an installed app, and refuses only a booking of an account with no number at all.
+ */
+export function clientContactPhone(known: {
+    profilePhone?: string | null;
+    accountPhone?: string | null;
+    whatsappPhone?: string | null;
+    whatsappVerified?: boolean | null;
+}): { phone: string | null; suggested: string } {
+    return {
+        phone: normalizePhoneE164(known.profilePhone) ?? normalizePhoneE164(known.accountPhone),
+        suggested: (known.whatsappVerified && normalizePhoneE164(known.whatsappPhone)) || '',
+    };
+}
+
 /** Where the caret stands when `digitsAfter` digits are to its right (counted from the end: prefixes come and go). */
 export function phoneCaretFromEnd(text: string, digitsAfter: number): number {
     let left = digitsAfter;

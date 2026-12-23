@@ -22,6 +22,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestBusinessDailyLimit': 'Бүгүн бул жерге аккаунтсуз мындан ары жазылууга болбойт. Аккаунтка кириңиз же эртең кайталаңыз.',
     'booking.error.tooFarAhead': '60 күндөн ашык алдын ала жазылууга болбойт. Жакыныраак күндү тандаңыз.',
     'booking.error.guestPhoneInvalid': 'Телефон номерин текшериңиз: эл аралык форматта жазыңыз, мисалы +996 555 123 456.',
+    'booking.error.clientPhoneRequired': 'Телефон номериңизди жазыңыз: бир нерсе өзгөрсө, сиз менен ушул номер аркылуу байланышат.',
     'booking.error.guestCaptchaSignIn': 'Аккаунтсуз жазылуу азыр сайтта гана жеткиликтүү. Бул жерден жазылуу үчүн тиркемеге кириңиз.',
 
     // Step 1: branch
@@ -191,6 +192,8 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.review.visitorMe': 'Өзүм келем',
     'booking.review.visitorName': 'Келе турган адамдын аты',
     'booking.review.visitorHint': 'Атын салон көрөт. Жазылуу тууралуу билдирүүлөр сизге келет, аны жокко чыгарып же жылдыра аласыз.',
+    'booking.review.phone': 'Телефонуңуз',
+    'booking.review.phoneHint': 'Номерди салон көрөт, керек болсо сиз менен байланышат. Аны профилиңизге сактайбыз.',
     'booking.review.visitorInvalid': 'Атын тамгалар менен жазыңыз, сансыз',
     'booking.review.change': 'Өзгөртүү',
     'booking.review.changeLabel': 'Өзгөртүү: {item}',

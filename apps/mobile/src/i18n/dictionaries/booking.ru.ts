@@ -22,6 +22,7 @@ export const bookingRu = {
     'booking.error.guestBusinessDailyLimit': 'Сегодня сюда больше нельзя записаться без входа. Войдите в аккаунт или попробуйте завтра.',
     'booking.error.tooFarAhead': 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.',
     'booking.error.guestPhoneInvalid': 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.',
+    'booking.error.clientPhoneRequired': 'Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.',
     'booking.error.guestCaptchaSignIn': 'Запись без входа сейчас доступна только на сайте. Войдите в приложение, чтобы записаться здесь.',
 
     // Step 1: branch
@@ -190,6 +191,8 @@ export const bookingRu = {
     'booking.review.visitorMe': 'Приду я',
     'booking.review.visitorName': 'Имя того, кто придёт',
     'booking.review.visitorHint': 'Имя увидит салон. Сообщения о записи придут вам, отменить и перенести её сможете тоже вы.',
+    'booking.review.phone': 'Ваш телефон',
+    'booking.review.phoneHint': 'Номер увидит салон, чтобы связаться с вами. Сохраним его в вашем профиле.',
     'booking.review.visitorInvalid': 'Укажите имя буквами, без цифр',
     'booking.review.change': 'Изменить',
     'booking.review.changeLabel': 'Изменить: {item}',

@@ -61,7 +61,9 @@ create table public.client_visit_packages (id uuid primary key default gen_rando
     -- never prices a club card (private.visit_package_quote is only planned, not run).
     kind text not null default 'prepaid', service_id uuid, branch_ids uuid[], cancelled_at timestamptz);
 create table public.client_visit_package_uses (id uuid primary key default gen_random_uuid(), booking_id uuid not null,
-    client_visit_package_id uuid, reverted_at timestamptz);
+    client_visit_package_id uuid, reverted_at timestamptz,
+    -- 20261231660000: given back by a corrected status of the booking.
+    status_correction boolean not null default false);
 create table public.booking_services (booking_id uuid not null, service_id uuid not null);
 create table public.staff_shift_items (id uuid primary key default gen_random_uuid(), booking_id uuid, benefit_price numeric,
     created_at timestamptz not null default now());
