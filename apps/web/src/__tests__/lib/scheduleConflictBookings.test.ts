@@ -11,7 +11,6 @@ import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 
 let mockDayOff = false;
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => true }));
 jest.mock('@/lib/dayOff/dayOffConfig', () => ({ dayOffPicksEnabled: () => mockDayOff }));
 jest.mock('@/lib/authBiz', () => ({
     BizAccessError: jest.requireActual('@/lib/authDiagnostics').BizAccessError,

@@ -78,9 +78,6 @@ create table public.services(id uuid primary key, biz_id uuid not null reference
 create table public.service_staff(service_id uuid not null references public.services(id) on delete cascade,
     staff_id uuid not null references public.staff(id) on delete cascade, is_active boolean not null default true);
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null, kind text not null);
-create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null,
-    kind text not null, is_active boolean not null default true, date_on date, date_to date);
-create table public.working_hours(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null);
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null references public.businesses(id) on delete cascade,
     branch_id uuid not null references public.branches(id) on delete cascade, staff_id uuid not null references public.staff(id) on delete cascade,
     service_id uuid references public.services(id) on delete set null, client_id uuid references auth.users(id) on delete set null,
@@ -132,7 +129,7 @@ insert into public.services(id, biz_id, branch_id, name_ru, name_ky, name_en) va
     ('${BEARD}', '${BIZ}', '${BR1}', 'Борода', null, null), ('${COLOR}', '${BIZ}', '${BR1}', 'Окрашивание', null, null),
     ('${NAIL}', '${BIZ2}', '${BR21}', 'Маникюр', null, null), ('${SPA}', '${BIZ3}', '${BR31}', 'Спа', null, null);
 insert into public.service_staff(service_id, staff_id) values ('${CUT1}', '${ST1}'), ('${NAIL}', '${ST21}'), ('${SPA}', '${ST31}');
-insert into public.working_hours(staff_id, biz_id) values ('${ST1}', '${BIZ}'), ('${ST21}', '${BIZ2}'), ('${ST31}', '${BIZ3}');
+insert into public.staff_schedule_versions(staff_id, biz_id, kind) values ('${ST1}', '${BIZ}', 'week'), ('${ST21}', '${BIZ2}', 'week'), ('${ST31}', '${BIZ3}', 'week');
 `);
     const files = [await migration('20261226090100_return_reminders.sql'), await migration('20261226090200_return_reminders_rpcs.sql'),
         await migration('20261226090300_return_reminders_review_fixes.sql'),

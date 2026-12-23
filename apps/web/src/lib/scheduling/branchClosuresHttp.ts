@@ -1,7 +1,6 @@
 import { CLOSURE_NOTE_MAX, type BranchClosure } from '@shared-client/branchClosures';
 
 import { isMissingFunction } from './branchClosuresPublic';
-import { explicitSchedulingEnabled } from './config';
 import { blockingFromError, bookingConflictResponse } from './conflictBookings';
 import { validDate } from './model';
 
@@ -48,7 +47,6 @@ function refusal(error: unknown) {
  *   PATCH {ids} → {opened}: opens the branches again from today.
  */
 export async function runBranchClosuresHttp(request: Request) {
-    if (!explicitSchedulingEnabled()) return featureDisabledResponse(text['server.staff.schedulingDisabled']);
     try {
         const { userId, bizId } = await getBizContextForManagers();
         const service = getServiceClient();

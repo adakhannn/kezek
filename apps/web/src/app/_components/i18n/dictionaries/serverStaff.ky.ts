@@ -130,7 +130,6 @@ export const serverStaffKy = {
     'server.staff.dateOutOfRange': 'Дата жол берилген чектен тышкары',
 
     // Schedules and absences
-    'server.staff.schedulingDisabled': 'Графиктердин жаңы модели али иштетиле элек.',
     'server.staff.invalidPeriod': 'Мезгил туура эмес.',
     'server.staff.businessUnavailable': 'Бизнес жеткиликсиз.',
     'server.staff.pastDatesUnavailable': 'Өткөн күндөр жеткиликсиз.',
@@ -233,4 +232,5 @@ export const serverStaffKy = {
     'server.staff.timeOffRequestDecided': 'Бул суроого жооп берилген. Баракты жаңылаңыз.',
     'server.staff.timeOffRequestPast': 'Бул күндөр өтүп кетти. Суроону четке гана кагууга болот.',
     'server.staff.timeOffRequestFailed': 'Сакталган жок. Кайра аракет кылыңыз.',
+    'server.staff.timeOffRequestsUnavailable': 'Дем алыш боюнча суроолор убактылуу иштебей турат. Кийинчерээк кайталаңыз.',
 } as const;

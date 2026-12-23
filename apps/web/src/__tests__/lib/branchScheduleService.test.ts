@@ -1,6 +1,5 @@
 import {
   getBranchSchedule,
-  saveBranchSchedule,
   type BranchScheduleAdminLike,
 } from '@/lib/branchScheduleService';
 
@@ -19,27 +18,6 @@ describe('branchScheduleService', () => {
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
       maybeSingle: jest.fn().mockResolvedValue(result),
-    };
-  }
-
-  function createDeleteQuery(result: { data: unknown; error: unknown }) {
-    const query = {
-      delete: jest.fn().mockReturnThis(),
-      eq: jest.fn(),
-    };
-
-    let eqCalls = 0;
-    query.eq.mockImplementation(() => {
-      eqCalls += 1;
-      return eqCalls >= 2 ? Promise.resolve(result) : query;
-    });
-
-    return query;
-  }
-
-  function createInsertQuery(result: { error: unknown }) {
-    return {
-      insert: jest.fn().mockResolvedValue(result),
     };
   }
 
@@ -105,72 +83,6 @@ describe('branchScheduleService', () => {
           },
         ],
       },
-    });
-  });
-
-  test('validates schedule array before save', async () => {
-    const admin = createAdmin();
-    admin.from.mockReturnValueOnce(
-      createBranchLookupQuery({
-        data: { id: branchId, biz_id: bizId },
-        error: null,
-      }),
-    );
-
-    const result = await saveBranchSchedule({
-      admin,
-      branchId,
-      bizId,
-      body: { schedule: 'not-an-array' as never },
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: 'validation',
-      message: 'schedule должен быть массивом',
-      status: 400,
-    });
-  });
-
-  test('saves schedule successfully', async () => {
-    const admin = createAdmin();
-    admin.from
-      .mockReturnValueOnce(
-        createBranchLookupQuery({
-          data: { id: branchId, biz_id: bizId },
-          error: null,
-        }),
-      )
-      .mockReturnValueOnce(
-        createDeleteQuery({
-          data: null,
-          error: null,
-        }),
-      )
-      .mockReturnValueOnce(
-        createInsertQuery({
-          error: null,
-        }),
-      );
-
-    const result = await saveBranchSchedule({
-      admin,
-      branchId,
-      bizId,
-      body: {
-        schedule: [
-          {
-            day_of_week: 1,
-            intervals: [{ start: '09:00', end: '18:00' }],
-            breaks: [],
-          },
-        ],
-      },
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      data: {},
     });
   });
 });

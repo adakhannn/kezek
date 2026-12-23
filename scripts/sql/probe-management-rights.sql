@@ -77,8 +77,8 @@ begin
         select v_biz, v_branch, d, '[{"start":"08:00","end":"22:00"}]', '[]' from generate_series(0, 6) d;
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from)
         values (v_biz, v_master_card, v_branch, (now() at time zone 'Asia/Bishkek')::date);
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks)
-        select v_biz, v_master_card, d, '[{"start":"08:00","end":"22:00"}]', '[]' from generate_series(0, 6) d;
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v_master_card, v_biz, v_branch, 'week', (now() at time zone 'Asia/Bishkek')::date, jsonb_object_agg(d::text, jsonb_build_object('intervals', '[{"start":"08:00","end":"22:00"}]'::jsonb, 'breaks', '[]'::jsonb)), 1, private.day_off_system_actor() from generate_series(1, 7) d;
     insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
         values (v_booking, v_biz, v_branch, v_service, v_master_card, v_start, v_start + interval '30 minutes', 'confirmed', v_client, 'Probe Client');
     insert into public.whatsapp_messages(whatsapp_message_id, from_phone, message_type, message_text, message_timestamp, biz_id)

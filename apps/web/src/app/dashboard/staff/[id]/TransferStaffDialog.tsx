@@ -16,12 +16,10 @@ export default function TransferStaffDialog({
     staffId,
     currentBranchId,
     branches,
-    explicitScheduling = false,
 }: {
     staffId: string;
     currentBranchId: string;
     branches: Branch[];
-    explicitScheduling?: boolean;
 }) {
     const { t } = useLanguage();
     const router = useRouter();
@@ -163,7 +161,7 @@ export default function TransferStaffDialog({
                         </select>
                     </div>
 
-                    {explicitScheduling ? <AlertBanner variant="info" message={t('scheduling.transferHint')} /> : null}
+                    <AlertBanner variant="info" message={t('scheduling.transferHint')} />
 
                     <AlertBanner
                         variant="warning"

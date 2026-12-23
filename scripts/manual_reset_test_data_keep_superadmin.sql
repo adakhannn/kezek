@@ -102,9 +102,9 @@ delete from public.rating_biz_config;
 -- Staff, service and schedule relationships.
 delete from public.service_staff;
 delete from public.staff_branch_assignments;
-delete from public.staff_schedule_rules;
+delete from public.staff_schedule_versions;
+delete from public.staff_home_branch_changes;
 delete from public.staff_time_off;
-delete from public.working_hours;
 delete from public.branch_working_hours;
 delete from public.branch_admins;
 

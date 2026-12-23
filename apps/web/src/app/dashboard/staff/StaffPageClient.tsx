@@ -26,7 +26,6 @@ export default function StaffPageClient({
     bizName,
     bizCity,
     staffApplications,
-    scheduleEnabled = false,
     administrators = null,
     reception = null,
 }: {
@@ -36,9 +35,6 @@ export default function StaffPageClient({
     bizName?: string | null;
     bizCity?: string | null;
     staffApplications?: import('@/lib/staffApplicationSummary').StaffApplicationSummary;
-    /** The staff day-off picks are deployed (DAY_OFF_PICKS_ENABLED): show the «Выходные команды» entry. */
-    /** The team «График» exists (the explicit schedule model): the entry to it replaces «Выходные команды», now under it. */
-    scheduleEnabled?: boolean;
     /** For the owner only; null for everybody else. */
     administrators?: { view: AdministratorsView | null; branches: Array<{ id: string; name: string }>; timeZone: string } | null;
     /** The shared laptop: for the owner of a business that has it. */
@@ -100,16 +96,14 @@ export default function StaffPageClient({
                     <span className="shrink-0 font-semibold text-[var(--accent-text)]">{t('dashboard.applications.open', 'Открыть заявки')} →</span>
                 </Link>
             )}
-            {scheduleEnabled && (
-                <Link href="/dashboard/schedule" data-testid="schedule-entry"
-                    className="flex min-h-16 flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                        <h2 className="font-semibold text-[var(--text-primary)]">{t('teamSchedule.entry')}</h2>
-                        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('teamSchedule.entryHint')}</p>
-                    </div>
-                    <span aria-hidden="true" className="shrink-0 font-semibold text-[var(--accent-text)]">→</span>
-                </Link>
-            )}
+            <Link href="/dashboard/schedule" data-testid="schedule-entry"
+                className="flex min-h-16 flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <h2 className="font-semibold text-[var(--text-primary)]">{t('teamSchedule.entry')}</h2>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('teamSchedule.entryHint')}</p>
+                </div>
+                <span aria-hidden="true" className="shrink-0 font-semibold text-[var(--accent-text)]">→</span>
+            </Link>
             <StaffListClient initialRows={initialRows} pendingInvitationStaffIds={pendingInvitationStaffIds} />
             {administrators ? <AdministratorsSection {...administrators} /> : null}
             {reception ? <ReceptionSection {...reception} /> : null}

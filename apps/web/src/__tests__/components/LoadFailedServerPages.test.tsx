@@ -4,7 +4,6 @@ import CabinetBookingsPage from '@/app/cabinet/bookings/page';
 import DashboardHome from '@/app/dashboard/page';
 import BusinessSettingsPage from '@/app/dashboard/settings/page';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
-import { readLegacyScheduleContext } from '@/lib/scheduling/legacyContext';
 
 jest.mock('@/components/LoadFailedNotice', () => ({ LoadFailedNotice: () => null }));
 jest.mock('@/app/cabinet/ClientCabinet', () => ({ __esModule: true, default: () => null }));
@@ -81,16 +80,5 @@ describe('server pages answer a failed load with an error and a retry', () => {
 
         expect(isFailedNotice(element)).toBe(true);
         expect(logError).toHaveBeenCalledWith('LaunchChecklist', 'Failed to read services', expect.objectContaining({ bizId: 'b1', error: dbError }));
-    });
-
-    test('legacy schedule: a failed read is reported, not "not configured" every day', async () => {
-        getServiceClient.mockReturnValue({
-            from: jest.fn((table: string) => (table === 'staff_schedule_rules' ? query({ error: dbError }) : query({ data: [], count: 0 }))),
-        });
-
-        await expect(readLegacyScheduleContext('b1', 's1', 'branch-1')).resolves.toMatchObject({ failed: true });
-
-        getServiceClient.mockReturnValue({ from: jest.fn(() => query({ data: [], count: 0 })) });
-        await expect(readLegacyScheduleContext('b1', 's1', 'branch-1')).resolves.toMatchObject({ failed: false, hasRegularSchedule: false });
     });
 });

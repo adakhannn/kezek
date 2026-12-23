@@ -1,8 +1,6 @@
 /**
  * E2E: a schedule change stopped by clients' bookings lists them (docs/design/SCHEDULE_SIMPLIFICATION.md,
  * step 3). Uses the seeded future bookings of «E2E Мульти»; nothing is saved, the fixture stays as it was.
- *
- * Needs SCHEDULE_V2_ENABLED=true on the local web server (the runner env). Never against production.
  */
 
 import { test, expect } from './fixtures';
@@ -12,8 +10,6 @@ import { businessDate } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('schedule-conflicts.spec.ts', ['E2E_TEST_MANAGER_EMAIL']);
-// eslint-disable-next-line playwright/no-skipped-test
-test.skip(process.env.SCHEDULE_V2_ENABLED !== 'true', 'schedule-conflicts.spec.ts needs SCHEDULE_V2_ENABLED=true (local stack only)');
 
 /** Fixed ids of scripts/e2e-seed.mjs. */
 const MASTER = 'e2e00000-0000-4000-8000-000000000032';

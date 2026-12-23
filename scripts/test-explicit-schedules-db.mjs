@@ -18,16 +18,14 @@ const blockedBy = rows => error => /SCHEDULE_BOOKING_CONFLICT/.test(error.messag
     && error.message.includes(`DETAIL:  {"ids": [${rows.map(r=>`"${r.id}"`).join(', ')}], "total": ${rows.length}}`);
 assert.equal((await snapshot()).days[0].source,'unconfigured');
 assert.equal((await db.query('select count(*)::int as n from staff_schedule_versions')).rows[0].n,0);
-await db.query(`insert into staff_schedule_rules(staff_id,biz_id,branch_id,kind,date_on,is_active,tz,intervals,breaks)
-values($1,$2,$3,'date',$4,true,'Asia/Bishkek','[]','[]')`,[staff,biz,branch,'2099-01-09']);
 await assert.rejects(publish(week,'week',from,0,other),/SCHEDULE_FORBIDDEN/);
 await assert.rejects(publish(week,'week','2000-01-01'),/SCHEDULE_INVALID/);
 await assert.rejects(publish({...week,1:{intervals:[{start:'18:00',end:'09:00'}],breaks:[]}}),/SCHEDULE_INVALID/);
 await assert.rejects(publish({...week,1:{intervals:day.intervals,breaks:[{start:'07:00',end:'08:00'}]}}),/SCHEDULE_INVALID/);
 assert.equal((await publish()).revision,1);
 const draft = async kind => (await db.query('select read_staff_schedule_draft($1,$2,$3,$4) as r',[staff,biz,'2099-01-09',kind])).rows[0].r;
-assert.deepEqual((await draft('week')).days,week); // legacy date off must not overwrite the weekly draft
-assert.deepEqual((await draft('day')).days.day.intervals,[]);
+assert.deepEqual((await draft('week')).days,week);
+assert.deepEqual((await draft('day')).days.day,day); // a date without a change of its own opens with the hours of the week
 await assert.rejects(db.query('select read_staff_schedule_draft($1,$2,$3,$4)',[staff,other,from,'week']),/SCHEDULE_NOT_FOUND/);
 await assert.rejects(publish(),/SCHEDULE_STALE/);
 assert.deepEqual((await snapshot()).days[0].breaks,day.breaks);
@@ -59,9 +57,8 @@ assert.equal((await db.query('select * from read_staff_work_locations($1,$2,$2)'
 await assert.rejects(db.query('select read_staff_schedule($1,$2,$3,$3)',[staff,id(999),from]),/SCHEDULE_NOT_FOUND/);
 await db.query('insert into staff_time_off(staff_id,biz_id,date_from,date_to) values($1,$2,$3,$3)',[staff,biz,'2099-01-08']);
 assert.equal((await snapshot()).days[3].source,'absence');
-await assert.rejects(db.query('delete from staff_schedule_rules where staff_id=$1',[staff]),/SCHEDULE_USE_PUBLICATION_EDITOR/);
-assert.equal((await snapshot()).days[4].source,'legacy');
-assert.deepEqual((await snapshot()).days[4].intervals,[]);
+assert.equal((await snapshot()).days[4].source,'week'); // the day after the absence
+assert.deepEqual((await snapshot()).days[4].intervals,day.intervals);
 // Boundary: a booking ending exactly when a break begins is permitted.
 await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',
     [staff,biz,branch,`${from}T12:00:00+06:00`,`${from}T13:00:00+06:00`,'confirmed']);
@@ -119,20 +116,18 @@ await assert.rejects(db.query('update staff set branch_id=$1 where id=$2',[branc
 assert.equal((await snapshot()).days[0].branch_id,branch2);
 assert.deepEqual((await snapshot()).days[0].intervals,[{start:'09:00',end:'18:00'}]);
 await assert.rejects(transfer(staff,branch,branch2),/SCHEDULE_STALE/);
-// Legacy inherited hours follow the home branch; a booking they no longer cover is listed and kept, the transfer goes through.
-const legacyStaff=id(88);
-await db.query('insert into staff values($1,$2,$3,$4,true)',[legacyStaff,biz,branch,other]);
-await db.query(`insert into working_hours(staff_id,biz_id,day_of_week,intervals,breaks) select $1,$2,d,'[{"start":"09:00","end":"18:00"}]','[]' from generate_series(0,6) d`,[legacyStaff,biz]);
-await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',[legacyStaff,biz,branch,`${from}T09:00:00+06:00`,`${from}T10:00:00+06:00`,'confirmed']);
-const inherited=await liveIn(legacyStaff,branch);
-const legacyMoved=await transfer(legacyStaff,branch,branch2);
-assert.equal(legacyMoved.moved_weeks,0);
-assert.deepEqual(legacyMoved.left_bookings,{total:1,ids:inherited});
-assert.equal((await db.query('select branch_id from staff where id=$1',[legacyStaff])).rows[0].branch_id,branch2);
-assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[legacyStaff])).rows[0].n,1);
-assert.deepEqual(await liveIn(legacyStaff,branch),inherited);
-assert.equal((await db.query("select * from resolve_staff_day($1,'2020-01-01')",[legacyStaff])).rows[0].branch_id,branch);
-assert.equal((await db.query('select * from resolve_staff_day($1,$2)',[legacyStaff,from])).rows[0].branch_id,branch2);
+// A master without a schedule has no week to move; a booking he still has is listed and kept.
+const bareStaff=id(88);
+await db.query('insert into staff values($1,$2,$3,$4,true)',[bareStaff,biz,branch,other]);
+await db.query('insert into bookings(staff_id,biz_id,branch_id,start_at,end_at,status) values($1,$2,$3,$4,$5,$6)',[bareStaff,biz,branch,`${from}T09:00:00+06:00`,`${from}T10:00:00+06:00`,'confirmed']);
+const kept=await liveIn(bareStaff,branch);
+const bareMoved=await transfer(bareStaff,branch,branch2);
+assert.equal(bareMoved.moved_weeks,0);
+assert.deepEqual(bareMoved.left_bookings,{total:1,ids:kept});
+assert.equal((await db.query('select branch_id from staff where id=$1',[bareStaff])).rows[0].branch_id,branch2);
+assert.equal((await db.query('select count(*)::int n from staff_home_branch_changes where staff_id=$1',[bareStaff])).rows[0].n,1);
+assert.deepEqual(await liveIn(bareStaff,branch),kept);
+assert.equal((await db.query('select * from resolve_staff_day($1,$2)',[bareStaff,from])).rows.length,0); // still no hours anywhere
 // Shift cycles (20261231350000, 20261231350100): a 2/2 drives the slots and the booking guard, from its own day 1.
 const cycleStaff=id(77), offDay={intervals:[],breaks:[]};
 await db.query('insert into staff values($1,$2,$3,$4,true)',[cycleStaff,biz,branch,other]);
@@ -177,4 +172,4 @@ for(const role of ['anon','authenticated']) {
 }
 await assertLiveFunctions(sql, { suite: 'test-explicit-schedules-db.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });
 });
-console.log('PASS: read-only snapshots, ownership, validation, revision conflicts, rollback, breaks, split intervals, legacy preservation, absence, transfers, boundaries, version history and permissions');
+console.log('PASS: read-only snapshots, ownership, validation, revision conflicts, rollback, breaks, split intervals, absence, transfers, boundaries, version history and permissions');

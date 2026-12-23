@@ -2,10 +2,6 @@ jest.mock('@/lib/dbHelpers', () => ({
     checkResourceBelongsToBiz: jest.fn(),
 }));
 
-jest.mock('@/lib/staffSchedule', () => ({
-    initializeStaffSchedule: jest.fn(),
-}));
-
 jest.mock('@/lib/businessRoleApplicationNotificationService', () => ({
     notifyStaffInvitationCreated: jest.fn(),
 }));
@@ -18,7 +14,6 @@ import { notifyStaffInvitationCreated } from '@/lib/businessRoleApplicationNotif
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logWarn } from '@/lib/log';
 import { runStaffCreateFromUser } from '@/lib/staffCreateFromUserService';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 
 const has = (query: RecordedQuery, method: string) => query.calls.some(([name]) => name === method);
 const argsOf = (query: RecordedQuery, method: string) => query.calls.find(([name]) => name === method)?.slice(1);
@@ -71,7 +66,6 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
     beforeEach(() => {
         jest.clearAllMocks();
         (checkResourceBelongsToBiz as jest.Mock).mockResolvedValue({ data: { id: branchId, biz_id: bizId }, error: null });
-        (initializeStaffSchedule as jest.Mock).mockResolvedValue({ success: true, daysCreated: 14 });
         (notifyStaffInvitationCreated as jest.Mock).mockResolvedValue(undefined);
     });
 
@@ -92,8 +86,8 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
                 staff_id: 'staff-new',
                 invitation_id: 'inv-new',
                 status: 'pending',
-                schedule_initialized: true,
-                schedule_days_created: 14,
+                schedule_initialized: false,
+                schedule_days_created: 0,
                 schedule_error: null,
             },
         });
@@ -108,7 +102,6 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
         });
         expect(tables(admin)).not.toContain('user_roles');
         expect(tables(admin)).not.toContain('roles');
-        expect(initializeStaffSchedule).toHaveBeenCalledWith(admin, bizId, 'staff-new', branchId);
         expectBusinessScoped(admin, 'staff', bizId);
         expectBusinessScoped(admin, 'staff_invitations', bizId);
         expectBusinessScoped(admin, 'staff_branch_assignments', bizId);
@@ -135,7 +128,6 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
 
         expect(result).toMatchObject({ ok: false, status: 409, error: 'conflict' });
         expect(tables(admin)).not.toContain('staff_branch_assignments');
-        expect(initializeStaffSchedule).not.toHaveBeenCalled();
         const cardLookup = admin.queries.find((query) => query.table === 'staff' && query.calls.some(([m, c]) => m === 'eq' && c === 'id'));
         expect(cardLookup?.calls).toEqual(expect.arrayContaining([['eq', 'id', 'staff-old'], ['eq', 'biz_id', bizId]]));
     });
@@ -181,7 +173,6 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
         expect(result).toEqual({ ok: false, status: 500, error: 'internal', message: 'Не удалось создать приглашение' });
         const removal = admin.queries.find((query) => query.table === 'staff' && has(query, 'delete'));
         expect(removal?.calls).toEqual(expect.arrayContaining([['eq', 'id', 'staff-new'], ['eq', 'biz_id', bizId]]));
-        expect(initializeStaffSchedule).not.toHaveBeenCalled();
     });
 
     test('a concurrent invitation of the same person keeps its card; the new copy is removed', async () => {

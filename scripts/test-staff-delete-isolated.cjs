@@ -63,7 +63,6 @@ let created = false;
             create table public.staff_payouts(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid,
                 staff_id uuid not null references public.staff(id));
             create table public.staff_branch_assignments(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null);
-            create table public.working_hours(id uuid primary key default gen_random_uuid(), staff_id uuid not null references public.staff(id) on delete cascade);
             create table public.service_staff(service_id uuid not null, staff_id uuid not null references public.staff(id) on delete cascade);
             create table public.roles(id uuid primary key default gen_random_uuid(), key text unique);
             create table public.user_roles(id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id),
@@ -84,7 +83,6 @@ let created = false;
             insert into public.staff_shifts(staff_id) values ('${withShift}');
             insert into public.staff_schedule_versions(staff_id) values ('${withVersion}');
             insert into public.staff_branch_assignments(biz_id, staff_id) values ('${biz}', '${withBooking}'), ('${biz}', '${clean}');
-            insert into public.working_hours(staff_id) values ('${clean}'), ('${withBooking}');
             insert into public.service_staff values (gen_random_uuid(), '${clean}');
             -- The owner of the business also works as a master.
             insert into public.user_roles(user_id, biz_id, role_id) select '${ownerUser}', '${biz}', id from public.roles where key in ('owner', 'staff');
@@ -100,8 +98,7 @@ let created = false;
             await assert.rejects(remove(biz, staff), /STAFF_HAS_HISTORY/);
         }
         assert.equal(await sql(`select (select count(*) from public.staff where id in ('${withBooking}', '${withShift}', '${withVersion}'))
-            || '/' || (select count(*) from public.bookings) || '/' || (select count(*) from public.staff_branch_assignments where staff_id = '${withBooking}')
-            || '/' || (select count(*) from public.working_hours where staff_id = '${withBooking}')`), '3/1/1/1');
+            || '/' || (select count(*) from public.bookings) || '/' || (select count(*) from public.staff_branch_assignments where staff_id = '${withBooking}')`), '3/1/1');
 
         // Another business's master is not found.
         await assert.rejects(remove(otherBiz, clean), /STAFF_NOT_FOUND/);
@@ -109,9 +106,8 @@ let created = false;
         // A master without history disappears with everything per-master, in one call.
         await remove(biz, clean);
         assert.equal(await sql(`select (select count(*) from public.staff where id = '${clean}')
-            || '/' || (select count(*) from public.working_hours where staff_id = '${clean}')
             || '/' || (select count(*) from public.service_staff where staff_id = '${clean}')
-            || '/' || (select count(*) from public.staff_branch_assignments where staff_id = '${clean}')`), '0/0/0/0');
+            || '/' || (select count(*) from public.staff_branch_assignments where staff_id = '${clean}')`), '0/0/0');
         // Only the staff role goes: the owner keeps the business and gets the client role.
         assert.equal(await sql(`select string_agg(r.key, ',' order by r.key) from public.user_roles ur join public.roles r on r.id = ur.role_id
             where ur.user_id = '${ownerUser}' and ur.biz_id = '${biz}'`), 'client,owner');

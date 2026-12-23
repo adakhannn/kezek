@@ -51,9 +51,9 @@ function adminWith(overrides: Record<string, unknown> = {}) {
             : { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] }),
         branch_working_hours: { data: [{ branch_id: 'b1' }] },
         service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
-        staff_schedule_versions: { data: [{ staff_id: 'st1' }, { staff_id: 'st2' }] },
-        staff_schedule_rules: { data: ['st1', 'st2'].map((staff_id) => ({ staff_id, kind: 'weekly', date_on: null, date_to: null })) },
-        working_hours: { data: [] },
+        staff_schedule_versions: { data: ['st1', 'st2'].map((id) => ({
+            staff_id: id, effective_from: '2026-01-05', revision: 1, days: { 1: { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] } },
+        })) },
         profiles: { data: [] },
         push_tokens: { data: [] },
         ...overrides,

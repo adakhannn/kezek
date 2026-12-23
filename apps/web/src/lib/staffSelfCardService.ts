@@ -2,8 +2,6 @@ import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.r
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { logError, logWarn } from '@/lib/log';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { todayDateString } from '@/lib/time';
 
@@ -107,15 +105,7 @@ export async function runSelfStaffCard({
         logWarn('SelfStaffCard', 'Failed to create the initial branch assignment', { message: assignmentError.message });
     }
 
-    // The explicit model assigns no hours: the owner publishes their own week, like any master's.
-    if (!explicitSchedulingEnabled()) {
-        try {
-            await initializeStaffSchedule(admin as DbClient, bizId, staffId, branch);
-        } catch (error) {
-            logError('SelfStaffCard', 'Legacy schedule initialization failed', { staffId, error });
-        }
-    }
-
+    // No hours are assigned: the owner publishes their own week, like any master's.
     return { ok: true, data: { staff_id: staffId, status: 'created' } };
 }
 

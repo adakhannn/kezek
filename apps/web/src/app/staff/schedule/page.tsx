@@ -2,12 +2,10 @@
 import { notFound } from 'next/navigation';
 
 import ExplicitStaffSchedule from './ExplicitStaffSchedule';
-import StaffSchedulePageClient from './StaffSchedulePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { getStaffPageContext } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -23,7 +21,7 @@ export default async function StaffSchedulePage() {
     // Информация о сотруднике
     const { data: staff, error: eStaff } = await supabase
         .from('staff')
-        .select('id, full_name, branch_id, biz_id')
+        .select('id, biz_id')
         .eq('id', staffId)
         .maybeSingle();
 
@@ -47,15 +45,5 @@ export default async function StaffSchedulePage() {
 
     const activeBranches: Branch[] = (branches ?? []).filter((b): b is Branch => b.is_active === true);
 
-    if (explicitSchedulingEnabled()) return <ExplicitStaffSchedule branches={activeBranches} daysOff={dayOffPicksEnabled()} />;
-
-    return (
-        <StaffSchedulePageClient
-            bizId={String(bizId)}
-            staffId={String(staff.id)}
-            branches={activeBranches.map((b) => ({ id: b.id, name: b.name }))}
-            homeBranchId={String(staff.branch_id)}
-        />
-    );
+    return <ExplicitStaffSchedule branches={activeBranches} daysOff={dayOffPicksEnabled()} />;
 }
-

@@ -15,10 +15,10 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions } = require('./lib/live-schema.cjs');
+const { applyOldScheduleRemoval, assertLiveFunctions, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
-const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
+const read = (file) => withoutOldScheduleTables(fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, ''));
 const bookableMigration = read('20261130090000_public_bookable_businesses.sql');
 const migration = read('20261209090000_audience_split.sql');
 const sideServiceMigration = read('20261209090100_audience_bookable_side_service.sql');
@@ -45,7 +45,7 @@ const branch = (n) => id(100 + n);
 const staff = (n) => id(300 + n);
 const service = (n, k = 0) => id(200 + n * 10 + k);
 
-// Each business is bookable (a branch with hours, a master with a weekly rule) unless noted.
+// Each business is bookable (a branch with hours, a master with a published week) unless noted.
 // services: [audience, active] per service; the first service is the one the master performs.
 const CASES = {
     ALL_MIXED: { n: 1, audience: 'all', services: [['all', true], ['women', true], ['men', true]] },
@@ -65,7 +65,6 @@ const CASES = {
 
 const fixture = `
 create role anon; create role authenticated; create role service_role bypassrls;
-create type public.schedule_rule_kind as enum ('weekly', 'date', 'range');
 create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
 
 create table public.businesses(id uuid primary key, name text, is_approved boolean default true, tz text default 'Asia/Bishkek', owner_id uuid);
@@ -77,9 +76,6 @@ create table public.services(id uuid primary key default gen_random_uuid(), biz_
 create table public.staff(id uuid primary key, biz_id uuid not null references public.businesses(id), branch_id uuid not null, is_active boolean default true);
 create table public.service_staff(service_id uuid not null references public.services(id) on delete cascade, staff_id uuid not null references public.staff(id), is_active boolean not null default true);
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null, kind text not null);
-create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
-    kind public.schedule_rule_kind not null, day_of_week smallint, date_on date, date_from date, date_to date, is_active boolean not null default true);
-create table public.working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null, day_of_week smallint not null);
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid, service_id uuid references public.services(id) on delete restrict,
     start_at timestamptz not null, status public.booking_status not null);
 create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null references public.bookings on delete cascade,
@@ -90,7 +86,7 @@ create table public.profiles(id uuid primary key, full_name text, preferred_loca
 -- Client sessions: no direct access, except column-level SELECT on approved businesses (20261117150000/170000).
 do $$ declare t text; begin
     foreach t in array array['businesses','branches','branch_working_hours','services','staff','service_staff',
-        'staff_schedule_versions','staff_schedule_rules','working_hours','bookings','booking_services','visit_package_plans','profiles'] loop
+        'staff_schedule_versions','bookings','booking_services','visit_package_plans','profiles'] loop
         execute format('alter table public.%I enable row level security', t);
         execute format('revoke all on public.%I from public, anon, authenticated', t);
     end loop;
@@ -112,7 +108,7 @@ function businessSql(name, { n, services, bookable = true, booking }) {
     ];
     if (bookable) {
         lines.push(`insert into public.branch_working_hours(biz_id, branch_id, day_of_week) values ('${biz(n)}', '${branch(n)}', 1);`);
-        lines.push(`insert into public.staff_schedule_rules(biz_id, staff_id, kind, day_of_week) values ('${biz(n)}', '${staff(n)}', 'weekly', 1);`);
+        lines.push(`insert into public.staff_schedule_versions(biz_id, staff_id, kind) values ('${biz(n)}', '${staff(n)}', 'week');`);
     }
     services.forEach(([, active], k) => {
         lines.push(`insert into public.services(id, biz_id, branch_id, name_ru, active) values ('${service(n, k)}', '${biz(n)}', '${branch(n)}', 'Service ${n}.${k}', ${active});`);
@@ -180,6 +176,8 @@ let created = false;
         await sql(migration);
         await sql(sideServiceMigration);
         await sql(specialtyMigration);
+        // 20261231620000: a schedule is a published week only.
+        await applyOldScheduleRemoval(sql);
         await sql(Object.entries(CASES).map(([name, c]) => audienceSql(name, c)).join('\n'));
 
         // Existing and new rows default to `all`; profiles to NULL.
@@ -263,6 +261,7 @@ let created = false;
         await sql(migration);
         await sql(sideServiceMigration);
         await sql(specialtyMigration);
+        await applyOldScheduleRemoval(sql);
         assert.equal(await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`), before);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`), expectedFor('men'));
 

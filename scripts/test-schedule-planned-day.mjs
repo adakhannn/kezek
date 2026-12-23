@@ -4,11 +4,11 @@
 // 20261223100000_schedule_planned_day:
 // 1. Parity: schedule_effective_day after the split returns, as text, exactly what the prod-baseline
 //    definition returns over a fixture matrix (week versions and revisions, day exceptions in another
-//    branch, use_regular, legacy weekly rules with per-day branches and priorities, legacy date and range
-//    rules, working_hours with home-branch history, absences incl. cancelled and foreign-business ones,
-//    closed and inactive branches, an inactive master, a master without a schedule, a business without tz,
-//    unknown staff). schedule_planned_day equals it wherever the master is active and not absent, and
-//    keeps the planned day under an absence.
+//    branch, use_regular, transfers of the home branch, absences incl. cancelled and foreign-business
+//    ones, closed and inactive branches, an inactive master, a master without a schedule, a business
+//    without tz, unknown staff). schedule_planned_day equals it wherever the master is active and not
+//    absent, and keeps the planned day under an absence. The baseline also read the old schedule model
+//    (dropped in 20261231620000), empty here: a schedule is only the published one.
 // 3. 20261231310000, closed branches over the same matrix: the planned day never changes; the effective day is the planned one with the hours
 //    taken away and the closure named, exactly where the branch of that day is closed and the master is active and not absent; open
 //    again, every day is what it was.
@@ -21,9 +21,9 @@ import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { setupScheduleFixture, baselineFunction, migration, id, biz, branch, branch2, staff, owner } from './lib/explicit-schedule-fixture.mjs';
 
 const branch3 = id(7), branch4 = id(8), biz2 = id(12), branch5 = id(16);
-const legacyStaff = id(10), hoursStaff = id(11), inactiveStaff = id(13), bareStaff = id(14), tzStaff = id(15);
+const movedStaff = id(11), inactiveStaff = id(13), bareStaff = id(14), tzStaff = id(15);
 const lockStaffAfter = id(20), lockStaffBefore = id(21);
-const matrixStaff = [staff, legacyStaff, hoursStaff, inactiveStaff, bareStaff, tzStaff];
+const matrixStaff = [staff, movedStaff, inactiveStaff, bareStaff, tzStaff];
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const hours = (start, end, breaks = []) => ({ intervals: [{ start, end }], breaks });
@@ -32,17 +32,20 @@ const week = (days) => JSON.stringify(Object.fromEntries(Array.from({ length: 7 
 await withSchedulePostgres('kezek-schedule-planned-day', async (sql) => {
     await setupScheduleFixture(sql);
     const baseline = await migration('20261009110000_prod_baseline.sql');
-    // The prod-baseline definitions under *_before names: the reference the new ones are compared with.
+    // The prod-baseline definitions under *_before names: the reference the new ones are compared with. They read the old rules
+    // and the old week first, so those stand here, empty, until the comparison is over.
+    await sql(`create type public.schedule_rule_kind as enum ('weekly', 'date', 'range');
+create table public.staff_schedule_rules(id uuid primary key, biz_id uuid, staff_id uuid, kind public.schedule_rule_kind, day_of_week smallint, date_on date,
+    date_from date, date_to date, branch_id uuid, tz text, intervals jsonb, breaks jsonb, is_active boolean, priority integer, created_at timestamptz);
+create table public.working_hours(id uuid primary key, biz_id uuid, staff_id uuid, day_of_week smallint, intervals jsonb, breaks jsonb);
+${baselineFunction(baseline, 'resolve_staff_day_legacy')}`);
     const before = (name) => baselineFunction(baseline, name).replaceAll(`"public"."${name}"`, `"public"."${name}_before"`);
     await sql(['schedule_effective_day', 'transfer_staff_home', 'replace_branch_schedule'].map(before).join('\n'));
 
-    // Seed with the guard triggers off (as postgres): legacy rules next to versions are not writable
-    // through the guards any more, but production still holds such rows.
+    // Seed with the guard triggers off (as postgres).
     const version = (who, where, kind, from, days, revision) =>
         `insert into staff_schedule_versions(staff_id,biz_id,branch_id,kind,effective_from,days,revision,created_by) values('${who}','${who === tzStaff ? biz2 : biz}','${where}','${kind}','${from}','${days}',${revision},'${owner}');`;
     const day = (value) => JSON.stringify({ day: value });
-    const rule = (who, where, kind, fields, intervals, extra = '') =>
-        `insert into staff_schedule_rules(biz_id,staff_id,branch_id,kind,${Object.keys(fields).join(',')},intervals,breaks${extra ? ',priority,is_active' : ''}) values('${biz}','${who}','${where}','${kind}',${Object.values(fields).map((v) => `'${v}'`).join(',')},'${JSON.stringify(intervals.intervals)}','${JSON.stringify(intervals.breaks)}'${extra ? `,${extra}` : ''});`;
     await sql(`
 set session_replication_role = replica;
 insert into businesses values ('${biz2}', '${owner}', null);
@@ -53,7 +56,7 @@ insert into branch_working_hours(biz_id,branch_id,day_of_week,intervals,breaks)
     select '${biz2}','${branch5}',d,'[{"start":"10:00","end":"16:00"}]','[{"start":"13:00","end":"13:30"}]' from generate_series(1,5) d;
 update branch_working_hours set intervals='[]' where branch_id='${branch2}' and day_of_week=0;
 update branch_working_hours set intervals='[{"start":"10:00","end":"14:00"}]', breaks='[{"start":"12:00","end":"12:15"}]' where branch_id='${branch2}' and day_of_week=3;
-insert into staff values ('${legacyStaff}','${biz}','${branch}',null,true), ('${hoursStaff}','${biz}','${branch}',null,true),
+insert into staff values ('${movedStaff}','${biz}','${branch}',null,true),
     ('${inactiveStaff}','${biz}','${branch}',null,false), ('${bareStaff}','${biz}','${branch2}',null,true),
     ('${tzStaff}','${biz2}','${branch5}',null,true),
     ('${lockStaffAfter}','${biz}','${branch}',null,true), ('${lockStaffBefore}','${biz}','${branch}',null,true);
@@ -69,42 +72,20 @@ ${version(staff, branch, 'day', '2099-01-08', day({ intervals: [], breaks: [] })
 ${version(staff, branch, 'day', '2099-01-09', day(hours('09:00', '10:00')), 8)}
 ${version(staff, branch2, 'day', '2099-01-09', day(hours('12:00', '16:00')), 9)}
 ${version(staff, branch2, 'day', '2098-12-30', day(hours('09:00', '11:00')), 10)}
+${version(movedStaff, branch, 'week', '2099-01-01', week({ 3: { intervals: [], breaks: [] }, 7: { intervals: [], breaks: [] } }), 1)}
 ${version(inactiveStaff, branch, 'week', '2099-01-01', week({}), 1)}
 ${version(tzStaff, branch5, 'week', '2099-01-01', week({}), 1)}
--- Legacy rules beside versions: a date rule on the use_regular day and on a plain day, a range.
-${rule(staff, branch2, 'date', { date_on: '2099-01-07' }, hours('06:00', '07:00'))}
-${rule(staff, branch2, 'date', { date_on: '2099-01-10' }, hours('06:00', '08:00'))}
-${rule(staff, branch4, 'range', { date_from: '2099-01-12', date_to: '2099-01-13' }, hours('10:00', '12:00'))}
-${rule(staff, branch4, 'date', { date_on: '2099-01-14' }, hours('10:00', '12:00'), '0, false')}
--- Legacy master: weekly rules in different branches per weekday, two competing rules on Wednesday,
--- an inactive one, a date rule, a range; working_hours for days without a rule; a home transfer.
-${rule(legacyStaff, branch, 'weekly', { day_of_week: 1 }, hours('09:00', '17:00', [{ start: '12:00', end: '13:00' }]))}
-${rule(legacyStaff, branch2, 'weekly', { day_of_week: 2 }, hours('10:00', '18:00'))}
-${rule(legacyStaff, branch2, 'weekly', { day_of_week: 3 }, hours('08:00', '12:00'), '1, true')}
-${rule(legacyStaff, branch4, 'weekly', { day_of_week: 3 }, hours('13:00', '20:00'), '5, true')}
-${rule(legacyStaff, branch3, 'weekly', { day_of_week: 6 }, hours('09:00', '12:00'), '9, false')}
-${rule(legacyStaff, branch4, 'date', { date_on: '2099-01-14' }, hours('15:00', '16:00'))}
-${rule(legacyStaff, branch2, 'range', { date_from: '2099-01-17', date_to: '2099-01-19' }, hours('11:00', '13:00'))}
-insert into working_hours(biz_id,staff_id,day_of_week,intervals,breaks) values
-    ('${biz}','${legacyStaff}',4,'[{"start":"09:00","end":"15:00"}]','[]'),
-    ('${biz}','${legacyStaff}',5,'[{"start":"14:00","end":"21:00"}]','[{"start":"17:00","end":"17:30"}]'),
-    ('${biz}','${hoursStaff}',1,'[{"start":"09:00","end":"18:00"}]','[]'),
-    ('${biz}','${hoursStaff}',2,'[{"start":"09:00","end":"18:00"}]','[]'),
-    ('${biz}','${hoursStaff}',3,'[]','[]'),
-    ('${biz}','${hoursStaff}',5,'[{"start":"12:00","end":"20:00"}]','[]'),
-    ('${biz}','${hoursStaff}',6,'[{"start":"10:00","end":"14:00"}]','[]');
+-- Transfers of the home branch: the plan reads the published weeks only.
 insert into staff_home_branch_changes(staff_id,biz_id,from_branch_id,to_branch_id,effective_on,created_by) values
-    ('${legacyStaff}','${biz}','${branch}','${branch2}','2099-01-10','${owner}'),
-    ('${hoursStaff}','${biz}','${branch}','${branch2}','2099-01-05','${owner}'),
-    ('${hoursStaff}','${biz}','${branch2}','${branch4}','2099-01-20','${owner}'),
-    ('${hoursStaff}','${biz}','${branch4}','${branch}','2099-01-20','${owner}');
+    ('${movedStaff}','${biz}','${branch}','${branch2}','2099-01-05','${owner}'),
+    ('${movedStaff}','${biz}','${branch2}','${branch4}','2099-01-20','${owner}'),
+    ('${movedStaff}','${biz}','${branch4}','${branch}','2099-01-20','${owner}');
 -- Absences: active, cancelled, of an inactive master, and one recorded under another business.
 insert into staff_time_off(biz_id,staff_id,date_from,date_to,created_by,cancelled_at) values
     ('${biz}','${staff}','2099-01-20','2099-01-21','${owner}',null),
     ('${biz}','${staff}','2099-01-16','2099-01-16','${owner}',now()),
-    ('${biz}','${legacyStaff}','2099-01-13','2099-01-14','${owner}',null),
     ('${biz}','${inactiveStaff}','2099-01-05','2099-01-09','${owner}',null),
-    ('${biz2}','${hoursStaff}','2099-01-27','2099-01-27','${owner}',null),
+    ('${biz2}','${movedStaff}','2099-01-27','2099-01-27','${owner}',null),
     ('${biz2}','${tzStaff}','2099-01-12','2099-01-12','${owner}',null);
 set session_replication_role = origin;
 `);
@@ -165,8 +146,8 @@ select jsonb_build_object(
     assert.equal(matrix.differ, 0, `schedule_effective_day differs from the baseline: ${JSON.stringify(matrix.sample)}`);
     assert.equal(matrix.total, matrixStaff.length * 45);
     assert.equal(matrix.plannedDiffers, 0, 'schedule_planned_day differs from schedule_effective_day for an active master without absence');
-    assert.ok(matrix.absencePlanned >= 4, 'schedule_planned_day keeps the planned day under an absence');
-    for (const source of ['unconfigured', 'day', 'legacy', 'week', 'absence']) {
+    assert.equal(matrix.absencePlanned, 3, 'schedule_planned_day keeps the planned day under an absence (two days of the first master, one of the master without tz)');
+    for (const source of ['unconfigured', 'day', 'week', 'absence']) {
         assert.ok(matrix.sources[source] > 0, `the matrix covers source ${source}: ${JSON.stringify(matrix.sources)}`);
     }
     // Under an absence the planned day is the template day (2099-01-20 is a Tuesday of revision 3); a cancelled absence changes nothing.
@@ -267,7 +248,8 @@ commit;`);
     await assert.rejects(holder, /canceling statement/);
 
     await sql(`drop function schedule_effective_day_before(uuid,date); drop function transfer_staff_home_before(uuid,uuid,uuid,uuid,uuid);
-drop function replace_branch_schedule_before(uuid,uuid,uuid,jsonb); alter table bookings drop constraint bookings_branch_id_fkey;`);
+drop function replace_branch_schedule_before(uuid,uuid,uuid,jsonb); alter table bookings drop constraint bookings_branch_id_fkey;
+drop function resolve_staff_day_legacy(uuid,date); drop table staff_schedule_rules, working_hours; drop type schedule_rule_kind;`);
     await assertLiveFunctions(sql, { suite: 'test-schedule-planned-day.mjs' });
 });
 console.log('PASS: schedule_effective_day output unchanged over the fixture matrix, schedule_planned_day keeps the plan under absences, branch locks no longer deadlock with bookings');

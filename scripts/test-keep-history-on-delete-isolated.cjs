@@ -42,7 +42,6 @@ async function seedBusiness() {
         insert into public.services values ('${b.service}', '${b.biz}', '${b.busy}', true), ('${b.inactiveService}', '${b.biz}', '${b.empty}', false);
         insert into public.staff values ('${b.staff}', '${b.biz}', '${b.busy}', null, true), ('${b.inactiveStaff}', '${b.biz}', '${b.empty}', null, false);
         insert into public.service_staff values ('${b.inactiveService}', '${b.inactiveStaff}');
-        insert into public.staff_schedule_rules(biz_id, branch_id, staff_id) values ('${b.biz}', '${b.empty}', '${b.inactiveStaff}');
         insert into public.staff_branch_assignments(biz_id, staff_id, branch_id) values ('${b.biz}', '${b.inactiveStaff}', '${b.empty}');
         insert into public.bookings(biz_id, branch_id, service_id, staff_id) values ('${b.biz}', '${b.busy}', '${b.service}', '${b.staff}');
         insert into public.staff_shifts(biz_id, branch_id, staff_id) values ('${b.biz}', '${b.busy}', '${b.staff}');
@@ -86,8 +85,6 @@ async function seedBusiness() {
             create table public.service_staff(service_id uuid references public.services(id) on delete cascade, staff_id uuid references public.staff(id) on delete cascade);
             create table public.branch_working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid references public.businesses(id) on delete cascade,
                 branch_id uuid references public.branches(id) on delete cascade);
-            create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), biz_id uuid references public.businesses(id) on delete cascade,
-                branch_id uuid references public.branches(id) on delete restrict, staff_id uuid references public.staff(id) on delete cascade);
             create table public.staff_branch_assignments(id uuid primary key default gen_random_uuid(), biz_id uuid, staff_id uuid, branch_id uuid);
             create table public.bookings(id uuid primary key default gen_random_uuid(),
                 biz_id uuid constraint bookings_biz_id_fkey references public.businesses(id) on delete cascade,
@@ -157,7 +154,6 @@ async function seedBusiness() {
         assert.equal(await count('branches', `id = '${b.empty}'`), '0');
         assert.equal(await count('staff', `id = '${b.inactiveStaff}'`), '0');
         assert.equal(await count('services', `id = '${b.inactiveService}'`), '0');
-        assert.equal(await count('staff_schedule_rules', `branch_id = '${b.empty}'`), '0');
         assert.equal(await count('staff_branch_assignments', `branch_id = '${b.empty}'`), '0');
         assert.equal(await count('branch_working_hours', `branch_id = '${b.empty}'`), '0');
 
@@ -176,7 +172,7 @@ async function seedBusiness() {
         await sql(`delete from public.client_promotion_usage where biz_id = '${clean.biz}'; delete from public.staff_shifts where biz_id = '${clean.biz}';
             delete from public.bookings where biz_id = '${clean.biz}';`);
         await sql(`set role service_role; select public.delete_business_without_history('${clean.biz}')`);
-        for (const table of ['businesses', 'branches', 'staff', 'services', 'user_roles', 'staff_schedule_rules', 'branch_working_hours', 'visit_package_plans']) {
+        for (const table of ['businesses', 'branches', 'staff', 'services', 'user_roles', 'branch_working_hours', 'visit_package_plans']) {
             assert.equal(await count(table, table === 'businesses' ? `id = '${clean.biz}'` : `biz_id = '${clean.biz}'`), '0', table);
         }
         assert.equal(await count('staff_branch_assignments', `biz_id = '${clean.biz}'`), '0');

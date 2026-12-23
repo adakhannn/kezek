@@ -4,7 +4,7 @@ import type { BranchHoursWire } from './api';
 import type { ScheduleDayPlan, TimeOff, TimeRange, WeekPlan } from './types';
 
 /**
- * The explicit scheduling model (SCHEDULE_V2_ENABLED): the checks of
+ * The published schedule: the checks of
  * apps/web/src/lib/scheduling/model.ts that the website's ScheduleEditor runs before publishing,
  * and the TimeOffEditor's date checks. The server checks again.
  */

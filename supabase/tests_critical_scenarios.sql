@@ -718,12 +718,11 @@ begin
     insert into public.staff_branch_assignments (biz_id, staff_id, branch_id, valid_from)
     values (v_biz_id, v_master_a, v_branch_id, v_today - 30), (v_biz_id, v_master_b, v_branch_id, v_today - 30);
     -- A works 09:00–18:00 with a break 13:00–14:00, B 10:00–20:00, every day.
-    insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
-    select v_biz_id, v_master_a, d, '[{"start":"09:00","end":"18:00"}]'::jsonb, '[{"start":"13:00","end":"14:00"}]'::jsonb
-      from generate_series(0, 6) d;
-    insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
-    select v_biz_id, v_master_b, d, '[{"start":"10:00","end":"20:00"}]'::jsonb, '[]'::jsonb
-      from generate_series(0, 6) d;
+    insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+    select v.staff_id, v_biz_id, v_branch_id, 'week', v_today - 30, jsonb_object_agg(d::text, v.plan), 1, private.day_off_system_actor()
+      from (values (v_master_a, '{"intervals":[{"start":"09:00","end":"18:00"}],"breaks":[{"start":"13:00","end":"14:00"}]}'::jsonb),
+                   (v_master_b, '{"intervals":[{"start":"10:00","end":"20:00"}],"breaks":[]}'::jsonb)) v(staff_id, plan), generate_series(1, 7) d
+     group by v.staff_id;
 
     insert into public.services (biz_id, branch_id, name_ru, duration_min, price_from, price_to, active, specialty_id)
     values (v_biz_id, v_branch_id, 'Стрижка', 30, 500, 500, true, (select id from public.specialties where slug = 'hair'))

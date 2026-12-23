@@ -276,7 +276,6 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
 
     return <div className="space-y-4">
         {base?.source === 'unconfigured' && !dirty && <AlertBanner variant="info" compact message={t('scheduleForm.weekNotSet')} />}
-        {base?.source === 'week' && snapshot.days.some(day => day.source === 'legacy' && day.date >= today) && <AlertBanner variant="info" compact message={t('scheduleForm.legacyKept')} />}
         {loaded && loaded.planned.length > 0 && <Card padding="none" className="divide-y divide-[var(--border-subtle)]">
             {loaded.planned.map(week => {
                 const editing = base === week;

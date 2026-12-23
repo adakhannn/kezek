@@ -269,6 +269,23 @@ function applyMigrationWhereObjectsExist(query, file) {
     return query(migrationWhereObjectsExistSql(file));
 }
 
+// The old schedule model (staff_schedule_rules, working_hours) left with 20261231620000, so no suite builds its tables. An older
+// migration whose functions still name them runs without validating function bodies, which the full chain does; after the last of
+// such migrations a suite calls applyOldScheduleRemoval, which brings the definitions of today.
+const OLD_SCHEDULE_MODEL = /\b(?:staff_schedule_rules|working_hours)\b/;
+const withoutOldScheduleTables = (text) => (OLD_SCHEDULE_MODEL.test(text.replace(/--[^\n]*/g, '')) ? `set check_function_bodies = off;\n${text}` : text);
+
+const functionBlocks = (text) => [...text.matchAll(/CREATE OR REPLACE FUNCTION ([a-z_]+)\.([a-z0-9_]+)\([\s\S]*?\n\$function\$\n;/g)];
+
+function whereFunctionExists(file, schema, name, statements) {
+    if (statements.some((statement) => statement.includes('$apply$') || statement.includes('$statement$'))) throw new Error(`${file}: ${schema}.${name} contains $apply$ or $statement$`);
+    return `do $apply$ begin
+    if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = '${schema}' and p.proname = '${name}') then
+${statements.map((statement) => `        execute $statement$${statement.replace(/;$/, '')}$statement$;`).join('\n')}
+    end if;
+end $apply$;`;
+}
+
 /**
  * SQL that runs each `create or replace function` of a migration made only of such redefinitions
  * (plus begin, set local and commit), and only for the functions the suite database already has
@@ -278,7 +295,7 @@ function applyMigrationWhereObjectsExist(query, file) {
  */
 function migrationFunctionsWhereExistSql(file) {
     const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
-    const blocks = [...text.matchAll(/CREATE OR REPLACE FUNCTION ([a-z_]+)\.([a-z0-9_]+)\([\s\S]*?\n\$function\$\n;/g)];
+    const blocks = functionBlocks(text);
     const rest = blocks.reduce((remaining, block) => remaining.replace(block[0], ''), text)
         .replace(/--[^\n]*/g, '')
         .split(';').map((statement) => statement.trim()).filter(Boolean);
@@ -286,18 +303,34 @@ function migrationFunctionsWhereExistSql(file) {
     if (!blocks.length || unexpected.length) {
         throw new Error(`${file}: only create or replace function blocks can be applied per function: ${(unexpected[0] ?? 'no function').slice(0, 60)}`);
     }
-    return blocks.map(([definition, schema, name]) => {
-        if (definition.includes('$apply$')) throw new Error(`${file}: ${schema}.${name} contains $apply$`);
-        return `do $apply$ begin
-    if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = '${schema}' and p.proname = '${name}') then
-        execute $statement$${definition.slice(0, -1)}$statement$;
-    end if;
-end $apply$;`;
-    }).join('\n');
+    return withoutOldScheduleTables(blocks.map(([definition, schema, name]) => whereFunctionExists(file, schema, name, [definition])).join('\n'));
 }
 
 function applyMigrationFunctionsWhereExist(query, file) {
     return query(migrationFunctionsWhereExistSql(file));
+}
+
+/**
+ * SQL of the redefinitions of 20261231620000 (the old schedule model goes away), each only where the suite has the function. The file
+ * replaces private.schedule_planned_days(…, boolean) by one without the last argument, so that one is dropped first and the new one gets
+ * the file's own revoke. What the file drops (two tables, two functions, a guard, a type) no suite builds.
+ */
+function oldScheduleRemovalSql() {
+    const file = '20261231620000_drop_old_schedule_model.sql';
+    const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', file), 'utf8').replace(/\r/g, '');
+    const statement = (pattern) => {
+        const found = pattern.exec(text);
+        if (!found) throw new Error(`${file}: no statement ${pattern}`);
+        return found[0];
+    };
+    const drop = statement(/^drop function private\.schedule_planned_days\(uuid\[\], date, date, boolean\);$/m).replace('drop function', 'drop function if exists');
+    const revoke = statement(/^revoke all on function private\.schedule_planned_days\(uuid\[\], date, date\) from [a-z_, ]+;$/m);
+    return functionBlocks(text).map(([definition, schema, name]) => whereFunctionExists(file, schema, name,
+        name === 'schedule_planned_days' ? [drop, definition, revoke] : [definition])).join('\n');
+}
+
+function applyOldScheduleRemoval(query) {
+    return query(oldScheduleRemovalSql());
 }
 
 /**
@@ -332,6 +365,7 @@ module.exports = {
     STUB_SKIPPABLE,
     applyMigrationFunctionsWhereExist,
     applyMigrationWhereObjectsExist,
+    applyOldScheduleRemoval,
     applyTeamDeliveryRecipients,
     assertLiveFunctions,
     bookingChatCompletionSql,
@@ -345,5 +379,7 @@ module.exports = {
     loadRatchet,
     migrationFunctionsWhereExistSql,
     migrationWhereObjectsExistSql,
+    oldScheduleRemovalSql,
     sortKeys,
+    withoutOldScheduleTables,
 };

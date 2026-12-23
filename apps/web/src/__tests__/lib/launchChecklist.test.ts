@@ -19,7 +19,6 @@ function complete(overrides: Partial<Input> = {}): Input {
         scheduledStaff: new Set(['st1']),
         businessPhone: '+996555123456',
         ownerReachable: true,
-        scheduleModel: 'explicit',
         ...overrides,
     };
 }
@@ -151,11 +150,6 @@ describe('staffWithWorkingWeek', () => {
 const loadLaunchChecklist = async (...args: Parameters<typeof loadLaunchState>) => (await loadLaunchState(...args))?.checklist ?? null;
 
 describe('loadLaunchState', () => {
-    const OLD_FLAG = process.env.SCHEDULE_V2_ENABLED;
-    afterEach(() => {
-        process.env.SCHEDULE_V2_ENABLED = OLD_FLAG;
-    });
-
     const has = (query: RecordedQuery, method: string, ...args: unknown[]) =>
         query.calls.some(([name, ...rest]) => name === method && args.every((arg, i) => rest[i] === arg));
 
@@ -168,13 +162,6 @@ describe('loadLaunchState', () => {
             branch_working_hours: { data: [{ branch_id: 'b1' }] },
             service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
             staff_schedule_versions: { data: [week('st1', '2026-11-01', 1)] },
-            staff_schedule_rules: {
-                data: [
-                    { staff_id: 'st1', kind: 'date', date_on: '2026-11-28', date_to: null },
-                    { staff_id: 'st2', kind: 'date', date_on: '2026-12-01', date_to: null },
-                ],
-            },
-            working_hours: { data: [] },
             profiles: { data: [{ telegram_id: 123, telegram_verified: true, notify_telegram: true }] },
             push_tokens: { data: [] },
             ...overrides,
@@ -184,8 +171,7 @@ describe('loadLaunchState', () => {
     const business = { owner_id: 'owner-1', contact_phone: '+996555123456', tz: 'Asia/Bishkek' };
     const now = new Date('2026-11-29T06:00:00Z');
 
-    test('explicit model: only a published week (staff_schedule_versions kind week) counts', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'true';
+    test('only a published week (staff_schedule_versions kind week) counts', async () => {
         const client = admin();
         const checklist = await loadLaunchChecklist(client as never, 'biz-1', business, now);
 
@@ -194,7 +180,6 @@ describe('loadLaunchState', () => {
         const versions = client.queries.find((q) => q.table === 'staff_schedule_versions')!;
         expect(has(versions, 'eq', 'kind', 'week')).toBe(true);
         expect(has(versions, 'eq', 'biz_id', 'biz-1')).toBe(true);
-        expect(client.queries.some((q) => q.table === 'staff_schedule_rules')).toBe(false);
         // Schedules and performers of dismissed masters and hidden services are left out by the join.
         expect(has(versions, 'eq', 'master.is_active', true)).toBe(true);
         const performers = client.queries.find((q) => q.table === 'service_staff')!;
@@ -208,26 +193,7 @@ describe('loadLaunchState', () => {
         }
     });
 
-    test('legacy model: any current or future rule counts, a past dated rule does not', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'false';
-        const checklist = await loadLaunchChecklist(admin() as never, 'biz-1', business, now);
-
-        expect(checklist?.scheduleModel).toBe('legacy');
-        // st1 has only yesterday's rule, st2 one in the future.
-        expect(stepOf(checklist!, 'staffSchedule')).toMatchObject({ done: false, missing: 1, target: { id: 'st1' } });
-    });
-
-    test('legacy model: a weekly rule without an end and old working_hours count', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'false';
-        const checklist = await loadLaunchChecklist(admin({
-            staff_schedule_rules: { data: [{ staff_id: 'st1', kind: 'weekly', date_on: null, date_to: null }] },
-            working_hours: { data: [{ staff_id: 'st2' }] },
-        }) as never, 'biz-1', business, now);
-        expect(stepOf(checklist!, 'staffSchedule').done).toBe(true);
-    });
-
     test('a push token is enough to receive bookings; an unverified Telegram is not', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'true';
         const unverified = { profiles: { data: [{ telegram_id: 123, telegram_verified: false, notify_telegram: true }] } };
         expect(stepOf((await loadLaunchChecklist(admin(unverified) as never, 'biz-1', business, now))!, 'notifications').done).toBe(false);
         const withPush = { ...unverified, push_tokens: { data: [{ id: 'token-1' }] } };
@@ -237,7 +203,6 @@ describe('loadLaunchState', () => {
     });
 
     test('gives the sizes of the lists it read, and asks for everything at once (one wait for the home page)', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'true';
         const client = admin();
         const pending = loadLaunchState(client as never, 'biz-1', business, now);
         expect(client.queries.map((q) => q.table).sort()).toEqual([
@@ -247,7 +212,6 @@ describe('loadLaunchState', () => {
     });
 
     test('a failed read is null, not an unfinished checklist (FE-08)', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'true';
         expect(await loadLaunchChecklist(admin({ service_staff: { error: { message: 'timeout' } } }) as never, 'biz-1', business, now)).toBeNull();
         expect(await loadLaunchChecklist(admin({ branches: { error: { message: 'timeout' } } }) as never, 'biz-1', business, now)).toBeNull();
     });

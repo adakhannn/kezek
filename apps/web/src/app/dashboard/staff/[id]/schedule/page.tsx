@@ -1,10 +1,8 @@
 import { notFound } from 'next/navigation';
 
-import Client from './Client';
 import StaffSchedulePageClient from './StaffSchedulePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
-import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { BookingsToDecidePanel } from '@/components/dashboard/BookingsToDecidePanel';
 import ScheduleEditor from '@/components/scheduling/ScheduleEditor';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -21,7 +19,7 @@ export default async function StaffSchedulePage({
     const { id } = await params;
     const { supabase, bizId, business, userId } = await getBizContextForManagers();
 
-    // Staff, active branches and the editor's server reads; the same read serves
+    // Staff and active branches; the same read serves
     // GET /api/dashboard/staff/[id]/schedule-context (the mobile app).
     const context = await loadDashboardStaffScheduleContext({ supabase, bizId, userId }, id);
     if (!context.ok) {
@@ -35,7 +33,7 @@ export default async function StaffSchedulePage({
             </main>
         );
     }
-    const { staff, branches: activeBranches, explicitScheduling, legacy: legacyContext } = context.data;
+    const { staff, branches: activeBranches } = context.data;
 
     // данные бизнеса для контекста
     const bizName = business?.name ?? null;
@@ -51,19 +49,7 @@ export default async function StaffSchedulePage({
 
             <BookingsToDecidePanel bizId={String(bizId)} staffId={staff.id} />
 
-            {legacyContext?.failed ? <LoadFailedNotice /> : explicitScheduling || !legacyContext ? <ScheduleEditor
-                staffId={staff.id}
-                branches={activeBranches}
-                homeBranchId={staff.branch_id}
-            /> : <Client
-                bizId={String(bizId)}
-                staffId={staff.id}
-                branches={activeBranches}
-                homeBranchId={staff.branch_id}
-                branchHours={legacyContext.branchHours}
-                usesPublishedSchedule={legacyContext.usesPublishedSchedule}
-                hasRegularSchedule={legacyContext.hasRegularSchedule}
-            />}
+            <ScheduleEditor staffId={staff.id} branches={activeBranches} homeBranchId={staff.branch_id} />
         </main>
     );
 }

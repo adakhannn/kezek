@@ -2,7 +2,6 @@
  * Базовые unit/интеграционные тесты для страниц staff‑кабинета:
  * - главный кабинет сотрудника
  * - список/создание записей
- * - расписание
  * - финансы и статистика
  *
  * Тесты рендерят компоненты через renderToString без jsdom, с моком i18n.
@@ -15,7 +14,6 @@ import { renderToString } from 'react-dom/server';
 
 import StaffCabinet from '../StaffCabinet';
 import StaffBookingsView from '../bookings/StaffBookingsView';
-import StaffSchedulePageClient from '../schedule/StaffSchedulePageClient';
 import StaffFinancePageClient from '../../dashboard/staff/[id]/finance/StaffFinancePageClient';
 import StaffFinanceStatsPageClient from '../../dashboard/staff/[id]/finance/stats/StaffFinanceStatsPageClient';
 import SlotsClient from '../../dashboard/staff/[id]/slots/Client';
@@ -152,20 +150,6 @@ describe('Staff cabinet pages basic render', () => {
         // Имя клиента и услуга тоже должны быть в рендере
         expect(html).toContain('Клиент 1');
         expect(html).toContain('Маникюр');
-    });
-
-    test('StaffSchedulePageClient рендерит заголовок и контекст бизнеса', () => {
-        const html = renderToString(
-            <StaffSchedulePageClient
-                staffId="staff-1"
-                staffName="Иван Иванов"
-                bizName="Тестовый бизнес"
-                bizCity="Бишкек"
-            />,
-        );
-
-        expect(html).toMatch(/<h1[^>]*>Расписание<\/h1>/);
-        expect(html).toContain('Просмотр вашего рабочего расписания');
     });
 
     test('StaffFinancePageClient отображает заголовок с именем сотрудника', () => {

@@ -1,12 +1,11 @@
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
-import { explicitSchedulingEnabled } from './config';
 import { blockingFromResult, bookingConflictResponse } from './conflictBookings';
 import { validDate, validatePublishSchedule, winningWeeks, type PlannedWeek, type ScheduleSnapshot, type WeekPlan } from './model';
 
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
-import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
+import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { logError } from '@/lib/log';
@@ -81,7 +80,6 @@ async function readPlannedWeeks(staffId: string, bizId: string, date: string): P
 }
 
 export async function scheduleHttp(request: Request, staffId?: string) {
-    if (!explicitSchedulingEnabled()) return featureDisabledResponse('Новая модель расписаний ещё не включена.');
     try {
         // The employee's own schedule: the website's cookie or the app's Bearer token, the card named
         // by X-Kezek-Staff-Id or remembered (S3). Managers act through their cookie business context.

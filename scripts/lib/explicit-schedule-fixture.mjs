@@ -5,19 +5,22 @@
 // the schedule functions and their triggers come from the prod baseline, where production last
 // defined them; the booking writers, when a suite needs them, run their later migrations
 // (installBookingWriters); then the grant and config migrations of 19 November apply to what the
-// fixture has, and the release of expired holds (20261119100000) runs whole. Every suite on this
+// fixture has, and the release of expired holds (20261119100000) runs whole. The old schedule model
+// (staff_schedule_rules, working_hours) is never built: 20261231620000 dropped it. Every suite on this
 // fixture ends with assertLiveFunctions, so a function that drifts from the chain fails the suite.
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, liveFunctionSql } = require('./live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, liveFunctionSql,
+    withoutOldScheduleTables } = require('./live-schema.cjs');
 
 export const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 export const biz = id(1), branch = id(2), staff = id(3), owner = id(4), other = id(5), branch2 = id(6);
 
+// A migration whose functions still name the tables of the old schedule model comes with function bodies unchecked.
 export const migration = async (name) =>
-    (await readFile(new URL(`../../supabase/migrations/${name}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+    withoutOldScheduleTables((await readFile(new URL(`../../supabase/migrations/${name}`, import.meta.url), 'utf8')).replace(/\r/g, ''));
 
 // The text of a migration from `from` (inclusive) up to `to` (exclusive).
 function part(text, name, from, to) {
@@ -47,22 +50,21 @@ function baselineTrigger(baseline, name, table) {
 }
 
 // Explicit schedules (publication, versions, absences, home transfers, branch hours) and the guards
-// on bookings and legacy rules. None changed after the prod baseline except grants (20261119050000) and
+// on bookings. None changed after the prod baseline except grants (20261119050000) and
 // check_explicit_schedule_booking, redefined by 20261223090000_booking_absence_guard (applied below), and
 // 20261223100000 (schedule_planned_day split out of schedule_effective_day, branch locks FOR NO KEY UPDATE
 // in transfer_staff_home and replace_branch_schedule), applied whole after it, 20261231240000 (the
-// refusals over bookings name them), 20261231280000 (a day closed over bookings) and 20261231310000 (a closed branch).
+// refusals over bookings name them), 20261231280000 (a day closed over bookings), 20261231310000 (a closed branch) and
+// 20261231620000 (no old schedule model).
 const SCHEDULE_FUNCTIONS = [
-    'schedule_validate_day', 'schedule_actor_can_manage', 'schedule_bound_to_branch', 'resolve_staff_day_legacy',
+    'schedule_validate_day', 'schedule_actor_can_manage', 'schedule_bound_to_branch',
     'schedule_effective_day', 'resolve_staff_day', 'schedule_contains_booking', 'publish_staff_schedule',
     'read_staff_schedule', 'read_staff_schedule_draft', 'reset_staff_schedule_day', 'replace_branch_schedule',
     'transfer_staff_home', 'read_staff_work_locations', 'check_explicit_schedule_booking',
-    'guard_legacy_staff_schedule_write', 'guard_staff_absence_booking', 'guard_staff_home_change',
+    'guard_staff_absence_booking', 'guard_staff_home_change',
 ];
 const SCHEDULE_TRIGGERS = [
     ['check_explicit_schedule_booking', 'bookings'],
-    ['guard_legacy_staff_schedule_write', 'staff_schedule_rules'],
-    ['guard_legacy_working_hours_write', 'working_hours'],
     ['guard_staff_absence_booking', 'staff_time_off'],
     ['guard_staff_home_change', 'staff'],
 ];
@@ -130,7 +132,6 @@ create function auth.uid() returns uuid language sql stable as $$
     select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
         nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
 create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
-create type public.schedule_rule_kind as enum ('weekly', 'date', 'range');
 create table public.businesses(id uuid primary key, owner_id uuid, tz text default 'Asia/Bishkek');
 create table public.branches(id uuid primary key, biz_id uuid not null, is_active boolean default true);
 create table public.staff(id uuid primary key, biz_id uuid not null, branch_id uuid not null, user_id uuid, is_active boolean default true);
@@ -146,14 +147,6 @@ create table public.staff_branch_assignments(id uuid primary key default gen_ran
 create table public.staff_home_branch_changes(id bigint generated always as identity primary key, staff_id uuid not null,
     biz_id uuid not null, from_branch_id uuid, to_branch_id uuid not null, effective_on date not null,
     transaction_id bigint not null default txid_current(), created_by uuid not null, created_at timestamptz not null default now());
-create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
-    kind public.schedule_rule_kind not null, day_of_week smallint check (day_of_week between 0 and 6), date_on date,
-    date_from date, date_to date, branch_id uuid not null, tz text not null default 'Asia/Bishkek',
-    intervals jsonb not null default '[]', breaks jsonb not null default '[]', is_active boolean not null default true,
-    priority integer not null default 0, created_at timestamptz default now(),
-    check ((kind = 'weekly' and day_of_week is not null and date_on is null and date_from is null and date_to is null)
-        or (kind = 'date' and date_on is not null and day_of_week is null and date_from is null and date_to is null)
-        or (kind = 'range' and date_from is not null and date_to is not null and date_from <= date_to and day_of_week is null and date_on is null)));
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null,
     branch_id uuid not null, kind text not null check (kind in ('week', 'day')), effective_from date not null, days jsonb not null,
     revision bigint not null check (revision > 0), created_by uuid not null, created_at timestamptz not null default now(),
@@ -161,8 +154,6 @@ create table public.staff_schedule_versions(id uuid primary key default gen_rand
 create table public.staff_time_off(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
     date_from date not null, date_to date not null, reason text, created_at timestamptz default now(), created_by uuid,
     cancelled_at timestamptz, cancelled_by uuid, check (date_from <= date_to));
-create table public.working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
-    day_of_week smallint not null check (day_of_week between 0 and 6), intervals jsonb not null default '[]', breaks jsonb not null default '[]');
 create table public.branch_working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
     day_of_week smallint not null check (day_of_week between 0 and 6), intervals jsonb not null default '[]',
     breaks jsonb not null default '[]', unique (biz_id, branch_id, day_of_week));
@@ -213,6 +204,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     // 20261231350000 + 20261231350100: shift cycles (cycle_length, the publication, the readers, the transfer).
     await sql(await migration('20261231350000_schedule_cycles.sql'));
     await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
+    // 20261231620000: the functions that read the old schedule model, as they are without it.
+    await applyOldScheduleRemoval(sql);
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

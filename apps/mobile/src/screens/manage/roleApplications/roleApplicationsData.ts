@@ -34,8 +34,6 @@ export type DecisionResult = {
     ok: boolean;
     message?: string;
     staff_id?: string;
-    schedule_initialized?: boolean;
-    schedule_days_created?: number;
 };
 
 export async function fetchRoleApplications(): Promise<{ items: RoleApplication[]; branches: ApplicationBranch[] }> {

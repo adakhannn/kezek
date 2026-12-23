@@ -535,14 +535,14 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/public/work-locations -->
 ### GET `/api/public/work-locations`
 
-Источники: [route](../../apps/web/src/app/api/public/work-locations/route.ts) → [locations.ts](../../apps/web/src/lib/scheduling/locations.ts), [date validator](../../apps/web/src/lib/scheduling/model.ts), [V2 flag](../../apps/web/src/lib/scheduling/config.ts), [SQL read_staff_work_locations](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
+Источники: [route](../../apps/web/src/app/api/public/work-locations/route.ts) → [locations.ts](../../apps/web/src/lib/scheduling/locations.ts), [date validator](../../apps/web/src/lib/scheduling/model.ts), [SQL read_staff_work_locations](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
 
 | Аспект | Контракт |
 | --- | --- |
 | Auth / input | Без caller session; серверный service client. Query `bizId` (проверка 36 символов hex/hyphen, не полноценная UUID-схема), `from`, `to` — валидные даты; to >= from, разница не более 62 дней. Approved business обязателен, from не раньше текущей даты в timezone бизнеса (fallback Asia/Bishkek) |
-| Success | Корневой `{ok:true,data:Array<{staff_id,branch_id,date_on}>,availabilityComplete:boolean}`. Flag true → RPC `read_staff_work_locations`: рабочие дни активных сотрудников в филиале, отличающемся от их домашнего. False → строки активных date-rules. Семантика источников различается, хотя поля совпадают |
+| Success | Корневой `{ok:true,data:Array<{staff_id,branch_id,date_on}>,availabilityComplete:true}` из RPC `read_staff_work_locations`: рабочие дни активных сотрудников в филиале, отличающемся от их домашнего |
 | Errors | 400 validation период/прошлое; 404 not_found business; query/RPC exceptions через общий mapper |
-| Limiter / effects | Нет. Читает местоположения работы; флаг true не доказывает фактическую полноту данных/применение миграций. Legacy `availabilityComplete:false` явно сигнализирует неполноту |
+| Limiter / effects | Нет. Только чтение |
 
 <!-- api-contract: GET /api/public/maps-config -->
 ### GET `/api/public/maps-config`

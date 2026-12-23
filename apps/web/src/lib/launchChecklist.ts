@@ -1,7 +1,6 @@
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { logError } from '@/lib/log';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { winningWeeks } from '@/lib/scheduling/model';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
@@ -52,7 +51,8 @@ export type LaunchChecklist = {
     ready: boolean;
     /** The first unfinished step: a required one first, then a recommended one; null when all are done. */
     next: LaunchStepKey | null;
-    scheduleModel: 'explicit' | 'legacy';
+    /** Always 'explicit'; a field of the API for installed app builds. */
+    scheduleModel: 'explicit';
 };
 
 type BusinessLike = { owner_id?: string | null; contact_phone?: string | null; tz?: string | null };
@@ -86,11 +86,10 @@ export function buildLaunchChecklist(input: {
     staff: Named[];
     /** service id -> active staff ids performing it. */
     serviceStaff: Map<string, Set<string>>;
-    /** Active staff ids with a schedule (explicit: a week with working hours; legacy: a current or future rule). */
+    /** Active staff ids with a schedule: a week with working hours. */
     scheduledStaff: Set<string>;
     businessPhone: string | null;
     ownerReachable: boolean;
-    scheduleModel: 'explicit' | 'legacy';
 }): LaunchChecklist {
     const activeStaffIds = new Set(input.staff.map((s) => s.id));
     const branchWithoutHours = input.branches.find((b) => !b.hasHours);
@@ -131,7 +130,7 @@ export function buildLaunchChecklist(input: {
 
     const ready = steps.filter((s) => s.required).every((s) => s.done);
     const next = steps.find((s) => s.required && !s.done) ?? steps.find((s) => !s.done) ?? null;
-    return { steps, ready, next: next?.key ?? null, scheduleModel: input.scheduleModel };
+    return { steps, ready, next: next?.key ?? null, scheduleModel: 'explicit' };
 }
 
 type WeekRow = { staff_id: string; effective_from?: string | null; revision?: number | null; days?: unknown };
@@ -177,29 +176,20 @@ export async function loadLaunchState(
     business: BusinessLike | null,
     now: Date = new Date(),
 ): Promise<LaunchState | null> {
-    const scheduleModel = explicitSchedulingEnabled() ? 'explicit' : 'legacy';
     const ownerId = business?.owner_id ?? null;
 
     // The performers and schedules are limited to active services and masters by the join, not by ids read before.
-    const [branches, services, staff, hours, serviceStaff, schedules, workingHours, profile, pushTokens] = (await Promise.all([
+    const [branches, services, staff, hours, serviceStaff, schedules, profile, pushTokens] = (await Promise.all([
         admin.from('branches').select('id, name, contact_phone').eq('biz_id', bizId).eq('is_active', true).order('name'),
         admin.from('services').select('id, name_ru').eq('biz_id', bizId).eq('active', true).order('name_ru'),
         admin.from('staff').select('id, full_name').eq('biz_id', bizId).eq('is_active', true).order('full_name'),
         admin.from('branch_working_hours').select('branch_id').eq('biz_id', bizId),
         admin.from('service_staff').select('service_id, staff_id, service:services!service_staff_service_id_fkey!inner(id)')
             .eq('is_active', true).eq('service.biz_id', bizId).eq('service.active', true),
-        scheduleModel === 'explicit'
-            ? admin.from('staff_schedule_versions')
-                .select('staff_id, effective_from, revision, days, master:staff!staff_schedule_versions_staff_id_fkey!inner(id)')
-                .eq('biz_id', bizId).eq('kind', 'week').eq('master.is_active', true)
-                .order('effective_from', { ascending: false }).order('revision', { ascending: false })
-            : admin.from('staff_schedule_rules')
-                .select('staff_id, kind, date_on, date_to, master:staff!staff_schedule_rules_staff_id_fkey!inner(id)')
-                .eq('biz_id', bizId).eq('is_active', true).eq('master.is_active', true),
-        scheduleModel === 'legacy'
-            ? admin.from('working_hours').select('staff_id, master:staff!working_hours_staff_id_fkey!inner(id)')
-                .eq('biz_id', bizId).eq('master.is_active', true)
-            : Promise.resolve({ data: [], error: null }),
+        admin.from('staff_schedule_versions')
+            .select('staff_id, effective_from, revision, days, master:staff!staff_schedule_versions_staff_id_fkey!inner(id)')
+            .eq('biz_id', bizId).eq('kind', 'week').eq('master.is_active', true)
+            .order('effective_from', { ascending: false }).order('revision', { ascending: false }),
         ownerId
             ? admin.from('profiles').select('telegram_id, telegram_verified, notify_telegram').eq('id', ownerId)
             : Promise.resolve({ data: [], error: null }),
@@ -212,12 +202,11 @@ export async function loadLaunchState(
         ReadResult<{ id: string; full_name: string | null }>,
         ReadResult<{ branch_id: string }>,
         ReadResult<{ service_id: string; staff_id: string }>,
-        ReadResult<WeekRow & { kind?: string; date_on?: string | null; date_to?: string | null }>,
-        ReadResult<{ staff_id: string }>,
+        ReadResult<WeekRow>,
         ReadResult<{ telegram_id: number | null; telegram_verified: boolean | null; notify_telegram: boolean | null }>,
         ReadResult<{ id: string }>,
     ];
-    const reads = { branches, services, staff, hours, serviceStaff, schedules, workingHours, profile, pushTokens };
+    const reads = { branches, services, staff, hours, serviceStaff, schedules, profile, pushTokens };
     for (const [name, result] of Object.entries(reads)) {
         if (result.error) {
             logError('LaunchChecklist', `Failed to read ${name}`, { bizId, error: result.error });
@@ -233,17 +222,7 @@ export async function loadLaunchState(
         performers.get(row.service_id)?.add(row.staff_id);
     }
 
-    const scheduledStaff = scheduleModel === 'explicit' ? staffWithWorkingWeek(schedules.data ?? [], today) : new Set<string>();
-    if (scheduleModel === 'legacy') {
-        // A weekly or range rule still in force, or a dated rule from today on, counts.
-        for (const row of schedules.data ?? []) {
-            const current = row.kind === 'date'
-                ? Boolean(row.date_on && row.date_on >= today)
-                : !row.date_to || row.date_to >= today;
-            if (current) scheduledStaff.add(row.staff_id);
-        }
-    }
-    for (const row of workingHours.data ?? []) scheduledStaff.add(row.staff_id);
+    const scheduledStaff = staffWithWorkingWeek(schedules.data ?? [], today);
 
     const owner = profile.data?.[0];
     const telegramLinked = Boolean(owner?.telegram_id && owner.telegram_verified && owner.notify_telegram !== false);
@@ -261,7 +240,6 @@ export async function loadLaunchState(
         scheduledStaff,
         businessPhone: business?.contact_phone ?? null,
         ownerReachable: telegramLinked || (pushTokens.data ?? []).length > 0,
-        scheduleModel,
     });
     return {
         checklist,

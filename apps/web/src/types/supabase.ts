@@ -6990,95 +6990,6 @@ export type Database = {
                     }
                 ];
             };
-            "staff_schedule_rules": {
-                Row: {
-                    "biz_id": string;
-                    "branch_id": string;
-                    "breaks": NonNullable<Json>;
-                    "created_at": string | null;
-                    "date_from": string | null;
-                    "date_on": string | null;
-                    "date_to": string | null;
-                    "day_of_week": number | null;
-                    "id": string;
-                    "intervals": NonNullable<Json>;
-                    "is_active": boolean;
-                    "kind": Database["public"]['Enums']["schedule_rule_kind"];
-                    "priority": number;
-                    "staff_id": string;
-                    "tz": string;
-                };
-                ComputedFields: never;
-                Insert: {
-                    "biz_id": string;
-                    "branch_id": string;
-                    "breaks"?: NonNullable<Json>;
-                    "created_at"?: string | null;
-                    "date_from"?: string | null;
-                    "date_on"?: string | null;
-                    "date_to"?: string | null;
-                    "day_of_week"?: number | null;
-                    "id"?: string;
-                    "intervals"?: NonNullable<Json>;
-                    "is_active"?: boolean;
-                    "kind": Database["public"]['Enums']["schedule_rule_kind"];
-                    "priority"?: number;
-                    "staff_id": string;
-                    "tz"?: string;
-                };
-                Update: {
-                    "biz_id"?: string;
-                    "branch_id"?: string;
-                    "breaks"?: NonNullable<Json>;
-                    "created_at"?: string | null;
-                    "date_from"?: string | null;
-                    "date_on"?: string | null;
-                    "date_to"?: string | null;
-                    "day_of_week"?: number | null;
-                    "id"?: string;
-                    "intervals"?: NonNullable<Json>;
-                    "is_active"?: boolean;
-                    "kind"?: Database["public"]['Enums']["schedule_rule_kind"];
-                    "priority"?: number;
-                    "staff_id"?: string;
-                    "tz"?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "staff_schedule_rules_biz_id_fkey";
-                        columns: [
-                            "biz_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "businesses";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    },
-                    {
-                        foreignKeyName: "staff_schedule_rules_branch_id_fkey";
-                        columns: [
-                            "branch_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "branches";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    },
-                    {
-                        foreignKeyName: "staff_schedule_rules_staff_id_fkey";
-                        columns: [
-                            "staff_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "staff";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    }
-                ];
-            };
             "staff_schedule_versions": {
                 Row: {
                     "biz_id": string;
@@ -9464,60 +9375,6 @@ export type Database = {
                     "used_at"?: string | null;
                 };
                 Relationships: [
-                ];
-            };
-            "working_hours": {
-                Row: {
-                    "biz_id": string;
-                    "breaks": NonNullable<Json>;
-                    "day_of_week": number;
-                    "exceptions": NonNullable<Json>;
-                    "id": string;
-                    "intervals": NonNullable<Json>;
-                    "staff_id": string;
-                };
-                ComputedFields: never;
-                Insert: {
-                    "biz_id": string;
-                    "breaks"?: NonNullable<Json>;
-                    "day_of_week": number;
-                    "exceptions"?: NonNullable<Json>;
-                    "id"?: string;
-                    "intervals"?: NonNullable<Json>;
-                    "staff_id": string;
-                };
-                Update: {
-                    "biz_id"?: string;
-                    "breaks"?: NonNullable<Json>;
-                    "day_of_week"?: number;
-                    "exceptions"?: NonNullable<Json>;
-                    "id"?: string;
-                    "intervals"?: NonNullable<Json>;
-                    "staff_id"?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "working_hours_biz_id_fkey";
-                        columns: [
-                            "biz_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "businesses";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    },
-                    {
-                        foreignKeyName: "working_hours_staff_id_fkey";
-                        columns: [
-                            "staff_id"
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "staff";
-                        referencedColumns: [
-                            "id"
-                        ];
-                    }
                 ];
             };
             "yandex_oauth_states": {
@@ -12190,21 +12047,6 @@ export type Database = {
                 };
                 Returns: Json;
             };
-            "get_free_slots_service_day": {
-                Args: {
-                    "p_biz_id": string;
-                    "p_day": string;
-                    "p_per_staff"?: number;
-                    "p_service_id": string;
-                    "p_step_min"?: number;
-                    "p_tz"?: string;
-                };
-                Returns: {
-                    "end_at": string;
-                    "staff_id": string;
-                    "start_at": string;
-                }[];
-            };
             "get_free_slots_service_day_v2": {
                 Args: {
                     "p_biz_id": string;
@@ -13226,18 +13068,6 @@ export type Database = {
                 Returns: Json;
             };
             "resolve_staff_day": {
-                Args: {
-                    "p_date": string;
-                    "p_staff_id": string;
-                };
-                Returns: {
-                    "branch_id": string;
-                    "breaks": Json;
-                    "intervals": Json;
-                    "tz": string;
-                }[];
-            };
-            "resolve_staff_day_legacy": {
                 Args: {
                     "p_date": string;
                     "p_staff_id": string;
@@ -15529,7 +15359,6 @@ export type Database = {
         Enums: {
             "booking_status": "hold" | "confirmed" | "paid" | "cancelled" | "no_show";
             "promotion_type": "free_after_n_visits" | "referral_free" | "referral_discount_50" | "birthday_discount" | "first_visit_discount";
-            "schedule_rule_kind": "weekly" | "date" | "range";
             "visit_package_discount_type": "percent" | "fixed_price";
         };
         CompositeTypes: {
@@ -15597,7 +15426,7 @@ export type CompositeTypes<PublicCompositeTypeNameOrOptions extends keyof Defaul
 export const Constants = {
     "public": {
         Enums: {
-            "booking_status": ["hold", "confirmed", "paid", "cancelled", "no_show"], "promotion_type": ["free_after_n_visits", "referral_free", "referral_discount_50", "birthday_discount", "first_visit_discount"], "schedule_rule_kind": ["weekly", "date", "range"], "visit_package_discount_type": ["percent", "fixed_price"]
+            "booking_status": ["hold", "confirmed", "paid", "cancelled", "no_show"], "promotion_type": ["free_after_n_visits", "referral_free", "referral_discount_50", "birthday_discount", "first_visit_discount"], "visit_package_discount_type": ["percent", "fixed_price"]
         }
     }
 } as const;

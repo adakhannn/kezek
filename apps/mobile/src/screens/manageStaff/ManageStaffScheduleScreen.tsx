@@ -4,7 +4,6 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import BookingsToDecideSection from '../../components/BookingsToDecideSection';
 import ErrorState from '../../components/ui/ErrorState';
-import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Screen from '../../components/ui/Screen';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import { SkeletonCard } from '../../components/ui/Skeleton';
@@ -13,14 +12,9 @@ import type { RootStackParamList } from '../../navigation/types';
 import { fetchScheduleContext } from './api';
 import { staffErrorMessage } from './errors';
 import { ExplicitScheduleEditor } from './ExplicitScheduleEditor';
-import { LegacyScheduleEditor } from './LegacyScheduleEditor';
 import { staffQueryKeys } from './queryKeys';
 
-/**
- * /dashboard/staff/[id]/schedule. The server decides the editor, as on the website: explicit
- * scheduling (published versions and absences) when SCHEDULE_V2_ENABLED is on, otherwise the
- * legacy day rules; a staff member already on published versions gets an explanation instead.
- */
+/** /dashboard/staff/[id]/schedule: the published schedule of one master and the days off work. */
 export default function ManageStaffScheduleScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffSchedule'>>();
     const { t } = useLanguage();
@@ -50,35 +44,7 @@ export default function ManageStaffScheduleScreen() {
         );
     }
 
-    const { staff, branches, explicitScheduling, legacy, business } = context.data;
-    let editor;
-    if (legacy?.failed) {
-        editor = <ErrorState compact title={t('manageStaff.loadError')} onRetry={() => void context.refetch()} />;
-    } else if (explicitScheduling || !legacy) {
-        editor = <ExplicitScheduleEditor key={context.dataUpdatedAt} bizId={params.bizId} staffId={staff.id} branches={branches} homeBranchId={staff.branch_id} />;
-    } else if (legacy.usesPublishedSchedule) {
-        editor = (
-            <FeedbackBanner
-                variant="info"
-                title={t('manageStaff.staff.schedule.publishedModel.title')}
-                message={t('manageStaff.staff.schedule.publishedModel.text')}
-            />
-        );
-    } else {
-        editor = (
-            <LegacyScheduleEditor
-                key={context.dataUpdatedAt}
-                bizId={params.bizId}
-                staffId={staff.id}
-                branches={branches}
-                homeBranchId={staff.branch_id}
-                tz={tz}
-                branchHours={legacy.branchHours}
-                hasRegularSchedule={legacy.hasRegularSchedule}
-            />
-        );
-    }
-
+    const { staff, branches, business } = context.data;
     const intro = [staff.full_name, business.name || params.bizName || t('manageStaff.staff.schedule.biz.defaultName'), business.city]
         .filter(Boolean)
         .join(' · ');
@@ -93,7 +59,7 @@ export default function ManageStaffScheduleScreen() {
             {/* The header says "Расписание": one muted line with the person and the business. */}
             <ScreenIntro>{intro}</ScreenIntro>
             <BookingsToDecideSection bizId={params.bizId} staffId={staff.id} timezone={tz} />
-            {editor}
+            <ExplicitScheduleEditor key={context.dataUpdatedAt} bizId={params.bizId} staffId={staff.id} branches={branches} homeBranchId={staff.branch_id} />
         </Screen>
     );
 }

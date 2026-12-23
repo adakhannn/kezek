@@ -35,7 +35,6 @@ export type LaunchChecklist = {
     /** Steps 1–5 are done: a client can really book. */
     ready: boolean;
     next: LaunchStepKey | null;
-    scheduleModel: 'explicit' | 'legacy';
 };
 
 /** «Kezek в этом месяце» (audit P18): online bookings, clients who came for the first time and reviews since the 1st (`from`). */
@@ -90,7 +89,7 @@ export async function fetchOverview(): Promise<DashboardOverview> {
     if (!Array.isArray(response.data.launchChecklist?.steps)) {
         return {
             ...response.data,
-            launchChecklist: { steps: [], ready: !response.data.needOnboarding, next: null, scheduleModel: 'explicit' },
+            launchChecklist: { steps: [], ready: !response.data.needOnboarding, next: null },
         };
     }
     return response.data;

@@ -1,8 +1,6 @@
 /**
  * E2E: closing a branch for dates (docs/EXPLICIT_STAFF_SCHEDULES.md, «Закрыть филиал на даты») at 375 px: the bookings of the days are shown
  * first, the public page says until when the branch is closed and refuses these days, and opening brings the same schedule back.
- *
- * Needs SCHEDULE_V2_ENABLED=true on the local web server and migration 20261231310000. Never against production.
  */
 
 import { test, expect } from './fixtures';
@@ -12,8 +10,6 @@ import { businessDate } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('branch-closures.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_BRANCH_ID']);
-// eslint-disable-next-line playwright/no-skipped-test
-test.skip(process.env.SCHEDULE_V2_ENABLED !== 'true', 'branch-closures.spec.ts needs SCHEDULE_V2_ENABLED=true (local stack only)');
 
 const NOTE = 'E2E ремонт';
 const FROM = businessDate(1);

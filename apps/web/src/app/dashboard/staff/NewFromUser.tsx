@@ -9,7 +9,6 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
-import { logDebug, logWarn } from '@/lib/log';
 
 type Branch = { id: string; name: string };
 type FoundUser = {
@@ -104,23 +103,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
             return;
         }
 
-        const data = j.data ?? {};
-        if (data.schedule_initialized !== undefined) {
-            logDebug('StaffCreation', 'Schedule initialization result', {
-                success: data.schedule_initialized,
-                daysCreated: data.schedule_days_created,
-                error: data.schedule_error,
-            });
-            if (!data.schedule_initialized) {
-                logWarn('StaffCreation', 'Schedule was NOT initialized', {
-                    error: data.schedule_error,
-                });
-            }
-        } else {
-            logWarn('StaffCreation', 'No schedule initialization info in response');
-        }
-
-        setInvitation(data.status === 'already_staff' ? 'already_staff' : 'pending');
+        setInvitation(j.data?.status === 'already_staff' ? 'already_staff' : 'pending');
     }
 
     return (

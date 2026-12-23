@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyOldScheduleRemoval, assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261119130000_service_group_update_command.sql'), 'utf8');
 const audienceMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261209090000_audience_split.sql'), 'utf8');
@@ -94,6 +94,8 @@ let created = false;
         await sql(audienceMigration);
         await sql(audienceSideMigration);
         await sql(specialtyMigration);
+        // 20261231620000: the side list reads the published weeks only.
+        await applyOldScheduleRemoval(sql);
 
         // Only the service role may run it.
         const signature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text, text)';

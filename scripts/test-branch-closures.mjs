@@ -6,7 +6,7 @@
 //   - who may close, open and read; the table itself is closed to every API role;
 //   - one branch, all branches, a range that overlaps an older closure, nothing left to close, dates in the zone of the business;
 //   - bookings refuse a closure unless they are accepted; nothing new, no move and no confirmed hold lands in a closed branch, for a master
-//     with schedule versions and for one without; what stayed may end earlier, be completed and be cancelled;
+//     with days of his own and for one with a week only; what stayed may end earlier, be completed and be cancelled;
 //   - a master with days in two branches works in the open one;
 //   - opening gives every day back as it was, also for a closure that has already started;
 //   - races: closing against a new booking, a move, a hold being confirmed, another closure. Whoever is first wins, nothing lands unseen.
@@ -15,14 +15,14 @@ import { assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { setupScheduleFixture, id, biz, branch, branch2, staff, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
-const legacy = id(10), manager = id(20), stranger = id(21), owner2 = id(22), biz2 = id(12), branch5 = id(16), shut = id(17);
+const second = id(10), manager = id(20), stranger = id(21), owner2 = id(22), biz2 = id(12), branch5 = id(16), shut = id(17);
 const OUTSIDE = /SCHEDULE_OUTSIDE_WORKING_HOURS/;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await withSchedulePostgres('kezek-branch-closures', async (sql) => {
     await setupScheduleFixture(sql);
     // A visit left on a closed day is checked against the plan under the closure (private.schedule_keeps_booking).
-    await sql(liveFunctionSql('private.schedule_planned_days(uuid[],date,date,boolean)'));
+    await sql(liveFunctionSql('private.schedule_planned_days(uuid[],date,date)'));
     const value = async (query) => (await sql(query)).split(/\r?\n/).pop();
     const json = async (query) => JSON.parse(await value(query));
     await sql(`
@@ -30,11 +30,13 @@ alter table branches add column name text;
 update branches set name = case id when '${branch}' then 'Centre' else 'South' end;
 insert into businesses values ('${biz2}', '${owner2}', 'America/New_York');
 insert into branches values ('${branch5}', '${biz2}', true, 'Far'), ('${shut}', '${biz}', false, 'Gone');
-insert into staff values ('${legacy}', '${biz}', '${branch}', null, true);
+insert into staff values ('${second}', '${biz}', '${branch}', null, true);
 insert into roles(key) values ('owner'), ('staff'); -- the manager is a co-owner: admin is retired (A11)
 insert into user_roles(user_id, biz_id, role_id) select '${manager}', '${biz}', id from roles where key = 'owner';
 insert into user_roles(user_id, biz_id, role_id) select '${other}', '${biz}', id from roles where key = 'staff';
-insert into working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select '${biz}', '${legacy}', d, '[{"start":"08:00","end":"20:00"}]', '[]' from generate_series(0, 6) d;`);
+-- The second master works the same week from a month ago (the first one's is published below, from today).
+insert into staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+    select '${second}', '${biz}', '${branch}', 'week', current_date - 30, jsonb_object_agg(d, '{"intervals":[{"start":"08:00","end":"20:00"}],"breaks":[]}'::jsonb), 1, '${owner}' from generate_series(1, 7) d;`);
     // Days counted from today in the zone of the business; the master works in the centre, and in the south on day 4.
     const day = async (shift, tz = 'Asia/Bishkek') => value(`select ((now() at time zone '${tz}')::date + ${shift})::text`);
     const D = await Promise.all(Array.from({ length: 12 }, (_, i) => day(i)));
@@ -50,7 +52,7 @@ insert into working_hours(biz_id, staff_id, day_of_week, intervals, breaks) sele
     const open = (who, ids, business = biz) => `select open_branch_closures(${who ? `'${who}'` : 'null'}, '${business}', ${list(ids)})::text`;
     const book = (who, where, date, from, to, status = 'confirmed') => `insert into bookings(staff_id, biz_id, branch_id, start_at, end_at, status, expires_at)
         values ('${who}', '${biz}', '${where}', '${date} ${from}+06', '${date} ${to}+06', '${status}', ${status === 'hold' ? "now() + interval '2 minutes'" : 'null'})`;
-    const days = () => value(`select string_agg(schedule_effective_day(s, '${D[0]}'::date + i)::text, '|' order by s, i) from unnest(array['${staff}', '${legacy}']::uuid[]) s, generate_series(0, 11) i`);
+    const days = () => value(`select string_agg(schedule_effective_day(s, '${D[0]}'::date + i)::text, '|' order by s, i) from unnest(array['${staff}', '${second}']::uuid[]) s, generate_series(0, 11) i`);
     const rows = () => value(`select coalesce(string_agg(b.name || ' ' || (c.date_from - '${D[0]}'::date) || '..' || (c.date_to - '${D[0]}'::date), ', ' order by b.name, c.date_from), '')
         from branch_closures c join branches b on b.id = c.branch_id where c.cancelled_at is null`);
     const clear = () => sql('delete from branch_closures; delete from bookings;');
@@ -120,7 +122,7 @@ insert into working_hours(biz_id, staff_id, day_of_week, intervals, breaks) sele
     await clear();
 
     // ---- Bookings: with versions and without
-    for (const who of [staff, legacy]) {
+    for (const who of [staff, second]) {
         await sql(`${book(who, branch, D[2], '10:00', '11:00')}; ${book(who, branch, D[3], '10:00', '11:00')}; ${book(who, branch, D[2], '15:00', '16:00', 'hold')}`);
         await assert.rejects(sql(close(owner, [branch], D[2], D[2])), (error) => /SCHEDULE_BOOKING_CONFLICT/.test(error.message) && /"total": 2/.test(error.message));
         assert.equal(await rows(), '', 'a refused closure leaves nothing');
@@ -159,36 +161,38 @@ insert into working_hours(biz_id, staff_id, day_of_week, intervals, breaks) sele
     // ---- A closure that has already started: opened from today, the days before stay closed
     const past = await day(-3);
     await sql(`insert into branch_closures(id, biz_id, branch_id, date_from, date_to, public_note, created_by) values ('${id(90)}', '${biz}', '${branch}', '${past}', '${D[4]}', 'Repair', '${owner}')`);
-    assert.equal((await json(`select schedule_effective_day('${legacy}', '${D[0]}')::text`)).branch_closed, true);
+    assert.equal((await json(`select schedule_effective_day('${second}', '${D[0]}')::text`)).branch_closed, true);
     assert.equal((await json(open(manager, [id(90)]))).opened, 1);
     assert.equal(await value("select string_agg((date_to - date_from) || ' ' || public_note || ' ' || (cancelled_at is null), ', ' order by date_to) from branch_closures"), '2 Repair true, 7 Repair false');
     assert.equal(await days(), untouched);
-    assert.equal((await json(`select schedule_effective_day('${legacy}', '${past}')::text`)).branch_closed, true);
+    assert.equal((await json(`select schedule_effective_day('${second}', '${past}')::text`)).branch_closed, true);
     await assert.rejects(sql(open(owner, [await value('select id from branch_closures where cancelled_at is null')])), /BRANCH_CLOSURE_NOT_FOUND/);
     await clear();
 
-    // ---- Races. The winner holds its locks until the loser is seen waiting for them.
+    // ---- Races. The winner holds its locks until it sees the loser waiting for them, however slow the machine is.
     async function race(winner, loser) {
         const key = Math.floor(Math.random() * 1000000000) + 1;
-        const one = sql(`begin; set local statement_timeout = '15s'; ${winner}; select pg_advisory_xact_lock(${key}); select pg_sleep(2); commit;`).then(() => 'ok', (error) => error.message);
+        const one = sql(`begin; set local statement_timeout = '40s'; ${winner}; select pg_advisory_xact_lock(${key});
+do $seen$ begin
+    for i in 1..600 loop
+        perform pg_stat_clear_snapshot();
+        if exists (select 1 from pg_stat_activity where application_name = 'racer_${key}' and wait_event_type = 'Lock') then return; end if;
+        perform pg_sleep(0.05);
+    end loop;
+    raise exception 'the second command never waited';
+end $seen$; commit;`).then(() => 'ok', (error) => error.message);
         let held = false;
         for (let i = 0; i < 150 && !held; i += 1) {
             held = await sql(`select count(*) from pg_locks where locktype = 'advisory' and objid = ${key} and granted`) === '1';
             if (!held) await delay(20);
         }
         assert.ok(held, `the first command did not reach its marker: ${winner}`);
-        const two = sql(`set application_name = 'racer_${key}'; set statement_timeout = '15s'; ${loser};`).then(() => 'ok', (error) => error.message);
-        let waiting = false;
-        for (let i = 0; i < 80 && !waiting; i += 1) {
-            waiting = await sql(`select count(*) from pg_stat_activity where application_name = 'racer_${key}' and wait_event_type = 'Lock'`) === '1';
-            if (!waiting) await delay(20);
-        }
-        assert.ok(waiting, `the second command never waited: ${loser}`);
-        assert.equal(await one, 'ok');
+        const two = await sql(`set application_name = 'racer_${key}'; set statement_timeout = '15s'; ${loser};`).then(() => 'ok', (error) => error.message);
+        assert.equal(await one, 'ok', loser);
         return two;
     }
     const shutting = close(owner, [branch], D[2], D[2]);
-    for (const who of [staff, legacy]) {
+    for (const who of [staff, second]) {
         const landing = {
             'a new booking': ['', book(who, branch, D[2], '12:00', '13:00')],
             'a move': [book(who, branch, D[3], '12:00', '13:00'), "update bookings set start_at = start_at - interval '1 day', end_at = end_at - interval '1 day'"],

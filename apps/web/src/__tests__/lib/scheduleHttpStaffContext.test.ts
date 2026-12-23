@@ -1,6 +1,5 @@
 import { scheduleHttp } from '@/lib/scheduling/server';
 import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -8,7 +7,6 @@ import { createTableMock } from '../api/testHelpers';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/dayOff/dayOffConfig', () => ({ dayOffPicksEnabled: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(), getStaffContextForRequest: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/notifications/dayOffNotificationOutbox', () => ({ scheduleDayOffNotifications: jest.fn() }));
@@ -17,7 +15,6 @@ const STAFF = '00000000-0000-4000-8000-0000000000aa';
 
 beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(explicitSchedulingEnabled).mockReturnValue(true);
     const builder = { select: jest.fn(() => builder), eq: jest.fn(() => builder), single: jest.fn().mockResolvedValue({ data: { tz: 'Asia/Bishkek' }, error: null }) };
     jest.mocked(getServiceClient).mockReturnValue({
         from: jest.fn(() => builder),
@@ -38,13 +35,6 @@ describe('GET /api/staff/me/schedule (S3)', () => {
         expect(jest.mocked(getServiceClient).mock.results[0].value.rpc).toHaveBeenCalledWith('read_staff_schedule', {
             p_staff: STAFF, p_biz: 'biz-1', p_from: '2026-11-23', p_to: '2026-12-06',
         });
-    });
-
-    test('while the explicit model is off the endpoint answers 503 before any auth (the app falls back)', async () => {
-        jest.mocked(explicitSchedulingEnabled).mockReturnValue(false);
-        const response = await scheduleHttp(new Request('http://localhost/api/staff/me/schedule'));
-        expect(response.status).toBe(503);
-        expect(getStaffContextForRequest).not.toHaveBeenCalled();
     });
 });
 

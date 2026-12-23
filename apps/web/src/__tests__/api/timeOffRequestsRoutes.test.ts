@@ -72,7 +72,6 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 beforeEach(() => {
     jest.clearAllMocks();
     calls.length = 0;
-    process.env.SCHEDULE_V2_ENABLED = 'true';
     rows = [row()];
     tableError = null;
     rpc = jest.fn(async () => ({ data: row(), error: null }));
@@ -147,12 +146,6 @@ describe('master', () => {
     test('a database without the migration answers 503', async () => {
         tableError = { code: '42P01' };
         expect((await staffRoute.GET(get('/api/staff/me/time-off-requests'))).status).toBe(503);
-    });
-
-    test('the feature off answers 503 before auth', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'false';
-        expect((await staffRoute.POST(post('/api/staff/me/time-off-requests', { from: '2099-01-10', to: '2099-01-10' }))).status).toBe(503);
-        expect(getStaffContextForRequest).not.toHaveBeenCalled();
     });
 });
 

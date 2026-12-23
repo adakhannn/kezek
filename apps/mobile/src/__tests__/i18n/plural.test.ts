@@ -53,7 +53,6 @@ describe('plural forms', () => {
             'manageStaff.shiftCount',
             'manageSupplies.carryCount',
             'manageSupplies.finishedCarried',
-            'ops.applications.approved.scheduled',
             'ops.packages.bindingBranchCount',
             'ops.packages.visitCount',
             'queue.client.ahead',

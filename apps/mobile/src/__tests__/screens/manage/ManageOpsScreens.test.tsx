@@ -265,7 +265,7 @@ describe('business management screens', () => {
             if (endpoint === '/dashboard/api/role-applications') {
                 return { ok: true, items: [application], branches: [{ id: 'br-1', name: 'Центр', address: 'Чуй 1', is_active: true }] };
             }
-            if (endpoint.endsWith('/status')) return { ok: true, schedule_initialized: true, schedule_days_created: 21, body: options?.body };
+            if (endpoint.endsWith('/status')) return { ok: true, body: options?.body };
             return { ok: true };
         });
         renderScreen(ManageRoleApplicationsScreen);
@@ -275,7 +275,7 @@ describe('business management screens', () => {
         await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/api/role-applications/app-1/status', expect.objectContaining({ method: 'POST' })));
         const call = api.mock.calls.find(([endpoint]) => endpoint.endsWith('/status'));
         expect(JSON.parse(String(call?.[1]?.body))).toEqual({ action: 'approve', branch_id: 'br-1', is_active: true });
-        expect(await screen.findByText('Сотрудник принят и получил рабочий кабинет. Расписание подготовлено на 21 день.')).toBeTruthy();
+        expect(await screen.findByText(/^Сотрудник принят и получил рабочий кабинет\. Настройте рабочий график/)).toBeTruthy();
     });
 
     test('visit packages: list the types and deactivate after confirmation', async () => {

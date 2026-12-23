@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +19,7 @@ import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
-import { useLanguage, type MobileI18nKey } from '../../i18n';
+import { useLanguage } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { catalogApi } from '../manage/catalog/catalogApi';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
@@ -231,12 +231,11 @@ export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: strin
 }
 
 /** The website's TransferStaffDialog: a permanent move to another active branch. */
-export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, explicitScheduling }: {
+export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches }: {
     bizId: string;
     staffId: string;
     currentBranchId: string;
     branches: { id: string; name: string }[];
-    explicitScheduling: boolean;
 }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
@@ -287,7 +286,7 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
             <KeyValueRow label={t('manageStaff.staff.transfer.current').replace(/:\s*$/, '')} value={current?.name ?? '—'} />
             <Text style={ui.label}>{t('manageStaff.staff.transfer.target.label')}</Text>
             <OptionList options={others.map((branch) => ({ value: branch.id, label: branch.name }))} value={target} onChange={(value) => { setTarget(value); setError(null); setConflicts(NO_SCHEDULE_CONFLICTS); }} disabled={loading} />
-            {explicitScheduling ? <FeedbackBanner variant="info" message={t('manageStaff.scheduling.transferHint')} compact /> : null}
+            <FeedbackBanner variant="info" message={t('manageStaff.scheduling.transferHint')} compact />
             <FeedbackBanner
                 variant="warning"
                 title={t('manageStaff.staff.transfer.warning.title')}
@@ -309,79 +308,62 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches, 
     );
 }
 
-/** The website's DangerActions: dismiss (data kept) and permanent delete, both confirmed. */
-export function StaffDangerZone({ bizId, staffId, staffName, allowPermanentDelete, onDone }: {
+/** The website's DangerActions: a dismissal, confirmed; the data stays. */
+export function StaffDangerZone({ bizId, staffId, staffName, onDone }: {
     bizId: string;
     staffId: string;
     staffName: string;
-    allowPermanentDelete: boolean;
-    onDone: (action: 'dismiss' | 'delete') => void;
+    onDone: () => void;
 }) {
     const { t } = useLanguage();
     const { confirm } = useConfirm();
     const queryClient = useQueryClient();
-    const [busy, setBusy] = useState<'dismiss' | 'delete' | null>(null);
+    const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const run = async (action: 'dismiss' | 'delete') => {
-        const keys: Record<'dismiss' | 'delete', { title: MobileI18nKey; message: MobileI18nKey; button: MobileI18nKey }> = {
-            dismiss: { title: 'manageStaff.staff.danger.dismiss.title', message: 'manageStaff.staff.danger.dismiss.confirm', button: 'manageStaff.staff.danger.dismiss.button' },
-            delete: { title: 'manageStaff.staff.danger.delete.title', message: 'manageStaff.staff.danger.delete.confirm', button: 'manageStaff.staff.danger.delete.button' },
-        };
+    const dismiss = async () => {
         const accepted = await confirm({
-            title: t(keys[action].title),
-            message: t(keys[action].message, { name: staffName }),
-            confirmLabel: t(keys[action].button),
+            title: t('manageStaff.staff.danger.dismiss.title'),
+            message: t('manageStaff.staff.danger.dismiss.confirm', { name: staffName }),
+            confirmLabel: t('manageStaff.staff.danger.dismiss.button'),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',
         });
         if (!accepted) return;
-        setBusy(action);
+        setBusy(true);
         setError(null);
         try {
-            await runStaffAction(bizId, staffId, action);
+            await runStaffAction(bizId, staffId, 'dismiss');
             await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(bizId) });
-            onDone(action);
+            onDone();
         } catch (cause) {
             setError(staffErrorMessage(cause, t('manageStaff.actionFailed'), t));
         } finally {
-            setBusy(null);
+            setBusy(false);
         }
     };
-
-    const rows: { action: 'dismiss' | 'delete'; icon: 'person-remove-outline' | 'trash-outline'; title: MobileI18nKey; busyTitle: MobileI18nKey; desc: MobileI18nKey }[] = [
-        { action: 'dismiss', icon: 'person-remove-outline', title: 'manageStaff.staff.danger.dismiss.button', busyTitle: 'manageStaff.staff.danger.dismiss.processing', desc: 'manageStaff.staff.danger.dismiss.desc' },
-        ...(allowPermanentDelete
-            ? [{ action: 'delete' as const, icon: 'trash-outline' as const, title: 'manageStaff.staff.danger.delete.button' as MobileI18nKey, busyTitle: 'manageStaff.staff.danger.delete.processing' as MobileI18nKey, desc: 'manageStaff.staff.danger.delete.desc' as MobileI18nKey }]
-            : []),
-    ];
 
     return (
         <View style={ui.gap}>
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
             <View style={styles.dangerCard}>
-                {rows.map((row, index) => (
-                    <Fragment key={row.action}>
-                        {index > 0 ? <View style={ui.hairline} /> : null}
-                        <Pressable
-                            onPress={() => void run(row.action)}
-                            disabled={!!busy}
-                            accessibilityRole="button"
-                            accessibilityLabel={t(row.title)}
-                            accessibilityHint={t(row.desc)}
-                            accessibilityState={{ disabled: !!busy, busy: busy === row.action }}
-                            style={({ pressed }) => [styles.dangerRow, pressed ? ui.pressed : null, busy && busy !== row.action ? ui.disabled : null]}
-                        >
-                            <View style={styles.dangerIcon}>
-                                <Ionicons name={row.icon} size={18} color={colors.tone.danger.fg} />
-                            </View>
-                            <View style={styles.dangerBody}>
-                                <Text style={styles.dangerTitle}>{t(busy === row.action ? row.busyTitle : row.title)}</Text>
-                                <Text style={styles.dangerText}>{t(row.desc)}</Text>
-                            </View>
-                        </Pressable>
-                    </Fragment>
-                ))}
+                <Pressable
+                    onPress={() => void dismiss()}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('manageStaff.staff.danger.dismiss.button')}
+                    accessibilityHint={t('manageStaff.staff.danger.dismiss.desc')}
+                    accessibilityState={{ disabled: busy, busy }}
+                    style={({ pressed }) => [styles.dangerRow, pressed ? ui.pressed : null]}
+                >
+                    <View style={styles.dangerIcon}>
+                        <Ionicons name="person-remove-outline" size={18} color={colors.tone.danger.fg} />
+                    </View>
+                    <View style={styles.dangerBody}>
+                        <Text style={styles.dangerTitle}>{t(busy ? 'manageStaff.staff.danger.dismiss.processing' : 'manageStaff.staff.danger.dismiss.button')}</Text>
+                        <Text style={styles.dangerText}>{t('manageStaff.staff.danger.dismiss.desc')}</Text>
+                    </View>
+                </Pressable>
             </View>
         </View>
     );

@@ -9,7 +9,6 @@ import { staffEn } from '@/app/_components/i18n/dictionaries/staff.en';
 
 jest.mock('next/navigation', () => ({usePathname: () => '/staff/schedule', notFound: jest.fn()}));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({useLanguage:jest.fn()}));
-jest.mock('@/lib/scheduling/config', () => ({explicitSchedulingEnabled: () => true}));
 jest.mock('@/lib/authBiz', () => ({getStaffPageContext: async () => ({staffId:'staff-test',bizId:'biz-test',branchId:'branch-test',supabase:{from: (table:string) => {
     const query = {select:jest.fn(),eq:jest.fn(),maybeSingle:async () => ({data:{id:'staff-test',biz_id:'biz-test',branch_id:'branch-test'}}),order:async () => ({data:[{id:'branch-test',name:'LIVE TEST',is_active:true}]})};
     query.select.mockReturnValue(query); query.eq.mockReturnValue(query);
@@ -34,7 +33,7 @@ test.each(cases)('localizes staff workspace sidebar in %s', (locale,dictionary,b
     expect(screen.getByRole('link',{name:finance}).getAttribute('href')).toBe('/staff/finance');
 });
 
-test.each(cases)('localizes deployed explicit schedule heading in %s', async (locale,dictionary) => {
+test.each(cases)('localizes the schedule heading in %s', async (locale,dictionary) => {
     jest.mocked(useLanguage).mockReturnValue({locale,t:(key:string,fallback?:string)=>(dictionary as Record<string,string>)[key]??fallback??key} as ReturnType<typeof useLanguage>);
     render(await StaffSchedulePage());
     expect(screen.getByRole('heading',{level:1,name:dictionary['staff.schedule.title']})).toBeTruthy();

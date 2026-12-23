@@ -1,7 +1,8 @@
 // Integration fixture for 20261118110000_tenant_reference_guards. A disposable PostgreSQL
 // reproduces the one-sided manager policies (row biz_id only), shows a manager writing schedule
 // rules and service links for another business's master, applies the real migration and checks
-// every guarded table for clients and the service role.
+// every guarded table for clients and the service role. The migration also guards staff_schedule_rules
+// and working_hours, so both stand here; 20261231620000 dropped them later with the old schedule model.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

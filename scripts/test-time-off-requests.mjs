@@ -13,7 +13,7 @@
 //   - races: two decisions of one request, an approval against a new booking: one wins, nothing deadlocks.
 // The test clock is private.day_off_now() (stubbed below): today is Monday 2099-01-05 in Asia/Bishkek.
 import assert from 'node:assert/strict';
-import { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { closeDayCommand, setupScheduleFixture, migration, id, biz, branch, staff as M0, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
@@ -48,6 +48,8 @@ alter table staff_time_off add constraint staff_time_off_staff_id_fkey foreign k
     await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
     await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
+    // 20261231620000: the plan and the day-off links without the old schedule model.
+    await applyOldScheduleRemoval(sql);
     await sql(await migration('20261231360000_staff_time_off_requests.sql'));
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values ('${TODAY} 12:00+06');

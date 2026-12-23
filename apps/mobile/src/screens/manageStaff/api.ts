@@ -62,8 +62,8 @@ export async function fetchScheduleContext(bizId: string, staffId: string): Prom
     return unwrap(await request<ScheduleContextPayload>(bizId, `/api/dashboard/staff/${id(staffId)}/schedule-context`), 'schedule_context_failed');
 }
 
-/** The website's dismiss/restore/delete buttons: POST without a body, `{ ok: true }` on success. */
-export async function runStaffAction(bizId: string, staffId: string, action: 'dismiss' | 'restore' | 'delete'): Promise<void> {
+/** The website's dismiss/restore buttons: POST without a body, `{ ok: true }` on success. */
+export async function runStaffAction(bizId: string, staffId: string, action: 'dismiss' | 'restore'): Promise<void> {
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/${action}`, { method: 'POST' }), 'staff_action_failed');
 }
 
@@ -204,7 +204,6 @@ export async function fetchFinanceAuditLog(bizId: string, staffId: string): Prom
     return data?.entries ?? [];
 }
 
-/** Explicit scheduling (SCHEDULE_V2_ENABLED): the website's ScheduleEditor and TimeOffEditor. */
 /** «График» of the team (GET /api/dashboard/schedule/week): the week of `from` (its Monday), or this week. */
 export async function fetchTeamWeek(bizId: string, from: string | null): Promise<TeamWeek> {
     const query = from ? `?from=${encodeURIComponent(from)}` : '';

@@ -1,21 +1,23 @@
 import { runOpenStaffShift } from '@/lib/staffShiftOpenService';
 import { runSaveStaffShiftItems } from '@/lib/staffShiftItemsService';
 import { readFinanceCalendar } from '@/lib/finance/calendar';
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => false }));
+import { getServiceClient } from '@/lib/supabaseService';
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn(), logDebug: jest.fn() }));
 const calendar = { date: '2026-11-08', todayDate: '2026-11-08', timezone: 'America/New_York', dayStart: '2026-11-08T05:00Z', dayEnd: '2026-11-09T05:00Z', dayHours: 24 };
 function setup() {
-    const queries: { table: string; eq: jest.Mock }[] = [];
-    const client = { rpc: jest.fn(async (name: string) => ({ data: name === 'read_staff_finance_calendar' ? calendar : { ok: true, shift: { id: 'shift' } }, error: null })), from: jest.fn((table: string) => {
-        const builder: any = { select: jest.fn(() => builder), eq: jest.fn(() => builder), is: jest.fn(() => builder), lte: jest.fn(() => builder), gte: jest.fn(async () => ({ data: [], error: null })), maybeSingle: jest.fn(async () => ({ data: table === 'working_hours' ? { intervals: [{ start: '09:00', end: '18:00' }] } : null, error: null })) }; queries.push({ table, eq: builder.eq }); return builder;
-    }) };
-    return { client, queries };
+    const client = { rpc: jest.fn(async (name: string) => ({ data: name === 'read_staff_finance_calendar' ? calendar : { ok: true, shift: { id: 'shift' } }, error: null })), from: jest.fn() };
+    // The schedule is read with the service client: the time zone of the business and the resolved day.
+    const business: any = { select: jest.fn(() => business), eq: jest.fn(() => business), single: jest.fn(async () => ({ data: { tz: 'America/New_York' }, error: null })) };
+    const service = { from: jest.fn(() => business), rpc: jest.fn(async () => ({ data: { days: [{ branch_id: 'branch', tz: 'America/New_York', intervals: [{ start: '09:00', end: '18:00' }] }] }, error: null })) };
+    jest.mocked(getServiceClient).mockReturnValue(service as never);
+    return { client, service };
 }
-test('Open uses business date/weekday and actual timezone for schedule start when UTC day differs', async () => {
-    const { client, queries } = setup();
+test('Open uses the business date and its actual timezone for the schedule start when the UTC day differs', async () => {
+    const { client, service } = setup();
     const result = await runOpenStaffShift({ supabase: client as never, staffId: 'staff', bizId: 'biz', branchId: 'branch', now: new Date('2026-11-09T02:00Z') });
     expect(result.ok).toBe(true);
-    expect(queries.find(q => q.table === 'working_hours')?.eq).toHaveBeenCalledWith('day_of_week',0);
+    expect(service.rpc).toHaveBeenCalledWith('read_staff_schedule', { p_staff: 'staff', p_biz: 'biz', p_from: '2026-11-08', p_to: '2026-11-08' });
     expect(client.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({ p_shift_date: '2026-11-08', p_expected_start: '2026-11-08T14:00:00.000Z', p_late_minutes: 720 }));
 });
 test('Open fences a draft selected on a different business day before any command', async () => {

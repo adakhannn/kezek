@@ -1,11 +1,4 @@
-jest.mock('@/lib/staffSchedule', () => ({
-    initializeStaffSchedule: jest.fn(),
-}));
-
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import { approveStaffApplication, isBusinessOwner } from '@/lib/staffApplicationApprovalService';
-
-const mockedInitializeStaffSchedule = initializeStaffSchedule as jest.MockedFunction<typeof initializeStaffSchedule>;
 
 function query(result: unknown) {
     return {
@@ -16,21 +9,6 @@ function query(result: unknown) {
 }
 
 describe('staffApplicationApprovalService', () => {
-    test('explicit scheduling grants access without inventing working hours', async () => {
-        const previous = process.env.SCHEDULE_V2_ENABLED;
-        process.env.SCHEDULE_V2_ENABLED = 'true';
-        try {
-            const admin = { from: jest.fn(), rpc: jest.fn().mockResolvedValue({
-                data: [{ staff_id: 'staff-1', biz_id: 'biz-1', branch_id: 'branch-1' }], error: null,
-            }) };
-            const result = await approveStaffApplication({ admin, applicationId: 'a', reviewerUserId: 'owner-1', branchId: 'branch-1', isActive: true });
-            expect(result).toMatchObject({ ok: true, schedule: { initialized: false, daysCreated: 0, error: null } });
-            expect(mockedInitializeStaffSchedule).not.toHaveBeenCalled();
-        } finally {
-            if (previous === undefined) delete process.env.SCHEDULE_V2_ENABLED;
-            else process.env.SCHEDULE_V2_ENABLED = previous;
-        }
-    });
     beforeEach(() => {
         jest.clearAllMocks();
     });
@@ -77,7 +55,7 @@ describe('staffApplicationApprovalService', () => {
         })).resolves.toBe(true);
     });
 
-    test('atomically approves and initializes the staff schedule', async () => {
+    test('approves with one database command; the owner sets the working hours later', async () => {
         const admin = {
             from: jest.fn(),
             rpc: jest.fn().mockResolvedValue({
@@ -85,7 +63,6 @@ describe('staffApplicationApprovalService', () => {
                 error: null,
             }),
         };
-        mockedInitializeStaffSchedule.mockResolvedValue({ success: true, daysCreated: 14 });
 
         const result = await approveStaffApplication({
             admin,
@@ -101,22 +78,15 @@ describe('staffApplicationApprovalService', () => {
             p_branch_id: 'branch-1',
             p_is_active: true,
         });
-        expect(mockedInitializeStaffSchedule).toHaveBeenCalledWith(
-            admin,
-            'biz-1',
-            'staff-1',
-            'branch-1',
-        );
         expect(result).toEqual({
             ok: true,
             staffId: 'staff-1',
             bizId: 'biz-1',
             branchId: 'branch-1',
-            schedule: { initialized: true, daysCreated: 14, error: null },
         });
     });
 
-    test('does not initialize a schedule when the transaction fails', async () => {
+    test('a refusal of the database command is told to the reviewer', async () => {
         const admin = {
             from: jest.fn(),
             rpc: jest.fn().mockResolvedValue({
@@ -138,6 +108,5 @@ describe('staffApplicationApprovalService', () => {
             status: 400,
             message: 'Выбранный филиал не найден или неактивен.',
         });
-        expect(mockedInitializeStaffSchedule).not.toHaveBeenCalled();
     });
 });

@@ -28,7 +28,6 @@ export default async function Page({
 
     return (
         <StaffDetailPageClient
-            explicitScheduling={detail.data.explicitScheduling}
             staff={detail.data.staff}
             branches={detail.data.branches}
             reviews={detail.data.reviews}

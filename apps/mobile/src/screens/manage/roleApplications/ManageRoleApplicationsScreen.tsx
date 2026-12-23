@@ -17,7 +17,7 @@ import { SwitchRow } from '../../../components/ui/SelectionRow';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { colors } from '../../../constants/colors';
 import { radii, space, type Tone } from '../../../constants/theme';
-import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n';
+import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
 import { planErrorMessage, usePlanErrorPrompt } from '../billing/planErrors';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -109,7 +109,7 @@ export default function ManageRoleApplicationsScreen() {
         setError(null);
         setNotice(null);
         try {
-            const result = await decideApplication(application.id, decisionBody({
+            await decideApplication(application.id, decisionBody({
                 action,
                 note: rejectNote,
                 blockDays,
@@ -117,14 +117,12 @@ export default function ManageRoleApplicationsScreen() {
                 branchId,
                 isActive,
             }));
-            if (action === 'approve') {
-                const days = result.schedule_days_created ?? 0;
-                setNotice(result.schedule_initialized
-                    ? translatePlural(t, 'ops.applications.approved.scheduled', days)
-                    : t('ops.applications.approved.unscheduled'));
-            } else {
-                setNotice(t(action === 'reject' ? 'ops.applications.rejectedDone' : 'ops.applications.unblocked'));
-            }
+            const DONE: Record<ApplicationAction, MobileI18nKey> = {
+                approve: 'ops.applications.approved.unscheduled',
+                reject: 'ops.applications.rejectedDone',
+                unblock: 'ops.applications.unblocked',
+            };
+            setNotice(t(DONE[action]));
             setEditingId(null);
             setRejectingId(null);
             setRejectNote('');

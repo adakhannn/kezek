@@ -1,7 +1,7 @@
 // Walk-in queue on the full migration chain (docs/WALK_IN_QUEUE.md §15): the real schedule, booking,
 // outbox and billing functions of a local Supabase stack (prod baseline + migrations + seed), so the
-// earliest-fit search runs through resolve_staff_day (legacy hours, dated rules, branch transfers, schedule
-// versions bound to branch hours), time off, breaks and the booking triggers exactly as production has them.
+// earliest-fit search runs through resolve_staff_day (published weeks and single days, also in another branch,
+// bound to the branch hours), time off, breaks and the booking triggers exactly as production has them.
 //   * placement: the earliest window after «now» and after the last active ticket (FIFO), around online
 //     bookings, breaks, the end of the working day, time off, another branch on a transfer day, a version day;
 //   * limits: 5 waiting (setting), 120 min (setting), one active ticket per account and per phone, client
@@ -137,11 +137,13 @@ async function main() {
             insert into public.service_staff(service_id, staff_id, is_active)
                 select s.id, st.id, true from public.services s cross join public.staff st
                  where s.biz_id = ${lit(B1)} and st.biz_id = ${lit(B1)} and not (st.id = ${lit(id('m3'))} and s.id = ${lit(S15)});
-            insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks)
-                select ${lit(B1)}, id, ${dow}, ${lit(wholeDay)}::jsonb, '[]'::jsonb from public.staff
-                 where biz_id = ${lit(B1)} and id <> ${lit(id('m6'))};
-            insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) values
-                (${lit(B2)}, ${lit(id('x1'))}, ${dow}, ${lit(wholeDay)}::jsonb, '[]'::jsonb);
+            insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks)
+                select biz_id, id, ${dow}, ${lit(wholeDay)}::jsonb, '[]'::jsonb from public.branches where biz_id in (${lit(B1)}, ${lit(B2)});
+            -- Published weeks, every day from the first minute to the last; m6 has none. Written as the system: nobody is told.
+            insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+                select s.id, s.biz_id, s.branch_id, 'week', ${lit(today)}::date - 30, w.days, 1, private.day_off_system_actor()
+                  from public.staff s, (select jsonb_object_agg(d::text, jsonb_build_object('intervals', ${lit(wholeDay)}::jsonb, 'breaks', '[]'::jsonb)) as days from generate_series(1, 7) d) w
+                 where s.biz_id in (${lit(B1)}, ${lit(B2)}) and s.id <> ${lit(id('m6'))};
             commit;`);
         cleanup.push(true);
         const actors = Object.fromEntries(users.map(u => [u, id(u)]));
@@ -396,15 +398,17 @@ async function main() {
         assert.equal(noShift.entry.branch_id, BR2, 'a branch without coordinates: no position check');
         setBiz(B1, `walk_in_requires_shift = true, walk_in_queue_mode = 'staff', walk_in_max_wait_min = 480`);
 
-        // ---- The working day: its end, breaks, time off, a transfer, a version day ----
-        sql(`update public.working_hours set intervals = jsonb_build_array(jsonb_build_object('start', '00:00', 'end', ${lit(localPlus(40))}))
-             where staff_id = ${lit(M.m4)} and day_of_week = ${dow};`);
+        // ---- The working day: its end, breaks, time off, another branch, a day set on its own ----
+        const setToday = (staff, branch, intervals, breaks = []) => sql(`insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+            select ${lit(staff)}, ${lit(B1)}, ${lit(branch)}, 'day', ${lit(today)}, ${json({ day: { intervals, breaks } })}, coalesce(max(revision), 0) + 1, private.day_off_system_actor()
+              from public.staff_schedule_versions where staff_id = ${lit(staff)};`);
+        const allDay = JSON.parse(wholeDay);
+        setToday(M.m4, A, [{ start: '00:00', end: localPlus(40) }]);
         joinFails(actors.owner1, 'reception', reception(M.m4, [S60]), /WALK_IN_NO_TIME_TODAY/);
         assert.equal(preview(B1, A, M.m4, [S60], actors.owner1, 'reception').reason, 'no_time_today');
         const fitsEnd = join(actors.owner1, 'reception', reception(M.m4, [S15]));
         assert.ok(ms(booking(fitsEnd.entry.booking_id).end_at) <= Date.now() + 41 * MIN, 'inside the working day');
-        sql(`insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) values (${lit(B1)}, ${lit(M.m6)}, ${dow}, ${lit(wholeDay)}::jsonb,
-             jsonb_build_array(jsonb_build_object('start', ${lit(localPlus(-5))}, 'end', ${lit(localPlus(45))})));`);
+        setToday(M.m6, A, allDay, [{ start: localPlus(-5), end: localPlus(45) }]);
         const afterBreak = join(actors.owner1, 'reception', reception(M.m6, [S30]));
         const breakEnd = epochMs("date_trunc('minute', now()) + interval '45 minutes'");
         assert.ok(Math.abs(ms(booking(afterBreak.entry.booking_id).start_at) - breakEnd) <= MIN, 'after the break');
@@ -412,22 +416,16 @@ async function main() {
         failure(`insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, reason) values (${lit(B1)}, ${lit(M.m7)}, ${lit(today)}, ${lit(today)}, 'отпуск');`, /SCHEDULE_BOOKING_CONFLICT/);
         sql(`insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, reason) values (${lit(B1)}, ${lit(M.m8)}, ${lit(today)}, ${lit(today)}, 'отпуск');`);
         joinFails(actors.owner1, 'reception', reception(M.m8, [S30]), /WALK_IN_NOT_WORKING_TODAY/);
-        // m5 works in the second branch today (a dated rule): not in the first one.
-        sql(`insert into public.staff_schedule_rules(biz_id, staff_id, kind, date_on, branch_id, tz, intervals, breaks, is_active)
-             values (${lit(B1)}, ${lit(M.m5)}, 'date', ${lit(today)}, ${lit(BR2)}, ${lit(tz)}, ${lit(wholeDay)}::jsonb, '[]'::jsonb, true);`);
+        // m5 works in the second branch today: not in the first one.
+        setToday(M.m5, BR2, allDay);
         assert.equal(preview(B1, A, M.m5, [S30], actors.owner1, 'reception').reason, 'not_working_today');
         const transferred = join(actors.owner1, 'reception', { biz_id: B1, branch_id: BR2, staff_id: M.m5, service_ids: [SB] });
         assert.equal(transferred.entry.branch_id, BR2);
-        // m3 on an explicit schedule: a version day bound to the branch hours that end in 40 minutes.
-        sql(`insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks)
-               values (${lit(B1)}, ${lit(A)}, ${dow}, ${lit(wholeDay)}::jsonb, '[]'::jsonb);
-             insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
-               values (${lit(M.m3)}, ${lit(B1)}, ${lit(A)}, 'day', ${lit(today)},
-                       jsonb_build_object('day', jsonb_build_object('intervals', jsonb_build_array(jsonb_build_object('start', '00:00', 'end', ${lit(localPlus(75))})), 'breaks', '[]'::jsonb)),
-                       1, ${lit(actors.owner1)});`);
+        // m3 leaves in 75 minutes today.
+        setToday(M.m3, A, [{ start: '00:00', end: localPlus(75) }]);
         joinFails(actors.owner1, 'reception', reception(M.m3, [S60]), /WALK_IN_NO_TIME_TODAY/);
         const versioned = join(actors.owner1, 'reception', reception(M.m3, [S30]));
-        assert.equal(booking(versioned.entry.booking_id).start_at, booking(blocker).end_at, 'after the online booking, inside the version day');
+        assert.equal(booking(versioned.entry.booking_id).start_at, booking(blocker).end_at, 'after the online booking, inside the day set on its own');
 
         // ---- Isolation ----
         actFails(versioned.entry.id, 'call', actors.owner2, 'reception', /WALK_IN_FORBIDDEN/);
@@ -575,10 +573,8 @@ async function main() {
                 delete from public.bookings where biz_id in (${bizList});
                 delete from public.staff_shifts where biz_id in (${bizList});
                 delete from public.staff_time_off where biz_id in (${bizList});
-                delete from public.staff_schedule_rules where biz_id in (${bizList});
                 delete from public.staff_schedule_versions where biz_id in (${bizList});
                 delete from public.branch_working_hours where biz_id in (${bizList});
-                delete from public.working_hours where biz_id in (${bizList});
                 delete from public.service_staff where staff_id in (select id from public.staff where biz_id in (${bizList}));
                 delete from public.services where biz_id in (${bizList});
                 delete from public.staff_branch_assignments where biz_id in (${bizList});

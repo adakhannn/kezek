@@ -12,7 +12,7 @@
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
 import { spawn, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 
 import { refuseTarget } from './run-sql-tests.mjs';
@@ -65,11 +65,19 @@ const parallel = (sql) => new Promise((resolve) => {
     child.stdin.end(sql);
 });
 // Both connect first, start at one moment and hold their locks for a while: otherwise a slow start turns a race into a queue.
-const race = (...commands) => raceAfter(commands.map(() => 0), ...commands);
-// With a delay in seconds for each: a command that starts while the first still holds its locks has to wait for its commit.
-const raceAfter = async (delays, ...commands) => {
-    const start = once("select clock_timestamp() + interval '1.5 seconds'");
-    return Promise.all(commands.map((sql, index) => parallel(`select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp())) + ${delays[index]}); begin; ${sql} select pg_sleep(0.2); commit;`)));
+// Through docker on a busy laptop a connection takes seconds.
+const lead = container ? 4 : 1.5;
+const race = (...commands) => raceAfter(-1, ...commands);
+// `second` is the index of the command that comes later: it starts when the other one has run and still holds its locks, so it has to wait for its
+// commit. The other one says so with an advisory lock: whether a pause of a fixed length is enough depends on how busy the machine is.
+const raceAfter = async (second, ...commands) => {
+    const start = once(`select clock_timestamp() + interval '${lead} seconds'`);
+    const signal = randomInt(2 ** 31);
+    const waits = `do $wait$ begin for i in 1..1500 loop
+        exit when exists (select 1 from pg_locks where locktype = 'advisory' and classid = 184299 and objid = ${signal} and granted); perform pg_sleep(0.02); end loop; end $wait$;`;
+    return Promise.all(commands.map((sql, index) => parallel(index === second
+        ? `${waits} begin; ${sql} commit;`
+        : `select pg_sleep(greatest(0, extract(epoch from '${start}'::timestamptz - clock_timestamp()))); begin; ${sql} select pg_advisory_xact_lock_shared(184299, ${signal}), pg_sleep(0.3); commit;`)));
 };
 const id = Object.fromEntries(['owner', 'client', 'master', 'biz', 'branch', 'one', 'two', 'service', 'a', 'b'].map((name) => [name, randomUUID()]));
 const at = (time, day = 3) => `(((now() at time zone 'Asia/Bishkek')::date + ${day} + time '${time}') at time zone 'Asia/Bishkek')`;
@@ -81,7 +89,9 @@ const guestBooks = (time) => `select public.create_confirmed_booking('${randomUU
 const outcomes = {};
 const asClient = (sql) => `select set_config('request.jwt.claims', '{"sub":"${id.client}","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '${id.client}', true);
     set local role authenticated; ${sql} reset role;`;
-const reset = () => once(`delete from public.branch_closures where biz_id = '${id.biz}'; delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
+// A dismissed master has no working hours, and nobody is booked with them: the card is active again first.
+const reset = () => once(`update public.staff set is_active = true where biz_id = '${id.biz}' and not is_active;
+    delete from public.branch_closures where biz_id = '${id.biz}'; delete from public.staff_time_off where biz_id = '${id.biz}'; delete from public.bookings where biz_id = '${id.biz}';
     ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00', 4)}`);
 // The booking as «master time status, moves, open requests, absences».
 const state = () => once(`select concat_ws(' ', case b.staff_id when '${id.one}' then 'one' else 'two' end, to_char(b.start_at at time zone 'Asia/Bishkek', 'HH24:MI'), b.status,
@@ -104,7 +114,10 @@ try {
         insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id) values ('${id.one}', '${id.biz}', '${id.branch}', 'Первый', true, '${id.master}'), ('${id.two}', '${id.biz}', '${id.branch}', 'Второй', true, null);
         insert into public.staff_branch_assignments (biz_id, staff_id, branch_id, valid_from) select biz_id, id, branch_id, current_date - 5 from public.staff where biz_id = '${id.biz}';
         insert into public.services (id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to) values ('${id.service}', '${id.biz}', '${id.branch}', 'Стрижка', 30, true, 500, 500);
-        insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks) select '${id.biz}', s::uuid, d, '[{"start":"08:00","end":"20:00"}]', '[]' from unnest(array['${id.one}', '${id.two}']) s, generate_series(0, 6) d;`);
+        insert into public.branch_working_hours (biz_id, branch_id, day_of_week, intervals, breaks) select '${id.biz}', '${id.branch}', d, '[{"start":"08:00","end":"20:00"}]', '[]' from generate_series(0, 6) d;
+        insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+            select s::uuid, '${id.biz}', '${id.branch}', 'week', current_date - 30, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"08:00","end":"20:00"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d), 1, private.day_off_system_actor()
+              from unnest(array['${id.one}', '${id.two}']) s;`);
     for (let round = 0; round < 2; round += 1) {
         once(`delete from public.bookings where biz_id = '${id.biz}'; ${booking(id.a, id.one, '10:00')} ${booking(id.b, id.two, '12:00')}`);
         expect('two bookings into one slot', await race(move(id.a, id.two, '15:00'), move(id.b, id.two, '15:00')), 1, TAKEN);
@@ -151,7 +164,7 @@ try {
             // Both orders, each time overlapping: the closing first in the first round, the other first in the second.
             reset();
             if (before) once(before);
-            const results = await raceAfter(round ? [0.1, 0] : [0, 0.1], `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.one}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, false, true);`, other);
+            const results = await raceAfter(round ? 0 : 1, `select public.create_staff_absence('${id.owner}', '${id.biz}', '${id.one}', ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, false, true);`, other);
             const left = once(`select count(*) || ' ' || (public.bookings_to_decide('${id.owner}', '${id.biz}') ->> 'total') from public.bookings b
                 where b.staff_id = '${id.one}' and b.status = 'confirmed' and (b.start_at at time zone 'Asia/Bishkek')::date = (now() at time zone 'Asia/Bishkek')::date + 3`);
             const stayed = results[1] === 'ok' ? '2 2' : '1 1';
@@ -162,7 +175,7 @@ try {
         }
         // The same for a branch closed for that day, whoever the master is (20261231310000).
         const closes = (accept) => `select public.close_branches('${id.owner}', '${id.biz}', array['${id.branch}']::uuid[], ${at('00:00')}::date + 1, ${at('00:00')}::date + 1, null, ${accept});`;
-        const order = round ? [0.1, 0] : [0, 0.1];
+        const order = round ? 0 : 1;
         for (const [index, [what, other, before = '']] of others().entries()) {
             reset();
             if (before) once(before);
@@ -220,7 +233,7 @@ try {
                 accept = link();
                 once(accept(id.client));
                 const before = state();
-                const [ran, removed] = await raceAfter(first === 'command' ? [0, 0.1] : [0.1, 0], command(), removal);
+                const [ran, removed] = await raceAfter(first === 'command' ? 1 : 0, command(), removal);
                 const after = state();
                 const ok = removed === 'ok' && (ran === 'ok' ? done.test(after) : first === 'removal' && /BOOKING_(FORBIDDEN|NOT_FOUND)/.test(ran) && after === before);
                 if (!ok) throw new Error(`removal against ${what}, ${first} first: ${ran} + ${removed}; ${before} => ${after}`);
@@ -264,7 +277,7 @@ try {
                     if (what === 'attendance') once(`update public.bookings set staff_id = '${id.two}', start_at = start_at - interval '7 days', end_at = end_at - interval '7 days' where id = '${id.a}';`);
                     const before = state();
                     const command = role + opens()(name, args);
-                    const [ran, revoked] = await raceAfter(first === 'command' ? [0, 0.1] : [0.1, 0], command, take);
+                    const [ran, revoked] = await raceAfter(first === 'command' ? 1 : 0, command, take);
                     const after = state();
                     const ok = revoked === 'ok' && (ran === 'ok' ? done.test(after) : first === 'revocation' && /DESK_(LOCKED|DEVICE)/.test(ran) && after === before);
                     if (!ok) throw new Error(`${taken} against ${what} at the desk, ${first} first: ${ran} + ${revoked}; ${before} => ${after}`);
@@ -297,7 +310,7 @@ try {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
 } finally {
-    once(`delete from public.bookings where biz_id = '${id.biz}'; delete from public.businesses where id = '${id.biz}'; 
+    once(`delete from public.bookings where biz_id = '${id.biz}'; delete from public.staff_schedule_versions where biz_id = '${id.biz}'; delete from public.businesses where id = '${id.biz}';
         insert into public.account_deletion_requests (user_id, status, requested_at, scheduled_for) select u.id, 'pending', now() - interval '31 days', now() - interval '1 day' from auth.users u where u.id in ('${id.owner}', '${id.client}', '${id.master}');
         delete from auth.users where id in ('${id.owner}', '${id.client}', '${id.master}');
         delete from public.booking_creation_requests where booking_id in ('${id.a}', '${id.b}');`);

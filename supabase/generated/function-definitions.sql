@@ -2084,7 +2084,6 @@ AS $function$
                or exists (select 1 from public.staff_schedule_versions v where v.staff_id = s.id and v.branch_id = any(p_branches)
                           and ((v.kind = 'week' and v.effective_from <= p_week_start + 6)
                                or (v.kind = 'day' and v.effective_from between p_week_start and p_week_start + 6)))
-               or exists (select 1 from public.staff_schedule_rules r where r.staff_id = s.id and r.is_active and r.branch_id = any(p_branches))
                or exists (select 1 from public.staff_home_branch_changes c where c.staff_id = s.id
                           and (c.to_branch_id = any(p_branches) or c.from_branch_id = any(p_branches))))
     )
@@ -2092,7 +2091,7 @@ AS $function$
                                   coalesce(jsonb_typeof(p.planned -> 'intervals') = 'array' and jsonb_array_length(p.planned -> 'intervals') > 0, false)
                               )::private.day_off_link order by s.id, p.day), '{}'::private.day_off_link[])
     from public.staff s
-    join private.schedule_planned_days(array(select n.id from near n), p_week_start, p_week_start + 6, true) p on p.staff_id = s.id
+    join private.schedule_planned_days(array(select n.id from near n), p_week_start, p_week_start + 6) p on p.staff_id = s.id
 $function$
 ;
 
@@ -2298,7 +2297,7 @@ AS $function$
            coalesce(jsonb_typeof(p.planned -> 'intervals') = 'array' and jsonb_array_length(p.planned -> 'intervals') > 0, false)
     from public.staff s
     join private.schedule_planned_days(array(select x.id from public.staff x where x.biz_id = p_biz and x.is_active),
-                                       p_week_start, p_week_start + 6, true) p on p.staff_id = s.id
+                                       p_week_start, p_week_start + 6) p on p.staff_id = s.id
     where s.biz_id = p_biz and s.is_active
 $function$
 ;
@@ -4201,7 +4200,7 @@ begin
     select s.biz_id, coalesce(b.tz, 'Asia/Bishkek') into biz, tz from public.staff s join public.businesses b on b.id = s.biz_id where s.id = p_staff;
     if biz is null or not (private.booking_on_closed_day(p_staff, biz, p_start, p_end) or private.booking_in_closed_branch(p_branch, biz, p_start, p_end)) then return false; end if;
     a := p_start at time zone tz; z := p_end at time zone tz; day := a::date;
-    select p.planned into d from private.schedule_planned_days(array[p_staff], day, day, true) p;
+    select p.planned into d from private.schedule_planned_days(array[p_staff], day, day) p;
     -- The question of schedule_contains_booking, asked of the day as if there were no absence and the branch were open.
     return coalesce((d ->> 'branch_id')::uuid = p_branch and z > a and z::date = day
         and exists (select 1 from jsonb_array_elements(d -> 'intervals') w
@@ -4246,8 +4245,8 @@ end;
 $function$
 ;
 
--- signature: private.schedule_planned_days(uuid[],date,date,boolean)
-CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false)
+-- signature: private.schedule_planned_days(uuid[],date,date)
+CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from date, p_to date)
  RETURNS TABLE(staff_id uuid, day date, planned jsonb)
  LANGUAGE sql
  STABLE
@@ -4255,7 +4254,7 @@ CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from 
  SET jit TO 'off'
 AS $function$
     with sd as (
-        select s.id as sid, s.biz_id, s.branch_id as home, b.tz as raw_tz, coalesce(b.tz, 'Asia/Bishkek') as tz, g.g::date as d
+        select s.id as sid, s.biz_id, s.branch_id as home, coalesce(b.tz, 'Asia/Bishkek') as tz, g.g::date as d
         from public.staff s
         join public.businesses b on b.id = s.biz_id
         cross join generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g(g)
@@ -4269,20 +4268,7 @@ AS $function$
                wv.found as wv_found, wv.branch_id as wv_branch,
                -- 20261231350100: a shift cycle counts its days 1..N from effective_from, as schedule_planned_day.
                wv.days -> (case when wv.cycle_length is null then extract(isodow from sd.d)::int
-                                else (sd.d - wv.effective_from) % wv.cycle_length + 1 end)::text as wv_day,
-               exists (select 1 from public.staff_schedule_rules r where r.staff_id = sd.sid and r.is_active
-                       and ((r.kind = 'date' and r.date_on = sd.d) or (r.kind = 'range' and sd.d between r.date_from and r.date_to))) as dr_rule,
-               lg.legacy,
-               case when lg.legacy is not null
-                         and not exists (select 1 from public.staff_schedule_rules r where r.staff_id = sd.sid and r.is_active
-                                         and r.kind = 'weekly' and r.day_of_week = extract(dow from sd.d)::int)
-                         and exists (select 1 from public.staff_home_branch_changes c where c.staff_id = sd.sid)
-                    then lg.legacy || jsonb_build_object('branch_id', coalesce(
-                        (select c.to_branch_id from public.staff_home_branch_changes c
-                          where c.staff_id = sd.sid and c.effective_on <= sd.d order by c.effective_on desc, c.id desc limit 1),
-                        (select c.from_branch_id from public.staff_home_branch_changes c
-                          where c.staff_id = sd.sid order by c.effective_on, c.id limit 1)))
-                    else lg.legacy end as legacy_home
+                                else (sd.d - wv.effective_from) % wv.cycle_length + 1 end)::text as wv_day
         from sd
         left join lateral (
             select true as found, v.days, v.branch_id from public.staff_schedule_versions v
@@ -4295,40 +4281,14 @@ AS $function$
             -- 20261231340000: the last saved of the weeks that have started, as schedule_planned_day.
             order by v.revision desc limit 1
         ) wv on true
-        -- resolve_staff_day_legacy(staff, day) as jsonb {branch_id, tz, intervals, breaks}, null when it returns no row.
-        left join lateral (
-            select case
-                when not p_ignore_absence and exists (select 1 from public.staff_time_off t where t.staff_id = sd.sid
-                        and t.cancelled_at is null and sd.d between t.date_from and t.date_to) then null
-                when ru.found then jsonb_build_object('branch_id', ru.branch_id, 'tz', coalesce(ru.tz, sd.raw_tz, 'Asia/Bishkek'),
-                        'intervals', coalesce(ru.intervals, '[]'::jsonb), 'breaks', coalesce(ru.breaks, '[]'::jsonb))
-                when sd.home is not null and wh.intervals is not null then jsonb_build_object('branch_id', sd.home,
-                        'tz', coalesce(sd.raw_tz, 'Asia/Bishkek'), 'intervals', wh.intervals, 'breaks', coalesce(wh.breaks, '[]'::jsonb))
-                end as legacy
-            from (select 1) one
-            left join lateral (
-                select true as found, r.branch_id, r.tz, r.intervals, r.breaks from public.staff_schedule_rules r
-                where r.staff_id = sd.sid and r.is_active
-                  and ((r.kind = 'date' and r.date_on = sd.d) or (r.kind = 'range' and sd.d between r.date_from and r.date_to)
-                       or (r.kind = 'weekly' and r.day_of_week = extract(dow from sd.d)::int))
-                order by case r.kind when 'date' then 3 when 'range' then 2 else 1 end desc, r.priority desc, r.created_at desc
-                limit 1
-            ) ru on true
-            left join lateral (
-                select w.intervals, w.breaks from public.working_hours w
-                where w.staff_id = sd.sid and w.day_of_week = extract(dow from sd.d)::int and w.biz_id = sd.biz_id limit 1
-            ) wh on true
-        ) lg on true
     ), picked as (
         -- schedule_planned_day's branches in order; bind = the result goes through schedule_bound_to_branch.
         select r.sid, r.d, r.biz_id,
                case when r.dv_found and not r.regular_day then r.base || r.dv_day || jsonb_build_object('branch_id', r.dv_branch, 'source', 'day')
-                    when not r.regular_day and r.dr_rule and r.legacy is not null then r.base || r.legacy || '{"source":"legacy"}'::jsonb
                     when r.wv_found then r.base || r.wv_day || jsonb_build_object('branch_id', r.wv_branch, 'source', 'week')
-                    when r.legacy is not null then r.base || r.legacy_home || '{"source":"legacy"}'::jsonb
                     else r.base end as v,
                coalesce(r.dv_found and not r.regular_day, false)
-                   or (not (not r.regular_day and r.dr_rule and r.legacy is not null) and coalesce(r.wv_found, false)) as bind
+                   or coalesce(r.wv_found, false) as bind
         from resolved r
     )
     -- schedule_bound_to_branch inline: the master's intervals cut to the branch's open hours, both breaks.
@@ -10142,27 +10102,9 @@ AS $function$
                       join public.staff st on st.id = ss.staff_id and st.biz_id = b.id and st.is_active is true
                       where s.biz_id = b.id
                         and s.active is true
-                        and (
-                            exists (
-                                select 1 from public.staff_schedule_versions v
-                                where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
-                            )
-                            or exists (
-                                select 1 from public.staff_schedule_rules r
-                                where r.staff_id = st.id
-                                  and r.biz_id = b.id
-                                  and r.is_active is true
-                                  and case
-                                      when r.kind = 'date'
-                                          then r.date_on >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
-                                      else r.date_to is null
-                                          or r.date_to >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
-                                  end
-                            )
-                            or exists (
-                                select 1 from public.working_hours w
-                                where w.staff_id = st.id and w.biz_id = b.id
-                            )
+                        and exists (
+                            select 1 from public.staff_schedule_versions v
+                            where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
                         )
                   )
               )
@@ -11605,7 +11547,6 @@ AS $function$
 declare
     v_date date;
     v_exists_in_assignments boolean;
-    v_exists_in_schedule_rules boolean;
 begin
     -- Explicit schedules determine the work location, without duplicate assignments.
     if exists(select 1 from public.staff_schedule_versions where staff_id=NEW.staff_id) then
@@ -11629,21 +11570,7 @@ begin
     )
     into v_exists_in_assignments;
 
-    -- Также проверяем временные переводы через staff_schedule_rules
-    select exists (
-        select 1
-        from public.staff_schedule_rules ssr
-        where ssr.staff_id = NEW.staff_id
-          and ssr.branch_id = NEW.branch_id
-          and ssr.biz_id = NEW.biz_id
-          and ssr.kind = 'date'
-          and ssr.date_on = v_date
-          and ssr.is_active = true
-    )
-    into v_exists_in_schedule_rules;
-
-    -- Если нет ни в assignments, ни в schedule_rules - ошибка
-    if not v_exists_in_assignments and not v_exists_in_schedule_rules then
+    if not v_exists_in_assignments then
         raise exception
             'Staff % is not assigned to branch % on date %',
             NEW.staff_id, NEW.branch_id, v_date
@@ -15077,7 +15004,6 @@ begin
     for v_staff_id in select id from public.staff where branch_id = p_branch_id loop
         perform public.delete_staff_without_history(p_biz_id, v_staff_id);
     end loop;
-    delete from public.staff_schedule_rules where branch_id = p_branch_id;
     delete from public.staff_branch_assignments where branch_id = p_branch_id;
     delete from public.services where branch_id = p_branch_id;
     -- Working hours, branch admins, unused promotions and metrics cascade with the branch.
@@ -15115,7 +15041,6 @@ begin
 
     -- Rows without a cascading path (no foreign key, or RESTRICT to a branch) go first.
     delete from public.staff_branch_assignments where biz_id = p_biz_id;
-    delete from public.staff_schedule_rules where biz_id = p_biz_id;
     delete from public.user_roles where biz_id = p_biz_id;
     update public.businesses set owner_id = null where id = p_biz_id;
     delete from public.businesses where id = p_biz_id;
@@ -17407,80 +17332,6 @@ AS $function$
 $function$
 ;
 
--- signature: public.get_free_slots_service_day(uuid,uuid,date,integer,integer,text)
-CREATE OR REPLACE FUNCTION public.get_free_slots_service_day(p_biz_id uuid, p_service_id uuid, p_day date, p_per_staff integer DEFAULT 3, p_step_min integer DEFAULT 15, p_tz text DEFAULT 'Asia/Bishkek'::text)
- RETURNS TABLE(staff_id uuid, start_at timestamp with time zone, end_at timestamp with time zone)
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-with svc as (
-  select duration_min from services
-  where id = p_service_id and biz_id = p_biz_id and active = true
-),
-masters as (
-  select st.id as staff_id
-  from service_staff ss
-  join staff st on st.id = ss.staff_id and st.biz_id = p_biz_id and st.is_active = true
-  where ss.service_id = p_service_id
-),
-hours as (
-  select
-    wh.staff_id,
-    -- границы окна локально
-    make_timestamptz(extract(year from p_day)::int,
-                     extract(month from p_day)::int,
-                     extract(day from p_day)::int,
-                     split_part(i->>'start',':',1)::int,
-                     split_part(i->>'start',':',2)::int,
-                     0, p_tz) at time zone p_tz as start_local,
-    make_timestamptz(extract(year from p_day)::int,
-                     extract(month from p_day)::int,
-                     extract(day from p_day)::int,
-                     split_part(i->>'end',':',1)::int,
-                     split_part(i->>'end',':',2)::int,
-                     0, p_tz) at time zone p_tz as end_local
-  from working_hours wh
-  join masters m on m.staff_id = wh.staff_id
-  cross join lateral jsonb_array_elements(wh.intervals) as i
-  where wh.biz_id = p_biz_id
-    and wh.day_of_week = extract(isodow from p_day)::int % 7
-),
-grid as (
-  select
-    h.staff_id,
-    (gs.slot at time zone p_tz) at time zone 'UTC' as start_at, -- делаем timestamptz корректно
-    (gs.slot + (svc.duration_min || ' minutes')::interval) at time zone 'UTC' as end_at
-  from hours h
-  cross join svc
-  cross join lateral generate_series(
-    h.start_local,
-    h.end_local - (svc.duration_min || ' minutes')::interval,
-    (p_step_min || ' minutes')::interval
-  ) as gs(slot)
-),
-free as (
-  select g.*
-  from grid g
-  where not exists (
-    select 1 from bookings b
-    where b.biz_id = p_biz_id
-      and b.staff_id = g.staff_id
-      and b.status in ('hold','confirmed','paid')
-      and tstzrange(b.start_at, b.end_at, '[)') && tstzrange(g.start_at, g.end_at, '[)')
-  )
-)
-select staff_id, start_at, end_at
-from (
-  select f.*,
-         row_number() over (partition by staff_id order by start_at asc) as rn
-  from free f
-) t
-where rn <= p_per_staff
-order by staff_id, start_at;
-$function$
-;
-
 -- signature: public.get_my_notification_emails()
 CREATE OR REPLACE FUNCTION public.get_my_notification_emails()
  RETURNS TABLE(email text, verified boolean, enabled boolean, sources text[])
@@ -17821,26 +17672,6 @@ begin
         raise exception using errcode='42501',message='SHIFT_COMMAND_REQUIRED';
     end if;
     if tg_op='DELETE' then return old; end if;
-    return new;
-end;
-$function$
-;
-
--- signature: public.guard_legacy_staff_schedule_write()
-CREATE OR REPLACE FUNCTION public.guard_legacy_staff_schedule_write()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare target uuid;
-begin
-    target := case when TG_OP='DELETE' then old.staff_id else new.staff_id end;
-    perform 1 from public.staff where id=target for update;
-    if exists(select 1 from public.staff_schedule_versions where staff_id=target)
-        or (TG_OP='UPDATE' and exists(select 1 from public.staff_schedule_versions where staff_id=old.staff_id))
-        then raise exception 'SCHEDULE_USE_PUBLICATION_EDITOR'; end if;
-    if TG_OP='DELETE' then return old; end if;
     return new;
 end;
 $function$
@@ -19937,27 +19768,9 @@ begin
                   where s.biz_id = b.id
                     and s.active is true
                     and (case when b.audience = 'all' then s.audience else b.audience end) in (p_audience, 'all')
-                    and (
-                        exists (
-                            select 1 from public.staff_schedule_versions v
-                            where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
-                        )
-                        or exists (
-                            select 1 from public.staff_schedule_rules r
-                            where r.staff_id = st.id
-                              and r.biz_id = b.id
-                              and r.is_active is true
-                              and case
-                                  when r.kind = 'date'
-                                      then r.date_on >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
-                                  else r.date_to is null
-                                      or r.date_to >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
-                              end
-                        )
-                        or exists (
-                            select 1 from public.working_hours w
-                            where w.staff_id = st.id and w.biz_id = b.id
-                        )
+                    and exists (
+                        select 1 from public.staff_schedule_versions v
+                        where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
                     )
               )
               or exists (
@@ -20793,11 +20606,9 @@ begin
         -- 20261231350100: a shift cycle comes with its length and its day 1 (the form keeps the cycle's phase).
         if found then days:=v.days; branch:=v.branch_id; source:='week'; v_cycle:=v.cycle_length; v_start:=v.effective_from;
         else
-            select jsonb_object_agg(k::text,jsonb_build_object('intervals',coalesce(w.intervals,'[]'::jsonb),
-                'breaks',coalesce(w.breaks,'[]'::jsonb))) into days
-                from generate_series(1,7) k left join public.working_hours w
-                on w.staff_id=p_staff and w.biz_id=p_biz and w.day_of_week=k%7;
-            if exists(select 1 from public.working_hours where staff_id=p_staff and biz_id=p_biz) then source:='legacy'; end if;
+            -- No week yet: seven empty days to fill in.
+            select jsonb_object_agg(k::text,jsonb_build_object('intervals','[]'::jsonb,'breaks','[]'::jsonb)) into days
+                from generate_series(1,7) k;
         end if;
     end if;
     return jsonb_build_object('days',days,'branchId',branch,'source',source,
@@ -22291,31 +22102,6 @@ begin
 end $function$
 ;
 
--- signature: public.resolve_staff_day_legacy(uuid,date)
-CREATE OR REPLACE FUNCTION public.resolve_staff_day_legacy(p_staff_id uuid, p_date date)
- RETURNS TABLE(branch_id uuid, tz text, intervals jsonb, breaks jsonb)
- LANGUAGE plpgsql
-AS $function$
-                                          declare v_row record; v_sched_found boolean:=false; v_biz uuid; v_branch uuid; v_tz text; v_intervals jsonb:='[]'::jsonb; v_breaks jsonb:='[]'::jsonb; dow int:=extract(dow from p_date);
-                                          begin
-                                           if exists(select 1 from public.staff_time_off t where t.staff_id=p_staff_id and t.cancelled_at is null and p_date between t.date_from and t.date_to) then return; end if;
-                                            select st.biz_id,b.tz into v_biz,v_tz from public.staff st join public.businesses b on b.id=st.biz_id where st.id=p_staff_id;
-                                             if v_biz is null then return; end if;
-                                              for v_row in select * from public.staff_schedule_rules r where r.staff_id=p_staff_id and r.is_active and ((r.kind='date' and r.date_on=p_date) or (r.kind='range' and p_date between r.date_from and r.date_to) or (r.kind='weekly' and r.day_of_week=dow)) order by case r.kind when 'date' then 3 when 'range' then 2 else 1 end desc,r.priority desc,r.created_at desc loop
-                                                 branch_id:=v_row.branch_id; tz:=coalesce(v_row.tz,v_tz,'Asia/Bishkek'); intervals:=coalesce(v_row.intervals,'[]'::jsonb); breaks:=coalesce(v_row.breaks,'[]'::jsonb); v_sched_found:=true; return next; return;
-                                                  end loop;
-                                                   if not v_sched_found then
-                                                      select st.branch_id into v_branch from public.staff st where st.id=p_staff_id;
-                                                         if v_branch is null then return; end if;
-                                                            select wh.intervals,wh.breaks into v_intervals,v_breaks from public.working_hours wh where wh.staff_id=p_staff_id and wh.day_of_week=dow and wh.biz_id=v_biz limit 1;
-                                                               if v_intervals is null then return; end if;
-                                                                  branch_id:=v_branch; tz:=coalesce(v_tz,'Asia/Bishkek'); intervals:=v_intervals; breaks:=coalesce(v_breaks,'[]'::jsonb); return next; return;
-                                                                   end if;
-                                                                    return;
-                                                                    end
-                                                                    $function$
-;
-
 -- signature: public.resolve_staff_day(uuid,date)
 CREATE OR REPLACE FUNCTION public.resolve_staff_day(p_staff_id uuid, p_date date)
  RETURNS TABLE(branch_id uuid, tz text, intervals jsonb, breaks jsonb)
@@ -23322,21 +23108,15 @@ CREATE OR REPLACE FUNCTION public.schedule_planned_day(p_staff uuid, p_day date)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; v record; legacy record; regular_day boolean := false; result jsonb;
+declare st record; v record; result jsonb;
 begin
     select s.*, coalesce(b.tz,'Asia/Bishkek') as business_tz into st
         from public.staff s join public.businesses b on b.id=s.biz_id where s.id=p_staff;
     if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
     result:=jsonb_build_object('date',p_day,'branch_id',st.branch_id,'tz',st.business_tz,'source','unconfigured','intervals','[]'::jsonb,'breaks','[]'::jsonb);
     select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='day' and effective_from=p_day order by revision desc limit 1;
-    regular_day:=found and coalesce(v.days->'day'->>'use_regular','false')='true';
-    if found and not regular_day then
+    if found and coalesce(v.days->'day'->>'use_regular','false')<>'true' then
         return public.schedule_bound_to_branch(result||(v.days->'day')||jsonb_build_object('branch_id',v.branch_id,'source','day'),st.biz_id,p_day);
-    end if;
-    if not regular_day and exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active
-        and ((r.kind='date' and r.date_on=p_day) or (r.kind='range' and p_day between r.date_from and r.date_to))) then
-        select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
-        if found then return result||to_jsonb(legacy)||jsonb_build_object('source','legacy'); end if;
     end if;
     -- 20261231340000: of the weeks that have started, the last saved (highest revision) wins, not the latest start.
     select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by revision desc limit 1;
@@ -23344,16 +23124,6 @@ begin
         -- 20261231350100: a shift cycle (cycle_length N) counts its days 1..N from effective_from, a week by ISO weekday.
         return public.schedule_bound_to_branch(result||(v.days->(case when v.cycle_length is null then extract(isodow from p_day)::int
             else (p_day-v.effective_from)%v.cycle_length+1 end)::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day);
-    end if;
-    select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
-    if found then
-        if not exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active and r.kind='weekly' and r.day_of_week=extract(dow from p_day)::int)
-            and exists(select 1 from public.staff_home_branch_changes c where c.staff_id=p_staff) then
-            legacy.branch_id:=coalesce(
-                (select c.to_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff and c.effective_on<=p_day order by c.effective_on desc,c.id desc limit 1),
-                (select c.from_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff order by c.effective_on,c.id limit 1));
-        end if;
-        return result||to_jsonb(legacy)||jsonb_build_object('source','legacy');
     end if;
     return result;
 end;

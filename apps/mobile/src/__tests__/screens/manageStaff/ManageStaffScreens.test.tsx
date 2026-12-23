@@ -51,7 +51,6 @@ const LIST = {
 const DETAIL = {
     ok: true,
     data: {
-        explicitScheduling: false,
         staff: { id: 'staff-1', full_name: 'Азамат Касымов', email: null, phone: null, branch_id: 'b1', is_active: true, percent_master: 60, percent_salon: 40, hourly_rate: null },
         branches: [{ id: 'b1', name: 'Центр', is_active: true }],
         reviews: [],
@@ -179,12 +178,13 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
         expect(screen.queryByText('60%')).toBeNull();
     });
 
-    test('permanent delete is confirmed and posts /delete', async () => {
+    test('the card offers a dismissal, confirmed; there is no way to delete the history', async () => {
         renderWithClient(<ManageStaffDetailScreen />);
-        fireEvent.press(await screen.findByText('Удалить навсегда'));
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/delete', { method: 'POST' }));
-        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Удалить навсегда?', variant: 'danger' }));
+        fireEvent.press(await screen.findByText('Уволить сотрудника'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/dismiss', { method: 'POST' }));
+        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', message: expect.stringContaining('Азамат Касымов') }));
         expect(mockGoBack).toHaveBeenCalled();
+        expect(screen.queryByText('Удалить навсегда')).toBeNull();
     });
 
     test('saving the profile posts the website body', async () => {

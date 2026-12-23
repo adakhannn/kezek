@@ -83,58 +83,8 @@ export async function getBranchSchedule(params: {
   return {
     ok: true,
     data: {
-      // intervals/breaks are jsonb; saveBranchSchedule writes them in the ScheduleItem shape.
+      // intervals/breaks are jsonb; replace_branch_schedule writes them in the ScheduleItem shape.
       schedule: (schedule || []) as ScheduleItem[],
     },
-  };
-}
-
-export async function saveBranchSchedule(params: {
-  admin: BranchScheduleAdminLike;
-  branchId: string;
-  bizId: string;
-  body: BranchScheduleBody;
-}): Promise<BranchScheduleResult<Record<string, never>>> {
-  const ownership = await ensureBranchBelongsToBiz(params.admin, params.branchId, params.bizId);
-  if (!ownership.ok) {
-    return ownership;
-  }
-
-  if (!Array.isArray(params.body.schedule)) {
-    return {
-      ok: false,
-      error: 'validation',
-      message: 'schedule должен быть массивом',
-      status: 400,
-    };
-  }
-
-  await params.admin.from('branch_working_hours').delete().eq('biz_id', params.bizId).eq('branch_id', params.branchId);
-
-  const inserts = params.body.schedule
-    .filter((s) => s.intervals.length > 0)
-    .map((s) => ({
-      biz_id: params.bizId,
-      branch_id: params.branchId,
-      day_of_week: s.day_of_week,
-      intervals: s.intervals,
-      breaks: s.breaks || [],
-    }));
-
-  if (inserts.length > 0) {
-    const { error: insertError } = await params.admin.from('branch_working_hours').insert(inserts);
-    if (insertError) {
-      return {
-        ok: false,
-        error: 'validation',
-        message: reportDatabaseError('BranchSchedule', insertError, DATABASE_FAILURE_MESSAGES.save),
-        status: 400,
-      };
-    }
-  }
-
-  return {
-    ok: true,
-    data: {},
   };
 }

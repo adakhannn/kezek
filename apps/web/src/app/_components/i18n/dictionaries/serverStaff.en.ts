@@ -130,7 +130,6 @@ export const serverStaffEn = {
     'server.staff.dateOutOfRange': 'Date is out of range',
 
     // Schedules and absences
-    'server.staff.schedulingDisabled': 'The new scheduling model is not enabled yet.',
     'server.staff.invalidPeriod': 'Invalid period.',
     'server.staff.businessUnavailable': 'The business is unavailable.',
     'server.staff.pastDatesUnavailable': 'Past dates are unavailable.',
@@ -233,4 +232,5 @@ export const serverStaffEn = {
     'server.staff.timeOffRequestDecided': 'This request has already been answered. Refresh the page.',
     'server.staff.timeOffRequestPast': 'These days have passed. The request can only be declined.',
     'server.staff.timeOffRequestFailed': 'Could not save. Try again.',
+    'server.staff.timeOffRequestsUnavailable': 'Day-off requests are temporarily unavailable. Try again later.',
 } as const;

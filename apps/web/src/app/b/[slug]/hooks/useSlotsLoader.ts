@@ -53,16 +53,6 @@ async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signa
     // Existing 300 ms network debounce: changing parameters cancels it and its eventual result.
     if (!cursor) await debounceRequest(signal);
     if (signal.aborted) return { slots: [], nextCursor: null };
-    if (!cursor && isTemporaryTransfer && targetBranchId) {
-        const { data: scheduleRule, error } = await supabase.from('staff_schedule_rules')
-            .select('id, intervals, branch_id, is_active').eq('biz_id', bizId).eq('staff_id', staffId)
-            .eq('kind', 'date').eq('date_on', dayStr).eq('branch_id', targetBranchId).eq('is_active', true).maybeSingle();
-        if (signal.aborted) return { slots: [], nextCursor: null };
-        if (error) logWarn('Booking', 'Error checking schedule', error);
-        if (!scheduleRule || !Array.isArray(scheduleRule.intervals) || scheduleRule.intervals.length === 0) {
-            logWarn('Booking', 'No schedule found for temporary transfer');
-        }
-    }
     const { measurePerformance } = await import('@/lib/performance');
     if (signal.aborted) return { slots: [], nextCursor: null };
     const complex = isComplex && duration > 0;

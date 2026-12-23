@@ -1,7 +1,3 @@
-jest.mock('@/lib/staffSchedule', () => ({
-    initializeStaffSchedule: jest.fn(),
-}));
-
 jest.mock('@/lib/businessRoleApplicationNotificationService', () => ({
     notifyStaffInvitationCreated: jest.fn(),
 }));
@@ -13,7 +9,6 @@ import { createTableMock, expectBusinessScoped, type RecordedQuery } from '../ap
 import { notifyStaffInvitationCreated } from '@/lib/businessRoleApplicationNotificationService';
 import { logWarn } from '@/lib/log';
 import { normalizeStaffPhone, runStaffCreate } from '@/lib/staffCreateService';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 
 const has = (query: RecordedQuery, method: string) => query.calls.some(([name]) => name === method);
 
@@ -46,12 +41,11 @@ describe('staffCreateService (API-06: no linking, silent invitation)', () => {
 
     const expected = {
         ok: true,
-        data: { id: 'staff-id', schedule_initialized: true, schedule_days_created: 14, schedule_error: null },
+        data: { id: 'staff-id', schedule_initialized: false, schedule_days_created: 0, schedule_error: null },
     };
 
     beforeEach(() => {
         jest.clearAllMocks();
-        (initializeStaffSchedule as jest.Mock).mockResolvedValue({ success: true, daysCreated: 14 });
         (notifyStaffInvitationCreated as jest.Mock).mockResolvedValue(undefined);
     });
 

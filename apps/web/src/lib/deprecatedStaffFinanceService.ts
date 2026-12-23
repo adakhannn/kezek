@@ -5,6 +5,7 @@ import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage } from '@/lib/apiErrorH
 import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError } from '@/lib/log';
+import { readScheduledDay } from '@/lib/scheduling/read';
 import { todayStringInTz, formatDateInTz } from '@/lib/time';
 import { validateQuery } from '@/lib/validation/apiValidation';
 import { staffFinanceByIdQuerySchema } from '@/lib/validation/schemas';
@@ -78,13 +79,8 @@ export async function runDeprecatedStaffFinance({
     const staffPercentSalon = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
     const hourlyRate = staff.hourly_rate ? Number(staff.hourly_rate) : null;
 
-    const isDayOff = await resolveIsDayOff({
-        supabase,
-        bizId,
-        staffId,
-        ymd,
-        today,
-    });
+    // Asked about today only, as before.
+    const isDayOff = ymd === today && !(await readScheduledDay(staffId, bizId, ymd)).day.intervals.length;
 
     const { data: shift, error: shiftError } = await admin
         .from('staff_shifts')
@@ -196,49 +192,6 @@ function parseTargetDate(dateParam?: string) {
 
     const [year, month, day] = dateParam.split('-').map(Number);
     return new Date(year, month - 1, day);
-}
-
-async function resolveIsDayOff({
-    supabase,
-    bizId,
-    staffId,
-    ymd,
-    today,
-}: {
-    supabase: SupabaseClient;
-    bizId: string;
-    staffId: string;
-    ymd: string;
-    today: string;
-}) {
-    if (ymd !== today) {
-        return false;
-    }
-
-    const { data: timeOffs } = await supabase
-        .from('staff_time_off')
-        .select('id')
-        .eq('biz_id', bizId)
-        .eq('staff_id', staffId)
-        .is('cancelled_at', null)
-        .lte('date_from', ymd)
-        .gte('date_to', ymd);
-
-    if (timeOffs && timeOffs.length > 0) {
-        return true;
-    }
-
-    const { data: dateRule } = await supabase
-        .from('staff_schedule_rules')
-        .select('intervals')
-        .eq('biz_id', bizId)
-        .eq('staff_id', staffId)
-        .eq('kind', 'date')
-        .eq('date_on', ymd)
-        .eq('is_active', true)
-        .maybeSingle();
-
-    return !!(dateRule && Array.isArray(dateRule.intervals) && dateRule.intervals.length === 0);
 }
 
 async function loadShiftItems({ admin, shiftId }: { admin: SupabaseClient; shiftId: string }) {

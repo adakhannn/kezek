@@ -2,7 +2,6 @@ import { approveStaffApplication } from '@/lib/staffApplicationApprovalService';
 import { runStaffRestore } from '@/lib/staffRestoreService';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
-jest.mock('@/lib/staffSchedule', () => ({ initializeStaffSchedule: jest.fn() }));
 
 const limitError = { code: 'P0001', message: 'STAFF_LIMIT_REACHED:5:5:studio', details: null, hint: null };
 

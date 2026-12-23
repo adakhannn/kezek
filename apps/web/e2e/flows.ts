@@ -18,6 +18,14 @@ export function businessDate(offsetDays = 0): string {
     return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The row of a published week in `staff_schedule_versions`, every day alike. Written as the system: nobody is told about it. */
+export function publishedWeek(owner: { biz_id: string; branch_id: string; staff_id: string }, intervals: { start: string; end: string }[]) {
+    return {
+        ...owner, kind: 'week', effective_from: businessDate(-60), revision: 1, created_by: '00000000-0000-0000-0000-000000000000',
+        days: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((day) => [day, { intervals, breaks: [] }])),
+    };
+}
+
 /** «Дальше» in the sticky footer of the public booking flow (/b/[slug]/booking). */
 export async function bookingNext(page: Page): Promise<void> {
     const next = page.getByTestId('booking-next');

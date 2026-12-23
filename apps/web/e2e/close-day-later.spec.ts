@@ -4,8 +4,6 @@
  * - обе записи в «Нужно решить»: одну передают другому мастеру, другую отменяют, и блок про них молчит;
  * - день открыт снова, время на странице салона вернулось;
  * - мастер так закрыть день не может и чужого списка не видит.
- *
- * Needs SCHEDULE_V2_ENABLED=true on the local web server (the runner env). Never against production.
  */
 import { applyStorageStateCookies, createStorageStateForEmailSeed } from './authHelpers';
 import { expect, test, waitForHydration, type Page } from './fixtures';
@@ -13,8 +11,6 @@ import { bookForMaster, businessDate, openPublicBookingTimes, pickStripDay } fro
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('close-day-later.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID', 'E2E_TEST_BUSINESS_ID', 'E2E_TEST_BUSINESS_SLUG']);
-// eslint-disable-next-line playwright/no-skipped-test
-test.skip(process.env.SCHEDULE_V2_ENABLED !== 'true', 'close-day-later.spec.ts needs SCHEDULE_V2_ENABLED=true (local stack only)');
 
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
 
@@ -50,7 +46,7 @@ test('владелец закрывает день с записями и реш
         const name = new Intl.DateTimeFormat('ru', { weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00`));
         await page.getByRole('button', { name: `Изменить: ${name}` }).click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByRole('radio', { name: 'Выходной' }).check();
+        await dialog.getByRole('radio', { name: 'Не работает' }).check();
         await dialog.getByRole('button', { name: 'Сохранить' }).click();
         const conflicts = dialog.getByTestId('schedule-conflicts');
         await expect(conflicts).toContainText(first);

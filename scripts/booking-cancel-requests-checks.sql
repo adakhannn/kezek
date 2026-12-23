@@ -83,8 +83,12 @@ select biz_id, id, branch_id, current_date - 5 from public.staff where biz_id = 
 insert into public.services (id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to)
 values (pg_temp.i('service'), pg_temp.i('biz'), pg_temp.i('branch'), 'Стрижка', 30, true, 500, 500);
 insert into public.service_staff (service_id, staff_id, is_active) values (pg_temp.i('service'), pg_temp.i('staff'), true), (pg_temp.i('service'), pg_temp.i('staff2'), true);
-insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
-select pg_temp.i('biz'), s, d, '[{"start":"00:00","end":"23:59"}]', '[]' from unnest(array[pg_temp.i('staff'), pg_temp.i('staff2')]) s, generate_series(0, 6) d;
+insert into public.branch_working_hours (biz_id, branch_id, day_of_week, intervals, breaks)
+select b.biz_id, b.id, d, '[{"start":"00:00","end":"23:59"}]', '[]' from public.branches b, generate_series(0, 6) d where b.biz_id = pg_temp.i('biz');
+-- A published week, every day alike, inside the branch hours. Written as the system: nobody is told about it.
+insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+select s.id, s.biz_id, s.branch_id, 'week', current_date - 30, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"00:00","end":"23:59"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d), 1, private.day_off_system_actor()
+from public.staff s where s.biz_id = pg_temp.i('biz');
 
 -- Who may ask; asking changes nothing for the booking and the client.
 do $$
@@ -225,7 +229,7 @@ begin
 
     b := pg_temp.book();
     perform pg_temp.ask(b, 'master');
-    update public.bookings set start_at = start_at + interval '30 minutes', end_at = end_at + interval '30 minutes' where id = b;
+    update public.bookings set start_at = start_at + interval '15 minutes', end_at = end_at + interval '15 minutes' where id = b;
     perform pg_temp.same('closed by a move', pg_temp.req(b), 'closed');
     perform pg_temp.same('may ask about the new time', pg_temp.ask(b, 'master'), '');
     update public.bookings set staff_id = pg_temp.i('staff2') where id = b;
@@ -233,8 +237,8 @@ begin
     perform pg_temp.same('not the old master''s any more', pg_temp.ask(b, 'master'), 'BOOKING_FORBIDDEN');
     perform pg_temp.same('the new master''s', pg_temp.ask(b, 'master2'), '');
 
-    -- The visit starts: the open request is over without a write.
-    update public.bookings set start_at = now() - interval '5 minutes', end_at = now() + interval '25 minutes' where id = b;
+    -- The visit has started: the open request is over without a write. An hour ago by the clock: the visit lies inside one day at any hour.
+    update public.bookings set start_at = date_trunc('hour', now()) - interval '1 hour', end_at = date_trunc('hour', now()) - interval '30 minutes' where id = b;
     update public.booking_cancel_requests set status = 'open', decided_at = null where booking_id = b and status = 'closed' and requested_by = pg_temp.i('master2');
     perform pg_temp.same('not in the list', (select count(*)::text from jsonb_array_elements(public.booking_cancel_requests_open(pg_temp.i('biz'), pg_temp.i('owner'))) x where x ->> 'booking_id' = b::text), '0');
     perform pg_temp.same('no decision after the start', pg_temp.decide(b, 'coowner', 'accept', 'mistake'), 'CANCEL_REQUEST_CLOSED');
@@ -282,8 +286,9 @@ begin
     perform pg_temp.same('the same message', pg_temp.mail(b, 'cancel'), 'pending');
     perform pg_temp.same('a started visit', pg_temp.cancel_by(pg_temp.book(-4), 'master', 'mistake'), 'CANCEL_REQUEST_NOT_POSSIBLE');
     perform pg_temp.same('a queue ticket', pg_temp.cancel_by(pg_temp.book(null, null, 'confirmed', 'walk_in'), 'master', 'mistake'), 'CANCEL_REQUEST_NOT_POSSIBLE');
+    b := pg_temp.book();
     update public.staff set is_active = false where id = pg_temp.i('staff');
-    perform pg_temp.same('a dismissed master', pg_temp.cancel_by(pg_temp.book(), 'master', 'mistake'), 'BOOKING_FORBIDDEN');
+    perform pg_temp.same('a dismissed master', pg_temp.cancel_by(b, 'master', 'mistake'), 'BOOKING_FORBIDDEN');
     update public.staff set is_active = true where id = pg_temp.i('staff');
     -- Turned off again: an open request made before is settled as usual.
     perform pg_temp.same('back', pg_temp.setting('owner', 'managers'), '');

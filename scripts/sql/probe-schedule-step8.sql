@@ -142,7 +142,7 @@ begin
     if public.read_staff_schedule_draft(v_mover, v_biz, v_today + 1, 'week') ->> 'branchId' <> v_south::text then raise exception 'PROBE: the week form after the transfer'; end if;
 
     -- ---------------------------------------------------------------- 3. the two copies of the calculation agree
-    select count(*) into v_mismatch from private.schedule_planned_days(array[v_saver, v_mover], v_today - 1, v_today + 30, false) p
+    select count(*) into v_mismatch from private.schedule_planned_days(array[v_saver, v_mover], v_today - 1, v_today + 30) p
         where p.planned::text <> public.schedule_planned_day(p.staff_id, p.day)::text;
     if v_mismatch <> 0 then raise exception 'PROBE: private.schedule_planned_days differs from schedule_planned_day on % days', v_mismatch; end if;
 

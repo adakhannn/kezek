@@ -14,7 +14,7 @@ export type TeamDay = {
     date: string;
     branch_id: string | null;
     tz: string;
-    source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
+    source: 'week' | 'day' | 'absence' | 'unconfigured';
     intervals: TeamRange[];
     breaks: TeamRange[];
     time_off_kind?: 'absence' | 'day_off';
@@ -24,8 +24,7 @@ export type TeamDay = {
 };
 
 /**
- * `scheduleSet`: the master has a regular schedule with working hours (in force or planned) or still lives on the old rules.
- * An empty week counts as not set. `revision`: what a change of one of these days sends as expectedRevision.
+ * `scheduleSet`: the master has a regular schedule with working hours (in force or planned); an empty week counts as not set. `revision`: what a change of one of these days sends as expectedRevision.
  */
 export type TeamMember = { id: string; name: string; branchId: string | null; revision: number; scheduleSet: boolean; days: TeamDay[] };
 
@@ -47,7 +46,7 @@ export type TeamCellState = 'works' | 'off' | 'not_working' | 'closed' | 'unset'
 const record = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null);
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-const SOURCES = ['legacy', 'week', 'day', 'absence', 'unconfigured'] as const;
+const SOURCES = ['week', 'day', 'absence', 'unconfigured'] as const;
 
 function readRanges(value: unknown): TeamRange[] {
     return (Array.isArray(value) ? value : []).flatMap((item) => {

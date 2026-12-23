@@ -22,9 +22,7 @@ test('displays unavailable separately from empty', () => {
     expect(screen.getByText('Не удалось загрузить количество. Откройте список заявок.')).toBeTruthy();
     expect(screen.queryByText('Новых заявок нет. История рассмотрения доступна здесь.')).toBeNull();
 });
-test('shows the team «График» entry only with the explicit schedule model', () => {
-    const { rerender } = render(<StaffPageClient initialRows={[]} />);
-    expect(screen.queryByTestId('schedule-entry')).toBeNull();
-    rerender(<StaffPageClient initialRows={[]} scheduleEnabled />);
+test('shows the team «График» entry', () => {
+    render(<StaffPageClient initialRows={[]} />);
     expect(screen.getByTestId('schedule-entry').getAttribute('href')).toBe('/dashboard/schedule');
 });

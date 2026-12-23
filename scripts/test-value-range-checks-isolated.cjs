@@ -4,6 +4,7 @@
 // starts, a 0 % birthday discount and an unknown time zone were all stored; that the migration
 // refuses to run over such rows and changes nothing; and that afterwards each check rejects bad
 // values and accepts the edges, including for a client role without USAGE on schema private.
+// staff_schedule_rules stands here only because the migration names it: 20261231620000 dropped it later.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

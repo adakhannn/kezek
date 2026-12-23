@@ -23,7 +23,7 @@ export function launchChecklistFixture(done: LaunchStepKey[] = [], missing: Part
     }));
     const ready = steps.filter((s) => s.required).every((s) => s.done);
     const next = steps.find((s) => s.required && !s.done) ?? steps.find((s) => !s.done) ?? null;
-    return { steps, ready, next: next?.key ?? null, scheduleModel: 'explicit' };
+    return { steps, ready, next: next?.key ?? null };
 }
 
 export const ALL_LAUNCH_STEPS = ORDER;

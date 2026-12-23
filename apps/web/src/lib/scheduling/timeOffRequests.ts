@@ -4,8 +4,6 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { explicitSchedulingEnabled } from './config';
-
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
@@ -63,7 +61,7 @@ function fail([code, message, status]: Failure): NextResponse {
 
 const invalid = () => fail(RAISED.TIME_OFF_REQUEST_INVALID);
 const failed = () => createErrorResponse('internal', m['server.staff.timeOffRequestFailed'], undefined, 500);
-const unavailable = () => featureDisabledResponse(m['server.staff.schedulingDisabled']);
+const unavailable = () => featureDisabledResponse(m['server.staff.timeOffRequestsUnavailable']);
 
 /** A row of the table as the API answers it, with the status of `today` (a pending request whose days passed is expired). */
 export function mapTimeOffRequest(row: Row, today: string, names?: Map<string, string>): TimeOffRequest {
@@ -143,7 +141,6 @@ function readFailure(error: { code?: string } | null, scope: string): NextRespon
 /** GET /api/staff/me/time-off-requests: the master's requests, the pending ones and the last 30 days of answers, newest first. */
 export async function staffTimeOffRequestsListHttp(req: Request): Promise<NextResponse> {
     const scope = 'StaffTimeOffRequests';
-    if (!explicitSchedulingEnabled()) return unavailable();
     const staff = await getStaffContextForRequest(req, scope);
     const service = getServiceClient();
     const { today } = await businessToday(service, staff.bizId);
@@ -160,7 +157,6 @@ export async function staffTimeOffRequestsListHttp(req: Request): Promise<NextRe
 /** POST /api/staff/me/time-off-requests {from, to, comment?}: the master asks; the owner is told. */
 export async function staffTimeOffRequestCreateHttp(req: Request): Promise<NextResponse> {
     const scope = 'StaffTimeOffRequestCreate';
-    if (!explicitSchedulingEnabled()) return unavailable();
     const body = await readBody(req, askSchema);
     if (!body) return invalid();
     const staff = await getStaffContextForRequest(req, scope);
@@ -179,7 +175,6 @@ export async function staffTimeOffRequestCreateHttp(req: Request): Promise<NextR
 /** POST /api/staff/me/time-off-requests/[id]/cancel: the master withdraws a pending request. */
 export async function staffTimeOffRequestCancelHttp(req: Request, id: string): Promise<NextResponse> {
     const scope = 'StaffTimeOffRequestCancel';
-    if (!explicitSchedulingEnabled()) return unavailable();
     if (!UUID.test(id)) return fail(RAISED.TIME_OFF_REQUEST_NOT_FOUND);
     const staff = await getStaffContextForRequest(req, scope);
     const service = getServiceClient();
@@ -192,7 +187,6 @@ export async function staffTimeOffRequestCancelHttp(req: Request, id: string): P
 /** GET /api/dashboard/schedule/time-off-requests: the owner's pending requests (days not passed), the earliest first, with names. */
 export async function managerTimeOffRequestsListHttp(req: Request): Promise<NextResponse> {
     const scope = 'TimeOffRequests';
-    if (!explicitSchedulingEnabled()) return unavailable();
     const context = await getBizContextForManagers();
     const mismatch = businessMismatchResponse(req, context.bizId);
     if (mismatch) return mismatch;
@@ -214,7 +208,6 @@ export async function managerTimeOffRequestsListHttp(req: Request): Promise<Next
  */
 export async function managerTimeOffRequestDecideHttp(req: Request, id: string): Promise<NextResponse> {
     const scope = 'TimeOffRequestDecide';
-    if (!explicitSchedulingEnabled()) return unavailable();
     if (!UUID.test(id)) return fail(RAISED.TIME_OFF_REQUEST_NOT_FOUND);
     const body = await readBody(req, decideSchema);
     if (!body) return invalid();

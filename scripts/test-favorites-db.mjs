@@ -59,9 +59,6 @@ create table public.services(id uuid primary key, biz_id uuid not null reference
 create table public.service_staff(service_id uuid not null references public.services(id) on delete cascade,
     staff_id uuid not null references public.staff(id) on delete cascade, is_active boolean not null default true);
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null, kind text not null);
-create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null,
-    kind text not null, is_active boolean not null default true, date_on date, date_to date);
-create table public.working_hours(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null);
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null references public.businesses(id) on delete cascade,
     branch_id uuid not null references public.branches(id) on delete cascade, client_id uuid, status public.booking_status not null,
     start_at timestamptz not null);
@@ -89,7 +86,7 @@ insert into public.branch_working_hours(biz_id, branch_id, day_of_week) values (
 insert into public.staff(id, biz_id, branch_id) values ('${STAFF}', '${BIZ}', '${B1}'), ('${id(62)}', '${BIZ2}', '${B21}');
 insert into public.services(id, biz_id, branch_id, name_ru) values ('${SERVICE}', '${BIZ}', '${B1}', 'Стрижка'), ('${id(72)}', '${BIZ2}', '${B21}', 'Маникюр');
 insert into public.service_staff(service_id, staff_id) values ('${SERVICE}', '${STAFF}'), ('${id(72)}', '${id(62)}');
-insert into public.working_hours(staff_id, biz_id) values ('${STAFF}', '${BIZ}'), ('${id(62)}', '${BIZ2}');
+insert into public.staff_schedule_versions(staff_id, biz_id, kind) values ('${STAFF}', '${BIZ}', 'week'), ('${id(62)}', '${BIZ2}', 'week');
 `);
     assert.equal(await value(`select public.business_is_bookable('${BIZ}')::text || public.business_is_bookable('${BIZ2}')::text`), 'truetrue');
 

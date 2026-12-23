@@ -64,8 +64,12 @@ select biz_id, id, branch_id, current_date - 5 from public.staff where biz_id = 
 insert into public.services (id, biz_id, branch_id, name_ru, duration_min, active, price_from, price_to)
 values (pg_temp.i('service'), pg_temp.i('biz'), pg_temp.i('branch'), 'Стрижка', 30, true, 500, 500);
 insert into public.service_staff (service_id, staff_id, is_active) values (pg_temp.i('service'), pg_temp.i('staff'), true), (pg_temp.i('service'), pg_temp.i('staff2'), true);
-insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
-select pg_temp.i('biz'), s, d, '[{"start":"00:00","end":"23:59"}]', '[]' from unnest(array[pg_temp.i('staff'), pg_temp.i('staff2')]) s, generate_series(0, 6) d;
+insert into public.branch_working_hours (biz_id, branch_id, day_of_week, intervals, breaks)
+select b.biz_id, b.id, d, '[{"start":"00:00","end":"23:59"}]', '[]' from public.branches b, generate_series(0, 6) d where b.biz_id = pg_temp.i('biz');
+-- A published week, every day alike, inside the branch hours. Written as the system: nobody is told about it.
+insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+select s.id, s.biz_id, s.branch_id, 'week', current_date - 30, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"00:00","end":"23:59"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d), 1, private.day_off_system_actor()
+from public.staff s where s.biz_id = pg_temp.i('biz');
 
 -- The business cancels: every role, every reason, the refusals.
 do $$
@@ -192,7 +196,7 @@ begin
     perform set_config('kezek.booking_actor', '', true);
     b := pg_temp.book();
     select start_at into v_old from public.bookings where id = b;
-    update public.bookings set start_at = start_at + interval '30 minutes', end_at = end_at + interval '30 minutes' where id = b;
+    update public.bookings set start_at = start_at + interval '15 minutes', end_at = end_at + interval '15 minutes' where id = b;
     update public.bookings set staff_id = pg_temp.i('staff2') where id = b;
     update public.bookings set client_name = 'Другое имя', status = status where id = b;
     perform pg_temp.same('moved, then another master, nothing for a no-op', pg_temp.ev(b), 'moved/system/job/-/- staff_changed/system/job/-/-');

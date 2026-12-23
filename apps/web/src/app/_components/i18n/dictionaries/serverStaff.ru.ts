@@ -130,7 +130,6 @@ export const serverStaffRu = {
     'server.staff.dateOutOfRange': 'Дата вне допустимого диапазона',
 
     // Schedules and absences
-    'server.staff.schedulingDisabled': 'Новая модель расписаний ещё не включена.',
     'server.staff.invalidPeriod': 'Некорректный период.',
     'server.staff.businessUnavailable': 'Бизнес недоступен.',
     'server.staff.pastDatesUnavailable': 'Прошедшие даты недоступны.',
@@ -233,4 +232,5 @@ export const serverStaffRu = {
     'server.staff.timeOffRequestDecided': 'По этой просьбе уже ответили. Обновите страницу.',
     'server.staff.timeOffRequestPast': 'Эти дни уже прошли. Просьбу можно только отклонить.',
     'server.staff.timeOffRequestFailed': 'Не удалось сохранить. Попробуйте ещё раз.',
+    'server.staff.timeOffRequestsUnavailable': 'Просьбы о выходных временно недоступны. Попробуйте позже.',
 } as const;

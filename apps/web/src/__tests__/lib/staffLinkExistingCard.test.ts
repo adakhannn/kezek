@@ -1,5 +1,4 @@
 jest.mock('@/lib/businessRoleApplicationNotificationService', () => ({ notifyStaffInvitationCreated: jest.fn() }));
-jest.mock('@/lib/staffSchedule', () => ({ initializeStaffSchedule: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn(), logWarn: jest.fn() }));
 
 import { createTableMock, expectBusinessScoped, type RecordedQuery } from '../api/testHelpers';

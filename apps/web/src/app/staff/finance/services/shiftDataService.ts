@@ -14,7 +14,6 @@ import { openShiftHourlyRate } from '@/lib/finance/openShiftPreview';
 import { financeReportWorkedHours } from '@/lib/finance/reportSnapshot';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError, logDebug } from '@/lib/log';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { readScheduledDay } from '@/lib/scheduling/read';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
 
@@ -167,10 +166,8 @@ export async function getShiftData({
     
     const calendar = await readFinanceCalendar(client, bizId, staffId, targetDate);
     const { date: ymd, todayDate: today, dayStart: dateStart, dayEnd: dateEnd } = calendar;
-    // Read next to the shift, not before it. With the explicit schedule the three legacy day-off reads below are not needed.
-    const explicitSchedule = explicitSchedulingEnabled();
-    const scheduledDayRead = explicitSchedule ? readScheduledDay(staffId, bizId, ymd) : Promise.resolve(null);
-    const dow = new Date(ymd + 'T12:00:00Z').getUTCDay();
+    // Read next to the shift, not before it.
+    const scheduledDayRead = readScheduledDay(staffId, bizId, ymd);
 
     // Вспомогательная обёртка для замера времени выполнения отдельных частей
     // Supabase возвращает PostgrestBuilder (thenable), поэтому принимаем PromiseLike<T>
@@ -235,49 +232,9 @@ export async function getShiftData({
         ),
     ];
 
-    // Добавляем проверку выходного дня и allShifts только если это сегодня (всё в одном батче)
-    const legacyDayOffPromises = ymd === today && !explicitSchedule ? [
-        // 5. Проверяем staff_time_off
-        measurePart('day_off_time_off', () =>
-            client
-                .from('staff_time_off')
-                .select('id')
-                .eq('biz_id', bizId)
-                .eq('staff_id', staffId)
-                .is('cancelled_at', null)
-                .lte('date_from', ymd)
-                .gte('date_to', ymd),
-        ),
-
-        // 6. Проверяем staff_schedule_rules для конкретной даты
-        measurePart('day_off_date_rule', () =>
-            client
-                .from('staff_schedule_rules')
-                .select('intervals, is_active')
-                .eq('biz_id', bizId)
-                .eq('staff_id', staffId)
-                .eq('kind', 'date')
-                .eq('date_on', ymd)
-                .eq('is_active', true)
-                .maybeSingle(),
-        ),
-
-        // 7. Проверяем еженедельное расписание
-        measurePart('day_off_weekly_schedule', () =>
-            client
-                .from('working_hours')
-                .select('intervals')
-                .eq('biz_id', bizId)
-                .eq('staff_id', staffId)
-                .eq('day_of_week', dow)
-                .maybeSingle(),
-        ),
-    ] : [];
-
-    const [results, dayOffReads, allShiftsToday, scheduledDay] = await Promise.all([
+    const [results, allShiftsToday, scheduledDay] = await Promise.all([
         Promise.all(basePromises),
-        Promise.all(legacyDayOffPromises),
-        // 8. allShifts для сегодня — в том же батче, без второго await
+        // 5. allShifts для сегодня — в том же батче, без второго await
         ymd === today
             ? measurePart('all_shifts_today', async () => ({ data: await readStaffHistory(client, bizId, staffId), error: null }))
             : null,
@@ -301,7 +258,6 @@ export async function getShiftData({
     const servicesResult = results[3] as { data: Array<{
         services: { name_ru: string; name_ky?: string | null; name_en?: string | null } | { name_ru: string; name_ky?: string | null; name_en?: string | null }[] | null;
     }> | null; error: unknown };
-    const dayOffResults = dayOffReads as Array<{ data: unknown; error: unknown }>;
     const allShiftsFromBatch = ymd === today ? (allShiftsToday as AllShiftsResult) : null;
     
     const { data: staffData, error: staffError } = staffDataResult;
@@ -402,34 +358,7 @@ export async function getShiftData({
         logError('ShiftDataService', 'Error loading staff services', servicesError);
     }
 
-    // Обрабатываем проверку выходного дня
-    let isDayOff = false;
-    if (scheduledDay) {
-        isDayOff = !scheduledDay.day.intervals.length;
-    } else if (ymd === today && dayOffResults.length >= 3) {
-        const [timeOffsResult, dateRuleResult, whRowResult] = dayOffResults;
-
-        // 1. Проверяем staff_time_off
-        if (timeOffsResult.data && Array.isArray(timeOffsResult.data) && timeOffsResult.data.length > 0) {
-            isDayOff = true;
-        } else {
-            // 2. Проверяем staff_schedule_rules для конкретной даты
-            const dateRule = dateRuleResult.data as { intervals: unknown; is_active: boolean } | null;
-            if (dateRule && dateRule.is_active) {
-                const intervals = (dateRule.intervals ?? []) as { start: string; end: string }[];
-                if (!Array.isArray(intervals) || intervals.length === 0) {
-                    isDayOff = true;
-                }
-            } else {
-                // 3. Проверяем еженедельное расписание
-                const whRow = whRowResult.data as { intervals: unknown } | null;
-                const intervals = (whRow?.intervals ?? []) as { start: string; end: string }[];
-                if (!Array.isArray(intervals) || intervals.length === 0) {
-                    isDayOff = true;
-                }
-            }
-        }
-    }
+    const isDayOff = !scheduledDay.day.intervals.length;
 
     // Обрабатываем items из объединенного запроса
     // Items уже загружены вместе со сменой через JOIN, сортируем их
@@ -661,7 +590,7 @@ export async function getShiftData({
         currentHoursWorked,
         currentGuaranteedAmount,
         isDayOff,
-        branchClosed: scheduledDay?.day.branch_closed === true,
+        branchClosed: scheduledDay.day.branch_closed === true,
         allShifts,
         stats,
     };

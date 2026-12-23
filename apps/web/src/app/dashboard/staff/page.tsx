@@ -5,8 +5,6 @@ import { loadOwnerAdministrators } from '@/lib/administrator/ownerBlock';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
 import { loadDeskOverview } from '@/lib/reception/pageData';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
-
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,7 +41,6 @@ export default async function Page({
             showDismissed={showDismissed}
             bizName={bizName}
             bizCity={bizCity}
-            scheduleEnabled={explicitSchedulingEnabled()}
             administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
             reception={reception && { view: reception, timeZone: business?.tz ?? 'Asia/Bishkek' }}
         />

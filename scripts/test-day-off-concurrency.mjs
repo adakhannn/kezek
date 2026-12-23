@@ -23,10 +23,10 @@
 //     the weekly summary;
 //   - set-based planned days (20261224100000): private.schedule_planned_days equals schedule_planned_day over
 //     these fixtures (claims and absences present), the claim's narrowed recompute gives the same group, and a
-//     legacy-rule master on an absence day still links his branches (CONTRACT §11 #28);
+//     master on an absence day still links his branches (CONTRACT §11 #28);
 //   - timing of the claim checks on a 30-master group (printed).
 import assert from 'node:assert/strict';
-import { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { closeDayCommand, setupScheduleFixture, migration, id, biz, branch as B1, branch2 as B2, staff as M0, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
@@ -81,6 +81,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await applyMigrationFunctionsWhereExist(sql, '20261231340000_schedule_last_save_wins.sql');
     // 20261231350100: both copies count a shift cycle's days from its start.
     await applyMigrationFunctionsWhereExist(sql, '20261231350100_schedule_cycle_days.sql');
+    // 20261231620000: the plan and the day-off links without the old schedule model.
+    await applyOldScheduleRemoval(sql);
     // The test clock (the chain's private.day_off_now() is now()).
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values (null);
@@ -559,13 +561,10 @@ commit;`);
         'differ', count(*) filter (where p.planned::text is distinct from schedule_planned_day(p.staff_id, p.day)::text),
         'absent', count(*) filter (where exists (select 1 from staff_time_off t where t.staff_id = p.staff_id and t.cancelled_at is null
                                                  and p.day between t.date_from and t.date_to)))::text
-        from private.schedule_planned_days(array(select id from staff where biz_id = '${biz}'), '${W.mon}', '${N.sun}', false) p`));
+        from private.schedule_planned_days(array(select id from staff where biz_id = '${biz}'), '${W.mon}', '${N.sun}') p`));
     assert.equal(parity.differ, 0, JSON.stringify(parity));
     assert.equal(parity.total, 8 * 14);
     assert.ok(parity.absent >= 3, JSON.stringify(parity));
-    // With absences ignored (the links) nothing differs for these week-template masters either.
-    assert.equal(await value(`select count(*) from private.schedule_planned_days(array(select id from staff where biz_id = '${biz}'), '${W.mon}', '${N.sun}', true) p
-        where p.planned::text is distinct from schedule_planned_day(p.staff_id, p.day)::text`), '0');
     // The claim's recompute under its locks: the links of the masters near the group give the same group and,
     // for the group's masters, the same links as the full pass.
     assert.equal(await value(`select array_to_string(private.day_off_group_of(private.day_off_links_near('${biz}','${N.mon}',array['${B1}','${B2}']::uuid[]), '${B1}'), ',')`),
@@ -574,20 +573,19 @@ commit;`);
         except select * from unnest(private.day_off_links_near('${biz}','${N.mon}',array['${B1}','${B2}']::uuid[]))) d`), '0');
     assert.equal(await value(`select count(distinct staff_id) from unnest(private.day_off_links_near('${biz}','${N.mon}',array['${B3}']::uuid[]))`), '4',
         'only the masters of branch 3 are near it');
-    // #28: a legacy-rule master of branch 3 who works Wednesdays in branch 2 links branch 3 into the group
-    // even on the Wednesday of his absence.
+    // #28: a master of branch 3 who works that Wednesday in branch 2 links branch 3 into the group even though he is away that day.
     const ML = id(38);
     await sql(`set session_replication_role = replica;
-insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values ('${ML}','${biz}','${B3}',null,true,'Легаси');
-insert into staff_schedule_rules(biz_id,staff_id,branch_id,kind,day_of_week,intervals,breaks)
-    values ('${biz}','${ML}','${B2}','weekly',3,'[{"start":"09:00","end":"18:00"}]','[]');
+insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values ('${ML}','${biz}','${B3}',null,true,'Гость');
+${version(ML, B3, 'week', '2099-01-01', week(), 1)}
+${version(ML, B2, 'day', N.wed, JSON.stringify({ day: hours() }), 2)}
 insert into staff_time_off(biz_id,staff_id,date_from,date_to,created_by) values ('${biz}','${ML}','${N.wed}','${N.wed}','${owner}');
 set session_replication_role = origin;`);
-    assert.equal(await value(`select schedule_planned_day('${ML}','${N.wed}') ->> 'source'`), 'unconfigured', 'schedule_planned_day itself hides it');
+    assert.equal(await value(`select schedule_effective_day('${ML}','${N.wed}') ->> 'source'`), 'absence');
     assert.equal(await value(`select l.source || ' ' || l.branch_id || ' ' || l.has_hours from unnest(private.day_off_links('${biz}','${N.mon}')) l
-        where l.staff_id = '${ML}' and l.day = '${N.wed}'`), `legacy ${B2} true`);
+        where l.staff_id = '${ML}' and l.day = '${N.wed}'`), `day ${B2} true`);
     assert.equal(await value(`select string_agg(distinct group_key, ';') from private.day_off_groups('${biz}','${N.mon}')`), [B1, B2, B3].sort().join(','));
-    await sql(`delete from staff_schedule_rules where staff_id = '${ML}'; delete from staff_time_off where staff_id = '${ML}'; delete from staff where id = '${ML}';`);
+    await sql(`delete from staff_schedule_versions where staff_id = '${ML}'; delete from staff_time_off where staff_id = '${ML}'; delete from staff where id = '${ML}';`);
     assert.equal(await value(`select count(distinct group_key) from private.day_off_groups('${biz}','${N.mon}')`), '2');
     await reset();
 

@@ -4,8 +4,8 @@
  * - the master picks a day of next week on /staff/schedule, sees «Мой выходной» and the used limit;
  * - the owner sees the pick on the board and in the log, removes it; the master sees the day free again.
  *
- * Runs only against a local stack whose web server has SCHEDULE_V2_ENABLED=true and DAY_OFF_PICKS_ENABLED=true
- * (set both in the runner env: the webServer inherits it). Never against production.
+ * Runs only against a local stack whose web server has DAY_OFF_PICKS_ENABLED=true (set it in the runner env: the webServer
+ * inherits it). Never against production.
  * E2E_DAY_OFF_SCREENSHOTS=<dir> also saves 375 px and desktop screenshots of both screens.
  */
 
@@ -18,8 +18,7 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('staff-days-off.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID']);
 // eslint-disable-next-line playwright/no-skipped-test
-test.skip(process.env.DAY_OFF_PICKS_ENABLED !== 'true' || process.env.SCHEDULE_V2_ENABLED !== 'true',
-    'staff-days-off.spec.ts needs SCHEDULE_V2_ENABLED=true and DAY_OFF_PICKS_ENABLED=true (local stack only)');
+test.skip(process.env.DAY_OFF_PICKS_ENABLED !== 'true', 'staff-days-off.spec.ts needs DAY_OFF_PICKS_ENABLED=true (local stack only)');
 
 const shots = process.env.E2E_DAY_OFF_SCREENSHOTS;
 

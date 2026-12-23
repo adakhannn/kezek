@@ -229,7 +229,7 @@ describe('headers', () => {
 
 describe('body, methods and failures', () => {
     test('the body and method are passed through', async () => {
-        const { fetchMock, response } = call('/sb/rest/v1/staff_schedule_rules', {
+        const { fetchMock, response } = call('/sb/rest/v1/favorites', {
             method: 'PATCH', body: '{"is_active":false}', headers: { 'content-type': 'application/json' },
         });
         await response;

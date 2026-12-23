@@ -69,7 +69,8 @@ begin
     insert into public.service_staff(service_id, staff_id, is_active) values (v_cut, v_staff, true) on conflict do nothing;
     insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks) select v_biz, v_branch, d, v_open, '[]' from generate_series(0, 6) d;
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz, v_staff, v_branch, (now() at time zone 'Asia/Bishkek')::date - 60);
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select v_biz, v_staff, d, v_open, '[]' from generate_series(0, 6) d;
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v_staff, v_biz, v_branch, 'week', (now() at time zone 'Asia/Bishkek')::date - 60, jsonb_object_agg(d::text, jsonb_build_object('intervals', v_open, 'breaks', '[]'::jsonb)), 1, private.day_off_system_actor() from generate_series(1, 7) d;
 
     -- Only the owner invites, reads the list, limits and removes.
     for v_case in select * from (values ('master', v_master), ('client', v_client), ('another owner', v_other_owner), ('nobody', null::uuid)) c(who, actor) loop
@@ -203,7 +204,8 @@ begin
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values (v_own, v_biz, v_branch, 'Probe Both', v_both, true);
     insert into public.service_staff(service_id, staff_id, is_active) values (v_cut, v_own, true) on conflict do nothing;
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz, v_own, v_branch, (now() at time zone 'Asia/Bishkek')::date - 60);
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select v_biz, v_own, d, v_open, '[]' from generate_series(0, 6) d;
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v_own, v_biz, v_branch, 'week', (now() at time zone 'Asia/Bishkek')::date - 60, jsonb_object_agg(d::text, jsonb_build_object('intervals', v_open, 'breaks', '[]'::jsonb)), 1, private.day_off_system_actor() from generate_series(1, 7) d;
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_both);
     insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name, client_phone)
         values (v_own_past, v_biz, v_branch, v_cut, v_own, v_start, v_start + interval '15 minutes', 'confirmed', 'Probe Guest', '+996555000145');

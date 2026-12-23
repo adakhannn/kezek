@@ -9,7 +9,6 @@ import { staffTimeOffHttp } from '@/lib/scheduling/timeOffServer';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => true }));
 jest.mock('@/lib/authBiz', () => ({
     BizAccessError: jest.requireActual('@/lib/authDiagnostics').BizAccessError,
     getBizContextForManagers: jest.fn(),

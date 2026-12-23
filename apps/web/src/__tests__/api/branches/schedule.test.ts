@@ -50,27 +50,6 @@ describe('/api/branches/[id]/schedule', () => {
         };
     }
 
-    function createDeleteQuery(result: { data: unknown; error: unknown }) {
-        const query = {
-            delete: jest.fn().mockReturnThis(),
-            eq: jest.fn(),
-        };
-
-        let eqCalls = 0;
-        query.eq.mockImplementation(() => {
-            eqCalls += 1;
-            return eqCalls >= 2 ? Promise.resolve(result) : query;
-        });
-
-        return query;
-    }
-
-    function createInsertQuery(result: { data: unknown; error: unknown }) {
-        return {
-            insert: jest.fn().mockResolvedValue(result),
-        };
-    }
-
     function createScheduleSelectQuery(result: { data: unknown; error: unknown }) {
         return {
             select: jest.fn().mockReturnThis(),
@@ -83,100 +62,38 @@ describe('/api/branches/[id]/schedule', () => {
         jest.clearAllMocks();
         db.queries.length = 0;
 
-        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId, userId: 'manager-uuid' });
         (getServiceClient as jest.Mock).mockReturnValue(db.client);
         (getRouteParamUuid as jest.Mock).mockResolvedValue(branchId);
         (withRateLimit as jest.Mock).mockImplementation((req, _config, handler) => handler());
     });
 
     describe('POST /api/branches/[id]/schedule', () => {
-        test('returns 400 when schedule is not an array', async () => {
-            mockAdmin.from.mockImplementation((table: string) => {
-                if (table === 'branches') {
-                    return createBranchLookupQuery({
-                        data: { id: branchId, biz_id: bizId },
-                        error: null,
-                    });
-                }
+        const save = (schedule: unknown) => POST(
+            createMockRequest(`http://localhost/api/branches/${branchId}/schedule`, { method: 'POST', body: { schedule } }),
+            { params: { id: branchId } },
+        );
 
-                throw new Error(`Unexpected table: ${table}`);
-            });
-
-            const req = createMockRequest(`http://localhost/api/branches/${branchId}/schedule`, {
-                method: 'POST',
-                body: { schedule: 'not-an-array' },
-            });
-
-            const res = await POST(req, { params: { id: branchId } });
-            await expectErrorResponse(res, 400);
+        test('returns 400 when the database refuses the hours', async () => {
+            mockAdmin.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'SCHEDULE_INVALID' } });
+            await expectErrorResponse(await save('not-an-array'), 400);
         });
 
         test('returns 404 when branch is missing', async () => {
-            mockAdmin.from.mockImplementation((table: string) => {
-                if (table === 'branches') {
-                    return createBranchLookupQuery({
-                        data: null,
-                        error: null,
-                    });
-                }
-
-                throw new Error(`Unexpected table: ${table}`);
-            });
-
-            const req = createMockRequest(`http://localhost/api/branches/${branchId}/schedule`, {
-                method: 'POST',
-                body: { schedule: [] },
-            });
-
-            const res = await POST(req, { params: { id: branchId } });
-            await expectErrorResponse(res, 404);
+            mockAdmin.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'SCHEDULE_INVALID_BRANCH' } });
+            await expectErrorResponse(await save([]), 404);
         });
 
-        test('saves schedule successfully', async () => {
-            mockAdmin.from.mockImplementation((table: string) => {
-                if (table === 'branches') {
-                    return createBranchLookupQuery({
-                        data: { id: branchId, biz_id: bizId },
-                        error: null,
-                    });
-                }
+        test('saves the hours of the business of the signed-in manager with one command', async () => {
+            mockAdmin.rpc.mockResolvedValue({ data: null, error: null });
+            const schedule = [{ day_of_week: 1, intervals: [{ start: '09:00', end: '18:00' }], breaks: [] }];
 
-                if (table === 'branch_working_hours') {
-                    if (mockAdmin.from.mock.calls.filter(([name]) => name === 'branch_working_hours').length === 1) {
-                        return createDeleteQuery({
-                            data: null,
-                            error: null,
-                        });
-                    }
-
-                    return createInsertQuery({
-                        data: null,
-                        error: null,
-                    });
-                }
-
-                throw new Error(`Unexpected table: ${table}`);
-            });
-
-            const req = createMockRequest(`http://localhost/api/branches/${branchId}/schedule`, {
-                method: 'POST',
-                body: {
-                    schedule: [
-                        {
-                            day_of_week: 1,
-                            intervals: [{ start: '09:00', end: '18:00' }],
-                            breaks: [],
-                        },
-                    ],
-                },
-            });
-
-            const res = await POST(req, { params: { id: branchId } });
-            const data = await expectSuccessResponse(res, 200);
+            const data = await expectSuccessResponse(await save(schedule), 200);
 
             expect(data).toHaveProperty('ok', true);
-            expectBusinessScoped(db, 'branches', bizId);
-            expectBusinessScoped(db, 'branch_working_hours', bizId);
+            expect(mockAdmin.rpc).toHaveBeenCalledTimes(1);
+            expect(mockAdmin.rpc).toHaveBeenCalledWith('replace_branch_schedule', { p_biz: bizId, p_branch: branchId, p_actor: 'manager-uuid', p_days: schedule });
+            expect(mockAdmin.from).not.toHaveBeenCalled();
         });
     });
 

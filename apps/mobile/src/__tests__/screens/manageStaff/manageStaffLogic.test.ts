@@ -24,16 +24,6 @@ import {
     statsSummary,
     wireShiftItems,
 } from '../../../screens/manageStaff/financeView';
-import {
-    branchDayIntervals,
-    branchScheduleRows,
-    dayDraft,
-    legacyScheduleWriteMessageKey,
-    planBranchSchedule,
-    winningRules,
-    withEnd,
-    withStart,
-} from '../../../screens/manageStaff/legacySchedule';
 import { nextAutoClientName } from '../../../screens/manageStaff/ManageStaffFinanceScreen';
 import { canSubmitSlotClient, internalBookingInput, slotClientPayload, uniqueSlots } from '../../../screens/manageStaff/slots';
 import {
@@ -114,66 +104,7 @@ describe('staff list', () => {
     });
 });
 
-describe('legacy schedule (FE-02)', () => {
-    const hours = [{ day_of_week: 1, intervals: [{ start: '10:00', end: '19:00' }] }];
-    const week = ['2030-01-07', '2030-01-08', '2030-01-09'];
-
-    test('branch hours: unknown, closed or open by weekday', () => {
-        expect(branchDayIntervals([], '2030-01-07')).toBeUndefined();
-        expect(branchDayIntervals(hours, '2030-01-07')).toEqual([{ start: '10:00', end: '19:00' }]);
-        expect(branchDayIntervals(hours, '2030-01-08')).toEqual([]);
-    });
-
-    test('the first rule of a date wins; an empty branch is the home branch', () => {
-        const rules = winningRules([
-            { id: 'a', date_on: '2030-01-07', intervals: [{ start: '09:00', end: '18:00' }], branch_id: null },
-            { id: 'b', date_on: '2030-01-07', intervals: [], branch_id: 'other' },
-        ], 'home');
-        expect(rules.get('2030-01-07')).toEqual({ id: 'a', intervals: [{ start: '09:00', end: '18:00' }], branch_id: 'home' });
-    });
-
-    test('apply branch hours: past days skipped, transfers kept, saved days overwritten, closed days become days off', () => {
-        const rules = new Map([
-            ['2030-01-08', { id: 'saved', intervals: [{ start: '09:00', end: '12:00' }], branch_id: 'home' }],
-            ['2030-01-09', { id: 'transfer', intervals: [{ start: '09:00', end: '12:00' }], branch_id: 'other' }],
-        ]);
-        const result = planBranchSchedule(week, '2030-01-08', rules, 'home', hours);
-        expect(result).toEqual({ ok: true, plan: { dates: ['2030-01-08'], overwrite: 1, keptTransfers: 1 } });
-        if (!result.ok) throw new Error('plan');
-        expect(branchScheduleRows(result.plan, { bizId: 'biz', staffId: 'staff', homeBranchId: 'home', tz: 'Asia/Bishkek' }, rules, hours)).toEqual([{
-            id: 'saved', biz_id: 'biz', staff_id: 'staff', kind: 'date', date_on: '2030-01-08', branch_id: 'home',
-            tz: 'Asia/Bishkek', intervals: [], breaks: [], is_active: true, priority: 0,
-        }]);
-    });
-
-    test('apply is refused without branch hours, with the website texts', () => {
-        expect(planBranchSchedule(week, '2030-01-07', new Map(), 'home', null)).toEqual({ ok: false, error: 'manageStaff.staff.schedule.branchHoursUnavailable' });
-        expect(planBranchSchedule(week, '2030-01-07', new Map(), 'home', [])).toEqual({ ok: false, error: 'manageStaff.staff.schedule.branchHoursMissing' });
-    });
-
-    test('a day draft starts from the rule, else branch hours, a closed branch day is a day off', () => {
-        expect(dayDraft(undefined, [], 'home')).toMatchObject({ unsaved: true, dayOff: true, branchId: 'home' });
-        expect(dayDraft(undefined, [{ start: '10:00', end: '19:00' }], 'home')).toMatchObject({ dayOff: false, interval: { start: '10:00', end: '19:00' } });
-        expect(dayDraft({ id: 'r', intervals: [], branch_id: 'other' }, undefined, 'home')).toMatchObject({ unsaved: false, dayOff: true, branchId: 'other' });
-    });
-
-    test('time edits keep start before end, as the website inputs do', () => {
-        expect(withStart({ start: '09:00', end: '10:00' }, '11:00')).toEqual({ start: '11:00', end: '11:00' });
-        expect(withStart({ start: '09:00', end: '18:00' }, '10:30')).toEqual({ start: '10:30', end: '18:00' });
-        expect(withEnd({ start: '12:00', end: '18:00' }, '11:00')).toEqual({ start: '11:00', end: '11:00' });
-        expect(withStart({ start: '09:00', end: '18:00' }, '9:5')).toEqual({ start: '09:00', end: '18:00' });
-    });
-
-    test('write errors map to the website messages', () => {
-        expect(legacyScheduleWriteMessageKey({ message: 'SCHEDULE_USE_PUBLICATION_EDITOR' })).toBe('manageStaff.staff.schedule.useNewEditor');
-        expect(legacyScheduleWriteMessageKey({ code: '42501' })).toBe('manageStaff.staff.schedule.noPermission');
-        expect(legacyScheduleWriteMessageKey({ code: '23505' })).toBe('manageStaff.staff.schedule.staleConflict');
-        expect(legacyScheduleWriteMessageKey({ code: 'PGRST116' })).toBe('manageStaff.staff.schedule.notApplied');
-        expect(legacyScheduleWriteMessageKey(new Error('x'))).toBe('manageStaff.staff.schedule.saveError');
-    });
-});
-
-describe('explicit schedule and absences (SCHEDULE_V2_ENABLED)', () => {
+describe('the published schedule and absences', () => {
     const branchId = '11111111-1111-4111-8111-111111111111';
 
     test('a publication is checked like validatePublishSchedule', () => {

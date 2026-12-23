@@ -6,13 +6,12 @@ import { branchesRu } from '@/app/_components/i18n/dictionaries/branches.ru';
 import MyVisitPackagesBlock from '@/app/cabinet/components/MyVisitPackagesBlock';
 import { CalendarDaySection } from '@/app/dashboard/bookings/components/BookingsViewSections';
 import BranchPromotionsPanel from '@/app/dashboard/branches/[id]/BranchPromotionsPanel';
-import { TransfersTab } from '@/app/dashboard/staff/[id]/schedule/TransfersTab';
 import { CreateBookingForm } from '@/app/staff/bookings/CreateBookingForm';
 import { getFreeSlotsForServiceDay } from '@/lib/bookingDashboardService';
 import { TZ } from '@/lib/time';
 
 // FE-08: each of these screens used to turn a failed load into an empty state (a vanished block,
-// a free-looking day, "no free slots", "no transfers", "no promotions"). A failure is now an
+// a free-looking day, "no free slots", "no promotions"). A failure is now an
 // error with a retry, and a successful empty result keeps its empty state.
 
 const dictionary: Record<string, string> = branchesRu;
@@ -117,22 +116,6 @@ describe('staff cabinet create-booking form', () => {
         expect(await screen.findByRole('button', { name: formatInTimeZone(new Date(slot.start_at), TZ, 'HH:mm') })).toBeTruthy();
         expect(screen.queryByText('Не удалось загрузить свободное время')).toBeNull();
         expect(getFreeSlotsForServiceDay).toHaveBeenCalledTimes(2);
-    });
-});
-
-describe('staff schedule temporary transfers tab', () => {
-    const branches = [{ id: 'branch-home', name: 'Home branch' }, { id: 'branch-other', name: 'Other branch' }];
-
-    test('a failed read is an error with a retry, not "no temporary transfers"', async () => {
-        mockQueryResult.mockResolvedValueOnce({ data: null, error: { message: 'synthetic' } })
-            .mockResolvedValueOnce({ data: [{ id: 'rule-1', date_on: '2030-01-10', branch_id: 'branch-other' }], error: null });
-        render(<TransfersTab bizId="biz-1" staffId="staff-1" branches={branches} homeBranchId="branch-home" />);
-
-        expect(await screen.findByText('Не удалось загрузить временные переводы')).toBeTruthy();
-        expect(screen.queryByText('Нет временных переводов')).toBeNull();
-        retry();
-        expect(await screen.findByText('Other branch')).toBeTruthy();
-        expect(screen.queryByText('Не удалось загрузить временные переводы')).toBeNull();
     });
 });
 

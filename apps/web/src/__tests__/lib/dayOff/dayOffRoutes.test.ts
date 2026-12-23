@@ -127,7 +127,6 @@ function okResult(name: string): unknown {
 
 beforeEach(() => {
     jest.clearAllMocks();
-    process.env.SCHEDULE_V2_ENABLED = 'true';
     process.env.DAY_OFF_PICKS_ENABLED = 'true';
     settingsRow = { enabled: true, opens_at: '10:00:00', default_mode: 'pick', default_quota: 2 };
     rpc = jest.fn(async (name: string) => ({ data: okResult(name), error: null }));
@@ -141,7 +140,6 @@ beforeEach(() => {
 afterEach(() => {
     jest.useRealTimers();
     delete process.env.DAY_OFF_PICKS_ENABLED;
-    delete process.env.SCHEDULE_V2_ENABLED;
 });
 
 describe('gates', () => {
@@ -154,13 +152,6 @@ describe('gates', () => {
         expect(getStaffContextForRequest).not.toHaveBeenCalled();
         expect(getBizContextForManagers).not.toHaveBeenCalled();
         expect(rpc).not.toHaveBeenCalled();
-    });
-
-    test('the explicit schedule model off is the same 503', async () => {
-        delete process.env.SCHEDULE_V2_ENABLED;
-        const response = await staffRoute.GET(get('/api/staff/me/days-off'));
-        expect(response.status).toBe(503);
-        expect(getStaffContextForRequest).not.toHaveBeenCalled();
     });
 
     test.each(ROUTES.filter((route) => route.gated))('$name: 403 day_off_disabled when the business setting is off', async (route) => {

@@ -84,7 +84,7 @@ export default function ManageStaffDetailScreen() {
         );
     }
 
-    const { staff, branches, reviews, ratingScore, explicitScheduling } = detail.data;
+    const { staff, branches, reviews, ratingScore } = detail.data;
     // Audit P2: the work index (badge and block) only where the city's ranking is open, as the website.
     const ratingWeights = detail.data.workIndexOpen === true ? detail.data.ratingWeights : null;
     const activeBranches = branches.filter((branch) => branch.is_active);
@@ -195,7 +195,6 @@ export default function ManageStaffDetailScreen() {
                     staffId={staff.id}
                     currentBranchId={staff.branch_id}
                     branches={activeBranches.map((branch) => ({ id: branch.id, name: branch.name }))}
-                    explicitScheduling={explicitScheduling}
                 />
             ) : (
                 <Text style={[ui.muted, styles.singleBranch]}>{t('manageStaff.staff.detail.transfer.singleBranch')}</Text>
@@ -275,9 +274,8 @@ export default function ManageStaffDetailScreen() {
                     bizId={params.bizId}
                     staffId={staff.id}
                     staffName={staff.full_name}
-                    allowPermanentDelete={!explicitScheduling}
-                    onDone={(action) => {
-                        showToast(t(action === 'dismiss' ? 'manageStaff.staff.dismissed' : 'manageStaff.deleted'), 'success');
+                    onDone={() => {
+                        showToast(t('manageStaff.staff.dismissed'), 'success');
                         navigation.goBack();
                     }}
                 />

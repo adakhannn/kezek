@@ -13,7 +13,6 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import Link from '@/components/ui/IntentLink';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
-import { bookingCountForm } from '@/lib/bookingCountForm';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 const DATE_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
@@ -50,9 +49,6 @@ type MutationResponse = {
     ok: boolean;
     message?: string;
     staff_id?: string;
-    schedule_initialized?: boolean;
-    schedule_days_created?: number;
-    schedule_error?: string | null;
 };
 
 export function RoleApplicationsClient() {
@@ -141,16 +137,10 @@ export function RoleApplicationsClient() {
             }
 
             if (action === 'approve') {
-                const days = payload.schedule_days_created ?? 0;
-                setNotice(payload.schedule_initialized
-                    ? t(
-                        `dashboard.roleApplications.approved.scheduled.${bookingCountForm(days, locale)}`,
-                        'Сотрудник принят и получил рабочий кабинет. Расписание подготовлено на {days} дней.',
-                    ).replace('{days}', String(days))
-                    : t(
-                        'dashboard.roleApplications.approved.unscheduled',
-                        'Сотрудник принят и получил рабочий кабинет. Настройте рабочий график в карточке сотрудника, чтобы открыть запись клиентов.',
-                    ));
+                setNotice(t(
+                    'dashboard.roleApplications.approved.unscheduled',
+                    'Сотрудник принят и получил рабочий кабинет. Настройте рабочий график в карточке сотрудника, чтобы открыть запись клиентов.',
+                ));
             } else if (action === 'reject') {
                 setNotice(t('dashboard.roleApplications.rejected', 'Заявка сотрудника отклонена.'));
             } else {

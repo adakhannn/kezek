@@ -233,7 +233,7 @@ describe('dashboard home', () => {
         const { launchChecklist: _omitted, ...old } = data;
         (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...old, needOnboarding: true } });
         const read = await fetchOverview();
-        expect(read.launchChecklist).toEqual({ steps: [], ready: false, next: null, scheduleModel: 'explicit' });
+        expect(read.launchChecklist).toEqual({ steps: [], ready: false, next: null });
         expect(homeFocus(read)).toMatchObject({ kind: 'setup', description: { key: 'ops.home.focus.setupDesc' }, step: undefined });
     });
 

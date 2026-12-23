@@ -64,8 +64,7 @@ export function servicesWithStaff<T extends { id: string }>(
 
 /**
  * The days on which one of `staffIds` works at the branch, or null when that is unknown: the
- * work-location answer is incomplete (legacy schedules list only transfers) or not loaded. Then no
- * day is marked as a day off; the slot list still tells.
+ * work-location answer is not loaded. Then no day is marked as a day off; the slot list still tells.
  */
 export function workingDaysOf(
     answer: { locations: readonly WorkLocation[]; complete: boolean } | null | undefined,

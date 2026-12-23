@@ -6,7 +6,6 @@ jest.mock('@/lib/authBiz', () => {
     return { BizAccessError, getBizContextForManagers: jest.fn() };
 });
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn(() => true) }));
 jest.mock('@/lib/rateLimit', () => ({ RateLimitConfigs: { normal: {} }, withRateLimit: (_req: unknown, _config: unknown, run: () => unknown) => run() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()) }));
@@ -14,7 +13,6 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 
 import { GET, PATCH, POST } from '@/app/api/branches/closures/route';
 import { BizAccessError, getBizContextForManagers } from '@/lib/authBiz';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { getServiceClient } from '@/lib/supabaseService';
 
 const BIZ = '33333333-3333-4333-8333-333333333333';
@@ -28,7 +26,6 @@ const dates = { from: '2099-01-01', to: '2099-01-03' };
 
 beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(explicitSchedulingEnabled).mockReturnValue(true);
     jest.mocked(getServiceClient).mockReturnValue({ rpc } as never);
     jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'user-1', bizId: BIZ } as never);
 });
@@ -100,11 +97,5 @@ test.each([['NOT_AUTHENTICATED', 401], ['NO_BIZ_ACCESS', 403]])('%s never reache
     jest.mocked(getBizContextForManagers).mockRejectedValue(new (BizAccessError as unknown as new (code: string) => Error)(code));
     expect((await list()).status).toBe(status);
     expect((await send('POST', { branchIds: 'all', ...dates })).status).toBe(status);
-    expect(rpc).not.toHaveBeenCalled();
-});
-
-test('is off together with the new schedules', async () => {
-    jest.mocked(explicitSchedulingEnabled).mockReturnValue(false);
-    expect((await list()).status).toBe(503);
     expect(rpc).not.toHaveBeenCalled();
 });

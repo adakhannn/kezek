@@ -1,7 +1,6 @@
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { teamWeekHttp } from '@/lib/scheduling/teamWeek';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -9,7 +8,6 @@ import { createTableMock } from '../api/testHelpers';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/dayOff/dayOffConfig', () => ({ dayOffPicksEnabled: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(), getStaffContextForRequest: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
@@ -43,7 +41,6 @@ const get = async (query = '') => teamWeekHttp(new Request(`http://localhost/api
 beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers().setSystemTime(new Date('2026-12-18T06:00:00Z'));
-    jest.mocked(explicitSchedulingEnabled).mockReturnValue(true);
     jest.mocked(dayOffPicksEnabled).mockReturnValue(true);
     jest.mocked(getBizContextForManagers).mockResolvedValue({ bizId: BIZ, userId: 'owner' } as never);
 });
@@ -82,12 +79,6 @@ describe('GET /api/dashboard/schedule/week', () => {
         const response = await get('?from=2026-13-01');
         expect(response.status).toBe(400);
         expect(mock.rpc).not.toHaveBeenCalled();
-    });
-
-    test('while the model is off it answers 503 before auth', async () => {
-        jest.mocked(explicitSchedulingEnabled).mockReturnValue(false);
-        expect((await get()).status).toBe(503);
-        expect(getBizContextForManagers).not.toHaveBeenCalled();
     });
 
     test('a person without the business cabinet (an administrator, a master) is refused', async () => {

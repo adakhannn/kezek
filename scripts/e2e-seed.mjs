@@ -232,14 +232,14 @@ cross join public.staff st
 where s.biz_id = '${IDS.business}' and st.id in ('${IDS.staff}', '${IDS.staffMulti}')
 on conflict (service_id, staff_id) do nothing;
 
--- Weekly hours 08:00-22:00 every day in the legacy store, the model production runs
--- (SCHEDULE_V2_ENABLED off); the slot functions fall back to it without a published schedule.
-insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks, exceptions)
-select '${IDS.business}', st.id, d, '[{"start":"08:00","end":"22:00"}]'::jsonb, '[]'::jsonb, '[]'::jsonb
+-- A published week, 08:00-22:00 every day (the hours of the branch). Written as the system: nobody is told about it.
+insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+select st.id, '${IDS.business}', '${IDS.branch}', 'week', date '2026-01-01',
+       (select jsonb_object_agg(d::text, '{"intervals":[{"start":"08:00","end":"22:00"}],"breaks":[]}'::jsonb) from generate_series(1, 7) as d),
+       1, private.day_off_system_actor()
 from public.staff st
-cross join generate_series(0, 6) as d
 where st.id in ('${IDS.staff}', '${IDS.staffMulti}')
-  and not exists (select 1 from public.working_hours w where w.staff_id = st.id and w.day_of_week = d);
+  and not exists (select 1 from public.staff_schedule_versions v where v.staff_id = st.id);
 
 -- Roles: owner of the business; the multi-role account is a co-owner by the role owner (and has a staff card above). It held the
 -- business-wide role admin until 20261231510000 retired it (audit A11).

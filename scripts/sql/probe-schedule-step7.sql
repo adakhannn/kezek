@@ -196,11 +196,11 @@ begin
     if pg_temp.plan(v_mover, v_today - 2) not like v_north || ' week%' then raise exception 'PROBE: the past of the moved cycle: %', pg_temp.plan(v_mover, v_today - 2); end if;
 
     -- ---------------------------------------------------------------- 8. the two copies of the calculation agree
-    select count(*) into v_count from private.schedule_planned_days(array[v_two, v_three, v_mixed, v_mover, v_busy], v_today - 6, v_today + 60, false) p
+    select count(*) into v_count from private.schedule_planned_days(array[v_two, v_three, v_mixed, v_mover, v_busy], v_today - 6, v_today + 60) p
         where p.planned::text <> public.schedule_planned_day(p.staff_id, p.day)::text;
     if v_count <> 0 then raise exception 'PROBE: private.schedule_planned_days differs from schedule_planned_day on % days', v_count; end if;
-    select count(*) into v_count from private.schedule_planned_days(array[v_two], v_new_year - 40, v_new_year + 40, true) p
-        where p.planned::text <> public.schedule_planned_day(p.staff_id, p.day)::text and p.day <> v_today + 1;
+    select count(*) into v_count from private.schedule_planned_days(array[v_two], v_new_year - 40, v_new_year + 40) p
+        where p.planned::text <> public.schedule_planned_day(p.staff_id, p.day)::text;
     if v_count <> 0 then raise exception 'PROBE: the copies differ around the new year on % days', v_count; end if;
 
     raise notice 'PROBE OK: 2/2, 3/3 and a cycle of the owner are published, read in both copies alike, cut to the branch, under absences, closures and days; the last save wins; a transfer keeps the phase';

@@ -6,9 +6,7 @@ import { getBizContextForManagers } from '@/lib/authBiz';
 const biz='c28c8109-bedc-4f9e-bbc2-30f4b549131e';
 const url=`http://localhost/api/public/work-locations?bizId=${biz}&from=2099-01-01&to=2099-01-01`;
 const service=jest.mocked(getServiceClient);
-const originalFlag=process.env.SCHEDULE_V2_ENABLED;
-beforeEach(() => {jest.clearAllMocks();process.env.SCHEDULE_V2_ENABLED='true';});
-afterAll(() => {if(originalFlag===undefined) delete process.env.SCHEDULE_V2_ENABLED; else process.env.SCHEDULE_V2_ENABLED=originalFlag;});
+beforeEach(() => jest.clearAllMocks());
 function client(approved:boolean) {
     const query={select:jest.fn().mockReturnThis(),eq:jest.fn().mockReturnThis(),
         maybeSingle:jest.fn().mockResolvedValue({data:approved?{id:biz,tz:'Asia/Bishkek'}:null,error:null})};
@@ -33,14 +31,6 @@ test('declares complete effective-day data using the existing minimal RPC only',
     expect(admin.rpc).toHaveBeenCalledWith('read_staff_work_locations',{p_biz:biz,p_from:'2099-01-01',p_to:'2099-01-01'});
     expect(admin.from).toHaveBeenCalledTimes(1);
     expect(getBizContextForManagers).not.toHaveBeenCalled();
-});
-test('legacy date rules remain explicitly transfer-only', async () => {
-    process.env.SCHEDULE_V2_ENABLED='false';
-    const {admin,query}=client(true);
-    Object.assign(query,{gte:jest.fn().mockReturnThis(),lte:jest.fn().mockResolvedValue({data:[],error:null})});
-    const response=await workLocationsHttp(new Request(url),false);
-    expect(await response.json()).toEqual({ok:true,data:[],availabilityComplete:false});
-    expect(admin.rpc).not.toHaveBeenCalled();
 });
 test('a past public period is rejected before schedule access', async () => {
     const {admin}=client(true);

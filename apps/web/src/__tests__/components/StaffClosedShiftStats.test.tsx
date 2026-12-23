@@ -6,7 +6,7 @@ import { useShiftStats } from '@/app/staff/finance/hooks/useShiftStats';
 import { getShiftData } from '@/app/staff/finance/services/shiftDataService';
 
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => false }));
+jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: jest.fn(async () => ({ day: { intervals: [{ start: '09:00', end: '18:00' }] } })) }));
 
 const closed = {
     shift_date: '2026-10-13', status: 'closed', total_amount: 600,

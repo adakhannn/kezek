@@ -1,4 +1,5 @@
 jest.mock('@/lib/finance/calendar', () => ({ isFinanceDate: jest.requireActual('@/lib/finance/calendar').isFinanceDate, readFinanceCalendar: jest.fn(async () => ({ date: '2024-01-15', todayDate: '2024-01-15', timezone: 'Asia/Bishkek' })) }));
+jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: jest.fn() }));
 import { POST } from '@/app/api/dashboard/staff/[id]/shift/open/route';
 import {
     createMockRequest,
@@ -9,6 +10,7 @@ import {
     recordQueries,
 } from '../../testHelpers';
 
+import { readScheduledDay } from '@/lib/scheduling/read';
 import { withManagerAndStaffContext } from '@/lib/withManagerAndStaffContext';
 
 jest.mock('@/lib/withManagerAndStaffContext', () => ({
@@ -34,6 +36,7 @@ describe('/api/dashboard/staff/[id]/shift/open', () => {
         jest.clearAllMocks();
         adminDb.queries.length = 0;
         db.queries.length = 0;
+        jest.mocked(readScheduledDay).mockResolvedValue({ expectedStart: new Date('2024-01-15T03:00:00Z'), day: { branch_id: 'branch-id' } } as never);
         mockSupabase.rpc.mockResolvedValue({ data: { ok: true, shift: { id: 'shift-id', status: 'open', ledger_revision: 0 } }, error: null });
 
         (withManagerAndStaffContext as jest.Mock).mockImplementation(
@@ -85,18 +88,6 @@ describe('/api/dashboard/staff/[id]/shift/open', () => {
     });
 
     test('opens a new shift successfully', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce({
-                select: jest.fn().mockReturnThis(),
-                eq: jest.fn().mockReturnThis(),
-                maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            })
-            .mockReturnValueOnce({
-                select: jest.fn().mockReturnThis(),
-                eq: jest.fn().mockReturnThis(),
-                maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            });
-
         mockAdmin.from
             .mockReturnValueOnce({
                 select: jest.fn().mockReturnThis(),
@@ -114,23 +105,11 @@ describe('/api/dashboard/staff/[id]/shift/open', () => {
         expect(data).toHaveProperty('ok', true);
         expect(data.data).toHaveProperty('shift');
         expectBusinessScoped(adminDb, 'staff_shifts', bizId);
-        expectBusinessScoped(db, 'staff_schedule_rules', bizId);
-        expectBusinessScoped(db, 'working_hours', bizId);
+        expect(readScheduledDay).toHaveBeenCalledWith(staffId, bizId, '2024-01-15');
+        expect(mockSupabase.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({ p_branch_id: 'branch-id', p_expected_start: '2024-01-15T03:00:00.000Z' }));
     });
 
     test('returns an existing open shift idempotently', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce({
-                select: jest.fn().mockReturnThis(),
-                eq: jest.fn().mockReturnThis(),
-                maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            })
-            .mockReturnValueOnce({
-                select: jest.fn().mockReturnThis(),
-                eq: jest.fn().mockReturnThis(),
-                maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            });
-
         mockAdmin.from.mockReturnValueOnce({
             select: jest.fn().mockReturnThis(),
             eq: jest.fn().mockReturnThis(),

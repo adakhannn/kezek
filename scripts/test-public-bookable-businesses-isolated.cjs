@@ -1,8 +1,8 @@
 // Integration fixture for 20261130090000_public_bookable_businesses (salon onboarding, package 3). A
 // disposable PostgreSQL shows that business_is_bookable answers true only for an approved business with
 // an active branch with hours and an active service performed by an active master of the business with a
-// schedule (a published week, a weekly/range rule in force, a dated rule from today on, or legacy
-// working_hours), or with an upcoming booking that is not cancelled or a no-show; that
+// published week (20261231620000 dropped the old schedule model; one day set on its own is not a schedule),
+// or with an upcoming booking that is not cancelled or a no-show; that
 // public_bookable_business_ids lists exactly those approved businesses; that anon and authenticated
 // sessions can call both although RLS hides the tables they read; and that a re-run changes nothing.
 const assert = require('node:assert/strict');
@@ -11,10 +11,10 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions } = require('./lib/live-schema.cjs');
+const { applyOldScheduleRemoval, assertLiveFunctions, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
-const migration = fs.readFileSync(path.join(migrations, '20261130090000_public_bookable_businesses.sql'), 'utf8').replace(/\r/g, '');
+const migration = withoutOldScheduleTables(fs.readFileSync(path.join(migrations, '20261130090000_public_bookable_businesses.sql'), 'utf8').replace(/\r/g, ''));
 
 const container = `kezek-public-bookable-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -33,9 +33,8 @@ const asRole = (role, body) => sql(`set role ${role}; ${body}`);
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // One business per case; each gets branch 1xx, service 2xx, staff 3xx with the same suffix.
 const CASES = {
-    READY_RULE: 1, EMPTY: 2, NO_HOURS: 3, NO_SCHEDULE: 4, LINK_INACTIVE: 5, PAST_DATE_RULE: 6, FUTURE_DATE_RULE: 7,
-    WEEK_VERSION: 8, WORKING_HOURS: 9, FUTURE_BOOKING: 10, CANCELLED_BOOKING: 11, PAST_BOOKING: 12, UNAPPROVED: 13,
-    FOREIGN_STAFF: 14, ENDED_RANGE: 15, INACTIVE_SERVICE: 16, INACTIVE_BRANCH: 17,
+    READY: 1, EMPTY: 2, NO_HOURS: 3, NO_SCHEDULE: 4, LINK_INACTIVE: 5, DAY_ONLY: 6, FOREIGN_WEEK: 7, FUTURE_BOOKING: 10,
+    CANCELLED_BOOKING: 11, PAST_BOOKING: 12, UNAPPROVED: 13, FOREIGN_STAFF: 14, INACTIVE_SERVICE: 16, INACTIVE_BRANCH: 17,
 };
 const biz = (n) => id(n);
 const branch = (n) => id(100 + n);
@@ -44,7 +43,6 @@ const staff = (n) => id(300 + n);
 
 const fixture = `
 create role anon; create role authenticated; create role service_role bypassrls;
-create type public.schedule_rule_kind as enum ('weekly', 'date', 'range');
 create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
 
 create table public.businesses(id uuid primary key, name text, is_approved boolean default true, tz text default 'Asia/Bishkek');
@@ -54,15 +52,12 @@ create table public.services(id uuid primary key, biz_id uuid not null reference
 create table public.staff(id uuid primary key, biz_id uuid not null references public.businesses(id), branch_id uuid not null, is_active boolean default true);
 create table public.service_staff(service_id uuid not null references public.services(id), staff_id uuid not null references public.staff(id), is_active boolean not null default true);
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null, kind text not null);
-create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
-    kind public.schedule_rule_kind not null, day_of_week smallint, date_on date, date_from date, date_to date, is_active boolean not null default true);
-create table public.working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null, day_of_week smallint not null);
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, start_at timestamptz not null, status public.booking_status not null);
 
 -- Client sessions read none of these tables directly (RLS on, no policies, no grants).
 do $$ declare t text; begin
     foreach t in array array['businesses','branches','branch_working_hours','services','staff','service_staff',
-        'staff_schedule_versions','staff_schedule_rules','working_hours','bookings'] loop
+        'staff_schedule_versions','bookings'] loop
         execute format('alter table public.%I enable row level security', t);
         execute format('revoke all on public.%I from public, anon, authenticated', t);
     end loop;
@@ -81,37 +76,29 @@ insert into public.services(id, biz_id, branch_id, active) values ('${service(n)
 insert into public.staff(id, biz_id, branch_id) values ('${staff(n)}', '${biz(staffBiz)}', '${branch(n)}');
 insert into public.service_staff(service_id, staff_id, is_active) values ('${service(n)}', '${staff(n)}', ${link});`;
 }
-const weekly = (n) => `insert into public.staff_schedule_rules(biz_id, staff_id, kind, day_of_week) values ('${biz(n)}', '${staff(n)}', 'weekly', 1);`;
+const version = (n, kind = 'week', owner = n) => `insert into public.staff_schedule_versions(staff_id, biz_id, kind) values ('${staff(n)}', '${biz(owner)}', '${kind}');`;
 
 const data = `
 insert into public.businesses(id, name, is_approved) select id, 'Business ' || n, n <> ${CASES.UNAPPROVED}
     from (values ${Object.values(CASES).map((n) => `('${biz(n)}'::uuid, ${n})`).join(', ')}) v(id, n);
-${complete(CASES.READY_RULE)} ${weekly(CASES.READY_RULE)}
-${complete(CASES.NO_HOURS, { hours: false })} ${weekly(CASES.NO_HOURS)}
+${complete(CASES.READY)} ${version(CASES.READY)}
+${complete(CASES.NO_HOURS, { hours: false })} ${version(CASES.NO_HOURS)}
 ${complete(CASES.NO_SCHEDULE)}
-${complete(CASES.LINK_INACTIVE, { link: false })} ${weekly(CASES.LINK_INACTIVE)}
-${complete(CASES.PAST_DATE_RULE)}
-insert into public.staff_schedule_rules(biz_id, staff_id, kind, date_on) values ('${biz(CASES.PAST_DATE_RULE)}', '${staff(CASES.PAST_DATE_RULE)}', 'date', current_date - 3);
-${complete(CASES.FUTURE_DATE_RULE)}
-insert into public.staff_schedule_rules(biz_id, staff_id, kind, date_on) values ('${biz(CASES.FUTURE_DATE_RULE)}', '${staff(CASES.FUTURE_DATE_RULE)}', 'date', current_date + 3);
-${complete(CASES.WEEK_VERSION)}
-insert into public.staff_schedule_versions(staff_id, biz_id, kind) values ('${staff(CASES.WEEK_VERSION)}', '${biz(CASES.WEEK_VERSION)}', 'week');
-${complete(CASES.WORKING_HOURS)}
-insert into public.working_hours(biz_id, staff_id, day_of_week) values ('${biz(CASES.WORKING_HOURS)}', '${staff(CASES.WORKING_HOURS)}', 1);
+${complete(CASES.LINK_INACTIVE, { link: false })} ${version(CASES.LINK_INACTIVE)}
+${complete(CASES.DAY_ONLY)} ${version(CASES.DAY_ONLY, 'day')}
+${complete(CASES.FOREIGN_WEEK)} ${version(CASES.FOREIGN_WEEK, 'week', CASES.EMPTY)}
 insert into public.bookings(biz_id, start_at, status) values
     ('${biz(CASES.FUTURE_BOOKING)}', now() + interval '2 days', 'confirmed'),
     ('${biz(CASES.CANCELLED_BOOKING)}', now() + interval '2 days', 'cancelled'),
     ('${biz(CASES.CANCELLED_BOOKING)}', now() + interval '3 days', 'no_show'),
     ('${biz(CASES.PAST_BOOKING)}', now() - interval '2 days', 'confirmed');
-${complete(CASES.UNAPPROVED)} ${weekly(CASES.UNAPPROVED)}
-${complete(CASES.FOREIGN_STAFF, { staffBiz: CASES.EMPTY })} ${weekly(CASES.FOREIGN_STAFF)}
-${complete(CASES.ENDED_RANGE)}
-insert into public.staff_schedule_rules(biz_id, staff_id, kind, date_from, date_to) values ('${biz(CASES.ENDED_RANGE)}', '${staff(CASES.ENDED_RANGE)}', 'range', current_date - 30, current_date - 1);
-${complete(CASES.INACTIVE_SERVICE, { serviceActive: false })} ${weekly(CASES.INACTIVE_SERVICE)}
-${complete(CASES.INACTIVE_BRANCH, { branchActive: false })} ${weekly(CASES.INACTIVE_BRANCH)}
+${complete(CASES.UNAPPROVED)} ${version(CASES.UNAPPROVED)}
+${complete(CASES.FOREIGN_STAFF, { staffBiz: CASES.EMPTY })} ${version(CASES.FOREIGN_STAFF)}
+${complete(CASES.INACTIVE_SERVICE, { serviceActive: false })} ${version(CASES.INACTIVE_SERVICE)}
+${complete(CASES.INACTIVE_BRANCH, { branchActive: false })} ${version(CASES.INACTIVE_BRANCH)}
 `;
 
-const BOOKABLE = ['READY_RULE', 'FUTURE_DATE_RULE', 'WEEK_VERSION', 'WORKING_HOURS', 'FUTURE_BOOKING'];
+const BOOKABLE = ['READY', 'FUTURE_BOOKING'];
 
 let created = false;
 
@@ -134,6 +121,7 @@ let created = false;
         await sql(fixture);
         await sql(data);
         await sql(migration);
+        await applyOldScheduleRemoval(sql);
 
         // Each case, from an anonymous visitor's session (the catalog reads with the anon key).
         for (const [name, n] of Object.entries(CASES)) {
@@ -156,10 +144,10 @@ let created = false;
         assert.equal(await asRole('anon', `select public.business_is_bookable('${biz(CASES.EMPTY)}')`), 't');
         await sql(`delete from public.bookings where biz_id = '${biz(CASES.EMPTY)}'`);
 
-        // Turning the last master's schedule off hides the business again.
-        await sql(`update public.staff_schedule_rules set is_active = false where staff_id = '${staff(CASES.READY_RULE)}'`);
-        assert.equal(await asRole('anon', `select public.business_is_bookable('${biz(CASES.READY_RULE)}')`), 'f');
-        await sql(`update public.staff_schedule_rules set is_active = true where staff_id = '${staff(CASES.READY_RULE)}'`);
+        // Without the last master's published week the business is hidden again.
+        await sql(`delete from public.staff_schedule_versions where staff_id = '${staff(CASES.READY)}'`);
+        assert.equal(await asRole('anon', `select public.business_is_bookable('${biz(CASES.READY)}')`), 'f');
+        await sql(version(CASES.READY));
 
         // EXECUTE: anon, authenticated and service_role; not PUBLIC.
         assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, 'public.business_is_bookable(uuid)', 'EXECUTE'), ',' order by r)
@@ -168,6 +156,7 @@ let created = false;
 
         // Re-running changes nothing.
         await sql(migration);
+        await applyOldScheduleRemoval(sql);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids(), ',')`), expected);
 
         await assertLiveFunctions(sql, { suite: 'test-public-bookable-businesses-isolated.cjs' });

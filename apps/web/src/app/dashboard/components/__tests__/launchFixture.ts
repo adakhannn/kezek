@@ -5,7 +5,7 @@ export function launchChecklist(state: 'empty' | 'ready' | 'complete' = 'empty')
     if (state === 'empty') {
         return buildLaunchChecklist({
             branches: [], services: [], staff: [], serviceStaff: new Map(), scheduledStaff: new Set(),
-            businessPhone: null, ownerReachable: false, scheduleModel: 'explicit',
+            businessPhone: null, ownerReachable: false,
         });
     }
     return buildLaunchChecklist({
@@ -16,6 +16,5 @@ export function launchChecklist(state: 'empty' | 'ready' | 'complete' = 'empty')
         scheduledStaff: new Set(['st1']),
         businessPhone: state === 'complete' ? '+996555123456' : null,
         ownerReachable: state === 'complete',
-        scheduleModel: 'explicit',
     });
 }

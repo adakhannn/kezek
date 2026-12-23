@@ -149,7 +149,7 @@ export type DayOffErrorDetails = {
     day_off_mode_fixed: { mode: DayOffMode; quota: number };
     day_off_frozen: { freezesAt: string };
     day_off_not_open: { opensAt: string };
-    day_off_not_working_day: { source: 'unconfigured' | 'absence' | 'week' | 'day' | 'legacy' };
+    day_off_not_working_day: { source: 'unconfigured' | 'absence' | 'week' | 'day' };
     day_off_quota: { quota: number; used: number; weekStart: string };
     day_off_taken: { occupants: DayOffOccupant[] };
     day_off_has_bookings: { bookings: DayOffBooking[] };

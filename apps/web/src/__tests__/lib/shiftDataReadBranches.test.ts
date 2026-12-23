@@ -5,12 +5,10 @@ import {
     getShiftData,
 } from '@/app/staff/finance/services/shiftDataService';
 import { logDebug, logError } from '@/lib/log';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { readScheduledDay } from '@/lib/scheduling/read';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: jest.fn() }));
 jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
@@ -22,7 +20,6 @@ function makeClient(responses: Record<string, ReadResult> = {}) {
     const reads: Read[] = [];
     const defaults: Record<string, ReadResult> = {
         'staff:single': { data: { percent_master: 60, percent_salon: 40, hourly_rate: null }, error: null },
-        'working_hours:single': { data: { intervals: [{ start: '09:00', end: '18:00' }] }, error: null },
     };
     const client = {
         rpc: jest.fn(async (name: string, args: Record<string, string>) => {
@@ -74,15 +71,14 @@ const saved = {
 
 beforeEach(() => {
     jest.clearAllMocks();
-    (explicitSchedulingEnabled as jest.Mock).mockReturnValue(false);
-    (readScheduledDay as jest.Mock).mockReset();
+    (readScheduledDay as jest.Mock).mockReset().mockResolvedValue({ day: { tz: 'Asia/Bishkek', intervals: [{ start: '09:00', end: '18:00' }] } });
     (getServiceClient as jest.Mock).mockReset();
     jest.useFakeTimers().setSystemTime(today);
 });
 
 afterEach(() => jest.useRealTimers());
 
-test('historical reads skip today-only schedule and aggregate queries', async () => {
+test('historical reads skip the today-only aggregate query', async () => {
     const { client, reads } = makeClient();
     const result = await getShiftData({ ...options, supabase: client,
         targetDate: new Date('2026-10-13T06:00:00Z') });
@@ -118,29 +114,15 @@ test('unavailable optional service client falls back only to the supplied in-mem
     const { client, reads } = makeClient();
     const result = await getShiftData({ ...options, supabase: client, useServiceClient: true });
     expect(getServiceClient).toHaveBeenCalledTimes(1);
-    // Five table reads plus the pay terms through staff_private_fields on the same fallback client.
-    expect(reads.length).toBe(5);
+    // The bookings and the services of the master, plus the pay terms through staff_private_fields on the same fallback client.
+    expect(reads.map(read => read.table)).toEqual(['bookings', 'service_staff']);
     expect(client.rpc).toHaveBeenCalledWith('staff_private_fields', { p_staff_id: 'staff-unit' });
     expect(result.today.exists).toBe(false);
     expect(logDebug).toHaveBeenCalledWith('ShiftDataService',
         'Failed to create service client, falling back to provided supabase client', expect.any(Error));
 });
 
-const dayOffCases: Array<{ name: string; responses: Record<string, ReadResult>; expected: boolean }> = [
-    { name: 'time off', responses: { 'staff_time_off:list': { data: [{ id: 'off-unit' }], error: null } }, expected: true },
-    { name: 'empty date override', responses: { 'staff_schedule_rules:single': { data: { is_active: true, intervals: [] }, error: null } }, expected: true },
-    { name: 'working date override', responses: { 'staff_schedule_rules:single': { data: { is_active: true, intervals: [{ start: '10:00', end: '12:00' }] }, error: null } }, expected: false },
-    { name: 'missing weekly hours', responses: { 'working_hours:single': { data: null, error: null } }, expected: true },
-    { name: 'malformed weekly hours', responses: { 'working_hours:single': { data: { intervals: 'invalid' }, error: null } }, expected: true },
-];
-
-test.each(dayOffCases)('legacy day-off read: $name', async ({ responses, expected }) => {
-    const { client } = makeClient(responses);
-    expect((await getShiftData({ ...options, supabase: client })).isDayOff).toBe(expected);
-});
-
-test.each([{ intervals: [] }, { intervals: [{ start: '09:00', end: '18:00' }] }])('explicit scheduled day owns day-off projection: %j', async ({ intervals }) => {
-    (explicitSchedulingEnabled as jest.Mock).mockReturnValue(true);
+test.each([{ intervals: [] }, { intervals: [{ start: '09:00', end: '18:00' }] }])('a day off is a day without hours in the schedule: %j', async ({ intervals }) => {
     (readScheduledDay as jest.Mock).mockResolvedValue({
         ymd: '2026-10-18', day: { tz: 'Asia/Bishkek', intervals },
     });

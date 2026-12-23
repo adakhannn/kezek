@@ -13,7 +13,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useSlotsLoader } from '@/app/b/[slug]/hooks/useSlotsLoader';
 
-// Мокаем supabase client (rpc + from для staff_schedule_rules и т.д.), performance и переводчик
+// Мокаем supabase client (rpc + from), performance и переводчик
 jest.mock('@/lib/supabaseClient', () => ({
     supabase: {
         rpc: jest.fn(),

@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import FinanceSettingsAuditLog from '@/app/dashboard/staff/[id]/finance/components/FinanceSettingsAuditLog';
-import { ScheduleWeekSection } from '@/app/dashboard/staff/[id]/schedule/ScheduleSections';
 import { ClientEditForm } from '@/app/staff/finance/components/ClientEditForm';
 import { useShiftCalculations } from '@/app/staff/finance/hooks/useShiftCalculations';
 import type { Shift, ShiftItem } from '@/app/staff/finance/types';
@@ -51,18 +50,6 @@ test('service checkboxes follow the parent draft without writing back during syn
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cut' }));
     expect(onUpdate).toHaveBeenCalledTimes(1);
     expect(onUpdate).toHaveBeenCalledWith(0, { ...next, serviceName: 'Color + Cut' });
-});
-
-test('equivalent server schedule data retains an edited draft; changed persisted values reset it', () => {
-    const rule = { intervals: [{ start: '09:00', end: '18:00' }], branch_id: 'branch-1' };
-    const props = { title: 'Week', rangeLabel: 'Future', dates: [new Date('2099-01-05T06:00:00Z')], rulesByDate: new Map([['2099-01-05', rule]]), branches: [{ id: 'branch-1', name: 'Main' }], homeBranchId: 'branch-1', saving: false, onSaveDay: jest.fn(), t: (_key: string, fallback: string) => fallback };
-    const { container, rerender } = render(<ScheduleWeekSection {...props} />);
-    const start = () => container.querySelector('input[type="time"]') as HTMLInputElement;
-    fireEvent.change(start(), { target: { value: '10:00' } });
-    rerender(<ScheduleWeekSection {...props} rulesByDate={new Map([['2099-01-05', { ...rule, intervals: [{ ...rule.intervals[0] }] }]])} />);
-    expect(start().value).toBe('10:00');
-    rerender(<ScheduleWeekSection {...props} rulesByDate={new Map([['2099-01-05', { ...rule, intervals: [{ start: '11:00', end: '18:00' }] }]])} />);
-    expect(start().value).toBe('11:00');
 });
 
 test('memoized finance follows amount edits and then the persisted closed snapshot', () => {

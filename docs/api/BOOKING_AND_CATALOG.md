@@ -415,7 +415,7 @@ Browser сохраняет только request ID под хешем actor/actio
 <!-- api-contract: POST /api/branches/[id]/schedule -->
 ### POST `/api/branches/[id]/schedule`
 
-Источники: [route](../../apps/web/src/app/api/branches/[id]/schedule/route.ts) → [HTTP](../../apps/web/src/lib/branchScheduleHttpService.ts) → [legacy service и типы](../../apps/web/src/lib/branchScheduleService.ts); [флаг](../../apps/web/src/lib/scheduling/config.ts), [SQL replace_branch_schedule](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
+Источники: [route](../../apps/web/src/app/api/branches/[id]/schedule/route.ts) → [HTTP](../../apps/web/src/lib/branchScheduleHttpService.ts) → [SQL replace_branch_schedule](../../supabase/migrations_archive/20260918130000_explicit_staff_schedules.sql).
 
 Доступ: management context; `[id]` — UUID; limiter `normal`. Тело: `{ schedule: Array<{ day_of_week: number, intervals: Array<{start: string, end: string}>, breaks: Array<{start: string, end: string}> }> }`. Нумерация дней здесь `0` — воскресенье, `1` — понедельник, …, `6` — суббота. Время интервалов задаётся строками `HH:mm`; это недельные часы, не UTC timestamps.
 
@@ -433,12 +433,9 @@ Browser сохраняет только request ID под хешем actor/actio
 }
 ```
 
-Существуют два разных пути исполнения; фактическое значение флага и состояние БД здесь не проверялись:
+Часы заменяет одна функция `replace_branch_schedule`: проверяет право actor, активный филиал текущего бизнеса, ровно семь уникальных дней `0..6` и каждый день через `schedule_validate_day`, затем — конфликты с действующими записями мастеров, чей график станет короче.
 
-- При `SCHEDULE_V2_ENABLED === "true"` вызывается `replace_branch_schedule`. SQL проверяет право actor, активный филиал текущего бизнеса, ровно семь уникальных дней `0..6` и каждый день через `schedule_validate_day`. Он заменяет часы в одной функции и проверяет конфликты с актуальными бронями сотрудников, для которых существуют опубликованные версии расписания. Это не доказательство проверки всех legacy-броней.
-- Иначе legacy service проверяет принадлежность филиала и только наличие массива `schedule` на уровне входа. Затем отдельными запросами удаляет прежние часы и вставляет дни с непустыми `intervals`. Полная недельная и интервальная валидация на уровне JS отсутствует; ошибка delete не проверяется. Это не атомарная замена. Пример из семи дней подходит по форме обоим путям, но результат хранения выходных дней различается.
-
-Успех: `{"ok":true}`. V2: `SCHEDULE_BOOKING_CONFLICT` — `409 / validation` со [списком записей](BUSINESS_WORKFLOWS.md#отказ-графика-из-за-записей), остальные ошибки RPC — `400 / validation`. Legacy: отсутствующий/чужой филиал — `404 / not_found`, query/insert/не-массив — `400 / validation`. Невалидный UUID — `400`; ошибки JSON/структуры могут попасть в общий handler; также общие ошибки context и `429`. Описание флага не является инструкцией включать его или применять миграцию.
+Успех: `{"ok":true}`. `SCHEDULE_BOOKING_CONFLICT` — `409 / validation` со [списком записей](BUSINESS_WORKFLOWS.md#отказ-графика-из-за-записей), чужой, отсутствующий или выключенный филиал — `404 / not_found`, остальные ошибки RPC — `400 / validation`. Невалидный UUID — `400`; ошибки JSON/структуры могут попасть в общий handler; также общие ошибки context и `429`.
 
 <!-- api-contract: GET /api/branches/[id]/schedule -->
 ### GET `/api/branches/[id]/schedule`

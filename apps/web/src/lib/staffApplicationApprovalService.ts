@@ -1,7 +1,5 @@
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure } from '@/lib/billing/billingErrors';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import type { DbClient, DbTableClient } from '@/lib/supabaseTypes';
 
 type ApprovalFailure = {
@@ -17,11 +15,6 @@ type ApprovalSuccess = {
     staffId: string;
     bizId: string;
     branchId: string;
-    schedule: {
-        initialized: boolean;
-        daysCreated: number;
-        error: string | null;
-    };
 };
 
 export async function isBusinessOwner(params: {
@@ -107,22 +100,10 @@ export async function approveStaffApplication(params: {
         };
     }
 
-    const scheduleResult = explicitSchedulingEnabled() ? { success: false, daysCreated: 0, error: undefined } : await initializeStaffSchedule(
-        params.admin,
-        bizId,
-        staffId,
-        branchId,
-    );
-
     return {
         ok: true,
         staffId,
         bizId,
         branchId,
-        schedule: {
-            initialized: scheduleResult.success,
-            daysCreated: scheduleResult.daysCreated,
-            error: scheduleResult.error ?? null,
-        },
     };
 }

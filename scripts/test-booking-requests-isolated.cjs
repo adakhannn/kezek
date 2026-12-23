@@ -7,7 +7,8 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES,
+  withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-booking-regression-' + randomUUID();
@@ -109,7 +110,6 @@ const expectFailure = (statement, pattern) => {
       create table staff_schedule_versions(staff_id uuid references staff);
       create table services(id uuid primary key, biz_id uuid references businesses, branch_id uuid references branches, name_ru text, active boolean default true, duration_min integer);
       create table service_staff(service_id uuid references services, staff_id uuid references staff, is_active boolean not null default true);
-      create table working_hours(staff_id uuid,biz_id uuid,day_of_week integer,intervals jsonb);
       create type booking_status as enum ('hold','confirmed','paid','cancelled','completed','no_show');
       create table bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null references businesses,
         branch_id uuid not null references branches, staff_id uuid not null references staff, service_id uuid not null references services,
@@ -132,7 +132,9 @@ const expectFailure = (statement, pattern) => {
       insert into services(id,biz_id,branch_id,duration_min) values('${service}','${biz}','${branch}',30),('${service2}','${biz}','${branch}',20);
     `);
     for (const predecessor of ['hold_slot','hold_complex_slot','hold_slot_guest','hold_complex_slot_guest','confirm_booking','cancel_booking',
-      'get_free_slots_service_day','booking_view_public']) sql(baselineFunction(predecessor));
+      'booking_view_public']) sql(baselineFunction(predecessor));
+    // The slots function of the old hours: 20261110140000 closes it below, 20261231620000 dropped it with its tables.
+    sql(withoutOldScheduleTables(baselineFunction('get_free_slots_service_day')));
     sql(source('20261110090000_booking_notification_outbox.sql'));
     sql(source('20261110101000_atomic_booking_requests.sql'));
     // Authorization helpers as the migration chain leaves them (20261110131000, 20261110132000, the baseline).
@@ -589,7 +591,8 @@ const expectFailure = (statement, pattern) => {
     for(const role of ['anon','authenticated']) {
       expectFailure(`set role ${role};select * from get_free_slots_service_day('${biz}','${service}','2039-01-01',2147483647,1,'Asia/Bishkek');`,/permission denied/);
     }
-    assert.equal(sql(`set role service_role;select count(*) from get_free_slots_service_day('${biz}','${service}','2039-01-01',3,15,'Asia/Bishkek');`),'0');
+    assert.equal(sql("select has_function_privilege('service_role','get_free_slots_service_day(uuid,uuid,date,integer,integer,text)','execute');"),'t');
+    sql('drop function get_free_slots_service_day(uuid,uuid,date,integer,integer,text);');
     // 20261119020000 drops the booking view (booking_receipt_public replaced it) and the old outbox claim.
     // pg_cron is not installed here; besides the drops, that migration only schedules two cleanup jobs.
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");

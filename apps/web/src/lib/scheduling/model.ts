@@ -17,10 +17,10 @@ export type EffectiveDay = ScheduleDay & {
     date: string;
     branch_id: string | null;
     tz: string;
-    source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
+    source: 'week' | 'day' | 'absence' | 'unconfigured';
     /**
      * Only with source 'absence': a picked or assigned day off, or a vacation, sick day and the like.
-     * A separate field because installed apps know the five sources only.
+     * A separate field because installed apps know these sources only.
      */
     time_off_kind?: 'absence' | 'day_off';
     /** The branch is closed for this day (20261231310000): no hours, whatever the schedule under it says. `source` stays as it was. */

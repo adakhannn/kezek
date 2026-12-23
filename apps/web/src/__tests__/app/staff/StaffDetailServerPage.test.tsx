@@ -2,7 +2,6 @@ jest.mock('@/app/dashboard/staff/[id]/StaffDetailPageClient', () => ({ __esModul
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers:jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient:jest.fn() }));
 jest.mock('@/lib/staffPrivateFields', () => ({ readStaffPrivateFields:jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled:() => true }));
 jest.mock('next/navigation', () => ({ notFound:jest.fn(() => { throw new Error('not-found'); }) }));
 
 import Page from '@/app/dashboard/staff/[id]/page';

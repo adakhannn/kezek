@@ -23,13 +23,6 @@ jest.mock('@/lib/dbHelpers', () => ({
     checkResourceBelongsToBiz: jest.fn(),
 }));
 
-jest.mock('@/lib/staffSchedule', () => ({
-    initializeStaffSchedule: jest.fn().mockResolvedValue({
-        success: true,
-        daysCreated: 14,
-    }),
-}));
-
 describe('/api/staff/create-from-user', () => {
     const mockAdmin = createMockSupabase();
     const db = recordQueries(mockAdmin);
@@ -178,8 +171,9 @@ describe('/api/staff/create-from-user', () => {
                 staff_id: 'staff-id',
                 invitation_id: 'inv-id',
                 status: 'pending',
-                schedule_initialized: true,
-                schedule_days_created: 14,
+                // The schedule is set apart; the fields stay for installed apps.
+                schedule_initialized: false,
+                schedule_days_created: 0,
             });
             const staffInsert = admin.queries.find((query) => query.table === 'staff' && has(query, 'insert'));
             expect(staffInsert?.calls.find(([name]) => name === 'insert')?.[1]).toMatchObject({ user_id: null });

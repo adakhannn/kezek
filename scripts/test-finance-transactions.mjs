@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -474,6 +474,7 @@ try {
  // a prepaid visit stays "package".
  await sql(`alter table staff_shift_items disable trigger staff_shift_items_lock_parent; update staff_shift_items set payment_method='package' where id='${ids.item}'; alter table staff_shift_items enable trigger staff_shift_items_lock_parent;`);
  await sql(await migration('20261220090000_finance_review_fixes.sql'));
+ await applyOldScheduleRemoval(sql);
  // Its functions are superseded by the promotions fix pack (20261226090400, 20261226090500): restore the chain's end state.
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);

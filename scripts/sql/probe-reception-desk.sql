@@ -63,7 +63,9 @@ begin
     insert into public.service_staff(service_id, staff_id, is_active) values (v_cut, v_staff, true), (v_cut, v_staff2, true), (v_far_cut, v_far_staff, true) on conflict do nothing;
     insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks) select v_biz, b, d, v_open, '[]' from generate_series(0, 6) d, unnest(array[v_branch, v_branch2]) b;
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) select v_biz, s.id, s.branch_id, v_today - 60 from public.staff s where s.biz_id = v_biz;
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select v_biz, s.id, d, v_open, '[]' from generate_series(0, 6) d, public.staff s where s.biz_id = v_biz;
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select s.id, v_biz, s.branch_id, 'week', v_today - 60, w.days, 1, private.day_off_system_actor()
+          from public.staff s, (select jsonb_object_agg(d::text, jsonb_build_object('intervals', v_open, 'breaks', '[]'::jsonb)) as days from generate_series(1, 7) d) w where s.biz_id = v_biz;
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_admin);
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
 

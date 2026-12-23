@@ -68,7 +68,7 @@ function cycleTemplate(days: Record<string, ScheduleDayPlan>): ScheduleDayPlan {
 }
 
 /**
- * The website's ScheduleEditor with explicit scheduling (SCHEDULE_V2_ENABLED): the published
+ * The website's ScheduleEditor: the published
  * schedule two weeks at a time, then the regular week or one day to change. The regular schedule is
  * «По дням недели» or «Сменный» (2/2, 3/3, an own cycle from its first day). The form opens with the
  * schedule in force and cannot be saved until it is read; saving asks once and names the days that

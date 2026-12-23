@@ -18,7 +18,8 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES,
+  withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -112,7 +113,6 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
       create table staff_schedule_versions(staff_id uuid references staff);
       create table services(id uuid primary key, biz_id uuid references businesses, branch_id uuid references branches, name_ru text, active boolean default true, duration_min integer);
       create table service_staff(service_id uuid references services, staff_id uuid references staff, is_active boolean not null default true);
-      create table working_hours(staff_id uuid,biz_id uuid,day_of_week integer,intervals jsonb);
       create type booking_status as enum ('hold','confirmed','paid','cancelled','completed','no_show');
       create table bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null references businesses,
         branch_id uuid not null references branches, staff_id uuid not null references staff, service_id uuid not null references services,
@@ -138,7 +138,9 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
         '${biz(n)}','${branch(n)}' from generate_series(0,5) k;`).join('')}
     `);
     for (const predecessor of ['hold_slot', 'hold_complex_slot', 'hold_slot_guest', 'hold_complex_slot_guest', 'confirm_booking', 'cancel_booking',
-      'get_free_slots_service_day', 'booking_view_public']) sql(baselineFunction(predecessor));
+      'booking_view_public']) sql(baselineFunction(predecessor));
+    // The slots function of the old hours: 20261110140000 names it, 20261231620000 dropped it with its tables.
+    sql(withoutOldScheduleTables(baselineFunction('get_free_slots_service_day')));
     sql(source('20261110090000_booking_notification_outbox.sql'));
     sql(source('20261110101000_atomic_booking_requests.sql'));
     for (const signature of ['public.finance_is_platform_admin(uuid)', 'public.finance_can_manage_business(uuid,uuid)',
@@ -157,6 +159,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     sql(deskAccessSql());
     for (const signature of ['private.branch_administrator(uuid,uuid)', 'public._internal_booking_actor_allowed(uuid,uuid,uuid,uuid)']) installLiveFunction(sql, signature);
     sql(source('20261110140000_booking_legacy_surface.sql'));
+    sql('drop function get_free_slots_service_day(uuid,uuid,date,integer,integer,text);');
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");
     sql(source('20261119020000_dead_functions_and_cleanup_jobs.sql'));
     const migration = source('20261201090000_guest_booking_limits.sql');

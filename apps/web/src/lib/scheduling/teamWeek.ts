@@ -2,13 +2,11 @@ import { mondayOf, shiftTeamWeek, type TeamDay, type TeamMember, type TeamWeek }
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
-import { explicitSchedulingEnabled } from './config';
 import { validDate, winningWeeks, type WeekPlan } from './model';
 import { readSchedule } from './server';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
-import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
-import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
+import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { logError } from '@/lib/log';
@@ -103,8 +101,7 @@ export async function readTeamWeek(bizId: string, asked: string | null): Promise
             name: row.full_name ?? '',
             branchId: row.branch_id,
             revision: Number(snapshot?.revision) || 0,
-            // A master still on the old rules has a schedule too, only not a regular week of the new model.
-            scheduleSet: withSchedule.has(row.id) || days.some((day) => day.source === 'legacy'),
+            scheduleSet: withSchedule.has(row.id),
             days,
         };
     });
@@ -118,7 +115,6 @@ export async function readTeamWeek(bizId: string, asked: string | null): Promise
 
 /** GET /api/dashboard/schedule/week?from=YYYY-MM-DD: the website's «График» and the app's, the owner's cookie or Bearer token. */
 export async function teamWeekHttp(request: Request) {
-    if (!explicitSchedulingEnabled()) return featureDisabledResponse(serverStaffRu['server.staff.schedulingDisabled']);
     try {
         const context = await getBizContextForManagers();
         const week = await readTeamWeek(context.bizId, new URL(request.url).searchParams.get('from'));

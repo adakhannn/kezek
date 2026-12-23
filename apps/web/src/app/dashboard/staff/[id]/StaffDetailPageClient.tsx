@@ -85,10 +85,8 @@ export default function StaffDetailPageClient({
     reviews,
     ratingScore,
     ratingWeights,
-    explicitScheduling = false,
 }: {
     staff: StaffData;
-    explicitScheduling?: boolean;
     branches: Branch[];
     reviews: Review[];
     ratingScore?: number | null;
@@ -168,7 +166,6 @@ export default function StaffDetailPageClient({
                             </Link>}
                             {activeBranches.length > 1 ? (
                                 <TransferStaffDialog
-                                    explicitScheduling={explicitScheduling}
                                     staffId={String(staff.id)}
                                     currentBranchId={String(staff.branch_id)}
                                     branches={activeBranches.map((branch) => ({ id: String(branch.id), name: String(branch.name) }))}
@@ -360,7 +357,7 @@ export default function StaffDetailPageClient({
                 </p>
             </Card>
 
-            <DangerActions staffId={String(staff.id)} staffName={staff.full_name} allowPermanentDelete={!explicitScheduling} />
+            <DangerActions staffId={String(staff.id)} staffName={staff.full_name} />
         </div>
     );
 }

@@ -10,8 +10,6 @@ import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAdminClient: jest.fn() }));
 jest.mock('@/lib/staffApplicationSummary', () => ({ loadStaffApplicationSummary: jest.fn(async () => ({ pending: 2 })) }));
-jest.mock('@/lib/scheduling/legacyContext', () => ({ readLegacyScheduleContext: jest.fn(async () => ({ usesPublishedSchedule: false, branchHours: [], hasRegularSchedule: false, failed: false })) }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => false }));
 jest.mock('@/lib/staffPrivateFields', () => ({ readStaffPrivateFields: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
@@ -116,7 +114,8 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
         await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toEqual({ ok: false, reason: 'not_found' });
     });
 
-    test('the schedule context names the editor and the active branches', async () => {
+    // `explicitScheduling` and `legacy` stay in the answer: installed apps choose their editor by them.
+    test('the schedule context has the active branches and tells installed apps to use the current editor', async () => {
         const supabase = client({
             staff: { data: { id: staffId, full_name: 'A', branch_id: 'b1', biz_id: bizId }, error: null },
             branches: { data: [{ id: 'b1', name: 'Центр', is_active: true }, { id: 'b2', name: 'Старый', is_active: false }], error: null },
@@ -128,8 +127,8 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
         expect(data).toMatchObject({
             staff: { id: staffId, full_name: 'A', branch_id: 'b1' },
             branches: [{ id: 'b1', name: 'Центр' }],
-            explicitScheduling: false,
-            legacy: { usesPublishedSchedule: false, failed: false },
+            explicitScheduling: true,
+            legacy: null,
             business: { name: 'Low Fade' },
         });
     });

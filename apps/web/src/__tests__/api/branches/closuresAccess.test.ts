@@ -7,7 +7,6 @@
 jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn(), createSupabaseAdminClient: jest.fn() }));
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => true }));
 jest.mock('@/lib/rateLimit', () => ({ RateLimitConfigs: { normal: {} }, withRateLimit: (_req: unknown, _config: unknown, run: () => unknown) => run() }));
 jest.mock('@/lib/cookies', () => ({ getLocaleFromCookieServer: jest.fn(async () => null) }));
 jest.mock('next/headers', () => ({ headers: jest.fn(async () => new Headers()), cookies: jest.fn(async () => ({ get: () => undefined, getAll: () => [] })) }));

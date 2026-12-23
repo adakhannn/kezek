@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { signInWithEmailSeed } from './authHelpers';
 import { expect, test, waitForHydration, type Browser, type Page } from './fixtures';
-import { addShiftClient, confirmShiftClose, ensureShiftOpen } from './flows';
+import { addShiftClient, confirmShiftClose, ensureShiftOpen, publishedWeek } from './flows';
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('finance-section.spec.ts', ['E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
@@ -45,9 +45,9 @@ async function createSalon(): Promise<Salon> {
     const staffId = await insert('staff', { biz_id: bizId, branch_id: branchId, full_name: 'E2E Мастер финансов', is_active: true, user_id: master.id, email: master.email, percent_master: 60, percent_salon: 40 }, true);
     await insert('staff_branch_assignments', { biz_id: bizId, staff_id: staffId, branch_id: branchId, valid_from: '2026-01-01' });
     await insert('service_staff', { service_id: serviceId, staff_id: staffId, is_active: true });
-    const days = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ biz_id: bizId, day_of_week: day, intervals: [{ start: '00:00', end: '23:59' }], breaks: [] }));
-    await insert('branch_working_hours', days.map((day) => ({ ...day, branch_id: branchId })));
-    await insert('working_hours', days.map((day) => ({ ...day, staff_id: staffId, exceptions: [] })));
+    const intervals = [{ start: '00:00', end: '23:59' }];
+    await insert('branch_working_hours', [0, 1, 2, 3, 4, 5, 6].map((day) => ({ biz_id: bizId, branch_id: branchId, day_of_week: day, intervals, breaks: [] })));
+    await insert('staff_schedule_versions', publishedWeek({ biz_id: bizId, branch_id: branchId, staff_id: staffId }, intervals));
     // An hour ago, but not before today's midnight in Bishkek (UTC+6): a visit of the day before the switch is not the master's to mark.
     const zone = 6 * 3_600_000;
     const midnight = Math.floor((Date.now() + zone) / 86_400_000) * 86_400_000 - zone;

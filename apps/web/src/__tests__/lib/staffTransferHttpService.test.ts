@@ -38,14 +38,8 @@ function transfer(body: unknown) {
 }
 
 describe('staffTransferHttpService', () => {
-  const originalFlag = process.env.SCHEDULE_V2_ENABLED;
   let rpc: jest.Mock;
-  afterEach(() => {
-    if (originalFlag === undefined) delete process.env.SCHEDULE_V2_ENABLED;
-    else process.env.SCHEDULE_V2_ENABLED = originalFlag;
-  });
   beforeEach(() => {
-    delete process.env.SCHEDULE_V2_ENABLED;
     jest.clearAllMocks();
     rpc = jest.fn().mockResolvedValue({ data: { note: 'HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED' }, error: null });
     (getServiceClient as jest.Mock).mockReturnValue({ rpc, from: jest.fn(() => { throw new Error('no table writes outside the command'); }) });
@@ -53,19 +47,15 @@ describe('staffTransferHttpService', () => {
     (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId: 'biz-1', userId: 'verified-actor' });
   });
 
-  test.each([['with explicit scheduling', 'true'], ['without explicit scheduling', undefined]])(
-    'a transfer %s is one atomic command with the actor from the authenticated context',
-    async (_label, flag) => {
-      if (flag) process.env.SCHEDULE_V2_ENABLED = flag;
-      const response = await transfer({ target_branch_id: target, expected_branch_id: previous, actor: 'untrusted', copy_schedule: true });
-      expect(response.status).toBe(200);
-      expect((await response.json()).data).toEqual({ note: 'HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED' });
-      expect(rpc).toHaveBeenCalledTimes(1);
-      expect(rpc).toHaveBeenCalledWith('transfer_staff_home', {
-        p_staff: staff, p_biz: 'biz-1', p_actor: 'verified-actor', p_expected_branch: previous, p_target: target,
-      });
-    },
-  );
+  test('a transfer is one atomic command with the actor from the authenticated context', async () => {
+    const response = await transfer({ target_branch_id: target, expected_branch_id: previous, actor: 'untrusted', copy_schedule: true });
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual({ note: 'HOME_BRANCH_CHANGED_SCHEDULE_PRESERVED' });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('transfer_staff_home', {
+      p_staff: staff, p_biz: 'biz-1', p_actor: 'verified-actor', p_expected_branch: previous, p_target: target,
+    });
+  });
 
   test.each([
     ['SCHEDULE_STALE', 409],

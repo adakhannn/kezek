@@ -9,7 +9,6 @@ import {
 } from '../testHelpers';
 
 import { getBizContextForManagers } from '@/lib/authBiz';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import { getServiceClient } from '@/lib/supabaseService';
 
 jest.mock('@/lib/authBiz', () => ({
@@ -18,10 +17,6 @@ jest.mock('@/lib/authBiz', () => ({
 
 jest.mock('@/lib/supabaseService', () => ({
     getServiceClient: jest.fn(),
-}));
-
-jest.mock('@/lib/staffSchedule', () => ({
-    initializeStaffSchedule: jest.fn(),
 }));
 
 describe('/api/staff/create', () => {
@@ -40,10 +35,6 @@ describe('/api/staff/create', () => {
             bizId: '22222222-2222-4222-8222-222222222222',
         });
         (getServiceClient as jest.Mock).mockReturnValue(svc.client);
-        (initializeStaffSchedule as jest.Mock).mockResolvedValue({
-            success: true,
-            daysCreated: 14,
-        });
     });
 
     test('returns 403 when manager has no allowed role', async () => {
@@ -159,7 +150,8 @@ describe('/api/staff/create', () => {
         expect(data).not.toHaveProperty('user_linked');
         const insert = db.queries.find((query) => query.table === 'staff' && query.calls.some(([name]) => name === 'insert'));
         expect(insert?.calls.find(([name]) => name === 'insert')?.[1]).toMatchObject({ user_id: null });
-        expect(data.schedule_initialized).toBe(true);
+        // The schedule is set apart; the field stays for installed apps.
+        expect(data.schedule_initialized).toBe(false);
         const bizId = '22222222-2222-4222-8222-222222222222';
         expectBusinessScoped(db, 'user_roles', bizId);
         expectBusinessScoped(db, 'staff', bizId);

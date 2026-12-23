@@ -36,8 +36,8 @@ begin
         select v_biz, v_branch, d, v_open, '[]' from generate_series(0, 6) d;
     insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from)
         values (v_biz, v_staff, v_branch, (now() at time zone 'Asia/Bishkek')::date);
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks)
-        select v_biz, v_staff, d, v_open, '[]' from generate_series(0, 6) d;
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v_staff, v_biz, v_branch, 'week', (now() at time zone 'Asia/Bishkek')::date, jsonb_object_agg(d::text, jsonb_build_object('intervals', v_open, 'breaks', '[]'::jsonb)), 1, private.day_off_system_actor() from generate_series(1, 7) d;
 
     v_day := (now() at time zone 'Asia/Bishkek')::date + 2;
     v_payload := jsonb_build_object('biz_id', v_biz, 'branch_id', v_branch, 'service_id', v_cut, 'staff_id', v_staff, 'client_name', 'Probe Guest');

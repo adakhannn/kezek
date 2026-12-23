@@ -72,7 +72,6 @@ export type RatingWeights = {
 };
 
 export type StaffDetailPayload = {
-    explicitScheduling: boolean;
     staff: StaffCard;
     branches: Branch[];
     reviews: StaffReview[];
@@ -95,25 +94,12 @@ export type StaffService = {
 };
 
 export type TimeRange = { start: string; end: string };
-export type BranchHoursRow = { day_of_week: number; intervals: TimeRange[] | null };
-
-export type LegacyScheduleContext = {
-    usesPublishedSchedule: boolean;
-    branchHours: BranchHoursRow[] | null;
-    hasRegularSchedule: boolean;
-    failed: boolean;
-};
 
 export type ScheduleContextPayload = {
     staff: { id: string; full_name: string; branch_id: string };
     branches: { id: string; name: string }[];
-    explicitScheduling: boolean;
-    legacy: LegacyScheduleContext | null;
     business: { name: string | null; city: string | null };
 };
-
-/** One saved date rule of the legacy schedule (staff_schedule_rules, kind = 'date'). */
-export type LegacyRule = { id: string; intervals: TimeRange[]; branch_id: string };
 
 export type StaffFinanceStatsPeriod = 'day' | 'month' | 'year';
 
@@ -263,14 +249,14 @@ export type ManagedFinancePayload = {
     branchClosed?: boolean;
 };
 
-/** The explicit (published) schedule model, SCHEDULE_V2_ENABLED. */
+/** The published schedule: weeks (or shift cycles), single days and absences. */
 export type ScheduleDayPlan = { intervals: TimeRange[]; breaks: TimeRange[] };
 export type WeekPlan = Record<string, ScheduleDayPlan>;
 export type EffectiveDay = ScheduleDayPlan & {
     date: string;
     branch_id: string | null;
     tz: string;
-    source: 'legacy' | 'week' | 'day' | 'absence' | 'unconfigured';
+    source: 'week' | 'day' | 'absence' | 'unconfigured';
     /** Only with source 'absence': a day off, or a vacation and the like. An older server does not send it. */
     time_off_kind?: 'absence' | 'day_off';
     /** The branch is closed for this day: no hours, whatever the schedule under it says. An older server does not send it. */

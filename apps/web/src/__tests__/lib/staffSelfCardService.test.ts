@@ -1,14 +1,12 @@
 /**
  * @jest-environment node
  */
-jest.mock('@/lib/staffSchedule', () => ({ initializeStaffSchedule: jest.fn(async () => ({ success: true, daysCreated: 14 })) }));
 jest.mock('@/lib/log', () => ({ logDebug: jest.fn(), logError: jest.fn(), logWarn: jest.fn() }));
 
 import { createTableMock, expectBusinessScoped, type RecordedQuery } from '../api/testHelpers';
 
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { runSelfStaffCard } from '@/lib/staffSelfCardService';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 
 const has = (query: RecordedQuery, method: string) => query.calls.some(([name]) => name === method);
 const argOf = (query: RecordedQuery | undefined, method: string) => query?.calls.find(([name]) => name === method)?.[1];
@@ -43,14 +41,7 @@ const run = (client: ReturnType<typeof admin>, overrides: Partial<Parameters<typ
     runSelfStaffCard({ admin: client as never, bizId, userId: ownerId, business, ...overrides });
 
 describe('runSelfStaffCard («Я сам работаю мастером»)', () => {
-    const OLD_FLAG = process.env.SCHEDULE_V2_ENABLED;
-    beforeEach(() => {
-        jest.clearAllMocks();
-        process.env.SCHEDULE_V2_ENABLED = 'true';
-    });
-    afterAll(() => {
-        process.env.SCHEDULE_V2_ENABLED = OLD_FLAG;
-    });
+    beforeEach(() => jest.clearAllMocks());
 
     test('creates a card linked to the owner and never touches roles: the owner role is kept', async () => {
         const client = admin();
@@ -70,8 +61,8 @@ describe('runSelfStaffCard («Я сам работаю мастером»)', () 
         expect(argOf(client.queries.find((q) => q.table === 'staff_branch_assignments'), 'insert')).toMatchObject({ staff_id: 'card-1', branch_id: 'branch-1' });
         expectBusinessScoped(client, 'staff', bizId);
         expectBusinessScoped(client, 'branches', bizId);
-        // The explicit model assigns no hours.
-        expect(initializeStaffSchedule).not.toHaveBeenCalled();
+        // No working hours are invented for the owner.
+        expect(client.queries.map((q) => q.table)).not.toContain('staff_schedule_versions');
     });
 
     test('idempotent: an active card is returned as is, nothing is written', async () => {
@@ -120,12 +111,6 @@ describe('runSelfStaffCard («Я сам работаю мастером»)', () 
 
         expect(await run(client)).toEqual({ ok: false, status: 400, error: 'validation', message: serverStaffRu['server.staff.selfStaffNoBranch'] });
         expect(client.queries.some((q) => has(q, 'insert'))).toBe(false);
-    });
-
-    test('the legacy model fills the first two weeks, as for any new master', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'false';
-        await run(admin());
-        expect(initializeStaffSchedule).toHaveBeenCalledWith(expect.anything(), bizId, 'card-1', 'branch-1');
     });
 
     test('a chosen branch is used when it is active in the business', async () => {

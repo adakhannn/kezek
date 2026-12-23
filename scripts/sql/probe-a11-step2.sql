@@ -5,7 +5,8 @@
 -- the end; it locks no existing row and sends nothing.
 --
 -- How: two businesses, A (not approved) with an owner, a co-owner (the role owner), an administrator of its branch, a master and a
--- client, and B (approved) with its own owner. Each of the 25 tables whose policies the migration touches gets one row per business.
+-- client, and B (approved) with its own owner. Each table whose policies the migration touches gets one row per business: 23 of its 25,
+-- 20261231620000 dropped staff_schedule_rules and working_hours with the old schedule model.
 -- Then, signed in as each person (and as anon), the probe counts the rows of A and of B it can read, update and delete (every write is
 -- undone at once), and tries one new row of service_staff. The result is a matrix of lines «table actor A:read/update/delete
 -- B:read/update/delete»; it must equal the expected matrix below, which spells out who may do what (for example the owner and the
@@ -66,8 +67,6 @@ begin
         insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz[i], v_staff[i], v_branch[i], v_day);
         insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks)
             values (v_biz[i], v_branch[i], 1, '[{"start":"09:00","end":"18:00"}]', '[]');
-        insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks)
-            values (v_biz[i], v_staff[i], 1, '[{"start":"09:00","end":"18:00"}]', '[]');
         v_start := (v_day + time '10:00') at time zone 'Asia/Bishkek';
         insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name)
             values (v_booking[i], v_biz[i], v_branch[i], v_service[i], v_staff[i], v_start, v_start + interval '30 minutes', 'confirmed',
@@ -86,8 +85,6 @@ begin
             values (v_package[i], v_client, v_plan[i], 5, v_day + 30, 'percent', 10, 'discount_card', 'Проба');
         insert into public.client_visit_package_uses(client_visit_package_id) values (v_package[i]);
         insert into public.finance_settings_audit_log(biz_id, staff_id) values (v_biz[i], v_staff[i]);
-        insert into public.staff_schedule_rules(biz_id, staff_id, kind, branch_id, date_on, intervals)
-            values (v_biz[i], v_staff[i], 'date', v_branch[i], v_day + 1, '[{"start":"09:00","end":"18:00"}]');
         insert into public.staff_shifts(id, staff_id, biz_id, branch_id, shift_date, opened_at, status)
             values (v_shift[i], v_staff[i], v_biz[i], v_branch[i], v_day - 5, now(), 'open');
         insert into public.staff_shift_items(shift_id) values (v_shift[i]);
@@ -113,10 +110,10 @@ begin
             ('client_visit_packages', 'id = any(%1$L)', 'package', 'id'), ('finance_settings_audit_log', 'biz_id = any(%1$L)', 'biz', 'id'),
             ('service_staff', 'service_id = any(%1$L)', 'service', 'service_id'), ('services', 'biz_id = any(%1$L)', 'biz', 'id'),
             ('staff', 'biz_id = any(%1$L)', 'biz', 'id'), ('staff_branch_assignments', 'biz_id = any(%1$L)', 'biz', 'id'),
-            ('staff_schedule_rules', 'biz_id = any(%1$L)', 'biz', 'id'), ('staff_shift_items', 'shift_id = any(%1$L)', 'shift', 'id'),
+            ('staff_shift_items', 'shift_id = any(%1$L)', 'shift', 'id'),
             ('staff_shifts', 'biz_id = any(%1$L)', 'biz', 'id'), ('staff_time_off', 'biz_id = any(%1$L)', 'biz', 'id'),
             ('staff_time_off_requests', 'biz_id = any(%1$L)', 'biz', 'id'), ('user_roles', 'biz_id = any(%1$L)', 'biz', 'id'),
-            ('visit_package_plans', 'biz_id = any(%1$L)', 'biz', 'id'), ('working_hours', 'biz_id = any(%1$L)', 'biz', 'id')
+            ('visit_package_plans', 'biz_id = any(%1$L)', 'biz', 'id')
         ) t(name, filter, ids, col) loop
             v_line := v_table.name || ' ' || v_actor.who;
             for v_side in 1..2 loop
@@ -181,14 +178,12 @@ service_staff owner A:1/1/1 B:1/0/0
 services owner A:1/1/23503 B:1/0/0
 staff owner A:2/2/42501 B:1/0/42501
 staff_branch_assignments owner A:1/1/1 B:0/0/0
-staff_schedule_rules owner A:1/1/1 B:0/0/0
 staff_shift_items owner A:1/42501/42501 B:0/0/0
 staff_shifts owner A:1/42501/42501 B:0/0/0
 staff_time_off owner A:1/42501/42501 B:0/42501/42501
 staff_time_off_requests owner A:1/42501/42501 B:0/42501/42501
 user_roles owner A:3/42501/42501 B:0/42501/42501
 visit_package_plans owner A:1/1/23503 B:0/0/0
-working_hours owner A:1/1/1 B:1/0/0
 service_staff insert owner ok
 booking_services co-owner A:1/0/0 B:0/0/0
 bookings co-owner A:1/42501/42501 B:0/42501/42501
@@ -207,14 +202,12 @@ service_staff co-owner A:1/1/1 B:1/0/0
 services co-owner A:1/1/23503 B:1/0/0
 staff co-owner A:2/2/42501 B:1/0/42501
 staff_branch_assignments co-owner A:1/1/1 B:0/0/0
-staff_schedule_rules co-owner A:1/1/1 B:0/0/0
 staff_shift_items co-owner A:1/42501/42501 B:0/0/0
 staff_shifts co-owner A:1/42501/42501 B:0/0/0
 staff_time_off co-owner A:1/42501/42501 B:0/42501/42501
 staff_time_off_requests co-owner A:1/42501/42501 B:0/42501/42501
 user_roles co-owner A:3/42501/42501 B:0/42501/42501
 visit_package_plans co-owner A:1/1/23503 B:0/0/0
-working_hours co-owner A:1/1/1 B:1/0/0
 service_staff insert co-owner ok
 booking_services administrator A:0/0/0 B:0/0/0
 bookings administrator A:0/42501/42501 B:0/42501/42501
@@ -233,14 +226,12 @@ service_staff administrator A:0/0/0 B:1/0/0
 services administrator A:0/0/0 B:1/0/0
 staff administrator A:0/0/42501 B:1/0/42501
 staff_branch_assignments administrator A:0/0/0 B:0/0/0
-staff_schedule_rules administrator A:0/0/0 B:0/0/0
 staff_shift_items administrator A:0/0/0 B:0/0/0
 staff_shifts administrator A:0/0/0 B:0/0/0
 staff_time_off administrator A:0/42501/42501 B:0/42501/42501
 staff_time_off_requests administrator A:0/42501/42501 B:0/42501/42501
 user_roles administrator A:0/42501/42501 B:0/42501/42501
 visit_package_plans administrator A:0/0/0 B:0/0/0
-working_hours administrator A:0/0/0 B:1/0/0
 service_staff insert administrator 42501
 booking_services master A:1/0/0 B:0/0/0
 bookings master A:1/42501/42501 B:0/42501/42501
@@ -259,14 +250,12 @@ service_staff master A:1/0/0 B:1/0/0
 services master A:1/0/0 B:1/0/0
 staff master A:2/0/42501 B:1/0/42501
 staff_branch_assignments master A:0/0/0 B:0/0/0
-staff_schedule_rules master A:1/0/0 B:0/0/0
 staff_shift_items master A:1/42501/42501 B:0/0/0
 staff_shifts master A:1/42501/42501 B:0/0/0
 staff_time_off master A:0/42501/42501 B:0/42501/42501
 staff_time_off_requests master A:1/42501/42501 B:0/42501/42501
 user_roles master A:1/42501/42501 B:0/42501/42501
 visit_package_plans master A:0/0/0 B:0/0/0
-working_hours master A:1/0/0 B:1/0/0
 service_staff insert master 42501
 booking_services client A:1/0/0 B:0/0/0
 bookings client A:1/42501/42501 B:0/42501/42501
@@ -285,14 +274,12 @@ service_staff client A:0/0/0 B:1/0/0
 services client A:1/0/0 B:1/0/0
 staff client A:1/0/42501 B:1/0/42501
 staff_branch_assignments client A:0/0/0 B:0/0/0
-staff_schedule_rules client A:0/0/0 B:0/0/0
 staff_shift_items client A:0/0/0 B:0/0/0
 staff_shifts client A:0/0/0 B:0/0/0
 staff_time_off client A:0/42501/42501 B:0/42501/42501
 staff_time_off_requests client A:0/42501/42501 B:0/42501/42501
 user_roles client A:0/42501/42501 B:0/42501/42501
 visit_package_plans client A:0/0/0 B:0/0/0
-working_hours client A:0/0/0 B:1/0/0
 service_staff insert client 42501
 booking_services stranger A:0/0/0 B:0/0/0
 bookings stranger A:0/42501/42501 B:0/42501/42501
@@ -311,14 +298,12 @@ service_staff stranger A:0/0/0 B:1/0/0
 services stranger A:0/0/0 B:1/0/0
 staff stranger A:0/0/42501 B:1/0/42501
 staff_branch_assignments stranger A:0/0/0 B:0/0/0
-staff_schedule_rules stranger A:0/0/0 B:0/0/0
 staff_shift_items stranger A:0/0/0 B:0/0/0
 staff_shifts stranger A:0/0/0 B:0/0/0
 staff_time_off stranger A:0/42501/42501 B:0/42501/42501
 staff_time_off_requests stranger A:0/42501/42501 B:0/42501/42501
 user_roles stranger A:0/42501/42501 B:0/42501/42501
 visit_package_plans stranger A:0/0/0 B:0/0/0
-working_hours stranger A:0/0/0 B:1/0/0
 service_staff insert stranger 42501
 booking_services super A:1/1/1 B:1/1/1
 bookings super A:1/42501/42501 B:1/42501/42501
@@ -337,14 +322,12 @@ service_staff super A:1/1/1 B:1/1/1
 services super A:1/1/23503 B:1/1/23503
 staff super A:2/2/42501 B:1/1/42501
 staff_branch_assignments super A:1/1/1 B:1/1/1
-staff_schedule_rules super A:1/1/1 B:1/1/1
 staff_shift_items super A:1/42501/42501 B:1/42501/42501
 staff_shifts super A:1/42501/42501 B:1/42501/42501
 staff_time_off super A:1/42501/42501 B:1/42501/42501
 staff_time_off_requests super A:0/42501/42501 B:0/42501/42501
 user_roles super A:0/42501/42501 B:0/42501/42501
 visit_package_plans super A:1/1/23503 B:1/1/23503
-working_hours super A:1/1/1 B:1/1/1
 service_staff insert super ok
 booking_services anon A:0/0/0 B:0/0/0
 bookings anon A:0/42501/42501 B:0/42501/42501
@@ -363,14 +346,12 @@ service_staff anon A:0/0/0 B:1/0/0
 services anon A:0/0/0 B:1/0/0
 staff anon A:0/42501/42501 B:1/42501/42501
 staff_branch_assignments anon A:0/0/0 B:0/0/0
-staff_schedule_rules anon A:0/0/0 B:0/0/0
 staff_shift_items anon A:0/0/0 B:0/0/0
 staff_shifts anon A:0/0/0 B:0/0/0
 staff_time_off anon A:0/42501/42501 B:0/42501/42501
 staff_time_off_requests anon A:42501/42501/42501 B:42501/42501/42501
 user_roles anon A:0/42501/42501 B:0/42501/42501
 visit_package_plans anon A:0/0/0 B:0/0/0
-working_hours anon A:0/0/0 B:1/0/0
 service_staff insert anon 42501
 $expected$, E'\r', ''), E'\n');
     select array_agg(x) into v_missing from unnest(v_expected) x where x <> '' and not (x = any(v_got));

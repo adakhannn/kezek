@@ -13,16 +13,19 @@
     "public.exec_grant_owner",
     "public.force_delete_business_and_downgrade_owner",
     "public.get_failed_api_requests",
+    "public.get_free_slots_service_day",
     "public.get_slow_api_requests",
     "public.grant_branch_admin",
     "public.grant_role",
     "public.grant_role_rpc",
     "public.grant_user_role",
     "public.guard_last_super_admin",
+    "public.guard_legacy_staff_schedule_write",
     "public.initialize_shift_aggregates",
     "public.log_frontend_metric",
     "public.open_staff_shift_safe_impl_20261109",
     "public.purge_user",
+    "public.resolve_staff_day_legacy",
     "public.revoke_branch_admin",
     "public.revoke_role",
     "public.revoke_role_rpc",
@@ -1912,7 +1915,7 @@
     },
     "private.day_off_links_near(uuid,date,uuid[])": {
       "arguments": "p_biz uuid, p_week_start date, p_branches uuid[]",
-      "body": "f4f24d50d58595314c497182fea77f6c",
+      "body": "ba2bfb9521cd7fc0e5b96e295c276820",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2132,7 +2135,7 @@
     },
     "private.day_off_week_links(uuid,date)": {
       "arguments": "p_biz uuid, p_week_start date",
-      "body": "a02832f569cdad4200e3623f0131de27",
+      "body": "641d176d65b4952577f608136fb1f28d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3412,7 +3415,7 @@
     },
     "private.schedule_keeps_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)": {
       "arguments": "p_staff uuid, p_branch uuid, p_start timestamp with time zone, p_end timestamp with time zone",
-      "body": "501d1c3b368096644c78d35a05fbb582",
+      "body": "8c827f93c00fd2a3b9384695ca91d92e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3470,9 +3473,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "private.schedule_planned_days(uuid[],date,date,boolean)": {
-      "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
-      "body": "8d0e50ea26de28e2f16642f9caa1ab4b",
+    "private.schedule_planned_days(uuid[],date,date)": {
+      "arguments": "p_staff uuid[], p_from date, p_to date",
+      "body": "754b3282d2a6e7d6257bd276aa41c1c0",
       "config": [
         "jit=off",
         "search_path=pg_catalog, public"
@@ -6435,7 +6438,7 @@
     },
     "public.business_is_bookable(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "213e7039de7906bf98b6280577fd6849",
+      "body": "b7b73f35deb170abd98b7fdef4463814",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6968,7 +6971,7 @@
     },
     "public.check_booking_branch_match()": {
       "arguments": "",
-      "body": "80a87b22fb4374cf0019c0b1be124129",
+      "body": "967e1dd49d56b9eadc226b06f78aaf6a",
       "config": [
         "search_path=public"
       ],
@@ -8524,7 +8527,7 @@
     },
     "public.delete_branch_without_history(uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid",
-      "body": "34a87f40a59b147495ec8095ed53a669",
+      "body": "8643e1c2322a4ae2272c405e134f7361",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8544,7 +8547,7 @@
     },
     "public.delete_business_without_history(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "a2c9f20e9167732cd2eeb86f480fff79",
+      "body": "a0086b9f1b8d980f0630e9130bddd850",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -9635,26 +9638,6 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.get_free_slots_service_day(uuid,uuid,date,integer,integer,text)": {
-      "arguments": "p_biz_id uuid, p_service_id uuid, p_day date, p_per_staff integer DEFAULT 3, p_step_min integer DEFAULT 15, p_tz text DEFAULT 'Asia/Bishkek'::text",
-      "body": "ee697a8e019b8f4f40b4489d633bcd23",
-      "config": [
-        "search_path=public"
-      ],
-      "definer": true,
-      "execute": {
-        "anon": false,
-        "authenticated": false,
-        "public": false,
-        "service_role": true
-      },
-      "kind": "f",
-      "language": "sql",
-      "owner": "postgres",
-      "result": "TABLE(staff_id uuid, start_at timestamp with time zone, end_at timestamp with time zone)",
-      "strict": false,
-      "volatility": "s"
-    },
     "public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer)": {
       "arguments": "p_biz_id uuid, p_service_id uuid, p_day date, p_per_staff integer DEFAULT 200, p_step_min integer DEFAULT 15",
       "body": "095347cb97d682f95ed252d507ff1efe",
@@ -9785,26 +9768,6 @@
         "anon": true,
         "authenticated": true,
         "public": true,
-        "service_role": true
-      },
-      "kind": "f",
-      "language": "plpgsql",
-      "owner": "postgres",
-      "result": "trigger",
-      "strict": false,
-      "volatility": "v"
-    },
-    "public.guard_legacy_staff_schedule_write()": {
-      "arguments": "",
-      "body": "21cb4bbec5305ccf89b4f9a69cfdad9b",
-      "config": [
-        "search_path=public"
-      ],
-      "definer": true,
-      "execute": {
-        "anon": false,
-        "authenticated": false,
-        "public": false,
         "service_role": true
       },
       "kind": "f",
@@ -10791,7 +10754,7 @@
     },
     "public.public_bookable_business_ids_for(text)": {
       "arguments": "p_audience text",
-      "body": "d77b2a6b649f18c16c9e41aa1936220e",
+      "body": "400df2e7ccc688f6354421e31933151e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11191,7 +11154,7 @@
     },
     "public.read_staff_schedule_draft(uuid,uuid,date,text)": {
       "arguments": "p_staff uuid, p_biz uuid, p_day date, p_kind text",
-      "body": "73cf436141b1a33affad9c0ab50d5cc5",
+      "body": "1c458be053b59b512a2454758e2ade22",
       "config": [
         "search_path=public"
       ],
@@ -11977,24 +11940,6 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.resolve_staff_day_legacy(uuid,date)": {
-      "arguments": "p_staff_id uuid, p_date date",
-      "body": "55b9ac3dfd089b10cac672f670411fb2",
-      "config": [],
-      "definer": false,
-      "execute": {
-        "anon": false,
-        "authenticated": false,
-        "public": false,
-        "service_role": true
-      },
-      "kind": "f",
-      "language": "plpgsql",
-      "owner": "postgres",
-      "result": "TABLE(branch_id uuid, tz text, intervals jsonb, breaks jsonb)",
-      "strict": false,
-      "volatility": "v"
-    },
     "public.return_reminder_by_token(text)": {
       "arguments": "p_token_hash text",
       "body": "517c98e7b44496216483aaf02e80de33",
@@ -12417,7 +12362,7 @@
     },
     "public.schedule_planned_day(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "28b2f801136d342f45c74d284c712725",
+      "body": "80680725a3cfacace71cd5369a72d031",
       "config": [
         "search_path=public"
       ],

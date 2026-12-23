@@ -32,7 +32,6 @@ describe('/api/staff/[id]/delete', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        delete process.env.SCHEDULE_V2_ENABLED;
         admin = createTableMock({ staff: { data: { user_id: null, is_active: true } } });
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId, userId: 'actor', supabase: { rpc: jest.fn() } });
         (getRouteParamUuid as jest.Mock).mockResolvedValue(staffId);

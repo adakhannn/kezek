@@ -5,11 +5,9 @@ import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.r
 import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
-import { logDebug, logError, logWarn } from '@/lib/log';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
+import { logWarn } from '@/lib/log';
 import { notifyNewStaffInvitation } from '@/lib/staffInvitationNotification';
 import { createPendingStaffInvitation, findPendingStaffInvitation } from '@/lib/staffInvitationService';
-import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import { todayDateString } from '@/lib/time';
 
 type StaffCreateInput = {
@@ -131,13 +129,6 @@ export async function runStaffCreate({
         });
     }
 
-    const scheduleResult = explicitSchedulingEnabled() ? { success: false, daysCreated: 0, error: undefined } : await initializeSchedule({
-        admin,
-        bizId,
-        branchId: body.branch_id,
-        staffId,
-    });
-
     if (!staffId) {
         return {
             ok: false,
@@ -147,13 +138,14 @@ export async function runStaffCreate({
         };
     }
 
+    // No hours are assigned: the owner publishes the week. The three schedule fields stay for installed app builds.
     return {
         ok: true,
         data: {
             id: staffId,
-            schedule_initialized: scheduleResult.success,
-            schedule_days_created: scheduleResult.daysCreated,
-            schedule_error: scheduleResult.error || null,
+            schedule_initialized: false,
+            schedule_days_created: 0,
+            schedule_error: null,
         },
     };
 }
@@ -278,53 +270,4 @@ async function createInitialBranchAssignment({
     } catch (error) {
         logWarn('StaffCreateService', 'Unexpected error while creating staff_branch_assignments row', error);
     }
-}
-
-async function initializeSchedule({
-    admin,
-    bizId,
-    branchId,
-    staffId,
-}: {
-    admin: SupabaseClient;
-    bizId: string;
-    branchId: string;
-    staffId: string | undefined;
-}) {
-    let scheduleResult: Awaited<ReturnType<typeof initializeStaffSchedule>> = {
-        success: false,
-        daysCreated: 0,
-    };
-
-    if (!staffId) {
-        logWarn('StaffCreateService', 'No staff ID returned, cannot initialize schedule');
-        return scheduleResult;
-    }
-
-    logDebug('StaffCreateService', 'Initializing schedule for new staff', {
-        staffId,
-        branchId,
-    });
-
-    try {
-        scheduleResult = await initializeStaffSchedule(admin, bizId, staffId, branchId);
-        logDebug('StaffCreateService', 'Schedule initialization completed', {
-            staffId,
-            result: scheduleResult,
-        });
-    } catch (scheduleError) {
-        const errorMessage =
-            scheduleError instanceof Error ? scheduleError.message : String(scheduleError);
-        logError('StaffCreateService', 'Schedule initialization failed', {
-            staffId,
-            error: errorMessage,
-        });
-        scheduleResult = {
-            success: false,
-            daysCreated: 0,
-            error: 'schedule_init_failed',
-        };
-    }
-
-    return scheduleResult;
 }

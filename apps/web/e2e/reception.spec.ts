@@ -15,7 +15,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { createSessionCookies } from './authHelpers';
 import { expect, test, waitForHydration, type Browser, type Page } from './fixtures';
-import { businessDate } from './flows';
+import { businessDate, publishedWeek } from './flows';
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('reception.spec.ts', ['E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'E2E_TEST_SUPER_ADMIN_EMAIL']);
@@ -70,7 +70,7 @@ async function createSalon() {
         const id = await insert('staff', { biz_id: biz, branch_id: branch, user_id: userId, full_name: name, is_active: true, percent_master: 60, percent_salon: 40 });
         await insert('staff_branch_assignments', { biz_id: biz, staff_id: id, branch_id: branch, valid_from: '2026-01-01' });
         await insert('service_staff', { service_id: service, staff_id: id, is_active: true });
-        for (let day = 0; day < 7; day++) await insert('working_hours', { biz_id: biz, staff_id: id, day_of_week: day, intervals, breaks: [] });
+        await insert('staff_schedule_versions', publishedWeek({ biz_id: biz, branch_id: branch, staff_id: id }, intervals));
         return id;
     };
     const staff = await masterOf(master.name, master.id);

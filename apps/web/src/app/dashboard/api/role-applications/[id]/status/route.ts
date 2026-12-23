@@ -153,8 +153,9 @@ async function updateRoleApplicationStatus(request: Request, context: unknown): 
     return NextResponse.json({
         ok: true,
         staff_id: result.staffId,
-        schedule_initialized: result.schedule.initialized,
-        schedule_days_created: result.schedule.daysCreated,
-        schedule_error: result.schedule.error,
+        // No hours are assigned: the owner publishes the week. The three fields stay for installed app builds.
+        schedule_initialized: false,
+        schedule_days_created: 0,
+        schedule_error: null,
     });
 }

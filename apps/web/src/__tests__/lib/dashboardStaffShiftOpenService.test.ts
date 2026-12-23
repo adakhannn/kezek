@@ -2,7 +2,6 @@ import { runDashboardStaffShiftOpen } from '@/lib/dashboardStaffShiftOpenService
 import { readFinanceCalendar } from '@/lib/finance/calendar';
 jest.mock('@/lib/finance/calendar', () => ({ isFinanceDate: jest.requireActual('@/lib/finance/calendar').isFinanceDate, readFinanceCalendar: jest.fn() }));
 const mockDay = jest.fn();
-jest.mock('@/lib/scheduling/config', () => ({ explicitSchedulingEnabled: () => mockDay.getMockImplementation() !== undefined }));
 jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: () => mockDay() }));
 const calendar = { date: '2026-11-09', todayDate: '2026-11-09', timezone: 'America/New_York' };
 function setup(existing: unknown = null) {

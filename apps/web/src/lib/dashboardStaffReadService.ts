@@ -2,8 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { logError, logWarn } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
-import { readLegacyScheduleContext, type LegacyScheduleContext } from '@/lib/scheduling/legacyContext';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { projectStaffDetailReviews } from '@/lib/staffDetailReviews';
 import { listPendingInvitationStaffIds } from '@/lib/staffInvitationService';
@@ -99,7 +97,8 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
 }
 
 export type DashboardStaffDetail = {
-    explicitScheduling: boolean;
+    /** Always true; installed app builds before 2026-12-23 choose the schedule screen by it. */
+    explicitScheduling: true;
     staff: {
         id: string;
         full_name: string;
@@ -221,7 +220,7 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
     return {
         ok: true,
         data: {
-            explicitScheduling: explicitSchedulingEnabled(),
+            explicitScheduling: true,
             staff: {
                 id: String(staff.id),
                 full_name: String(staff.full_name),
@@ -258,16 +257,16 @@ export type DashboardStaffScheduleContext = {
     staff: { id: string; full_name: string; branch_id: string };
     /** Active branches of the business, by name. */
     branches: Array<{ id: string; name: string }>;
-    explicitScheduling: boolean;
-    /** The legacy editor's server reads; null with explicit scheduling. */
-    legacy: LegacyScheduleContext | null;
+    /** Always true and null; installed app builds before 2026-12-23 choose the editor by them. */
+    explicitScheduling: true;
+    legacy: null;
 };
 
 export type DashboardStaffScheduleContextResult =
     | { ok: true; data: DashboardStaffScheduleContext }
     | { ok: false; reason: 'not_found' | 'load_failed'; stage?: 'staff' | 'branches'; message?: string };
 
-/** What /dashboard/staff/[id]/schedule reads on the server before it chooses an editor. */
+/** What the schedule page of a master reads on the server. */
 export async function loadDashboardStaffScheduleContext(ctx: DashboardStaffContext, id: string): Promise<DashboardStaffScheduleContextResult> {
     const { supabase, bizId } = ctx;
 
@@ -290,11 +289,6 @@ export async function loadDashboardStaffScheduleContext(ctx: DashboardStaffConte
 
     if (eBranches) return { ok: false, reason: 'load_failed', stage: 'branches', message: eBranches.message };
 
-    const explicitScheduling = explicitSchedulingEnabled();
-    const legacy = explicitScheduling
-        ? null
-        : await readLegacyScheduleContext(String(bizId), String(staff.id), String(staff.branch_id));
-
     return {
         ok: true,
         data: {
@@ -302,8 +296,8 @@ export async function loadDashboardStaffScheduleContext(ctx: DashboardStaffConte
             branches: (branches ?? [])
                 .filter((b) => b.is_active === true)
                 .map((b) => ({ id: String(b.id), name: String(b.name) })),
-            explicitScheduling,
-            legacy,
+            explicitScheduling: true,
+            legacy: null,
         },
     };
 }

@@ -12,7 +12,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { addDaysYmd } from '../../utils/businessWeek';
 import { clampYmd, pickerDateToYmd, ymdToPickerDate } from '../../utils/pickerValues';
-import { isTime } from './legacySchedule';
+import { isTime } from '../manage/catalog/branchSchedule';
 
 /** dd.mm.yyyy of a business date (YYYY-MM-DD), as the website prints it. */
 export const dmy = (ymd: string) => ymd.split('-').reverse().join('.');

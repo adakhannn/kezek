@@ -22,7 +22,7 @@ jest.mock('@/lib/routeParams', () => ({
     getRouteParamRequired: jest.fn(),
 }));
 
-// ARCH-07: the route always runs the atomic transfer_staff_home command, whatever SCHEDULE_V2_ENABLED says.
+// ARCH-07: the route always runs the atomic transfer_staff_home command.
 describe('/api/staff/[id]/transfer', () => {
     const mockAdmin = createMockSupabase();
     const staffId = '00000000-0000-0000-0000-000000000001';
@@ -37,7 +37,6 @@ describe('/api/staff/[id]/transfer', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        delete process.env.SCHEDULE_V2_ENABLED;
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ bizId, userId: 'manager-id' });
         (getServiceClient as jest.Mock).mockReturnValue(mockAdmin);
         (getRouteParamRequired as jest.Mock).mockResolvedValue(staffId);

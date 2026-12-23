@@ -13,7 +13,6 @@ import { runShiftNotificationWorker, type ShiftNotificationWorkerResult } from '
 import { enqueueSupplyReminders, runSupplyNotificationWorker, type SupplyNotificationWorkerResult } from '@/lib/notifications/supplyNotificationOutbox';
 import { receptionConfigured } from '@/lib/reception/config';
 import { runDeskNotices } from '@/lib/reception/ownerNotice';
-import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { getServiceClient } from '@/lib/supabaseService';
 import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
@@ -29,10 +28,9 @@ export async function GET(req: Request) {
     // the close already sent most of them right after the response. Missing outbox = nothing to do.
     const shift = await runShiftNotificationWorker();
     const shiftNotifications = shiftSummary(shift);
-    // Day-off notifications (day-off CONTRACT §5): the Sunday summaries are queued first, then everything
-    // due goes out. Only behind DAY_OFF_PICKS_ENABLED, set after the day-off migrations are applied.
+    // Day-off and schedule notifications (day-off CONTRACT §5): the Sunday summaries are queued first, then everything due goes out.
     const dayOff = await runDayOffNotifications();
-    const dayOffNotifications = dayOff ? dayOffSummary(dayOff) : undefined;
+    const dayOffNotifications = dayOffSummary(dayOff);
     // Supplies («Закупки», supplies CONTRACT §5, ARCH I6): reminders and overdue notices are queued first, then
     // everything due goes out. Only behind SUPPLIES_ENABLED; a database without the migration is unavailable.
     const supplies = await runSupplyNotifications();
@@ -41,7 +39,7 @@ export async function GET(req: Request) {
     const deskNotices = receptionConfigured() ? await runDeskNotices() : undefined;
     // «Клиент ждёт ответа в чате» and «Вам ответили» (docs/assistant/ASSISTANT.md §v7): delayed ones and those that failed at once.
     const clientChatNotices = await runClientChatNoticeWorker();
-    const sideErrors = clientChatNotices.errors + (deskNotices?.errors ?? 0) + shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
+    const sideErrors = clientChatNotices.errors + (deskNotices?.errors ?? 0) + shift.errors + dayOff.errors + (supplies?.errors ?? 0);
     // Activation follows schema rollout and explicit deployment configuration.
     if (process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') {
         return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications, deskNotices, clientChatNotices }, { status: sideErrors === 0 ? 200 : 503 });
@@ -67,14 +65,12 @@ function shiftSummary(result: ShiftNotificationWorkerResult) {
 }
 
 /**
- * The day-off outbox also carries the schedule notices of step 9 (requests for time off, «Ваш график изменён»): its worker runs
- * whenever either feature is on; the Sunday day-off summaries only with the day-off picks.
+ * The day-off outbox also carries the schedule notices of step 9 (requests for time off, «Ваш график изменён»): its worker always
+ * runs; the Sunday day-off summaries only with the day-off picks (DAY_OFF_PICKS_ENABLED).
  */
-async function runDayOffNotifications(): Promise<DayOffNotificationWorkerResult | null> {
-    const picks = dayOffPicksEnabled();
-    if (!picks && !explicitSchedulingEnabled()) return null;
+async function runDayOffNotifications(): Promise<DayOffNotificationWorkerResult> {
     let summaries: Awaited<ReturnType<typeof enqueueDayOffWeeklySummaries>> = { queued: 0 };
-    if (picks) {
+    if (dayOffPicksEnabled()) {
         try {
             summaries = await enqueueDayOffWeeklySummaries(getServiceClient({ timeoutMs: 5000 }));
         } catch (error) {

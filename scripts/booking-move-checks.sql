@@ -95,8 +95,12 @@ insert into public.services (id, biz_id, branch_id, name_ru, duration_min, activ
 values (pg_temp.i('service'), pg_temp.i('biz'), pg_temp.i('branch'), 'Стрижка', 30, true, 500, 500), (pg_temp.i('service2'), pg_temp.i('biz'), pg_temp.i('branch'), 'Окрашивание', 60, true, 1500, 1500);
 insert into public.service_staff (service_id, staff_id, is_active)
 select pg_temp.i(v.service), pg_temp.i(v.staff), true from (values ('service', 'staff'), ('service', 'staff2'), ('service', 'staff4'), ('service2', 'staff'), ('service2', 'staff3')) v(service, staff);
-insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
-select pg_temp.i('biz'), pg_temp.i(s), d, '[{"start":"10:00","end":"18:00"}]', '[{"start":"13:00","end":"14:00"}]' from unnest(array['staff', 'staff2', 'staff3', 'staff4']) s, generate_series(0, 6) d;
+insert into public.branch_working_hours (biz_id, branch_id, day_of_week, intervals, breaks)
+select b.biz_id, b.id, d, '[{"start":"00:00","end":"23:59"}]', '[]' from public.branches b, generate_series(0, 6) d where b.biz_id = pg_temp.i('biz');
+-- A published week, every day alike, inside the branch hours. Written as the system: nobody is told about it.
+insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+select s.id, s.biz_id, s.branch_id, 'week', current_date - 30, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"10:00","end":"18:00"}],"breaks":[{"start":"13:00","end":"14:00"}]}'::jsonb) from generate_series(1, 7) d), 1, private.day_off_system_actor()
+from public.staff s where s.biz_id = pg_temp.i('biz');
 
 -- Who may move, and what is refused before anything changes.
 do $$
@@ -136,7 +140,7 @@ begin
 
     update public.bookings set promotion_applied = '{"discount_percent":10}' where id = b;
     perform pg_temp.same('a benefit', pg_temp.move(b, 'owner', 'staff', pg_temp.at(3, '11:00')) || pg_temp.can_move(b, 'owner'), 'BOOKING_FINANCIAL_REVERSAL_REQUIREDfalse');
-    perform pg_temp.same('a visit under way', pg_temp.move(pg_temp.book(now() - interval '10 minutes'), 'owner', 'staff', pg_temp.at(3, '11:00')), 'BOOKING_ALREADY_STARTED');
+    perform pg_temp.same('a visit that began', pg_temp.move(pg_temp.book(pg_temp.at(-1, '11:00')), 'owner', 'staff', pg_temp.at(3, '11:00')), 'BOOKING_ALREADY_STARTED');
     perform pg_temp.same('a queue ticket', pg_temp.move(pg_temp.book(pg_temp.at(2, '10:00'), p_source => 'walk_in'), 'owner', 'staff', pg_temp.at(3, '11:00')), 'WALK_IN_RESCHEDULE_NOT_ALLOWED');
     perform pg_temp.same('waiting for a confirmation', pg_temp.move(pg_temp.book(pg_temp.at(2, '11:00'), p_status => 'hold'), 'owner', 'staff', pg_temp.at(3, '11:00')), 'BOOKING_STATUS_NOT_RESCHEDULABLE');
     perform pg_temp.same('cancelled', pg_temp.move(pg_temp.book(pg_temp.at(2, '12:00'), p_status => 'cancelled'), 'owner', 'staff', pg_temp.at(3, '11:00')), 'BOOKING_STATUS_NOT_RESCHEDULABLE');
@@ -215,7 +219,9 @@ end $$;
 do $$
 declare b uuid; v_start timestamptz; v_day integer;
 begin
-    update public.working_hours set intervals = '[{"start":"00:00","end":"23:59"}]', breaks = '[]' where biz_id = pg_temp.i('biz');
+    insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v.staff_id, v.biz_id, v.branch_id, 'week', v.effective_from, (select jsonb_object_agg(d::text, '{"intervals":[{"start":"00:00","end":"23:59"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d), 2, v.created_by
+          from public.staff_schedule_versions v where v.biz_id = pg_temp.i('biz');
     -- Both starts must fall on one business day: late in the evening the check uses tomorrow's night and is skipped.
     v_start := date_trunc('minute', now()) + interval '90 minutes';
     if (v_start at time zone 'Asia/Bishkek')::date = ((v_start + interval '4 hours') at time zone 'Asia/Bishkek')::date then
@@ -226,7 +232,7 @@ begin
         perform pg_temp.same('and recorded', pg_temp.ev(b), 'staff_changed/owner/cabinet/master_unavailable/-/f moved/owner/cabinet/master_unavailable/-/t');
         perform pg_temp.same('earlier than the visit', pg_temp.move(b, 'owner', 'staff2', v_start + interval '1 minute'), 'BOOKING_MOVE_CLIENT_SOON');
     end if;
-    update public.working_hours set intervals = '[{"start":"10:00","end":"18:00"}]', breaks = '[{"start":"13:00","end":"14:00"}]' where biz_id = pg_temp.i('biz');
+    delete from public.staff_schedule_versions where biz_id = pg_temp.i('biz') and revision = 2;
 end $$;
 
 -- The free starts are exactly what the command accepts.
@@ -331,7 +337,11 @@ begin
     perform pg_temp.same('finance off: the place', pg_temp.place(b), 'staff2 16:00-16:30');
     perform pg_temp.same('finance off: a discount still guards the client', pg_temp.move(b, 'coowner2', 'staff2', pg_temp.at(13, '16:00')), 'BOOKING_MOVE_PRICE_RISES');
     perform pg_temp.same('finance off: no money is written', pg_temp.money(), v_before);
-    update public.bookings set start_at = now() - interval '2 minutes', end_at = now() + interval '28 minutes' where id = b;
+    -- A visit of this hour: the new master works all day today.
+    insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v.staff_id, v.biz_id, v.branch_id, 'day', v_today, '{"day":{"intervals":[{"start":"00:00","end":"23:59"}],"breaks":[]}}', 2, v.created_by
+          from public.staff_schedule_versions v where v.staff_id = pg_temp.i('staff2');
+    update public.bookings set start_at = date_trunc('hour', now()), end_at = date_trunc('hour', now()) + interval '30 minutes' where id = b;
     perform pg_temp.same('not the old master', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('master'))), 'BOOKING_FORBIDDEN');
     perform pg_temp.same('the new master', pg_temp.as_user(null, format('select public.mark_booking_attendance_command(%L, %L, %L, true)', b, pg_temp.i('biz'), pg_temp.i('master2'))), '');
     perform pg_temp.same('named, without a shift', public.read_finance_off_periods(pg_temp.i('biz'), pg_temp.i('owner'), v_today - 1, v_today) #>> '{periods,0,visits}'

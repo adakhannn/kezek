@@ -13,28 +13,20 @@ jest.mock('@/lib/rateLimit', () => ({
     },
 }));
 
-jest.mock('@/lib/time', () => ({
-    todayTz: jest.fn(() => new Date('2024-01-15T10:00:00Z')),
-    dateAtTz: jest.fn((date: string, time: string) => new Date(`${date}T${time}:00Z`)),
-    formatDateInTz: jest.fn(() => '2024-01-15'),
-    TZ: 'Asia/Bishkek',
-}));
+jest.mock('@/lib/scheduling/read', () => ({ readScheduledDay: jest.fn() }));
 
 import { getStaffContextForRequest } from '@/lib/authBiz';
+import { readScheduledDay } from '@/lib/scheduling/read';
 
-type QueryResult = { data: unknown; error: unknown };
+const BRANCH = '11111111-1111-4111-8111-111111111111';
 
-function createAwaitableQuery(result: QueryResult, resolver: 'gte' | 'maybeSingle') {
-    const query: Record<string, jest.Mock | ((resolve: (value: QueryResult) => unknown) => unknown)> = {};
-    query.select = jest.fn(() => query);
-    query.eq = jest.fn(() => query);
-    query.is = jest.fn(() => query);
-    query.lte = jest.fn(() => query);
-    query.gte = jest.fn(() => (resolver === 'gte' ? Promise.resolve(result) : query));
-    query.maybeSingle = jest.fn(() =>
-        resolver === 'maybeSingle' ? Promise.resolve(result) : Promise.resolve(result),
-    );
-    return query;
+/** The master's day in the published schedule: hours from `start`, or none. */
+function scheduled(start: Date | null, day: Record<string, unknown> = {}) {
+    jest.mocked(readScheduledDay).mockResolvedValue({
+        ymd: '2024-01-15',
+        day: { date: '2024-01-15', branch_id: BRANCH, source: start ? 'week' : 'unconfigured', intervals: start ? [{ start: '09:00', end: '18:00' }] : [], breaks: [], ...day },
+        expectedStart: start,
+    } as never);
 }
 
 describe('/api/staff/shift/open', () => {
@@ -45,9 +37,15 @@ describe('/api/staff/shift/open', () => {
         from: jest.fn(),
         rpc: jest.fn(),
     };
+    const open = () => POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+    const opened = (shift: Record<string, unknown> = {}) => mockSupabase.rpc.mockResolvedValue({
+        data: { ok: true, action: 'created', shift: { id: 'new-shift-id', shift_date: '2024-01-15', status: 'open', opened_at: '2024-01-15T10:00:00Z', ...shift } },
+        error: null,
+    });
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockSupabase.rpc.mockReset();
 
         mockSupabase.auth.getUser.mockResolvedValue({
             data: {
@@ -61,156 +59,74 @@ describe('/api/staff/shift/open', () => {
             supabase: mockSupabase,
             staffId: 'test-staff-id',
             bizId: 'test-biz-id',
-            branchId: '11111111-1111-4111-8111-111111111111',
+            branchId: BRANCH,
         });
+        scheduled(new Date('2024-01-15T03:00:00Z'));
     });
 
-    test('opens shift when date-specific schedule exists', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(
-                createAwaitableQuery(
-                    {
-                        data: {
-                            intervals: [{ start: '09:00', end: '18:00' }],
-                            is_active: true,
-                        },
-                        error: null,
-                    },
-                    'maybeSingle',
-                ),
-            );
+    test('opens the shift on a day with published hours, in the branch of that day', async () => {
+        scheduled(new Date('2024-01-15T03:00:00Z'), { branch_id: '22222222-2222-4222-8222-222222222222' });
+        opened();
 
-        mockSupabase.rpc.mockResolvedValue({
-            data: {
-                ok: true,
-                action: 'created',
-                shift: {
-                    id: 'new-shift-id',
-                    shift_date: '2024-01-15',
-                    status: 'open',
-                    opened_at: '2024-01-15T10:00:00Z',
-                },
-            },
-            error: null,
-        });
-
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(200);
         expect(data.ok).toBe(true);
         expect(data.data.shift).toHaveProperty('id', 'new-shift-id');
+        expect(readScheduledDay).toHaveBeenCalledWith('test-staff-id', 'test-biz-id', '2024-01-15');
+        expect(mockSupabase.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({
+            p_branch_id: '22222222-2222-4222-8222-222222222222', p_shift_date: '2024-01-15', p_expected_start: '2024-01-15T03:00:00.000Z',
+        }));
     });
 
     test('sends the phone position to the command and answers a refusal far from the branch (20261208090000)', async () => {
-        const schedule = () => mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(createAwaitableQuery({ data: { intervals: [{ start: '09:00', end: '18:00' }], is_active: true }, error: null }, 'maybeSingle'));
         const located = () => new Request('http://localhost/api/staff/shift/open', {
             method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat: 40.5283, lon: 72.7985, accuracy: 25 }),
         });
 
-        schedule();
         mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'SHIFT_TOO_FAR:1530:300' } });
         const far = await POST(located());
         expect(mockSupabase.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({ p_lat: 40.5283, p_lon: 72.7985, p_accuracy_m: 25 }));
         expect(far.status).toBe(403);
         expect(await far.json()).toMatchObject({ ok: false, error: 'shift_too_far', details: { distance_m: 1530, radius_m: 300 } });
 
-        schedule();
         mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'SHIFT_LOCATION_REQUIRED' } });
-        const missing = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const missing = await open();
         expect(mockSupabase.rpc).toHaveBeenLastCalledWith('open_staff_shift_safe', expect.objectContaining({ p_lat: null, p_lon: null, p_accuracy_m: null }));
         expect(missing.status).toBe(400);
         expect(await missing.json()).toMatchObject({ error: 'location_required' });
     });
 
-    test('falls back to weekly schedule when no date rule exists', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(createAwaitableQuery({ data: null, error: null }, 'maybeSingle'))
-            .mockReturnValueOnce(
-                createAwaitableQuery(
-                    {
-                        data: {
-                            intervals: [{ start: '10:00', end: '19:00' }],
-                        },
-                        error: null,
-                    },
-                    'maybeSingle',
-                ),
-            );
+    test.each([
+        ['a day off', { source: 'absence' }],
+        ['no published hours', {}],
+    ])('refuses to open on %s and does not call the command', async (_name, day) => {
+        scheduled(null, day);
 
-        mockSupabase.rpc.mockResolvedValue({
-            data: {
-                ok: true,
-                action: 'created',
-                shift: {
-                    id: 'new-shift-id',
-                    shift_date: '2024-01-15',
-                    status: 'open',
-                },
-            },
-            error: null,
-        });
-
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
-        const data = await response.json();
-
-        expect(response.status).toBe(200);
-        expect(data.ok).toBe(true);
-    });
-
-    test('returns 400 on day off from staff_time_off', async () => {
-        mockSupabase.from.mockReturnValueOnce(
-            createAwaitableQuery(
-                {
-                    data: [{ id: 'time-off-id' }],
-                    error: null,
-                },
-                'gte',
-            ),
-        );
-
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(400);
         expect(data.ok).toBe(false);
         expect(data.error).toBe('validation');
+        expect(data.message).toContain('не назначены рабочие часы');
+        expect(mockSupabase.rpc).not.toHaveBeenCalled();
     });
 
-    test('returns 400 when there are no working hours', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(createAwaitableQuery({ data: null, error: null }, 'maybeSingle'))
-            .mockReturnValueOnce(createAwaitableQuery({ data: null, error: null }, 'maybeSingle'));
+    test('a closed branch is named as the reason', async () => {
+        scheduled(null, { source: 'week', branch_closed: true });
 
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(400);
-        expect(data.ok).toBe(false);
-        expect(data.error).toBe('validation');
+        expect(data.message).toMatch(/филиал/i);
+        expect(data.message).not.toContain('не назначены рабочие часы');
+        expect(mockSupabase.rpc).not.toHaveBeenCalled();
     });
 
     test('returns 500 when RPC returns logical failure', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(
-                createAwaitableQuery(
-                    {
-                        data: {
-                            intervals: [{ start: '09:00', end: '18:00' }],
-                            is_active: true,
-                        },
-                        error: null,
-                    },
-                    'maybeSingle',
-                ),
-            );
-
         mockSupabase.rpc.mockResolvedValue({
             data: {
                 ok: false,
@@ -219,7 +135,7 @@ describe('/api/staff/shift/open', () => {
             error: null,
         });
 
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(500);
@@ -229,21 +145,6 @@ describe('/api/staff/shift/open', () => {
     });
 
     test('returns 500 when RPC returns database error', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(
-                createAwaitableQuery(
-                    {
-                        data: {
-                            intervals: [{ start: '09:00', end: '18:00' }],
-                            is_active: true,
-                        },
-                        error: null,
-                    },
-                    'maybeSingle',
-                ),
-            );
-
         mockSupabase.rpc.mockResolvedValue({
             data: null,
             error: {
@@ -252,18 +153,19 @@ describe('/api/staff/shift/open', () => {
             },
         });
 
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(500);
         expect(data.ok).toBe(false);
         expect(data.error).toBe('internal');
+        expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
     });
 
     test('returns 401 when auth context loading fails', async () => {
         (getStaffContextForRequest as jest.Mock).mockRejectedValue(new Error('UNAUTHORIZED'));
 
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        const response = await open();
         const data = await response.json();
 
         expect(response.status).toBe(401);
@@ -271,46 +173,14 @@ describe('/api/staff/shift/open', () => {
         expect(data.error).toBe('auth');
     });
 
-    test('passes late minutes into RPC', async () => {
-        mockSupabase.from
-            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
-            .mockReturnValueOnce(
-                createAwaitableQuery(
-                    {
-                        data: {
-                            intervals: [{ start: '09:00', end: '18:00' }],
-                            is_active: true,
-                        },
-                        error: null,
-                    },
-                    'maybeSingle',
-                ),
-            );
+    test('counts how late the shift is from the start of the published hours', async () => {
+        scheduled(new Date(Date.now() - 60 * 60000));
+        opened({ late_minutes: 60 });
 
-        mockSupabase.rpc.mockResolvedValue({
-            data: {
-                ok: true,
-                action: 'created',
-                shift: {
-                    id: 'new-shift-id',
-                    shift_date: '2024-01-15',
-                    status: 'open',
-                    late_minutes: 60,
-                },
-            },
-            error: null,
-        });
-
-        const response = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
-        const data = await response.json();
+        const response = await open();
 
         expect(response.status).toBe(200);
-        expect(data.ok).toBe(true);
-        expect(mockSupabase.rpc).toHaveBeenCalledWith(
-            'open_staff_shift_safe',
-            expect.objectContaining({
-                p_late_minutes: expect.any(Number),
-            }),
-        );
+        expect((await response.json()).ok).toBe(true);
+        expect(mockSupabase.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({ p_late_minutes: 60 }));
     });
 });

@@ -181,7 +181,7 @@ describe('the day card', () => {
     test('another branch for that date only, chosen in the card', async () => {
         open(TODAY, [day(TODAY, works)], (endpoint) => (endpoint.endsWith('/schedule-context') ? { ok: true, data: {
             staff: { id: A, full_name: 'Айгуль', branch_id: BRANCH }, branches: [{ id: BRANCH, name: 'Центр' }, { id: 'br-2', name: 'Юг' }],
-            explicitScheduling: true, legacy: null, business: { name: null, city: null },
+            business: { name: null, city: null },
         } } : undefined));
         fireEvent.press(await screen.findByText('Юг', {}, { timeout: 5000 }));
         fireEvent.press(screen.getByTestId('day-card-save'));

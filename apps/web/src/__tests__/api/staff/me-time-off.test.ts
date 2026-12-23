@@ -45,14 +45,12 @@ describe('GET /api/staff/me/time-off', () => {
     });
 
     test('with the day-off picks on, kind is read too (absence | day_off)', async () => {
-        process.env.SCHEDULE_V2_ENABLED = 'true';
         process.env.DAY_OFF_PICKS_ENABLED = 'true';
         try {
             const response = await GET(new Request('https://kezek.test/api/staff/me/time-off?from=2026-11-23&to=2026-12-06'));
             expect(calls).toEqual(expect.arrayContaining([['select', 'date_from,date_to,kind']]));
             expect((await response.json()).data.items).toEqual([{ ...items[0], kind: 'absence' }]);
         } finally {
-            delete process.env.SCHEDULE_V2_ENABLED;
             delete process.env.DAY_OFF_PICKS_ENABLED;
         }
     });

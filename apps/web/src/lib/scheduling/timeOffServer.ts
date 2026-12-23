@@ -1,11 +1,10 @@
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
-import { explicitSchedulingEnabled } from './config';
 import { blockingFromError, bookingConflictResponse } from './conflictBookings';
 import { validDate } from './model';
 
-import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
+import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { BizAccessError, getBizContextForManagers } from '@/lib/authBiz';
 import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { mapAbsenceResult, mapReleaseResult } from '@/lib/dayOff/dayOffMappers';
@@ -50,7 +49,6 @@ export function withTimeOffKind<T extends Record<string, unknown>>(row: T): T & 
  * is called with the flag off too. Without it the bookings refuse the absence, as old app builds expect.
  */
 export async function staffTimeOffHttp(request: Request, staffId: string) {
-    if (!explicitSchedulingEnabled()) return featureDisabledResponse('Новая модель расписаний ещё не включена.');
     try {
         if (!uuid.test(staffId)) return createErrorResponse('not_found', 'Сотрудник не найден.', undefined, 404);
         const context = await getBizContextForManagers();

@@ -24,7 +24,7 @@ declare
     v_owner uuid := gen_random_uuid(); v_coowner uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_admin2 uuid := gen_random_uuid();
     v_master uuid := gen_random_uuid(); v_stranger uuid := gen_random_uuid(); v_user uuid;
     v_biz uuid := gen_random_uuid(); v_branch uuid := gen_random_uuid(); v_branch2 uuid := gen_random_uuid();
-    v_staff uuid := gen_random_uuid(); v_legacy uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
+    v_staff uuid := gen_random_uuid(); v_staff2 uuid := gen_random_uuid(); v_cut uuid := gen_random_uuid();
     v_today date := (now() at time zone 'Asia/Bishkek')::date; v_day date := (now() at time zone 'Asia/Bishkek')::date + 2;
     v_open jsonb := '[{"start":"08:00","end":"22:00"}]'; v_work jsonb := '{"intervals":[{"start":"08:00","end":"22:00"}],"breaks":[]}';
     v_off jsonb := '{"intervals":[],"breaks":[]}'; v_week jsonb; v_json jsonb; v_text text; v_before text;
@@ -61,24 +61,25 @@ begin
     insert into public.user_roles(user_id, biz_id, role_id) select v_coowner, v_biz, id from public.roles where key = 'owner';
     insert into public.branch_admins(branch_id, user_id) values (v_branch, v_admin), (v_branch2, v_admin2);
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values
-        (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_legacy, v_biz, v_branch, 'Probe Legacy', null, true);
+        (v_staff, v_biz, v_branch, 'Probe Master', v_master, true), (v_staff2, v_biz, v_branch, 'Probe Second', null, true);
     insert into public.services(id, biz_id, branch_id, name_ru, name_ky, name_en, duration_min, price_from, price_to, active)
         values (v_cut, v_biz, v_branch, 'Стрижка', 'Чач кыркуу', 'Haircut', 30, 100, 100, true);
     insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks)
         select v_biz, b, d, v_open, '[]' from unnest(array[v_branch, v_branch2]) b cross join generate_series(0, 6) d;
-    insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz, v_legacy, v_branch, v_today);
-    insert into public.working_hours(biz_id, staff_id, day_of_week, intervals, breaks) select v_biz, v_legacy, d, v_open, '[]' from generate_series(0, 6) d;
+    insert into public.staff_branch_assignments(biz_id, staff_id, branch_id, valid_from) values (v_biz, v_staff2, v_branch, v_today);
+    insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+        select v_staff2, v_biz, v_branch, 'week', v_today, jsonb_object_agg(d::text, jsonb_build_object('intervals', v_open, 'breaks', '[]'::jsonb)), 1, private.day_off_system_actor() from generate_series(1, 7) d;
     select jsonb_object_agg(k::text, v_work) into v_week from generate_series(1, 7) k;
     v_json := public.publish_staff_schedule(v_staff, v_biz, v_owner, 0, 'week', v_today, v_branch, v_week);
     if not (v_json ->> 'ok')::boolean then raise exception 'PROBE: the first week %', v_json; end if;
 
-    -- The master with a published week: two visits on the first closed day, one on the third, one after. The one without versions: a visit and a hold.
+    -- The first master: two visits on the first closed day, one on the third, one after. The second one: a visit and a hold.
     execute format(c_book, v_biz, v_branch, v_cut, v_staff, v_day + time '10:00', v_day + time '10:00', 'confirmed', null) into v_first;
     execute format(c_book, v_biz, v_branch, v_cut, v_staff, v_day + time '12:00', v_day + time '12:00', 'confirmed', null) into v_second;
     execute format(c_book, v_biz, v_branch, v_cut, v_staff, v_day + 2 + time '10:00', v_day + 2 + time '10:00', 'confirmed', null) into v_third;
     execute format(c_book, v_biz, v_branch, v_cut, v_staff, v_day + 3 + time '10:00', v_day + 3 + time '10:00', 'confirmed', null) into v_later;
-    execute format(c_book, v_biz, v_branch, v_cut, v_legacy, v_day + time '10:00', v_day + time '10:00', 'confirmed', null) into v_old;
-    execute format(c_book, v_biz, v_branch, v_cut, v_legacy, v_day + time '15:00', v_day + time '15:00', 'hold', now() + interval '2 minutes') into v_hold;
+    execute format(c_book, v_biz, v_branch, v_cut, v_staff2, v_day + time '10:00', v_day + time '10:00', 'confirmed', null) into v_old;
+    execute format(c_book, v_biz, v_branch, v_cut, v_staff2, v_day + time '15:00', v_day + time '15:00', 'hold', now() + interval '2 minutes') into v_hold;
     v_before := (select string_agg(md5(b::text), ',' order by b.id) from public.bookings b where b.biz_id = v_biz)
         || (select count(*) from public.booking_notification_outbox o join public.bookings b on b.id = o.booking_id where b.biz_id = v_biz);
 
@@ -101,9 +102,9 @@ begin
     v_json := public.create_staff_absence(v_coowner, v_biz, v_staff, v_day, v_day + 2, 'probe', false, true);
     if v_json ->> 'ok' is distinct from 'true' or v_json ->> 'open_bookings' is distinct from '3' then raise exception 'PROBE: closing the days %', v_json; end if;
     v_absence := (v_json ->> 'id')::uuid;
-    v_json := public.create_staff_absence(v_owner, v_biz, v_legacy, v_day, v_day, null, false, true);
-    if v_json ->> 'open_bookings' is distinct from '1' then raise exception 'PROBE: closing the day without versions %', v_json; end if;
-    v_json := public.create_staff_absence(v_owner, v_biz, v_legacy, v_day + 5, v_day + 5, null, false, true);
+    v_json := public.create_staff_absence(v_owner, v_biz, v_staff2, v_day, v_day, null, false, true);
+    if v_json ->> 'open_bookings' is distinct from '1' then raise exception 'PROBE: closing the day of the second master %', v_json; end if;
+    v_json := public.create_staff_absence(v_owner, v_biz, v_staff2, v_day + 5, v_day + 5, null, false, true);
     if v_json ->> 'open_bookings' is distinct from '0' or exists (select 1 from public.staff_time_off where id = (v_json ->> 'id')::uuid and open_bookings_accepted) then
         raise exception 'PROBE: an empty day is marked %', v_json;
     end if;
@@ -113,7 +114,7 @@ begin
     end if;
 
     -- 3. Nothing new lands there: a booking, a hold being confirmed, a move, a later end. A visit that ended earlier is not new.
-    foreach v_user in array array[v_staff, v_legacy] loop
+    foreach v_user in array array[v_staff, v_staff2] loop
         v_text := pg_temp.refusal(format(c_book, v_biz, v_branch, v_cut, v_user, v_day + time '17:00', v_day + time '17:00', 'confirmed', null));
         if v_text <> 'SCHEDULE_OUTSIDE_WORKING_HOURS' then raise exception 'PROBE: a new booking on a closed day: %', v_text; end if;
         if exists (select 1 from public.resolve_staff_day(v_user, v_day) r where jsonb_array_length(r.intervals) > 0) then raise exception 'PROBE: the closed day has hours'; end if;
@@ -138,7 +139,7 @@ begin
     if public.bookings_to_decide(v_coowner, v_biz) ->> 'total' <> '4' or public.bookings_to_decide(v_admin, v_biz) ->> 'total' <> '4' then
         raise exception 'PROBE: a manager or the branch admin does not see the list';
     end if;
-    if public.bookings_to_decide(v_owner, v_biz, v_staff) ->> 'total' <> '3' or public.bookings_to_decide(v_owner, v_biz, v_legacy) ->> 'total' <> '1' then
+    if public.bookings_to_decide(v_owner, v_biz, v_staff) ->> 'total' <> '3' or public.bookings_to_decide(v_owner, v_biz, v_staff2) ->> 'total' <> '1' then
         raise exception 'PROBE: the list of one master';
     end if;
     foreach v_user in array array[v_admin2, v_master, v_stranger, null] loop
@@ -167,13 +168,13 @@ begin
     -- A transfer away from the visits is no longer refused (20261231340000): it names them in its answer. Undone at once, so the
     -- rest of the probe sees the master where he was.
     begin
-        v_json := public.transfer_staff_home(v_legacy, v_biz, v_owner, v_branch, v_branch2);
+        v_json := public.transfer_staff_home(v_staff2, v_biz, v_owner, v_branch, v_branch2);
         raise exception using errcode = 'PRBUN', message = v_json::text;
     exception when sqlstate 'PRBUN' then v_json := sqlerrm::jsonb;
     end;
     if v_json ->> 'note' is distinct from 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED'
        or v_json -> 'left_bookings' is distinct from jsonb_build_object('total', 2, 'ids', jsonb_build_array(v_old, v_hold))
-       or (select branch_id from public.staff where id = v_legacy) is distinct from v_branch then
+       or (select branch_id from public.staff where id = v_staff2) is distinct from v_branch then
         raise exception 'PROBE: a transfer away from the visits: %', v_json;
     end if;
 

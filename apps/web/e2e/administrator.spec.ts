@@ -6,15 +6,15 @@
  * - владелец снимает администратора, и следующий же запрос получает отказ.
  *
  * Свой салон и свои аккаунты на каждый запуск: администратор здесь не мастер, не владелец и не клиент салона.
- * SUPPLIES_ENABLED=true, SCHEDULE_V2_ENABLED=true и DAY_OFF_PICKS_ENABLED=true (сервер и запуск): расходники и выходные тоже
- * проверяются, иначе они выключены до всякой проверки прав.
+ * SUPPLIES_ENABLED=true и DAY_OFF_PICKS_ENABLED=true (сервер и запуск): расходники и выходные тоже проверяются, иначе они
+ * выключены до всякой проверки прав.
  * E2E_SHOTS_DIR=<dir>: экраны 375 px на русском и кыргызском, в светлой и тёмной теме.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { createSessionCookies } from './authHelpers';
 import { expect, test, waitForHydration, type Browser, type Page } from './fixtures';
-import { businessDate, pickStripDay } from './flows';
+import { businessDate, pickStripDay, publishedWeek } from './flows';
 import { getBaseUrl, readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('administrator.spec.ts', ['E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']);
@@ -57,7 +57,7 @@ async function createSalon() {
         const staff = await insert('staff', { biz_id: biz, branch_id: branch, full_name: name, is_active: true, percent_master: 60, percent_salon: 40 });
         await insert('staff_branch_assignments', { biz_id: biz, staff_id: staff, branch_id: branch, valid_from: '2026-01-01' });
         await insert('service_staff', { service_id: service, staff_id: staff, is_active: true });
-        for (let day = 0; day < 7; day++) await insert('working_hours', { biz_id: biz, staff_id: staff, day_of_week: day, intervals, breaks: [] });
+        await insert('staff_schedule_versions', publishedWeek({ biz_id: biz, branch_id: branch, staff_id: staff }, intervals));
         return staff;
     };
     const centre = await branchOf('E2E Центр');
@@ -265,15 +265,14 @@ test('администратор: приглашение, работа с зап
             await expect(desk.getByRole('heading', { name: 'Нет доступа к кабинету управления' }), path).toBeVisible({ timeout: 60_000 });
             await expect(desk.getByRole('link', { name: 'Финансы' }), path).toHaveCount(0);
         }
-        // A feature that is off in this environment answers 503 to everybody, before any question of rights.
-        const schedule = process.env.SCHEDULE_V2_ENABLED === 'true';
         // Each with the parameters the owner's screen sends: 403 is about the person, not about the request.
         const period = `dateFrom=${businessDate(-7)}&dateTo=${businessDate(0)}`;
         for (const path of [
             'finance/all', `finance/cash-report?date=${businessDate(0)}`, `finance/lines?${period}`, `finance/packages?${period}`, `finance/payouts?${period}`, `finance/${salon.master}/stats`, `staff/${salon.master}/payouts?${period}`,
             `staff/${salon.master}/finance?date=${businessDate(0)}`, `staff/${salon.master}/finance/stats`, 'reports', 'overview', 'analytics/overview', 'rankings', 'billing', 'contact-settings', 'sections', 'weekly-digest', 'visit-packages',
             'visit-package-plans', 'administrators', 'staff', 'services', 'booking-cancel-setting', `queue?branch_id=${salon.centre}`, ...(process.env.SUPPLIES_ENABLED === 'true' ? ['supplies', `supplies/history?branchId=${salon.centre}`] : []),
-            ...(schedule && process.env.DAY_OFF_PICKS_ENABLED === 'true' ? ['days-off'] : []),
+            // A feature that is off in this environment answers 503 to everybody, before any question of rights.
+            ...(process.env.DAY_OFF_PICKS_ENABLED === 'true' ? ['days-off'] : []),
         ]) expect((await desk.request.get(`/api/dashboard/${path}`)).status(), path).toBe(403);
         expect((await desk.request.get(`/api/mobile/manager/bookings?bizId=${salon.biz}&scope=today`)).status()).toBe(403);
         const key = `p:${PHONE}`;
@@ -282,10 +281,8 @@ test('администратор: приглашение, работа с зап
         }
         for (const [method, path, data] of [
             ['post', '/api/dashboard/administrators/invitations', { all_branches: true, branch_ids: [], user_id: null }], ['patch', `/api/dashboard/administrators/${salon.desk.id}`, { all_branches: true, branch_ids: [] }],
-            ...(schedule ? [
-                ['post', `/api/staff/${salon.master}/time-off`, { from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['get', '/api/branches/closures', undefined],
-                ['post', '/api/branches/closures', { branchIds: [salon.centre], from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['patch', '/api/branches/closures', { ids: [salon.centre] }],
-            ] as const : []),
+            ['post', `/api/staff/${salon.master}/time-off`, { from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['get', '/api/branches/closures', undefined],
+            ['post', '/api/branches/closures', { branchIds: [salon.centre], from: businessDate(5), to: businessDate(5), closeWithBookings: true }], ['patch', '/api/branches/closures', { ids: [salon.centre] }],
             ['post', `/api/staff/${salon.master}/dismiss`, {}],
             ['post', `/api/bookings/${salon.past}/mark-attendance`, { attended: true }],
         ] as const) {
