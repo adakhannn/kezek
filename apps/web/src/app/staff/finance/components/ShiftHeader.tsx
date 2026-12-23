@@ -21,7 +21,7 @@ export function ShiftHeader({ timezone, shiftDate, shift, status }: ShiftHeaderP
     const { t, locale } = useLanguage();
 
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
+        <div className="flex flex-col sm:shrink-0 sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
             <div className="flex items-start gap-4 flex-1 flex-col md:flex-row">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
