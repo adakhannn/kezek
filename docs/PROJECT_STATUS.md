@@ -4,7 +4,7 @@
 
 ## Что это и где работает
 
-- **Сайт и API:** https://kezek.vercel.app (Vercel, выкатка из `main` автоматически). Домен kezek.kg потерян; что меняется при переезде на новый домен — [DOMAIN_LOSS_RUNBOOK](DOMAIN_LOSS_RUNBOOK.md).
+- **Сайт и API:** https://kezek.vercel.app (Vercel Pro, выкатка из `main` автоматически). Домен kezek.kg потерян; что меняется при переезде на новый домен — [DOMAIN_LOSS_RUNBOOK](DOMAIN_LOSS_RUNBOOK.md).
 - **База:** Supabase (прод). Миграции применяются по [APPLY_MIGRATIONS](../supabase/APPLY_MIGRATIONS.md); пустая база поднимается из репозитория (`pnpm db:start:check`, baseline + миграции + seed), это проверяет CI.
 - **Приложение:** Expo / React Native (`apps/mobile`) для клиента, мастера и владельца; администрирование только на сайте. Изменения приложения копятся до одной итоговой сборки EAS.
 - **Данные на проде пока тестовые:** до запуска их можно добавлять и удалять; схему, переменные окружения и аккаунты — нет.
