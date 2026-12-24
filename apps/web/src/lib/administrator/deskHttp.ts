@@ -147,7 +147,7 @@ export async function runAdministratorQueueAddHttp(req: Request): Promise<NextRe
             biz_id: actor.branch.bizId, branch_id: actor.branch.id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
             client_id: null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
         },
-    }, scope);
+    }, scope, () => actor.branch.timeZone);
     return result.ok ? createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed }) : result.response;
 }
 

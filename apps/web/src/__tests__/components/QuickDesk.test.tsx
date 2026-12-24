@@ -125,13 +125,20 @@ it('renders booking failures rather than silently resetting the form', async () 
     expect((screen.getByLabelText('Услуга') as HTMLSelectElement).value).toBe('service1');
 });
 
-it('requires client data in new-client mode instead of using the no-client payload', async () => {
+it('a new client without a name or a phone: the button works, says what is missing and books nothing', async () => {
     render(<QuickDesk {...props} />); chooseVisit();
     await waitFor(() => expect(createButton().disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', {name: 'Новый клиент Звонок/лично'}));
-    expect(createButton().disabled).toBe(true);
-    fireEvent.change(screen.getByPlaceholderText('Имя'), {target: {value: 'LIVE TEST'}});
-    expect(createButton().disabled).toBe(true);
+    fireEvent.click(createButton());
+    expect(await screen.findByText('Введите имя клиента')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Имя'), {target: {value: 'L'}});
+    fireEvent.click(createButton());
+    expect(await screen.findByText('Имя: от 2 до 100 символов')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Имя'), {target: {value: 'LIVE TEST'}});
+    fireEvent.click(createButton());
+    expect(await screen.findByText('Введите телефон клиента')).toBeTruthy();
+    expect(createInternalBooking).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Телефон'), {target: {value: '+996500123456'}});
-    expect(createButton().disabled).toBe(false);
+    fireEvent.click(createButton());
+    await waitFor(() => expect(createInternalBooking).toHaveBeenCalledWith(expect.objectContaining({clientName: 'LIVE TEST', clientPhone: '+996500123456'})));
 });

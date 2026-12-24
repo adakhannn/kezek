@@ -19,7 +19,7 @@ export const queueEn: Record<keyof typeof queueRu, string> = {
     'queue.walkInClient': 'Walk-in client',
     'queue.entry.planned': 'About {time}',
     'queue.entry.waited': 'waiting {minutes} min',
-    'queue.entry.waitedJustNow': 'just now',
+    'queue.entry.waitedJustNow': 'waiting less than a minute',
     'queue.entry.calledAgo': 'Called {minutes} min ago',
     'queue.entry.calledNow': 'Called just now',
     'queue.entry.callAloud': "The client won't get a message: call them by voice.",

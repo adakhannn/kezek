@@ -34,16 +34,14 @@ export function slotClientPayload(state: SlotClientState): SlotClientResult {
     }
     const name = state.newClientName.trim();
     const phone = phoneToSend(state.newClientPhone);
-    if (!validateName(name, true).valid) return { ok: false, error: 'manageStaff.bookings.desk.errors.nameRequired' };
+    if (!validateName(name, true).valid) return { ok: false, error: name ? 'ops.desk.errors.nameLength' : 'manageStaff.bookings.desk.errors.nameRequired' };
     if (!validatePhone(phone, true).valid) return { ok: false, error: phone ? 'ui.phone.invalid' : 'manageStaff.bookings.desk.errors.phoneRequired' };
     return { ok: true, payload: { clientId: null, clientName: name, clientPhone: phone } };
 }
 
-/** The confirm button is enabled only when the chosen client is complete enough to try. */
+/** An account must be chosen before the confirm button works. For a new client it works at once, and slotClientPayload says what is missing. */
 export function canSubmitSlotClient(state: SlotClientState): boolean {
-    return state.mode === 'none'
-        || (state.mode === 'existing' && !state.searchLoading && state.foundUsers.some((user) => user.id === state.selectedClientId))
-        || (state.mode === 'new' && !!state.newClientName.trim() && !!state.newClientPhone.trim());
+    return state.mode !== 'existing' || (!state.searchLoading && state.foundUsers.some((user) => user.id === state.selectedClientId));
 }
 
 /** The body of POST /api/bookings/internal for one service (createInternalBooking, mode simple). */

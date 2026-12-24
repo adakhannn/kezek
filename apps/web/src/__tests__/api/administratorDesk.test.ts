@@ -169,6 +169,15 @@ test('the queue: no client account, a reason to take somebody out, and only know
     expect(board.data.staff[0].entries[0]).toMatchObject({ client_name: 'Нурия', client_phone_masked: '•••• 34 56' });
 });
 
+test('too long a wait: the desk hears until when, in the time of its branch', async () => {
+    rpc.mockImplementation(async (name: string) => name === 'walk_in_join'
+        ? { data: null, error: { message: 'WALK_IN_WAIT_TOO_LONG', code: 'P0001' } }
+        : { data: { available: false, reason: 'wait_too_long', eta_start: '2026-12-17T13:15:00Z', options: [] }, error: null });
+    const response = await queueAdd(post({ branch_id: HERE, staff_id: STAFF, service_ids: [SERVICE] }));
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain('до 19:15');
+});
+
 test('the queue beside the bookings by time: names and times, never a number, a sum or a booking of another branch', async () => {
     const later = { id: id(9), start_at: booking.end_at, staff_name: 'Бермет', client_phone: PHONE };
     const member = {

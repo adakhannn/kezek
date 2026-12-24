@@ -100,4 +100,17 @@ describe('StaffCreateBookingScreen (web /staff/bookings "Создать запи
         fireEvent.changeText(screen.getByTestId('staff-booking-client-phone'), '+996555123456');
         expect(screen.queryByRole('alert')).toBeNull();
     });
+
+    test('without a name and a phone the button works, and the empty fields say so', async () => {
+        (apiRequest as jest.Mock).mockClear();
+        render(<QueryClientProvider client={createTestQueryClient()}><StaffCreateBookingScreen /></QueryClientProvider>);
+
+        fireEvent.press(await screen.findByTestId('staff-booking-service-s1'));
+        await waitFor(() => expect(mockedSupabase.rpc).toHaveBeenCalled());
+        await waitFor(() => {
+            fireEvent.press(screen.getAllByText('Создать запись').at(-1)!);
+            expect(screen.getAllByRole('alert')).toHaveLength(2);
+        });
+        expect(apiRequest).not.toHaveBeenCalledWith('/api/bookings/internal', expect.anything());
+    });
 });

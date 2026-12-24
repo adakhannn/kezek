@@ -71,6 +71,11 @@ export function WalkInQueueColumn({
     const range = (visit: { start_at: string; end_at: string }) => `${clockTime(visit.start_at, timezone)}–${clockTime(visit.end_at, timezone)}`;
     const byTime = (key: I18nKey, booking: { start_at: string; end_at: string; client_name?: string | null }) =>
         fill(key, { client: isDeletedClientName(booking.client_name) ? t('clients.deleted') : booking.client_name || t('queue.byTime.client'), time: range(booking) });
+    /** «ждёт 7 мин»: within the first minute there is no number to say. */
+    const since = (iso: string | null | undefined, minutes: I18nKey, justNow: I18nKey) => {
+        const passed = minutesSince(iso, now);
+        return passed > 0 ? fill(minutes, { min: String(passed) }) : t(justNow);
+    };
     const caption = 'type-caption text-[var(--text-muted)]';
 
     const button = (entry: QueueEntry, action: QueueAction, timedOut = false) => (
@@ -129,8 +134,8 @@ export function WalkInQueueColumn({
     function active(entry: QueueEntry) {
         const timedOut = callTimedOut(entry, callTimeoutMin, now);
         const timing = entry.status === 'waiting'
-            ? `${fill('queue.eta', { time: clockTime(entry.eta_start ?? entry.start_at, timezone) })} · ${fill('queue.waitedMin', { min: String(minutesSince(entry.joined_at, now)) })}`
-            : entry.status === 'called' ? fill('queue.calledAgo', { min: String(minutesSince(entry.called_at, now)) })
+            ? `${fill('queue.eta', { time: clockTime(entry.eta_start ?? entry.start_at, timezone) })} · ${since(entry.joined_at, 'queue.waitedMin', 'queue.waitedNow')}`
+            : entry.status === 'called' ? since(entry.called_at, 'queue.calledAgo', 'queue.calledNow')
                 : fill('queue.planned', { time: range(entry) });
         const badge = (
             <Badge variant={entry.status === 'serving' ? 'success' : entry.status === 'called' ? (timedOut ? 'warning' : 'accent') : 'neutral'}>

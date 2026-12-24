@@ -52,9 +52,8 @@ export function quickDeskClientPayload(state: ClientState, t: Translate):
 
 /** Whether the client part allows the "Create booking" button (website canSubmitClient). */
 export function canSubmitClient(state: ClientState): boolean {
-    if (state.mode === 'none') return true;
-    if (state.mode === 'existing') return !state.searchLoading && state.foundUsers.some((user) => user.id === state.selectedClientId);
-    return !!state.newClientName.trim() && !!state.newClientPhone.trim();
+    // A new client: the button works, and quickDeskClientPayload says which field is missing.
+    return state.mode !== 'existing' || (!state.searchLoading && state.foundUsers.some((user) => user.id === state.selectedClientId));
 }
 
 /** Masters at another branch than their home one that day (web useTemporaryTransfers). */

@@ -22,7 +22,7 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.bookings.desk.clientPhone': 'Phone',
     'manageStaff.bookings.desk.date': 'Date',
     'manageStaff.bookings.desk.errors.nameRequired': 'Enter the client\'s name',
-    'manageStaff.bookings.desk.errors.phoneRequired': 'Enter a valid phone number',
+    'manageStaff.bookings.desk.errors.phoneRequired': 'Enter the client\'s phone number',
     'manageStaff.bookings.desk.errors.selectClient': 'Select client',
     'manageStaff.bookings.desk.noResults': 'Nothing found',
     'manageStaff.bookings.desk.noServices': 'No services in branch',

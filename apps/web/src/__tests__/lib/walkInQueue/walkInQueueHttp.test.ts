@@ -228,6 +228,23 @@ describe('reception', () => {
         expect((await response.json()).error).toBe('walk_in_client_unknown');
     });
 
+    test('too long a wait: the desk and the master are told until when, in the time of the business', async () => {
+        admin.from.mockImplementation(((table: string) => {
+            const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: table === 'businesses' ? { tz: 'Asia/Almaty' } : { biz_id: 'biz-1' }, error: null }) };
+            return chain;
+        }) as never);
+        admin.rpc.mockImplementation(async (name: string) => name === 'walk_in_join'
+            ? { data: null, error: { message: 'WALK_IN_WAIT_TOO_LONG', code: 'P0001' } }
+            : { data: { available: false, reason: 'wait_too_long', eta_start: '2026-12-24T13:15:00+00:00', options: [] }, error: null });
+        const desk = await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', { branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE] }));
+        const master = await runStaffQueueAddHttp(json('http://localhost/api/staff/queue', { service_ids: [SERVICE] }));
+        for (const response of [desk, master]) {
+            expect(response.status).toBe(409);
+            expect((await response.json()).message).toContain('до 18:15');
+        }
+        expect(admin.rpc.mock.calls.filter(([name]) => name === 'walk_in_preview').map(([, args]) => args.p_origin)).toEqual(['reception', 'staff']);
+    });
+
     test('«Начать» says whom it finished and that the visit goes on after hours; «Вернуть в очередь» is a command like the others', async () => {
         admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'serving' }, changed: true, moved: true, conflict: null, notify_event_id: null, over_hours: true, finished: [KEY], released: false }, error: null });
         const started = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/start`, {}), params({ id: ENTRY }), 'start');

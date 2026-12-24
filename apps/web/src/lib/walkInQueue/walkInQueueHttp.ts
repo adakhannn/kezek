@@ -29,6 +29,7 @@ import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authB
 import { cancelReasonResponse, readCancelReason } from '@/lib/bookingCancelReason';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
+import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
 import { logError } from '@/lib/log';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
@@ -234,7 +235,7 @@ export async function runReceptionQueueAddHttp(req: Request): Promise<NextRespon
             biz_id: actor.bizId, branch_id: body.data.branch_id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
             ...deskClientPayload(body.data),
         },
-    }, scope);
+    }, scope, () => loadBusinessTimeZone(actor.bizId, admin));
     if (!result.ok) return result.response;
     return createSuccessResponse(result.data);
 }
@@ -312,13 +313,14 @@ export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> 
     if (!branchId) return branchNotFound();
     const budget = await checkRateLimit(req, { ...DESK_ADD_LIMIT, identifier: staff.userId }, '/api/staff/queue');
     if (!budget.success) return rateLimitDeniedResponse(budget);
-    const result = await joinQueue(getServiceClient(), {
+    const admin = getServiceClient();
+    const result = await joinQueue(admin, {
         requestId: identity.requestId, actorId: staff.userId, origin: 'staff',
         payload: {
             biz_id: staff.bizId, branch_id: branchId, staff_id: staff.staffId, service_ids: body.data.service_ids,
             ...deskClientPayload(body.data),
         },
-    }, scope);
+    }, scope, () => loadBusinessTimeZone(staff.bizId, admin));
     if (!result.ok) return result.response;
     return createSuccessResponse(result.data);
 }

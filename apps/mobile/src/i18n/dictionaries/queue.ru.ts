@@ -21,7 +21,7 @@ export const queueRu = {
     'queue.walkInClient': 'Клиент в зале',
     'queue.entry.planned': 'Примерно в {time}',
     'queue.entry.waited': 'ждёт {minutes} мин',
-    'queue.entry.waitedJustNow': 'только что',
+    'queue.entry.waitedJustNow': 'ждёт меньше минуты',
     'queue.entry.calledAgo': 'Позвали {minutes} мин назад',
     'queue.entry.calledNow': 'Позвали только что',
     'queue.entry.callAloud': 'Сообщение клиенту не придёт: позовите голосом.',

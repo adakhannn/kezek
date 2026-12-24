@@ -9,6 +9,7 @@ import type { FoundUser } from './useQuickDeskClient';
 
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { useDashboardSections } from '@/app/dashboard/components/DashboardBizContext';
+import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 
 type TranslateFn = (key: string, fallback: string) => string;
@@ -160,12 +161,12 @@ export function QuickDeskClientSection({
                         {t('bookings.desk.clientNew.formHint', '')}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
-                        <input
-                            type="text"
+                        <Input
+                            aria-label={t('bookings.desk.clientName', '')}
+                            placeholder={t('bookings.desk.clientName', '')}
+                            autoComplete="off"
                             value={newClientName}
                             onChange={(e) => setNewClientName(e.target.value)}
-                            placeholder={t('bookings.desk.clientName', '')}
-                            className="rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]"
                         />
                         <PhoneField
                             aria-label={t('bookings.desk.clientPhone', '')}

@@ -9,7 +9,7 @@ export default async function AdministratorQueuePage({ searchParams }: { searchP
     const { admin, branches } = await administratorPage('/administrator/queue');
     const branch = chosenBranch(branches, query.branch);
     if (!branch) return <NoDesk />;
-    const { services } = await readDeskOptions(admin, branch);
+    const { services, staff } = await readDeskOptions(admin, branch);
     return (
         <>
             <DeskHeader tab="queue" branches={branches} branchId={branch.id} />
@@ -18,6 +18,7 @@ export default async function AdministratorQueuePage({ searchParams }: { searchP
                 desk
                 branches={[{ id: branch.id, name: branch.name }]}
                 services={services.map((service) => ({ ...service, branch_id: branch.id }))}
+                performers={staff}
                 timezone={branch.timeZone}
             />
         </>

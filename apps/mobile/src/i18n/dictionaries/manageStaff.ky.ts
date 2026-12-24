@@ -22,7 +22,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.bookings.desk.clientPhone': 'Телефон',
     'manageStaff.bookings.desk.date': 'Дата',
     'manageStaff.bookings.desk.errors.nameRequired': 'Кардардын атын жазыңыз',
-    'manageStaff.bookings.desk.errors.phoneRequired': 'Туура телефон номерин жазыңыз',
+    'manageStaff.bookings.desk.errors.phoneRequired': 'Кардардын телефонун жазыңыз',
     'manageStaff.bookings.desk.errors.selectClient': 'Кардарды тандаңыз',
     'manageStaff.bookings.desk.noResults': 'Эч нерсе табылган жок',
     'manageStaff.bookings.desk.noServices': 'Филиалда кызматтар жок',

@@ -1,7 +1,7 @@
 'use client';
 
 import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { ServiceRow } from './bookingsViewTypes';
 import { foundUserFromLookup, type FoundUser } from './useQuickDeskClient';
@@ -11,6 +11,7 @@ import { clockTime, serviceName, type QueueEntry, type QueueStaff } from './walk
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { lookupClients } from '@/app/dashboard/clients/clientCardApi';
 import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
+import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -24,7 +25,7 @@ const MAX_SERVICES = 5;
 
 /**
  * «Добавить в очередь» at the reception (docs/WALK_IN_QUEUE.md §11): a master or «Любой мастер», 1-5
- * services of the branch, and the client: «Клиент в зале», a name and phone, or one found by «Из базы»
+ * services they perform, and the client: «Клиент в зале», a name and phone, or one found by «Из базы»
  * (POST /api/dashboard/clients/lookup, client card step 3). An account goes with the phone/e-mail the lookup returned
  * (a client of the business, or the confirmed contact typed: 20261214090000); a guest goes with its name and phone. A master adds to
  * their own queue: no choice of a master there.
@@ -40,6 +41,9 @@ export function WalkInQueueAddForm({
     newRequestId,
     accountLookup = true,
     own = false,
+    performs = () => true,
+    servicesState = null,
+    onRetryServices,
 }: {
     branchId: string;
     services: ServiceRow[];
@@ -53,6 +57,11 @@ export function WalkInQueueAddForm({
     accountLookup?: boolean;
     /** The master's own queue. */
     own?: boolean;
+    /** Whether this master performs the service. Left out: nobody told, the server decides. */
+    performs?: (staffId: string, serviceId: string) => boolean;
+    /** Who performs what is being read, or could not be: then no service is offered by guess (FE-08). */
+    servicesState?: 'loading' | 'failed' | null;
+    onRetryServices?: () => void;
 }) {
     const { t, locale } = useLanguage();
     const bizId = useDashboardBizId();
@@ -69,8 +78,14 @@ export function WalkInQueueAddForm({
     // A retry of the same form keeps its Idempotency-Key; any change makes a new request.
     const requestId = useRef<string | null>(null);
 
-    const branchServices = useMemo(() => services.filter((service) => service.branch_id === branchId), [services, branchId]);
+    const branchServices = services.filter((service) => service.branch_id === branchId);
     const bookable = staff.filter((member) => member.working_today && member.accepts !== false);
+    const master = bookable.some((member) => member.staff_id === staffId) ? staffId : '';
+    // «Любой мастер»: what somebody who takes the queue today performs.
+    const masters = master ? [master] : bookable.map((member) => member.staff_id);
+    const offered = own ? branchServices : branchServices.filter((service) => masters.some((id) => performs(id, service.id)));
+    // A service the chosen master does not perform is not on the screen and is not sent; it is back with a master who does it.
+    const chosen = serviceIds.filter((id) => offered.some((service) => service.id === id));
 
     function touched() {
         requestId.current = null;
@@ -80,7 +95,7 @@ export function WalkInQueueAddForm({
     function toggleService(id: string) {
         touched();
         setServiceIds((current) => current.includes(id) ? current.filter((value) => value !== id)
-            : current.length >= MAX_SERVICES ? current : [...current, id]);
+            : chosen.length >= MAX_SERVICES ? current : [...current, id]);
     }
 
     async function search() {
@@ -100,7 +115,7 @@ export function WalkInQueueAddForm({
     }
 
     async function submit() {
-        if (serviceIds.length === 0) {
+        if (chosen.length === 0) {
             setMessage({ variant: 'danger', text: t('queue.add.needServices', 'Выберите хотя бы одну услугу.') });
             return;
         }
@@ -120,7 +135,7 @@ export function WalkInQueueAddForm({
                     : { client_name: selected.full_name?.trim() || null, client_phone: selected.phone }
                 : {};
         requestId.current ??= newRequestId();
-        const answer = await onAdd({ branch_id: branchId, staff_id: staffId || null, service_ids: serviceIds, ...client }, requestId.current);
+        const answer = await onAdd({ branch_id: branchId, staff_id: master || null, service_ids: chosen, ...client }, requestId.current);
         if (!answer.ok) {
             setMessage({ variant: 'danger', text: answer.unknown ? t('reception.unknown.queueAdd') : answer.message ?? t('queue.add.failed', 'Не удалось добавить в очередь. Попробуйте ещё раз.') });
             return;
@@ -145,12 +160,11 @@ export function WalkInQueueAddForm({
     return (
         <Card variant="elevated" padding="lg" data-testid="walk-in-add-form">
             <h3 className="type-section-title text-[var(--text-primary)]">{t('queue.add.title', 'Добавить в очередь')}</h3>
-            {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
                 {own ? null : (
                     <Select
                         label={t('queue.add.staff', 'Мастер')}
-                        value={staffId}
+                        value={master}
                         onChange={(event) => { touched(); setStaffId(event.target.value); }}
                         data-testid="walk-in-add-staff"
                     >
@@ -161,16 +175,20 @@ export function WalkInQueueAddForm({
                 <fieldset>
                     <legend className="type-label text-[var(--text-secondary)]">{t('queue.add.services', 'Услуги')}</legend>
                     <p className="type-caption text-[var(--text-muted)]">{t('queue.add.servicesHint', 'Выберите от одной до пяти услуг.')}</p>
-                    {branchServices.length === 0 ? (
-                        <p className="type-caption mt-2 text-[var(--text-muted)]">{t('queue.add.noServices', 'В этом филиале нет услуг.')}</p>
+                    {servicesState === 'failed' ? (
+                        <LoadFailedNotice className="mt-2" title={t('bookings.desk.servicesLoadError', 'Не удалось загрузить услуги мастеров')} onRetry={onRetryServices} />
+                    ) : servicesState === 'loading' ? (
+                        <p role="status" className="type-caption mt-2 text-[var(--text-muted)]">{t('queue.add.servicesLoading')}</p>
+                    ) : offered.length === 0 ? (
+                        <p className="type-caption mt-2 text-[var(--text-muted)]">{t(own ? 'queue.add.noServicesPerformed' : branchServices.length === 0 ? 'queue.add.noServices' : masters.length === 0 ? 'queue.noStaff' : 'queue.add.noServicesPerformed')}</p>
                     ) : (
                         <div className="mt-2 flex max-h-48 flex-col gap-1 overflow-y-auto">
-                            {branchServices.map((service) => (
+                            {offered.map((service) => (
                                 <label key={service.id} className="flex min-h-[44px] items-center gap-2">
                                     <input
                                         type="checkbox"
-                                        className="h-4 w-4"
-                                        checked={serviceIds.includes(service.id)}
+                                        className="h-4 w-4 shrink-0"
+                                        checked={chosen.includes(service.id)}
                                         onChange={() => toggleService(service.id)}
                                     />
                                     <span className="type-body">{serviceName(service, locale)} · {t('queue.durationMin', '{min} мин').replace('{min}', String(service.duration_min))}</span>
@@ -251,9 +269,11 @@ export function WalkInQueueAddForm({
                     </div>
                 ) : null}
             </fieldset>
+            {/* Next to the button that was pressed: at the top of a long form the answer would be out of sight. */}
+            {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-5" /> : null}
             <div className="mt-5 flex flex-wrap gap-2">
                 <Button type="button" isLoading={busy} onClick={() => void submit()} data-testid="walk-in-add-submit">
-                    {t('queue.add.submit', 'Встать в очередь')}
+                    {t('queue.add.submit', 'Поставить в очередь')}
                 </Button>
                 <Button type="button" variant="ghost" onClick={onClose}>{t('queue.add.cancel', 'Отмена')}</Button>
             </div>

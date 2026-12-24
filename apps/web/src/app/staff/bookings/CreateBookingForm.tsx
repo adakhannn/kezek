@@ -202,11 +202,9 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
         const nameValidation = validateName(name, true);
         if (!nameValidation.valid) {
             toast.showError(
-                nameValidation.error ||
-                    t(
-                        'staff.cabinet.bookings.create.errors.nameRequired',
-                        'Введите имя клиента',
-                    ),
+                name
+                    ? t('staff.cabinet.bookings.create.errors.nameLength')
+                    : t('staff.cabinet.bookings.create.errors.nameRequired', 'Введите имя клиента'),
             );
             return;
         }
@@ -218,7 +216,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                     ? t('phoneField.invalid')
                     : t(
                           'staff.cabinet.bookings.create.errors.phoneRequired',
-                          'Введите корректный номер телефона',
+                          'Введите телефон клиента',
                       ),
             );
             return;
@@ -304,8 +302,8 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
         }
     }
 
-    const canCreate =
-        branchId && selectedServiceIds.length > 0 && slotStartISO && newClientName.trim() && newClientPhone.trim();
+    // Without a name or a phone the button works too: createBooking says what is missing.
+    const canCreate = branchId && selectedServiceIds.length > 0 && slotStartISO;
 
     return (
         <Card variant="elevated" className="p-6 space-y-6">

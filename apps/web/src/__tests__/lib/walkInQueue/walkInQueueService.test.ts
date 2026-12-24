@@ -1,6 +1,7 @@
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
+import { serverQueueEn } from '@/app/_components/i18n/dictionaries/serverQueue.en';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { logError } from '@/lib/log';
 import {
@@ -84,6 +85,68 @@ test('join answers the ticket and whether it was a replay', async () => {
     expect(result).toEqual({ ok: true, data: { entry, replayed: true } });
     expect(port.rpc).toHaveBeenCalledWith('walk_in_join', {
         p_request_id: 'r', p_payload: { biz_id: 'b', branch_id: 'br', staff_id: null, service_ids: ['s1'] }, p_actor: 'u', p_origin: 'reception',
+    });
+});
+
+describe('a refusal to the team says what to do with the client', () => {
+    const payload = { biz_id: 'b', branch_id: 'br', staff_id: 's1' as string | null, service_ids: ['v'] };
+    const late = (staff_id: string, eta_start: string | null, reason = 'wait_too_long') => ({ staff_id, available: false, reason, eta_start });
+    /** walk_in_join refuses with `code`; walk_in_preview answers `preview`. */
+    const refusing = (code: string, preview: { data?: unknown; error?: { message: string } } = {}) => ({
+        rpc: jest.fn(async (name: string) => name === 'walk_in_join' ? { data: null, error: { message: code, code: 'P0001' } }
+            : { data: preview.data ?? null, error: preview.error ?? null }),
+    });
+    const join = async (port: ReturnType<typeof refusing>, input: { origin?: 'reception' | 'staff' | 'client_web'; staffId?: string | null; timeZone?: () => string | Promise<string> } = {}) => {
+        const result = await joinQueue(port, {
+            requestId: 'r', actorId: 'u', origin: input.origin ?? 'reception', payload: { ...payload, staff_id: input.staffId === undefined ? 's1' : input.staffId },
+        }, 'T', input.timeZone);
+        if (result.ok) throw new Error('joined');
+        return { status: result.response.status, body: await result.response.json() as { error: string; message: string } };
+    };
+    const until = (time: string) => serverQueueRu['server.queue.teamWaitUntil'].replace('{time}', time);
+
+    test.each([
+        ['WALK_IN_FULL', 'walk_in_full', 'server.queue.teamFull'],
+        ['WALK_IN_NO_TIME_TODAY', 'walk_in_no_time_today', 'server.queue.teamNoTimeToday'],
+        ['WALK_IN_WAIT_TOO_LONG', 'walk_in_wait_too_long', 'server.queue.teamWaitTooLong'],
+    ] as const)('%s, the same code and status; the client hears the usual words', async (code, error, key) => {
+        for (const origin of ['reception', 'staff'] as const) {
+            const port = refusing(code);
+            expect(await join(port, { origin })).toEqual({ status: 409, body: expect.objectContaining({ error, message: serverQueueRu[key] }) });
+            // Nobody gave a time zone: the time is not asked for.
+            expect(port.rpc).toHaveBeenCalledTimes(1);
+        }
+        const client = await join(refusing(code), { origin: 'client_web' });
+        expect(client.body).toEqual(expect.objectContaining({ error, message: serverQueueRu[key.replace('team', '').replace(/queue\.(.)/, (_, first: string) => `queue.${first.toLowerCase()}`) as keyof typeof serverQueueRu] }));
+    });
+
+    test('a long wait names the time that was found, in the salon\'s time', async () => {
+        const port = refusing('WALK_IN_WAIT_TOO_LONG', { data: { ...late('s1', '2026-12-24T13:15:00+00:00'), options: [] } });
+        const refused = await join(port, { timeZone: async () => 'Asia/Bishkek' });
+        expect(refused.body.message).toBe(until('19:15'));
+        expect(port.rpc).toHaveBeenLastCalledWith('walk_in_preview', {
+            p_biz: 'b', p_branch: 'br', p_staff: 's1', p_service_ids: ['v'], p_actor: 'u', p_origin: 'reception',
+        });
+        expect(serverQueueEn['server.queue.teamWaitUntil']).toContain('{time}');
+    });
+
+    test('«Любой мастер»: the nearest of the masters who are only too far away', async () => {
+        const options = [late('s1', '2026-12-24T14:00:00+00:00'), late('s2', '2026-12-24T18:30:00+06:00'), late('s3', '2026-12-24T09:00:00+00:00', 'full'), late('s4', null)];
+        const refused = await join(refusing('WALK_IN_WAIT_TOO_LONG', { data: { available: false, reason: 'wait_too_long', eta_start: null, options } }), { staffId: null, timeZone: () => 'Asia/Bishkek' });
+        expect(refused.body.message).toBe(until('18:30'));
+    });
+
+    test.each([
+        ['the preview failed', { error: { message: 'WALK_IN_FORBIDDEN' } }],
+        ['meanwhile the wait is no longer too long', { data: { available: true, reason: null, eta_start: '2026-12-24T09:00:00+00:00', options: [] } }],
+        ['no time was found', { data: { ...late('s1', null), options: [] } }],
+    ])('%s: the answer goes out without a time', async (_, preview) => {
+        const refused = await join(refusing('WALK_IN_WAIT_TOO_LONG', preview), { timeZone: () => 'Asia/Bishkek' });
+        expect(refused).toEqual({ status: 409, body: expect.objectContaining({ error: 'walk_in_wait_too_long', message: serverQueueRu['server.queue.teamWaitTooLong'] }) });
+    });
+
+    test('any other refusal is the same for everybody', async () => {
+        expect((await join(refusing('WALK_IN_ALREADY_QUEUED'), { timeZone: () => 'Asia/Bishkek' })).body.message).toBe(serverQueueRu['server.queue.alreadyQueued']);
     });
 });
 

@@ -60,5 +60,5 @@ export function useServiceStaffMap(staff: StaffRow[]) {
     }, [serviceStaff]);
 
     const retry = useCallback(() => setAttempt((value) => value + 1), []);
-    return { serviceToStaffMap, error: failed, retry };
+    return { serviceToStaffMap, loading: serviceStaff === null && !failed, error: failed, retry };
 }

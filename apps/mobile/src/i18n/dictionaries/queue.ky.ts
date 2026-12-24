@@ -19,7 +19,7 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.walkInClient': 'Залдагы кардар',
     'queue.entry.planned': 'Болжол менен {time}',
     'queue.entry.waited': '{minutes} мүн. күтүүдө',
-    'queue.entry.waitedJustNow': 'азыр эле',
+    'queue.entry.waitedJustNow': 'бир мүнөттөн аз күтүүдө',
     'queue.entry.calledAgo': '{minutes} мүн. мурун чакырылды',
     'queue.entry.calledNow': 'Азыр эле чакырылды',
     'queue.entry.callAloud': 'Кардарга билдирүү барбайт: үн менен чакырыңыз.',

@@ -5,11 +5,14 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { walkInQueueEn } from '@/app/_components/i18n/dictionaries/walkInQueue.en';
 import { walkInQueueKy } from '@/app/_components/i18n/dictionaries/walkInQueue.ky';
 import { walkInQueueRu } from '@/app/_components/i18n/dictionaries/walkInQueue.ru';
+import { useServiceStaffMap } from '@/app/dashboard/bookings/components/useServiceStaffMap';
 import { QUEUE_POLL_MS } from '@/app/dashboard/bookings/components/useWalkInQueue';
 import { WalkInQueuePanel } from '@/app/dashboard/bookings/components/WalkInQueuePanel';
 import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+jest.mock('@/app/dashboard/bookings/components/useServiceStaffMap', () => ({ useServiceStaffMap: jest.fn() }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 
 const BRANCH = '11111111-1111-4111-8111-111111111111';
 const STAFF = '22222222-2222-4222-8222-222222222222';
@@ -94,6 +97,13 @@ test('one press ends the visit and calls the next one; while a called person is 
     expect(await screen.findByRole('button', { name: 'Начать: Айбек' })).toBeTruthy();
     expect(screen.queryByTestId('walk-in-call-next')).toBeNull();
     expect(screen.getByText('Позвали 1 мин назад')).toBeTruthy();
+});
+
+test('within the first minute there is no «0 мин»', async () => {
+    answers(board('staff', [entry('e0', 'called', { client_name: 'Айбек', called_at: inMin(-0.2) }), entry('e1', 'waiting', { joined_at: inMin(-0.5) })]));
+    renderPanel();
+    expect(await screen.findByText('Позвали только что')).toBeTruthy();
+    expect(screen.getByText('Примерно в 14:40 · ждёт меньше минуты')).toBeTruthy();
 });
 
 test('nobody was called: the screen says why instead of a silent reload', async () => {
@@ -334,9 +344,88 @@ test('a guest found in the business\'s clients goes with its name and phone; the
 test('adding without services is refused before any request', async () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('walk-in-add-open'));
-    fireEvent.click(screen.getByTestId('walk-in-add-submit'));
-    expect(await screen.findByText('Выберите хотя бы одну услугу.')).toBeTruthy();
+    const submit = screen.getByTestId('walk-in-add-submit');
+    fireEvent.click(submit);
+    const told = await screen.findByText('Выберите хотя бы одну услугу.');
+    // Between the last field and the button that was pressed: at the top of a long form the answer would be out of sight.
+    expect(screen.getByRole('radiogroup').compareDocumentPosition(told) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(told.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/dashboard/queue' && init?.method === 'POST')).toBe(false);
+});
+
+describe('the services of the masters', () => {
+    const OTHER = '55555555-5555-4555-8555-555555555555';
+    const BEARD = '66666666-6666-4666-8666-666666666666';
+    const ELSEWHERE = '77777777-7777-4777-8777-777777777777';
+    const branches = [{ id: BRANCH, name: 'Центр' }];
+    const services = [
+        { ...service, branch_id: BRANCH },
+        { ...service, id: BEARD, name_ru: 'Борода', branch_id: BRANCH },
+        { ...service, id: 'nobody', name_ru: 'Укладка', branch_id: BRANCH },
+        { ...service, id: 'beard-elsewhere', name_ru: 'Борода', branch_id: ELSEWHERE },
+    ];
+    const one = board('staff', []);
+    const two = { ...one, staff: [...one.staff, { ...one.staff[0], staff_id: OTHER, name: 'Эрлан' }] };
+    const offered = () => screen.queryAllByRole('checkbox').map((box) => box.closest('label')?.textContent);
+    const choose = (staffId: string) => fireEvent.change(screen.getByTestId('walk-in-add-staff'), { target: { value: staffId } });
+
+    test('«Любой мастер»: what somebody performs; a chosen one: their own, and nothing off the screen is sent', async () => {
+        answers(two, () => ok({ entry: entry('e2', 'waiting'), replayed: false }));
+        const performers = [{ id: STAFF, service_ids: [SERVICE] }, { id: OTHER, service_ids: [BEARD] }];
+        render(<WalkInQueuePanel branches={branches} services={services} performers={performers} timezone="Asia/Bishkek" />);
+        fireEvent.click(await screen.findByTestId('walk-in-add-open'));
+        expect(offered()).toEqual(['Стрижка · 30 мин', 'Борода · 30 мин']);
+        fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Борода/ }));
+        choose(STAFF);
+        expect(offered()).toEqual(['Стрижка · 30 мин']);
+        choose(OTHER);
+        expect((screen.getByRole('checkbox', { name: /Борода/ }) as HTMLInputElement).checked).toBe(true);
+        choose(STAFF);
+        fireEvent.click(screen.getByTestId('walk-in-add-submit'));
+        await waitFor(() => expect(sent('/api/dashboard/queue')).toEqual([{ branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE] }]));
+    });
+
+    test('a master the desk knows nothing about may perform anything: the server decides', async () => {
+        answers(two);
+        render(<WalkInQueuePanel branches={branches} services={services} performers={[{ id: STAFF, service_ids: [] }]} timezone="Asia/Bishkek" />);
+        fireEvent.click(await screen.findByTestId('walk-in-add-open'));
+        choose(OTHER);
+        expect(offered()).toHaveLength(3);
+        choose(STAFF);
+        expect(offered()).toEqual([]);
+        expect(screen.getByText(walkInQueueRu['queue.add.noServicesPerformed'])).toBeTruthy();
+    });
+
+    test('the cabinet reads it with the form: nothing by guess while it is read or could not be; a master sent here has the same services here', async () => {
+        const retry = jest.fn();
+        const read = (state: Partial<ReturnType<typeof useServiceStaffMap>>) =>
+            jest.mocked(useServiceStaffMap).mockReturnValue({ serviceToStaffMap: null, loading: false, error: false, retry, ...state });
+        const team = [{ id: STAFF, full_name: 'Азамат', branch_id: BRANCH }, { id: OTHER, full_name: 'Эрлан', branch_id: ELSEWHERE }];
+        const panel = () => <WalkInQueuePanel branches={branches} services={services} team={team} timezone="Asia/Bishkek" />;
+        answers(two);
+        read({ loading: true });
+        const { rerender } = render(panel());
+        fireEvent.click(await screen.findByTestId('walk-in-add-open'));
+        expect(screen.getByText(walkInQueueRu['queue.add.servicesLoading'])).toBeTruthy();
+        read({ error: true });
+        rerender(panel());
+        expect(offered()).toEqual([]);
+        fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+        expect(retry).toHaveBeenCalledTimes(1);
+        read({ serviceToStaffMap: new Map([[SERVICE, new Set([STAFF])], ['beard-elsewhere', new Set([OTHER])]]) });
+        rerender(panel());
+        expect(offered()).toEqual(['Стрижка · 30 мин', 'Борода · 30 мин']);
+        choose(STAFF);
+        expect(offered()).toEqual(['Стрижка · 30 мин']);
+    });
+
+    test('nobody takes the queue today: that is said instead of a list of services', async () => {
+        answers({ ...one, staff: [{ ...one.staff[0], working_today: false }] });
+        renderPanel();
+        fireEvent.click(await screen.findByTestId('walk-in-add-open'));
+        expect(within(screen.getByTestId('walk-in-add-form')).getByText(walkInQueueRu['queue.noStaff'])).toBeTruthy();
+    });
 });
 
 test.each([['ky', walkInQueueKy], ['en', walkInQueueEn]] as const)('is translated in %s', async (locale, dictionary) => {

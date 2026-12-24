@@ -25,7 +25,7 @@ export const manageStaffRu = {
     'manageStaff.bookings.desk.clientPhone': 'Телефон',
     'manageStaff.bookings.desk.date': 'Дата',
     'manageStaff.bookings.desk.errors.nameRequired': 'Введите имя клиента',
-    'manageStaff.bookings.desk.errors.phoneRequired': 'Введите корректный номер телефона',
+    'manageStaff.bookings.desk.errors.phoneRequired': 'Введите телефон клиента',
     'manageStaff.bookings.desk.errors.selectClient': 'Выберите клиента',
     'manageStaff.bookings.desk.noResults': 'Ничего не найдено',
     'manageStaff.bookings.desk.noServices': 'Нет услуг в филиале',

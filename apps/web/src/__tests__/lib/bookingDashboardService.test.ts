@@ -254,7 +254,7 @@ describe('bookingDashboardService', () => {
     });
 
     it.each(['any', ''])('rejects unscoped dashboard slot request %s before RPC', async staffId => {
-        await expect(getFreeSlotsForServiceDay({ bizId: 'biz-1', serviceId: 'service-1', day: '2035-01-01', staffId })).rejects.toThrow('USE_PAGED_SLOTS');
+        await expect(getFreeSlotsForServiceDay({ bizId: 'biz-1', serviceId: 'service-1', day: '2035-01-01', staffId })).rejects.toThrow('USE_ANY_MASTER_SLOTS');
         expect(supabase.rpc).not.toHaveBeenCalled();
     });
 

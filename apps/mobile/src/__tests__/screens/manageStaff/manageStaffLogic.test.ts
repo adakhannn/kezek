@@ -289,7 +289,19 @@ describe('booking from free slots (FE-12)', () => {
             .toEqual({ ok: false, error: 'ui.phone.invalid' });
         expect(slotClientPayload({ ...base, mode: 'new', newClientName: ' Айбек ', newClientPhone: '+996555123456' }))
             .toEqual({ ok: true, payload: { clientId: null, clientName: 'Айбек', clientPhone: '+996555123456' } });
-        expect(canSubmitSlotClient({ ...base, mode: 'new', newClientName: 'A' })).toBe(false);
+    });
+
+    test('a new client: the button works at once and says what is missing; an account must be chosen first', () => {
+        const fresh = { ...base, mode: 'new' as const };
+        expect(canSubmitSlotClient(fresh)).toBe(true);
+        expect(slotClientPayload(fresh)).toEqual({ ok: false, error: 'manageStaff.bookings.desk.errors.nameRequired' });
+        expect(slotClientPayload({ ...fresh, newClientName: 'А' })).toEqual({ ok: false, error: 'ops.desk.errors.nameLength' });
+        expect(slotClientPayload({ ...fresh, newClientName: 'Айбек' })).toEqual({ ok: false, error: 'manageStaff.bookings.desk.errors.phoneRequired' });
+
+        const search = { ...base, mode: 'existing' as const, foundUsers: [{ id: 'u1' }] };
+        expect(canSubmitSlotClient(search)).toBe(false);
+        expect(canSubmitSlotClient({ ...search, selectedClientId: 'u1', searchLoading: true })).toBe(false);
+        expect(canSubmitSlotClient({ ...search, selectedClientId: 'u1' })).toBe(true);
     });
 
     test('the internal booking body and unique slot starts', () => {

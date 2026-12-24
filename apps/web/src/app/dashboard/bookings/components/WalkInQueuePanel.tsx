@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 
+import { CabinetQueueAddForm } from './CabinetQueueAddForm';
 import { WalkInQueueAddForm } from './WalkInQueueAddForm';
 import { WalkInQueueColumn } from './WalkInQueueColumn';
-import type { BranchRow, ServiceRow } from './bookingsViewTypes';
+import type { BranchRow, ServiceRow, StaffRow } from './bookingsViewTypes';
 import { useQueueClock, useQueueCommands } from './useQueueCommands';
 import { useWalkInQueue } from './useWalkInQueue';
 import { clockTime, type QueueEntry } from './walkInQueueModel';
@@ -28,12 +29,18 @@ import { SkeletonText } from '@/components/ui/Skeleton';
 export function WalkInQueuePanel({
     branches,
     services,
+    team,
+    performers,
     timezone,
     desk = false,
     laptop,
 }: {
     branches: BranchRow[];
     services: ServiceRow[];
+    /** The masters of the business: the cabinet reads who performs what. */
+    team?: StaffRow[];
+    /** The same for a desk, which gets it with the services. A master sent here from another branch may be missing. */
+    performers?: Array<{ id: string; service_ids: string[] }>;
     timezone: string;
     /** The administrator's cabinet: its own routes, no client list and no link to the settings. */
     desk?: boolean;
@@ -54,6 +61,10 @@ export function WalkInQueuePanel({
     const off = board?.settings.mode === 'off';
     // Switched off with people waiting: they are served to the end, nobody new joins.
     const members = (board?.staff ?? []).filter(({ entries }) => !off || entries.length > 0);
+    const form = board && adding && branchId && !off ? {
+        branchId, services, timezone, staff: board.staff, busy: queue.busy === 'add', onAdd: queue.add, onClose: () => setAdding(false),
+        accountLookup: !desk, newRequestId: queue.newRequestId,
+    } : null;
 
     return (
         <section className="space-y-4" data-testid="walk-in-queue-panel">
@@ -102,18 +113,9 @@ export function WalkInQueuePanel({
                 />
             ) : null}
 
-            {board && adding && branchId && !off ? (
-                <WalkInQueueAddForm
-                    branchId={branchId}
-                    services={services}
-                    staff={board.staff}
-                    timezone={timezone}
-                    busy={queue.busy === 'add'}
-                    onAdd={queue.add}
-                    onClose={() => setAdding(false)}
-                    accountLookup={!desk}
-                    newRequestId={queue.newRequestId}
-                />
+            {form && team ? <CabinetQueueAddForm {...form} team={team} /> : null}
+            {form && !team ? (
+                <WalkInQueueAddForm {...form} performs={(staffId, serviceId) => performers?.find(({ id }) => id === staffId)?.service_ids.includes(serviceId) ?? true} />
             ) : null}
 
             {board && !off && members.length === 0 ? <EmptyState compact title={t('queue.noStaff')} /> : null}

@@ -94,7 +94,7 @@ export default function AdminBookingsView({
                 />
             )}
             {tab === 'queue' && queueEnabled && (
-                <WalkInQueuePanel branches={branches} services={services} timezone={timezone} />
+                <WalkInQueuePanel branches={branches} services={services} team={staff} timezone={timezone} />
             )}
             {creating && (
                 <QuickDesk

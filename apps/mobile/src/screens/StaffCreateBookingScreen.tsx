@@ -157,7 +157,8 @@ export default function StaffCreateBookingScreen() {
         setFormError(null);
         setServiceIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
     };
-    const canCreate = !!branchId && selectedServices.length > 0 && !!slotStart && !!clientName.trim() && !!clientPhone.trim();
+    // Without a name or a phone the button works too: the empty field says so (submit).
+    const canCreate = !!branchId && selectedServices.length > 0 && !!slotStart;
 
     return (
         <Screen

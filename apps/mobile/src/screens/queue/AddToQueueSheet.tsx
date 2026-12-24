@@ -171,7 +171,6 @@ export default function AddToQueueSheet({
                     <View style={styles.handle} />
                     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="queue-add-sheet">
                         <Text style={styles.title} accessibilityRole="header">{t('queue.addSheet.title')}</Text>
-                        {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
 
                         {masters ? (
                             <View style={styles.field}>
@@ -293,6 +292,8 @@ export default function AddToQueueSheet({
                             ) : null}
                         </View>
                     </ScrollView>
+                    {/* Next to the button that was pressed: at the top of a long form the answer would be scrolled away. */}
+                    {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
                     <View style={styles.buttons}>
                         <View style={styles.cancel}>
                             <Button title={t('queue.cancel')} onPress={onClose} variant="outline" size="lg" disabled={saving} fullWidth />

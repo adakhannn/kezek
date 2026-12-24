@@ -398,8 +398,7 @@ function ClientEditFormInner({
                 <div className="space-y-4">
                     <div>
                         <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
-                            {t('staff.finance.clients.servicePrice', 'Цена за услугу')}
-                            <span className="text-[var(--text-muted)] ml-1">({t('staff.finance.shift.som', 'сом')})</span>
+                            {t('staff.finance.clients.servicePrice', 'Цена за услугу (сом)')}
                             <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('staff.finance.clients.amountHint', '0 - 100,000,000')})
                             </span>
@@ -429,8 +428,7 @@ function ClientEditFormInner({
 
                     <div>
                         <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
-                            {t('staff.finance.clients.consumablesAmount', 'Расходники')}
-                            <span className="text-[var(--text-muted)] ml-1">({t('staff.finance.shift.som', 'сом')})</span>
+                            {t('staff.finance.clients.consumablesAmount', 'Расходники (сом)')}
                             <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
                                 ({t('staff.finance.clients.amountHint', '0 - 100,000,000')})
                             </span>

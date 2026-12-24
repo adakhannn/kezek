@@ -6,6 +6,7 @@ import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.r
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { isConflictSqlState } from '@/lib/sqlConflict';
+import { toLabel } from '@/lib/time';
 
 /**
  * The walk-in queue («Записаться следующим», docs/WALK_IN_QUEUE.md) over its service-only SQL commands
@@ -62,6 +63,16 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     WALK_IN_FORBIDDEN: ['forbidden', m['server.queue.forbidden'], 403],
 };
 
+/**
+ * The limits of the queue hold for the team too (docs/WALK_IN_QUEUE.md §6), but the answer is read by whoever stands at the desk: it says
+ * what to do with the client instead of speaking to the client.
+ */
+const TEAM_FAILURES: Readonly<Record<string, Failure>> = {
+    WALK_IN_FULL: ['walk_in_full', m['server.queue.teamFull'], 409],
+    WALK_IN_NO_TIME_TODAY: ['walk_in_no_time_today', m['server.queue.teamNoTimeToday'], 409],
+    WALK_IN_WAIT_TOO_LONG: ['walk_in_wait_too_long', m['server.queue.teamWaitTooLong'], 409],
+};
+
 const TOO_FAR = /^WALK_IN_TOO_FAR:(\d+):(\d+)$/;
 
 /** The public answer of a failed queue command; unknown failures are logged (Sentry) without data. */
@@ -85,7 +96,8 @@ function respond([code, message, status]: Failure): NextResponse {
     return createErrorResponse(code, message, undefined, status);
 }
 
-type RpcResult = { ok: true; data: unknown } | { ok: false; response: NextResponse };
+/** `refusal`: the SQL code of a refused command. */
+type RpcResult = { ok: true; data: unknown } | { ok: false; response: NextResponse; refusal?: string };
 
 async function call(db: QueueRpcPort, name: string, args: Record<string, unknown>, scope: string): Promise<RpcResult> {
     let result: Awaited<ReturnType<QueueRpcPort['rpc']>>;
@@ -95,7 +107,7 @@ async function call(db: QueueRpcPort, name: string, args: Record<string, unknown
         logError(scope, 'Walk-in queue command could not be sent', { error });
         return { ok: false, response: respond(UNAVAILABLE) };
     }
-    if (result.error) return { ok: false, response: queueFailureResponse(result.error, scope) };
+    if (result.error) return { ok: false, response: queueFailureResponse(result.error, scope), refusal: result.error.message };
     return { ok: true, data: result.data };
 }
 
@@ -140,13 +152,40 @@ export type QueueJoinInput = {
     };
 };
 
-/** walk_in_join: the ticket with its booking (source walk_in); a repeat of the key answers the same ticket. */
-export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: string) {
+/** When the client the queue has just refused would have been served: the nearest place past the longest wait, or null when it cannot be told. */
+async function firstPlace(db: QueueRpcPort, { payload, actorId, origin }: QueueJoinInput, scope: string): Promise<Date | null> {
+    const preview = await previewQueue(db, {
+        bizId: payload.biz_id, branchId: payload.branch_id, staffId: payload.staff_id, serviceIds: payload.service_ids, actorId, origin,
+    }, scope);
+    if (!preview.ok) return null;
+    const offers: unknown[] = payload.staff_id ? [preview.data] : Array.isArray(preview.data.options) ? preview.data.options : [];
+    const starts = offers.flatMap((offer) => isRecord(offer) && offer.reason === 'wait_too_long' ? [Date.parse(String(offer.eta_start))] : [])
+        .filter((start) => Number.isFinite(start));
+    return starts.length > 0 ? new Date(Math.min(...starts)) : null;
+}
+
+/** The refusal in the words for the team; null: the usual answer fits them as it is. */
+async function teamRefusal(db: QueueRpcPort, input: QueueJoinInput, refusal: string | undefined, scope: string, timeZone?: () => string | Promise<string>) {
+    const failure = refusal ? TEAM_FAILURES[refusal] : undefined;
+    if (!failure) return null;
+    const start = refusal === 'WALK_IN_WAIT_TOO_LONG' && timeZone ? await firstPlace(db, input, scope) : null;
+    if (!start || !timeZone) return respond(failure);
+    return respond([failure[0], m['server.queue.teamWaitUntil'].replace('{time}', toLabel(start, await timeZone())), failure[2]]);
+}
+
+/**
+ * walk_in_join: the ticket with its booking (source walk_in); a repeat of the key answers the same ticket.
+ * `timeZone` comes from a caller of the team whose `db` may ask for a preview: «ждать пришлось бы до 19:15» needs both.
+ */
+export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: string, timeZone?: () => string | Promise<string>) {
     const name = 'walk_in_join';
     const result = await call(db, name, {
         p_request_id: input.requestId, p_payload: input.payload, p_actor: input.actorId, p_origin: input.origin,
     }, scope);
-    if (!result.ok) return result;
+    if (!result.ok) {
+        const team = input.origin === 'reception' || input.origin === 'staff';
+        return { ok: false as const, response: (team ? await teamRefusal(db, input, result.refusal, scope, timeZone) : null) ?? result.response };
+    }
     const data = result.data;
     if (!isRecord(data) || !isEntry(data.entry) || typeof data.replayed !== 'boolean') return unexpected(scope, name);
     return { ok: true as const, data: { entry: data.entry, replayed: data.replayed } };

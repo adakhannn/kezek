@@ -132,7 +132,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.desk.errors.nameLength': 'Аты: 2ден 100гө чейин белги',
     'ops.desk.errors.nameRequired': 'Кардардын атын жазыңыз',
     'ops.desk.errors.noSlots': 'Бош убакыт жок',
-    'ops.desk.errors.phoneRequired': 'Туура телефон номерин жазыңыз',
+    'ops.desk.errors.phoneRequired': 'Кардардын телефонун жазыңыз',
     'ops.desk.errors.searchFailed': 'Издөө ишке ашкан жок',
     'ops.desk.errors.selectClient': 'Кардарды тандаңыз',
     'ops.desk.errors.selectMaster': 'Устатты тандаңыз',

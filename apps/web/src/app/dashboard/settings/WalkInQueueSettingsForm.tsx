@@ -115,7 +115,6 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
                     <li>{t('queue.settings.together.staff')}</li>
                 </ul>
             </details>
-            {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <Select
                     label={t('queue.settings.mode', 'Кто ставит в очередь')}
@@ -149,16 +148,17 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
                         value={radius} onChange={(event) => setRadius(event.target.value)}
                     />
                     <label className="mt-2 flex min-h-[44px] items-center gap-2">
-                        <input type="checkbox" className="h-4 w-4" disabled={!on} checked={noRadius} onChange={(event) => setNoRadius(event.target.checked)} />
+                        <input type="checkbox" className="h-4 w-4 shrink-0" disabled={!on} checked={noRadius} onChange={(event) => setNoRadius(event.target.checked)} />
                         <span className="type-body">{t('queue.settings.noRadius', 'Не проверять, где клиент')}</span>
                     </label>
                 </div>
                 {/* Without «Финансы» nobody opens a shift, so the rule does not apply (docs/BUSINESS_SECTIONS.md). */}
                 {financeIsOff ? null : <label className="flex min-h-[44px] items-start gap-2 md:col-span-2">
-                    <input type="checkbox" className="mt-1 h-4 w-4" disabled={!on} checked={requiresShift} onChange={(event) => setRequiresShift(event.target.checked)} />
+                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" disabled={!on} checked={requiresShift} onChange={(event) => setRequiresShift(event.target.checked)} />
                     <span className="type-body">{t('queue.settings.requiresShift', 'Клиент встаёт сам, только когда у мастера открыта смена')}</span>
                 </label>}
             </div>
+            {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-4" /> : null}
             <Button type="button" className="mt-4" isLoading={saving} onClick={() => void save()} data-testid="walk-in-settings-save">
                 {t('queue.settings.save', 'Сохранить')}
             </Button>

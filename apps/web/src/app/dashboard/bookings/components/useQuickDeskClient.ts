@@ -42,7 +42,7 @@ export type QuickDeskClientPayloadResult =
     | { ok: true; payload: QuickDeskClientPayload }
     | { ok: false; error: string };
 
-type TranslateFn = (key: string, fallback: string) => string;
+type TranslateFn = (key: string, fallback?: string) => string;
 
 async function searchUsersApi(bizId: string, q: string, signal: AbortSignal): Promise<FoundUser[]> {
     const items = await lookupClients({ bizId, q }, signal);
@@ -131,7 +131,7 @@ export function useQuickDeskClient(bizId: string) {
             if (!nameValidation.valid) {
                 return {
                     ok: false,
-                    error: nameValidation.error ?? t('bookings.desk.errors.nameRequired', 'Введите имя клиента'),
+                    error: name ? t('bookings.desk.errors.nameLength') : t('bookings.desk.errors.nameRequired', 'Введите имя клиента'),
                 };
             }
             const phoneValidation = validatePhone(phone, true);
@@ -140,7 +140,7 @@ export function useQuickDeskClient(bizId: string) {
                     ok: false,
                     error: phone
                         ? t('phoneField.invalid', 'Введите 9 цифр после +996. Номер другой страны начните с «+».')
-                        : t('bookings.desk.errors.phoneRequired', 'Введите корректный номер телефона'),
+                        : t('bookings.desk.errors.phoneRequired', 'Введите телефон клиента'),
                 };
             }
             return {
@@ -151,10 +151,8 @@ export function useQuickDeskClient(bizId: string) {
         [clientMode, selectedClientId, foundUsers, searchLoading, newClientName, newClientPhone],
     );
 
-    const canSubmitClient =
-        clientMode === 'none' ||
-        (clientMode === 'existing' && !searchLoading && foundUsers.some(user => user.id === selectedClientId)) ||
-        (clientMode === 'new' && !!newClientName.trim() && !!newClientPhone.trim());
+    // A new client: the button works, and getClientPayload says what is missing. A grey button said nothing about the phone.
+    const canSubmitClient = clientMode !== 'existing' || (!searchLoading && foundUsers.some(user => user.id === selectedClientId));
 
     const reset = useCallback(() => {
         setClientMode('none');

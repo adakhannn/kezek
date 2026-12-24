@@ -7,7 +7,7 @@ import MyVisitPackagesBlock from '@/app/cabinet/components/MyVisitPackagesBlock'
 import { CalendarDaySection } from '@/app/dashboard/bookings/components/BookingsViewSections';
 import BranchPromotionsPanel from '@/app/dashboard/branches/[id]/BranchPromotionsPanel';
 import { CreateBookingForm } from '@/app/staff/bookings/CreateBookingForm';
-import { getFreeSlotsForServiceDay } from '@/lib/bookingDashboardService';
+import { createInternalBooking, getFreeSlotsForServiceDay } from '@/lib/bookingDashboardService';
 import { TZ } from '@/lib/time';
 
 // FE-08: each of these screens used to turn a failed load into an empty state (a vanished block,
@@ -117,6 +117,23 @@ describe('staff cabinet create-booking form', () => {
         expect(await screen.findByRole('button', { name: formatInTimeZone(new Date(slot.start_at), TZ, 'HH:mm') })).toBeTruthy();
         expect(screen.queryByText('Не удалось загрузить свободное время')).toBeNull();
         expect(getFreeSlotsForServiceDay).toHaveBeenCalledTimes(2);
+    });
+
+    test('without a name or a phone the button works and says what is missing', async () => {
+        jest.mocked(getFreeSlotsForServiceDay).mockResolvedValue([slot]);
+        const { container } = render(<CreateBookingForm {...props} />);
+        const create = () => screen.getByRole('button', { name: 'Создать запись' }) as HTMLButtonElement;
+        expect(create().disabled).toBe(true);
+        fireEvent.change(container.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2030-01-10' } });
+        fireEvent.click(screen.getByRole('checkbox'));
+        await screen.findByRole('button', { name: formatInTimeZone(new Date(slot.start_at), TZ, 'HH:mm') });
+
+        fireEvent.click(create());
+        expect(await screen.findByText('Введите имя клиента')).toBeTruthy();
+        fireEvent.change(screen.getByPlaceholderText('Введите имя клиента'), { target: { value: 'Айбек' } });
+        fireEvent.click(create());
+        expect(await screen.findByText('Введите телефон клиента')).toBeTruthy();
+        expect(createInternalBooking).not.toHaveBeenCalled();
     });
 });
 

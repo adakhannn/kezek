@@ -134,7 +134,7 @@ export const manageOpsRu = {
     'ops.desk.errors.nameLength': 'Имя: от 2 до 100 символов',
     'ops.desk.errors.nameRequired': 'Введите имя клиента',
     'ops.desk.errors.noSlots': 'Свободного времени нет',
-    'ops.desk.errors.phoneRequired': 'Введите корректный номер телефона',
+    'ops.desk.errors.phoneRequired': 'Введите телефон клиента',
     'ops.desk.errors.searchFailed': 'Не удалось выполнить поиск',
     'ops.desk.errors.selectClient': 'Выберите клиента',
     'ops.desk.errors.selectMaster': 'Выберите мастера',

@@ -41,7 +41,10 @@ test('saves the mode and the limits (clamped to the database bounds) as walkInQu
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/dashboard/contact-settings');
     expect(JSON.parse(init.body)).toEqual({ walkInQueue: { mode: 'staff', maxWaiting: 20, maxWaitMin: 120, callTimeoutMin: 5, joinRadiusM: null, requiresShift: true } });
-    expect(await screen.findByText(walkInQueueRu['queue.settings.saved'])).toBeTruthy();
+    const saved = await screen.findByText(walkInQueueRu['queue.settings.saved']);
+    // Next to the button: at the top of the block «Сохранено» would be off the screen.
+    expect(screen.getByLabelText(walkInQueueRu['queue.settings.maxWaiting']).compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(saved.compareDocumentPosition(screen.getByTestId('walk-in-settings-save')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('how the queue lives with bookings by time is told where it is switched on, also while it is off', () => {

@@ -302,7 +302,7 @@ test('ресепшен: подключение, PIN, работа у стойк�
         await open.getByRole('checkbox').first().check();
         await open.getByRole('radio', { name: 'Имя и телефон' }).check();
         await open.getByLabel('Имя', { exact: true }).fill('E2E Гость Очереди');
-        await open.getByRole('button', { name: 'Встать в очередь' }).click();
+        await open.getByRole('button', { name: 'Поставить в очередь' }).click();
         await expect(open.getByText(/E2E Гость Очереди в очереди к мастеру/)).toBeVisible({ timeout: 30_000 });
         await shots(laptop, 'queue');
         await open.getByRole('button', { name: 'Позвать следующего' }).and(open.locator(':enabled')).first().click();

@@ -82,6 +82,7 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
                                         laptop={request}
                                         branches={[{ id: LAPTOP_BRANCH, name: desk.branch_name }]}
                                         services={options.data.services.map((service) => ({ ...service, branch_id: LAPTOP_BRANCH }))}
+                                        performers={options.data.staff}
                                         timezone={desk.time_zone}
                                     />
                                 )}

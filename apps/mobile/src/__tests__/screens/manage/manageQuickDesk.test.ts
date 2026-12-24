@@ -48,7 +48,10 @@ describe('QuickDesk client', () => {
         // a guest's phone kept as free text goes out in E.164
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '0555 12-34-56' }, t))
             .toEqual({ ok: true, payload: { clientId: null, clientName: 'Айбек', clientPhone: '+996555123456' } });
-        expect(canSubmitClient({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '' })).toBe(false);
+        // The button works without a phone too: the empty field says so.
+        const noPhone = { ...none, mode: 'new' as const, newClientName: 'Айбек', newClientPhone: '' };
+        expect(canSubmitClient(noPhone)).toBe(true);
+        expect(quickDeskClientPayload(noPhone, t)).toEqual({ ok: false, error: 'Введите телефон клиента', field: 'phone' });
         expect(canSubmitClient({ ...none, mode: 'existing', foundUsers: [user], selectedClientId: 'other' })).toBe(false);
     });
 });

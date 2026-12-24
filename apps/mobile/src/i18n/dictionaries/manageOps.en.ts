@@ -132,7 +132,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.desk.errors.nameLength': 'Name: 2 to 100 characters',
     'ops.desk.errors.nameRequired': 'Enter the client\'s name',
     'ops.desk.errors.noSlots': 'No free time',
-    'ops.desk.errors.phoneRequired': 'Enter a valid phone number',
+    'ops.desk.errors.phoneRequired': 'Enter the client\'s phone number',
     'ops.desk.errors.searchFailed': 'Search failed',
     'ops.desk.errors.selectClient': 'Select client',
     'ops.desk.errors.selectMaster': 'Select master',
