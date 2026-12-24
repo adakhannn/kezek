@@ -40,10 +40,14 @@ function context(overrides: Partial<ClientToolContext> = {}) {
         bookings: [{ id: 'bk-1', start_at: START, end_at: '2026-12-16T07:00:00Z', status: 'hold', service: { name_ru: 'Стрижка', name_ky: null, name_en: null }, booking_services: [], staff: { full_name: 'Азамат' }, branch: { name: 'Центр' } }],
     };
     const db = {
-        rpc: jest.fn(async () => ({
-            data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' }, { staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' }], next_cursor: null },
-            error: null,
-        })),
+        rpc: jest.fn(async (name?: string) => {
+            const slots = [
+                { staff_id: STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' },
+                { staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: '2026-12-16T08:00:00Z', end_at: '2026-12-16T09:00:00Z' },
+            ];
+            // Without a master: every start once, with the master who gets the client.
+            return { data: name === 'get_free_slots_any_master_v1' ? slots : { slots, next_cursor: null }, error: null };
+        }),
         from: (table: string) => { dbLog.push(['from', [table]]); return query(tables[table] ?? [], dbLog); },
     };
     const anon = {
@@ -117,7 +121,9 @@ describe('client chat tools', () => {
         const found = parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: '2026-12-16', date_to: '2026-12-16' }));
         expect(found.slots).toHaveLength(1);
         expect(found.slots[0].staff.map((s: { id: string }) => s.id)).toEqual([STAFF]);
-        expect(db.rpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_biz_id: BIZ, p_branch_id: BRANCH }));
+        expect(db.rpc).toHaveBeenCalledWith('get_free_slots_any_master_v1', { p_biz_id: BIZ, p_branch_id: BRANCH, p_day: '2026-12-16', p_service_ids: [SERVICE] });
+        await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], staff_id: STAFF, date_from: '2026-12-16', date_to: '2026-12-16' });
+        expect(db.rpc).toHaveBeenLastCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_biz_id: BIZ, p_branch_id: BRANCH, p_staff_id: STAFF }));
     });
 
     test('a closed branch: the salon info names the dates, free slots say why a day is empty', async () => {
@@ -143,6 +149,20 @@ describe('client chat tools', () => {
         ]));
         expect(value.bookings[0]).toMatchObject({ status: 'pending', time: '12:00–13:00', link: '/booking/bk-1', master: 'Азамат' });
         expect(JSON.stringify(value)).not.toMatch(/phone|client_id/);
+    });
+
+    test('propose_booking without a master: the one the database names for that time, a hidden one is refused', async () => {
+        const { ctx, db, admin, drafts } = context();
+        const answer = (staff: string) => db.rpc.mockResolvedValue({ data: [{ staff_id: staff, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' }], error: null } as never);
+        answer(STAFF);
+        const input = { service_ids: [SERVICE], branch_id: BRANCH, start_at: START };
+        expect(parse(await executeClientTool(ctx, 'propose_booking', input)).status).toBe('proposed');
+        expect(db.rpc).toHaveBeenLastCalledWith('get_free_slots_any_master_v1', { p_biz_id: BIZ, p_branch_id: BRANCH, p_day: '2026-12-16', p_service_ids: [SERVICE] });
+        expect(drafts).toHaveLength(1);
+        // Nobody was chosen: on «Записаться» another free master may take the client.
+        expect(admin.rpc).toHaveBeenCalledWith('client_assistant_create_booking_draft', expect.objectContaining({ p_payload: expect.objectContaining({ staff_id: STAFF, any_staff: true }) }));
+        answer(HIDDEN_STAFF);
+        expect(parse(await executeClientTool(ctx, 'propose_booking', input)).error).toBe('slot_unavailable');
     });
 
     test('propose_booking: a draft for the signed-in client of this salon', async () => {
@@ -190,7 +210,7 @@ describe('client chat tools', () => {
     test('a draft the salon cannot take (turned off meanwhile) is a tool error, nothing streamed', async () => {
         const { ctx, admin, drafts } = context();
         admin.rpc.mockResolvedValueOnce({ data: null, error: { code: '55000', message: 'CLIENT_ASSISTANT_DISABLED' } } as never);
-        const result = await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: BRANCH, start_at: START });
+        const result = await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: STAFF, branch_id: BRANCH, start_at: START });
         expect(parse(result).error).toBe('draft_failed');
         expect(drafts).toHaveLength(0);
         expect(ctx.drafts.count).toBe(0);

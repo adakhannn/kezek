@@ -90,6 +90,7 @@ Remove dead dictionary keys and unused styles left by A1–A4 (e.g. `booking.hom
 - **Files:** `apps/web/src/app/_components/{AppShellHeader,AppShellHeaderFrame,MobileHeaderMenu,Logo,PersonalCabinetButton,StaffCabinetButton,RoleAndBusinessSwitcher,SignInButton,ReminderBanners,TelegramReminderBanner,Footer,HomeClientComponents,AudienceControls}.tsx`, `apps/web/src/app/page.tsx`, `apps/web/public/` logo assets (wordmark without tagline, mark), dictionaries `apps/web/src/app/_components/i18n/dictionaries/{home,header,footer}.{ru,ky,en}.ts`, related tests and baselines.
 - **Spec:** direction §4.1 (web), §4.7.
 - **Done:** no overflow at 768–1024 px; no template blocks on `/`; a salon is visible in the first viewport at 375 px; phone formatted where shown; Telegram banner only on cabinet/booking pages.
+- **Since 24 December 2026:** on a phone the reminder bars take two lines instead of cutting the text, and a long button of a notice goes under its text (`AlertBanner`). `/cabinet/queue` has its own line about Telegram, so the bar is not shown there.
 - **Verify:** tsc, jest, lint; built-in browser at 375, 800 and 1280 px in light and dark; e2e baselines re-shot.
 
 ### W2 — Salon page and promotions
@@ -487,7 +488,7 @@ Response (`createSuccessResponse` envelope, `{ ok: true, data }`):
 - `status: "unavailable"` with no `mask`/`nearest` when that branch's computation failed or timed out — the rest of the answer still returns (partial results, never a 500 for one slow branch).
 - `hasPromotion`: an active promotion of the business today (the query the promotions page uses).
 - Review counts: **no new field** — rows already read `review_avg` / `review_count` from the catalogue (`PublicBusinessDto`, web home `businesses` query). S checks both still carry them and adds a test.
-- Branch cap: 5 branches per business on `biz` requests (first 5 by name; the salon page asks per branch); 12 masters per branch (by `staff.id`).
+- Branch cap: 5 branches per business on `biz` requests (first 5 by name; the salon page asks per branch); 60 masters who work that day per branch (12 of all until 20261231720000).
 - **Limits and caching:** route `apps/web/src/app/api/public/availability/route.ts`, `runtime = 'nodejs'`, `withRateLimit(RateLimitConfigs.publicRead)`, `withErrorHandler`. It ignores the `Authorization` header and queries with the anon client (or service role with the anonymous hidden-staff rule) so the answer is viewer-independent; header `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`. Budget: p95 ≤ 500 ms uncached for 20 businesses on prod-sized data (measure once on the load-test project or locally with a seeded 20-salon catalogue and record the number in `docs/api`), ≤ 50 ms from the CDN. Clients: app React Query `staleTime: 60_000`, refetch on focus and pull-to-refresh; web fetch on mount and on day/tile change, no polling.
 
 #### S4 — `GET /api/public/availability/days` (day ribbon, reschedule sheet)

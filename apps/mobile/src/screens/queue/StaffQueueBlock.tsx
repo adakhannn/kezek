@@ -19,7 +19,7 @@ import { openClientCardOf } from '../manage/clients/bookingClient';
 import type { StaffInfo } from '../staff/types';
 import type { StaffService } from '../staff/useStaffServices';
 import AddToQueueSheet from './AddToQueueSheet';
-import { addToQueue, fetchStaffQueue, QUEUE_POLL_MS, queueVisible } from './queueApi';
+import { addToQueue, fetchStaffQueue, QUEUE_POLL_MS } from './queueApi';
 import QueueStaffCard from './QueueStaffCard';
 import { useQueueActions } from './useQueueActions';
 import { invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
@@ -30,12 +30,15 @@ export const staffQueueKey = (staffId: string) => ['staff-queue', staffId] as co
 /**
  * «Очередь» on the master's workspace (docs/WALK_IN_QUEUE.md §11): the current client, the waiting line,
  * «Позвать следующего», the ticket buttons without «Убрать», and «Добавить в очередь» with the master's own
- * services (a name and phone, or «Клиент в зале»). Shown only while the business has the queue on; an
+ * services (a name and phone, or «Клиент в зале»). Shown only while the business has the queue on and the master takes it
+ * («Принимает живую очередь» in the card), or until the last ticket is served; an
  * unread first answer (an older server, no network) shows nothing rather than a block about a feature that
  * may be off. Polled every 15 s while the workspace is in front and the app is active.
  */
-export default function StaffQueueBlock({ staffInfo, services, servicesLoading, servicesError, onRetryServices }: {
+export default function StaffQueueBlock({ staffInfo, financeOff = false, services, servicesLoading, servicesError, onRetryServices }: {
     staffInfo: StaffInfo;
+    /** «Финансы» off: the master says «Пришёл» about an own booking by time (docs/BUSINESS_SECTIONS.md). */
+    financeOff?: boolean;
     services?: StaffService[];
     servicesLoading?: boolean;
     servicesError?: boolean;
@@ -58,11 +61,12 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
     });
     // A queue command moves or cancels bookings: the queue and every booking list read again.
     const refresh = () => { void invalidateBookingEverywhere(queryClient); };
-    const actions = useQueueActions({ actor: { kind: 'staff', staffId: staffInfo.id }, timezone, onChanged: refresh });
+    const actions = useQueueActions({ actor: { kind: 'staff', staffId: staffInfo.id, bizId: staffInfo.biz_id }, onChanged: refresh });
 
     const data = board.data;
-    if (!queueVisible(data)) return null;
-    const member = data.staff[0] ?? { staff_id: staffInfo.id, name: staffInfo.full_name, working_today: false, shift: null, entries: [] };
+    const member = data?.staff[0];
+    const queueOn = !!data && data.settings.mode !== 'off' && member?.accepts !== false;
+    if (!data || !member || (!queueOn && member.entries.length === 0)) return null;
 
     return (
         <Section title={t('queue.title')} testID="staff-queue">
@@ -79,13 +83,17 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
                 timezone={timezone}
                 callTimeoutMin={data.settings.call_timeout_min}
                 now={now}
+                shifts={data.settings.shifts}
                 showName={false}
                 canRemove={false}
+                attendance={financeOff ? 'came' : 'none'}
                 pending={actions.pending}
-                conflict={actions.conflicts[member.staff_id]}
+                notice={actions.notices[member.staff_id]}
+                onNoticeClose={() => actions.clearNotice(member.staff_id)}
                 onAction={(entry, action) => void actions.act(entry, action)}
-                onCallNext={(staffId) => void actions.callNext(staffId)}
-                onSkipAndNext={(entry, hasNext) => void actions.skipAndCallNext(entry, hasNext)}
+                onCallNext={(next) => void actions.callNext(member.staff_id, next)}
+                onSkipAndNext={(entry, next) => void actions.skipAndCallNext(entry, next)}
+                onAttend={(booking, attended) => void actions.attend(member.staff_id, booking, attended)}
                 // The master opens the card only from their own booking (the step 2 rule; the server checks it too).
                 onOpenCard={(entry, key) => {
                     if (entry.staff_id !== staffInfo.id) return;
@@ -93,7 +101,7 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
                 }}
             />
             {/* Turned off with tickets left: they are served to the end of the day, nobody new joins. */}
-            {data.settings.mode === 'off' ? null : (
+            {!queueOn ? null : (
                 <Button
                     title={t('queue.add')}
                     onPress={() => setAdding(true)}

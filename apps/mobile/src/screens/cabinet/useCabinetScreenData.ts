@@ -9,7 +9,7 @@ import { logDebug } from '../../lib/log';
 import { loadOfflineBookings, saveOfflineBookings, type OfflineBooking } from '../../lib/offlineBookingsStorage';
 import { supabase } from '../../lib/supabase';
 import type { ClientBookingListItemDto, ClientBookingsPageDto } from '@shared-client/types';
-import { mapClientBookingListItemToBooking, type Booking } from './types';
+import { isQueuePlace, mapClientBookingListItemToBooking, type Booking } from './types';
 import { bookingKeys } from '../../lib/bookingQueryKeys';
 
 type ApiEnvelope<T> = {
@@ -58,6 +58,7 @@ function offlineItemToBooking(item: OfflineBooking): Booking {
         staff: item.staff_name ? { full_name: item.staff_name } : null,
         branch: item.branch_name ? { name: item.branch_name, address: '' } : null,
         business: item.business_name ? { name: item.business_name, tz: item.business_tz ?? null } : null,
+        ...(item.walk_in ? { walkIn: true } : {}),
     };
 }
 
@@ -83,6 +84,7 @@ async function loadBookingsPage(userId: string, offset: number): Promise<Booking
                 staff_name: b.staff?.full_name ?? null,
                 business_name: b.business?.name ?? null,
                 business_tz: b.business?.tz ?? null,
+                ...(b.walk_in ? { walk_in: true } : {}),
                 created_at: nowIso,
             }));
 
@@ -170,11 +172,13 @@ export function useCabinetScreenData() {
             for (const item of page.items) {
                 if (seen.has(item.id)) continue;
                 seen.add(item.id);
+                // A held place in the live queue has its own card; without a connection only this list has it.
+                if (!isOfflineData && isQueuePlace(item)) continue;
                 all.push(item);
             }
         }
         return all;
-    }, [pages]);
+    }, [pages, isOfflineData]);
 
     // Upcoming and past bookings split by the current time, which moves while the screen is open.
     const { now, refresh: refreshNow } = useNow();

@@ -283,6 +283,17 @@ describe('the open screen', () => {
         expect((await call('POST /api/reception/bookings', { body })).status).toBe(400);
     });
 
+    it('«Готово, следующий» goes through the desk with the person the button named', async () => {
+        answers.desk_command = () => ({ data: { entry: null, changed: false, moved: false, conflict: null, notify_event_id: null } });
+        const name = 'POST /api/reception/queue/staff/[staffId]/call-next';
+        await call(name, { body: { finish_id: uuid(7), entry_id: uuid(8) } });
+        const sent = calls.find((item) => item.name === 'desk_command')!;
+        expect(sent.args).toMatchObject({ p_command: 'walk_in_call_next', p_args: { p_staff_id: STAFF, p_finish: uuid(7), p_expected: uuid(8) } });
+        calls.length = 0;
+        expect((await call(name, { body: { finish_id: uuid(7), actor_id: uuid(8) } })).status).toBe(400);
+        expect(calls.filter((item) => item.name === 'desk_command')).toEqual([]);
+    });
+
     it.each([['DESK_LOCKED', 423, 'desk_locked'], ['DESK_DEVICE', 401, 'desk_disconnected'], ['DESK_OFF', 403, 'desk_off'], ['DESK_BLOCKED', 403, 'desk_blocked']])('a command refused with %s in its transaction tells the screen so, not «could not be saved»', async (message, status, code) => {
         answers.desk_command = () => ({ error: { message, code: 'PT423' } });
         const response = await call('POST /api/reception/bookings/[id]/cancel', { body: { reason_code: 'mistake' } });

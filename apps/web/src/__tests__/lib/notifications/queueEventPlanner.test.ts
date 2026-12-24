@@ -2,11 +2,13 @@ import { listManagerPushRecipients } from '@/lib/notifications/managerPushRecipi
 import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
 import { planQueueEvent, queueMessageTexts } from '@/lib/notifications/queueEventPlanner';
 import type { BookingRow, ParticipantData } from '@/lib/notifications/types';
+import { readContacts } from '@/lib/notifications/teamDeliveries';
 import { listPushTokens } from '@/lib/pushTokens';
 
 jest.mock('@/lib/notifications/ParticipantDataService');
 jest.mock('@/lib/notifications/managerPushRecipients', () => ({ listManagerPushRecipients: jest.fn() }));
 jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
+jest.mock('@/lib/notifications/teamDeliveries', () => ({ readContacts: jest.fn(async () => new Map()) }));
 
 const participant = (values: Partial<ParticipantData> = {}): ParticipantData => ({
     email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], name: 'Synthetic', phone: null, whatsappPhone: null,
@@ -109,6 +111,19 @@ test('nobody to reach: an unverified Telegram, a desk ticket without an account,
     expect(await planQueueEvent(admin(waiting) as never, booking, 'queue_called', now)).toEqual([]);
     expect(await planQueueEvent(admin(waiting) as never, { ...booking, client_id: null, client_name: 'Гость' }, 'queue_called', now)).toEqual([]);
     expect(await planQueueEvent(admin(null) as never, booking, 'queue_called', now)).toEqual([]);
+});
+
+test('queue_joined: who has no app hears it in Telegram; a shared chat gets one message, and nobody hears it twice', async () => {
+    jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'owner-1', locale: 'en' }, { userId: 'manager-1', locale: 'ru' }, { userId: 'manager-2', locale: 'ru' }]);
+    jest.mocked(listPushTokens).mockResolvedValue([{ user_id: 'owner-1', token: 'ExponentPushToken[owner0000001]' }]);
+    const contact = (telegramId: number | null) => ({ name: null, locale: 'ru' as const, telegramId, notifyEmail: true, emails: ['a@example.invalid'] });
+    jest.mocked(readContacts).mockResolvedValueOnce(new Map([['master-1', contact(7)], ['manager-1', contact(7)], ['manager-2', contact(null)]]));
+    const plan = await planQueueEvent(admin(waiting, 'ky') as never, booking, 'queue_joined', now);
+    expect(plan.map(value => value.channel)).toEqual(['push', 'telegram']);
+    expect(plan[1]).toMatchObject({ recipient: { userId: 'master-1', access: 'staff' }, payload: { chat_id: 7, parse_mode: 'HTML' } });
+    expect(plan[1].payload.text).toContain('<b>Кезекте жаңы кардар</b>');
+    // The owner has the app: no second channel is even asked for.
+    expect(jest.mocked(readContacts).mock.calls[0][1]).toEqual(['master-1', 'manager-1', 'manager-2']);
 });
 
 test('queue_joined: the master and the managers by push, each install once, in their own language', async () => {

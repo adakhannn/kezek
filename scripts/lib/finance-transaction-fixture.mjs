@@ -71,7 +71,7 @@ export async function setupFinanceFixture(sql) {
  create table public.services(id uuid primary key,biz_id uuid,price_from integer,price_to integer);
  create table public.bookings(id uuid primary key,biz_id uuid references businesses,branch_id uuid references branches,
   staff_id uuid references staff,service_id uuid references services,client_id uuid references auth.users,
-  status public.booking_status default 'confirmed',start_at timestamptz,end_at timestamptz,expires_at timestamptz,created_at timestamptz default now(),promotion_applied jsonb,subscription_applied jsonb);
+  status public.booking_status default 'confirmed',start_at timestamptz,end_at timestamptz,expires_at timestamptz,created_at timestamptz default now(),promotion_applied jsonb,subscription_applied jsonb,source text default 'public');
  -- The services of a complex booking, the primary one included (the prod columns pricing reads).
  create table public.booking_services(id uuid primary key default gen_random_uuid(),booking_id uuid not null references bookings,
   service_id uuid not null references services,duration_min integer not null default 30,order_index integer not null default 0);
@@ -153,6 +153,11 @@ export async function setupFinanceFixture(sql) {
  // 20261231250000: no new shifts, payouts and prepaid sales while «Финансы» are off; the master's «Пришёл».
  await installLiveFunction(sql,'private.booking_own_master(uuid,uuid,uuid)');
  for(const name of ['20261231180000_business_sections.sql','20261231210000_sections_packages_promotions.sql','20261231250000_sections_finance.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
+ // 20261231690000: the live queue is planned in real time; sections_finance brought its check as it was then.
+ // 20261231740000: and a closed shift ends the day.
+ for(const name of ['private.books_for_every_master(uuid,uuid)','private.online_day_over(uuid,uuid,date,uuid)','private.walk_in_master_refusal(uuid,uuid,uuid,text,date)','private.walk_in_evaluate(uuid,uuid,uuid,jsonb,text,date)']) {
+  await sql(`set check_function_bodies=off;\n${liveFunctionSql(name)}`);
+ }
  // 20261231300000: an administrator of the branch marks visits too. The fixture has none: the probe of the full chain covers them.
  await sql('create table if not exists public.branch_admins(branch_id uuid,user_id uuid,primary key(branch_id,user_id))');
  await sql(await migrationPart('20261231300000_business_administrators.sql','CREATE OR REPLACE FUNCTION public.mark_booking_attendance_command(','-- ---------------------------------------------------------------- 8.'));

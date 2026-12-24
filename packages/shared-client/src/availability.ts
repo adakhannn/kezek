@@ -37,9 +37,8 @@ export function emptyDay(counts: ReadonlyMap<string, { state: string }> | null, 
 /** The strip window when a branch has no hours row for that day. */
 export const AVAILABILITY_DEFAULT_WINDOW: AvailabilityWindow = { start: '09:00', end: '21:00' };
 
-/** The window is clamped to 4..16 hours (8..32 cells). */
+/** The window is at least 4 hours long (8 cells). Its longest is the whole day (48): cut shorter, a branch open round the clock had «no free time» every evening. */
 export const AVAILABILITY_MIN_WINDOW_HOURS = 4;
-export const AVAILABILITY_MAX_WINDOW_HOURS = 16;
 
 /** Business-local times «HH:MM»; `end` may be «24:00». */
 export type AvailabilityWindow = { start: string; end: string };
@@ -106,9 +105,9 @@ function windowMinutes(window: AvailabilityWindow): { start: number; end: number
 }
 
 /**
- * The strip window of a day: the working hours rounded out to whole hours, clamped to 4..16 hours.
+ * The strip window of a day: the working hours rounded out to whole hours, at least 4 of them.
  * No hours (no row or a closed day) → 09:00–21:00. A window shorter than 4 h grows at the end (or the
- * start near midnight); a longer one than 16 h keeps its start.
+ * start near midnight).
  */
 export function availabilityWindowFromHours(hours: HoursInterval[] | null | undefined): AvailabilityWindow {
     const bounds = (hours ?? [])
@@ -119,12 +118,10 @@ export function availabilityWindowFromHours(hours: HoursInterval[] | null | unde
     let start = Math.floor(Math.min(...bounds.map((b) => b.start)) / 60) * 60;
     let end = Math.ceil(Math.max(...bounds.map((b) => b.end)) / 60) * 60;
     const min = AVAILABILITY_MIN_WINDOW_HOURS * 60;
-    const max = AVAILABILITY_MAX_WINDOW_HOURS * 60;
     if (end - start < min) {
         end = Math.min(24 * 60, start + min);
         start = end - min;
     }
-    if (end - start > max) end = start + max;
     return { start: formatClockMinutes(start), end: formatClockMinutes(end) };
 }
 

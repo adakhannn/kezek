@@ -21,6 +21,8 @@ export type OfflineBooking = {
     business_name?: string | null;
     /** businesses.tz of the booking; absent in caches written before ARCH-11. */
     business_tz?: string | null;
+    /** A visit from the live queue: the time is an estimate. */
+    walk_in?: boolean;
     created_at: string;
 };
 

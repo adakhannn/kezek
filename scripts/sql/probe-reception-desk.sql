@@ -96,7 +96,7 @@ begin
     if pg_temp.said(format('select public.set_desk_pin(%L, %L, %L, %L)::text', v_biz, v_client, v_pin, v_label)) <> 'DESK_PIN_NOT_YOURS' or not public.set_desk_pin(v_biz, v_admin, v_pin, v_label)
        or not public.set_desk_pin(v_biz, v_master, v_pin, v_label) or not public.set_desk_pin(v_biz, v_owner, v_pin, v_label) then raise exception 'PROBE: whose PIN it is differs'; end if;
     v_json := public.desk_session(v_key, null, v_label);
-    if v_json ->> 'status' <> 'ready' or jsonb_array_length(v_json -> 'people') <> 3 or v_json::text ~ 'scrypt|example.invalid|[0-9a-f]{64}' then raise exception 'PROBE: the laptop is told %', v_json; end if;
+    if v_json ->> 'status' is distinct from 'ready' or jsonb_array_length(v_json -> 'people') is distinct from 3 or v_json::text ~ 'scrypt|example.invalid|[0-9a-f]{64}' then raise exception 'PROBE: the laptop is told %', v_json; end if;
     if public.desk_overview(v_biz, v_owner, v_label)::text ~ 'scrypt|[0-9a-f]{64}' then raise exception 'PROBE: the owner is told a secret'; end if;
 
     -- Visits. Noon of a day, so that the probe does not depend on the hour it runs at.
@@ -112,10 +112,10 @@ begin
 
     -- The closed screen: hours and busy times, and nothing about the clients.
     v_json := public.desk_locked_day(v_key, v_day);
-    if v_json::text ~ 'Secret|996|Стрижка|Probe Far' or v_json::text ~ v_future::text or v_json -> 'closed' <> 'null'::jsonb
+    if v_json::text ~ 'Secret|996|Стрижка|Probe Far' or v_json::text ~ v_future::text or v_json -> 'closed' is distinct from 'null'::jsonb
        or (select jsonb_array_length(s -> 'busy') from jsonb_array_elements(v_json -> 'staff') s where s ->> 'name' = 'Probe Second') <> 2 then raise exception 'PROBE: the closed screen shows %', v_json; end if;
     perform public.close_branches(v_owner, v_biz, array[v_branch], v_today + 20, v_today + 21, 'Ремонт', true);
-    if public.desk_locked_day(v_key, v_today + 20) #>> '{closed,note}' <> 'Ремонт' then raise exception 'PROBE: a closed branch looks open'; end if;
+    if public.desk_locked_day(v_key, v_today + 20) #>> '{closed,note}' is distinct from 'Ремонт' then raise exception 'PROBE: a closed branch looks open'; end if;
 
     -- Nothing works without an open screen: no unlock, a pending one, one of another laptop.
     v_desk := (public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'unlock')::uuid;
@@ -126,12 +126,12 @@ begin
     -- The number of an unlock in the transaction is only a pointer.
     perform set_config('kezek.desk_unlock', v_desk::text, true);
     if private.booking_team_access(v_master, v_biz, v_branch) then raise exception 'PROBE: an attempt gives access'; end if;
-    if public.desk_pin_result(v_key, v_desk, true) ->> 'status' <> 'open' then raise exception 'PROBE: the right PIN does not open'; end if;
+    if public.desk_pin_result(v_key, v_desk, true) ->> 'status' is distinct from 'open' then raise exception 'PROBE: the right PIN does not open'; end if;
     if private.booking_team_access(v_master, v_biz, v_branch) or private.booking_team_access(v_client, v_biz, v_branch) or not private.desk_actor(v_admin, v_branch)
        or private.desk_actor(v_admin, v_branch2) then raise exception 'PROBE: an open screen gives access to another person or branch'; end if;
     -- A wrong PIN is told to its person at the next unlock; a PIN of another secret is neither compared nor counted.
-    if public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, false) ->> 'left' <> '4'
-       or public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, true) ->> 'missed' <> '1'
+    if public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, false) ->> 'left' is distinct from '4'
+       or public.desk_pin_result(v_key, (public.desk_pin_attempt(v_key, v_owner, v_label) ->> 'unlock')::uuid, true) ->> 'missed' is distinct from '1'
        or public.desk_pin_attempt(v_key, v_owner, repeat('b', 12)) <> '{"status": "renew"}'::jsonb or (select failures from public.desk_pins where biz_id = v_biz and user_id = v_owner) <> 0
        then raise exception 'PROBE: the wrong PINs are not told, or another secret costs an attempt'; end if;
     perform set_config('kezek.desk_unlock', '', true);
@@ -141,7 +141,7 @@ begin
     for v_case in select * from (values ('the administrator', v_admin), ('a master', v_master), ('the owner', v_owner)) c(who, actor) loop
         v_desk := (public.desk_pin_attempt(v_key, v_case.actor, v_label) ->> 'unlock')::uuid;
         perform public.desk_pin_result(v_key, v_desk, true);
-        if public.desk_context(v_key, v_desk) ->> 'user_id' <> v_case.actor::text then raise exception 'PROBE: % opened it as somebody else', v_case.who; end if;
+        if public.desk_context(v_key, v_desk) ->> 'user_id' is distinct from v_case.actor::text then raise exception 'PROBE: % opened it as somebody else', v_case.who; end if;
         v_text := pg_temp.desk(v_key, v_desk, 'booking_history', jsonb_build_object('p_booking_id', v_future));
         if v_text !~ '"can_cancel": true' or v_text !~ '"can_move": true' or v_text ~ '"can_decide": true|"can_request": true|"can_withdraw": true|996555' then raise exception 'PROBE: % sees %', v_case.who, v_text; end if;
         foreach v_user in array array[v_far, v_old, gen_random_uuid()] loop
@@ -176,9 +176,9 @@ begin
     perform public.desk_command(v_key, v_mine, 'mark_booking_attendance_command', jsonb_build_object('p_booking_id', v_past, 'p_attended', true));
     update public.bookings set promotion_applied = '{"promotion_title":"Probe","discount_amount":10,"final_amount":90}'::jsonb where id = v_past;
     v_json := public.desk_command(v_key, v_mine, 'mark_booking_attendance_command', jsonb_build_object('p_booking_id', v_past, 'p_attended', true));
-    if v_json ->> 'status' <> 'paid' or v_json -> 'promotion_info' <> 'null'::jsonb or v_json ->> 'promotion_applied' <> 'false'
-       or public.desk_command(v_key, v_mine, 'mark_booking_attendance_command', jsonb_build_object('p_booking_id', v_past2, 'p_attended', false)) ->> 'status' <> 'no_show' then raise exception 'PROBE: a visit marked at the desk answers %', v_json; end if;
-    if public.desk_command(v_key, v_mine, 'client_phone', jsonb_build_object('p_booking_id', v_past)) ->> 'phone' <> '+996555000151' then raise exception 'PROBE: the desk does not open a number'; end if;
+    if v_json ->> 'status' is distinct from 'paid' or v_json -> 'promotion_info' is distinct from 'null'::jsonb or v_json ->> 'promotion_applied' is distinct from 'false'
+       or public.desk_command(v_key, v_mine, 'mark_booking_attendance_command', jsonb_build_object('p_booking_id', v_past2, 'p_attended', false)) ->> 'status' is distinct from 'no_show' then raise exception 'PROBE: a visit marked at the desk answers %', v_json; end if;
+    if public.desk_command(v_key, v_mine, 'client_phone', jsonb_build_object('p_booking_id', v_past)) ->> 'phone' is distinct from '+996555000151' then raise exception 'PROBE: the desk does not open a number'; end if;
     if (select count(*) from public.business_admin_log where actor_id = v_master and action = 'phone' and booking_id = v_past) <> 1 then raise exception 'PROBE: a number is opened without the log'; end if;
     select d.id into v_device from public.desk_devices d where d.biz_id = v_biz;
     for v_case in select * from (values (v_new, 'created'), (v_next, 'moved'), (v_future, 'cancelled'), (v_past, 'attended'), (v_past2, 'no_show')) c(booking, kind) loop
@@ -237,7 +237,7 @@ begin
     perform public.desk_pin_result(v_key, v_desk, true);
     delete from public.branch_admins where user_id = v_admin;
     if pg_temp.desk(v_key, v_desk, 'booking_history', jsonb_build_object('p_booking_id', v_next)) <> 'DESK_LOCKED' or exists (select 1 from public.desk_pins where user_id = v_admin)
-       or public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'status' <> 'person' then raise exception 'PROBE: a removed administrator keeps the desk'; end if;
+       or public.desk_pin_attempt(v_key, v_admin, v_label) ->> 'status' is distinct from 'person' then raise exception 'PROBE: a removed administrator keeps the desk'; end if;
 
     raise notice 'PROBE OK: closed without the flag, only the owner connects, one branch, an author by the PIN, no client on the closed screen, every removal works at once';
     -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.

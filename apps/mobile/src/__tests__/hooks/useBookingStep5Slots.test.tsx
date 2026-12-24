@@ -53,7 +53,6 @@ test('no staff selected means no availability request', () => {
 
 describe('parity with the website slots (C3, C4, C5)', () => {
     const services = [{ id: 'cut', duration_min: 30 }, { id: 'color', duration_min: 60 }];
-    const cursor = { v: 1, scope: 'scope', staff_id: '00000000-0000-4000-8000-000000000001', start_at: '2035-01-01T10:00:00Z' };
 
     test('several services of a master use the complex day slots with the total duration', async () => {
         rpc.mockResolvedValue({ data: [slot('staff-a')], error: null });
@@ -65,31 +64,26 @@ describe('parity with the website slots (C3, C4, C5)', () => {
         });
     });
 
-    test('"any master" pages through every master; several services pass p_service_ids', async () => {
-        rpc.mockResolvedValueOnce({ data: { slots: [slot('staff-a'), { ...slot('staff-c'), branch_id: 'other' }], next_cursor: cursor }, error: null });
-        rpc.mockResolvedValueOnce({ data: { slots: [slot('staff-b')], next_cursor: null }, error: null });
+    test('"any master": every selected service goes along, each time once with the master the database names', async () => {
+        const later = { ...slot('staff-b'), start_at: '2035-01-01T10:15:00Z', end_at: '2035-01-01T11:45:00Z' };
+        rpc.mockResolvedValue({ data: [later, slot('staff-a'), { ...slot('staff-c'), branch_id: 'other' }], error: null });
         const hook = renderHook(
             () => useBookingStep5Slots({ ...data, staffId: 'any', serviceIds: ['cut', 'color'], services }),
             { wrapper: setup() },
         );
-        await waitFor(() => expect(hook.result.current.slots).toEqual([slot('staff-a')]));
-        expect(rpc).toHaveBeenLastCalledWith('get_free_slots_page_v1', {
-            p_biz_id: 'business', p_branch_id: 'branch', p_day: '2035-01-01', p_service_id: null,
-            p_duration_min: 90, p_staff_id: null, p_cursor: null, p_limit: 100, p_service_ids: ['color', 'cut'],
+        await waitFor(() => expect(hook.result.current.slots).toEqual([slot('staff-a'), later]));
+        expect(rpc).toHaveBeenCalledTimes(1);
+        expect(rpc).toHaveBeenLastCalledWith('get_free_slots_any_master_v1', {
+            p_biz_id: 'business', p_branch_id: 'branch', p_day: '2035-01-01', p_service_ids: ['color', 'cut'],
         });
-        expect(hook.result.current.hasMore).toBe(true);
-
-        act(() => hook.result.current.loadMore());
-        await waitFor(() => expect(hook.result.current.slots).toEqual([slot('staff-a'), slot('staff-b')]));
-        expect(rpc.mock.calls[1][1].p_cursor).toEqual(cursor);
-        expect(hook.result.current.hasMore).toBe(false);
+        expect(hook.result.current.loaded).toBe(true);
     });
 
-    test('"any master" with one service sends p_service_id', async () => {
-        rpc.mockResolvedValue({ data: { slots: [], next_cursor: null }, error: null });
+    test('"any master": a refusal of the database is said, never shown as «no free time»', async () => {
+        rpc.mockResolvedValue({ data: null, error: { message: 'SERVICE_NOT_FOUND_OR_INACTIVE', code: 'P0001' } });
         const hook = renderHook(() => useBookingStep5Slots({ ...data, staffId: 'any' }), { wrapper: setup() });
-        await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-        expect(rpc.mock.calls[0][1]).toMatchObject({ p_service_id: 'service', p_duration_min: null, p_service_ids: null });
+        await waitFor(() => expect(hook.result.current.domainErrorMessage).toEqual(expect.any(String)));
+        expect(hook.result.current).toMatchObject({ slots: [], loaded: false, isLoading: false });
     });
 
     test('a master working at another branch that day has no slots here and says so', async () => {

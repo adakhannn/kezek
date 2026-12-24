@@ -15,6 +15,7 @@ import { supabase } from '../../lib/supabase';
 import BookingDoneScreen from '../../screens/booking/BookingDoneScreen';
 import BookingStep5Time, { groupSlotsByPartOfDay } from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
+import { ApiError } from '@shared-client/api';
 import { createTestQueryClient } from '../testQueryClient';
 
 // The real booking state, not the shared stub of jest.setup.
@@ -30,11 +31,15 @@ const mockNav = {
     setOptions: jest.fn(),
 };
 let mockParams: Record<string, unknown> = {};
+let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({
+    useIsFocused: () => mockFocused,
     useNavigation: () => mockNav,
     useRoute: () => ({ params: mockParams }),
     CommonActions: { reset: (state: unknown) => ({ type: 'RESET', payload: state }) },
 }));
+const mockToast = jest.fn();
+jest.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockToast }) }));
 const mockConfirm = jest.fn(async (_options: unknown) => true);
 jest.mock('../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
@@ -51,7 +56,10 @@ jest.mock('../../screens/booking/useBookingStep2Services', () => ({
         return { servicesData: SERVICES, salonSide: null, showAudienceSwitch: false, isLoading: false, hasError: false, isRetrying: false, retry: jest.fn() };
     },
 }));
-const STAFF = [{ id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 0 }];
+const STAFF = [
+    { id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 0 },
+    { id: 'st-2', full_name: 'Бектур', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 0 },
+];
 jest.mock('../../screens/booking/useBookingStep3Staff', () => ({
     useBookingStep3Staff: ({ setStaff }: { setStaff: (staff: unknown[]) => void }) => {
         const { useEffect: effect } = jest.requireActual('react');
@@ -62,8 +70,7 @@ jest.mock('../../screens/booking/useBookingStep3Staff', () => ({
 let mockSlots: { staff_id: string; branch_id: string; start_at: string; end_at: string }[] = [];
 jest.mock('../../screens/booking/useBookingStep5Slots', () => ({
     useBookingStep5Slots: () => ({
-        slots: mockSlots, domainErrorMessage: null, isLoading: false, refetch: jest.fn(), showOfflineBanner: false,
-        hasMore: false, loadMore: jest.fn(), loadingMore: false, loadMoreFailed: false, worksElsewhere: false,
+        slots: mockSlots, loaded: true, domainErrorMessage: null, isLoading: false, refetch: jest.fn(), showOfflineBanner: false, worksElsewhere: false,
     }),
 }));
 jest.mock('../../screens/booking/useBookingWorkLocations', () => ({ useBookingWorkLocationsAnswer: () => ({ data: undefined, isLoading: false }) }));
@@ -71,14 +78,15 @@ jest.mock('../../screens/booking/useClientDayBookings', () => ({ useClientDayBoo
 let mockSessionUser: { userId: string | null; ready: boolean } = { userId: 'user-1', ready: true };
 jest.mock('../../screens/booking/useBookingSessionUser', () => ({ useBookingSessionUser: () => mockSessionUser }));
 jest.mock('../../screens/booking/useNearestSlotDay', () => ({ useNearestSlotDay: () => 'idle' }));
-let mockCreateSuccess: ((id: string) => void) | undefined;
+let mockCreateSuccess: ((id: string, staffId?: string) => void) | undefined;
 let mockCreateError: ((error: Error) => void) | undefined;
+let mockCreating = false;
 const mockCreate = jest.fn();
 jest.mock('../../hooks/useConfirmBooking', () => ({
-    useConfirmBooking: (options: { onSuccess?: (id: string) => void; onError?: (error: Error) => void }) => {
+    useConfirmBooking: (options: { onSuccess?: (id: string, staffId?: string) => void; onError?: (error: Error) => void }) => {
         mockCreateSuccess = options.onSuccess;
         mockCreateError = options.onError;
-        return { createBooking: mockCreate, isPending: false };
+        return { createBooking: mockCreate, isPending: mockCreating };
     },
 }));
 
@@ -139,6 +147,8 @@ beforeEach(() => {
     mockParams = {};
     mockSlots = [];
     mockSessionUser = { userId: 'user-1', ready: true };
+    mockFocused = true;
+    mockCreating = false;
 });
 
 afterEach(() => jest.useRealTimers());
@@ -198,6 +208,12 @@ describe('«Время»', () => {
 
 describe('«Проверка»', () => {
     const seed: Seed = { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1', date: '2026-12-09', slot: SLOT_MORNING };
+    /** What is known about the client's number: the profile row and the sign-in number; null = the read failed. */
+    const known = (row: Record<string, unknown> | null, accountPhone = '') => {
+        jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1', phone: accountPhone } } }, error: null } as never);
+        const query = { select: () => query, eq: () => query, maybeSingle: async () => (row ? { data: row, error: null } : { data: null, error: new Error('down') }) };
+        jest.mocked(supabase.from).mockReturnValueOnce(query as never);
+    };
 
     test('when, service, master, where, each with «Изменить»; the price and how it is paid', async () => {
         renderStep(<BookingStep6Confirm />, seed);
@@ -275,12 +291,6 @@ describe('«Проверка»', () => {
     });
 
     describe('«Ваш телефон»', () => {
-        /** What is known about the client's number: the profile row and the sign-in number; null = the read failed. */
-        const known = (row: Record<string, unknown> | null, accountPhone = '') => {
-            jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1', phone: accountPhone } } }, error: null } as never);
-            const query = { select: () => query, eq: () => query, maybeSingle: async () => (row ? { data: row, error: null } : { data: null, error: new Error('down') }) };
-            jest.mocked(supabase.from).mockReturnValueOnce(query as never);
-        };
         const REQUIRED = 'Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.';
 
         test('a client with a number, in the profile or by signing in, is not asked', async () => {
@@ -330,6 +340,63 @@ describe('«Проверка»', () => {
             expect(await screen.findByTestId('booking-client-phone')).toBeTruthy();
             expect(screen.getByText(REQUIRED)).toBeTruthy();
         });
+    });
+
+    test('somebody took the time a moment ago: it is said, and the free times are read again', async () => {
+        const client = createTestQueryClient();
+        const invalidate = jest.spyOn(client, 'invalidateQueries');
+        render(<QueryClientProvider client={client}><BookingProvider><Seeded seed={seed}><BookingStep6Confirm /></Seeded></BookingProvider></QueryClientProvider>);
+        fireEvent.press(await screen.findByTestId('booking-book'));
+        act(() => mockCreateError?.(Object.assign(new Error('The selected time is no longer available'), { status: 409, details: { ok: false, error: 'booking_slot_unavailable' } })));
+        expect(mockToast.mock.calls).toEqual([['Это время уже недоступно. Выберите другое.', 'error']]);
+        expect(mockNav.popTo.mock.calls).toEqual([['BookingStep5Time']]);
+        expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['slots'], ['day-counts']]);
+    });
+
+    test('no answer to the request: nobody says it failed, the time stays and the same press asks again', async () => {
+        const lost = [new ApiError('Network request failed'), new ApiError('HTTP 504', 504)];
+        known({ phone: '+996555000222' });
+        renderStep(<BookingStep6Confirm />, seed);
+        for (const error of lost) {
+            fireEvent.press(await screen.findByTestId('booking-book'));
+            act(() => mockCreateError?.(error));
+        }
+        expect(mockToast.mock.calls).toEqual(lost.map(() => ['Ответ от сервера не пришёл. Проверьте интернет и попробуйте ещё раз: второй записи не будет.', 'error']));
+        expect(mockNav.popTo).not.toHaveBeenCalled();
+        const [first, second] = mockCreate.mock.calls;
+        expect(second).toEqual(first);
+        expect(first[0]).toMatchObject({ staff_id: 'st-1', start_at: SLOT_MORNING.start_at });
+        expect(first[0]).not.toHaveProperty('any_staff');
+        // The service itself knows whether the visit may be there already: its own words are shown.
+        act(() => mockCreateError?.(new ApiError('Сервис занят, запись могла создаться', 503, { ok: false, error: 'service_unavailable' })));
+        expect(mockToast).toHaveBeenLastCalledWith('Сервис занят, запись могла создаться', 'error');
+    });
+
+    test('«Любой мастер»: the request says so, and «Вы записаны» names the master who got the client', async () => {
+        renderStep(<BookingStep6Confirm />, { ...seed, staffId: 'any' });
+        fireEvent.press(await screen.findByTestId('booking-book'));
+        expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'st-1', any_staff: true }));
+        act(() => mockCreateSuccess?.('bk-9', 'st-2'));
+        const action = mockNav.dispatch.mock.calls[0][0]({ routes: [{ name: 'Main' }, { name: 'BookingStep6Confirm' }] });
+        expect(action.payload.routes[1]).toMatchObject({ name: 'BookingDone', params: { id: 'bk-9', master: 'Бектур' } });
+    });
+
+    test('the time was gone behind the sign-in, or while the booking was being made: said when the client is here and the answer is known', async () => {
+        const { slot: _slot, ...withoutTime } = seed;
+        const client = createTestQueryClient();
+        const step = () => <QueryClientProvider client={client}><BookingProvider><Seeded seed={withoutTime}><BookingStep6Confirm /></Seeded></BookingProvider></QueryClientProvider>;
+        for (const [focused, creating] of [[false, false], [true, true]]) {
+            jest.clearAllMocks();
+            [mockFocused, mockCreating] = [focused, creating];
+            const view = render(step());
+            await act(async () => undefined);
+            expect(mockNav.popTo).not.toHaveBeenCalled();
+            [mockFocused, mockCreating] = [true, false];
+            view.rerender(step());
+            await waitFor(() => expect(mockNav.popTo.mock.calls).toEqual([['BookingStep5Time']]));
+            expect(mockToast).toHaveBeenCalledTimes(1);
+            view.unmount();
+        }
     });
 
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {

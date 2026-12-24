@@ -455,6 +455,37 @@ describe('business management screens', () => {
         expect(screen.getByText('владелец')).toBeTruthy();
     });
 
+    test('a visit from the live queue: the label in the list, on the calendar and in the card, and no «Перенести»', async () => {
+        mockApi(() => ({ ok: true }));
+        const from = supabase.from as jest.Mock;
+        const defaultFrom = from.getMockImplementation();
+        afterTest = () => from.mockImplementation(defaultFrom);
+        from.mockImplementation(() => {
+            const chain: Record<string, unknown> = {};
+            const rows = { data: [{ id: 's-1', full_name: 'Азамат', branch_id: 'br-1', is_active: true }], error: null };
+            for (const name of ['select', 'eq', 'order', 'in', 'neq']) chain[name] = jest.fn(() => chain);
+            chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
+            return chain;
+        });
+        rpc.mockResolvedValue({
+            data: { total: 1, rows: [{
+                id: 'b-12345678', status: 'confirmed', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z', branch_id: 'br-1',
+                staff_id: 's-1', client_id: null, client_name: 'Айбек', client_phone: null, service: { name_ru: 'Стрижка', name_ky: null, name_en: null },
+                staff_name: 'Азамат', booking_services: [], walk_in: true,
+            }] },
+            error: null,
+        });
+        const list = renderScreen(ManageBookingsScreen);
+        expect(await screen.findByText(/Айбек · Живая очередь$/)).toBeTruthy();
+        fireEvent.press(screen.getByText('Список'));
+        expect((await screen.findByTestId('bookings-walk-in-b-12345678')).props.children).toBe('Живая очередь');
+        expect(screen.queryByTestId('booking-row-move')).toBeNull();
+        list.unmount();
+        renderScreen(ManageBookingDetailsScreen);
+        expect((await screen.findByTestId('manage-booking-walk-in')).props.children).toBe('Живая очередь');
+        expect(screen.queryByText('Перенести')).toBeNull();
+    });
+
     test('business booking card: a final booking has no actions; an account client without a name reads as in the list', async () => {
         mockApi(() => ({ ok: true }));
         rpc.mockResolvedValue({

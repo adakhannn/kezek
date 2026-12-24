@@ -10,7 +10,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationWhereObjectsExist, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationWhereObjectsExist, assertLiveFunctions, installOnlineRules, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 // The schedule fixture replaces the resolver of versioned schedules; everything that reads it is live.
 const stubs = {
@@ -237,9 +237,8 @@ const minutes = (result) => sql(`select (extract(epoch from end_at - start_at) /
         // The helpers of 20261205090000, then the live slot reader this suite holds (its booking commands are
         // the hold functions, which the migration does not change).
         await sql(extract('20261205090000_billing_over_limit_staff_offline.sql', 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;'));
-        // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
-        await sql(liveFunctionSql('private.online_hidden_staff(uuid,uuid)'));
-        await sql(liveFunctionSql('public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)'));
+        // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).
+        await installOnlineRules(sql);
         await assertLiveFunctions(sql, { suite: 'test-booking-service-staff-isolated.cjs', stubs: {
             ...stubs,
             'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },

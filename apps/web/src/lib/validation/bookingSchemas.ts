@@ -28,6 +28,8 @@ export const quickHoldSchema = z
             )
             .optional(),
         staff_id: uuidSchema,
+        /** «Любой мастер» (20261231730000): staff_id is the master shown for this time, another free one may take the client. */
+        any_staff: z.boolean().optional(),
         start_at: isoDateTimeSchema,
         /** Booking for someone else: the name of the person who comes (create_confirmed_booking, 20261231380000). */
         visitor_name: z.string().trim().min(1).max(60).regex(/^\p{L}[\p{L}\p{M}' \u2019-]*$/u).optional(),
@@ -58,6 +60,8 @@ export const quickBookGuestSchema = z
         service_id: uuidSchema.optional(),
         services: z.array(bookingServiceItemSchema).optional(),
         staff_id: uuidSchema,
+        /** «Любой мастер», as in quickHoldSchema. */
+        any_staff: z.boolean().optional(),
         start_at: isoDateTimeSchema,
         client_name: nameSchema,
         client_phone: phoneSchema,

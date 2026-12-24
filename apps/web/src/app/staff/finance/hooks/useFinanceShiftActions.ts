@@ -1,3 +1,4 @@
+import { NOTHING_AHEAD, type StaffDayAhead } from '@shared-client/queueBoard';
 import { useCallback, useMemo, useState } from 'react';
 
 import type { ShiftItem } from '../types';
@@ -12,15 +13,21 @@ type UseFinanceShiftActionsOptions = {
         isSaving: boolean;
     };
     t: (key: string, fallback?: string) => string;
+    /** Who is still ahead of this master; null when the shift is of an earlier day. Asked at the press: the page may be open since yesterday. */
+    readAhead: () => Promise<StaffDayAhead> | null;
 };
 
 export function useFinanceShiftActions({
     localItems,
     mutations,
     t,
+    readAhead,
 }: UseFinanceShiftActionsOptions) {
     // Closing finalizes the day (bookings are marked done, packages used): it is asked first.
     const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+    const [closesToday, setClosesToday] = useState(false);
+    // Null while it is being read: the question is not complete without it.
+    const [ahead, setAhead] = useState<StaffDayAhead | null>(NOTHING_AHEAD);
 
     const handleOpenShift = useCallback(async () => {
         try {
@@ -32,8 +39,12 @@ export function useFinanceShiftActions({
 
     /** The close button: shows the confirmation with the shift totals, closes nothing yet. */
     const handleCloseShift = useCallback(() => {
+        const reading = readAhead();
         setCloseConfirmOpen(true);
-    }, []);
+        setClosesToday(reading !== null);
+        setAhead(reading ? null : NOTHING_AHEAD);
+        void reading?.then(setAhead);
+    }, [readAhead]);
 
     const cancelCloseShift = useCallback(() => {
         setCloseConfirmOpen(false);
@@ -71,6 +82,8 @@ export function useFinanceShiftActions({
         handleOpenShift,
         handleCloseShift,
         closeConfirmOpen,
+        closesToday,
+        ahead,
         cancelCloseShift,
         confirmCloseShift,
         loadingMessage,

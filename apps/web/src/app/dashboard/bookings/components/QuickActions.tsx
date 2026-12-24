@@ -18,6 +18,8 @@ interface QuickActionsProps {
     bookingId: string;
     status: 'hold' | 'confirmed' | 'paid' | 'cancelled' | 'no_show';
     startAt: string;
+    /** A visit of the live queue is moved only by the queue. */
+    walkIn?: boolean;
     onConfirm: (id: string) => void;
     /** Resolves to true when the booking was cancelled: the reason dialog closes only then. */
     onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
@@ -34,6 +36,7 @@ export function QuickActions({
     bookingId,
     status,
     startAt,
+    walkIn = false,
     onConfirm,
     onCancel,
     onMarkAttendance,
@@ -51,7 +54,7 @@ export function QuickActions({
     const showMarkAttendance = canMarkAttendanceRule(status, { bookingStartAt: startAt });
     const showConfirm = canConfirm(status);
     const showCancel = canCancel(status);
-    const showMove = status === 'confirmed' && new Date(startAt) > new Date();
+    const showMove = !walkIn && status === 'confirmed' && new Date(startAt) > new Date();
     const showCorrect = (status === 'paid' || status === 'no_show') && isCorrectable(correctableUntil);
 
     const handleConfirm = () => {

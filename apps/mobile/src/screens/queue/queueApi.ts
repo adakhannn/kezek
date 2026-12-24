@@ -1,4 +1,7 @@
 import type { CancelReason } from '@core-domain/booking';
+import {
+    AHEAD_UNKNOWN, DAY_AHEAD_TIMEOUT_MS, parseStaffDayAhead, type QueueBookingByTime, type QueueConflictView, type QueueEntryPlan, type QueueStaffPlan, type QueueTicketAction, type StaffDayAhead,
+} from '@shared-client/queueBoard';
 
 import type { Translate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
@@ -6,12 +9,14 @@ import { acknowledgeBookingRequest, getBookingRequestKey } from '../../lib/booki
 import { getApiErrorCode, getApiErrorStatus, getErrorMessage, getRawErrorMessage } from '../../lib/errors';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { supabase } from '../../lib/supabase';
+import { bizHeaders } from '../manage/assistant/assistantApi';
 
 /*
  * The live queue of the reception and of the master (docs/WALK_IN_QUEUE.md §10, contracts in
  * docs/api/BUSINESS_WORKFLOWS.md «Живая очередь: ресепшен» and docs/api/STAFF_AND_FINANCE.md «Живая очередь
  * мастера»). The reception routes check managerAccessToBusiness on the target's business for the Bearer token;
  * the master routes act as the staff card named by X-Kezek-Staff-Id. Every answer is { ok, data | error }.
+ * The rules both the site and the app show (who is next, which buttons) are in @shared-client/queueBoard.
  */
 
 export type QueueMode = 'off' | 'staff' | 'clients';
@@ -23,12 +28,14 @@ export type QueueSettings = {
     call_timeout_min: number;
     join_radius_m: number | null;
     requires_shift: boolean;
+    /** False while «Финансы» are off: nobody opens a shift then. */
+    shifts: boolean;
 };
 
 export type QueueService = { id: string; name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min?: number | null };
 
 /** A ticket as the salon sees it (walk_in_entry_view for the reception and the master). */
-export type QueueEntry = {
+export type QueueEntry = QueueEntryPlan & {
     id: string;
     status: string;
     booking_id: string;
@@ -48,20 +55,31 @@ export type QueueEntry = {
     client_phone?: string | null;
 };
 
-/** One master of the board: the shift status of today (staff_shifts.status or null) and the active tickets. */
-export type QueueStaff = { staff_id: string; name: string; working_today: boolean; shift: string | null; entries: QueueEntry[] };
+/** One master of the board: the shift status of today (staff_shifts.status or null) and the tickets. */
+export type QueueStaff = QueueStaffPlan & {
+    staff_id: string;
+    name: string;
+    working_today: boolean;
+    shift: string | null;
+    /** With the master, called, waiting; whoever waits is in the order of joining. */
+    entries: QueueEntry[];
+    /** «Не подошёл» within the last hour: they can still be put back. */
+    recent: QueueEntry[];
+    /** The bookings by time around the queue: the one that is going on and those after it. */
+    bookings: QueueBookingByTime[];
+};
 
 export type QueueBoard = { queue_day: string | null; settings: QueueSettings; staff: QueueStaff[] };
 
-/** The booking in the way when «Позвать» could not move the ticket to now (§4.3). */
-export type QueueConflict = { booking_id?: string; start_at: string; end_at?: string; walk_in?: boolean; client_name?: string | null };
+/** The booking the visit goes on over: «Позвать» and «Начать» always bring the client to now (§4.3), and this one says what to do. */
+export type QueueConflict = QueueConflictView;
 
-export type QueueCommandResult = { entry: QueueEntry | null; changed: boolean; moved: boolean; conflict: QueueConflict | null; released: boolean };
+export type QueueCommandResult = { entry: QueueEntry | null; changed: boolean; moved: boolean; conflict: QueueConflict | null; overHours: boolean };
 
-export type QueueAction = 'call' | 'start' | 'done' | 'skip' | 'remove';
+export type QueueAction = QueueTicketAction;
 
-/** Who acts: the reception (owner, admin, manager) or the master as one staff card. */
-export type QueueActor = { kind: 'reception' } | { kind: 'staff'; staffId: string };
+/** Who acts: the reception (owner, admin, manager) or the master as one staff card of a business. */
+export type QueueActor = { kind: 'reception' } | { kind: 'staff'; staffId: string; bizId: string };
 
 export const QUEUE_POLL_MS = 15_000;
 
@@ -75,7 +93,7 @@ export function queueVisible(board: QueueBoard | null | undefined): board is Que
 }
 
 const SETTINGS_DEFAULTS: QueueSettings = {
-    mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,
+    mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true, shifts: true,
 };
 
 type Envelope = { ok?: boolean; data?: unknown };
@@ -99,6 +117,7 @@ export function parseQueueSettings(value: unknown): QueueSettings {
         call_timeout_min: num(value.call_timeout_min, SETTINGS_DEFAULTS.call_timeout_min),
         join_radius_m: value.join_radius_m === null ? null : num(value.join_radius_m, SETTINGS_DEFAULTS.join_radius_m ?? 500),
         requires_shift: value.requires_shift !== false,
+        shifts: value.shifts !== false,
     };
 }
 
@@ -112,6 +131,13 @@ function parseEntry(value: unknown): QueueEntry | null {
 
 const STATUS_ORDER: Record<string, number> = { serving: 0, called: 1, waiting: 2 };
 
+const entriesOf = (value: unknown): QueueEntry[] =>
+    (Array.isArray(value) ? value : []).map(parseEntry).filter((entry): entry is QueueEntry => entry !== null);
+
+const bookingsOf = (value: unknown): QueueBookingByTime[] =>
+    (Array.isArray(value) ? value : []).filter(isRecord)
+        .filter((row) => typeof row.id === 'string' && typeof row.start_at === 'string' && typeof row.end_at === 'string') as unknown as QueueBookingByTime[];
+
 /** The board of a GET answer; unknown rows are dropped, tickets keep the server order inside a state. */
 export function parseQueueBoard(data: unknown): QueueBoard {
     if (!isRecord(data)) throw new Error('Unexpected queue answer');
@@ -124,9 +150,13 @@ export function parseQueueBoard(data: unknown): QueueBoard {
             name: typeof row.name === 'string' ? row.name : '',
             working_today: row.working_today === true,
             shift: typeof row.shift === 'string' ? row.shift : null,
-            entries: (Array.isArray(row.entries) ? row.entries : [])
-                .map(parseEntry)
-                .filter((entry): entry is QueueEntry => entry !== null && entry.status in STATUS_ORDER)
+            accepts: row.accepts !== false,
+            delay_min: typeof row.delay_min === 'number' ? row.delay_min : null,
+            day_end: typeof row.day_end === 'string' ? row.day_end : null,
+            bookings: bookingsOf(row.bookings),
+            recent: entriesOf(row.recent),
+            entries: entriesOf(row.entries)
+                .filter((entry) => entry.status in STATUS_ORDER)
                 .map((entry, index) => ({ entry, index }))
                 .sort((a, b) => STATUS_ORDER[a.entry.status] - STATUS_ORDER[b.entry.status] || a.index - b.index)
                 .map(({ entry }) => entry),
@@ -157,17 +187,18 @@ export async function fetchStaffQueue(staffId: string): Promise<QueueBoard> {
 
 function commandResult(data: unknown): QueueCommandResult {
     if (!isRecord(data)) throw new Error('Unexpected queue answer');
-    const conflict = isRecord(data.conflict) && typeof data.conflict.start_at === 'string' ? data.conflict as unknown as QueueConflict : null;
+    const conflict = isRecord(data.conflict) && typeof data.conflict.start_at === 'string' && typeof data.conflict.end_at === 'string'
+        ? data.conflict as unknown as QueueConflict : null;
     return {
         entry: parseEntry(data.entry),
         changed: data.changed !== false,
         moved: data.moved === true,
         conflict,
-        released: data.released === true || isRecord(data.released),
+        overHours: data.over_hours === true,
     };
 }
 
-/** POST …/queue/[id]/{call,start,done,skip,remove}; «remove» cancels the booking and says why; the master has none. */
+/** POST …/queue/[id]/{call,start,done,skip,return,remove}; «remove» cancels the booking and says why; the master has none. */
 export async function runQueueAction(actor: QueueActor, entryId: string, action: QueueAction, reason?: CancelReason): Promise<QueueCommandResult> {
     const id = encodeURIComponent(entryId);
     const response = actor.kind === 'reception'
@@ -179,12 +210,37 @@ export async function runQueueAction(actor: QueueActor, entryId: string, action:
     return commandResult(unwrap(response));
 }
 
-/** «Позвать следующего» of one master. */
-export async function callNextInQueue(actor: QueueActor, staffId: string): Promise<QueueCommandResult> {
+/**
+ * «Позвать следующего» of one master: what the button showed. `entryId` is the person to call; `finishId` («Готово, следующий») is the
+ * visit with the master, it ends first. A screen that is behind finishes and calls nobody else.
+ */
+export async function callNextInQueue(actor: QueueActor, staffId: string, next: { entryId: string; finishId: string | null }): Promise<QueueCommandResult> {
+    const init = (headers: Record<string, string> = {}) => ({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ entry_id: next.entryId, ...(next.finishId ? { finish_id: next.finishId } : {}) }),
+    });
     const response = actor.kind === 'reception'
-        ? await apiRequest<Envelope>(`/api/dashboard/queue/staff/${encodeURIComponent(staffId)}/call-next`, { method: 'POST' })
-        : await apiRequest<Envelope>('/api/staff/queue/call-next', { method: 'POST', headers: staffHeaders(actor.staffId) });
+        ? await apiRequest<Envelope>(`/api/dashboard/queue/staff/${encodeURIComponent(staffId)}/call-next`, init())
+        : await apiRequest<Envelope>('/api/staff/queue/call-next', init(staffHeaders(actor.staffId)));
     return commandResult(unwrap(response));
+}
+
+/**
+ * Whether the client of a booking by time came (the time they leave free goes to the queue). A master says only «Пришёл», on an own
+ * visit and while «Финансы» are off (docs/BUSINESS_SECTIONS.md).
+ */
+export async function markQueueAttendance(actor: QueueActor, bookingId: string, attended: boolean): Promise<void> {
+    const id = encodeURIComponent(bookingId);
+    if (actor.kind === 'staff') {
+        await apiRequest(`/api/bookings/${id}/mark-own-visit`, { method: 'POST', headers: bizHeaders(actor.bizId) });
+        return;
+    }
+    await apiRequest(`/api/bookings/${id}/mark-attendance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ attended }),
+    });
 }
 
 /** The client of a ticket added at the desk: an account (with the phone or e-mail it was found by), a name and phone, or nobody. */
@@ -242,21 +298,26 @@ export function queueErrorMessage(error: unknown, fallback: string, t: Translate
     return getErrorMessage(error, fallback, t);
 }
 
-/** Active tickets that hold a place in the line (waiting and called): the shift close warning counts them. */
-export function waitingCount(board: QueueBoard | null | undefined): number {
-    if (!board) return 0;
-    return board.staff.reduce((sum, member) => sum + member.entries.filter((entry) => entry.status === 'waiting' || entry.status === 'called').length, 0);
+/**
+ * Who is still ahead of the master today, for the question «Закрыть смену?» (§4.8): the places in the queue end with the shift, the bookings
+ * by time stay. When it cannot be read, the question says so; the person waits for it with the button pressed, so not for long.
+ */
+export async function readStaffDayAhead(staffId: string): Promise<StaffDayAhead> {
+    try {
+        const data = unwrap(await apiRequest<Envelope>('/api/staff/queue', { headers: staffHeaders(staffId), timeoutMs: DAY_AHEAD_TIMEOUT_MS }));
+        const own: unknown = isRecord(data) && Array.isArray(data.staff) ? data.staff[0] : null;
+        return parseStaffDayAhead(isRecord(own) ? own.ahead : null);
+    } catch {
+        return AHEAD_UNKNOWN;
+    }
 }
 
-/**
- * How many people wait in the master's queue, for the shift close warning (§4.8: the server cancels their
- * places with the shift). 0 when the queue cannot be read: the usual question is asked then.
- */
-export async function readStaffQueueWaiting(staffId: string): Promise<number> {
+/** The same for the owner who closes the shift of a master: GET /api/dashboard/queue/staff/[staffId]. */
+export async function readManagedDayAhead(staffId: string): Promise<StaffDayAhead> {
     try {
-        return waitingCount(await fetchStaffQueue(staffId));
+        return parseStaffDayAhead(unwrap(await apiRequest<Envelope>(`/api/dashboard/queue/staff/${encodeURIComponent(staffId)}`, { timeoutMs: DAY_AHEAD_TIMEOUT_MS })));
     } catch {
-        return 0;
+        return AHEAD_UNKNOWN;
     }
 }
 

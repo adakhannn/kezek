@@ -44,8 +44,9 @@ Specs меняют данные (брони, смены, пакеты); на о�
 | `playwright test e2e/reception.spec.ts` | Общий ноутбук ресепшена. Нужен `DESK_PIN_SECRET` у сервера и у запуска: одноразовое значение от 32 знаков, например из `openssl rand -base64 48`. Без него спека пропускается (так и в CI) |
 | `playwright test e2e/for-business-shots.spec.ts` | Не проверка: снимает четыре экрана на трёх языках для страницы `/business` (`public/for-business/`). Нужен `FOR_BUSINESS_SHOTS=1`, без него пропускается. Запускать, когда один из этих экранов изменился |
 | `pnpm -C apps/web test:e2e:auth-required` | QuickDesk, ratings-admin, role-switching, shift-management |
-| `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, promotions, packages, visual |
+| `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, live queue, promotions, packages, visual |
 | `pnpm -C apps/web test:e2e:full-seeded` | Все функциональные seeded/auth specs и webhook, `--workers=1` (specs делят смену одного мастера); visual и smoke не входят |
+| `playwright test e2e/live-queue.spec.ts` | Живая очередь рядом с записями на время: клиент, администратор и мастер одновременно, в своём одноразовом салоне ([ownSalon.ts](ownSalon.ts)); входит в `full-seeded`. Правила — [WALK_IN_QUEUE](../../../docs/WALK_IN_QUEUE.md#очередь-и-запись-вместе) |
 | `playwright test e2e/business-isolation.spec.ts` | Изоляция бизнесов: владелец одного салона вызывает маршруты кабинета с id другого ([isolationMatrix.ts](isolationMatrix.ts)); входит в `full-seeded`. Маршруты за `DAY_OFF_PICKS_ENABLED`, `SUPPLIES_ENABLED`, `RETURN_REMINDERS_ENABLED` вызываются, только если переменная равна `true` у запуска; в CI они выключены, поэтому после правок этих разделов запустите spec локально с ними |
 | `pnpm -C apps/web test:e2e` | Все обнаруженные specs |
 

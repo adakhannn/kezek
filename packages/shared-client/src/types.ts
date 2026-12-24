@@ -239,6 +239,8 @@ export type ClientBookingExtrasDto = {
     review?: ClientBookingReviewDto | null;
     /** The client may leave a review now (own booking, paid, visit started, no review yet). */
     can_review?: boolean;
+    /** A visit from the live queue (docs/WALK_IN_QUEUE.md): its time is an estimate and its place is followed in «Моя очередь». Absent otherwise. */
+    walk_in?: boolean;
     /**
      * «Записаться снова» for a completed (`paid`) visit in the client's own view (docs/REBOOK.md);
      * null for other statuses, other viewers or a business that takes no online bookings. Absent

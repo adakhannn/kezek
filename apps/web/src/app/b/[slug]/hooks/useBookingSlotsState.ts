@@ -55,8 +55,7 @@ export function useBookingSlotsState({
     const [slotsRefreshKey, setSlotsRefreshKey] = useState(0);
     const [snapshot, setSnapshot] = useState<{ request: { key: string }; source: Slot[]; slots: Slot[]; failed?: boolean } | null>(null);
 
-    const { error: slotsError, loading: loaderLoading, slots: slotsFromHook, requestKey,
-        hasMore, loadingMore, loadMore, moreError } = useSlotsLoader({
+    const { error: slotsError, loading: loaderLoading, slots: slotsFromHook, requestKey } = useSlotsLoader({
         branchId,
         bizId,
         dayStr,
@@ -80,8 +79,8 @@ export function useBookingSlotsState({
     const slotsLoading = loaderLoading || (staffId !== 'any' && slotsFromHook.length > 0 && !current);
 
     useEffect(() => {
-        // Paged any-staff results are filtered by authoritative SQL; querying
-        // bookings with staff_id='any' is neither a UUID nor a valid filter.
+        // «Любой мастер»: the database has already left out the taken times; 'any' is
+        // neither a UUID nor a filter of bookings.
         if (staffId === 'any' || loaderLoading || !slotsFromHook.length) return;
 
         let ignore = false;
@@ -181,6 +180,5 @@ export function useBookingSlotsState({
         slotsError: prerequisiteError ?? slotsError
             ?? (filterFailed ? t('booking.error.slotsCheckFailed', 'Не удалось проверить, какое время уже занято. Повторите попытку.') : null),
         slotsLoading: !prerequisiteError && slotsLoading,
-        hasMore: !prerequisiteError && hasMore, loadingMore, loadMore, moreError,
     };
 }

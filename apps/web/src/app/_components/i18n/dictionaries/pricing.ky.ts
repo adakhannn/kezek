@@ -20,7 +20,7 @@ export const pricingKy = {
     'pricing.compare.notIncluded': 'Кирбейт',
     'pricing.compare.staff': 'Активдүү чеберлер',
     'pricing.compare.branches': 'Филиалдар',
-    'pricing.compare.booking': 'Онлайн жазылуу, календарь, кызматтар, сменалар',
+    'pricing.compare.booking': 'Онлайн жазылуу, тирүү кезек, календарь, кызматтар, сменалар',
     'pricing.compare.notifications': 'Telegram\'да жана тиркемеде билдирүүлөр',
     'pricing.compare.analytics': 'Күн жана ай боюнча жыйынтык',
     'pricing.soon': 'Жакында: кардарларга WhatsApp\'тан билдирүүлөр жана почтага каттар.',

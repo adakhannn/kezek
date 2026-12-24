@@ -79,6 +79,8 @@ export type StaffDetailPayload = {
     ratingWeights: RatingWeights | null;
     /** Audit P2: «Индекс работы» (block and badge) shows only when true; missing on an older server = hidden. */
     workIndexOpen?: boolean;
+    /** «Принимает живую очередь»; null or missing: the queue is off in the business, or the server is older. */
+    walkIn?: { accepts: boolean } | null;
 };
 
 export type FoundUser = { id: string; email: string | null; phone: string | null; full_name: string };

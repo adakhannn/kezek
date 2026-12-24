@@ -13,7 +13,7 @@
 | server | shift_close, shift_close_dashboard | RPC финансового Close; остальные чтения/валидация HTTP-сценария вне этого таймера |
 | server | apply_promotion, update_booking_status | RPC отметки посещения/промо |
 | server | recalculate_ratings | RPC пересчёта рейтинга |
-| client | get_free_slots_service_day_v2, get_free_slots_complex_day_v1, get_free_slots_page_v1 | Браузерный RPC в useSlotsLoader, без cache-hit и последующего рендера |
+| client | get_free_slots_service_day_v2, get_free_slots_complex_day_v1, get_free_slots_any_master_v1 | Браузерный RPC в useSlotsLoader, без cache-hit и последующего рендера |
 | client | LCP, FCP, TTFB, INP, CLS, page_load, render | Выбранные browser Web Vitals/load/render samples |
 
 Promise resolution сама по себе не означает успех. Throw, верхнеуровневый error/ok:false/success:false и такие же явные отказы в RPC data дают error. Для Close требуется успешный data.ok receipt; неизвестный формат становится unknown. Серверный unknownCount показан отдельно; минимальный browser transport передаёт неизвестный исход как success=false. Это классификация выбранного RPC, а не доказательство успешности всей пользовательской операции.

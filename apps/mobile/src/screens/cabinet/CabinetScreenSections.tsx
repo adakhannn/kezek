@@ -387,6 +387,7 @@ function NextVisitCard({ booking, onPress }: { booking: Booking; onPress: () => 
                 `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`,
                 service,
                 booking.business?.name,
+                booking.walkIn ? t('queue.title') : null,
                 pending ? getStatusText(booking.status, locale) : null,
             ].filter(Boolean).join(', ')}
             accessibilityHint={t('cabinet.bookings.itemHint')}
@@ -404,6 +405,7 @@ function NextVisitCard({ booking, onPress }: { booking: Booking; onPress: () => 
                     {booking.business?.name ? (
                         <Text style={styles.nextMeta} numberOfLines={1}>{booking.business.name}</Text>
                     ) : null}
+                    {booking.walkIn ? <Text style={styles.nextMeta}>{t('queue.title')}</Text> : null}
                     {pending ? (
                         <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} style={styles.nextPill} />
                     ) : null}
@@ -438,7 +440,7 @@ function BookingRow({ booking, isHistory, onPress, onReview, onRebook }: {
             accessibilityLabel={t('cabinet.bookings.itemLabel', {
                 service,
                 date: `${label.weekday}, ${label.dayMonth}`,
-                time: showPill ? `${time}, ${getStatusText(booking.status, locale)}` : time,
+                time: [time, booking.walkIn ? t('queue.title') : null, showPill ? getStatusText(booking.status, locale) : null].filter(Boolean).join(', '),
             })}
             accessibilityHint={t('cabinet.bookings.itemHint')}
             testID={`cabinet-booking-${booking.id}`}
@@ -453,6 +455,7 @@ function BookingRow({ booking, isHistory, onPress, onReview, onRebook }: {
                         <Text style={styles.rowService} numberOfLines={1}>{service}</Text>
                         {/* The time first: beside a status there is no room for both, and the salon's name is the part that may be cut. */}
                         <Text style={styles.rowMeta} numberOfLines={1}>{`${time} · ${salon}`}</Text>
+                        {booking.walkIn ? <Text style={styles.rowMeta} testID={`cabinet-walk-in-${booking.id}`}>{t('queue.title')}</Text> : null}
                     </View>
                     {showPill ? (
                         <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} />

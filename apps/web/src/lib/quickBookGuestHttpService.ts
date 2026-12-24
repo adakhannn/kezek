@@ -22,6 +22,7 @@ type QuickBookGuestRequestBody = {
     service_id?: string;
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
+    any_staff?: boolean;
     start_at: string;
     client_name: string;
     client_phone: string;
@@ -103,17 +104,19 @@ export async function runQuickBookGuestHttp(req: Request): Promise<NextResponse>
         return result;
     }
 
+    const staffId = result.staffId ?? normalized.staff_id;
     await recordServerBookingSuccess(admin, req, {
         bookingId: result.bookingId,
         bizId: normalized.biz_id,
         branchId: normalized.branch_id,
         serviceIds: normalized.services?.length ? normalized.services.map((service) => service.service_id) : [normalized.service_id],
-        staffId: normalized.staff_id,
+        staffId,
         startAt: normalized.start_at,
     });
 
     return createSuccessResponse({
         booking_id: result.bookingId,
         confirmed: result.confirmed,
+        staff_id: staffId,
     });
 }

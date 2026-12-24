@@ -35,6 +35,8 @@ export type HomeBooking = {
         name_ky?: string | null;
         name_en?: string | null;
     } | null;
+    /** A visit from the live queue. */
+    walkIn?: boolean;
 };
 
 export type RecentPlace = {

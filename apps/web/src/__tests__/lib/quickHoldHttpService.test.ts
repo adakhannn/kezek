@@ -53,7 +53,7 @@ test('preserves request validator failure', async () => {
 test('uses service client with verified actor, ignores guest proof header, wraps atomic receipt', async () => {
     const response = await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Booking-Client-Token': 'a'.repeat(64) }));
     expect(runQuickHold).toHaveBeenCalledWith({ admin, actorId: 'verified-user', identity: { requestId } }, expect.objectContaining(payload));
-    expect(await response.json()).toEqual({ ok: true, data: { booking_id: 'receipt-id', confirmed: true } });
+    expect(await response.json()).toEqual({ ok: true, data: { booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true } });
 });
 
 test('normalizes complex service fallback before the atomic command', async () => {

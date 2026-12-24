@@ -15,6 +15,7 @@ import { enqueueStoredBookingNotification } from '@/lib/notifyBookingService';
 import { checkRateLimit, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
+import { readCallNextBody } from '@/lib/walkInQueue/callNextBody';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 import { administratorQueueAddSchema, receptionQueueQuerySchema } from '@/lib/walkInQueue/walkInQueueSchemas';
 import { callNextInQueue, commandPayload, commandQueueEntry, joinQueue, readStaffQueue, type QueueAction, type QueueCommandResult } from '@/lib/walkInQueue/walkInQueueService';
@@ -75,18 +76,25 @@ type Fields = Record<string, unknown>;
 const record = (value: unknown): Fields | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : null;
 const pick = (row: Fields, keys: readonly string[]): Fields => Object.fromEntries(keys.filter((key) => key in row).map((key) => [key, row[key]]));
 
-const ENTRY = ['id', 'status', 'booking_id', 'staff_id', 'start_at', 'end_at', 'eta_start', 'position', 'joined_at', 'called_at', 'serving_at', 'origin', 'client_name'] as const;
+const ENTRY = ['id', 'status', 'booking_id', 'staff_id', 'start_at', 'end_at', 'eta_start', 'position', 'joined_at', 'called_at', 'serving_at', 'origin', 'client_name',
+    'closed_at', 'call_count', 'fits_today', 'delay_min', 'booked_ahead', 'return_until', 'booking_status', 'gets_messages'] as const;
+/** The same client by time later today: when and to whom, without the booking, which may be of another branch. */
+const LATER = ['start_at', 'staff_name'] as const;
 const SERVICE = ['id', 'name_ru', 'name_ky', 'name_en', 'duration_min'] as const;
-const STAFF = ['staff_id', 'name', 'working_today', 'shift'] as const;
-const CONFLICT = ['booking_id', 'start_at', 'end_at', 'walk_in', 'client_name'] as const;
+const STAFF = ['staff_id', 'name', 'working_today', 'shift', 'accepts', 'delay_min', 'day_end'] as const;
+/** A booking by time around the queue. */
+const BY_TIME = ['id', 'start_at', 'end_at', 'status', 'client_name'] as const;
+const CONFLICT = ['booking_id', 'start_at', 'end_at', 'status', 'walk_in', 'client_name', 'kind'] as const;
+const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 
 /** A ticket without the client's account and with the number masked. */
 export function deskEntry(value: unknown): Fields {
     const row = record(value) ?? {};
     return {
         ...pick(row, ENTRY),
+        later_booking: record(row.later_booking) ? pick(record(row.later_booking) ?? {}, LATER) : null,
         client_phone_masked: maskClientPhone(typeof row.client_phone === 'string' ? row.client_phone : null),
-        services: (Array.isArray(row.services) ? row.services : []).map((item) => pick(record(item) ?? {}, SERVICE)),
+        services: list(row.services).map((item) => pick(record(item) ?? {}, SERVICE)),
     };
 }
 
@@ -94,9 +102,12 @@ export function deskEntry(value: unknown): Fields {
 export function deskQueueBoard(data: Fields): Fields {
     return {
         queue_day: data.queue_day, settings: data.settings,
-        staff: (Array.isArray(data.staff) ? data.staff : []).map((item) => {
+        staff: list(data.staff).map((item) => {
             const row = record(item) ?? {};
-            return { ...pick(row, STAFF), entries: (Array.isArray(row.entries) ? row.entries : []).map(deskEntry) };
+            return {
+                ...pick(row, STAFF), bookings: list(row.bookings).map((booking) => pick(record(booking) ?? {}, BY_TIME)),
+                recent: list(row.recent).map(deskEntry), entries: list(row.entries).map(deskEntry),
+            };
         }),
     };
 }
@@ -140,7 +151,7 @@ export async function runAdministratorQueueAddHttp(req: Request): Promise<NextRe
     return result.ok ? createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed }) : result.response;
 }
 
-export const QUEUE_ACTIONS = ['call', 'start', 'done', 'skip', 'remove'] as const satisfies readonly QueueAction[];
+export const QUEUE_ACTIONS = ['call', 'start', 'done', 'skip', 'remove', 'return'] as const satisfies readonly QueueAction[];
 
 /** POST /api/administrator/queue/[id]/[action] */
 export async function runAdministratorQueueActionHttp(req: Request, context: unknown): Promise<NextResponse> {
@@ -173,6 +184,8 @@ export async function runAdministratorQueueCallNextHttp(req: Request, context: u
     const { data, error } = await actor.admin.from('staff').select('biz_id').eq('id', staffId).maybeSingle();
     if (error) throw error;
     if (!data || !actor.branches.some(({ bizId }) => bizId === data.biz_id)) return queueNotFound();
-    const result = await callNextInQueue(actor.admin, { staffId, actorId: actor.userId, as: 'reception' }, scope);
+    const body = await readCallNextBody(req);
+    if (body instanceof NextResponse) return body;
+    const result = await callNextInQueue(actor.admin, { staffId, actorId: actor.userId, as: 'reception', ...body }, scope);
     return result.ok ? queueCommandAnswer(result.data) : result.response;
 }

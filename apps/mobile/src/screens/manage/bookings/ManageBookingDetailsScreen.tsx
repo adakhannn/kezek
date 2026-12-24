@@ -155,6 +155,7 @@ export default function ManageBookingDetailsScreen() {
                     {formatTime(row.start_at, timezone)}–{formatTime(row.end_at, timezone)}
                     {minutes > 0 ? ` · ${minutes} ${t('ops.bookings.min')}` : ''}
                 </Text>
+                {row.walk_in ? <Text style={styles.time} testID="manage-booking-walk-in">{t('queue.title')}</Text> : null}
             </Card>
 
             {/* A master's «Не смогу принять» waits for a decision: before the details. */}

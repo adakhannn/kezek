@@ -2,7 +2,7 @@
  * M4 — direction C «Время» and «Проверка» (docs/design/CLIENT_DESIGN_DIRECTION.md §3.6, §4.3, §5.3):
  * the flow entry (redirect without services, presets straight to «Время»), the choice chips and the
  * master / branch sheets, the 14-day ribbon with package S counts (the chosen day's count is the
- * live number of buttons), one button per time for «Любой мастер», the summary bar, and the pure
+ * live number of buttons), the summary bar and the choice that follows the list, and the pure
  * rules behind them. Nothing here creates a booking.
  */
 import React, { useEffect, useState } from 'react';
@@ -26,7 +26,6 @@ import {
     nothingInRibbon,
     openingDay,
     salonCallHref,
-    slotsForGrid,
     type DayCount,
 } from '../../screens/booking/timeStepModel';
 import { dayCountsPath, parseDayCounts } from '../../screens/booking/useDayCounts';
@@ -76,11 +75,13 @@ jest.mock('../../screens/booking/useBookingStep3Staff', () => ({
         return { staffData: STAFF, isLoading: false, hasError: false, isRetrying: false, retry: jest.fn() };
     },
 }));
-let mockSlots: { staff_id: string; branch_id: string; start_at: string; end_at: string }[] = [];
+type MockSlot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
+let mockSlots: MockSlot[] = [];
+let mockSlotsLoaded = true;
 jest.mock('../../screens/booking/useBookingStep5Slots', () => ({
     useBookingStep5Slots: () => ({
-        slots: mockSlots, domainErrorMessage: null, isLoading: false, refetch: jest.fn(), showOfflineBanner: false,
-        hasMore: false, loadMore: jest.fn(), loadingMore: false, loadMoreFailed: false, worksElsewhere: false,
+        slots: mockSlots, loaded: mockSlotsLoaded, domainErrorMessage: null, isLoading: false, refetch: jest.fn(), showOfflineBanner: false,
+        worksElsewhere: false,
     }),
 }));
 jest.mock('../../screens/booking/useBookingWorkLocations', () => ({ useBookingWorkLocationsAnswer: () => ({ data: undefined, isLoading: false }) }));
@@ -148,25 +149,33 @@ function Seeded({ seed, children }: { seed: Seed; children: React.ReactNode }) {
 }
 
 let probe: ReturnType<typeof useBooking>['bookingData'] | null = null;
+let choose: ReturnType<typeof useBooking>['setSelectedSlot'] = () => undefined;
 function Probe() {
-    probe = useBooking().bookingData;
+    const booking = useBooking();
+    probe = booking.bookingData;
+    choose = booking.setSelectedSlot;
     return null;
 }
 
 function renderTime(seed: Seed = {}) {
-    return render(
-        <QueryClientProvider client={createTestQueryClient()}>
+    const client = createTestQueryClient();
+    const tree = () => (
+        <QueryClientProvider client={client}>
             <BookingProvider>
                 <Seeded seed={seed}><BookingStep5Time /><Probe /></Seeded>
             </BookingProvider>
-        </QueryClientProvider>,
+        </QueryClientProvider>
     );
+    const view = render(tree());
+    /** The step reads its (mocked) times again. */
+    return { ...view, again: () => view.rerender(tree()) };
 }
 
 beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
     mockSlots = [];
+    mockSlotsLoaded = true;
     probe = null;
     mockApi.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/public/availability/days') ? countsAnswer() : { ok: true, data: [] }));
 });
@@ -174,16 +183,6 @@ beforeEach(() => {
 describe('time step rules', () => {
     const counts = new Map<string, DayCount>(parseDayCounts(countsAnswer()));
     const tRu = createTranslate('ru');
-
-    test('«Любой мастер»: one button per time, the first master free then; a chosen master keeps all', () => {
-        const slots = [
-            { staff_id: 'st-1', start_at: '2026-12-09T04:00:00Z' },
-            { staff_id: 'st-2', start_at: '2026-12-09T04:00:00Z' },
-            { staff_id: 'st-2', start_at: '2026-12-09T04:30:00Z' },
-        ];
-        expect(slotsForGrid(slots, true)).toEqual([slots[0], slots[2]]);
-        expect(slotsForGrid(slots, false)).toEqual(slots);
-    });
 
     test('opening day: the carried day with free time, else the first open day; nothing open keeps it', () => {
         expect(openingDay(DAYS, DAYS[3], counts)).toBeNull();
@@ -280,10 +279,9 @@ describe('«Время»', () => {
         expect(screen.getByTestId(`booking-day-${DAYS[3]}-bar-fill`)).toBeTruthy();
     });
 
-    test('«Любой мастер»: one button per time, the count equals the buttons, the bar names the assigned master', async () => {
+    test('«Любой мастер»: the count equals the buttons, the bar names the assigned master', async () => {
         mockSlots = [
             { staff_id: 'st-2', branch_id: 'br-1', start_at: at(2, '10:00'), end_at: at(2, '11:00') },
-            { staff_id: 'st-1', branch_id: 'br-1', start_at: at(2, '10:00'), end_at: at(2, '11:00') },
             { staff_id: 'st-1', branch_id: 'br-1', start_at: at(2, '15:00'), end_at: at(2, '16:00') },
         ];
         renderTime({ date: DAYS[2] });
@@ -302,6 +300,54 @@ describe('«Время»', () => {
         expect(screen.getByLabelText('Выбранное время')).toBeTruthy();
         fireEvent.press(screen.getByTestId('booking-time-summary-action'));
         expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep6Confirm');
+    });
+
+    test('the choice follows the list: another master of the same time, and nothing when the time is taken', async () => {
+        const slot = (staffId: string): MockSlot => ({ staff_id: staffId, branch_id: 'br-1', start_at: at(2, '10:00'), end_at: at(2, '11:00') });
+        mockSlots = [slot('st-2')];
+        const { again } = renderTime({ date: DAYS[2] });
+        fireEvent.press(await screen.findByLabelText('10:00, мастер Бектур'));
+        expect(probe?.selectedSlot?.staff_id).toBe('st-2');
+
+        // Бектур was booked meanwhile, Айгуль is free then.
+        mockSlots = [slot('st-1')];
+        again();
+        await waitFor(() => expect(probe?.selectedSlot?.staff_id).toBe('st-1'));
+        expect(screen.getByText('Стрижка · Айгуль')).toBeTruthy();
+
+        // While the times are being read nothing is dropped.
+        mockSlots = [];
+        mockSlotsLoaded = false;
+        again();
+        expect(probe?.selectedSlot?.staff_id).toBe('st-1');
+        mockSlotsLoaded = true;
+        again();
+        await waitFor(() => expect(probe?.selectedSlot).toBeNull());
+        expect(screen.queryByLabelText('Выбранное время')).toBeNull();
+    });
+
+    test('a time that was sent stays, whatever the list says: only the server knows about it now', async () => {
+        const slot: MockSlot = { staff_id: 'st-2', branch_id: 'br-1', start_at: at(2, '10:00'), end_at: at(2, '11:00') };
+        mockSlots = [slot];
+        const { again } = renderTime({ date: DAYS[2] });
+        fireEvent.press(await screen.findByLabelText('10:00, мастер Бектур'));
+        act(() => choose({ ...slot, sent: true }));
+
+        // The visit may be the very reason why the time is not in the list any more, and the day not open.
+        mockSlots = [];
+        again();
+        await act(async () => undefined);
+        expect(probe?.selectedSlot).toEqual({ ...slot, sent: true });
+        expect(probe?.selectedDate).toBe(DAYS[2]);
+
+        // The server has refused it: the client chooses again, and the choice follows the list as before.
+        act(() => choose(null));
+        mockSlots = [{ ...slot, start_at: at(2, '12:00'), end_at: at(2, '13:00') }];
+        again();
+        fireEvent.press(await screen.findByLabelText('12:00, мастер Бектур'));
+        mockSlots = [];
+        again();
+        await waitFor(() => expect(probe?.selectedSlot).toBeNull());
     });
 
     test('chips: services (back to the salon page with the choice), «Любой мастер ▾», no branch chip with one branch', async () => {

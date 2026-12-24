@@ -700,7 +700,7 @@ async function clientImport({ sql, as, R }) {
             create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
                 service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text, client_email text,
-                status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null);
+                status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null, source text default 'web');
             create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null,
                 service_id uuid not null, duration_min integer not null default 30, order_index integer default 0 not null);
             create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), booking_id uuid,
@@ -763,6 +763,8 @@ async function clientImport({ sql, as, R }) {
         await sql(read('20261231580000_business_clients_import.sql'));
         // 20261231660000: the guard of a shift's lines, with the correction of a status.
         await applyStatusCorrection(sql);
+        // 20261231700000: a place in the live queue that somebody left is not a cancelled booking.
+        await applyMigrationFunctionsWhereExist(sql, '20261231700000_queue_places_are_not_cancellations.sql');
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);

@@ -24,6 +24,7 @@ jest.mock('@react-navigation/native', () => ({
             slug: 'test-business-slug',
         },
     }),
+    useIsFocused: () => true,
 }));
 
 // Where masters work on the booking days (step 3): nobody is away from the home branch.

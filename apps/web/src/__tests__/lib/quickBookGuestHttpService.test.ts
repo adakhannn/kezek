@@ -42,7 +42,7 @@ test('preserves request validator failure', async () => {
 test('forwards guest identity on a service-only client and wraps only the atomic receipt', async () => {
     const response = await runQuickBookGuestHttp(request());
     expect(runQuickBookGuest).toHaveBeenCalledWith({ admin: supabase, identity: { requestId, guestSecret } }, expect.objectContaining(payload));
-    expect(await response.json()).toEqual({ ok: true, data: { booking_id: 'receipt-id', confirmed: true } });
+    expect(await response.json()).toEqual({ ok: true, data: { booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true } });
 });
 
 test('normalizes complex service fallback', async () => {

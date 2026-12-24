@@ -1,6 +1,5 @@
 /*
- * Pure rules of the C time step «Время» (direction C §3.6, §5.3): which slots the grid shows, which
- * day the ribbon opens on, what each day chip says, the month caption, the day heading and the strip
+ * Pure rules of the C time step «Время» (direction C §3.6, §5.3): which day the ribbon opens on, what each day chip says, the month caption, the day heading and the strip
  * built from the live slots. No React here, so every rule has a unit test.
  */
 
@@ -30,22 +29,6 @@ export type DayCount = {
 };
 
 export type DayCounts = ReadonlyMap<string, DayCount>;
-
-/**
- * «Любой мастер» shows one button per time — the first master free then, as the website's
- * `slotsForGrid`; the assigned master is named in the summary bar. A chosen master's list is as is.
- * `slots` must be sorted by start (the slot hook sorts them).
- */
-export function slotsForGrid<T extends { start_at: string }>(slots: readonly T[], anyMaster: boolean): T[] {
-    if (!anyMaster) return [...slots];
-    const seen = new Set<number>();
-    return slots.filter((slot) => {
-        const time = Date.parse(slot.start_at);
-        if (seen.has(time)) return false;
-        seen.add(time);
-        return true;
-    });
-}
 
 /** Whether S says the day has free time. Unknown days (no answer) are not "open". */
 function isOpen(counts: DayCounts, day: string): boolean {

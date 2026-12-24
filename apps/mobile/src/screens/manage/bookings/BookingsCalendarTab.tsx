@@ -118,7 +118,7 @@ export default function BookingsCalendarTab({
                         leading={<TimeBox start={start} />}
                         // The visit (service) and who it is for, never the bare id.
                         title={bookingServiceNames(booking, locale) || client}
-                        subtitle={`${start}–${end} · ${client}`}
+                        subtitle={[`${start}–${end}`, client, booking.walk_in ? t('queue.title') : null].filter(Boolean).join(' · ')}
                         numberOfLines={2}
                         trailing={pinned[booking.id] ? (
                             <View style={styles.trailing}>

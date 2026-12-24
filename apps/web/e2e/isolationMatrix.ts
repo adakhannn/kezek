@@ -99,6 +99,7 @@ export const ISOLATION_CASES: IsolationCase[] = [
     { method: 'PATCH', route: 'dashboard/supplies/items/[id]', path: 'dashboard/supplies/items/{supplyItem}', body: { name: 'Взлом' }, needs: 'SUPPLIES_ENABLED' },
     { method: 'POST', route: 'dashboard/supplies/items/[id]/also', path: 'dashboard/supplies/items/{supplyItem}/also', needs: 'SUPPLIES_ENABLED' },
     { method: 'POST', route: 'dashboard/supplies/items/[id]/status', path: 'dashboard/supplies/items/{supplyItem}/status', body: { status: 'bought', clientOpId: UUID }, needs: 'SUPPLIES_ENABLED' },
+    { method: 'GET', route: 'dashboard/queue/staff/[staffId]', path: 'dashboard/queue/staff/{staff}' },
     { method: 'POST', route: 'dashboard/queue/staff/[staffId]/call-next', path: 'dashboard/queue/staff/{staff}/call-next' },
 ];
 

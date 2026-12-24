@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import type { StaffDayAhead } from '@shared-client/queueBoard';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 import { financeRu } from '@/app/_components/i18n/dictionaries/finance.ru';
@@ -62,9 +63,12 @@ describe('closing a shift asks first', () => {
             localItems: items,
             mutations: { openShift: jest.fn(), closeShift, isOpening: false, isClosing: false, isSaving: false },
             t: (_key, fallback) => fallback ?? '',
+            // The shift of an earlier day: nobody is asked about.
+            readAhead: () => null,
         }));
         act(() => result.current.handleCloseShift());
         expect(result.current.closeConfirmOpen).toBe(true);
+        expect([result.current.closesToday, result.current.ahead]).toEqual([false, { waiting: 0, booked: 0, nextAt: null }]);
         expect(closeShift).not.toHaveBeenCalled();
         act(() => result.current.cancelCloseShift());
         expect(result.current.closeConfirmOpen).toBe(false);
@@ -77,13 +81,53 @@ describe('closing a shift asks first', () => {
     test('the master sees «Вам», the owner «Мастеру», with the turnover and client count', () => {
         mockLocale = 'ru';
         const onConfirm = jest.fn();
-        const { rerender } = render(<CloseShiftConfirm open isOwnerView={false} clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
+        const { rerender } = render(<CloseShiftConfirm open isOwnerView={false} closesToday={false} clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
         expect(screen.getByText('Закрыть смену?')).toBeTruthy();
         expect(nbsp(document.body.textContent ?? '')).toContain('Клиентов: 3 · Выручка 2 500 сом · Вам 1 500 сом. После закрытия добавить клиентов нельзя.');
         fireEvent.click(screen.getByRole('button', { name: 'Закрыть смену' }));
         expect(onConfirm).toHaveBeenCalledTimes(1);
-        rerender(<CloseShiftConfirm open isOwnerView clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
+        rerender(<CloseShiftConfirm open isOwnerView closesToday={false} clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
         expect(nbsp(document.body.textContent ?? '')).toContain('Мастеру 1 500 сом');
+        // The shift of an earlier day says nothing about today.
+        expect(document.body.textContent).not.toContain('на сегодня');
+        rerender(<CloseShiftConfirm open isOwnerView closesToday clientsCount={3} turnover={2500} masterShare={1500} onCancel={jest.fn()} onConfirm={onConfirm} />);
+        expect(document.body.textContent).toContain('Новые клиенты уже не смогут записаться к этому мастеру на сегодня.');
+    });
+
+    test('who is still ahead is read when the button is pressed, and the question waits for the answer', async () => {
+        const ahead = { waiting: 2, booked: 1, nextAt: '2026-12-24T09:30:00Z' };
+        let answer!: (value: StaffDayAhead) => void;
+        const readAhead = jest.fn(() => new Promise<StaffDayAhead>((resolve) => { answer = resolve; }));
+        const { result } = renderHook(() => useFinanceShiftActions({
+            localItems: [], mutations: { openShift: jest.fn(), closeShift: jest.fn(), isOpening: false, isClosing: false, isSaving: false },
+            t: (_key, fallback) => fallback ?? '', readAhead,
+        }));
+        expect(readAhead).not.toHaveBeenCalled();
+        act(() => result.current.handleCloseShift());
+        expect([result.current.closesToday, result.current.ahead]).toEqual([true, null]);
+        await act(async () => answer(ahead));
+        expect([result.current.closesToday, result.current.ahead]).toEqual([true, ahead]);
+    });
+
+    const NEXT = '2026-12-24T09:30:00Z'; // 15:30 in Bishkek
+    test.each([
+        ['nobody', { waiting: 0, booked: 0, nextAt: null }, []],
+        ['nobody knows who', { waiting: 0, booked: 0, nextAt: null, unknown: true as const }, ['Не удалось проверить, кто ещё ждёт и записан на сегодня. Посмотрите записи, прежде чем закрывать.']],
+        ['one in the queue', { waiting: 1, booked: 0, nextAt: null }, ['В очереди 1 человек: с закрытием смены его место отменится.']],
+        ['two in the queue', { waiting: 2, booked: 0, nextAt: null }, ['В очереди 2 человека: с закрытием смены их места отменятся.']],
+        ['one booking', { waiting: 0, booked: 1, nextAt: NEXT }, ['Впереди ещё 1 запись, ближайшая в 15:30: с закрытием смены она не отменится, клиент придёт.']],
+        ['three bookings', { waiting: 0, booked: 3, nextAt: NEXT }, ['Впереди ещё 3 записи, ближайшая в 15:30: с закрытием смены они не отменятся, клиенты придут.']],
+        ['both', { waiting: 5, booked: 5, nextAt: NEXT }, ['В очереди 5 человек: с закрытием смены их места отменятся.', 'Впереди ещё 5 записей, ближайшая в 15:30: с закрытием смены они не отменятся, клиенты придут.']],
+    ])('closing today says what it means for the clients: %s ahead', (_who, ahead, lines) => {
+        mockLocale = 'ru';
+        const props = { open: true, isOwnerView: false, closesToday: true, clientsCount: 0, turnover: 0, masterShare: 0, onCancel: jest.fn(), onConfirm: jest.fn() };
+        const { rerender } = render(<CloseShiftConfirm {...props} ahead={null} />);
+        expect((screen.getByRole('button', { name: 'Не закрывать' }) as HTMLButtonElement).disabled).toBe(true);
+        rerender(<CloseShiftConfirm {...props} ahead={ahead} timezone="Asia/Bishkek" />);
+        const said = Array.from(document.querySelectorAll('[role="dialog"] p'), (line) => line.textContent);
+        expect(said[0]).toMatch(/После закрытия добавить клиентов нельзя\.$/);
+        expect(said.slice(1)).toEqual(['Новые клиенты уже не смогут записаться к вам на сегодня.', ...lines]);
+        expect((screen.getByRole('button', { name: 'Закрыть смену' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     test('the close button does not look like the open button', () => {

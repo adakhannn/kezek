@@ -121,6 +121,14 @@ describe('readPublicBusinessPage', () => {
         expect((await readPublicBusinessPage(fakeSupabase(full()).client, 'salon'))?.biz.cover_url).toBeNull();
     });
 
+    it.each([['clients', true], ['staff', false], ['off', false], [null, false]])('asks about the live queue only where clients may join it: %s', async (mode, walkIn) => {
+        const { client } = fakeSupabase(full({ businesses: { data: { ...BIZ, walk_in_queue_mode: mode }, error: null } }));
+        const page = await readPublicBusinessPage(client, 'salon');
+        expect(page?.biz.walk_in).toBe(walkIn);
+        // How the business set its queue up is not for the page.
+        expect(page?.biz).not.toHaveProperty('walk_in_queue_mode');
+    });
+
     it('reads promotions of the business with a visible branch, newest first', async () => {
         const { client, queries } = fakeSupabase(full());
         await readPublicBusinessPage(client, 'salon');

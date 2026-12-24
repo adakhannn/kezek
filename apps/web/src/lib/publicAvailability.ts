@@ -21,7 +21,7 @@ import type { DbQueryClient, DbRpcClient } from '@/lib/supabaseTypes';
 
 /**
  * Free time for client direction C «Ритм» (docs/design/CLIENT_REDESIGN_PLAN.md, package S3/S4;
- * contract: docs/api/BOOKING_AND_CATALOG.md). Every start comes from public.get_public_branch_starts_v1,
+ * contract: docs/api/BOOKING_AND_CATALOG.md). Every start comes from public.get_public_branch_times_v1,
  * which calls the time step's own slot resolvers, so home, the salon page and the day ribbon never show a
  * time the booking flow would not offer. Computed as an anonymous visitor (the SQL function ignores the
  * caller), so answers are the same for everyone and can be cached by the CDN.
@@ -37,7 +37,10 @@ export const AVAILABILITY_BRANCHES_PER_BUSINESS = 5;
 export const AVAILABILITY_BRANCH_TIMEOUT_MS = 3000;
 /** Parallel SQL calls per request (PostgREST keeps a pool of about 10 connections). */
 export const AVAILABILITY_CONCURRENCY = 8;
-/** The day ribbon splits its days into this many parallel SQL calls (each day is independent). */
+/**
+ * The day ribbon splits its days into this many parallel SQL calls (each day is independent). A day is up to 97 rows
+ * (every 15 minutes and the marker) and PostgREST cuts an answer at 1000 without an error: never more than 10 days a call.
+ */
 export const AVAILABILITY_DAYS_PARALLEL = 4;
 
 export const AVAILABILITY_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=120';
@@ -194,7 +197,8 @@ const audienceInvalidMessage = () => serverCommonRu['server.common.audienceInval
 
 // ---------- the SQL call ----------
 
-type StartRow = { day: string; start_at: string | null; staff_id: string | null };
+/** A free start, once per day whoever is free then; `start_at` null marks a day someone works. */
+type StartRow = { day: string; start_at: string | null };
 type StartsArgs = {
     branchId: string;
     from: string;
@@ -227,7 +231,7 @@ async function callBranchStarts(db: DbRpcClient, args: StartsArgs, timeoutMs: nu
     if (args.staffId) rpcArgs.p_staff_id = args.staffId;
     if (args.stopAtFirst) rpcArgs.p_stop_at_first = true;
     try {
-        const { data, error } = await db.rpc('get_public_branch_starts_v1', rpcArgs).abortSignal(AbortSignal.timeout(timeoutMs));
+        const { data, error } = await db.rpc('get_public_branch_times_v1', rpcArgs).abortSignal(AbortSignal.timeout(timeoutMs));
         if (error) {
             if (isMissingFunctionError(error)) return { ok: false, kind: 'missing', error };
             if (error.code === '22023' || /INVALID_AVAILABILITY_INPUT/.test(error.message ?? '')) return { ok: false, kind: 'invalid', error };
@@ -410,7 +414,7 @@ export async function loadPublicAvailability({
                 return { branchId: branch.id, status: 'unavailable', hours, window, hasPromotion: promoBranches.has(branch.id), ...closure };
             }
             const starts = result.rows.filter((row) => row.start_at).map((row) => ({ day: row.day, startAt: normalizeInstant(row.start_at as string) }));
-            const dayStarts = [...new Set(starts.filter((start) => start.day === query.day).map((start) => start.startAt))];
+            const dayStarts = starts.filter((start) => start.day === query.day).map((start) => start.startAt);
             const first = starts.reduce<NearestStart | null>((best, start) => (!best || start.startAt < best.startAt ? start : best), null);
             return {
                 branchId: branch.id,
@@ -516,7 +520,7 @@ export async function loadPublicAvailabilityDays({
     for (let index = 0; index < query.days; index += 1) {
         const day = addDays(query.from, index);
         const rows = result.rows.filter((row) => row.day === day);
-        const starts = [...new Set(rows.filter((row) => row.start_at).map((row) => normalizeInstant(row.start_at as string)))].sort();
+        const starts = rows.filter((row) => row.start_at).map((row) => normalizeInstant(row.start_at as string)).sort();
         const works = rows.some((row) => !row.start_at);
         const state: AvailabilityDay['state'] = starts.length ? 'open' : works ? 'full' : 'off';
         const closed = state === 'off' ? closureOn(closures, day) : null;

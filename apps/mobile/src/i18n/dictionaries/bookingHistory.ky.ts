@@ -136,6 +136,6 @@ export const bookingHistoryKy: Record<keyof typeof bookingHistoryRu, string> = {
     'bookingHistory.actor.platform': 'Kezek колдоо кызматы',
     'bookingHistory.actor.system': 'автоматтык түрдө',
     'bookingHistory.via.whatsapp': 'WhatsApp аркылуу',
-    'bookingHistory.via.queue': 'жандуу кезек',
+    'bookingHistory.via.queue': 'тирүү кезек',
     'bookingHistory.via.shift': 'смена аркылуу',
 };

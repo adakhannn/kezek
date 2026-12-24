@@ -18,7 +18,7 @@ export const sectionsKy = {
     'sections.reports': 'Отчёттор',
     'sections.reportsHint': 'Мезгил ичиндеги жазылуулар, түшүм, жүктөм жана кардарлар.',
     'sections.walk_in_queue': 'Тирүү кезек',
-    'sections.walk_in_queueHint': 'Жазылуусуз кардарды чеберге кезекке ким коёт.',
+    'sections.walk_in_queueHint': 'Жазылуусуз кардарлар чеберге кезек менен, жазылуулардын ортосундагы бош убакытта кирет. Аларды кезекке ким коёт?',
     'sections.queue.off': 'Өчүк',
     'sections.queue.staff': 'Кызматкерлер',
     'sections.queue.clients': 'Кызматкерлер жана кардарлар',

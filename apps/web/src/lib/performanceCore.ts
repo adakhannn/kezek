@@ -1,6 +1,6 @@
 /** Client-safe definitions. No environment, provider, user identifiers or metadata. */
 export const SERVER_OPERATIONS = ['shift_close', 'shift_close_dashboard', 'apply_promotion', 'update_booking_status', 'recalculate_ratings'] as const;
-export const CLIENT_OPERATIONS = ['get_free_slots_service_day_v2', 'get_free_slots_complex_day_v1', 'get_free_slots_page_v1', 'LCP', 'FCP', 'TTFB', 'INP', 'CLS', 'page_load', 'render'] as const;
+export const CLIENT_OPERATIONS = ['get_free_slots_service_day_v2', 'get_free_slots_complex_day_v1', 'get_free_slots_any_master_v1', 'LCP', 'FCP', 'TTFB', 'INP', 'CLS', 'page_load', 'render'] as const;
 export type ServerOperation = typeof SERVER_OPERATIONS[number];
 export type ClientOperation = typeof CLIENT_OPERATIONS[number];
 export type MetricOperation = ServerOperation | ClientOperation;

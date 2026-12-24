@@ -38,7 +38,7 @@ export const legalEn = {
     'legal.privacy.s2.chats.label': 'Chat messages:',
     'legal.privacy.s2.chats.text': 'what you write to the booking chat on the website, in the app or in WhatsApp, or to the Kezek bot in Telegram; questions staff ask the Assistant in the Business dashboard. If you call a person to the chat, your conversation with the Business: its owner, managers and administrators see it, and it is kept for 30 days after the conversation ends.',
     'legal.privacy.s2.location.label': 'Location:',
-    'legal.privacy.s2.location.text': 'only if you allow it, to show nearby branches. The coordinates are used only to work out distances; we do not store them.',
+    'legal.privacy.s2.location.text': 'only if you allow it, to show nearby branches and to check that you are near the branch when you join its live queue (staff members: when they open a shift, if the business requires it). The coordinates are used only to work out distances; we do not store them.',
     'legal.privacy.s2.tech.label': 'Technical information:',
     'legal.privacy.s2.tech.text': 'error reports without your IP address or contact details; our own statistics of page views and booking steps, which are not shared with third-party analytics; your IP address, briefly to limit excessive requests and in the logs of staff shift and cash records.',
     'legal.privacy.s3.title': '3. Purposes of using the information',

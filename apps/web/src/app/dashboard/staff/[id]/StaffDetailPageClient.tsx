@@ -85,12 +85,15 @@ export default function StaffDetailPageClient({
     reviews,
     ratingScore,
     ratingWeights,
+    walkIn,
 }: {
     staff: StaffData;
     branches: Branch[];
     reviews: Review[];
     ratingScore?: number | null;
     ratingWeights?: RatingWeights | null;
+    /** The live queue is on: whether this master takes it. */
+    walkIn?: { accepts: boolean } | null;
 }) {
     const tz = useBusinessTimeZone();
     const { t } = useLanguage();
@@ -245,6 +248,7 @@ export default function StaffDetailPageClient({
                             percent_master: masterPercent,
                             percent_salon: salonPercent,
                             hourly_rate: staff.hourly_rate !== null && staff.hourly_rate !== undefined ? Number(staff.hourly_rate) : null,
+                            ...(walkIn ? { walk_in_enabled: walkIn.accepts } : {}),
                         }}
                         apiBase="/api/staff"
                     />

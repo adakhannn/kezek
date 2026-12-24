@@ -115,16 +115,15 @@ describe('GET /api/public/availability', () => {
         const fake = fakeClient(baseTables(), startsRpc({
             [BRANCH_A1]: {
                 data: [
-                    { day: TODAY, start_at: at(TODAY, '14:00'), staff_id: STAFF },
-                    { day: TODAY, start_at: at(TODAY, '14:00'), staff_id: 'other' },
-                    { day: TODAY, start_at: at(TODAY, '14:15'), staff_id: STAFF },
-                    { day: TODAY, start_at: at(TODAY, '17:30'), staff_id: STAFF },
-                    { day: TODAY, start_at: null, staff_id: null },
+                    { day: TODAY, start_at: at(TODAY, '14:00') },
+                    { day: TODAY, start_at: at(TODAY, '14:15') },
+                    { day: TODAY, start_at: at(TODAY, '17:30') },
+                    { day: TODAY, start_at: null },
                 ],
                 error: null,
             },
-            [BRANCH_A2]: { data: [{ day: TODAY, start_at: at(TODAY, '11:00'), staff_id: STAFF }, { day: TODAY, start_at: null, staff_id: null }], error: null },
-            [BRANCH_B1]: { data: [{ day: TOMORROW, start_at: at(TOMORROW, '09:00'), staff_id: STAFF }, { day: TODAY, start_at: null, staff_id: null }], error: null },
+            [BRANCH_A2]: { data: [{ day: TODAY, start_at: at(TODAY, '11:00') }, { day: TODAY, start_at: null }], error: null },
+            [BRANCH_B1]: { data: [{ day: TOMORROW, start_at: at(TOMORROW, '09:00') }, { day: TODAY, start_at: null }], error: null },
         }));
         (getServiceClient as jest.Mock).mockReturnValue(fake.client);
 
@@ -161,7 +160,7 @@ describe('GET /api/public/availability', () => {
         // One call per branch, the nearest lookahead from `day`, computed with the service client.
         expect(fake.rpcCalls).toHaveLength(3);
         expect(fake.rpcCalls[0]).toEqual({
-            name: 'get_public_branch_starts_v1',
+            name: 'get_public_branch_times_v1',
             args: { p_branch_id: BRANCH_A1, p_from: TODAY, p_days: 14, p_stop_at_first: true },
         });
     });
@@ -202,7 +201,7 @@ describe('GET /api/public/availability', () => {
         ));
         expect(response.status).toBe(200);
         expect(fake.rpcCalls).toEqual([{
-            name: 'get_public_branch_starts_v1',
+            name: 'get_public_branch_times_v1',
             args: {
                 p_branch_id: BRANCH_A1, p_from: TOMORROW, p_days: 13, p_service_ids: [SERVICE], p_specialty: 'hair',
                 p_audience: 'women', p_staff_id: STAFF, p_stop_at_first: true,
@@ -216,7 +215,7 @@ describe('GET /api/public/availability', () => {
     test('a failed or slow branch answers unavailable; the rest still returns', async () => {
         const fake = fakeClient(baseTables(), startsRpc({
             [BRANCH_A1]: { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } },
-            [BRANCH_B1]: { data: [{ day: TODAY, start_at: at(TODAY, '12:00'), staff_id: STAFF }], error: null },
+            [BRANCH_B1]: { data: [{ day: TODAY, start_at: at(TODAY, '12:00') }], error: null },
         }));
         (getServiceClient as jest.Mock).mockReturnValue(fake.client);
 
@@ -318,11 +317,10 @@ describe('GET /api/public/availability/days', () => {
     test('open / full / off days with counts = distinct times, first start and window', async () => {
         const fake = fakeClient(daysTables(), ({ args }) => ({
             data: [
-                { day: TODAY, start_at: at(TODAY, '15:00'), staff_id: STAFF },
-                { day: TODAY, start_at: at(TODAY, '12:00'), staff_id: STAFF },
-                { day: TODAY, start_at: at(TODAY, '12:00'), staff_id: 'another' },
-                { day: TODAY, start_at: null, staff_id: null },
-                { day: TOMORROW, start_at: null, staff_id: null },
+                { day: TODAY, start_at: at(TODAY, '15:00') },
+                { day: TODAY, start_at: at(TODAY, '12:00') },
+                { day: TODAY, start_at: null },
+                { day: TOMORROW, start_at: null },
             ].filter((row) => row.day >= String(args.p_from) && row.day < addDays(String(args.p_from), Number(args.p_days))),
             error: null,
         }));
@@ -344,10 +342,25 @@ describe('GET /api/public/availability/days', () => {
         expect(fake.rpcCalls.every((call) => !call.args.p_stop_at_first && (call.args.p_service_ids as string[])[0] === SERVICE)).toBe(true);
     });
 
+    test('a branch open round the clock: no day is lost to the 1000 rows PostgREST answers at most', async () => {
+        const fake = fakeClient(daysTables(), ({ args }) => {
+            const rows = Array.from({ length: Number(args.p_days) }, (_, index) => addDays(String(args.p_from), index)).flatMap((day) => [
+                ...Array.from({ length: 96 }, (_, quarter) => ({ day, start_at: new Date(Date.parse(at(day, '00:00')) + quarter * 900_000).toISOString() })),
+                { day, start_at: null },
+            ]);
+            return { data: rows.slice(0, 1000), error: null };
+        });
+        (getServiceClient as jest.Mock).mockReturnValue(fake.client);
+        const body = await (await daysGET(request(`/api/public/availability/days?branch=${BRANCH_A1}&service=${SERVICE}&days=14`))).json();
+        expect(body.data.days.map((day: { state: string; count: number }) => [day.state, day.count])).toEqual(Array.from({ length: 14 }, () => ['open', 96]));
+        // One row per time, not per master: twelve masters with a day of ten hours already make more than 1000 rows in four days.
+        expect(new Set(fake.rpcCalls.map((call) => call.name))).toEqual(new Set(['get_public_branch_times_v1']));
+    });
+
     test('a day of a closed branch stays «off» and carries the closure; a day with free time never does', async () => {
         const tables = daysTables();
         tables.branch_closures_ahead = { data: [{ branch_id: BRANCH_A1, date_from: TODAY, date_to: TOMORROW, note: null }], error: null };
-        const fake = fakeClient(tables, () => ({ data: [{ day: TODAY, start_at: at(TODAY, '15:00'), staff_id: STAFF }], error: null }));
+        const fake = fakeClient(tables, () => ({ data: [{ day: TODAY, start_at: at(TODAY, '15:00') }], error: null }));
         (getServiceClient as jest.Mock).mockReturnValue(fake.client);
         const body = await (await daysGET(request(`/api/public/availability/days?branch=${BRANCH_A1}&service=${SERVICE}&days=3`))).json();
         expect(body.data.days.map((day: { state: string; closure?: unknown }) => [day.state, day.closure])).toEqual([['open', undefined], ['off', { until: TOMORROW, note: null }], ['off', undefined]]);

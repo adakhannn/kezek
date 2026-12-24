@@ -50,6 +50,7 @@ export function offlineBookingToDetails(item: OfflineBooking): BookingDetails {
         start_at: item.start_at,
         end_at: item.end_at,
         status: item.status,
+        ...(item.walk_in ? { walk_in: true } : {}),
         viewer_role: 'client',
         service: item.service_name
             ? {

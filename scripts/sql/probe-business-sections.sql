@@ -41,7 +41,7 @@ begin
     if (v_json ->> 'is_on')::boolean or private.business_section_on(v_biz, 'supplies') then raise exception 'PROBE: not switched off'; end if;
     if not private.business_section_on(v_biz, 'reports') then raise exception 'PROBE: another section changed'; end if;
     v_json := public.business_sections_for_member(v_owner, v_biz);
-    if not (v_json ->> 'can_edit')::boolean or jsonb_array_length(v_json -> 'rows') <> 1 then raise exception 'PROBE: member read %', v_json; end if;
+    if not (v_json ->> 'can_edit')::boolean or jsonb_array_length(v_json -> 'rows') is distinct from 1 then raise exception 'PROBE: member read %', v_json; end if;
     v_denied := false;
     begin perform public.set_business_section(v_biz, 'supplies', true, v_stranger); exception when insufficient_privilege then v_denied := true; end;
     if not v_denied then raise exception 'PROBE: a stranger switched a section'; end if;

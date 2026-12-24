@@ -461,9 +461,10 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                     },
                     ...(phone ? { body: JSON.stringify({ client_phone: phone }) } : {}),
                 });
-                const json = (await response.json().catch(() => null)) as { booking_id?: string; error?: string; message?: string } | null;
+                const json = (await response.json().catch(() => null)) as { booking_id?: string; staff_name?: string; error?: string; message?: string } | null;
                 if (response.ok && json?.booking_id) {
-                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                    // Nobody was chosen: the client may be with another master than the card named.
+                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id, ...(json.staff_name ? { summary: { ...draft.summary, staff_name: json.staff_name } } : {}) });
                     return;
                 }
                 const code = json?.error;
@@ -483,15 +484,15 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                 else if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
                 else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
                 else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
-                else updateDraft(draft.id, { status: 'error', error: json?.message || null });
+                else updateDraft(draft.id, { status: 'error', error: json?.message || (code ? null : t('booking.error.noAnswer')) });
                 return;
             }
         } catch {
-            updateDraft(draft.id, { status: 'error', error: null });
+            updateDraft(draft.id, { status: 'error', error: t('booking.error.noAnswer') });
         } finally {
             confirmingRef.current.delete(draft.id);
         }
-    }, [base, updateDraft]);
+    }, [base, t, updateDraft]);
 
     const changeDraft = useCallback(async (draft: ClientDraftCard) => {
         updateDraft(draft.id, { status: 'cancelled' });

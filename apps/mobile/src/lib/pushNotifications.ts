@@ -11,8 +11,9 @@ import { logWarn } from './log';
 /**
  * Booking push notifications (confirmation, cancellation, reminders 24 h and 2 h before the visit).
  *
- * When the app asks for permission: only from the Profile switch "Push-уведомления", never on its
- * own. The system dialog appears once per install on iOS, so it is shown when the person has just
+ * When the app asks for permission: only when the person presses a button that says so, never on its own: the Profile
+ * switch "Push-уведомления", and «Включить уведомления» where they are needed («Моя очередь», «Вы записаны»;
+ * hooks/useEnablePush.ts). The system dialog appears once per install on iOS, so it is shown when the person has just
  * asked for push and knows why, not on a cold start before they did anything. After that:
  * - a sign-in (or another account) on an install that already has the OS permission registers the
  *   token silently, unless that account turned the switch off on this install;
@@ -110,8 +111,8 @@ async function registerToken(userId: string, token: string): Promise<void> {
 }
 
 /**
- * The Profile switch turned on: asks for the OS permission if it was never answered, then
- * registers the token. Throws when the server could not save it (the switch stays off).
+ * The person turned push on: asks for the OS permission if it was never answered, then
+ * registers the token. Throws when the server could not save it (push stays off).
  */
 export async function enablePushNotifications(userId: string): Promise<EnablePushResult> {
     if (!pushCapableDevice()) return 'unsupported';
@@ -154,6 +155,21 @@ async function tokenIfPermitted(): Promise<string | null> {
         return (await Notifications.getPermissionsAsync()).granted ? await currentToken() : null;
     } catch {
         return null;
+    }
+}
+
+/**
+ * Whether to offer push to this account in passing: this phone can get it and has none yet, the account did not switch it off here, and
+ * the phone has not been told «no» for good.
+ */
+export async function canOfferPush(userId: string): Promise<boolean> {
+    if (!pushCapableDevice() || !easProjectId()) return false;
+    try {
+        if (await SecureStore.getItemAsync(optOutKey(userId))) return false;
+        const permission = await Notifications.getPermissionsAsync();
+        return permission.granted ? !(await isPushEnabledFor(userId)) : permission.canAskAgain;
+    } catch {
+        return false;
     }
 }
 

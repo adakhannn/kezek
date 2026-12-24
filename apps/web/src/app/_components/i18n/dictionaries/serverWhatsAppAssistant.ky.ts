@@ -44,7 +44,7 @@ export const serverWhatsAppAssistantKy: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.draftExpired': 'Ырастоо убактысы бүттү. Жазыңыз, мен убакытты кайра тандап берем.',
     'server.whatsAppAssistant.slotTaken': 'Бул убакыт ээленип калды. Жазыңыз, мен башкасын тандап берем.',
     'server.whatsAppAssistant.bookingFailed': 'Бул жол менен жазыла алган жоксуз. Барактан жазылыңыз: {link}',
-    'server.whatsAppAssistant.bookingRetry': 'Азыр жазыла алган жоксуз. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз.',
+    'server.whatsAppAssistant.bookingRetry': 'Жазуу тууралуу жооп келген жок. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз: экинчи жазуу түзүлбөйт.',
     'server.whatsAppAssistant.staleButton': 'Бул баскыч мындан ары иштебейт. Эмне керек экенин жазыңыз, мен жардам берем.',
     'server.whatsAppAssistant.askIntro': 'Саламатсызбы! Жазылууга жардам берем.',
 };

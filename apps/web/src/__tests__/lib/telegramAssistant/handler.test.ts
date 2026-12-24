@@ -462,9 +462,11 @@ describe('booking by buttons', () => {
     function guided({ free = [slot('2026-12-16T04:00:00Z'), slot('2026-12-16T05:30:00Z')], twoMasters = false, salonPage = page as unknown, overrides = {} as Partial<ChatDeps> } = {}) {
         const links = [{ service_id: SERVICE, staff_id: STAFF }, ...(twoMasters ? [{ service_id: SERVICE, staff_id: STAFF2 }] : [])];
         const shown = twoMasters ? { ...page, staff: [...page.staff, { id: STAFF2, full_name: 'Бакыт', branch_id: BRANCH }] } : salonPage;
-        const rpc = jest.fn(async (_name: string, args: { p_day: string; p_staff_id: string | null }) => ({
-            data: { slots: free.filter((item) => item.start_at.startsWith(args.p_day) && (!args.p_staff_id || item.staff_id === args.p_staff_id)), next_cursor: null }, error: null,
-        }));
+        // «Любой мастер» gets every start once with its master, a chosen master gets their own.
+        const rpc = jest.fn(async (name: string, args: { p_day: string; p_staff_id?: string }) => {
+            const rows = free.filter((item) => item.start_at.startsWith(args.p_day) && (!args.p_staff_id || item.staff_id === args.p_staff_id));
+            return { data: name === 'get_free_slots_any_master_v1' ? rows : { slots: rows, next_cursor: null }, error: null };
+        });
         const tables: Record<string, unknown[]> = { service_staff: links, services: page.services.map((item) => ({ ...item, is_active: true })), staff: page.staff };
         const from = (table: string) => {
             const q: Record<string, unknown> = {};
@@ -503,18 +505,22 @@ describe('booking by buttons', () => {
         expect(all(card)).toEqual([`kb1:c:${DRAFT}`, `kb1:x:${DRAFT}`, `kb1:o:${DRAFT}`]);
         expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
         expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ bizId: BIZ, payload: expect.objectContaining({ staff_id: STAFF, branch_id: BRANCH }) }));
+        expect(store.createDraft).not.toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ any_staff: true }) }));
         expect(store.saveHistory).toHaveBeenCalledTimes(1);
         expect(store.reserve).not.toHaveBeenCalled();
         expect(runLoop).not.toHaveBeenCalled();
     });
 
     test('several masters: a choice with «any»; «any» books a master who is free at that time', async () => {
-        const { run, store } = guided({ twoMasters: true, free: [slot('2026-12-16T04:00:00Z', STAFF2)] });
+        const { run, store, rpc } = guided({ twoMasters: true, free: [slot('2026-12-16T04:00:00Z', STAFF2)] });
         const masters = (await run(press(`kb1:v:${S}`))).replies[0];
         expect(buttons(masters).map(([title]) => title)).toEqual(['Любой мастер', 'Азамат', 'Бакыт', 'Другая услуга']);
         expect((await run(press(`kb1:m:${S}-${M}-0`))).outcome).toBe('guided_no_time');
+        rpc.mockClear();
         await run(press(`kb1:t:${S}-any-20261216-1000`));
-        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ staff_id: STAFF2 }) }));
+        // The database names the least busy master, when the draft is made and when it is checked. Nobody was chosen: another may take the client.
+        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ staff_id: STAFF2, any_staff: true }) }));
+        expect(rpc.mock.calls.map(([name, args]) => [name, args.p_staff_id])).toEqual([['get_free_slots_any_master_v1', undefined], ['get_free_slots_any_master_v1', undefined]]);
     });
 
     test('a time taken meanwhile, or too soon, is not proposed: the other times of the day are', async () => {

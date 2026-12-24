@@ -12,30 +12,37 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import { ListGroup } from '../../components/ui/ListRow';
+import PhoneField from '../../components/ui/PhoneField';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { useAudience } from '../../contexts/AudienceContext';
+import { useAuth } from '../../hooks/useAuth';
 import { useNow } from '../../hooks/useNow';
 import { useLanguage, type Translate } from '../../i18n';
 import { getApiErrorCode } from '../../lib/errors';
 import type { RootStackParamList } from '../../navigation/types';
 import { shortAddress } from '../../utils/address';
+import { formatTime } from '../../utils/format';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import { BookingOptionRow } from '../booking/BookingStepLayout';
+import { useClientPhone } from '../booking/useClientPhone';
 import { businessAudienceView } from '../business/businessPageModel';
 import { useBusinessPageData } from '../business/useBusinessPageData';
 import {
     confirmationLine,
+    delayText,
     fetchQueueAvailability,
     fetchQueuePreview,
+    isFreeNow,
     joinQueue,
     MAX_QUEUE_SERVICES,
     MY_QUEUE_ROOT,
     needsAdministrator,
     optionLine,
+    ownBookingText,
     queueAvailabilityKey,
     queueBranches,
     refusalText,
@@ -78,7 +85,8 @@ export function joinProblem(error: unknown, t: Translate): JoinProblem {
  * «Встать в очередь» (docs/WALK_IN_QUEUE.md §11, client): the branch (when several have masters on shift), the
  * services (1–5, like the booking), then the masters of the preview with «Свободен сейчас» / «Примерно в 14:40 ·
  * перед вами N» / why not, «Любой мастер» first; the confirmation line and one button. The position is asked at
- * that moment when the branch needs it. Success opens the ticket.
+ * that moment when the branch needs it, the phone number when the account has none, as in a booking by time. The
+ * client also sees what else to weigh: their own booking later today and the first exact time. Success opens the ticket.
  */
 export default function QueueJoinScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'QueueJoin'>>();
@@ -87,6 +95,8 @@ export default function QueueJoinScreen() {
     const { t, locale } = useLanguage();
     const { audience } = useAudience();
     const { now } = useNow(30_000);
+    const { user } = useAuth();
+    const clientPhone = useClientPhone(user?.id ?? null);
     const page = useBusinessPageData(params.slug);
     const bizId = page.data?.business.id;
     const timezone = page.data?.business.tz ?? null;
@@ -155,6 +165,8 @@ export default function QueueJoinScreen() {
     const submit = async () => {
         if (!branch || !selected?.available || submitting) return;
         setProblem(null);
+        const phone = clientPhone.read();
+        if (phone === null) return;
         setSubmitting(true);
         try {
             let position = null;
@@ -167,10 +179,14 @@ export default function QueueJoinScreen() {
                 }
                 position = result.position;
             }
-            const entry = await joinQueue({ branch_id: branch.branch_id, staff_id: master === ANY ? null : master, service_ids: chosenServices }, position);
+            const entry = await joinQueue({ branch_id: branch.branch_id, staff_id: master === ANY ? null : master, service_ids: chosenServices }, position, phone);
             await queryClient.invalidateQueries({ queryKey: [MY_QUEUE_ROOT] });
             navigation.replace('MyQueue', { entryId: entry.id });
         } catch (error) {
+            if (getApiErrorCode(error) === 'client_phone_required') {
+                clientPhone.ask();
+                return;
+            }
             setProblem(joinProblem(error, t));
             void anyPreview.refetch();
             if (master !== ANY) void staffPreview.refetch();
@@ -212,6 +228,10 @@ export default function QueueJoinScreen() {
     }
 
     const canJoin = !!branch && !!selected?.available && !wholeRefusal;
+    const ownBooking = anyPreview.data?.own_booking ?? null;
+    // An exact time is a choice whenever the queue does not take the client at once.
+    const exactTime = selected?.available && selected.online_start && !isFreeNow(selected, now) ? formatTime(selected.online_start, timezone) : null;
+    const delay = selected?.available ? delayText(selected, t) : null;
     const masterName = master === ANY ? staffName(anyPreview.data?.staff_id) : staffName(master);
 
     return (
@@ -326,7 +346,14 @@ export default function QueueJoinScreen() {
                         <Text style={styles.confirmText} accessibilityLiveRegion="polite">
                             {confirmationLine(selected, masterName, t, timezone, now)}
                         </Text>
+                        {delay ? <Text style={styles.confirmHint}>{delay}</Text> : null}
                         {branch?.needs_location ? <Text style={styles.confirmHint}>{t('queue.client.location.explain')}</Text> : null}
+                        {exactTime ? (
+                            <View style={styles.exact} testID="queue-join-exact-time">
+                                <Text style={styles.confirmHint}>{t('queue.client.exactTime', { time: exactTime })}</Text>
+                                <Button title={t('queue.client.book')} onPress={() => openBooking(master === ANY ? null : master)} variant="outline" size="sm" testID="queue-join-exact-time-book" />
+                            </View>
+                        ) : null}
                     </Card>
                 ) : (
                     <RefusalBanner
@@ -336,6 +363,23 @@ export default function QueueJoinScreen() {
                         onBook={suggestsBooking(selected.reason) ? () => openBooking(master === ANY ? null : master) : undefined}
                     />
                 )
+            ) : null}
+
+            {canJoin && ownBooking ? (
+                <View testID="queue-join-own-booking">
+                    <FeedbackBanner variant="info" compact message={ownBookingText(ownBooking, t, timezone)} />
+                </View>
+            ) : null}
+            {canJoin && clientPhone.field ? (
+                <PhoneField
+                    ref={clientPhone.input}
+                    label={t('booking.review.phone')}
+                    value={clientPhone.field.value}
+                    onChangeText={clientPhone.field.onChange}
+                    error={clientPhone.field.error ?? undefined}
+                    hint={t('booking.review.phoneHint')}
+                    testID="queue-join-phone"
+                />
             ) : null}
 
             {problem ? (
@@ -380,4 +424,5 @@ const styles = StyleSheet.create({
     confirm: { gap: space.sm },
     confirmText: { ...typeScale.bodyStrong, color: colors.text.primary },
     confirmHint: { ...typeScale.caption, color: colors.text.secondary },
+    exact: { alignItems: 'flex-start', gap: space.sm },
 });

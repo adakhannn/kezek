@@ -49,7 +49,7 @@ test.each([
 
 test('accepts only bounded client data, with separate CLS units', () => {
     expect(parseFrontendMetric({ operation: 'CLS', value: 0.1, success: true })).toEqual({ operation: 'CLS', value: 0.1, success: true });
-    expect(parseFrontendMetric({ operation: 'get_free_slots_page_v1', value: 120, success: false })).not.toBeNull();
+    expect(parseFrontendMetric({ operation: 'get_free_slots_any_master_v1', value: 120, success: false })).not.toBeNull();
 });
 
 test('histogram percentile is the containing bucket upper bound, not fabricated exact duration', () => {

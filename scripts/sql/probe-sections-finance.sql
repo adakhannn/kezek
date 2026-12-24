@@ -137,7 +137,7 @@ begin
         (v_biz, ((v_day - 50)::timestamp at time zone 'Asia/Bishkek') - interval '5 seconds', ((v_day - 50)::timestamp at time zone 'Asia/Bishkek') + interval '5 seconds'),
         (v_biz, (v_day - 45)::timestamp at time zone 'Asia/Bishkek', (v_day - 42)::timestamp at time zone 'Asia/Bishkek');
     v_json := public.read_finance_off_periods(v_biz, v_owner, v_day - 52, v_day - 40);
-    if jsonb_array_length(v_json -> 'periods') <> 1 or v_json #>> '{periods,0,from}' is distinct from (v_day - 45)::text
+    if jsonb_array_length(v_json -> 'periods') is distinct from 1 or v_json #>> '{periods,0,from}' is distinct from (v_day - 45)::text
        or v_json #>> '{periods,0,to}' is distinct from (v_day - 43)::text then raise exception 'PROBE: short periods %', v_json; end if;
     if public.read_finance_off_periods(v_biz, v_owner, v_day - 45, v_day - 43) ->> 'whole' is distinct from 'true' then raise exception 'PROBE: whole'; end if;
     update public.client_visit_packages set purchased_at = now() - interval '60 days', cancelled_at = (v_day - 44)::timestamp at time zone 'Asia/Bishkek',

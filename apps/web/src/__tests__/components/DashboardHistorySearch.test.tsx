@@ -198,6 +198,11 @@ describe('dashboard bookings page helpers', () => {
     });
 });
 
+test('a visit of the live queue is known by the answer; an older database says nothing', () => {
+    const walkIn = (extra: Record<string, unknown>) => parseDashboardBookingsPage({ total: 1, rows: [row('a', extra)] }).rows[0].walk_in;
+    expect([walkIn({ walk_in: true }), walkIn({ walk_in: false }), walkIn({})]).toEqual([true, false, false]);
+});
+
 describe('BookingsList states', () => {
     const props = { branches: [], onConfirm: jest.fn(), onCancel: jest.fn(), onMarkAttendance: jest.fn(), onMoved: jest.fn(), onCorrected: jest.fn(), currentPage: 1, totalCount: 1, onPageChange: jest.fn() };
     const item = { id: 'b-1', status: 'confirmed' as const, start_at: '2026-11-18T05:00:00Z', end_at: '2026-11-18T06:00:00Z', client_name: 'Айгерим' };

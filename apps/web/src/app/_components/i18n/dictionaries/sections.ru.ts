@@ -20,7 +20,7 @@ export const sectionsRu = {
     'sections.reports': 'Отчёты',
     'sections.reportsHint': 'Записи, выручка, загрузка и клиенты за период.',
     'sections.walk_in_queue': 'Живая очередь',
-    'sections.walk_in_queueHint': 'Кто ставит клиента в очередь к мастеру без записи.',
+    'sections.walk_in_queueHint': 'Клиенты без записи проходят к мастеру по порядку, в свободное время между записями. Кто ставит их в очередь?',
     'sections.queue.off': 'Выключена',
     'sections.queue.staff': 'Сотрудники',
     'sections.queue.clients': 'Сотрудники и клиенты',

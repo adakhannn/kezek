@@ -31,14 +31,13 @@ export function buildOpenApi() {
     const base = {
         openapi: '3.0.3',
         info: { title: 'Kezek HTTP API', version: '0.1.0', description: 'Source inventory of explicit Next route exports. Only operations marked reviewed have typed wire contracts. Inventory-only operations do not specify authentication, input or response schemas. This is not a deployment or full compatibility guarantee. See SWAGGER_SETUP.md and API_DOCUMENTATION.md in the repository.' },
-        servers: [{ url: '/', description: 'Same origin. SDK consumers must configure their own approved base URL.' }],
+        servers: [{ url: '/', description: 'Same origin. Clients configure their own approved base URL.' }],
         'x-reviewed-source-sha256': hash.digest('hex'),
         'x-reviewed-sources': sources,
         'x-inventory-boundary': 'Explicit route exports including .tsx and local re-exports; no implicit framework HEAD/OPTIONS, middleware, rewrites, direct Supabase or deployment validation.',
         components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', description: 'Verified Supabase access token. Some browser flows additionally support the existing session cookies, as described per operation.' } }, schemas },
     };
     const paths = {};
-    const sdkPaths = {};
     for (const item of inventory) {
         const routePath = openApiPath(item.route);
         const method = item.method.toLowerCase();
@@ -56,11 +55,9 @@ export function buildOpenApi() {
             'x-next-route': item.route, 'x-source-file': item.file, 'x-manual-contract': item.guide,
         };
         (paths[routePath] ??= {})[method] = operation;
-        if (reviewed) (sdkPaths[routePath] ??= {})[method] = operation;
     }
     return {
         'openapi.json': { ...base, 'x-explicit-operation-count': inventory.length, 'x-reviewed-operation-count': Object.keys(reviewedOperations).length, paths },
-        'openapi-sdk.json': { ...base, info: { ...base.info, title: 'Kezek reviewed SDK subset', description: 'Only the source-reviewed booking and shift commands. This document deliberately excludes every inventory-only operation. Client generation supplies types and transport, not runtime validation, token refresh, idempotency-key creation or automatic retries.' }, paths: sdkPaths },
     };
 }
 

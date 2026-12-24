@@ -26,6 +26,7 @@ import { readSectionRows, sectionOff } from '@/lib/sections/businessSections';
 import { todayStringInTz } from '@/lib/time';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
 import { isoDateTimeSchema, uuidSchema } from '@/lib/validation/schemas';
+import { readCallNextBody } from '@/lib/walkInQueue/callNextBody';
 import { administratorQueueAddSchema } from '@/lib/walkInQueue/walkInQueueSchemas';
 import { callNextInQueue, commandQueueEntry, joinQueue, readStaffQueue } from '@/lib/walkInQueue/walkInQueueService';
 
@@ -179,6 +180,8 @@ export const runDeskQueueAction = (req: Request, context: unknown) => deskRoute(
 /** POST /api/reception/queue/staff/[staffId]/call-next */
 export const runDeskQueueCallNext = (req: Request, context: unknown) => deskRoute(req, 'ReceptionQueueCallNext', `${queue}/staff/[staffId]/call-next`, async ({ db, userId }) => {
     const staffId = await getRouteParamUuid(context, 'staffId');
-    const result = await callNextInQueue(db, { staffId, actorId: userId, as: 'reception' }, 'ReceptionQueueCallNext');
+    const body = await readCallNextBody(req);
+    if (body instanceof NextResponse) return body;
+    const result = await callNextInQueue(db, { staffId, actorId: userId, as: 'reception', ...body }, 'ReceptionQueueCallNext');
     return result.ok ? queueCommandAnswer(result.data) : result.response;
 });

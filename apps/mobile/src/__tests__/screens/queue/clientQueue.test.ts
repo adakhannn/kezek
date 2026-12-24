@@ -11,11 +11,15 @@ import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import {
+    bookedAheadText,
     closedText,
     confirmationLine,
+    delayText,
+    fetchQueueAvailability,
     joinBody,
     joinQueue,
     optionLine,
+    ownBookingText,
     parseClientEntry,
     parseQueueAvailability,
     parseQueuePreview,
@@ -24,6 +28,7 @@ import {
     queueBranches,
     refusalText,
     suggestsBooking,
+    ticketEta,
     ticketHeadline,
     tooFarDetails,
     type ClientQueueEntry,
@@ -42,7 +47,8 @@ const TZ = 'Asia/Bishkek';
 const NOW = new Date('2026-12-04T08:00:00Z'); // 14:00 in Bishkek
 
 const option = (extra: Partial<QueueOption> = {}): QueueOption => ({
-    staff_id: 'staff-1', available: true, reason: null, eta_start: '2026-12-04T08:40:00Z', position: 3, waiting_count: 2, ...extra,
+    staff_id: 'staff-1', available: true, reason: null, eta_start: '2026-12-04T08:40:00Z', position: 3, waiting_count: 2,
+    booked_ahead: 0, delay_min: 0, online_start: null, ...extra,
 });
 
 const store = new Map<string, string>();
@@ -71,6 +77,26 @@ describe('availability: when the salon shows «Живая очередь»', () 
         expect(queueBranches(parseQueueAvailability(null))).toEqual([]);
         expect(queueBranches(undefined)).toEqual([]);
     });
+
+    test('the server is asked only about a salon whose clients queue by themselves', async () => {
+        const mode = (answer: { data: unknown; error: unknown }) => {
+            const row = { select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), maybeSingle: jest.fn(async () => answer) };
+            (supabase.from as jest.Mock).mockReturnValueOnce(row);
+        };
+        api.mockResolvedValue({ ok: true, data: { enabled: true, requires_shift: true, branches: [] } });
+        for (const off of ['off', 'staff', null]) {
+            mode({ data: { walk_in_queue_mode: off }, error: null });
+            await expect(fetchQueueAvailability('biz')).resolves.toMatchObject({ enabled: false });
+        }
+        expect(api).not.toHaveBeenCalled();
+        mode({ data: { walk_in_queue_mode: 'clients' }, error: null });
+        await expect(fetchQueueAvailability('biz')).resolves.toMatchObject({ enabled: true });
+        expect(api).toHaveBeenCalledWith('/api/queue/availability?biz_id=biz');
+        // The mode could not be read: the server decides.
+        mode({ data: null, error: { message: 'offline' } });
+        await expect(fetchQueueAvailability('biz')).resolves.toMatchObject({ enabled: true });
+        expect(api).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('preview', () => {
@@ -86,20 +112,34 @@ describe('preview', () => {
         expect(() => parseQueuePreview('nope')).toThrow();
     });
 
+    test('an older server says nothing of bookings, delays and exact times; the own booking comes with its master', () => {
+        const old = parseQueuePreview({ staff_id: 'staff-1', available: true, reason: null, eta_start: null, position: 1, waiting_count: 0 });
+        expect(old).toMatchObject({ booked_ahead: 0, delay_min: 0, online_start: null, own_booking: null, options: [] });
+        const own = { start_at: '2026-12-04T11:00:00Z', staff_name: 'Азамат' };
+        expect(parseQueuePreview({ ...option(), own_booking: own }).own_booking).toEqual(own);
+        expect(ownBookingText(own, tRu, TZ)).toBe('Сегодня в 17:00 у вас запись к мастеру Азамат. Место в очереди её не отменяет.');
+        expect(ownBookingText({ ...own, staff_name: null }, tRu, TZ)).toBe('Сегодня в 17:00 у вас уже есть запись. Место в очереди её не отменяет.');
+    });
+
     test('«Свободен сейчас», «Примерно в 14:40 · перед вами N» (N = position − 1), «Примерно в 14:40»', () => {
         expect(optionLine(option({ position: 1, eta_start: '2026-12-04T08:00:30Z' }), tRu, TZ, NOW)).toBe('Свободен сейчас');
+        // The visit before should have ended three minutes ago and has not.
+        expect(optionLine(option({ position: 1, eta_start: '2026-12-04T08:00:30Z', delay_min: 3 }), tRu, TZ, NOW)).toBe('Примерно в 14:00');
         expect(optionLine(option({ position: 3 }), tRu, TZ, NOW)).toBe('Примерно в 14:40 · перед вами 2 человека');
         expect(optionLine(option({ position: 2 }), tRu, TZ, NOW)).toBe('Примерно в 14:40 · перед вами 1 человек');
         expect(optionLine(option({ position: 6 }), tRu, TZ, NOW)).toBe('Примерно в 14:40 · перед вами 5 человек');
         // Nobody waits, but the master finishes a visit first.
         expect(optionLine(option({ position: 1 }), tRu, TZ, NOW)).toBe('Примерно в 14:40');
+        // The line goes around the bookings by time, so they are named.
+        expect(optionLine(option({ position: 3, booked_ahead: 1 }), tRu, TZ, NOW)).toBe('Примерно в 14:40 · перед вами 2 человека · по записи: 1');
+        expect(optionLine(option({ position: 1, booked_ahead: 2 }), tRu, TZ, NOW)).toBe('Примерно в 14:40 · по записи: 2');
         expect(optionLine(option({ position: 2 }), tEn, TZ, NOW)).toBe('About 14:40 · 1 person ahead of you');
         expect(optionLine(option({ position: 3 }), tKy, TZ, NOW)).toBe('Болжол менен 14:40 · сизден мурун 2 киши');
     });
 
     test('every refusal reason of the contract has its own words in all three languages', () => {
         const reasons = ['disabled', 'already_queued', 'blocked', 'daily_limit', 'staff_unavailable', 'not_working_today',
-            'shift_not_open', 'service_not_performed', 'full', 'no_time_today', 'wait_too_long', 'no_staff_available'];
+            'shift_not_open', 'shift_closed', 'service_not_performed', 'full', 'no_time_today', 'wait_too_long', 'no_staff_available'];
         for (const t of [tRu, tKy, tEn]) {
             const texts = reasons.map((reason) => refusalText(reason, t));
             expect(new Set(texts).size).toBe(reasons.length);
@@ -109,17 +149,30 @@ describe('preview', () => {
         expect(optionLine(option({ available: false, reason: 'no_time_today', eta_start: null, position: null }), tRu, TZ, NOW))
             .toBe('Сегодня уже не успеть — запишитесь на другой день');
         expect(refusalText(null, tRu)).toBe('Сейчас встать в очередь нельзя');
-        expect(['full', 'no_time_today', 'wait_too_long'].every(suggestsBooking)).toBe(true);
-        expect(suggestsBooking('blocked')).toBe(false);
+        expect(['full', 'no_time_today', 'wait_too_long', 'shift_closed'].every(suggestsBooking)).toBe(true);
+        expect(['blocked', 'shift_not_open', null].some(suggestsBooking)).toBe(false);
     });
 
     test('the confirmation line', () => {
         expect(confirmationLine(option({ position: 2 }), 'Азамат', tRu, TZ, NOW))
             .toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. Перед вами 1 человек.');
         expect(confirmationLine(option({ position: 1, eta_start: NOW.toISOString() }), 'Азамат', tRu, TZ, NOW))
-            .toBe('Вы встанете в очередь к мастеру Азамат. Мастер свободен сейчас. Перед вами никого.');
+            .toBe('Вы встанете в очередь к мастеру Азамат. Мастер свободен сейчас. В очереди перед вами никого.');
+        // Nobody waits and there is no booking ahead: the wait is the visit that goes on now.
+        expect(confirmationLine(option({ position: 1 }), 'Азамат', tRu, TZ, NOW))
+            .toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. В очереди перед вами никого, мастер освободится к этому времени.');
+        expect(confirmationLine(option({ position: 1, booked_ahead: 2 }), 'Азамат', tRu, TZ, NOW))
+            .toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. В очереди перед вами никого. До вас ещё 2 записи на время.');
         expect(confirmationLine(option({ position: 3 }), null, tEn, TZ, NOW))
             .toBe('You will join the queue of the first free master. Expected time: 14:40. 2 people ahead of you.');
+    });
+
+    test('the bookings ahead and a delay from five minutes are said, nothing is said without them', () => {
+        expect(bookedAheadText({ booked_ahead: 1 }, tRu)).toBe('До вас ещё 1 запись на время');
+        expect(bookedAheadText({ booked_ahead: 5 }, tRu)).toBe('До вас ещё 5 записей на время');
+        expect(bookedAheadText({ booked_ahead: 0 }, tRu)).toBeNull();
+        expect(delayText({ delay_min: 15 }, tRu)).toBe('Мастер задерживается на 15 мин, это уже учтено');
+        expect(delayText({ delay_min: 4 }, tRu)).toBeNull();
     });
 });
 
@@ -132,6 +185,8 @@ describe('join', () => {
         expect(joinBody(form, { lat: 40.51, lon: 72.8, accuracy_m: 18.6 }))
             .toEqual({ branch_id: 'b1', staff_id: null, service_ids: ['s1', 's2'], lat: 40.51, lon: 72.8, accuracy_m: 19 });
         expect(joinBody(form, { lat: 40.51, lon: 72.8, accuracy_m: null })).not.toHaveProperty('accuracy_m');
+        // The number is sent only when the account has none.
+        expect(joinBody(form, null, '+996555000111')).toEqual({ ...form, client_phone: '+996555000111' });
     });
 
     test('a UUID v4 Idempotency-Key, reused when the same form is retried, new after the ticket came', async () => {
@@ -195,15 +250,23 @@ describe('the ticket', () => {
 
     test('the headline by state and place', () => {
         expect(ticketHeadline(ticket({ people_ahead: 0, position: 1 }), tRu)).toBe('Вы следующий');
+        // A booking by time comes first, so nobody calls this person «следующий» yet.
+        expect(ticketHeadline(ticket({ people_ahead: 0, position: 1, booked_ahead: 1 }), tRu)).toBe('Вы первый в очереди');
         expect(ticketHeadline(ticket(), tRu)).toBe('Перед вами 2 человека');
         expect(ticketHeadline(ticket({ status: 'called', people_ahead: 0 }), tRu)).toBe('Мастер готов — подходите');
         expect(ticketHeadline(ticket({ status: 'serving', people_ahead: null, position: null }), tRu)).toBe('У мастера');
     });
 
+    test('the expected time only while waiting and only when the master will get to it today', () => {
+        expect(ticketEta(ticket(), tRu)).toBe('Ожидаемое время — 14:40');
+        expect(ticketEta(ticket({ fits_today: false }), tRu)).toBeNull();
+        expect(ticketEta(ticket({ status: 'called' }), tRu)).toBeNull();
+    });
+
     test('a closed ticket says why', () => {
         const reasons: Record<string, string> = {
             client_left: 'Вы вышли из очереди',
-            no_show: 'Мастер позвал вас, но вы не подошли — место в очереди закрыто',
+            no_show: 'Мастер позвал вас, но вы не подошли. Если вы рядом, попросите вернуть вас в очередь.',
             removed: 'Вас убрали из очереди',
             shift_closed: 'Мастер закрыл смену — очередь на сегодня закрыта',
             day_ended: 'Рабочий день закончился — место в очереди закрыто',

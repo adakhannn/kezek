@@ -359,7 +359,7 @@ exports[`golden WhatsApp answers, en booking unavailable 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "The booking could not be made right now. Tap «Book» again in a minute.",
+          "body": "No answer about the booking came. Tap «Book» again in a minute: there will be no second booking.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -3022,7 +3022,7 @@ exports[`golden WhatsApp answers, ky booking unavailable 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Азыр жазыла алган жоксуз. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз.",
+          "body": "Жазуу тууралуу жооп келген жок. Бир мүнөттөн кийин «Жазылуу» баскычын кайра басыңыз: экинчи жазуу түзүлбөйт.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -5685,7 +5685,7 @@ exports[`golden WhatsApp answers, ru booking unavailable 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Не удалось записаться прямо сейчас. Нажмите «Записаться» ещё раз через минуту.",
+          "body": "Ответ о записи не пришёл. Нажмите «Записаться» ещё раз через минуту: второй записи не будет.",
           "preview_url": false,
         },
         "to": "996555000111",

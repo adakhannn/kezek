@@ -29,6 +29,8 @@ export const queueJoinSchema = z.object({
     lat: z.number().min(-90).max(90).nullable().optional(),
     lon: z.number().min(-180).max(180).nullable().optional(),
     accuracy_m: z.number().min(0).max(100_000).nullable().optional(),
+    /** Of a client whose account has none (400 client_phone_required), as in a booking by time. */
+    client_phone: z.string().trim().max(32).nullable().optional(),
 }).strict();
 
 /**

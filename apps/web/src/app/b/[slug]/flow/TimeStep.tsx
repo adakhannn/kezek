@@ -17,8 +17,6 @@ import { SlotGrid, slotPartOfDay, type SlotGridGroup } from '@/components/ui/Slo
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { toLabel } from '@/lib/time';
 
-export { slotsForGrid } from './timeStepModel';
-
 type T = (key: string, fallback?: string) => string;
 
 /** A slot's key in the grid: start and master, so «any master» times stay tied to who serves them. */
@@ -40,9 +38,9 @@ type TimeStepProps = {
     countsLoading: boolean;
     /** «Среда, 9 декабря». */
     heading: string | null;
-    /** «12 окон» — the number of buttons below (or S's count while more pages exist). */
+    /** «12 окон» — the number of buttons below. */
     countLabel: string | null;
-    /** The slots of the day, already one per time for «Любой мастер». */
+    /** The slots of the day; for «Любой мастер» one per time, with the master who gets the client. */
     slots: Slot[];
     selectedKey: string | null;
     onSelectSlot: (slot: Slot) => void;
@@ -52,10 +50,6 @@ type TimeStepProps = {
     anyMaster: boolean;
     staff: Staff[];
     timezone: string;
-    hasMore: boolean;
-    loadingMore: boolean;
-    moreError: string | null;
-    onLoadMore: () => void;
     /** What an empty day shows (the nearest day, nothing in two weeks, no master for these services). */
     empty: ReactNode;
     locale: FlowLocale;
@@ -69,8 +63,7 @@ type TimeStepProps = {
  */
 export function TimeStep({
     chips, notices, monthCaption, days, selectedDay, onSelectDay, countsLoading, heading, countLabel,
-    slots, selectedKey, onSelectSlot, loading, error, onRetry, anyMaster, staff, timezone, hasMore, loadingMore,
-    moreError, onLoadMore, empty, locale, t,
+    slots, selectedKey, onSelectSlot, loading, error, onRetry, anyMaster, staff, timezone, empty, locale, t,
 }: TimeStepProps) {
     const groups = useMemo<SlotGridGroup[]>(() => {
         const byPart: Record<'morning' | 'afternoon' | 'evening', SlotGridGroup['slots'][number][]> = { morning: [], afternoon: [], evening: [] };
@@ -116,31 +109,18 @@ export function TimeStep({
                 testId="booking-slots-error"
             />
         );
-    } else if (slots.length === 0 && !hasMore) {
+    } else if (slots.length === 0) {
         body = <div className="space-y-2 py-1" data-testid="booking-no-slots">{empty}</div>;
     } else {
         body = (
-            <div className="space-y-3">
-                <SlotGrid
-                    groups={groups}
-                    selectedKey={selectedKey}
-                    onSelect={(key) => {
-                        const slot = slots.find((item) => slotKey(item) === key);
-                        if (slot) onSelectSlot(slot);
-                    }}
-                />
-                {hasMore ? (
-                    <div className="space-y-2" aria-live="polite">
-                        <p className="kz-type-caption text-[var(--text-secondary)]">
-                            {t('booking.slots.partial', 'Показана часть мастеров и времени. Можно загрузить следующие варианты.')}
-                        </p>
-                        {moreError ? <p role="alert" className="kz-type-caption text-[var(--text-primary)]">{moreError}</p> : null}
-                        <Button type="button" variant="outline" size="md" fullWidth disabled={loadingMore} isLoading={loadingMore} onClick={onLoadMore}>
-                            {t('booking.slots.loadMore', 'Показать ещё мастеров и время')}
-                        </Button>
-                    </div>
-                ) : null}
-            </div>
+            <SlotGrid
+                groups={groups}
+                selectedKey={selectedKey}
+                onSelect={(key) => {
+                    const slot = slots.find((item) => slotKey(item) === key);
+                    if (slot) onSelectSlot(slot);
+                }}
+            />
         );
     }
 

@@ -26,7 +26,7 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.draft.busy': 'Запись уже создаётся. Подождите немного.',
     'server.clientAssistant.draft.slotTaken': 'Это время уже заняли. Попросите чат подобрать другое.',
     'server.clientAssistant.draft.rateLimited': 'Слишком много нажатий подряд. Подождите минуту.',
-    'server.clientAssistant.draft.unavailable': 'Не удалось записаться. Попробуйте ещё раз через минуту.',
+    'server.clientAssistant.draft.unavailable': 'Ответ о записи не пришёл. Попробуйте ещё раз через минуту: второй записи не будет.',
     'server.clientAssistant.settings.forbidden': 'Включать чат-запись может только владелец бизнеса.',
     'server.clientAssistant.settings.unavailable': 'Не удалось загрузить настройки чат-записи. Попробуйте позже.',
     'server.clientAssistant.settings.invalid': 'Не удалось сохранить настройку чат-записи. Обновите страницу.',

@@ -11,7 +11,7 @@ import { space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatStaffName } from '../../utils/i18n';
-import { isActiveEntry, ticketHeadline, ticketTime } from './clientQueueApi';
+import { isActiveEntry, ticketEta, ticketHeadline } from './clientQueueApi';
 import { useMyQueue } from './MyQueueScreen';
 
 /**
@@ -24,7 +24,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
     const query = useMyQueue({ onlyWhileActive: true });
     const entry = (query.data ?? []).find(isActiveEntry);
     if (!entry) return null;
-    const time = ticketTime(entry);
+    const time = ticketEta(entry, t);
     const headline = ticketHeadline(entry, t);
     const meta = [entry.staff?.name ? formatStaffName(entry.staff.name, locale) : null, entry.business?.name].filter(Boolean).join(' · ');
 
@@ -33,7 +33,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
             onPress={() => navigation.navigate('MyQueue', { entryId: entry.id })}
             scale="firm"
             accessibilityRole="button"
-            accessibilityLabel={[t('queue.desk.queue'), headline, time ? t('queue.client.ticket.eta', { time }) : null, meta].filter(Boolean).join(', ')}
+            accessibilityLabel={[t('queue.desk.queue'), headline, time, meta].filter(Boolean).join(', ')}
             accessibilityHint={t('queue.client.card.hint')}
             testID={testID}
         >
@@ -43,7 +43,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
                     <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} accessible={false} importantForAccessibility="no" />
                 </View>
                 <Text style={styles.headline} accessibilityLiveRegion="polite">{headline}</Text>
-                {time ? <Text style={styles.time}>{t('queue.client.ticket.eta', { time })}</Text> : null}
+                {time ? <Text style={styles.time}>{time}</Text> : null}
                 {meta ? <Text style={styles.meta} numberOfLines={1}>{meta}</Text> : null}
             </Card>
         </MotionPressable>

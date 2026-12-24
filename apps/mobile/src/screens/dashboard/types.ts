@@ -23,6 +23,8 @@ export type ManagerBooking = {
     service: { name_ru: string | null; name_ky?: string | null; name_en?: string | null } | null;
     staff_name: string | null;
     branch_name: string | null;
+    /** A visit from the live queue. */
+    walk_in?: boolean;
 };
 
 export type ManagerBookingAction = 'confirm' | 'cancel' | 'attended' | 'no_show';

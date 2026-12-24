@@ -12,7 +12,8 @@ export const styles = StyleSheet.create({
     banner: { marginBottom: 0 },
 
     hero: { gap: space.xs },
-    heroPill: { alignSelf: 'flex-start', marginBottom: space.xs },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
+    heroLabel: { ...typeScale.caption, fontWeight: '600', color: colors.text.secondary },
     date: { ...typeScale.display, color: colors.text.primary },
     time: { ...typeScale.time, color: colors.text.primary },
     serviceName: { ...typeScale.bodyMedium, color: colors.text.primary, marginTop: space.sm },

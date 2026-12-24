@@ -55,6 +55,16 @@ describe('staff form (StaffForm of /dashboard/staff/[id])', () => {
         } });
     });
 
+    test('«Принимает живую очередь» is there and sent only while the queue is on in the business', () => {
+        expect(validateStaffForm(staffFormFromCard(STAFF, { accepts: false }))).toMatchObject({ ok: true, body: { walk_in_enabled: false } });
+        for (const off of [null, undefined]) {
+            const form = staffFormFromCard(STAFF, off);
+            expect(form).not.toHaveProperty('walk_in_enabled');
+            const result = validateStaffForm(form);
+            expect(result.ok && 'walk_in_enabled' in result.body).toBe(false);
+        }
+    });
+
     test('typing one share sets the other to the rest of 100', () => {
         const form = staffFormFromCard(STAFF);
         expect(withMasterPercent(form, '70')).toMatchObject({ percent_master: '70', percent_salon: '30' });

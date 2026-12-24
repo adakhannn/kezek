@@ -80,4 +80,24 @@ describe('CabinetScreen offline copy', () => {
         expect(await screen.findByText('Показываем сохранённые записи', {}, { timeout: 5000 })).toBeTruthy();
         expect((await screen.findAllByText('Cached Cut')).length).toBeGreaterThan(0);
     });
+
+    test('a place in the live queue has its own card; without a connection the saved list still shows it', async () => {
+        const row = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+            id, start_at: '2099-12-02T14:00:00Z', end_at: '2099-12-02T14:30:00Z', status: 'confirmed', service: { name_ru: name }, staff: null,
+            branch: { name: 'Cached Branch' }, business: { name: 'Cached Business', tz: 'Asia/Bishkek' }, ...extra,
+        });
+        mockedApiRequest.mockResolvedValue({ ok: true, data: [row('by-time', 'Cached Cut'), row('place', 'Queue Cut', { walk_in: true })] } as never);
+        const first = renderCabinet();
+        expect((await screen.findAllByText('Cached Cut', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+        expect(screen.queryByText('Queue Cut')).toBeNull();
+        first.unmount();
+
+        mockedApiRequest.mockRejectedValue(Object.assign(new Error('Service unavailable'), { status: 503 }));
+        renderCabinet();
+        expect(await screen.findByText('Показываем сохранённые записи', {}, { timeout: 5000 })).toBeTruthy();
+        expect((await screen.findAllByText('Queue Cut')).length).toBeGreaterThan(0);
+        // An estimate, not a promise: the row says where the time comes from.
+        expect(screen.getByTestId('cabinet-walk-in-place').props.children).toBe('Живая очередь');
+        expect(screen.queryByTestId('cabinet-walk-in-by-time')).toBeNull();
+    });
 });

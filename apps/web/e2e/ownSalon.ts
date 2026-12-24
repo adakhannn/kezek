@@ -8,7 +8,7 @@ import { getBaseUrl, readRequiredEnv } from './testEnv';
 /** What a spec with a salon of its own needs in the environment. */
 export const OWN_SALON_ENV = ['E2E_TEST_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
 
-export type OwnSalon = { admin: SupabaseClient; staffId: string; owner: string; master: string; visitId: string };
+export type OwnSalon = { admin: SupabaseClient; bizId: string; slug: string; staffId: string; owner: string; master: string; client: string; visitId: string };
 
 /** The local database past the row policies: rows a spec prepares or reads back. */
 export function serviceClient(): SupabaseClient {
@@ -18,9 +18,11 @@ export function serviceClient(): SupabaseClient {
 
 /**
  * A salon of its own with one master and his visit that has begun and has no amount yet. A new one on every run: a section switched off
- * there, or a shift counted again, does not disturb the other specs.
+ * there, or a shift counted again, does not disturb the other specs. `client` names an account without a phone number.
  */
-export async function createOwnSalon({ tag, name, master: masterName, visitor }: { tag: string; name: string; master: string; visitor: string }): Promise<OwnSalon> {
+export async function createOwnSalon({ tag, name, master: masterName, visitor, client: clientName, startedMinAgo = 60 }: {
+    tag: string; name: string; master: string; visitor: string; client?: string; startedMinAgo?: number;
+}): Promise<OwnSalon> {
     const admin = serviceClient();
     const run = Date.now();
     const user = async (role: string, fullName: string) => {
@@ -37,7 +39,9 @@ export async function createOwnSalon({ tag, name, master: masterName, visitor }:
     };
     const owner = await user('owner', 'E2E Владелец салона');
     const master = await user('master', masterName);
-    const bizId = await insert('businesses', { name, slug: `e2e-${tag}-${run}`, tz: 'Asia/Bishkek', is_approved: true, owner_id: owner.id, shift_open_radius_m: null }, true);
+    const client = clientName ? (await user('client', clientName)).email : '';
+    const slug = `e2e-${tag}-${run}`;
+    const bizId = await insert('businesses', { name, slug, tz: 'Asia/Bishkek', is_approved: true, owner_id: owner.id, shift_open_radius_m: null }, true);
     const { data: role, error: roleError } = await admin.from('roles').select('id').eq('key', 'owner').single();
     if (roleError) throw new Error(`E2E roles: ${roleError.message}`);
     await insert('user_roles', { user_id: owner.id, biz_id: bizId, role_id: role.id });
@@ -49,15 +53,15 @@ export async function createOwnSalon({ tag, name, master: masterName, visitor }:
     const intervals = [{ start: '00:00', end: '23:59' }];
     await insert('branch_working_hours', [0, 1, 2, 3, 4, 5, 6].map((day) => ({ biz_id: bizId, branch_id: branchId, day_of_week: day, intervals, breaks: [] })));
     await insert('staff_schedule_versions', publishedWeek({ biz_id: bizId, branch_id: branchId, staff_id: staffId }, intervals));
-    // An hour ago, but not before today's midnight in Bishkek (UTC+6): the visit belongs to today's shift.
+    // Not before today's midnight in Bishkek (UTC+6): the visit belongs to today's shift.
     const zone = 6 * 3_600_000;
     const midnight = Math.floor((Date.now() + zone) / 86_400_000) * 86_400_000 - zone;
-    const start = Math.max(Date.now() - 60 * 60_000, midnight);
+    const start = Math.max(Date.now() - startedMinAgo * 60_000, midnight);
     const visitId = await insert('bookings', {
         biz_id: bizId, branch_id: branchId, service_id: serviceId, staff_id: staffId, client_name: visitor, client_phone: '+996700000301', status: 'confirmed',
         start_at: new Date(start).toISOString(), end_at: new Date(start + 30 * 60_000).toISOString(), source: 'dashboard',
     }, true);
-    return { admin, staffId, owner: owner.email, master: master.email, visitId };
+    return { admin, bizId, slug, staffId, owner: owner.email, master: master.email, client, visitId };
 }
 
 /** A window of its own, signed in as this person. */

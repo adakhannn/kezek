@@ -381,6 +381,8 @@ export const manageStaffRu = {
     'manageStaff.staff.form.active.inactive': 'Неактивен',
     'manageStaff.staff.form.active.label': 'Активен',
     'manageStaff.staff.form.active.working': 'Работает',
+    'manageStaff.staff.form.walkIn.label': 'Принимает живую очередь',
+    'manageStaff.staff.form.walkIn.hint': 'Снимите отметку, если мастер работает только по записи. Кто уже ждёт, останется в очереди.',
     'manageStaff.staff.form.email.label': 'E-mail',
     'manageStaff.staff.form.email.placeholder': 'ivan@example.com',
     'manageStaff.staff.form.errors.branchRequired': 'Выберите филиал',

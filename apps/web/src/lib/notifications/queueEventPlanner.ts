@@ -13,6 +13,7 @@ import {
     type NotificationTextKey,
 } from './notificationText';
 import type { PreparedDelivery, TeamRecipientAccess } from './outboxTypes';
+import { readContacts } from './teamDeliveries';
 import type { BookingRow, QueueEventType } from './types';
 import { first } from './utils';
 
@@ -89,14 +90,16 @@ async function pushDeliveries(
     recipients: PushRecipient[],
     texts: (locale: NotificationLocale) => { title: string; body: string },
     data: QueuePushData,
-): Promise<PreparedDelivery[]> {
-    if (recipients.length === 0) return [];
+): Promise<{ deliveries: PreparedDelivery[]; reached: Set<string> }> {
+    const reached = new Set<string>();
+    const deliveries: PreparedDelivery[] = [];
+    if (recipients.length === 0) return { deliveries, reached };
     const tokens = await listPushTokens(admin, recipients.map(recipient => recipient.userId));
     const pushed = new Set<string>();
-    const deliveries: PreparedDelivery[] = [];
     // One delivery per install, in the language of its first recipient (a shared install gets one).
     for (const { userId, locale, access } of recipients) {
         for (const { token } of tokens.filter(row => row.user_id === userId)) {
+            reached.add(userId);
             if (pushed.has(token)) continue;
             pushed.add(token);
             const { title, body } = texts(locale);
@@ -106,17 +109,50 @@ async function pushDeliveries(
             } });
         }
     }
+    return { deliveries, reached };
+}
+
+function telegramDelivery(chatId: number, text: { title: string; body: string }, recipient?: TeamRecipientAccess): PreparedDelivery {
+    return {
+        ...(recipient ? { recipient } : {}), key: keyFor('telegram', String(chatId)), channel: 'telegram',
+        payload: {
+            chat_id: chatId, parse_mode: 'HTML', disable_web_page_preview: true,
+            text: `<b>${escapeHtml(text.title)}</b>\n${escapeHtml(text.body)}`,
+        },
+    };
+}
+
+/** The team: push to those who have the app, Telegram to the others who linked it; a shared chat gets one message. */
+async function teamDeliveries(
+    admin: SupabaseClient,
+    recipients: Array<PushRecipient & Required<Pick<PushRecipient, 'access'>>>,
+    texts: (locale: NotificationLocale) => { title: string; body: string },
+    data: QueuePushData,
+): Promise<PreparedDelivery[]> {
+    const { deliveries, reached } = await pushDeliveries(admin, recipients, texts, data);
+    const others = recipients.filter(({ userId }, index) => !reached.has(userId) && recipients.findIndex(other => other.userId === userId) === index);
+    if (others.length === 0) return deliveries;
+    const contacts = await readContacts(admin, others.map(({ userId }) => userId), null);
+    const chats = new Set<number>();
+    for (const { userId, locale, access } of others) {
+        const chat = contacts.get(userId)?.telegramId;
+        if (!chat || chats.has(chat)) continue;
+        chats.add(chat);
+        deliveries.push(telegramDelivery(chat, texts(locale), { userId, access }));
+    }
     return deliveries;
 }
 
 /**
  * The deliveries of one walk-in queue message (docs/WALK_IN_QUEUE.md §7). queue_joined (a client queued
- * themself) goes by push to the master's account and to the owner and managers of the business. The
- * others go to the client of the ticket through one channel, the first that reaches them: push to the app
- * (every install), else Telegram (linked, verified, not switched off). E-mail is too slow for «come in»;
+ * themself) goes to the master's account and to the owner and managers of the business, each through one
+ * channel. The others go to the client of the ticket. The channel is the first that reaches the person: push
+ * to the app (every install), else Telegram (linked, verified, not switched off). E-mail is too slow for «come in»;
  * WhatsApp is not used in v1 (owner decision of 4 December 2026). A ticket without an account (a name and
  * a phone from the desk) gets nothing: the salon calls the person aloud. Empty = nobody to tell (the worker
  * closes the event as obsolete 'no_channel'). No quiet hours: the queue lives in working hours only.
+ * private.walk_in_told_by(client) repeats this choice, so that the ticket says beforehand how «come in» will reach
+ * the client and whether the salon has to call aloud: change both together.
  */
 export async function planQueueEvent(
     admin: SupabaseClient,
@@ -133,28 +169,20 @@ export async function planQueueEvent(
         const biz = first(booking.biz);
         const masterUserId = first(booking.staff)?.user_id ?? null;
         const managers = await listManagerPushRecipients(admin, biz?.id, biz?.owner_id);
-        const recipients: PushRecipient[] = [
+        return teamDeliveries(admin, [
             ...(masterUserId ? [{ userId: masterUserId, locale: await readLocale(admin, masterUserId), access: 'staff' as const }] : []),
             ...managers.map(manager => ({ ...manager, access: 'manager' as const })),
-        ];
-        return pushDeliveries(admin, recipients, texts, data);
+        ], texts, data);
     }
 
     if (!booking.client_id) return [];
     const client = await new ParticipantDataService(admin, admin, true).getClientData(booking);
     const locale = notificationLocale(client.locale);
     const pushed = await pushDeliveries(admin, [{ userId: booking.client_id, locale }], texts, data);
-    if (pushed.length > 0) return pushed;
+    if (pushed.deliveries.length > 0) return pushed.deliveries;
 
     if (client.telegramId && client.notifyTelegram && client.telegramVerified) {
-        const { title, body } = texts(locale);
-        return [{
-            key: keyFor('telegram', String(client.telegramId)), channel: 'telegram',
-            payload: {
-                chat_id: client.telegramId, parse_mode: 'HTML', disable_web_page_preview: true,
-                text: `<b>${escapeHtml(title)}</b>\n${escapeHtml(body)}`,
-            },
-        }];
+        return [telegramDelivery(client.telegramId, texts(locale))];
     }
     return [];
 }

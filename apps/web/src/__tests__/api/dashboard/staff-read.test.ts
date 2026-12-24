@@ -114,6 +114,19 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
         await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toEqual({ ok: false, reason: 'not_found' });
     });
 
+    test.each([
+        ['clients', true, { accepts: true }], ['staff', false, { accepts: false }], ['off', true, null],
+    ])('the card of a master, queue «%s», flag %s', async (mode, flag, walkIn) => {
+        const { readStaffPrivateFields } = await import('@/lib/staffPrivateFields');
+        const { getServiceClient } = await import('@/lib/supabaseService');
+        (readStaffPrivateFields as jest.Mock).mockResolvedValue({ data: { id: staffId, biz_id: bizId, full_name: 'A', branch_id: 'b1', is_active: true }, error: null });
+        (getServiceClient as jest.Mock).mockReturnValue(client({
+            bookings: { data: [], error: null }, businesses: { data: { walk_in_queue_mode: mode }, error: null }, staff: { data: { walk_in_enabled: flag }, error: null },
+        }));
+        const supabase = client({ branches: { data: [{ id: 'b1', name: 'Центр', is_active: true, city: 'osh' }], error: null } });
+        await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toMatchObject({ ok: true, data: { walkIn } });
+    });
+
     // `explicitScheduling` and `legacy` stay in the answer: installed apps choose their editor by them.
     test('the schedule context has the active branches and tells installed apps to use the current editor', async () => {
         const supabase = client({

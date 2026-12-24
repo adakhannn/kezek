@@ -41,7 +41,7 @@ export default async function BookingsPage() {
     const { data: upcoming, error: upcomingError } = await supabase
         .from('bookings')
         .select(`
-      id, status, start_at, end_at, promotion_applied, subscription_applied,
+      id, status, source, start_at, end_at, promotion_applied, subscription_applied,
       service_id, staff_id, branch_id, biz_id,
       booking_services (duration_min, service:services (id, name_ru, name_ky, name_en, duration_min)),
       services:services!bookings_service_id_fkey ( id, name_ru, name_ky, name_en, duration_min ),
@@ -59,7 +59,7 @@ export default async function BookingsPage() {
     const { data: past, error: pastError } = await supabase
         .from('bookings')
         .select(`
-      id, status, start_at, end_at, promotion_applied, subscription_applied,
+      id, status, source, start_at, end_at, promotion_applied, subscription_applied,
       service_id, staff_id, branch_id, biz_id,
       booking_services (duration_min, service_id, order_index, service:services (id, name_ru, name_ky, name_en, duration_min)),
       services:services!bookings_service_id_fkey ( id, name_ru, name_ky, name_en, duration_min ),
@@ -77,6 +77,11 @@ export default async function BookingsPage() {
         logError('CabinetBookingsPage', 'Failed to load own bookings', { upcomingError, pastError });
         return <LoadFailedNotice page />;
     }
+
+    // A place in the live queue is shown by its own card: the time of its visit is an estimate that moves with the queue.
+    const inQueue = (row: { source: string | null; status: string }) => row.source === 'walk_in' && (row.status === 'hold' || row.status === 'confirmed');
+    const ahead = (upcoming ?? []).filter((row) => !inQueue(row));
+    const queued = ahead.length < (upcoming ?? []).length;
 
     // «Записаться снова» (docs/REBOOK.md): completed visits are checked against the public catalog.
     // A failed check leaves the cards with the unchecked preset (the booking form re-checks it) and
@@ -98,8 +103,9 @@ export default async function BookingsPage() {
     return (
         <ClientCabinet
             userId={userId}
-            upcoming={(upcoming ?? []) as unknown as ComponentProps<typeof ClientCabinet>['upcoming']}
-            past={(past ?? []) as unknown as ComponentProps<typeof ClientCabinet>['past']}
+            upcoming={ahead as unknown as ComponentProps<typeof ClientCabinet>['upcoming']}
+            past={(past ?? []).filter((row) => !inQueue(row)) as unknown as ComponentProps<typeof ClientCabinet>['past']}
+            queued={queued}
             rebook={rebook}
             rebookCandidates={rebookCandidates}
         />

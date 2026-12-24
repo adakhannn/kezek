@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError, logWarn } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
@@ -122,6 +123,8 @@ export type DashboardStaffDetail = {
     } | null;
     /** «Индекс работы» is shown (audit P2): the business has a branch in an open ranking city. */
     workIndexOpen: boolean;
+    /** «Принимает живую очередь» (docs/WALK_IN_QUEUE.md §5); null: the queue is off in this business, or its state could not be read. */
+    walkIn: { accepts: boolean } | null;
 };
 
 export type DashboardStaffDetailResult =
@@ -212,6 +215,13 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
         return { ok: false, reason: 'load_failed' };
     }
 
+    const [queue, card] = await Promise.all([
+        readWalkInQueueSettings(admin, bizId),
+        admin.from('staff').select('walk_in_enabled').eq('id', id).maybeSingle<{ walk_in_enabled: boolean | null }>(),
+    ]);
+    if (card.error) logError('StaffDetailPage', 'Failed to read whether the master takes the live queue', { staffId: id, bizId, error: card.error });
+    const walkIn = queue && queue.mode !== 'off' && !card.error ? { accepts: card.data?.walk_in_enabled !== false } : null;
+
     const ratingScore: number | null =
         typeof (staff as { rating_score?: unknown }).rating_score === 'number'
             ? ((staff as { rating_score?: number }).rating_score as number)
@@ -249,6 +259,7 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
                   }
                 : null,
             workIndexOpen,
+            walkIn,
         },
     };
 }

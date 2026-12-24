@@ -275,6 +275,52 @@ describe('BookingDetailsScreen', () => {
         expect(screen.queryByText('Перенести запись')).toBeNull();
     });
 
+    describe('a visit from the live queue (docs/WALK_IN_QUEUE.md §11)', () => {
+        const place = (extra: Record<string, unknown> = {}) => mockedApiRequest.mockResolvedValue({
+            ok: true,
+            data: {
+                id: 'test-booking-id', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', status: 'confirmed', walk_in: true,
+                biz_id: 'biz-1', branch_id: 'branch-1', staff_id: 'staff-1', service_ids: ['s-1'],
+                service: { name_ru: 'Тестовая услуга', duration_min: 60, price_from: null, price_to: null }, staff: { full_name: 'Тестовый мастер' },
+                business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [] }, branch: { name: 'Главный филиал', address: null }, ...extra,
+            },
+        } as never);
+
+        test('while it is ahead it is followed and left in «Моя очередь»: nothing to cancel, move or repeat', async () => {
+            place();
+            renderWithProviders(<BookingDetailsScreen />);
+            const hero = await screen.findByTestId('booking-details-hero');
+            expect(within(hero).getByTestId('booking-details-walk-in').props.children).toBe('Живая очередь');
+            expect(within(hero).getByText('Время примерное: мастер позовёт вас, когда освободится.')).toBeTruthy();
+            expect(within(hero).queryByText('Подтверждено')).toBeNull();
+            for (const action of ['Отменить запись', 'Перенести запись', 'Записаться снова']) expect(screen.queryByText(action)).toBeNull();
+            fireEvent.press(screen.getByTestId('booking-details-queue'));
+            expect(mockNavigate).toHaveBeenCalledWith('MyQueue');
+        });
+
+        test('without a connection the saved copy keeps the label and has no way to the queue', async () => {
+            jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null } as never);
+            jest.mocked(loadOfflineBookings).mockResolvedValueOnce({
+                userId: 'user-1', updatedAt: '2026-11-20T08:00:00Z',
+                items: [{
+                    id: 'test-booking-id', status: 'confirmed', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', walk_in: true,
+                    service_name: 'Стрижка из кэша', staff_name: 'Мастер', branch_name: 'Филиал', business_name: 'Бизнес', created_at: 'x',
+                }],
+            });
+            mockedApiRequest.mockRejectedValue(apiError('Нет подключения к интернету'));
+            renderWithProviders(<BookingDetailsScreen />);
+            expect(await screen.findByTestId('booking-details-walk-in')).toBeTruthy();
+            expect(screen.queryByTestId('booking-details-queue')).toBeNull();
+        });
+
+        test.each([['client', 'Вы вышли из очереди'], ['business', 'Место в очереди закрыто']])('a place that is over, by %s, is not a cancelled booking', async (by, text) => {
+            place({ status: 'cancelled', cancellation: { by, reason_code: null, reason_text: null } });
+            renderWithProviders(<BookingDetailsScreen />);
+            expect(await screen.findByText(text)).toBeTruthy();
+            expect(screen.queryByTestId('booking-details-queue')).toBeNull();
+        });
+    });
+
     test('a 404 never falls back to the offline copy', async () => {
         jest.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null } as never);
         jest.mocked(loadOfflineBookings).mockClear();

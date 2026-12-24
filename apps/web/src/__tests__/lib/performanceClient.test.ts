@@ -24,23 +24,23 @@ test('a page outside the sample sends only failures', async () => {
     jest.spyOn(Math, 'random').mockReturnValue(0.9);
     await jest.isolateModulesAsync(async () => {
         const fresh = await import('@/lib/performanceClient');
-        await fresh.sendFrontendMetric({ operation: 'get_free_slots_page_v1', value: 10, success: true });
+        await fresh.sendFrontendMetric({ operation: 'get_free_slots_any_master_v1', value: 10, success: true });
         expect(beacon).not.toHaveBeenCalled();
-        await fresh.sendFrontendMetric({ operation: 'get_free_slots_page_v1', value: 10, success: false });
+        await fresh.sendFrontendMetric({ operation: 'get_free_slots_any_master_v1', value: 10, success: false });
         expect(beacon).toHaveBeenCalledTimes(1);
     });
 });
 
 test('sends only operation/value/success; the browser URL and metadata never enter the payload', async () => {
     const result = { data: [], error: null };
-    expect(await measurePerformance('get_free_slots_page_v1', async () => result, { bookingId: 'private-id', token: 'do-not-export' })).toBe(result);
+    expect(await measurePerformance('get_free_slots_any_master_v1', async () => result, { bookingId: 'private-id', token: 'do-not-export' })).toBe(result);
     expect(beacon).toHaveBeenCalledTimes(1);
     const [url, blob] = beacon.mock.calls[0];
     expect(url).toBe('/api/metrics/frontend');
     const content = await new Promise<string>(resolve => {
         const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blob);
     });
-    expect(JSON.parse(content)).toEqual({ operation: 'get_free_slots_page_v1', value: expect.any(Number), success: true });
+    expect(JSON.parse(content)).toEqual({ operation: 'get_free_slots_any_master_v1', value: expect.any(Number), success: true });
     expect(content).not.toMatch(/private-id|do-not-export|token|metadata|timestamp/);
     expect(global.fetch).not.toHaveBeenCalled();
 });

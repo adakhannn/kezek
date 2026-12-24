@@ -1,4 +1,5 @@
 import { bookingLimitErrorKey } from '@core-domain/booking';
+import { ApiError } from '@shared-client/api';
 
 import type { Locale } from '../i18n/locale';
 import { createTranslate, type Translate } from '../i18n/translate';
@@ -137,6 +138,15 @@ export function isAccountSuspendedError(error: unknown): boolean {
 
 export function isNetworkError(error: unknown): boolean {
     return /network|failed to fetch|internet|соединени|сети/i.test(getRawErrorMessage(error));
+}
+
+/**
+ * No answer about the booking came: the connection broke, the server was late, or its answer said nothing of the visit. The visit may be
+ * booked; the same press sends the same request again, so there will be no second one.
+ */
+export function isAnswerLost(error: unknown): boolean {
+    if (!(error instanceof ApiError)) return isNetworkError(error);
+    return error.status === undefined || (error.status >= 500 && getApiErrorCode(error) !== 'service_unavailable');
 }
 
 export function isAuthError(error: unknown): boolean {

@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installCancelBooking, installClientBooking, installLiveFunction, installOnlineRules, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-whatsapp-inbox-' + randomUUID();
@@ -69,7 +69,7 @@ const expectFailure = (statement, pattern) => {
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       create table auth.users(id uuid primary key, email text, phone text, raw_user_meta_data jsonb default '{}');
       create table profiles(id uuid primary key references auth.users, full_name text, phone text);
-      create table businesses(id uuid primary key,owner_id uuid,is_approved boolean default true);
+      create table businesses(id uuid primary key,owner_id uuid,is_approved boolean default true,tz text);
       create table branches(id uuid primary key, biz_id uuid references businesses, is_active boolean default true);
       create table staff(id uuid primary key, biz_id uuid references businesses, branch_id uuid references branches, is_active boolean default true,user_id uuid);
       create table roles(id uuid primary key,key text,scope text);
@@ -125,7 +125,7 @@ const expectFailure = (statement, pattern) => {
     // R25-10: the client cancellation cut-off; the inbox cancels as the trusted worker, without a JWT.
     sql(source('20261125150000_client_cancel_cutoff.sql'));
     // 20261231170000: a session cancels only its own booking. The file needs 20261231160000, which this chain has not.
-    installLiveFunction(sql, 'public.cancel_booking(uuid)');
+    installCancelBooking(sql);
     // pg_cron is not installed here; besides the drops, 20261119020000 only schedules two cleanup jobs.
     sql("create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as 'select 1::bigint';");
     sql(source('20261119020000_dead_functions_and_cleanup_jobs.sql'));
@@ -279,18 +279,20 @@ const expectFailure = (statement, pattern) => {
     sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
     sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
     sql(source('20261231260000_guest_booking_language.sql'));
-    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
-    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231690000: the messages of a visit follow it when only its time was cut.
+    installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
     // 20261231280000: no reminder for a visit on a day its master does not work.
     installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     applyTeamDeliveryRecipients(sql);
+    // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).
+    installOnlineRules(sql);
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
     // Last: nothing is booked after it.
-    installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
+    installClientBooking(sql);
     installLiveFunction(sql, 'public.create_internal_booking_request(uuid,jsonb,uuid)');
     await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },

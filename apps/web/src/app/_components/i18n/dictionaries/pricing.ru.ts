@@ -21,7 +21,7 @@ export const pricingRu = {
     'pricing.compare.notIncluded': 'Не входит',
     'pricing.compare.staff': 'Активные мастера',
     'pricing.compare.branches': 'Филиалы',
-    'pricing.compare.booking': 'Онлайн-запись, календарь, услуги, смены',
+    'pricing.compare.booking': 'Онлайн-запись, живая очередь, календарь, услуги, смены',
     'pricing.compare.notifications': 'Уведомления в Telegram и в приложении',
     'pricing.compare.analytics': 'Сводка за день и месяц',
     'pricing.soon': 'Скоро: сообщения клиентам в WhatsApp и письма на почту.',

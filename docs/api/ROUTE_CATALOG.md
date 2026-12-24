@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **392 route-файлов, 474 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **395 route-файлов, 477 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 981 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `abe14b58b8fe58a81390e2afe597eaa63771cc8a1ed34b03a67ade8b5dcf0ba6`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 989 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `f9f0b94e71915bef1dc16bc4862c99a7ad55f652b8ebada77355937ce0926bca`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -227,10 +227,12 @@
 | `/api/dashboard/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/call/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/done/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/remove` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/remove/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/queue/[id]/return` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/return/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/skip` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/skip/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/start` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/start/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue` | GET, POST | [route](../../apps/web/src/app/api/dashboard/queue/route.ts) | [runReceptionQueueAddHttp, runReceptionQueueHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/staff/[staffId]/call-next` | POST | [route](../../apps/web/src/app/api/dashboard/queue/staff/[staffId]/call-next/route.ts) | [runReceptionQueueCallNextHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/queue/staff/[staffId]` | GET | [route](../../apps/web/src/app/api/dashboard/queue/staff/[staffId]/route.ts) | [runStaffDayAheadHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/rankings` | GET | [route](../../apps/web/src/app/api/dashboard/rankings/route.ts) | [runOwnerRankingsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/devices/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/reception/devices/[id]/route.ts) | [runDeskDeviceHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/pairing/approve` | POST | [route](../../apps/web/src/app/api/dashboard/reception/pairing/approve/route.ts) | [runDeskPairApproveHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -388,6 +390,7 @@
 | `/api/staff/payouts` | GET | [route](../../apps/web/src/app/api/staff/payouts/route.ts) | [runMyPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/call/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/done/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/queue/[id]/return` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/return/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/skip` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/skip/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/start` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/start/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/call-next` | POST | [route](../../apps/web/src/app/api/staff/queue/call-next/route.ts) | [runStaffQueueCallNextHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |

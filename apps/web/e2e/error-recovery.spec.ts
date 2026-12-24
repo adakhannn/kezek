@@ -4,7 +4,8 @@
  * Покрывает:
  * - сетевую ошибку /api/staff/finance и повторную загрузку;
  * - сбой загрузки слотов QuickDesk (/dashboard/bookings) и повтор;
- * - ошибку при создании брони в публичном потоке с показом ошибки и повтором.
+ * - ошибку при создании брони в публичном потоке с показом ошибки и повтором;
+ * - ответ о созданной записи, который не дошёл до клиента: повтор открывает ту же запись.
  */
 
 import { test, expect } from './fixtures';
@@ -110,6 +111,40 @@ test.describe('Восстановление после ошибок', () => {
         await test.step('Повторная попытка создаёт бронь', async () => {
             await submitBooking(page);
             await expectBookingCreated(page);
+        });
+    });
+
+    test('ответ о записи потерялся: время остаётся выбранным, а повтор открывает ту же запись', async ({ page }) => {
+        await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
+        let answersLost = true;
+        const booked: string[] = [];
+        await page.route('**/api/quick-hold', async (route) => {
+            // The server does its work; only the way back is broken.
+            const response = await route.fetch();
+            booked.push(((await response.json()) as { data?: { booking_id?: string } }).data?.booking_id ?? `HTTP ${response.status()}`);
+            if (answersLost) await route.abort('failed');
+            else await route.fulfill({ response });
+        });
+
+        const slot = await walkPublicBookingToSlots(page, {
+            slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'),
+            day: businessDate(6),
+        });
+
+        await test.step('Ответа нет: сайт не говорит, что записи нет, и не уводит с «Проверки»', async () => {
+            await reviewBooking(page, slot);
+            await submitBooking(page);
+            await expect(page.getByText('Ответ от сервера не пришёл.', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+            // The time is taken now, by this very booking: the step keeps it for the next press.
+            await expectBookingStep(page, 'Проверка');
+        });
+
+        await test.step('То же нажатие ещё раз: та же запись, а не вторая', async () => {
+            answersLost = false;
+            await submitBooking(page);
+            const id = await expectBookingCreated(page);
+            expect(booked.length).toBeGreaterThan(1);
+            expect([...new Set(booked)]).toEqual([id]);
         });
     });
 });

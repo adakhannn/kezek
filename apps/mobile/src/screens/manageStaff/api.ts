@@ -96,6 +96,8 @@ export type StaffUpdateBody = {
     percent_master: number;
     percent_salon: number;
     hourly_rate: number | null;
+    /** Sent only while the live queue is on: not sent, it stays as it is. */
+    walk_in_enabled?: boolean;
 };
 
 export async function updateStaff(bizId: string, body: StaffUpdateBody): Promise<void> {

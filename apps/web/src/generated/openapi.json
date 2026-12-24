@@ -8,10 +8,10 @@
   "servers": [
     {
       "url": "/",
-      "description": "Same origin. SDK consumers must configure their own approved base URL."
+      "description": "Same origin. Clients configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "944e465f414c75038754c5df958d907866b7cb1eed72d2b3f54a2ef2cd436176",
+  "x-reviewed-source-sha256": "886921266751de99f0e47fe830170f53f82cd2c695098ad1449cbe26013ceb52",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -45,7 +45,8 @@
     "supabase/migrations/20261110101000_atomic_booking_requests.sql",
     "supabase/migrations/20261110114000_finance_calendar.sql",
     "supabase/migrations/20261110123000_service_only_booking_commands.sql",
-    "supabase/migrations/20261231670000_client_phone_before_booking.sql"
+    "supabase/migrations/20261231670000_client_phone_before_booking.sql",
+    "supabase/migrations/20261231730000_any_master_is_chosen_by_the_booking.sql"
   ],
   "x-inventory-boundary": "Explicit route exports including .tsx and local re-exports; no implicit framework HEAD/OPTIONS, middleware, rewrites, direct Supabase or deployment validation.",
   "components": {
@@ -119,6 +120,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "any_staff": {
+            "type": "boolean",
+            "description": "True when the client chose no master: staff_id is the one shown for this time and is tried first, another free one may take the client. Such an attempt keeps its identity when only staff_id changes."
+          },
           "services": {
             "type": "array",
             "minItems": 1,
@@ -130,6 +135,12 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:?\\d{2})$",
             "description": "A valid date with seconds and timezone; fractional seconds are not accepted by the HTTP validator."
+          },
+          "visitor_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "A booking for someone else: the name of the person who comes. Letters, spaces, apostrophes and hyphens."
           },
           "client_phone": {
             "type": "string",
@@ -174,6 +185,10 @@
           "service_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "any_staff": {
+            "type": "boolean",
+            "description": "True when the client chose no master: staff_id is the one shown for this time and is tried first, another free one may take the client. Such an attempt keeps its identity when only staff_id changes."
           },
           "services": {
             "type": "array",
@@ -241,6 +256,11 @@
               "booking_id": {
                 "type": "string"
               },
+              "staff_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The master who got the client. With any_staff it may be another than the request named."
+              },
               "confirmed": {
                 "type": "boolean",
                 "enum": [
@@ -250,6 +270,7 @@
             },
             "required": [
               "booking_id",
+              "staff_id",
               "confirmed"
             ]
           }
@@ -566,7 +587,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 452,
+  "x-explicit-operation-count": 455,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -6075,6 +6096,35 @@
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
+    "/api/dashboard/queue/{id}/return": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/queue/[id]/return",
+        "x-source-file": "apps/web/src/app/api/dashboard/queue/[id]/return/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
     "/api/dashboard/queue/{id}/skip": {
       "post": {
         "tags": [
@@ -6130,6 +6180,35 @@
         },
         "x-next-route": "/api/dashboard/queue/[id]/start",
         "x-source-file": "apps/web/src/app/api/dashboard/queue/[id]/start/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/queue/staff/{staffId}": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/queue/staff/[staffId]",
+        "x-source-file": "apps/web/src/app/api/dashboard/queue/staff/[staffId]/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
@@ -10414,6 +10493,35 @@
         },
         "x-next-route": "/api/staff/queue/[id]/done",
         "x-source-file": "apps/web/src/app/api/staff/queue/[id]/done/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/staff/queue/{id}/return": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/staff/queue/[id]/return",
+        "x-source-file": "apps/web/src/app/api/staff/queue/[id]/return/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },

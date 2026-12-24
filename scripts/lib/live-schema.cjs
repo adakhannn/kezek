@@ -244,6 +244,50 @@ function installLiveFunction(query, signature) {
 }
 
 /**
+ * public.cancel_booking as it is now, with the helper it asks about a place in the live queue (20261231690000). The bookings of the
+ * suite need the column source; the helper returns before it reads the queue unless a booking came from there.
+ */
+function installCancelBooking(query) {
+    return query(['create schema if not exists private;', liveFunctionSql('private.walk_in_left_by_client(public.bookings,uuid)'),
+        liveFunctionSql('public.cancel_booking(uuid)')].join('\n'));
+}
+
+/**
+ * public.create_confirmed_booking as it is now, with the step that books one master (20261231730000). For «Любой мастер» it also asks
+ * the schedule and the live queue: scripts/test-queue-and-slots-db.mjs covers that on the full chain.
+ */
+function installClientBooking(query) {
+    return query(['create schema if not exists private;',
+        liveFunctionSql('private.client_booking_take(uuid,uuid,uuid,timestamp with time zone,uuid,jsonb,uuid,text,text,text,boolean)'),
+        liveFunctionSql('private.booking_master_refused(text,text)'),
+        liveFunctionSql('public.create_confirmed_booking(uuid,jsonb,text,uuid)')].join('\n'));
+}
+
+// Whoever offers, takes or moves a booking of a client asks the two rules below.
+const ASKS_ONLINE_RULES = [
+    'public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)',
+    'public.get_free_slots_complex_day_v1(uuid,uuid,uuid,date,integer,integer,integer)',
+    'public.client_booking_move_starts(uuid,date)',
+    'public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)',
+    'public.move_booking_by_chat_guest(uuid,uuid,timestamp with time zone,text)',
+];
+
+/**
+ * What clients may book today: not a master over the plan's limit and not one who has closed the shift of that day (20261231740000), with
+ * the live definition of each function the suite has that asks for it. A suite without shifts gets an empty table: no day is over in it.
+ * After the last migration of the suite that redefines one of these functions.
+ */
+function installOnlineRules(query) {
+    return query(['create schema if not exists private;',
+        'create table if not exists public.staff_shifts(staff_id uuid, shift_date date, status text);',
+        ...['private.walk_in_business_tz(uuid)', 'private.books_for_every_master(uuid,uuid)', 'private.online_day_over(uuid,uuid,date,uuid)',
+            'private.online_hidden_staff(uuid,uuid)'].map(liveFunctionSql),
+        ...ASKS_ONLINE_RULES.map((signature) => `do $has$ begin
+    if to_regprocedure('${signature}') is not null then execute $live$${liveFunctionSql(signature)}$live$; end if;
+end $has$;`)].join('\n'));
+}
+
+/**
  * SQL that runs each statement of a grant-and-config migration (statements like `revoke ... on
  * function f(...) from ...;` or `alter function f(...) set ...;`) and skips the ones whose function,
  * table or role the suite database does not have. A suite that builds only part of the schema can
@@ -395,7 +439,10 @@ module.exports = {
     checkAgainstRatchet,
     compareFunctions,
     functionName,
+    installCancelBooking,
+    installClientBooking,
     installLiveFunction,
+    installOnlineRules,
     lastJsonLine,
     liveFunctionSql,
     loadCatalog,

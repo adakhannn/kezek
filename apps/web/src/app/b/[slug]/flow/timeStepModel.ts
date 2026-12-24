@@ -82,18 +82,6 @@ export function parseDayCounts(payload: unknown): Map<string, DayCount> {
     return result;
 }
 
-/** «Любой мастер» shows one button per time (the first master free then); a chosen master's list is as is. */
-export function slotsForGrid<S extends { start_at: string }>(slots: readonly S[], anyMaster: boolean): S[] {
-    if (!anyMaster) return [...slots];
-    const seen = new Set<number>();
-    return slots.filter((slot) => {
-        const time = Date.parse(slot.start_at);
-        if (seen.has(time)) return false;
-        seen.add(time);
-        return true;
-    });
-}
-
 function isOpen(counts: DayCounts, day: string): boolean {
     return counts.get(day)?.state === 'open';
 }

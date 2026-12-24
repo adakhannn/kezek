@@ -22,6 +22,8 @@ type Staff = {
     percent_master?: number;
     percent_salon?: number;
     hourly_rate?: number | null;
+    /** «Принимает живую очередь»: passed only while the queue is on in the business. */
+    walk_in_enabled?: boolean;
 };
 
 export default function StaffForm({
@@ -218,6 +220,21 @@ export default function StaffForm({
                     />
                 </div>
             </div>
+
+            {form.walk_in_enabled === undefined ? null : (
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-2">
+                    <input
+                        type="checkbox"
+                        checked={form.walk_in_enabled}
+                        onChange={e => set('walk_in_enabled', e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-[var(--border-default)] text-[var(--accent-text)] focus:ring-[var(--focus-ring)]"
+                    />
+                    <span>
+                        <span className="block text-sm font-medium text-[var(--text-secondary)]">{t('staff.form.walkIn.label')}</span>
+                        <span className="block text-xs text-[var(--text-muted)]">{t('staff.form.walkIn.hint')}</span>
+                    </span>
+                </label>
+            )}
 
             <div className="pt-6 border-t border-[var(--border-subtle)]">
                 <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-2">

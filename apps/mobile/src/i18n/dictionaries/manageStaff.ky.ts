@@ -378,6 +378,8 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.form.active.inactive': 'Активдүү эмес',
     'manageStaff.staff.form.active.label': 'Активдүү',
     'manageStaff.staff.form.active.working': 'Иштеп жатат',
+    'manageStaff.staff.form.walkIn.label': 'Тирүү кезекти кабыл алат',
+    'manageStaff.staff.form.walkIn.hint': 'Чебер жазылуу боюнча гана иштесе, белгини алып салыңыз. Күтүп жаткандар кезекте кала берет.',
     'manageStaff.staff.form.email.label': 'E-mail',
     'manageStaff.staff.form.email.placeholder': 'ivan@example.com',
     'manageStaff.staff.form.errors.branchRequired': 'Филиалды тандаңыз',

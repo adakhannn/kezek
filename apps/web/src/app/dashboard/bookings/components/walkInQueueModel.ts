@@ -1,17 +1,18 @@
+import type { QueueBookingByTime, QueueConflictView, QueueEntryPlan, QueueStaffPlan, QueueTicketAction } from '@shared-client/queueBoard';
 import { formatInTimeZone } from 'date-fns-tz';
 
 /**
- * The reception screen of the live queue (GET /api/dashboard/queue, docs/WALK_IN_QUEUE.md §11): the shapes
- * the API answers and the pure rules the panel shows. No fetching here.
+ * The live queue on the screens of the team (GET /api/dashboard/queue, docs/WALK_IN_QUEUE.md §11): the shapes the API answers and
+ * how the site shows them. The rules shared with the app are in @shared-client/queueBoard. No fetching here.
  */
 
 export type QueueMode = 'off' | 'staff' | 'clients';
 export type QueueEntryStatus = 'waiting' | 'called' | 'serving' | 'done' | 'left' | 'skipped' | 'removed' | 'expired';
-export type QueueAction = 'call' | 'start' | 'done' | 'skip' | 'remove';
+export type QueueAction = QueueTicketAction;
 
 export type QueueServiceView = { id: string; name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number };
 
-export type QueueEntry = {
+export type QueueEntry = QueueEntryPlan & {
     id: string;
     status: QueueEntryStatus;
     booking_id: string;
@@ -32,11 +33,16 @@ export type QueueEntry = {
     client_phone_masked?: string | null;
 };
 
-export type QueueStaff = {
+export type QueueStaff = QueueStaffPlan & {
     staff_id: string;
     name: string;
     working_today: boolean;
     shift: 'open' | 'closed' | null;
+    /** The bookings by time around the queue: the one that is going on and those after it. */
+    bookings: QueueBookingByTime[];
+    /** «Не подошёл» within the last hour: they can still be put back. */
+    recent: QueueEntry[];
+    /** With the master, called, waiting; whoever waits is in the order of joining. */
     entries: QueueEntry[];
 };
 
@@ -47,17 +53,19 @@ export type QueueSettings = {
     call_timeout_min: number;
     join_radius_m: number | null;
     requires_shift: boolean;
+    /** False while «Финансы» are off: nobody opens a shift then. */
+    shifts?: boolean;
 };
 
 export type QueueBoard = { queue_day: string; settings: QueueSettings; staff: QueueStaff[] };
 
-export type QueueConflict = { booking_id: string; start_at: string; end_at: string; walk_in?: boolean; client_name?: string | null };
-
-export type QueueCommandAnswer = { entry: QueueEntry; changed: boolean; moved: boolean; conflict: QueueConflict | null; released?: boolean };
+export type QueueCommandAnswer = { entry: QueueEntry; changed: boolean; moved: boolean; conflict: QueueConflictView | null; over_hours?: boolean; finished?: string[] };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
+
+const rows = <T>(value: T[] | undefined): T[] => Array.isArray(value) ? value : [];
 
 /** The board from an API answer, or null when the shape is not the queue board. */
 export function parseQueueBoard(value: unknown): QueueBoard | null {
@@ -66,25 +74,16 @@ export function parseQueueBoard(value: unknown): QueueBoard | null {
     return {
         queue_day: typeof value.queue_day === 'string' ? value.queue_day : '',
         settings: { ...(value.settings as QueueSettings), mode: mode === 'staff' || mode === 'clients' ? mode : 'off' },
-        staff: (value.staff as QueueStaff[]).map((staff) => ({ ...staff, entries: Array.isArray(staff.entries) ? staff.entries : [] })),
+        staff: (value.staff as QueueStaff[]).map((staff) => ({ ...staff, entries: rows(staff.entries), recent: rows(staff.recent), bookings: rows(staff.bookings) })),
     };
 }
 
-/** The master's current visit (called or serving) and the waiting tickets in queue order. */
+/** The master's current visit (called or serving) and the waiting tickets, both in the order of the server. */
 export function splitEntries(entries: QueueEntry[]): { current: QueueEntry[]; waiting: QueueEntry[] } {
-    const current = entries.filter((entry) => entry.status === 'called' || entry.status === 'serving');
-    const waiting = entries
-        .filter((entry) => entry.status === 'waiting')
-        .sort((a, b) => a.start_at.localeCompare(b.start_at) || a.joined_at.localeCompare(b.joined_at) || a.id.localeCompare(b.id));
-    return { current, waiting };
-}
-
-/** The actions of a ticket at the reception (the master has the same, without «Убрать»). */
-export function entryActions(status: QueueEntryStatus, canRemove = true): QueueAction[] {
-    const actions: QueueAction[] = status === 'waiting' ? ['call', 'start']
-        : status === 'called' ? ['start', 'skip']
-            : status === 'serving' ? ['done'] : [];
-    return canRemove && (status === 'waiting' || status === 'called' || status === 'serving') ? [...actions, 'remove'] : actions;
+    return {
+        current: entries.filter((entry) => entry.status === 'called' || entry.status === 'serving'),
+        waiting: entries.filter((entry) => entry.status === 'waiting'),
+    };
 }
 
 /** Whole minutes since an instant (never negative). */
@@ -109,9 +108,4 @@ export function serviceName(service: QueueServiceView, locale: string): string {
     if (locale === 'ky' && service.name_ky) return service.name_ky;
     if (locale === 'en' && service.name_en) return service.name_en;
     return service.name_ru;
-}
-
-/** Whether the queue section is shown: the mode is on, or tickets of today are still being served. */
-export function boardHasTickets(board: QueueBoard): boolean {
-    return board.staff.some((staff) => staff.entries.length > 0);
 }

@@ -53,7 +53,8 @@ export type ChatResult = {
     retryAfter?: number;
 };
 
-type BookResult = NextResponse | { bookingId: string };
+/** staffId: the master who got the client; with nobody chosen it may be another than the card named. */
+type BookResult = NextResponse | { bookingId: string; staffId?: string };
 
 export type ChatDeps = {
     store: BookingChatStore;
@@ -76,7 +77,7 @@ export type ChatDeps = {
     runLoop: typeof runAssistantLoop;
     settle: (params: ClientSettleParams) => Promise<boolean>;
     bookSignedIn: (req: Request, deps: { actorId: string; identity: BookingRequestIdentity }, input: QuickHoldRequestBody) => Promise<BookResult>;
-    bookGuest: (identity: BookingRequestIdentity, input: QuickBookGuestInput) => Promise<BookResult | { bookingId: string; confirmed?: boolean }>;
+    bookGuest: (identity: BookingRequestIdentity, input: QuickBookGuestInput) => Promise<BookResult>;
     /** The sender's next bookings (of one business, or of all) with the buttons that cancel and move them; absent = no such buttons here. */
     changeable?: (owner: BookingOwner, bizId: string | null, locale: ReportsLocale) => Promise<{ body: string; rows: ChatButton[][] } | null>;
     /** A person of the business answers in this chat (docs/assistant/ASSISTANT.md §v7); absent = not from this messenger. */
@@ -865,7 +866,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         return DONE([say(tr('bookingFailed', { link }))], 'draft_invalid');
     }
 
-    let result: BookResult | { bookingId: string; confirmed?: boolean };
+    let result: BookResult;
     if (claim.clientId) {
         // The number must still belong to the account the draft was proposed for.
         const owner = await deps.findOwner(sender);
@@ -905,7 +906,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         }
         result = await deps.bookGuest({ requestId: scope.draftId, guestSecret: claim.contact.secret }, {
             biz_id: input.biz_id, branch_id: input.branch_id ?? '', staff_id: input.staff_id, start_at: input.start_at,
-            service_id: serviceId, ...(input.services ? { services: input.services } : {}),
+            ...(input.any_staff ? { any_staff: true } : {}), service_id: serviceId, ...(input.services ? { services: input.services } : {}),
             client_name: input.visitor_name ?? claim.contact.name, client_phone: claim.contact.phone, client_locale: locale,
         });
     }
@@ -924,7 +925,9 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
     }
 
     await deps.store.finishDraft(scope.draftId, scope.hash, result.bookingId);
-    return DONE([say(await bookedText(deps, channel, { salon, payload: claim.payload as ClientPayload & { end_at?: string }, bookingId: result.bookingId, signedIn: !!claim.clientId, locale }))], 'booked');
+    return DONE([say(await bookedText(deps, channel, {
+        salon, payload: claim.payload as ClientPayload & { end_at?: string }, bookingId: result.bookingId, staffId: result.staffId, signedIn: !!claim.clientId, locale,
+    }))], 'booked');
 }
 
 /**
@@ -950,7 +953,7 @@ async function askContact(deps: ChatDeps, channel: ChatChannel, scope: DraftScop
     return DONE([{ type: 'ask_contact', body: direct.text(locale, 'contact.ask'), locale }], 'contact_required');
 }
 
-async function bookedText(deps: ChatDeps, channel: ChatChannel, params: { salon: SalonRef; payload: ClientPayload & { end_at?: string }; bookingId: string; signedIn: boolean; locale: ReportsLocale }): Promise<string> {
+async function bookedText(deps: ChatDeps, channel: ChatChannel, params: { salon: SalonRef; payload: ClientPayload & { end_at?: string }; bookingId: string; staffId?: string; signedIn: boolean; locale: ReportsLocale }): Promise<string> {
     const tr = (key: ChatTextKey, values?: Record<string, string | number>) => channel.text(params.locale, key, values);
     let page: PublicBusinessPageData | null = null;
     try {
@@ -964,8 +967,11 @@ async function bookedText(deps: ChatDeps, channel: ChatChannel, params: { salon:
     const branch = page?.branches.find((item) => item.id === params.payload.branch_id);
     const address = (branch?.address || page?.biz.address || '').trim();
     const phone = (branch?.contact_phone || page?.biz.contact_phone || page?.biz.phones?.[0] || '').trim();
+    // Nobody was chosen: who takes the client is settled only now.
+    const master = params.payload.any_staff ? page?.staff.find((person) => person.id === params.staffId)?.full_name?.trim() : null;
     return [
         tr('booked', { salon: params.salon.name, when: visitWhen(params.payload.start_at, endAt, tz, params.locale) }),
+        master ? tr('draft.staff', { name: master }) : null,
         address ? tr('address', { address }) : null,
         params.signedIn
             ? tr('manageLink', { link: `${deps.origin}/booking/${params.bookingId}` })

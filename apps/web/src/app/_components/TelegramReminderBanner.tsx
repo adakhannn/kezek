@@ -17,6 +17,8 @@ export function isTelegramReminderSnoozed(value: string | null, now = Date.now()
 /** The pages where a client cares about booking changes. */
 export function isTelegramReminderRoute(pathname: string | null): boolean {
     if (!pathname) return false;
+    // «Моя очередь» says itself how the client will be told, and offers the same where nothing reaches them.
+    if (pathname === '/cabinet/queue') return false;
     return pathname === '/cabinet' || pathname.startsWith('/cabinet/') || pathname.startsWith('/booking/');
 }
 
@@ -68,7 +70,7 @@ export function TelegramReminderBanner({ userId }: { userId: string }) {
                 <svg className="h-5 w-5 shrink-0 text-[#229ED9]" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 0C5.371 0 0 5.371 0 12s5.371 12 12 12 12-5.371 12-12S18.629 0 12 0zm5.496 8.246l-1.89 8.91c-.143.637-.523.793-1.059.494l-2.93-2.162-1.414 1.362c-.156.156-.287.287-.586.287l.21-3.004 5.472-4.946c.238-.21-.051-.328-.369-.118l-6.768 4.263-2.91-.909c-.633-.197-.647-.633.133-.936l11.37-4.386c.523-.189.983.118.812.935z" />
                 </svg>
-                <h2 id="telegram-reminder-title" className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]" title={t('notifications.telegram.message', 'Подключите Telegram — сообщим о подтверждении, переносе или отмене.')}>
+                <h2 id="telegram-reminder-title" className="min-w-0 flex-1 text-sm text-[var(--text-primary)] max-sm:line-clamp-2 sm:truncate" title={t('notifications.telegram.message', 'Подключите Telegram — сообщим о подтверждении, переносе или отмене.')}>
                     {t('notifications.telegram.title', 'Не пропускайте изменения записи')}
                 </h2>
                 <button

@@ -22,6 +22,8 @@ type StaffUpdateByIdInput = {
         percent_master?: number;
         percent_salon?: number;
         hourly_rate?: number | null;
+        /** «Принимает живую очередь»; not sent, it stays as it is. People who wait already are served to the end. */
+        walk_in_enabled?: boolean;
     };
 };
 
@@ -205,11 +207,13 @@ function buildStaffUpdatePayload(body: StaffUpdateByIdInput['body']) {
         percent_master?: number;
         percent_salon?: number;
         hourly_rate?: number | null;
+        walk_in_enabled?: boolean;
     } = {
         full_name: body.full_name,
         email: body.email ?? null,
         phone: body.phone ?? null,
         is_active: !!body.is_active,
+        ...(typeof body.walk_in_enabled === 'boolean' ? { walk_in_enabled: body.walk_in_enabled } : {}),
     };
 
     if (typeof body.percent_master === 'number' && typeof body.percent_salon === 'number') {

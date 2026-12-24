@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 
 import { colors } from '../../constants/colors';
 import { useToast } from '../../contexts/ToastContext';
+import { useEnablePush } from '../../hooks/useEnablePush';
 import { useLanguage } from '../../i18n';
-import { disablePushNotifications, enablePushNotifications, readPushEnabled } from '../../lib/pushNotifications';
+import { disablePushNotifications, readPushEnabled } from '../../lib/pushNotifications';
 import { logWarn } from '../../lib/log';
 import { styles } from './profileScreenStyles';
 
 /**
- * "Push-уведомления" in Profile: the only place the app asks for the notification permission
- * (lib/pushNotifications.ts explains why). On registers this install's token, off removes it.
+ * "Push-уведомления" in Profile (when the app asks for the permission: lib/pushNotifications.ts). On registers this install's token,
+ * off removes it.
  */
 export function PushNotificationsSwitch({ userId }: { userId: string | undefined }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
+    const { enable, busy: enabling } = useEnablePush(userId);
     const [enabled, setEnabled] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [disabling, setDisabling] = useState(false);
+    const busy = enabling || disabling;
 
     useEffect(() => {
         let active = true;
@@ -27,32 +30,21 @@ export function PushNotificationsSwitch({ userId }: { userId: string | undefined
 
     const onChange = useCallback(async (next: boolean) => {
         if (!userId || busy) return;
-        setBusy(true);
+        if (next) {
+            setEnabled(await enable());
+            return;
+        }
+        setDisabling(true);
         try {
-            if (!next) {
-                await disablePushNotifications(userId);
-                setEnabled(false);
-                return;
-            }
-            const result = await enablePushNotifications(userId);
-            setEnabled(result === 'enabled');
-            if (result === 'denied') {
-                Alert.alert(t('push.denied.title'), t('push.denied.message'), [
-                    { text: t('cabinet.ui.cancel'), style: 'cancel' },
-                    { text: t('push.denied.openSettings'), onPress: () => { void Linking.openSettings(); } },
-                ]);
-            } else if (result === 'unsupported') {
-                showToast(t('push.unsupported'), 'info');
-            } else if (result === 'tokenUnavailable') {
-                showToast(t('push.tokenUnavailable'), 'error');
-            }
+            await disablePushNotifications(userId);
+            setEnabled(false);
         } catch (error) {
             logWarn('PushNotificationsSwitch', 'Push setting change failed', { message: error instanceof Error ? error.message : String(error) });
             showToast(t('push.error'), 'error');
         } finally {
-            setBusy(false);
+            setDisabling(false);
         }
-    }, [busy, showToast, t, userId]);
+    }, [busy, enable, showToast, t, userId]);
 
     return (
         <View style={styles.switchRow}>

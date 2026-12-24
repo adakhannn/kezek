@@ -118,7 +118,7 @@ begin
     end loop;
     execute format(c_request, v_ann, v_biz, v_a, v_today + 5, v_today + 7, '  Свадьба сестры ') into v_json;
     v_req := (v_json ->> 'id')::uuid;
-    if v_json ->> 'status' <> 'pending' or v_json ->> 'comment' <> 'Свадьба сестры' then raise exception 'PROBE: request %', v_json; end if;
+    if v_json ->> 'status' is distinct from 'pending' or v_json ->> 'comment' is distinct from 'Свадьба сестры' then raise exception 'PROBE: request %', v_json; end if;
     v_text := pg_temp.refusal(format(c_request, v_ann, v_biz, v_a, v_today + 7, v_today + 8, null));
     if v_text <> 'PT409 TIME_OFF_REQUEST_OVERLAP' then raise exception 'PROBE: an overlapping request: %', v_text; end if;
     -- The owner and a co-owner by the role are told; nobody else.
@@ -145,7 +145,7 @@ begin
     v_text := pg_temp.refusal(format(c_decide, v_bek, v_biz, v_req2, true, null, false));
     if v_text <> '42501 TIME_OFF_REQUEST_FORBIDDEN' then raise exception 'PROBE: decided by the master: %', v_text; end if;
     execute format(c_decide, v_owner, v_biz, v_req2, false, 'Этот день занят', false) into v_json;
-    if v_json -> 'request' ->> 'status' <> 'declined' or v_json -> 'request' ->> 'decision_note' <> 'Этот день занят' then raise exception 'PROBE: decline %', v_json; end if;
+    if v_json -> 'request' ->> 'status' is distinct from 'declined' or v_json -> 'request' ->> 'decision_note' is distinct from 'Этот день занят' then raise exception 'PROBE: decline %', v_json; end if;
     if pg_temp.notices(v_biz, 'time_off_request_declined') <> v_bek || ' ' || (v_today + 10) || '..' || (v_today + 10) then
         raise exception 'PROBE: decline notice %', pg_temp.notices(v_biz, 'time_off_request_declined');
     end if;
@@ -170,13 +170,13 @@ begin
         raise exception 'PROBE: a refused approval left something behind';
     end if;
     execute format(c_decide, v_owner, v_biz, v_req, true, null, true) into v_json;
-    if v_json -> 'request' ->> 'status' <> 'approved' or (v_json -> 'absence' ->> 'open_bookings')::int <> 1 then raise exception 'PROBE: approve %', v_json; end if;
+    if v_json -> 'request' ->> 'status' is distinct from 'approved' or (v_json -> 'absence' ->> 'open_bookings')::int is distinct from 1 then raise exception 'PROBE: approve %', v_json; end if;
     if (select t.date_from::text || '..' || t.date_to || ' ' || t.open_bookings_accepted || ' ' || coalesce(t.reason, '-') || ' ' || (t.created_by = v_owner)
           from public.staff_time_off t join public.staff_time_off_requests r on r.time_off_id = t.id where r.id = v_req)
        <> (v_today + 5) || '..' || (v_today + 7) || ' true Свадьба сестры true' then
         raise exception 'PROBE: the absence of the approved request';
     end if;
-    if public.schedule_effective_day(v_a, v_today + 6) ->> 'source' <> 'absence' then raise exception 'PROBE: the day is not closed'; end if;
+    if public.schedule_effective_day(v_a, v_today + 6) ->> 'source' is distinct from 'absence' then raise exception 'PROBE: the day is not closed'; end if;
     if (select count(*) from public.bookings where id = v_booking and status = 'confirmed') <> 1 then raise exception 'PROBE: the booking changed'; end if;
     -- «Выходной согласован», and no second «График изменён» for the same absence.
     if pg_temp.notices(v_biz, 'time_off_request_approved') <> v_ann || ' ' || (v_today + 5) || '..' || (v_today + 7)
@@ -196,10 +196,10 @@ begin
         jsonb_build_object('1', v_hours, '2', v_hours, '3', '{"intervals":[],"breaks":[]}'::jsonb, '4', '{"intervals":[],"breaks":[]}'::jsonb), 4::smallint);
     execute format(c_request, v_cyc, v_biz, v_c, v_today + 4, v_today + 7, null) into v_json;
     execute format(c_decide, v_owner, v_biz, (v_json ->> 'id')::uuid, true, null, false) into v_json;
-    if v_json -> 'request' ->> 'status' <> 'approved' then raise exception 'PROBE: cycle approve %', v_json; end if;
+    if v_json -> 'request' ->> 'status' is distinct from 'approved' then raise exception 'PROBE: cycle approve %', v_json; end if;
     select count(*) into v_count from generate_series(4, 7) i where public.schedule_effective_day(v_c, v_today + i) ->> 'source' = 'absence';
-    if v_count <> 4 or public.schedule_effective_day(v_c, v_today + 8) ->> 'source' <> 'week'
-       or jsonb_array_length(public.schedule_effective_day(v_c, v_today + 8) -> 'intervals') <> 1 then
+    if v_count <> 4 or public.schedule_effective_day(v_c, v_today + 8) ->> 'source' is distinct from 'week'
+       or jsonb_array_length(public.schedule_effective_day(v_c, v_today + 8) -> 'intervals') is distinct from 1 then
         raise exception 'PROBE: cycle days % / %', v_count, public.schedule_effective_day(v_c, v_today + 8);
     end if;
 

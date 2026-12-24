@@ -119,6 +119,43 @@ test('slot taken on confirm: the card says so', async () => {
     expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
 });
 
+test('nobody was chosen: the booked card names the master who takes the client', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
+        { role: 'user', content: 'Хочу завтра' },
+        { role: 'assistant', content: 'Вот', drafts: [{ id: 'd5', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    expect(await screen.findByText(/Азамат/)).toBeTruthy();
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-5', already_confirmed: false, staff_name: 'Бакыт' }));
+    fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+    expect(await screen.findByTestId('client-chat-draft-booked')).toBeTruthy();
+    expect(screen.getByText(/Бакыт/)).toBeTruthy();
+    expect(screen.queryByText(/Азамат/)).toBeNull();
+});
+
+test('no answer to «Записаться»: never «не удалось записаться»; the same press books the same card', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
+        { role: 'user', content: 'Хочу завтра' },
+        { role: 'assistant', content: 'Вот', drafts: [{ id: 'd6', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    const gateway = { ok: false, status: 504, body: null, json: async () => { throw new SyntaxError('not JSON'); } } as unknown as Response;
+    for (const lost of [() => Promise.reject(new TypeError('Failed to fetch')), () => Promise.resolve(gateway)]) {
+        fetchMock.mockImplementationOnce(lost);
+        fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+        expect(await screen.findByText(/^Ответ от сервера не пришёл\./)).toBeTruthy();
+        expect(screen.queryByText('Не удалось записаться. Попробуйте ещё раз.')).toBeNull();
+    }
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-6', already_confirmed: true }));
+    fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+    expect(await screen.findByTestId('client-chat-draft-booked')).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/drafts/d6/confirm'))).toHaveLength(3);
+});
+
 test('an account without a number: the card asks for it and the same draft is booked with it', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
     window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([

@@ -66,6 +66,11 @@ type BookingLayoutProps = {
     /** businesses.tz of the booking; NULL or unknown means Asia/Bishkek (ARCH-11). */
     timeZone?: string | null;
     viewer?: BookingViewer;
+    /**
+     * A visit from the live queue (docs/WALK_IN_QUEUE.md): its time is an estimate that moves with the queue. While it is ahead the client
+     * follows and leaves it in «Моя очередь»; nothing to reschedule or to put in a calendar.
+     */
+    walkIn?: boolean;
     /** Opened by the booking flow right after the create: «Вы записаны» instead of the hero. */
     created?: boolean;
     salonName?: string | null;
@@ -152,6 +157,7 @@ export default function BookingLayoutClient({
     subscriptionApplied,
     timeZone,
     viewer = 'guest',
+    walkIn = false,
     created = false,
     salonName = null,
     salonSlug = null,
@@ -202,8 +208,9 @@ export default function BookingLayoutClient({
     // start; then, or for a booking with a benefit, only the business does.
     const actions = clientBookingActions({ status, startAt, promotionApplied, subscriptionApplied });
     const isClient = viewer === 'client';
-    const canCancel = isClient && canCancelStatus(status as BookingStatus) && actions.canCancel;
-    const canReschedule = isClient && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
+    const inQueue = isClient && walkIn && (status === 'hold' || status === 'confirmed');
+    const canCancel = isClient && !inQueue && canCancelStatus(status as BookingStatus) && actions.canCancel;
+    const canReschedule = isClient && !walkIn && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
     const completed = status === 'paid';
     const canReview = isClient && completed;
     // Still ahead: «Сохраните запись» of a guest, «Добавить в календарь» of a client.
@@ -245,9 +252,9 @@ export default function BookingLayoutClient({
     if (viewer === 'staff') {
         // Not next to buttons that do change it, nor on a cancelled or finished booking: no cabinet changes it any more.
         if ((status === 'hold' || status === 'confirmed') && !Object.values(history?.actions ?? {}).some(Boolean)) notice = t('booking.visit.staffView');
-    } else if (actions.started && (status === 'hold' || status === 'confirmed')) {
+    } else if (!inQueue && actions.started && (status === 'hold' || status === 'confirmed')) {
         notice = t('booking.details.startedNotice');
-    } else if (isClient && actions.rescheduleNeedsBusiness) {
+    } else if (isClient && !walkIn && actions.rescheduleNeedsBusiness) {
         notice = t('booking.details.benefitRescheduleNotice');
     } else if (viewer === 'guest' && actions.canCancel) {
         // A guest has no cabinet to manage the booking in: the salon changes it.
@@ -342,7 +349,10 @@ export default function BookingLayoutClient({
                             {t('booking.title')}
                         </h1>
                         <section className="space-y-2" data-testid="booking-hero" aria-label={t('booking.title')}>
-                            <StatusChip status={waitsForSalon ? 'hold' : status} label={t(`booking.status.${statusKey}`, status)} />
+                            <div className="flex flex-wrap items-center gap-2">
+                                {inQueue ? null : <StatusChip status={waitsForSalon ? 'hold' : status} label={t(`booking.status.${statusKey}`, status)} />}
+                                {walkIn ? <span className="kz-type-caption font-medium text-[var(--text-secondary)]" data-testid="booking-walk-in">{t('queue.workspace.title')}</span> : null}
+                            </div>
                             <p className="kz-type-display text-[var(--text-primary)]" data-testid="booking-hero-date">{date}</p>
                             <p className="kz-type-time text-[var(--text-primary)]" data-testid="booking-hero-time">{time}</p>
                             {serviceNames.length > 0 ? (
@@ -350,6 +360,7 @@ export default function BookingLayoutClient({
                             ) : null}
                             {visitorName ? <p className="kz-type-body text-[var(--text-primary)]" data-testid="booking-visitor">{t('clientChat.draft.for').replace('{name}', visitorName)}</p> : null}
                             {meta ? <p className="kz-type-body kz-tabular text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
+                            {inQueue ? <p className="kz-type-body text-[var(--text-secondary)]">{t('queue.client.visit.hint')}</p> : null}
                             {waitsForSalon ? (
                                 <p className="kz-type-body text-[var(--text-secondary)]" data-testid="booking-day-closed">
                                     {t('booking.visit.dayClosedHint')}
@@ -419,6 +430,7 @@ export default function BookingLayoutClient({
                         <p>
                             {trackEnd === 'no_show' ? t('booking.visit.track.noShow', 'Клиент не пришёл')
                                 : salonCancelled?.reason_code === 'client_asked' ? t('booking.cancelled.asked', 'Запись отменена по вашей просьбе. Если вы не просили, напишите салону.')
+                                : walkIn && viewer !== 'staff' ? t(cancellation?.by === 'client' ? 'queue.client.closed.clientLeft' : 'queue.client.closed.other')
                                 : salonCancelled ? t('booking.cancelled.byBusiness', 'Салон отменил запись')
                                 : t('booking.visit.track.cancelled', 'Запись отменена')}
                         </p>
@@ -428,6 +440,10 @@ export default function BookingLayoutClient({
                             </p>
                         ) : null}
                     </div>
+                ) : inQueue ? (
+                    <Link href="/cabinet/queue" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} data-testid="booking-my-queue">
+                        {t('queue.client.openTicket')}
+                    </Link>
                 ) : (
                     <ol className="flex items-start" aria-label={t('booking.visit.track.label', 'Статус записи')} data-testid="booking-track">
                         {track.map((step, index) => (
@@ -557,9 +573,9 @@ export default function BookingLayoutClient({
                     </div>
                 ) : null}
 
-                {canReschedule || canCancel || (isClient && ahead) ? (
+                {canReschedule || canCancel || (isClient && !inQueue && ahead) ? (
                     <div className="flex flex-col gap-2" data-testid="booking-manage">
-                        {isClient && ahead ? (
+                        {isClient && !inQueue && ahead ? (
                             <a href={bookingCalendarPath(bookingId)} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} data-testid="booking-calendar">
                                 <UpcomingIcon name="calendar" />
                                 {t('booking.keep.calendar')}

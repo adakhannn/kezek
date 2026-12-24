@@ -10,7 +10,6 @@ import { closedDaysNotices, closedDayText, closureSentences } from '@shared-clie
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatVisitWhen } from '@shared-client/visitFormat';
-import type { Slot } from '@shared-client/types';
 
 import { useBooking } from '../../contexts/BookingContext';
 import { colors } from '../../constants/colors';
@@ -33,6 +32,7 @@ import { durationText } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { useBookingPromotions } from '../bookingFlow/useBookingScreenData';
 import { useBusinessPageData } from '../business/useBusinessPageData';
+import QueueHint from '../queue/QueueHint';
 import BookingLoadError from './BookingLoadError';
 import BranchSheet from './BranchSheet';
 import MasterSheet, { SHEET_CLOSE_DELAY_MS } from './MasterSheet';
@@ -48,7 +48,6 @@ import {
     nothingInRibbon,
     openingDay,
     salonCallHref,
-    slotsForGrid,
 } from './timeStepModel';
 import { useBookingSessionUser } from './useBookingSessionUser';
 import { useBookingStep2Services } from './useBookingStep2Services';
@@ -61,13 +60,6 @@ import { useDayCounts } from './useDayCounts';
 import { useNearestSlotDay } from './useNearestSlotDay';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
-
-type TimeSlot = Slot & {
-    start_at: string;
-    end_at: string;
-    staff_id: string;
-    branch_id: string;
-};
 
 const slotKey = (slot: { staff_id: string; start_at: string }) => `${slot.staff_id}:${slot.start_at}`;
 
@@ -117,7 +109,7 @@ function SlotSkeleton() {
 /**
  * «Время» (direction C §5.3): the choice as chips (services → back to the salon page, master and
  * branch → sheets), the 14-day ribbon with free-time counts from package S (the chosen day's count is
- * the live number of time buttons), the day heading, the grid in Утро / День / Вечер rows — one button per time for «Любой мастер» — and the summary bar
+ * the live number of time buttons), the day heading, the grid in Утро / День / Вечер rows and the summary bar
  * once a time is chosen. Slot reads, holds and the booking call are those of the old step.
  * Slot times are in the business's own zone (businesses.tz, ARCH-11).
  */
@@ -213,10 +205,12 @@ export default function BookingStep5Time() {
     // The day: the carried one when it has free time, else the first day with free time (S counts);
     // without counts the first working day, as before. Never while «Записаться снова» is searching.
     const selectedDate = bookingData.selectedDate;
+    /** Only the server knows about the chosen time now: neither the list nor the counts take it away. */
+    const slotSent = bookingData.selectedSlot?.sent === true;
     const firstWorkingDay = dates.find((date) => !isDayOff(date)) ?? null;
     const needsDay = !selectedDate || !dates.includes(selectedDate) || isDayOff(selectedDate);
     useEffect(() => {
-        if (searchingDay || dayCounts.isLoading) return;
+        if (slotSent || searchingDay || dayCounts.isLoading) return;
         if (counts) {
             const next = openingDay(dates, selectedDate, counts);
             if (next) setSelectedDate(next);
@@ -224,18 +218,15 @@ export default function BookingStep5Time() {
         }
         if (workLocations.isLoading || !needsDay || !firstWorkingDay) return;
         if (firstWorkingDay !== selectedDate) setSelectedDate(firstWorkingDay);
-    }, [searchingDay, dayCounts.isLoading, counts, dates, selectedDate, workLocations.isLoading, needsDay, firstWorkingDay, setSelectedDate]);
+    }, [slotSent, searchingDay, dayCounts.isLoading, counts, dates, selectedDate, workLocations.isLoading, needsDay, firstWorkingDay, setSelectedDate]);
 
     const {
         slots,
+        loaded: slotsLoaded,
         domainErrorMessage,
         isLoading: slotsLoading,
         refetch,
         showOfflineBanner,
-        hasMore,
-        loadMore,
-        loadingMore,
-        loadMoreFailed,
         worksElsewhere,
     } = useBookingStep5Slots(bookingData);
     const waitingForDay = !selectedDate && (dayCounts.isLoading || !!firstWorkingDay || !!counts);
@@ -244,11 +235,20 @@ export default function BookingStep5Time() {
     const dayBookings = useClientDayBookings({ bizId, day: selectedDate, timeZone: bookingData.business?.tz, userId });
     const dayBookingsCount = dayBookings.data ?? 0;
 
-    const shown = useMemo(() => slotsForGrid((slots ?? []) as TimeSlot[], isAny), [slots, isAny]);
-    const hasSlots = shown.length > 0;
+    // The choice follows the list, as on the website. «Любой мастер»: the choice is the time, and its master is the one the list
+    // names now. A time that somebody has taken is no longer chosen.
+    const chosenSlot = bookingData.selectedSlot;
+    useEffect(() => {
+        if (!chosenSlot || slotSent || !slotsLoaded) return;
+        const listed = slots.find((slot) => Date.parse(slot.start_at) === Date.parse(chosenSlot.start_at) && (isAny || slot.staff_id === chosenSlot.staff_id));
+        if (!listed) setSelectedSlot(null);
+        else if (listed.staff_id !== chosenSlot.staff_id) setSelectedSlot(listed);
+    }, [chosenSlot, slotSent, slotsLoaded, slots, isAny, setSelectedSlot]);
+
+    const hasSlots = slots.length > 0;
     const slotsFailed = !hasSlots && (showOfflineBanner || !!domainErrorMessage);
     // The ribbon never contradicts the grid: the chosen day's bar is the number of buttons below.
-    const live = selectedDate && !isLoading && !hasMore && !slotsFailed ? { day: selectedDate, count: shown.length } : null;
+    const live = selectedDate && !isLoading && !slotsFailed ? { day: selectedDate, count: slots.length } : null;
     const days = dayStripItems({ dates, today: todayInTz, locale, t, counts, countsLoading: dayCounts.isLoading, isDayOff, live });
 
     // Closed for dates: those days are struck through like days off, the banner says why and until when.
@@ -256,7 +256,7 @@ export default function BookingStep5Time() {
     const closedDay = selectedDate ? counts?.get(selectedDate)?.closure : undefined;
 
     const staffName = (staffId: string) => bookingData.staff.find((person) => person.id === staffId)?.full_name ?? null;
-    const parts = groupSlotsByPartOfDay(shown, tz);
+    const parts = groupSlotsByPartOfDay(slots, tz);
     const groups: SlotGridGroup[] = (['morning', 'afternoon', 'evening'] as const)
         .filter((part) => parts[part].length > 0)
         .map((part) => ({
@@ -269,11 +269,7 @@ export default function BookingStep5Time() {
             }),
         }));
     const selectedKey = bookingData.selectedSlot ? slotKey(bookingData.selectedSlot) : null;
-    const countLabel = !isLoading && hasSlots
-        ? hasMore
-            ? (counts?.get(selectedDate)?.count ? translatePlural(t, 'booking.time.freeCount', counts.get(selectedDate)!.count) : null)
-            : translatePlural(t, 'booking.time.freeCount', shown.length)
-        : null;
+    const countLabel = !isLoading && hasSlots ? translatePlural(t, 'booking.time.freeCount', slots.length) : null;
 
     const track = (step: string) => {
         if (!bizId) return;
@@ -286,7 +282,7 @@ export default function BookingStep5Time() {
     };
 
     const handleSelectSlot = (key: string) => {
-        const slot = shown.find((item) => slotKey(item) === key);
+        const slot = slots.find((item) => slotKey(item) === key);
         if (!slot) return;
         setSelectedSlot(slot);
         track('slot');
@@ -414,7 +410,7 @@ export default function BookingStep5Time() {
                 {nearestOpen ? <NearestButton day={nearestOpen} onSelect={handleSelectDate} /> : null}
             </View>
         );
-    } else if (!hasMore && nothingSoon) {
+    } else if (nothingSoon) {
         slotsBlock = (
             <View style={styles.empty} testID="booking-slots-none-soon">
                 <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">{t('booking.time.noneTwoWeeks')}</Text>
@@ -425,7 +421,7 @@ export default function BookingStep5Time() {
                 )}
             </View>
         );
-    } else if (!hasMore) {
+    } else {
         slotsBlock = (
             <View style={styles.empty} testID="booking-slots-empty">
                 <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
@@ -551,25 +547,14 @@ export default function BookingStep5Time() {
                     </View>
                 ) : null}
                 {slotsBlock}
-            </View>
-
-            {!isLoading && hasMore ? (
-                <View style={styles.loadMore}>
-                    <Text style={styles.loadMoreHint}>{t('booking.step5.partial')}</Text>
-                    {loadMoreFailed ? (
-                        <Text style={styles.loadMoreError} accessibilityLiveRegion="polite">
-                            {t('booking.step5.loadMoreFailed')}
-                        </Text>
-                    ) : null}
-                    <Button
-                        title={t('booking.step5.loadMore')}
-                        onPress={loadMore}
-                        loading={loadingMore}
-                        variant="outline"
-                        fullWidth
+                {bizId && branchId && bookingData.business && selectedDate === todayInTz ? (
+                    <QueueHint
+                        bizId={bizId}
+                        branchId={branchId}
+                        onJoin={() => navigation.navigate('QueueJoin', { slug: bookingData.business!.slug, branchId })}
                     />
-                </View>
-            ) : null}
+                ) : null}
+            </View>
 
             <MasterSheet
                 visible={sheet === 'master'}
@@ -699,7 +684,4 @@ const styles = StyleSheet.create({
     empty: { alignItems: 'flex-start', gap: space.sm, paddingVertical: space.md },
     emptyTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
     emptyText: { ...typeScale.callout, color: colors.text.secondary },
-    loadMore: { gap: space.sm },
-    loadMoreHint: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
-    loadMoreError: { ...typeScale.caption, color: colors.tone.danger.fg, textAlign: 'center' },
 });

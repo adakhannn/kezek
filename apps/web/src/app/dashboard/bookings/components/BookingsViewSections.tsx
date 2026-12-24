@@ -122,8 +122,10 @@ function DayVisit({ row, at, from, timezone, important }: { row: DashboardBookin
     const client = isDeletedClientName(row.client_name)
         ? t('clients.deleted', 'Удалённый клиент')
         : row.client_name?.trim() || (row.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'));
-    const services = row.booking_services.map((item) => (item.service ? getServiceName(item.service, locale) : '')).filter(Boolean).join(' + ')
+    const names = row.booking_services.map((item) => (item.service ? getServiceName(item.service, locale) : '')).filter(Boolean).join(' + ')
         || (row.service ? getServiceName(row.service, locale) : '');
+    // A visit of the live queue says so: its time is an estimate and moves with the queue.
+    const services = [row.walk_in ? t('queue.workspace.title') : '', names].filter(Boolean).join(' · ');
     const status = t(STATUS_KEY[row.status]);
     const label = [`${start}–${end}`, client, services, status].filter(Boolean).join(', ');
     // A block of less than half an hour has room for one line.

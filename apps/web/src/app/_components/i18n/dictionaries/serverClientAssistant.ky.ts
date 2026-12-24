@@ -26,7 +26,7 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.draft.busy': 'Жазылуу түзүлүп жатат. Бир аз күтө туруңуз.',
     'server.clientAssistant.draft.slotTaken': 'Бул убакыт ээленип калды. Чаттан башка убакыт тандап берүүнү сураңыз.',
     'server.clientAssistant.draft.rateLimited': 'Өтө көп басуулар. Бир мүнөт күтө туруңуз.',
-    'server.clientAssistant.draft.unavailable': 'Жазыла алган жоксуз. Бир мүнөттөн кийин кайра аракет кылыңыз.',
+    'server.clientAssistant.draft.unavailable': 'Жазуу тууралуу жооп келген жок. Бир мүнөттөн кийин кайра аракет кылыңыз: экинчи жазуу түзүлбөйт.',
     'server.clientAssistant.settings.forbidden': 'Чат аркылуу жазылууну бизнестин ээси гана күйгүзө алат.',
     'server.clientAssistant.settings.unavailable': 'Чат аркылуу жазылуунун жөндөөлөрүн жүктөй алган жокпуз. Кийинчерээк аракет кылыңыз.',
     'server.clientAssistant.settings.invalid': 'Чат аркылуу жазылуунун жөндөөсүн сактай алган жокпуз. Баракты жаңылаңыз.',

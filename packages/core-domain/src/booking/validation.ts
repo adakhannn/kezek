@@ -125,6 +125,7 @@ export function validateCreateBookingParams(params: unknown): {
             staff_id: p.staff_id.trim(),
             start_at: p.start_at.trim(),
             services,
+            ...(p.any_staff === true ? { any_staff: true } : {}),
             ...(typeof p.visitor_name === 'string' && p.visitor_name.trim() ? { visitor_name: p.visitor_name.trim() } : {}),
             ...(typeof p.client_phone === 'string' && p.client_phone.trim() ? { client_phone: p.client_phone.trim() } : {}),
         },
@@ -155,6 +156,7 @@ export function validateCreateGuestBookingParams(params: unknown): {
         branch_id: p.branch_id,
         service_id: p.service_id,
         staff_id: p.staff_id,
+        any_staff: p.any_staff,
         start_at: p.start_at,
         services: Array.isArray(p.services) ? p.services : undefined,
     });

@@ -31,6 +31,7 @@ type BookingItem = {
     client_id?: string | null;
     client_phone?: string | null;
     correctable_until?: string | null;
+    walk_in?: boolean;
     servicesSummary?: string;
 };
 
@@ -180,6 +181,7 @@ export function BookingsList({
                                             <p className="type-caption mt-1 text-[var(--text-muted)]">
                                                 {formatVisitRange(booking.start_at, booking.end_at, tz)}
                                             </p>
+                                            {booking.walk_in ? <p className="type-caption mt-1 text-[var(--text-secondary)]" data-testid="booking-walk-in">{t('queue.workspace.title')}</p> : null}
                                         </div>
                                     </td>
                                     <td className="whitespace-nowrap px-3 py-4">
@@ -194,6 +196,7 @@ export function BookingsList({
                                             bookingId={booking.id}
                                             status={booking.status}
                                             startAt={booking.start_at}
+                                            walkIn={booking.walk_in}
                                             onConfirm={onConfirm}
                                             onCancel={onCancel}
                                             onMarkAttendance={onMarkAttendance}
@@ -248,6 +251,7 @@ export function BookingsList({
                                     <p className="type-caption mt-1 text-[var(--text-muted)]">
                                         {formatVisitWhen(booking.start_at, booking.end_at, locale, tz)}
                                     </p>
+                                    {booking.walk_in ? <p className="type-caption mt-1 text-[var(--text-secondary)]" data-testid="booking-walk-in">{t('queue.workspace.title')}</p> : null}
                                 </div>
                             </div>
 
@@ -256,6 +260,7 @@ export function BookingsList({
                                     bookingId={booking.id}
                                     status={booking.status}
                                     startAt={booking.start_at}
+                                    walkIn={booking.walk_in}
                                     onConfirm={onConfirm}
                                     onCancel={onCancel}
                                     onMarkAttendance={onMarkAttendance}

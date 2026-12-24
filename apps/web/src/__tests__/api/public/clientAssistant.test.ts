@@ -500,6 +500,22 @@ describe('POST …/assistant/drafts/[id]/confirm and /cancel', () => {
         expect(createSignedInQuickHold).toHaveBeenCalledTimes(2);
     });
 
+    test('nobody was chosen: the command knows it, and the answer names the master who takes the client', async () => {
+        rpcAnswers({
+            client_assistant_status: { data: { enabled: true, available: true } },
+            client_assistant_claim_booking_draft: {
+                data: { outcome: 'claimed', payload: { v: 1, kind: 'client', branch_id: BRANCH, staff_id: STAFF, any_staff: true, start_at: '2026-12-20T06:00:00Z', end_at: '2026-12-20T07:00:00Z', services: [{ service_id: SERVICE, duration_min: 60 }] } },
+            },
+            client_assistant_finish_booking_draft: { data: true },
+        });
+        createSignedInQuickHold.mockResolvedValue({ bookingId: BOOKING, staffId: 'other' });
+        const read: Array<[string, unknown[]]> = [];
+        getServiceClient.mockReturnValue({ rpc, from: jest.fn(() => query([{ staff: { full_name: '  Бакыт   Осмонов ' } }], read)) });
+        expect(await (await confirm()).json()).toEqual({ ok: true, booking_id: BOOKING, already_confirmed: false, staff_name: 'Бакыт Осмонов' });
+        expect(read).toEqual(expect.arrayContaining([['eq', ['id', BOOKING]], ['eq', ['biz_id', BIZ]]]));
+        expect(createSignedInQuickHold.mock.calls[0][2]).toMatchObject({ staff_id: STAFF, any_staff: true });
+    });
+
     test('a second confirm answers the same booking without booking again', async () => {
         rpcAnswers({
             client_assistant_status: { data: { enabled: true, available: true } },

@@ -434,7 +434,7 @@ describe('queue ticket → card', () => {
     test('a ticket with a phone or an account opens its card; a walk-in without either has no button; the deleted label', () => {
         const onOpenCard = jest.fn();
         const member = {
-            staff_id: 'staff-1', name: 'Азамат', working_today: true, shift: 'open',
+            staff_id: 'staff-1', name: 'Азамат', working_today: true, shift: 'open', accepts: true, bookings: [], recent: [],
             entries: [
                 ticket('t1', { client_name: 'Бакыт', client_phone: '0555 000 456' }),
                 ticket('t2', { client_id: 'u-3', client_name: 'Anonymized' }),
@@ -447,9 +447,13 @@ describe('queue ticket → card', () => {
                 timezone="Asia/Bishkek"
                 callTimeoutMin={5}
                 now={new Date()}
+                shifts
                 showName
                 canRemove
+                attendance="both"
                 pending={null}
+                onNoticeClose={jest.fn()}
+                onAttend={jest.fn()}
                 onAction={jest.fn()}
                 onCallNext={jest.fn()}
                 onSkipAndNext={jest.fn()}

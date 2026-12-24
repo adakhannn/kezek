@@ -111,6 +111,25 @@ describe('staffUpdateByIdService', () => {
         });
     });
 
+    test.each([[{ walk_in_enabled: false }, false], [{ walk_in_enabled: true }, true], [{}, undefined]])('«Принимает живую очередь» is written only when it was sent: %j', async (sent, written) => {
+        (checkResourceBelongsToBiz as jest.Mock)
+            .mockResolvedValueOnce({ data: { id: 'staff-id', biz_id: 'biz-id', branch_id: 'branch-a', percent_master: null, percent_salon: null, hourly_rate: null }, error: null })
+            .mockResolvedValueOnce({ data: { id: 'branch-a', biz_id: 'biz-id', is_active: true }, error: null });
+        const query = { update: jest.fn(), eq: jest.fn() };
+        query.update.mockReturnValue(query);
+        query.eq.mockReturnValueOnce(query).mockResolvedValueOnce({ data: null, error: null });
+        admin.from.mockReturnValueOnce(query).mockReturnValue({ insert: jest.fn().mockResolvedValue({ data: null, error: null }) });
+
+        const result = await runStaffUpdateById({
+            admin, staffId: 'staff-id', bizId: 'biz-id', userId: 'user-id', actor: { userId: 'user-id', supabase: { rpc: jest.fn() } as never },
+            body: { full_name: 'Updated Name', branch_id: 'branch-a', is_active: true, ...sent },
+        });
+
+        expect(result).toMatchObject({ ok: true });
+        expect((query.update.mock.calls[0][0] as { walk_in_enabled?: boolean }).walk_in_enabled).toBe(written);
+        expect('walk_in_enabled' in query.update.mock.calls[0][0]).toBe(written !== undefined);
+    });
+
     test('transfers assignment when branch changes', async () => {
         (checkResourceBelongsToBiz as jest.Mock)
             .mockResolvedValueOnce({

@@ -26,7 +26,8 @@ const MAX_SERVICES = 5;
  * «Добавить в очередь» at the reception (docs/WALK_IN_QUEUE.md §11): a master or «Любой мастер», 1-5
  * services of the branch, and the client: «Клиент в зале», a name and phone, or one found by «Из базы»
  * (POST /api/dashboard/clients/lookup, client card step 3). An account goes with the phone/e-mail the lookup returned
- * (a client of the business, or the confirmed contact typed: 20261214090000); a guest goes with its name and phone.
+ * (a client of the business, or the confirmed contact typed: 20261214090000); a guest goes with its name and phone. A master adds to
+ * their own queue: no choice of a master there.
  */
 export function WalkInQueueAddForm({
     branchId,
@@ -38,6 +39,7 @@ export function WalkInQueueAddForm({
     onClose,
     newRequestId,
     accountLookup = true,
+    own = false,
 }: {
     branchId: string;
     services: ServiceRow[];
@@ -49,6 +51,8 @@ export function WalkInQueueAddForm({
     newRequestId: () => string;
     /** «Из базы»: closed to an administrator, who does not see the client list. */
     accountLookup?: boolean;
+    /** The master's own queue. */
+    own?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const bizId = useDashboardBizId();
@@ -66,7 +70,7 @@ export function WalkInQueueAddForm({
     const requestId = useRef<string | null>(null);
 
     const branchServices = useMemo(() => services.filter((service) => service.branch_id === branchId), [services, branchId]);
-    const bookable = staff.filter((member) => member.working_today);
+    const bookable = staff.filter((member) => member.working_today && member.accepts !== false);
 
     function touched() {
         requestId.current = null;
@@ -126,7 +130,7 @@ export function WalkInQueueAddForm({
         const who = entry.client_name || selected?.full_name || name.trim() || t('queue.walkInClient', 'Клиент в зале');
         setMessage({
             variant: 'success',
-            text: t('queue.add.done', '{name} в очереди к мастеру {staff}, примерно в {time}.')
+            text: t(own ? 'queue.add.doneOwn' : 'queue.add.done')
                 .replace('{name}', who).replace('{staff}', staffName).replace('{time}', clockTime(entry.eta_start ?? entry.start_at, timezone)),
         });
         requestId.current = null;
@@ -143,15 +147,17 @@ export function WalkInQueueAddForm({
             <h3 className="type-section-title text-[var(--text-primary)]">{t('queue.add.title', 'Добавить в очередь')}</h3>
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Select
-                    label={t('queue.add.staff', 'Мастер')}
-                    value={staffId}
-                    onChange={(event) => { touched(); setStaffId(event.target.value); }}
-                    data-testid="walk-in-add-staff"
-                >
-                    <option value="">{t('queue.add.anyStaff', 'Любой мастер')}</option>
-                    {bookable.map((member) => <option key={member.staff_id} value={member.staff_id}>{member.name}</option>)}
-                </Select>
+                {own ? null : (
+                    <Select
+                        label={t('queue.add.staff', 'Мастер')}
+                        value={staffId}
+                        onChange={(event) => { touched(); setStaffId(event.target.value); }}
+                        data-testid="walk-in-add-staff"
+                    >
+                        <option value="">{t('queue.add.anyStaff', 'Любой мастер')}</option>
+                        {bookable.map((member) => <option key={member.staff_id} value={member.staff_id}>{member.name}</option>)}
+                    </Select>
+                )}
                 <fieldset>
                     <legend className="type-label text-[var(--text-secondary)]">{t('queue.add.services', 'Услуги')}</legend>
                     <p className="type-caption text-[var(--text-muted)]">{t('queue.add.servicesHint', 'Выберите от одной до пяти услуг.')}</p>
@@ -187,7 +193,7 @@ export function WalkInQueueAddForm({
                             aria-checked={mode === value}
                             onClick={() => { touched(); setMode(value); }}
                         >
-                            {value === 'none' ? t('queue.add.client.none', 'Клиент в зале')
+                            {value === 'none' ? t('queue.add.client.none')
                                 : value === 'new' ? t('queue.add.client.new', 'Имя и телефон') : t('queue.add.client.account', 'Из базы')}
                         </Button>
                     ))}

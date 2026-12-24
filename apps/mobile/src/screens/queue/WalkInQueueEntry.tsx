@@ -1,13 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
-import { fetchQueueAvailability, queueAvailabilityKey, queueBranches } from './clientQueueApi';
+import { queueBranches } from './clientQueueApi';
+import { useQueueAvailability } from './useQueueAvailability';
 
 /**
  * «Живая очередь» on the salon page and at the branch step of the booking (docs/WALK_IN_QUEUE.md §11): shown
@@ -22,14 +22,7 @@ export default function WalkInQueueEntry({ bizId, branchId, onJoin, testID = 'wa
     testID?: string;
 }) {
     const { t } = useLanguage();
-    const availability = useQuery({
-        queryKey: queueAvailabilityKey(bizId ?? ''),
-        queryFn: () => fetchQueueAvailability(bizId!),
-        enabled: !!bizId,
-        retry: false,
-        staleTime: 30_000,
-    });
-    const branches = availability.isError ? [] : queueBranches(availability.data, branchId);
+    const branches = queueBranches(useQueueAvailability(bizId), branchId);
     if (branches.length === 0) return null;
 
     return (

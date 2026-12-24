@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { QueueToldBy } from '@shared-client/queueBoard';
 import { useQuery } from '@tanstack/react-query';
 
 import Badge from '../../components/ui/Badge';
@@ -18,6 +19,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useEnablePush } from '../../hooks/useEnablePush';
 import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { useLanguage } from '../../i18n';
 import { subscribeToQueuePushes } from '../../lib/pushNotifications';
@@ -25,12 +27,15 @@ import type { RootStackParamList } from '../../navigation/types';
 import { shortAddress } from '../../utils/address';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import {
+    bookedAheadText,
     closedText,
+    delayText,
     fetchMyQueue,
     isActiveEntry,
     leaveQueue,
     myQueueKey,
     pickEntry,
+    ticketEta,
     ticketHeadline,
     ticketTime,
     type ClientQueueEntry,
@@ -62,9 +67,11 @@ export function useMyQueue({ onlyWhileActive = false }: { onlyWhileActive?: bool
 
 /**
  * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters («Вы следующий», «Перед вами 2 человека»),
- * the expected time in the salon's zone, the master, the branch with its address and the services; «Мастер
- * готов — подходите» on the success tint; «Выйти из очереди» after a confirmation. A ticket closed in the
- * last 30 minutes says why. Opened from the join, a client queue push (kezek://my-queue/<entryId>) and «Мои записи».
+ * the expected time in the salon's zone, the bookings by time that come before, how late the master is, that today
+ * may not be enough, how the client will hear that it is their turn (with nothing to reach them: «Включить уведомления»),
+ * the master, the branch with its address and the services; «Мастер готов — подходите» on the success tint;
+ * «Выйти из очереди» after a confirmation. A ticket closed in the last 30 minutes says why. Opened from the join,
+ * a client queue push (kezek://my-queue/<entryId>) and «Мои записи».
  */
 export default function MyQueueScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'MyQueue'>>();
@@ -127,9 +134,12 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
     const [leaving, setLeaving] = useState(false);
     const active = isActiveEntry(entry);
     const called = entry.status === 'called';
-    const time = ticketTime(entry);
+    const waiting = entry.status === 'waiting';
+    const startedAt = entry.status === 'serving' ? ticketTime(entry) : null;
+    const time = startedAt ? t('queue.entry.servingSince', { time: startedAt }) : ticketEta(entry, t);
+    const facts = waiting ? [bookedAheadText(entry, t), delayText(entry, t)].filter((text): text is string => text !== null) : [];
     const services = entry.services.map((service) => getServiceName(service, locale)).filter(Boolean).join(', ');
-    const canLeave = entry.status === 'waiting' || entry.status === 'called';
+    const canLeave = waiting || called;
 
     const leave = async () => {
         const ok = await confirm({
@@ -168,12 +178,17 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                 {active && time ? (
                     <View style={styles.timeRow}>
                         <Ionicons name="time-outline" size={18} color={colors.text.secondary} accessible={false} importantForAccessibility="no" />
-                        <Text style={styles.time}>
-                            {entry.status === 'serving' ? t('queue.entry.servingSince', { time }) : t('queue.client.ticket.eta', { time })}
-                        </Text>
+                        <Text style={styles.time}>{time}</Text>
                     </View>
                 ) : null}
+                {facts.map((text) => <Text key={text} style={styles.fact}>{text}</Text>)}
             </View>
+            {waiting && !entry.fits_today ? (
+                <View testID="my-queue-not-today">
+                    <FeedbackBanner variant="warning" message={t('queue.client.ticket.notToday')} />
+                </View>
+            ) : null}
+            {waiting && entry.told_by ? <ToldBy by={entry.told_by} onEnabled={onChanged} /> : null}
 
             <ListGroup>
                 {entry.staff?.name ? <KeyValueRow label={t('queue.addSheet.master')} value={formatStaffName(entry.staff.name, locale)} /> : null}
@@ -213,8 +228,38 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
     );
 }
 
+/** How the client will hear «подходите». Whoever nothing reaches is asked to switch the notifications on: the salon calls once. */
+function ToldBy({ by, onEnabled }: { by: QueueToldBy; onEnabled: () => void }) {
+    const { user } = useAuth();
+    const { t } = useLanguage();
+    const { enable, busy } = useEnablePush(user?.id);
+
+    if (by !== 'none') {
+        return <Text style={styles.told} testID="my-queue-told">{t(by === 'app' ? 'queue.client.told.app' : 'queue.client.told.telegram')}</Text>;
+    }
+    return (
+        <View testID="my-queue-not-told">
+            <FeedbackBanner
+                variant="info"
+                message={t('queue.client.told.none')}
+                action={(
+                    <Button
+                        title={t('push.offer.button')}
+                        onPress={() => { void enable().then((on) => { if (on) onEnabled(); }); }}
+                        size="sm"
+                        loading={busy}
+                        disabled={busy}
+                        testID="my-queue-enable-push"
+                    />
+                )}
+            />
+        </View>
+    );
+}
+
 const styles = StyleSheet.create({
     stack: { gap: space.lg },
+    told: { ...typeScale.body, color: colors.text.secondary },
     hero: { gap: space.md, alignItems: 'flex-start' },
     heroCalled: {
         padding: space.lg,
@@ -228,4 +273,5 @@ const styles = StyleSheet.create({
     closed: { ...typeScale.title, color: colors.text.primary },
     timeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     time: { ...typeScale.headline, color: colors.text.secondary },
+    fact: { ...typeScale.body, color: colors.text.secondary },
 });

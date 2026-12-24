@@ -168,7 +168,8 @@ export async function runBookingStep(deps: StepDeps, owner: BookingOwner | null,
     const ctx: Context = { deps, booking, owner, locale, tz, now, today: localParts(new Date(now).toISOString(), tz).date };
     if (booking.status === 'cancelled') return { text: bookingReplyText(locale, 'already'), keyboard: [], outcome: 'already' };
     if (!['hold', 'confirmed'].includes(booking.status)) return refused(ctx, 'notPossible');
-    if (Date.parse(booking.start_at) <= now) return refused(ctx, 'started');
+    // A place in the live queue has not begun when its time comes: the client may leave it until the master starts (cancel_booking_by_client).
+    if (Date.parse(booking.start_at) <= now && booking.source !== 'walk_in') return refused(ctx, 'started');
 
     switch (press.step) {
         case 'k': return { text: `${bookingReplyText(locale, 'kept')}\n\n${describeBooking(booking, locale)}`, keyboard: [], outcome: 'kept' };

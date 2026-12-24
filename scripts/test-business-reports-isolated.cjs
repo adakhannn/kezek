@@ -133,6 +133,8 @@ end;
         await applyMigrationFunctionsWhereExist(sql, '20261231330000_retire_manager_role_rights.sql');
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
+        // 20261231700000: a place in the live queue that somebody left is not a cancelled booking.
+        await applyMigrationFunctionsWhereExist(sql, '20261231700000_queue_places_are_not_cancellations.sql');
 
         const T = await sql(`select (now() at time zone '${TZ}')::date`);
         const day = (k) => {

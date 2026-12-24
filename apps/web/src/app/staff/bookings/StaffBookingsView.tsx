@@ -31,6 +31,8 @@ type Booking = {
     client_id?: string | null;
     client_name: string | null;
     client_phone: string | null;
+    /** 'walk_in': a visit of the live queue. */
+    source?: string | null;
     services: { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number } | null | { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number }[];
     branches: { name: string; lat: number | null; lon: number | null; address: string | null } | null | { name: string; lat: number | null; lon: number | null; address: string | null }[];
     businesses: { name: string; slug: string | null } | null | { name: string; slug: string | null }[];
@@ -252,6 +254,7 @@ export default function StaffBookingsView({
                                                     <div className="font-medium text-[var(--text-primary)]">
                                                         {formatVisit(booking.start_at, booking.end_at)}
                                                     </div>
+                                                    {booking.source === 'walk_in' ? <div className="text-sm text-[var(--text-secondary)]" data-testid="booking-walk-in">{t('queue.workspace.title')}</div> : null}
                                                 </div>
                                                 <div>
                                                     <div className="text-[var(--text-muted)] mb-1">

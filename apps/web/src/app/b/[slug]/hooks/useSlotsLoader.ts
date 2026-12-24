@@ -1,6 +1,6 @@
 import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
-import { loadAnyMasterSlotsPage, loadMasterDaySlots, type SlotsCursor } from '@shared-client/slots';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { loadAnyMasterSlots, loadMasterDaySlots } from '@shared-client/slots';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { logDebug, logWarn } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
@@ -17,10 +17,8 @@ type Params = {
 };
 type RpcError = { message: string; code?: string };
 type RequestIdentity = { key: string };
-type Cursor = SlotsCursor;
-type Page = { slots: ScheduleSlot[]; nextCursor: Cursor | null };
-type Snapshot = Page & { request: RequestIdentity; error: RpcError | null; loadingMore?: boolean; moreError?: RpcError | null };
-type CacheEntry = Page & { timestamp: number; refreshKey: number };
+type Snapshot = { request: RequestIdentity; slots: ScheduleSlot[]; error: RpcError | null };
+type CacheEntry = { slots: ScheduleSlot[]; timestamp: number; refreshKey: number };
 type Request = {
     bizId: string; branchId: string; staffId: string; dayStr: string; serviceId: string;
     isComplex: boolean; duration: number; targetBranchId: string; isTemporaryTransfer: boolean;
@@ -42,40 +40,40 @@ function debounceRequest(signal: AbortSignal) {
 }
 
 /** One async availability source for both cache hits and debounced network requests. */
-async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signal: AbortSignal, cursor: Cursor | null = null): Promise<Page> {
+async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signal: AbortSignal): Promise<ScheduleSlot[]> {
     const { cacheKey, refreshKey, bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey } = request;
     const cached = cache.get(cacheKey);
-    if (!cursor && cached && cached.refreshKey === refreshKey && Date.now() - cached.timestamp < SLOTS_CACHE_TTL) {
+    if (cached && cached.refreshKey === refreshKey && Date.now() - cached.timestamp < SLOTS_CACHE_TTL) {
         const minStart = Date.now() + BOOKING_MIN_LEAD_MIN * 60_000;
-        return { slots: cached.slots.filter(slot => new Date(slot.start_at).getTime() >= minStart), nextCursor: cached.nextCursor };
+        return cached.slots.filter(slot => new Date(slot.start_at).getTime() >= minStart);
     }
-    if (!cursor) cache.delete(cacheKey);
+    cache.delete(cacheKey);
     // Existing 300 ms network debounce: changing parameters cancels it and its eventual result.
-    if (!cursor) await debounceRequest(signal);
-    if (signal.aborted) return { slots: [], nextCursor: null };
+    await debounceRequest(signal);
+    if (signal.aborted) return [];
     const { measurePerformance } = await import('@/lib/performance');
-    if (signal.aborted) return { slots: [], nextCursor: null };
+    if (signal.aborted) return [];
     const complex = isComplex && duration > 0;
-    const paged = staffId === 'any';
-    const selected = complex ? serviceIdsKey.split(',').filter(Boolean) : [serviceId];
-    const page = await measurePerformance(
-        paged ? 'get_free_slots_page_v1' : complex ? 'get_free_slots_complex_day_v1' : 'get_free_slots_service_day_v2',
-        async (): Promise<Page> => paged
-            ? await loadAnyMasterSlotsPage(supabase, { bizId, branchId: targetBranchId || branchId, day: dayStr, serviceIds: selected, durationMin: duration, cursor })
-            : { slots: await loadMasterDaySlots(supabase, { bizId, staffId, day: dayStr, serviceIds: selected, durationMin: duration }), nextCursor: null },
+    const anyMaster = staffId === 'any';
+    const all = serviceIdsKey.split(',').filter(Boolean);
+    const loaded = await measurePerformance(
+        anyMaster ? 'get_free_slots_any_master_v1' : complex ? 'get_free_slots_complex_day_v1' : 'get_free_slots_service_day_v2',
+        () => anyMaster
+            ? loadAnyMasterSlots(supabase, { bizId, branchId: targetBranchId || branchId, day: dayStr, serviceIds: all })
+            : loadMasterDaySlots(supabase, { bizId, staffId, day: dayStr, serviceIds: complex ? all : [serviceId], durationMin: duration }),
         { bizId, dayStr, staffId, serviceId },
     );
-    if (signal.aborted) return { slots: [], nextCursor: null };
-    const slots = filterSlotsByContext(page.slots, {
+    if (signal.aborted) return [];
+    const slots = filterSlotsByContext(loaded, {
         staffId, branchId, targetBranchId, isTemporaryTransfer, minStart: new Date(Date.now() + BOOKING_MIN_LEAD_MIN * 60_000),
     }).sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
-    if (!cursor && cache.size >= SLOTS_CACHE_MAX_SIZE) {
+    if (cache.size >= SLOTS_CACHE_MAX_SIZE) {
         const oldest = [...cache.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
         for (const [key] of oldest.slice(0, cache.size - SLOTS_CACHE_MAX_SIZE + 1)) cache.delete(key);
     }
-    if (!cursor) cache.set(cacheKey, { slots, nextCursor: page.nextCursor, timestamp: Date.now(), refreshKey });
-    logDebug('Booking', 'Slots loaded', { total: page.slots.length, filtered: slots.length, isTemporaryTransfer });
-    return { slots, nextCursor: page.nextCursor };
+    cache.set(cacheKey, { slots, timestamp: Date.now(), refreshKey });
+    logDebug('Booking', 'Slots loaded', { total: loaded.length, filtered: slots.length, isTemporaryTransfer });
+    return slots;
 }
 
 function describeError(error: RpcError, t: Params['t']) {
@@ -89,7 +87,6 @@ function describeError(error: RpcError, t: Params['t']) {
 export function useSlotsLoader({ serviceIds, staffId, dayStr, branchId, bizId, servicesFiltered, serviceStaff, temporaryTransfers, staff, t, slotsRefreshKey = 0 }: Params) {
     const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
     const cacheRef = useRef(new Map<string, CacheEntry>());
-    const nextPageRef = useRef<AbortController | null>(null);
     const { targetBranchId, isTemporaryTransfer, homeBranchId } = resolveScheduleContext({ staffId, dayStr, selectedBranchId: branchId, temporaryTransfers, staff });
     const isComplex = serviceIds.length > 1;
     const serviceId = serviceIds[0] ?? '';
@@ -106,8 +103,8 @@ export function useSlotsLoader({ serviceIds, staffId, dayStr, branchId, bizId, s
         if (!enabled) return;
         const controller = new AbortController();
         void loadSlots({ bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey, cacheKey, refreshKey: slotsRefreshKey }, cacheRef.current, controller.signal)
-            .then(page => {
-                if (!controller.signal.aborted) setSnapshot({ request, ...page, error: null });
+            .then(slots => {
+                if (!controller.signal.aborted) setSnapshot({ request, slots, error: null });
             })
             .catch(value => {
                 if (controller.signal.aborted) return;
@@ -115,39 +112,16 @@ export function useSlotsLoader({ serviceIds, staffId, dayStr, branchId, bizId, s
                     ? { message: value.message, code: value instanceof Error ? 'UNEXPECTED' : value.code }
                     : { message: String(value), code: 'UNEXPECTED' };
                 logWarn('Booking', 'Error loading slots', error);
-                setSnapshot({ request, slots: [], nextCursor: null, error });
+                setSnapshot({ request, slots: [], error });
             });
-        return () => { controller.abort(); nextPageRef.current?.abort(); nextPageRef.current = null; };
+        return () => { controller.abort(); };
     }, [bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey, cacheKey, slotsRefreshKey, request, enabled]);
 
     const current = enabled && snapshot?.request === request ? snapshot : null;
-    const loadMore = useCallback(() => {
-        if (!current?.nextCursor || current.loadingMore || nextPageRef.current) return;
-        const controller = new AbortController();
-        const cursor = current.nextCursor;
-        nextPageRef.current = controller;
-        setSnapshot(previous => previous?.request === request ? { ...previous, loadingMore: true, moreError: null } : previous);
-        void loadSlots({ bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey, cacheKey, refreshKey: slotsRefreshKey }, cacheRef.current, controller.signal, cursor)
-            .then(page => {
-                if (controller.signal.aborted) return;
-                const slots = [...new Map([...current.slots, ...page.slots].map(slot => [`${slot.staff_id}:${slot.start_at}`, slot])).values()]
-                    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
-                const cached = cacheRef.current.get(cacheKey);
-                if (cached) cacheRef.current.set(cacheKey, { ...cached, slots, nextCursor: page.nextCursor });
-                setSnapshot(previous => previous?.request === request && previous.nextCursor === cursor
-                    ? { ...previous, slots, nextCursor: page.nextCursor, loadingMore: false, moreError: null } : previous);
-            }).catch(value => {
-                if (controller.signal.aborted) return;
-                const error = { message: value instanceof Error ? value.message : 'SLOTS_PAGE_FAILED', code: 'UNEXPECTED' };
-                setSnapshot(previous => previous?.request === request ? { ...previous, loadingMore: false, moreError: error } : previous);
-            }).finally(() => { if (nextPageRef.current === controller) nextPageRef.current = null; });
-    }, [current, request, bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey, cacheKey, slotsRefreshKey]);
     return {
         requestKey,
         slots: current?.slots ?? EMPTY_SLOTS,
         loading: enabled && !current,
-        hasMore: Boolean(current?.nextCursor), loadingMore: current?.loadingMore ?? false, loadMore,
-        moreError: current?.moreError ? describeError(current.moreError, t) : null,
         error: hasInputs && invalidServices ? t('booking.step4.masterNoService', 'Выбранный мастер не выполняет эту услугу') : current?.error ? describeError(current.error, t) : null,
     };
 }

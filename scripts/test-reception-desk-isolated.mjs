@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
+import { assertLiveFunctions, installOnlineRules, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -60,6 +60,10 @@ create table walk_in_queue_entries(id uuid primary key, branch_id uuid, staff_id
         await sql(`set check_function_bodies = off; ${liveFunctionSql(Object.keys(catalog).find((name) => name.replace(/^public\./, '') === signature))}`);
     }
     await sql(fs.readFileSync(new URL('../supabase/migrations/20261231320000_reception_desk.sql', import.meta.url), 'utf8').replace(/\r/g, ''));
+    // 20261231740000: a closed shift ends the day for clients, not for the desk.
+    await installOnlineRules(sql);
+    // 20261231690000: the laptop passes on the new commands of the live queue (the queue itself is tested on the full chain).
+    await sql(liveFunctionSql('public.desk_command(text,uuid,text,jsonb)'));
     await sql(`
 insert into auth.users(id) select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 7) n;
 insert into businesses values ('${biz}', '${owner}', 'Salon', 'Asia/Bishkek', 'staff');

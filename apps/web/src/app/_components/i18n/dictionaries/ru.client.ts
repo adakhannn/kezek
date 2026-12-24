@@ -10,7 +10,6 @@ import { applicationHistoryRu } from './applicationHistory';
 import { authRu } from './auth.ru';
 import { billingRu } from './billing.ru';
 import { bookingRu } from './booking.ru';
-import { bookingFlowRu } from './bookingFlow';
 import { branchClosuresRu } from './branchClosures';
 import { businessRu } from './business.ru';
 import { cabinetRu } from './cabinet.ru';
@@ -43,7 +42,6 @@ export const clientRu: Translations = Object.assign(
     {},
     authRu,
     bookingRu,
-    bookingFlowRu,
     homeRu,
     businessRu,
     headerRu,

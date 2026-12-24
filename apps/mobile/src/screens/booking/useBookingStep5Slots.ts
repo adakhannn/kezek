@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { addMinutes } from 'date-fns';
 import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext } from '@core-domain/schedule';
 
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { loadAnyMasterSlotsPage, loadMasterDaySlots, type FreeSlot, type SlotsCursor, type SlotsPage } from '@shared-client/slots';
+import { loadAnyMasterSlots, loadMasterDaySlots, type FreeSlot } from '@shared-client/slots';
 import type { Slot } from '@shared-client/types';
 import { ANY_STAFF, temporaryTransfersOf } from './bookingSelection';
 import { useBookingWorkLocations } from './useBookingWorkLocations';
@@ -70,8 +70,8 @@ function isNetworkFailure(error: unknown): boolean {
 /**
  * Free times of the chosen day, by the loader the website uses (shared-client/slots): one service of a
  * master — get_free_slots_service_day_v2; several services of a master — get_free_slots_complex_day_v1
- * with the total duration (C3); "any master" — get_free_slots_page_v1 in pages, with p_service_ids
- * for several services so only masters performing every one of them are offered (C4).
+ * with the total duration (C3); "any master" — get_free_slots_any_master_v1: every free start once, with
+ * the least booked master of the day among those who perform every selected service (C4).
  * Slots are kept for the selected branch only: a master visiting it that day has slots there, a
  * master working at another branch that day has none (C5, `worksElsewhere`).
  */
@@ -96,11 +96,13 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
     const isAny = staffId === ANY_STAFF;
     const hasInputs = !!bizId && !!branchId && !!day && !!staffId && serviceIds.length > 0 && (!isComplex || duration > 0);
 
-    const masterQuery = useQuery<SlotsResult>({
+    const query = useQuery<SlotsResult>({
         queryKey: ['slots', bizId, serviceIdsKey, duration, day, staffId, branchId],
         queryFn: async () => {
             try {
-                const slots = await loadMasterDaySlots(supabase, { bizId: bizId!, staffId: staffId!, day: day!, serviceIds, durationMin: duration });
+                const slots = isAny
+                    ? await loadAnyMasterSlots(supabase, { bizId: bizId!, branchId: branchId!, day: day!, serviceIds: serviceIdsKey.split(',') })
+                    : await loadMasterDaySlots(supabase, { bizId: bizId!, staffId: staffId!, day: day!, serviceIds, durationMin: duration });
                 return { ok: true, slots };
             } catch (error: unknown) {
                 if (isNetworkFailure(error)) {
@@ -110,46 +112,24 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
                 return mapSlotsError(error);
             }
         },
-        enabled: hasInputs && !isAny,
+        enabled: hasInputs,
         staleTime: 0,
         refetchOnWindowFocus: true,
     });
 
-    const anyQuery = useInfiniteQuery({
-        queryKey: ['slots', 'any', bizId, serviceIdsKey, duration, day, branchId],
-        initialPageParam: null as SlotsCursor | null,
-        // R25-11: several services — only masters who perform every one of them.
-        queryFn: ({ pageParam }) => loadAnyMasterSlotsPage(supabase, {
-            bizId: bizId!, branchId: branchId!, day: day!, serviceIds: serviceIdsKey.split(','), durationMin: duration, cursor: pageParam,
-        }),
-        getNextPageParam: (last: SlotsPage) => last.nextCursor ?? undefined,
-        enabled: hasInputs && isAny,
-        staleTime: 0,
-    });
-
     const locationsQuery = useBookingWorkLocations(hasInputs && !isAny ? bizId : null, bookingData.business?.tz);
 
-    const rawSlots = useMemo<TimeSlot[]>(() => {
-        if (isAny) {
-            const merged = new Map<string, TimeSlot>();
-            for (const page of anyQuery.data?.pages ?? []) {
-                for (const slot of page.slots) merged.set(`${slot.staff_id}:${slot.start_at}`, slot);
-            }
-            return [...merged.values()];
-        }
-        return masterQuery.data && masterQuery.data.ok ? masterQuery.data.slots : [];
-    }, [isAny, anyQuery.data, masterQuery.data]);
-
+    const answer = query.data;
     const slots = useMemo(() => {
         if (!hasInputs || !branchId || !staffId) return [];
-        return filterSlotsByContext(rawSlots, {
+        return filterSlotsByContext(answer?.ok ? answer.slots : [], {
             staffId,
             branchId,
             targetBranchId: branchId,
             isTemporaryTransfer: false,
             minStart: addMinutes(new Date(), BOOKING_MIN_LEAD_MIN),
         }).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at)) as TimeSlot[];
-    }, [rawSlots, hasInputs, branchId, staffId]);
+    }, [answer, hasInputs, branchId, staffId]);
 
     const worksElsewhere = useMemo(() => {
         if (isAny || !staffId || !day || !branchId || !locationsQuery.data) return false;
@@ -164,39 +144,24 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
         return context.isTemporaryTransfer && context.targetBranchId !== branchId;
     }, [isAny, staffId, day, branchId, locationsQuery.data, bookingData.staff]);
 
-    const activeError = isAny ? anyQuery.error : masterQuery.error;
-    const anyFirstPageFailed = isAny && !!anyQuery.error && !anyQuery.data;
-
     useEffect(() => {
-        if (!activeError) {
+        if (!query.error) {
             setHasNetworkError(false);
             return;
         }
-        if (isNetworkFailure(activeError)) {
+        if (isNetworkFailure(query.error)) {
             setHasNetworkError(true);
         }
-    }, [activeError]);
-
-    let domainErrorMessage: string | null = null;
-    if (!isAny && masterQuery.data && !masterQuery.data.ok) {
-        domainErrorMessage = t(masterQuery.data.error.messageKey);
-    } else if (anyFirstPageFailed && !isNetworkFailure(anyQuery.error)) {
-        domainErrorMessage = t(mapSlotsError(anyQuery.error).error.messageKey);
-    }
+    }, [query.error]);
 
     return {
         slots,
-        domainErrorMessage,
-        isLoading: isAny ? anyQuery.isLoading : masterQuery.isLoading,
-        refetch: () => (isAny ? anyQuery.refetch() : masterQuery.refetch()),
+        /** The times of this very choice have been read: a time that is not among them is not free. */
+        loaded: !!answer?.ok,
+        domainErrorMessage: answer && !answer.ok ? t(answer.error.messageKey) : null,
+        isLoading: query.isLoading,
+        refetch: () => query.refetch(),
         showOfflineBanner: isOffline || hasNetworkError,
-        /** "Any master": more masters and times are on the next page. */
-        hasMore: isAny && !!anyQuery.hasNextPage,
-        loadMore: () => {
-            if (isAny && anyQuery.hasNextPage && !anyQuery.isFetchingNextPage) void anyQuery.fetchNextPage();
-        },
-        loadingMore: isAny && anyQuery.isFetchingNextPage,
-        loadMoreFailed: isAny && anyQuery.isFetchNextPageError,
         /** The chosen master works at another branch on this day (C5). */
         worksElsewhere,
     };

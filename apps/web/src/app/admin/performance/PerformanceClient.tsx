@@ -73,7 +73,7 @@ export default function PerformanceClient() {
         const thresholds: Record<string, { warn: number; error: number }> = {
             get_free_slots_service_day_v2: { warn: 2000, error: 5000 },
             get_free_slots_complex_day_v1: { warn: 2000, error: 5000 },
-            get_free_slots_page_v1: { warn: 2000, error: 5000 },
+            get_free_slots_any_master_v1: { warn: 2000, error: 5000 },
             CLS: { warn: 0.1, error: 0.25 },
             shift_close: { warn: 3000, error: 10000 },
             shift_close_dashboard: { warn: 3000, error: 10000 },

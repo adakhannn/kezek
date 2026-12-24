@@ -18,8 +18,8 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES,
-  withoutOldScheduleTables } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyTeamDeliveryRecipients, assertLiveFunctions, installCancelBooking, installClientBooking, installLiveFunction, installOnlineRules,
+  SUPABASE_DEFAULT_PRIVILEGES, withoutOldScheduleTables } = require('./lib/live-schema.cjs');
 const { deskAccessSql } = require('./lib/reception-desk-access.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -151,7 +151,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     sql(source('20261125110100_booking_requires_approved_business.sql'));
     sql(source('20261125150000_client_cancel_cutoff.sql'));
     // 20261231170000: a session cancels only its own booking. The file needs 20261231160000, which this chain has not.
-    installLiveFunction(sql, 'public.cancel_booking(uuid)');
+    installCancelBooking(sql);
     sql(source('20261125150100_client_reschedule.sql'));
     sql(source('20261110133000_internal_booking_requests.sql'));
     // 20261231300000: an administrator of a branch may book only while the branch is open.
@@ -319,21 +319,23 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
     sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
     sql(source('20261231260000_guest_booking_language.sql'));
-    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
-    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     // Walk-in bookings: no ordinary confirm/cancel, no client reschedule (the full-chain walk-in test covers them).
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261231690000: the messages of a visit follow it when only its time was cut.
+    installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
     // 20261231280000: no reminder for a visit on a day its master does not work.
     installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
     // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
+    // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).
+    installOnlineRules(sql);
     applyTeamDeliveryRecipients(sql);
     // 20261231290000: the commands also write who booked, into the history this suite does not have (the full-chain probe covers it).
     // 20261231670000: a signed-in client books with a number the business can call.
     installLiveFunction(sql, 'private.client_contact_phone(uuid)');
-    installLiveFunction(sql, 'public.create_confirmed_booking(uuid,jsonb,text,uuid)');
+    installClientBooking(sql);
     // 20261231380000: a signed-in client books for someone else; the history call is a stub for these bookings only.
     sql(`alter table public.bookings add column if not exists for_other boolean not null default false;
       create function private.booking_created_event(uuid, uuid, text, boolean) returns void language sql as 'select';`);

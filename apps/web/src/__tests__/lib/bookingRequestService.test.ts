@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
-import { createConfirmedBooking, createInternalBookingRequest } from '@/lib/bookingRequestService';
+import { createConfirmedBooking, createInternalBookingRequest, isFinalBookingFailure } from '@/lib/bookingRequestService';
 import { logWarn } from '@/lib/log';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
@@ -35,15 +35,27 @@ test('one atomic RPC receives caller identity and returns the committed receipt'
     });
 });
 
+test('the master who got the client comes from the database', async () => {
+    const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: { booking_id: 'receipt-id', staff_id: 'master', confirmed: true }, error: null }));
+    expect(await createConfirmedBooking({ rpc }, { requestId, guestSecret }, { any_staff: true }, null)).toEqual({ bookingId: 'receipt-id', confirmed: true, staffId: 'master' });
+});
+
 test.each([
     ['BOOKING_REQUEST_CONFLICT', undefined, 409, 'booking_request_conflict'],
     ['time slot is already booked', undefined, 409, 'booking_slot_unavailable'],
     ['exclusion violation', '23P01', 409, 'booking_slot_unavailable'],
+    ['SCHEDULE_SLOT_TAKEN', 'P0001', 409, 'booking_slot_unavailable'],
     ['BOOKING_AUTH_REQUIRED', undefined, 401, 'auth'],
     ['BOOKING_FORBIDDEN', undefined, 403, 'forbidden'],
     ['BUSINESS_NOT_BOOKABLE', '22023', 403, 'business_not_bookable'],
     ['client no longer exists', '23503', 400, 'validation'],
-    ['SCHEDULE_OUTSIDE_WORKING_HOURS', undefined, 400, 'validation'],
+    // The master cannot take the client at this time any more: the page offers the free times again.
+    ['SCHEDULE_OUTSIDE_WORKING_HOURS', undefined, 409, 'booking_slot_unavailable'],
+    ['booking is outside effective schedule', 'P0001', 409, 'booking_slot_unavailable'],
+    ['staff not found or inactive', 'P0001', 409, 'booking_slot_unavailable'],
+    ['STAFF_DOES_NOT_PERFORM_SERVICE', '22023', 409, 'booking_slot_unavailable'],
+    ['STAFF_NOT_BOOKABLE_ONLINE', '22023', 409, 'booking_slot_unavailable'],
+    ['service not found or inactive', 'P0001', 400, 'validation'],
     ['invalid uuid contains private value', '22P02', 400, 'validation'],
     ['outbox unavailable with private payload', 'XX000', 503, 'service_unavailable'],
 ])('maps %s without exposing raw SQL/error details', async (message, code, status, error) => {
@@ -62,6 +74,26 @@ test('internal RPC binds verified actor separately from the requested client and
     const input = { client_id: 'booking-client' };
     expect(await createInternalBookingRequest({ rpc }, { requestId }, input, 'verified-staff')).toEqual({ bookingId: 'internal-id', confirmed: true });
     expect(rpc).toHaveBeenCalledWith('create_internal_booking_request', { p_request_id: requestId, p_payload: input, p_actor_id: 'verified-staff' });
+});
+
+// The texts are the client's: what happened to the booking, never «the request failed» in English.
+test.each([
+    ['time slot is already booked', 'P0001', 'server.booking.rescheduleSlotTaken'],
+    ['STAFF_NOT_BOOKABLE_ONLINE', '22023', 'server.booking.rescheduleTimeUnavailable'],
+    ['service not found or inactive', 'P0001', 'server.booking.detailsChanged'],
+    ['BUSINESS_NOT_BOOKABLE', '22023', 'server.booking.rescheduleBusinessNotBookable'],
+    ['permission denied', '42501', 'server.booking.notCreated'],
+    ['fetch failed', undefined, 'server.booking.resultUnknown'],
+    // The first press may still be on its way and hold the receipt of this very request.
+    ['canceling statement due to lock timeout', '55P03', 'server.booking.resultUnknown'],
+    ['Could not connect with the database', 'PGRST001', 'server.booking.resultUnknown'],
+    ['connection failure', '08006', 'server.booking.resultUnknown'],
+] as const)('says in the client\'s words what «%s» means', async (message, code, key) => {
+    const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message, code } }));
+    const response = await createConfirmedBooking({ rpc }, { requestId }, {}, 'verified-user') as NextResponse;
+    expect((await response.json()).message).toBe(serverBookingRu[key]);
+    // Only an answer of the database makes it certain that nothing was booked.
+    expect(isFinalBookingFailure(response)).toBe(key === 'server.booking.notCreated');
 });
 
 // 20261223090000: the booking trigger refuses a master's absence day with SCHEDULE_OUTSIDE_WORKING_HOURS.

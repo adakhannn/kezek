@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStaffName, getServiceName } from '@shared-client/i18n';
 import { useState } from 'react';
 
 import { useMyQueue } from './useMyQueue';
@@ -15,18 +16,20 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import {
+    bookedAheadText,
     closedText,
+    delayText,
     fill,
     isActiveEntry,
     pickEntry,
-    serviceName,
     ticketHeadline,
     ticketTime,
 } from '@/lib/walkInQueue/clientQueueModel';
 
 /**
- * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters, the expected time in the salon's zone,
- * the master, the branch and the services; «Мастер готов — подходите» on an accent background; a ticket closed
+ * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters, the expected time in the salon's zone, the bookings by time that
+ * come before, how late the master is, that today may not be enough, and how the client will hear that it is their turn
+ * (with nothing to reach them: this page, or Telegram connected); the master, the branch and the services; «Мастер готов — подходите» on an accent background; a ticket closed
  * in the last 30 minutes says why; «Выйти из очереди». Reloads every 15 s while the tab is visible.
  */
 export function MyQueueClient({ entryId }: { entryId?: string | null }) {
@@ -81,7 +84,9 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
 
     const active = isActiveEntry(entry);
     const called = entry.status === 'called';
+    const canLeave = called || entry.status === 'waiting';
     const time = ticketTime(entry);
+    const facts = entry.status === 'waiting' ? [bookedAheadText(entry, t, locale), delayText(entry, t)].filter((text): text is string => text !== null) : [];
     const salonHref = entry.business?.slug ? `/b/${entry.business.slug}` : null;
 
     return (
@@ -103,8 +108,30 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                             <p className={`type-page-title ${called ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`} data-testid="my-queue-headline">
                                 {ticketHeadline(entry, t, locale)}
                             </p>
-                            {time && entry.status === 'waiting' ? (
+                            {time && entry.status === 'waiting' && entry.fits_today ? (
                                 <p className="type-section-title mt-2 text-[var(--text-secondary)]">{fill(t('queue.client.ticket.eta'), { time })}</p>
+                            ) : null}
+                            {facts.map((text) => <p key={text} className="type-body mt-1 text-[var(--text-secondary)]">{text}</p>)}
+                            {entry.status === 'waiting' && !entry.fits_today ? (
+                                <AlertBanner variant="warning" compact className="mt-3" message={t('queue.client.ticket.notToday')} />
+                            ) : null}
+                            {entry.status === 'waiting' && (entry.told_by === 'app' || entry.told_by === 'telegram') ? (
+                                <p className="type-body mt-3 text-[var(--text-secondary)]" data-testid="my-queue-told">
+                                    {t(entry.told_by === 'app' ? 'queue.client.told.app' : 'queue.client.told.telegram')}
+                                </p>
+                            ) : null}
+                            {entry.status === 'waiting' && entry.told_by === 'none' ? (
+                                <AlertBanner
+                                    variant="info"
+                                    compact
+                                    className="mt-3"
+                                    message={t('queue.client.told.none')}
+                                    action={(
+                                        <Link href="/cabinet/profile#telegram-connection" className={buttonStyles({ variant: 'outline' })} data-testid="my-queue-connect-telegram">
+                                            {t('queue.client.told.connect')}
+                                        </Link>
+                                    )}
+                                />
                             ) : null}
                         </>
                     ) : (
@@ -115,7 +142,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                     {entry.staff?.name ? (
                         <div>
                             <dt className="type-caption text-[var(--text-muted)]">{t('queue.client.master')}</dt>
-                            <dd className="type-label text-[var(--text-primary)]">{entry.staff.name}</dd>
+                            <dd className="type-label text-[var(--text-primary)]">{formatStaffName(entry.staff.name, locale)}</dd>
                         </div>
                     ) : null}
                     {entry.business?.name ? (
@@ -123,7 +150,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                             <dt className="type-caption text-[var(--text-muted)]">{t('queue.client.ticket.salon')}</dt>
                             <dd className="type-label text-[var(--text-primary)]">
                                 {entry.business.name}
-                                {entry.branch?.name ? ` · ${entry.branch.name}` : ''}
+                                {entry.branch?.name ? ` · ${formatStaffName(entry.branch.name, locale)}` : ''}
                             </dd>
                             {entry.branch?.address ? <dd className="type-caption text-[var(--text-secondary)]">{entry.branch.address}</dd> : null}
                         </div>
@@ -131,12 +158,12 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                     {entry.services.length > 0 ? (
                         <div className="sm:col-span-2">
                             <dt className="type-caption text-[var(--text-muted)]">{t('queue.add.services', 'Услуги')}</dt>
-                            <dd className="type-body text-[var(--text-primary)]">{entry.services.map((service) => serviceName(service, locale)).join(', ')}</dd>
+                            <dd className="type-body text-[var(--text-primary)]">{entry.services.map((service) => getServiceName(service, locale)).join(', ')}</dd>
                         </div>
                     ) : null}
                 </dl>
                 <div className="mt-6 flex flex-wrap gap-2">
-                    {active ? (
+                    {canLeave ? (
                         <Button type="button" variant="outline" isLoading={leaving} onClick={() => setConfirmLeave(true)} data-testid="my-queue-leave">
                             {t('queue.client.leave.button')}
                         </Button>

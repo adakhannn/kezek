@@ -49,6 +49,7 @@ export default function BookingRowActions({
     status,
     startAt,
     timezone,
+    walkIn = false,
     now,
     pending,
     onAction,
@@ -57,6 +58,8 @@ export default function BookingRowActions({
     status: BookingStatus;
     startAt: string;
     timezone: string;
+    /** A visit from the live queue is moved only by the queue. */
+    walkIn?: boolean;
     now: Date;
     pending: boolean;
     onAction: (bookingId: string, action: ManagerBookingAction, reason?: CancelReason) => void;
@@ -105,7 +108,7 @@ export default function BookingRowActions({
     // One row of equal buttons (two rows on a narrow phone); the destructive cancel comes last.
     return (
         <View style={styles.bar}>
-            {status === 'confirmed' && new Date(startAt) > now ? (
+            {!walkIn && status === 'confirmed' && new Date(startAt) > now ? (
                 <View style={styles.cell}>
                     <Button
                         title={t('bookingMove.submit')}

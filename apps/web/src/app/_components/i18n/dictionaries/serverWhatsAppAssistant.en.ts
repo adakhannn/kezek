@@ -44,7 +44,7 @@ export const serverWhatsAppAssistantEn: Record<keyof typeof serverWhatsAppAssist
     'server.whatsAppAssistant.draftExpired': 'The time to confirm has run out. Write, and I will find a time again.',
     'server.whatsAppAssistant.slotTaken': 'This time has just been taken. Write, and I will find another one.',
     'server.whatsAppAssistant.bookingFailed': 'The booking could not be made this way. Please book on the page: {link}',
-    'server.whatsAppAssistant.bookingRetry': 'The booking could not be made right now. Tap «Book» again in a minute.',
+    'server.whatsAppAssistant.bookingRetry': 'No answer about the booking came. Tap «Book» again in a minute: there will be no second booking.',
     'server.whatsAppAssistant.staleButton': 'This button no longer works. Tell me what you need and I will help.',
     'server.whatsAppAssistant.askIntro': 'Hello! I can help you book.',
 };

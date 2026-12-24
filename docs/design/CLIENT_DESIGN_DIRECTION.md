@@ -228,11 +228,11 @@ Each component: anatomy, sizes, states, accessibility, motion. Names are the com
 
 **AvailabilityStrip** (row, salon panel, time step):
 
-- **Window:** the branch's working hours that day (package S `window`, whole hours), default 09:00–21:00; cell = 30 min; 8–32 cells.
+- **Window:** the branch's working hours that day (package S `window`, whole hours), default 09:00–21:00; cell = 30 min; 8 cells at least, 48 for a branch open round the clock.
 - **Small** (rows): bar height 10, gap 2, cell radius 2. **Big** (salon panel, time step): height 28, gap 3, radius 4.
 - **Cells:** free = full height, `--free`. Busy (and past) = a centred line 4 px (small) / 6 px (big) high in `--busy`. The height difference is the non-colour cue: free reads as tall bars, busy as a baseline.
 - **Now tick:** today only, when now is inside the window: 2 px wide, extends 3 px above and below the bar, radius 1, `--now`, positioned at (now − window start) / window length.
-- **Axis** (`micro`, ink3, tabular): the window start and every full third hour after it, and the window end («9 12 15 18 21»). Hidden on rows narrower than 280 px.
+- **Axis** (`micro`, ink3, tabular): the window start and every full third hour after it, and the window end («9 12 15 18 21»); a third hour that would touch the end label is left out. Hidden on rows narrower than 280 px.
 - **Text alternative** (shared helper `formatFreeRanges`, package S): consecutive free cells merge into ranges; «Свободно 14:00–16:00, 17:00–19:00» / «Бош: 14:00–16:00, 17:00–19:00» / «Free 14:00–16:00, 17:00–19:00»; more than 3 ranges → the first 3 + «и ещё 2» / «жана дагы 2» / «and 2 more»; none → «Свободного времени нет» / «Бош убакыт жок» / «No free time». The range end is the end of the last free cell (it describes when appointments can *start*). On the salon page this text is **visible** under the big strip; elsewhere it is the accessibility label.
 - **Motion:** fill on first appearance (§6), colour cross-fade on refresh, no replay.
 
@@ -294,7 +294,7 @@ Each component: anatomy, sizes, states, accessibility, motion. Names are the com
 
 - Groups «Утро / День / Вечер» (ky «Эртең менен / Күндүз / Кечинде», en «Morning / Afternoon / Evening»; boundaries 12:00 and 17:00 in the business zone, as today), only non-empty groups. Each group is a row: label column 86 px (`caption` 500 ink3, padding-top 12) + grid of 3 columns (phone) / 6 columns (≥ 700 px), gap 6; groups separated by a hairline, 10 vertical padding.
 - Slot: height 44, radius 8, free-soft fill, free text `bodyStrong` tabular. **Selected:** ink fill, on-ink text. Pressed: scale 0.95.
-- **«Любой мастер»: one button per time** (the first master free then — the website's `slotsForGrid` rule; the app moves to it). The assigned master shows in the summary bar, not in the cell.
+- **«Любой мастер»: one button per time** (since 24 Dec 2026 the free master with the least booked time that day, `get_free_slots_any_master_v1`). The assigned master shows in the summary bar, not in the cell.
 - More masters/times on the next page: «Показать ещё» / «Дагы көрсөтүү» / «Show more» outline button under the grid (existing `hasMore`/`loadMore`).
 - **A11y:** one `radiogroup` per day labelled with the day; slot label «14:00» (any master: «14:00, мастер Гульнара Ташиева»).
 
@@ -375,7 +375,7 @@ Home ──tile/day──► Salon page ──✓ services──► Время �
 | Deep link `/b/<slug>/booking?service=…` | «Время» | as given |
 | Deep link without services | Salon page | branch/master as given |
 
-«Любой мастер» is the default whenever no master was preset; the time step shows one button per time and assigns the first free master, named in the summary bar and on «Проверка».
+«Любой мастер» is the default whenever no master was preset; the time step shows one button per time and assigns the least booked free master, named in the summary bar and on «Проверка».
 
 ---
 

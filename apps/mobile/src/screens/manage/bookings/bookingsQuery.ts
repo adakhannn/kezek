@@ -63,6 +63,8 @@ export type DashboardBookingRow = {
     booking_services: { duration_min: number | null; service: ServiceNames | null }[];
     /** Until when «Выполнено» or «Не пришёл» may be corrected; null: it may not. */
     correctable_until: string | null;
+    /** A visit from the live queue: only the queue moves it. */
+    walk_in: boolean;
 };
 
 /** The arguments of public.dashboard_bookings_page for what the manager selected (web dashboardBookingsRpcArgs). */
@@ -120,6 +122,7 @@ export function parseDashboardBookingsPage(data: unknown): { total: number; rows
             staff_name: (row.staff_name as string | null | undefined) ?? null,
             booking_services: (row.booking_services as DashboardBookingRow['booking_services'] | undefined) ?? [],
             correctable_until: typeof row.correctable_until === 'string' ? row.correctable_until : null,
+            walk_in: row.walk_in === true,
         } as DashboardBookingRow;
     });
     return { total: value.total, rows };

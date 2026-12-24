@@ -126,9 +126,9 @@ begin
 
     -- The owner sees who accepted, with a contact; nobody else's business.
     v_json := public.business_administrators(v_biz, v_owner);
-    if jsonb_array_length(v_json -> 'administrators') <> 3 or not v_json -> 'administrators' @> jsonb_build_array(jsonb_build_object('user_id', v_here, 'contact', 'probe-' || v_here || '@example.invalid',
-            'all_branches', false, 'branch_ids', jsonb_build_array(v_branch), 'is_master', false)) or jsonb_array_length(v_json -> 'invitations') <> 0
-       or v_json::text ~ '[0-9a-f]{64}' or v_json -> 'team' <> jsonb_build_array(jsonb_build_object('user_id', v_master, 'name', 'Probe Master', 'dismissed', false)) then
+    if jsonb_array_length(v_json -> 'administrators') is distinct from 3 or not v_json -> 'administrators' @> jsonb_build_array(jsonb_build_object('user_id', v_here, 'contact', 'probe-' || v_here || '@example.invalid',
+            'all_branches', false, 'branch_ids', jsonb_build_array(v_branch), 'is_master', false)) or jsonb_array_length(v_json -> 'invitations') is distinct from 0
+       or v_json::text ~ '[0-9a-f]{64}' or v_json -> 'team' is distinct from jsonb_build_array(jsonb_build_object('user_id', v_master, 'name', 'Probe Master', 'dismissed', false)) then
         raise exception 'PROBE: the owner sees %', v_json;
     end if;
 
@@ -175,22 +175,22 @@ begin
     -- The administrator of this branch works, and hears nothing about sums. The site calls with the service role's claims.
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     v_json := public.mark_booking_attendance_command(v_past, v_biz, v_here, true);
-    if v_json ->> 'status' <> 'paid' or v_json -> 'promotion_info' <> 'null'::jsonb then raise exception 'PROBE: «Пришёл» of an administrator answered %', v_json; end if;
+    if v_json ->> 'status' is distinct from 'paid' or v_json -> 'promotion_info' is distinct from 'null'::jsonb then raise exception 'PROBE: «Пришёл» of an administrator answered %', v_json; end if;
     if (select e.actor_role from public.booking_events e where e.booking_id = v_past and e.kind = 'attended') is distinct from 'branch_admin' then raise exception 'PROBE: the history does not say the administrator marked it'; end if;
     update public.bookings set promotion_applied = '{"promotion_title":"Probe","discount_amount":10,"final_amount":90}'::jsonb where id = v_past;
-    if public.mark_booking_attendance_command(v_past, v_biz, v_owner, true) -> 'promotion_info' ->> 'final_amount' <> '90'
-       or public.mark_booking_attendance_command(v_past, v_biz, v_here, true) -> 'promotion_info' <> 'null'::jsonb then raise exception 'PROBE: an administrator is told a sum'; end if;
-    if public.mark_booking_attendance_command(v_past2, v_biz, v_here, false) ->> 'status' <> 'no_show' then raise exception 'PROBE: «Не пришёл» of an administrator'; end if;
+    if public.mark_booking_attendance_command(v_past, v_biz, v_owner, true) -> 'promotion_info' ->> 'final_amount' is distinct from '90'
+       or public.mark_booking_attendance_command(v_past, v_biz, v_here, true) -> 'promotion_info' is distinct from 'null'::jsonb then raise exception 'PROBE: an administrator is told a sum'; end if;
+    if public.mark_booking_attendance_command(v_past2, v_biz, v_here, false) ->> 'status' is distinct from 'no_show' then raise exception 'PROBE: «Не пришёл» of an administrator'; end if;
     if public.administrator_client_phone(v_past, v_here) <> '+996555000141' or public.administrator_client_phone(v_past, v_here) <> '+996555000141' then raise exception 'PROBE: an administrator does not open a number'; end if;
     -- A statement of its own: it must see the rows the calls above wrote.
     if (select count(*) from public.business_admin_log where actor_id = v_here and action = 'phone' and booking_id = v_past) <> 1 then raise exception 'PROBE: a number is opened or counted otherwise'; end if;
-    if public.booking_history(v_future, v_here) -> 'actions' ->> 'can_cancel' <> 'true' then raise exception 'PROBE: an administrator does not cancel'; end if;
+    if public.booking_history(v_future, v_here) -> 'actions' ->> 'can_cancel' is distinct from 'true' then raise exception 'PROBE: an administrator does not cancel'; end if;
     -- A real cancellation by somebody who is an administrator and nothing else.
     insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_id, client_name, client_phone)
         select x.id, v_biz, v_branch, v_cut, v_staff, v_start + x.h * interval '1 hour', v_start + x.h * interval '1 hour' + interval '15 minutes', 'confirmed', null, 'Probe Guest', '+996555000144'
           from (values (v_cancel, 99), (v_take, 100), (v_take2, 102)) x(id, h);
     v_json := public.cancel_booking_by_business(v_cancel, v_biz, v_here, 'client_asked', null);
-    if v_json ->> 'already_cancelled' <> 'false' or (select status::text from public.bookings where id = v_cancel) <> 'cancelled'
+    if v_json ->> 'already_cancelled' is distinct from 'false' or (select status::text from public.bookings where id = v_cancel) <> 'cancelled'
        or (select e.actor_role || ' ' || e.reason_code from public.booking_events e where e.booking_id = v_cancel and e.kind = 'cancelled' and e.actor_id = v_here) is distinct from 'branch_admin client_asked' then
         raise exception 'PROBE: an administrator did not cancel';
     end if;
@@ -212,7 +212,7 @@ begin
     -- Their own visit follows the master's rules: finished in the shift while «Финансы» are on, and never «Не пришёл».
     if pg_temp.said(format('select public.mark_booking_attendance_command(%L, %L, %L, true)::text', v_own_past, v_biz, v_both)) <> 'ATTENDANCE_NEEDS_SHIFT'
        or pg_temp.said(format('select public.mark_booking_attendance_command(%L, %L, %L, false)::text', v_own_past, v_biz, v_both)) <> 'BOOKING_FORBIDDEN'
-       or public.mark_booking_attendance_command(v_own_past, v_biz, v_here, false) ->> 'status' <> 'no_show' then
+       or public.mark_booking_attendance_command(v_own_past, v_biz, v_here, false) ->> 'status' is distinct from 'no_show' then
         raise exception 'PROBE: an administrator finishes their own visit past the shift';
     end if;
     -- Onto their own card, moved or made, a booking opens its number: written down and counted. Onto another card it does not.

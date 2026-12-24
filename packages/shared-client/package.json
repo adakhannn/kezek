@@ -24,6 +24,7 @@
     "./clientImport": "./src/clientImport.ts",
     "./serviceTemplates": "./src/serviceTemplates.ts",
     "./slots": "./src/slots.ts",
+    "./queueBoard": "./src/queueBoard.ts",
     "./clientChat": "./src/clientChat.ts",
     "./dayCalendar": "./src/dayCalendar.ts",
     "./favorites": "./src/favorites.ts",
@@ -36,8 +37,7 @@
     "./teamWeek": "./src/teamWeek.ts",
     "./scheduleCycle": "./src/scheduleCycle.ts",
     "./timeOffRequests": "./src/timeOffRequests.ts",
-    "./supabaseProxy": "./src/supabaseProxy.ts",
-    "./generated-sdk": "./src/generated-sdk/index.ts"
+    "./supabaseProxy": "./src/supabaseProxy.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",

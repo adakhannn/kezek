@@ -3,6 +3,7 @@
 
 import StaffAvatarUpload from './avatar/StaffAvatarUpload';
 import { StaffOnboarding } from './components/StaffOnboarding';
+import { StaffQueueBlock } from './components/StaffQueueBlock';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { StaffRankingCard } from '@/components/rankings/RankingCards';
@@ -31,6 +32,8 @@ type ServiceInfo = {
 export default function StaffCabinet({
                                          userId: _userId,
                                          staffId,
+                                         bizId,
+                                         queue,
                                          staffName,
                                          avatarUrl,
                                          branch,
@@ -40,6 +43,9 @@ export default function StaffCabinet({
                                      }: {
     userId: string;
     staffId: string;
+    bizId: string;
+    /** The live queue is on, and this master takes it (or still serves it). */
+    queue: boolean;
     staffName: string;
     avatarUrl: string | null;
     branch: BranchInfo | null;
@@ -72,6 +78,7 @@ export default function StaffCabinet({
         <main className="min-h-screen">
             <div className="mx-auto max-w-6xl px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
                 <StaffOnboarding />
+                {queue ? <StaffQueueBlock staffId={staffId} bizId={bizId} services={services} /> : null}
                 {/* Информация о сотруднике */}
                 <Card variant="elevated" className="p-4 sm:p-6">
                     <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-4 sm:mb-6">

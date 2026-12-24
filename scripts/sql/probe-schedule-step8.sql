@@ -80,7 +80,7 @@ begin
     if pg_temp.plan(v_saver, v_today + 12) <> v_north || ' week [{"end": "18:00", "start": "14:00"}] []' then
         raise exception 'PROBE: a later save with an earlier start does not win: %', pg_temp.plan(v_saver, v_today + 12);
     end if;
-    if public.read_staff_schedule_draft(v_saver, v_biz, v_today + 12, 'week') -> 'days' -> '1' -> 'intervals' <> '[{"start":"14:00","end":"18:00"}]' then
+    if public.read_staff_schedule_draft(v_saver, v_biz, v_today + 12, 'week') -> 'days' -> '1' -> 'intervals' is distinct from '[{"start":"14:00","end":"18:00"}]' then
         raise exception 'PROBE: the week form shows another week';
     end if;
     -- South is closed on Sundays: the week has none.
@@ -118,8 +118,8 @@ begin
         if v_text <> 'SCHEDULE_FORBIDDEN' then raise exception 'PROBE: transferred by %: %', v_user, v_text; end if;
     end loop;
     v_json := public.transfer_staff_home(v_mover, v_biz, v_owner, v_north, v_south);
-    if v_json ->> 'note' <> 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED' or (v_json ->> 'moved_weeks')::int <> 2
-       or v_json -> 'left_bookings' <> jsonb_build_object('total', 1, 'ids', jsonb_build_array(v_booking)) then
+    if v_json ->> 'note' is distinct from 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED' or (v_json ->> 'moved_weeks')::int is distinct from 2
+       or v_json -> 'left_bookings' is distinct from jsonb_build_object('total', 1, 'ids', jsonb_build_array(v_booking)) then
         raise exception 'PROBE: the transfer answered %', v_json;
     end if;
     if (select branch_id from public.staff where id = v_mover) <> v_south
@@ -139,7 +139,7 @@ begin
         raise exception 'PROBE: the planned week after the transfer: %', pg_temp.plan(v_mover, v_today + 15);
     end if;
     -- The next week saved by hand starts from the revisions the transfer used.
-    if public.read_staff_schedule_draft(v_mover, v_biz, v_today + 1, 'week') ->> 'branchId' <> v_south::text then raise exception 'PROBE: the week form after the transfer'; end if;
+    if public.read_staff_schedule_draft(v_mover, v_biz, v_today + 1, 'week') ->> 'branchId' is distinct from v_south::text then raise exception 'PROBE: the week form after the transfer'; end if;
 
     -- ---------------------------------------------------------------- 3. the two copies of the calculation agree
     select count(*) into v_mismatch from private.schedule_planned_days(array[v_saver, v_mover], v_today - 1, v_today + 30) p
@@ -151,7 +151,7 @@ begin
     perform public.publish_staff_schedule(v_sick, v_biz, v_owner, 0, 'week', v_today, v_north, v_week);
     insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, reason, created_by)
         values (v_biz, v_sick, v_today - 3, v_today + 5, 'Probe sick', v_owner) returning id into v_absence;
-    if public.schedule_effective_day(v_sick, v_today) ->> 'source' <> 'absence' then raise exception 'PROBE: the absence is not in force'; end if;
+    if public.schedule_effective_day(v_sick, v_today) ->> 'source' is distinct from 'absence' then raise exception 'PROBE: the absence is not in force'; end if;
     foreach v_user in array array[v_admin, v_stranger] loop
         v_text := pg_temp.refusal(format(c_end, v_user, v_biz, v_sick, v_absence));
         if v_text <> 'SCHEDULE_FORBIDDEN' then raise exception 'PROBE: ended early by %: %', v_user, v_text; end if;
@@ -160,13 +160,13 @@ begin
     if v_text <> 'ABSENCE_NOT_FOUND' then raise exception 'PROBE: another master''s absence: %', v_text; end if;
     v_json := public.end_staff_absence_early(v_coowner, v_biz, v_sick, v_absence);
     v_rest := (v_json -> 'remainder' ->> 'id')::uuid;
-    if (v_json ->> 'works_from')::date <> v_today or (v_json -> 'remainder' ->> 'date_from')::date <> v_today - 3
-       or (v_json -> 'remainder' ->> 'date_to')::date <> v_today - 1 then raise exception 'PROBE: ended early %', v_json; end if;
+    if (v_json ->> 'works_from')::date is distinct from v_today or (v_json -> 'remainder' ->> 'date_from')::date is distinct from v_today - 3
+       or (v_json -> 'remainder' ->> 'date_to')::date is distinct from v_today - 1 then raise exception 'PROBE: ended early %', v_json; end if;
     if not exists (select 1 from public.staff_time_off where id = v_absence and cancelled_by = v_coowner and cancelled_at is not null)
        or not exists (select 1 from public.staff_time_off where id = v_rest and ended_early_from = v_absence and created_by = v_coowner
                           and reason = 'Probe sick' and cancelled_at is null) then raise exception 'PROBE: the history of the early end'; end if;
     if public.schedule_effective_day(v_sick, v_today) ->> 'source' = 'absence' or public.schedule_effective_day(v_sick, v_today + 5) ->> 'source' = 'absence'
-       or public.schedule_effective_day(v_sick, v_today - 1) ->> 'source' <> 'absence' then raise exception 'PROBE: the days after the early end'; end if;
+       or public.schedule_effective_day(v_sick, v_today - 1) ->> 'source' is distinct from 'absence' then raise exception 'PROBE: the days after the early end'; end if;
     v_text := pg_temp.refusal(format(c_end, v_owner, v_biz, v_sick, v_absence));
     if v_text <> 'ABSENCE_CHANGED' then raise exception 'PROBE: ended twice: %', v_text; end if;
     -- 20261231340200: a business refusal, PT409; never 40001, which PostgREST retries without end.
@@ -181,7 +181,7 @@ begin
     -- Starting today: cancelled whole. Starting later: that is «Отменить».
     insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, created_by) values (v_biz, v_sick, v_today, v_today + 1, v_owner) returning id into v_absence;
     v_json := public.end_staff_absence_early(v_owner, v_biz, v_sick, v_absence);
-    if v_json -> 'remainder' <> 'null'::jsonb or not exists (select 1 from public.staff_time_off where id = v_absence and cancelled_at is not null)
+    if v_json -> 'remainder' is distinct from 'null'::jsonb or not exists (select 1 from public.staff_time_off where id = v_absence and cancelled_at is not null)
        or exists (select 1 from public.staff_time_off where ended_early_from = v_absence) then raise exception 'PROBE: an absence of today %', v_json; end if;
     insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, created_by) values (v_biz, v_sick, v_today + 3, v_today + 4, v_owner) returning id into v_absence;
     v_text := pg_temp.refusal(format(c_end, v_owner, v_biz, v_sick, v_absence));

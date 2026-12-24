@@ -46,7 +46,7 @@ export const serverWhatsAppAssistantRu = {
     'server.whatsAppAssistant.draftExpired': 'Время на подтверждение истекло. Напишите, и я подберу время заново.',
     'server.whatsAppAssistant.slotTaken': 'Это время уже заняли. Напишите, и я подберу другое.',
     'server.whatsAppAssistant.bookingFailed': 'Не получилось записаться этим способом. Запишитесь на странице: {link}',
-    'server.whatsAppAssistant.bookingRetry': 'Не удалось записаться прямо сейчас. Нажмите «Записаться» ещё раз через минуту.',
+    'server.whatsAppAssistant.bookingRetry': 'Ответ о записи не пришёл. Нажмите «Записаться» ещё раз через минуту: второй записи не будет.',
     'server.whatsAppAssistant.staleButton': 'Эта кнопка больше не действует. Напишите, что хотите, и я помогу.',
     'server.whatsAppAssistant.askIntro': 'Здравствуйте! Помогу записаться.',
 } as const;

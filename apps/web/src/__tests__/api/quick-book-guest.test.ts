@@ -34,7 +34,7 @@ test('validates booking payload before the atomic command', async () => {
 
 test('guest success is one atomic command, no second confirmation/provider request', async () => {
     const response = await expectSuccessResponse(await POST(request()));
-    expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+    expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true });
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
     expect(supabase.rpc).toHaveBeenCalledWith('create_confirmed_booking', {
         p_request_id: requestId, p_payload: expect.objectContaining(payload), p_guest_secret: guestSecret, p_actor_id: null,
@@ -42,6 +42,13 @@ test('guest success is one atomic command, no second confirmation/provider reque
     expect(supabase.auth.getUser).not.toHaveBeenCalled();
     expect(supabase.from).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('«Любой мастер» goes on as such; the answer names the one who got the client', async () => {
+    supabase.rpc.mockReturnValue(bookingRpcResult({ data: { booking_id: 'receipt-id', staff_id: 'other-master', confirmed: true }, error: null }));
+    const response = await expectSuccessResponse(await POST(request({ ...payload, any_staff: true })));
+    expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: 'other-master', confirmed: true });
+    expect(supabase.rpc.mock.calls[0][1].p_payload).toMatchObject({ staff_id: payload.staff_id, any_staff: true });
 });
 
 test('normalizes a complex request to one atomic payload', async () => {
@@ -100,7 +107,7 @@ describe('Turnstile captcha (security package 2)', () => {
     test('ON: a verified token creates the booking', async () => {
         global.fetch = siteverify({ success: true, hostname: 'localhost', action: 'guest_booking' }) as unknown as typeof fetch;
         const response = await expectSuccessResponse(await POST(request(payload, { ...identityHeaders, 'X-Turnstile-Token': 'good' })));
-        expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+        expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true });
         expect(global.fetch).toHaveBeenCalledWith('https://challenges.cloudflare.com/turnstile/v0/siteverify', expect.objectContaining({ method: 'POST' }));
         expect(supabase.rpc).toHaveBeenCalledTimes(1);
     });
@@ -116,7 +123,7 @@ describe('Turnstile captcha (security package 2)', () => {
         supabase.maybeSingle.mockResolvedValue({ data: { caller_hash: callerHash, response: { booking_id: 'receipt-id', confirmed: true } }, error: null });
         for (const headers of [identityHeaders, { ...identityHeaders, 'X-Turnstile-Token': 'already-spent' }]) {
             const response = await expectSuccessResponse(await POST(request(payload, headers)));
-            expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+            expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true });
         }
         expect(global.fetch).not.toHaveBeenCalled();
         expect(supabase.from).toHaveBeenCalledWith('booking_creation_requests');

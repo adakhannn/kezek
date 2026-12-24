@@ -27,6 +27,7 @@ import {
     runReceptionQueueAddHttp,
     runReceptionQueueCallNextHttp,
     runReceptionQueueHttp,
+    runStaffDayAheadHttp,
     runStaffQueueActionHttp,
     runStaffQueueAddHttp,
     runStaffQueueCallNextHttp,
@@ -101,6 +102,19 @@ describe('client', () => {
         });
     });
 
+    test('a client without a number is asked for one, and the number goes to the command', async () => {
+        const body = { branch_id: BRANCH, staff_id: null, service_ids: [SERVICE] };
+        admin.rpc.mockResolvedValueOnce({ data: null, error: { message: 'WALK_IN_PHONE_REQUIRED', code: 'P0001' } });
+        const refused = await runQueueJoinHttp(json('http://localhost/api/queue/join', body));
+        expect(refused.status).toBe(400);
+        expect((await refused.json()).error).toBe('client_phone_required');
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { ...body, client_phone: ' +996700111222 ' }))).status).toBe(200);
+        expect(admin.rpc.mock.calls.at(-1)![1].p_payload).toEqual({
+            biz_id: 'biz-1', branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], lat: null, lon: null, accuracy_m: null, client_phone: '+996700111222',
+        });
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { ...body, client_phone: '9'.repeat(40) }))).status).toBe(400);
+    });
+
     test('the website session joins as client_web; the join budget is per account', async () => {
         jest.mocked(resolveRequestAuthContext).mockResolvedValue({ supabase: {}, user: { id: 'client-user' }, authSource: 'cookie' } as never);
         jest.mocked(checkRateLimit).mockResolvedValue({ success: false, limit: 5, remaining: 0, reset: 0, retryAfter: 300 });
@@ -161,7 +175,7 @@ describe('reception', () => {
         jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
         admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' }, error: null });
         const called = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/call`, {}), params({ id: ENTRY }), 'call');
-        expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, released: false } });
+        expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, over_hours: false, finished: [], released: false } });
         expect(admin.rpc).toHaveBeenCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'call', p_actor: 'client-user', p_as: 'reception' });
         expect(scheduleQueueNotification).toHaveBeenCalledWith('event-1');
     });
@@ -214,10 +228,12 @@ describe('reception', () => {
         expect((await response.json()).error).toBe('walk_in_client_unknown');
     });
 
-    test('«Готово» says when it freed a future booking', async () => {
-        admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'done' }, changed: true, moved: false, conflict: null, notify_event_id: null, released: true }, error: null });
-        const done = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/done`, {}), params({ id: ENTRY }), 'done');
-        expect((await done.json()).data.released).toBe(true);
+    test('«Начать» says whom it finished and that the visit goes on after hours; «Вернуть в очередь» is a command like the others', async () => {
+        admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'serving' }, changed: true, moved: true, conflict: null, notify_event_id: null, over_hours: true, finished: [KEY], released: false }, error: null });
+        const started = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/start`, {}), params({ id: ENTRY }), 'start');
+        expect((await started.json()).data).toMatchObject({ over_hours: true, finished: [KEY], released: false });
+        expect((await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/return`, {}), params({ id: ENTRY }), 'return')).status).toBe(200);
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'return', p_actor: 'manager-user', p_as: 'reception' });
     });
 
     test('call-next is scoped by the master\'s business', async () => {
@@ -226,6 +242,34 @@ describe('reception', () => {
         expect((await response.json()).data.conflict).toEqual({ booking_id: 'b2' });
         expect(admin.rpc).toHaveBeenCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'manager-user', p_as: 'reception' });
         expect(scheduleQueueNotification).toHaveBeenCalledWith(null);
+    });
+
+    test('call-next takes the person of the button and «Готово, следующий»; a button of before the change sends nothing', async () => {
+        const url = `http://localhost/api/dashboard/queue/staff/${STAFF}/call-next`;
+        admin.rpc.mockResolvedValue({ data: { entry, changed: true, moved: false, conflict: null, notify_event_id: null }, error: null });
+        await runReceptionQueueCallNextHttp(json(url, { finish_id: KEY, entry_id: ENTRY }), params({ staffId: STAFF }));
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'manager-user', p_as: 'reception', p_finish: KEY, p_expected: ENTRY });
+        expect((await runReceptionQueueCallNextHttp(new Request(url, { method: 'POST' }), params({ staffId: STAFF }))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'manager-user', p_as: 'reception' });
+        for (const body of [{ entry_id: 'somebody' }, { staff_id: STAFF }, { finish_id: 'yes' }, { finish: true }]) {
+            expect((await runReceptionQueueCallNextHttp(json(url, body), params({ staffId: STAFF }))).status).toBe(400);
+        }
+        expect((await runReceptionQueueCallNextHttp(new Request(url, { method: 'POST', body: '{' }), params({ staffId: STAFF }))).status).toBe(400);
+        expect(admin.rpc).toHaveBeenCalledTimes(2);
+    });
+
+    test('who is still ahead of a master, before the shift is closed; only in the own business', async () => {
+        const ahead = { waiting: 2, booked_ahead: 1, next_booking_at: '2026-12-24T09:30:00+00:00' };
+        const read = () => runStaffDayAheadHttp(new Request(`http://localhost/api/dashboard/queue/staff/${STAFF}`), params({ staffId: STAFF }));
+        admin.rpc.mockResolvedValue({ data: ahead, error: null });
+        expect(await (await read()).json()).toEqual({ ok: true, data: ahead });
+        expect(admin.rpc).toHaveBeenCalledWith('staff_day_ahead', { p_staff: STAFF });
+        admin.rpc.mockResolvedValue({ data: null, error: { message: 'db down' } });
+        expect((await read()).status).toBe(500);
+        jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'manager-user', bizId: 'biz-2' } as never);
+        admin.rpc.mockClear();
+        expect((await read()).status).toBe(404);
+        expect(admin.rpc).not.toHaveBeenCalled();
     });
 });
 
@@ -239,6 +283,10 @@ describe('master', () => {
         expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'master-user', p_as: 'staff' });
         await runStaffQueueActionHttp(json(`http://localhost/api/staff/queue/${ENTRY}/done`, {}), params({ id: ENTRY }), 'done');
         expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'done', p_actor: 'master-user', p_as: 'staff' });
+        await runStaffQueueActionHttp(json(`http://localhost/api/staff/queue/${ENTRY}/return`, {}), params({ id: ENTRY }), 'return');
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command_recorded', { p_entry_id: ENTRY, p_action: 'return', p_actor: 'master-user', p_as: 'staff' });
+        await runStaffQueueCallNextHttp(json('http://localhost/api/staff/queue/call-next', { finish_id: KEY, entry_id: ENTRY }));
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'master-user', p_as: 'staff', p_finish: KEY, p_expected: ENTRY });
     });
 
     test('the master adds to the own queue in the branch of the context', async () => {

@@ -157,6 +157,7 @@ export default function StaffScreen() {
             queueBlock={(
                 <StaffQueueBlock
                     staffInfo={staffInfo}
+                    financeOff={financeOff}
                     services={staffServices.data}
                     servicesLoading={staffServices.isLoading}
                     servicesError={!!staffServices.error}

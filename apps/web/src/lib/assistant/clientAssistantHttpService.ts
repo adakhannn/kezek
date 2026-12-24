@@ -478,9 +478,20 @@ async function readTypedPhone(req: Request): Promise<string | undefined | NextRe
         ?? createErrorResponse('invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid'], undefined, 400);
 }
 
+/** Who takes the client: with nobody chosen it may be another master than the card names. Null when it could not be read. */
+async function bookedMaster(scope: DraftScope, bookingId: string): Promise<string | null> {
+    try {
+        const { data } = await scope.admin.from('bookings').select('staff:staff(full_name)').eq('id', bookingId).eq('biz_id', scope.bizId).maybeSingle();
+        const staff = (data as { staff?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null } | null)?.staff;
+        return ((Array.isArray(staff) ? staff[0] : staff)?.full_name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+    } catch {
+        return null;
+    }
+}
+
 /**
- * POST …/drafts/[id]/confirm → {ok, booking_id, already_confirmed}. Does not use the salon's message quota. A client without a
- * number of their own is answered 400 client_phone_required: the card asks for it, and the same draft is confirmed with it.
+ * POST …/drafts/[id]/confirm → {ok, booking_id, already_confirmed, staff_name?}. Does not use the salon's message quota. A client
+ * without a number of their own is answered 400 client_phone_required: the card asks for it, and the same draft is confirmed with it.
  */
 export async function runClientDraftConfirmHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = await resolveDraftScope(req, context, false);
@@ -492,8 +503,10 @@ export async function runClientDraftConfirmHttp(req: Request, context: unknown):
         admin: scope.admin as unknown as ClientDraftRpc, req, bizId: scope.bizId, clientId: scope.client.userId, draftId: scope.draftId, clientPhone,
     });
     switch (result.kind) {
-        case 'confirmed':
-            return createSuccessResponse(undefined, { booking_id: result.bookingId, already_confirmed: result.already });
+        case 'confirmed': {
+            const staffName = await bookedMaster(scope, result.bookingId);
+            return createSuccessResponse(undefined, { booking_id: result.bookingId, already_confirmed: result.already, ...(staffName ? { staff_name: staffName } : {}) });
+        }
         case 'not_found':
             return createErrorResponse('client_assistant_draft_not_found', M['server.clientAssistant.draft.notFound'], undefined, 404);
         case 'expired':

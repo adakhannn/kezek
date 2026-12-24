@@ -79,6 +79,8 @@ export function streamClientChat(
 export type ClientDraftAnswer = {
     ok?: boolean;
     booking_id?: string;
+    /** Who takes the client: with nobody chosen it may be another master than the card named. */
+    staff_name?: string;
     error?: string;
     message?: string;
     details?: { booking_id?: string | null } | null;

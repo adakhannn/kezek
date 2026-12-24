@@ -12,7 +12,7 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
 
 const BUSINESS_COLUMNS =
-    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience';
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience,walk_in_queue_mode';
 const BRANCH_COLUMNS =
     'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
 // The specialty groups the salon page's services (direction C §3.5); specialties are public (20261210090200).
@@ -45,6 +45,8 @@ export type PublicBusiness = {
     cover_url: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: BusinessAudience;
+    /** Clients may join the live queue themselves (docs/WALK_IN_QUEUE.md): the page then asks whether it takes anybody now. */
+    walk_in?: boolean;
 };
 
 export type PublicBranch = {
@@ -148,9 +150,10 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         .limit(1)
         .maybeSingle();
     if (business.error) throw new PublicBusinessReadError('business', business.error);
-    const row = business.data as unknown as PublicBusiness | null;
+    const row = business.data as unknown as (PublicBusiness & { walk_in_queue_mode?: string | null }) | null;
     if (!row) return null;
-    const biz: PublicBusiness = { ...row, cover_url: row.cover_url ?? null, audience: toBusinessAudience(row.audience) };
+    const { walk_in_queue_mode: queueMode, ...shown } = row;
+    const biz: PublicBusiness = { ...shown, cover_url: row.cover_url ?? null, audience: toBusinessAudience(row.audience), walk_in: queueMode === 'clients' };
 
     const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult] = await Promise.all([
         supabase
@@ -224,7 +227,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
 export const PUBLIC_BUSINESS_TTL_S = 60;
 const readPublicBusinessPageCached = unstable_cache(
     (slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug),
-    ['public-business-page-v1'],
+    ['public-business-page-v2'],
     { revalidate: PUBLIC_BUSINESS_TTL_S, tags: ['public-business-page'] },
 );
 

@@ -53,6 +53,10 @@ type Props = {
     onWhatsApp: () => void;
     /** A master or manager reads the booking (B1): no client actions. */
     isStaffView?: boolean;
+    /** The client's place in the live queue is still held: «Моя очередь» instead of the status track (docs/WALK_IN_QUEUE.md). */
+    inQueue?: boolean;
+    /** Opens «Моя очередь»; absent without a connection. */
+    onOpenQueue?: () => void;
     /** The details are the cabinet's offline copy saved then (B4). */
     offlineSavedAt?: string | null;
     onRetry?: () => void;
@@ -95,6 +99,8 @@ export function BookingDetailsSections({
     onCall,
     onWhatsApp,
     isStaffView = false,
+    inQueue = false,
+    onOpenQueue,
     offlineSavedAt = null,
     onRetry,
     canReview = false,
@@ -148,7 +154,7 @@ export function BookingDetailsSections({
     const showWhatsApp = clientActions && !!whatsapp;
     const showReview = canReview && !!onReview;
     // A visit that is over (or cancelled) is repeated; an upcoming one is managed instead.
-    const showRepeat = clientActions && !canCancel && !canReschedule;
+    const showRepeat = clientActions && !inQueue && !canCancel && !canReschedule;
     const branchAddress = shortAddress(booking.branch?.address);
 
     return (
@@ -165,15 +171,20 @@ export function BookingDetailsSections({
             ) : null}
 
             <View style={styles.hero} testID="booking-details-hero">
-                <StatusPill
-                    label={waitsForSalon ? t('cabinet.details.dayClosed.status') : getStatusText(booking.status, locale)}
-                    tone={bookingStatusTone(waitsForSalon ? 'hold' : booking.status)}
-                    style={styles.heroPill}
-                />
+                <View style={styles.heroTop}>
+                    {inQueue ? null : (
+                        <StatusPill
+                            label={waitsForSalon ? t('cabinet.details.dayClosed.status') : getStatusText(booking.status, locale)}
+                            tone={bookingStatusTone(waitsForSalon ? 'hold' : booking.status)}
+                        />
+                    )}
+                    {booking.walk_in ? <Text style={styles.heroLabel} testID="booking-details-walk-in">{t('queue.title')}</Text> : null}
+                </View>
                 <Text style={styles.date} accessibilityRole="header">{dateLine}</Text>
                 <Text style={styles.time}>{timeLine}</Text>
                 <Text style={styles.serviceName} numberOfLines={2}>{servicesTitle}</Text>
                 {heroMeta ? <Text style={styles.heroMeta}>{heroMeta}</Text> : null}
+                {inQueue ? <Text style={styles.heroMeta}>{t('queue.client.visit.hint')}</Text> : null}
                 {waitsForSalon ? <Text style={styles.heroMeta} testID="booking-details-day-closed">{t('cabinet.details.dayClosed.hint')}</Text> : null}
             </View>
 
@@ -220,11 +231,14 @@ export function BookingDetailsSections({
                         <Text style={styles.trackEndText}>
                             {trackEnd === 'no_show' ? t('cabinet.details.track.noShow')
                                 : salonCancelled?.reason_code === 'client_asked' ? t('bookingCancelled.asked')
+                                : booking.walk_in && !isStaffView ? t(booking.cancellation?.by === 'client' ? 'queue.client.closed.clientLeft' : 'queue.client.closed.other')
                                 : salonCancelled ? t('bookingCancelled.byBusiness') : t('cabinet.details.cancelled')}
                         </Text>
                         {cancelReason ? <Text style={styles.trackEndReason} testID="booking-cancel-reason">{t('bookingCancelled.reason', { reason: cancelReason })}</Text> : null}
                     </View>
                 </View>
+            ) : inQueue ? (
+                onOpenQueue ? <Button title={t('queue.client.openTicket')} onPress={onOpenQueue} size="lg" fullWidth testID="booking-details-queue" /> : null
             ) : (
                 <View style={styles.timelineRow} testID="booking-details-track">
                     {timelineSteps.map((step, index) => (

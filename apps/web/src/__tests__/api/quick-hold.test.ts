@@ -38,7 +38,7 @@ test('requires client request identity and valid payload', async () => {
 test.each(['cookie', 'bearer'])('creates one atomic command using verified %s actor on the service client and no provider dispatch', async mode => {
     const headers = { 'Idempotency-Key': requestId, ...(mode === 'bearer' ? { Authorization: 'Bearer synthetic-token' } : {}) };
     const response = await expectSuccessResponse(await POST(request(payload, headers)));
-    expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+    expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: payload.staff_id, confirmed: true });
     expect(admin.rpc).toHaveBeenCalledTimes(1);
     expect(admin.rpc).toHaveBeenCalledWith('create_confirmed_booking', {
         p_request_id: requestId, p_payload: expect.objectContaining(payload), p_guest_secret: null, p_actor_id: 'verified-user',
@@ -46,6 +46,13 @@ test.each(['cookie', 'bearer'])('creates one atomic command using verified %s ac
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(supabase.from).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('«Любой мастер» goes on as such; the answer names the one who got the client', async () => {
+    admin.rpc.mockReturnValue(bookingRpcResult({ data: { booking_id: 'receipt-id', staff_id: 'other-master', confirmed: true }, error: null }));
+    const response = await expectSuccessResponse(await POST(request({ ...payload, any_staff: true })));
+    expect(response.data).toEqual({ booking_id: 'receipt-id', staff_id: 'other-master', confirmed: true });
+    expect(admin.rpc.mock.calls[0][1].p_payload).toMatchObject({ staff_id: payload.staff_id, any_staff: true });
 });
 
 test('payload identity fields cannot replace the verified actor', async () => {

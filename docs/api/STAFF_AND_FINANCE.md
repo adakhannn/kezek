@@ -243,7 +243,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | --- | --- |
 | Доступ | Manager direct; UUID `id`; проверяется принадлежность сотрудника и целевого филиала текущему бизнесу |
 | Limiter | Нет в route |
-| Body | `full_name`, `branch_id`, `is_active`; необязательные `email`, `phone`, `percent_master`, `percent_salon`, `hourly_rate` |
+| Body | `full_name`, `branch_id`, `is_active`; необязательные `email`, `phone`, `percent_master`, `percent_salon`, `hourly_rate`, `walk_in_enabled` |
 | Успех | `data: { transferred: boolean }`; строка staff в ответ не включается |
 | Ошибки | 400 validation при неверном JSON/имени/филиале/сумме процентов; 403 forbidden при недоступном сотруднике; `is_active: false` у активной карточки: если у человека есть права над бизнесом (owner, admin или назначение в `branch_admins`), — только владелец или супер-админ платформы ([checkStaffRemoval](../../apps/web/src/lib/staffRemovalPolicy.ts)), иначе 403 forbidden с текстом, 503 service_unavailable, если права не удалось прочитать; ошибки записей — 400 internal; исключения — по общей обёртке |
 
@@ -257,6 +257,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | `is_active` | Приведение через `!!`; пропуск становится false |
 | `percent_master`, `percent_salon` | Применяются только когда **оба** поля имеют JS-тип number; сумма должна отличаться от 100 не более чем на 0.01. Проверка диапазона каждого 0–100 в этом сервисе отсутствует |
 | `hourly_rate` | Если передан, `null`, NaN или значение <= 0 превращаются в `null`; остальные проходят `Number(...)` |
+| `walk_in_enabled` | «Принимает живую очередь» ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §5). Записывается, только если передан `true` или `false`; установленные версии приложения его не присылают, и значение не меняется |
 
 Сначала обновляются основные поля, затем отдельными запросами выполняются запись аудита финансовых настроек и перенос назначений/основного филиала, если филиал изменился. Ошибка позднего шага не откатывает предыдущие HTTP-запросы к БД. Ошибка вставки аудита не проверяется. При установленном SQL guard explicit scheduling прямое изменение основного филиала может быть отклонено; для перевода существует отдельный endpoint ниже. HTTP 200 не доказывает полноту аудита.
 
@@ -428,7 +429,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/staff/[id] -->
 
-`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (страница сайта тогда не показывает и балл в шапке). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
+`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (страница сайта тогда не показывает и балл в шапке), `walkIn` — `{ accepts }`: «Принимает живую очередь», или `null`, если очередь у бизнеса выключена либо значение не прочиталось: переключатель тогда не показывается. 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
 
 #### GET `/api/dashboard/staff/[id]/schedule-context`
 
@@ -793,7 +794,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 ## Живая очередь мастера
 
-Очередь мастера в приложении ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: `getStaffContextForRequest` (`X-Kezek-Staff-Id` для мастера нескольких бизнесов); только своя очередь: SQL сверяет `staff.user_id` с актором. Limiter — route `normal`. «Позвать» отправляет «Мастер готов» сразу, как на ресепшене. Ответы и ошибки — как у ресепшена ([BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)).
+Очередь мастера в кабинете на сайте (`/staff`) и в приложении ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: `getStaffContextForRequest` (`X-Kezek-Staff-Id` для мастера нескольких бизнесов); только своя очередь: SQL сверяет `staff.user_id` с актором. Limiter — route `normal`. «Позвать» отправляет «Мастер готов» сразу, как на ресепшене. Талон, «ответ команды» и ошибки — как у ресепшена ([BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)). «Убрать» у мастера нет.
 
 ### GET `/api/staff/queue`
 
@@ -801,7 +802,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Успех | `data: { queue_day, settings, staff: [ { staff_id, name, working_today, shift, entries[] } ] }` — один мастер (сам) |
+| Успех | `data: { queue_day, settings, staff[] }` — как `GET /api/dashboard/queue`, один мастер (сам), его талоны и записи всех филиалов. У него же `ahead: { waiting, booked_ahead, next_booking_at }` — кто ещё впереди сегодня, для вопроса «Закрыть смену?» ([поля](BUSINESS_WORKFLOWS.md#get-apidashboardqueuestaffstaffid)); у ресепшена `ahead` — `null` |
 | Ошибки | 401/403/400 карточки сотрудника; ошибки очереди |
 
 ### POST `/api/staff/queue`
@@ -821,7 +822,7 @@ Body — строгая `recordStaffPayoutSchema`:
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/call`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict, released }` |
+| Успех | ответ команды |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/start`
@@ -831,7 +832,7 @@ Body — строгая `recordStaffPayoutSchema`:
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/start`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict, released }` |
+| Успех | ответ команды |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/done`
@@ -841,7 +842,7 @@ Body — строгая `recordStaffPayoutSchema`:
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/done`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict, released }` |
+| Успех | ответ команды |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/skip`
@@ -851,8 +852,18 @@ Body — строгая `recordStaffPayoutSchema`:
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/skip`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict, released }` |
+| Успех | ответ команды |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/return`
+
+<!-- api-contract: POST /api/staff/queue/[id]/return -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | как `POST /api/dashboard/queue/[id]/return`, только для своих талонов |
+| Успех | ответ команды |
+| Ошибки | 403 `forbidden` для чужого талона; 404; 409 `walk_in_already_queued`, `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/staff/queue/call-next`
 
@@ -860,9 +871,9 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Что | «Позвать следующего» в своей очереди |
-| Успех | `data: { entry, changed, moved, conflict, released }` |
-| Ошибки | 409 `walk_in_queue_empty`; ошибки очереди |
+| Что | «Позвать следующего» и «Готово, следующий» в своей очереди |
+| Вход | как `POST /api/dashboard/queue/staff/[staffId]/call-next`: необязательное тело `{ finish_id?, entry_id? }` |
+| Успех | ответ команды |
+| Ошибки | 400 `validation`; 409 `walk_in_queue_empty`; ошибки очереди |
 
-Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
-
+Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261231690000_queue_real_time.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).

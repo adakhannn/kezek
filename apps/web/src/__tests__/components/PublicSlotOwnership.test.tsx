@@ -33,15 +33,15 @@ test('empty input cancels the debounce and immediately exposes neither stale slo
     expect(rpc).not.toHaveBeenCalled();
 });
 
-test('single-service requests scope SQL to selected staff; any uses bounded page RPC', async () => {
-    rpc.mockResolvedValueOnce({ data: [slot()], error: null }).mockResolvedValueOnce({ data: { slots: [slot()], next_cursor: null }, error: null });
+test('single-service requests scope SQL to selected staff; any asks for every start of the branch', async () => {
+    rpc.mockResolvedValue({ data: [slot()], error: null });
     const { result, rerender } = renderHook(props => useSlotsLoader(props), { initialProps: base });
     await tick();
     expect(rpc).toHaveBeenLastCalledWith('get_free_slots_service_day_v2', expect.objectContaining({ p_staff_id: 'staff-a' }));
     rerender({ ...base, staffId: 'any' });
     expect(result.current.slots).toEqual([]);
     await tick();
-    expect(rpc).toHaveBeenLastCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_staff_id: null, p_cursor: null, p_limit: 100 }));
+    expect(rpc).toHaveBeenLastCalledWith('get_free_slots_any_master_v1', { p_biz_id: 'biz-a', p_branch_id: 'branch-a', p_day: '2030-01-05', p_service_ids: ['service-a'] });
     expect(rpc).toHaveBeenCalledTimes(2);
 });
 
@@ -129,68 +129,22 @@ test('outer booking filter keeps slots hidden until its own response and ignores
     rerender({ ...params, serviceIds: [], serviceId: '' });
     expect(result.current).toMatchObject({ slots: [], slotsLoading: false });
 });
-const nextCursor = { v: 1, scope: 'scope-a', staff_id: 'staff-a', start_at: null };
-test('any-staff empty intermediate page preserves continuation and loads only on demand', async () => {
-    rpc.mockResolvedValueOnce({ data: { slots: [], next_cursor: nextCursor }, error: null })
-        .mockResolvedValueOnce({ data: { slots: [slot(), slot(undefined, { staff_id: 'staff-b' })], next_cursor: null }, error: null });
-    const { result } = renderHook(() => useSlotsLoader({ ...base, staffId: 'any' }));
-    await tick();
-    expect(result.current).toMatchObject({ slots: [], loading: false, hasMore: true, error: null });
-    await tick(1000); expect(rpc).toHaveBeenCalledTimes(1);
-    await act(async () => { result.current.loadMore(); result.current.loadMore(); });
-    expect(rpc).toHaveBeenCalledTimes(2);
-    expect(rpc).toHaveBeenLastCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_cursor: nextCursor }));
-    expect(result.current.slots.map(value => value.staff_id)).toEqual(['staff-a', 'staff-b']);
-    expect(result.current.hasMore).toBe(false);
-});
 
-test('complex any-staff pagination uses the same bounded RPC and full duration', async () => {
-    rpc.mockResolvedValue({ data: { slots: [], next_cursor: null }, error: null });
-    renderHook(() => useSlotsLoader({ ...base, staffId: 'any', serviceIds: ['service-a', 'service-b'],
+test('any master: every selected service goes along, each time keeps the master the database names', async () => {
+    const later = slot('2030-01-05T11:00:00Z', { staff_id: 'staff-b' });
+    rpc.mockResolvedValue({ data: [slot(), later], error: null });
+    const { result } = renderHook(() => useSlotsLoader({ ...base, staffId: 'any', serviceIds: ['service-b', 'service-a'],
         servicesFiltered: [{ id: 'service-a', duration_min: 30 }, { id: 'service-b', duration_min: 60 }] }));
     await tick();
-    expect(rpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({
-        p_service_id: null, p_duration_min: 90, p_branch_id: 'branch-a', p_limit: 100,
-    }));
+    expect(rpc).toHaveBeenCalledWith('get_free_slots_any_master_v1', expect.objectContaining({ p_service_ids: ['service-a', 'service-b'], p_branch_id: 'branch-a' }));
+    expect(result.current.slots).toEqual([slot(), later]);
+    expect(result.current).toMatchObject({ loading: false, error: null });
 });
 
-test('late next-page response cannot append slots or cursor after a filter change', async () => {
-    const pending = deferred<{ data: { slots: Slot[]; next_cursor: null }; error: null }>();
-    rpc.mockResolvedValueOnce({ data: { slots: [slot()], next_cursor: nextCursor }, error: null })
-        .mockReturnValueOnce(pending.promise)
-        .mockResolvedValueOnce({ data: { slots: [slot('2030-01-05T15:00:00Z')], next_cursor: null }, error: null });
-    const { result, rerender } = renderHook(props => useSlotsLoader(props), { initialProps: { ...base, staffId: 'any' } });
-    await tick();
-    await act(async () => result.current.loadMore());
-    expect(result.current.loadingMore).toBe(true);
-    rerender({ ...base, staffId: 'any', bizId: 'biz-b' });
-    expect(result.current.slots).toEqual([]);
-    await tick();
-    const fresh = result.current.slots;
-    await act(async () => pending.resolve({ data: { slots: [slot('2030-01-05T16:00:00Z')], next_cursor: null }, error: null }));
-    expect(result.current.slots).toBe(fresh);
-    expect(result.current).toMatchObject({ hasMore: false, loadingMore: false });
-});
-
-test('next-page failure retains visible slots and cursor for an explicit retry', async () => {
-    rpc.mockResolvedValueOnce({ data: { slots: [slot()], next_cursor: nextCursor }, error: null })
-        .mockRejectedValueOnce(new Error('synthetic network failure'))
-        .mockResolvedValueOnce({ data: { slots: [slot(undefined, { staff_id: 'staff-b' })], next_cursor: null }, error: null });
-    const { result } = renderHook(() => useSlotsLoader({ ...base, staffId: 'any' }));
-    await tick();
-    await act(async () => result.current.loadMore());
-    expect(result.current.slots).toEqual([slot()]);
-    expect(result.current).toMatchObject({ hasMore: true, loadingMore: false, error: null });
-    expect(result.current.moreError).toEqual(expect.any(String));
-    await act(async () => result.current.loadMore());
-    expect(result.current.slots).toHaveLength(2);
-    expect(rpc.mock.calls[1][1].p_cursor).toEqual(rpc.mock.calls[2][1].p_cursor);
-});
-
-test('malformed page data fails visibly instead of masquerading as final availability', async () => {
-    rpc.mockResolvedValue({ data: [], error: null });
+test('a malformed answer fails visibly instead of masquerading as final availability', async () => {
+    rpc.mockResolvedValue({ data: { slots: [], next_cursor: null }, error: null });
     const { result } = renderHook(() => useSlotsLoader({ ...base, staffId: 'any' }));
     await tick();
     expect(result.current.error).toEqual(expect.any(String));
-    expect(result.current).toMatchObject({ slots: [], loading: false, hasMore: false });
+    expect(result.current).toMatchObject({ slots: [], loading: false });
 });

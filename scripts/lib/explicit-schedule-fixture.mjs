@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, applyStatusCorrection, liveFunctionSql,
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationFunctionsWhereExist, applyMigrationWhereObjectsExist, applyOldScheduleRemoval, applyStatusCorrection, installOnlineRules, liveFunctionSql,
     withoutOldScheduleTables } = require('./live-schema.cjs');
 
 export const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -97,8 +97,8 @@ async function installBookingWriters(sql, baseline) {
     const overLimitText = await migration(overLimit);
     await sql(`${part(overLimitText, overLimit, 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;')}to anon, authenticated, service_role;`);
     await sql(part(overLimitText, overLimit, 'CREATE OR REPLACE FUNCTION public.get_free_slots_service_day_v2(', '-- The same grants as before'));
-    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
-    await sql(liveFunctionSql('private.online_hidden_staff(uuid,uuid)'));
+    // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).
+    await installOnlineRules(sql);
 }
 
 /** The assertLiveFunctions stub of the "tariffs not launched" billing_launched() of installBookingWriters. */
@@ -160,7 +160,7 @@ create table public.branch_working_hours(id uuid primary key default gen_random_
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
     service_id uuid, staff_id uuid not null, client_id uuid, status public.booking_status not null default 'hold',
     start_at timestamptz not null, end_at timestamptz not null, expires_at timestamptz,
-    client_name text, client_phone text, client_email text,
+    client_name text, client_phone text, client_email text, source text default 'public',
     time_range tstzrange generated always as (tstzrange(start_at, end_at, '[)')) stored,
     constraint no_overlap exclude using gist (staff_id with =, time_range with &&)
         where (status in ('hold', 'confirmed', 'paid')));
@@ -208,6 +208,10 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     await applyOldScheduleRemoval(sql);
     // 20261231660000: the booking guard lets the owner correct «no_show» of a visit that took place.
     await applyStatusCorrection(sql);
+    // 20261231680000: a visit of the live queue over somebody's time holds no time of the calendar.
+    // Its last function corrects a finished visit and its money: there are no shifts here (test-booking-events-db.mjs and the queue suites).
+    const offCalendar = '20261231680000_queue_visits_off_calendar.sql';
+    await sql(`${part(await migration(offCalendar), offCalendar, '\nbegin;\n', '\ncreate or replace function public.correct_booking_status_command(')}\ncommit;`);
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

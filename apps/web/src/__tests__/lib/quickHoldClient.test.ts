@@ -1,3 +1,4 @@
+import { getBookingRequestHeaders } from '@/lib/bookingRequestClient';
 import {
     createQuickHoldBooking,
     QuickHoldClientError,
@@ -34,6 +35,19 @@ describe('quickHoldClient', () => {
                 { fetchImpl: fetchImpl as unknown as typeof fetch },
             ),
         ).resolves.toEqual({ bookingId: 'booking-123' });
+    });
+
+    it('«Любой мастер»: another master for the same time is the same attempt; a chosen master is a part of it', async () => {
+        const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { booking_id: 'booking-123', confirmed: true } }) });
+        const visit = { biz_id: 'biz', branch_id: 'branch', service_id: 'service', start_at: '2026-03-21T10:00:00Z' };
+        jest.mocked(getBookingRequestHeaders).mockClear();
+        for (const staff_id of ['first', 'second']) await createQuickHoldBooking({ ...visit, staff_id, any_staff: true, client_phone: '+996555123456' }, { fetchImpl: fetchImpl as unknown as typeof fetch });
+        await createQuickHoldBooking({ ...visit, staff_id: 'first' }, { fetchImpl: fetchImpl as unknown as typeof fetch });
+        expect(jest.mocked(getBookingRequestHeaders).mock.calls).toEqual([
+            [{ ...visit, any_staff: true }, false], [{ ...visit, any_staff: true }, false], [{ ...visit, staff_id: 'first' }, false],
+        ]);
+        // The master shown goes with the request all the same: the database tries that one first.
+        expect(fetchImpl.mock.calls.map(([, init]) => JSON.parse(init.body).staff_id)).toEqual(['first', 'second', 'first']);
     });
 
     it('returns booking id from direct top-level payload', async () => {

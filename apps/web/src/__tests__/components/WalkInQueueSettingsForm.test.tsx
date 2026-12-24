@@ -44,6 +44,14 @@ test('saves the mode and the limits (clamped to the database bounds) as walkInQu
     expect(await screen.findByText(walkInQueueRu['queue.settings.saved'])).toBeTruthy();
 });
 
+test('how the queue lives with bookings by time is told where it is switched on, also while it is off', () => {
+    render(<WalkInQueueSettingsForm bizId="biz-1" initial={initial} />);
+    const together = screen.getByTestId('walk-in-together');
+    expect(together.querySelector('summary')?.textContent).toBe(walkInQueueRu['queue.settings.together']);
+    expect([...together.querySelectorAll('li')].map((line) => line.textContent)).toEqual(
+        (['free', 'sooner', 'later', 'online', 'staff'] as const).map((key) => walkInQueueRu[`queue.settings.together.${key}`]));
+});
+
 test('a refused save shows the server message', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ ok: false, message: 'Проверьте значения' }) });
     render(<WalkInQueueSettingsForm bizId="biz-1" initial={{ ...initial, mode: 'staff' }} />);

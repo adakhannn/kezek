@@ -14,12 +14,18 @@ type ErrorWithDetails = {
     details?: string;
     hint?: string;
     code?: string;
+    /** The HTTP status of the booking endpoints' answer. */
+    status?: number;
 };
 
 export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string): string {
     if (e && typeof e === 'object') {
         const errorObj = e as ErrorWithDetails;
         const rawMessage = errorObj.message || '';
+
+        if (isAnswerLost(e)) return t('booking.error.noAnswer');
+        // Not an answer of the booking endpoints (a gateway, a firewall): it has nothing a client could read.
+        if (typeof errorObj.status === 'number' && !errorObj.code) return t('booking.error.technical');
 
         // The booking limits (20261201090000): a friendly text in the page language, never the raw answer.
         const limitKey = bookingLimitErrorKey(errorObj.code);
@@ -65,6 +71,11 @@ export function isBookingLimitError(e: unknown): boolean {
     return Boolean(e && typeof e === 'object' && bookingLimitErrorKey((e as { code?: unknown }).code));
 }
 
+/** Somebody else has taken the time: expected, the free times are shown again. */
+export function isSlotUnavailableError(e: unknown): boolean {
+    return Boolean(e && typeof e === 'object' && (e as { code?: unknown }).code === 'booking_slot_unavailable');
+}
+
 /** A refusal by the guest booking captcha (captcha_required / captcha_failed): expected, not a fault. */
 export function isCaptchaError(e: unknown): boolean {
     const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
@@ -91,6 +102,16 @@ export function isNetworkError(e: unknown): boolean {
         }
     }
     return false;
+}
+
+/**
+ * No answer about the booking came: the connection broke, the server was late, or its answer said nothing of the visit. The visit may be
+ * booked; the same press sends the same request again, so there will be no second one.
+ */
+export function isAnswerLost(e: unknown): boolean {
+    if (isNetworkError(e)) return true;
+    const { status, code } = (e && typeof e === 'object' ? e : {}) as ErrorWithDetails;
+    return typeof status === 'number' && (status < 400 || (status >= 500 && code !== 'service_unavailable'));
 }
 
 /**

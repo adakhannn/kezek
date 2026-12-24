@@ -280,6 +280,7 @@ function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }:
                     <Text style={styles.bookingMeta}>
                         {formatDate(booking.start_at, locale, tz)} · {start}–{formatTime(booking.end_at, tz)}
                     </Text>
+                    {booking.walkIn ? <Text style={styles.bookingMeta} testID={`staff-booking-walk-in-${booking.id}`}>{t('queue.title')}</Text> : null}
                 </View>
                 <View style={styles.bookingTrailing}>
                     <BookingStatusPill status={booking.status} />

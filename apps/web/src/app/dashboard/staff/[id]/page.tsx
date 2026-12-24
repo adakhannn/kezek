@@ -34,6 +34,7 @@ export default async function Page({
             ratingScore={detail.data.ratingScore}
             // Audit P2: «Индекс работы» (block and header badge) only with a branch in an open ranking city.
             ratingWeights={detail.data.workIndexOpen ? detail.data.ratingWeights : null}
+            walkIn={detail.data.walkIn}
         />
     );
 }

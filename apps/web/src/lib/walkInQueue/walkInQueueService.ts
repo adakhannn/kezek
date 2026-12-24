@@ -1,6 +1,7 @@
 import type { CancelReason } from '@core-domain/booking';
 import { NextResponse } from 'next/server';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
@@ -22,7 +23,8 @@ export type QueueRpcPort = {
 /** Who acts in SQL terms: the reception (owner, admin, manager, branch admin), the master, the client. */
 export type QueueActorRole = 'reception' | 'staff' | 'client';
 export type QueueOrigin = 'client_app' | 'client_web' | 'reception' | 'staff';
-export type QueueAction = 'call' | 'start' | 'done' | 'skip' | 'remove' | 'leave';
+/** `return`: «Вернуть в очередь», within an hour after «Не подошёл» (20261231690000). */
+export type QueueAction = 'call' | 'start' | 'done' | 'skip' | 'remove' | 'return' | 'leave';
 
 type Failure = readonly [error: string, message: string, status: number];
 
@@ -37,6 +39,7 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     WALK_IN_NO_TIME_TODAY: ['walk_in_no_time_today', m['server.queue.noTimeToday'], 409],
     WALK_IN_WAIT_TOO_LONG: ['walk_in_wait_too_long', m['server.queue.waitTooLong'], 409],
     WALK_IN_SHIFT_NOT_OPEN: ['walk_in_shift_not_open', m['server.queue.shiftNotOpen'], 409],
+    WALK_IN_SHIFT_CLOSED: ['walk_in_shift_closed', m['server.queue.shiftClosed'], 409],
     WALK_IN_SERVICE_NOT_PERFORMED: ['walk_in_service_not_performed', m['server.queue.serviceNotPerformed'], 409],
     WALK_IN_NOT_WORKING_TODAY: ['walk_in_not_working_today', m['server.queue.notWorkingToday'], 409],
     WALK_IN_STAFF_UNAVAILABLE: ['walk_in_staff_unavailable', m['server.queue.staffUnavailable'], 409],
@@ -46,6 +49,9 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     WALK_IN_DAILY_LIMIT: ['walk_in_daily_limit', m['server.queue.dailyLimit'], 429],
     WALK_IN_LOCATION_REQUIRED: ['location_required', m['server.queue.locationRequired'], 400],
     WALK_IN_LOCATION_IMPRECISE: ['location_imprecise', m['server.queue.locationImprecise'], 400],
+    // The codes of a booking by time (bookingRequestService.ts): the forms open the same phone field.
+    WALK_IN_PHONE_REQUIRED: ['client_phone_required', m['server.queue.phoneRequired'], 400],
+    WALK_IN_PHONE_INVALID: ['invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
     WALK_IN_REQUEST_CONFLICT: ['walk_in_request_conflict', m['server.queue.requestConflict'], 409],
     WALK_IN_INVALID_TRANSITION: ['walk_in_invalid_transition', m['server.queue.invalidTransition'], 409],
     WALK_IN_QUEUE_EMPTY: ['walk_in_queue_empty', m['server.queue.queueEmpty'], 409],
@@ -149,7 +155,11 @@ export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: 
 export type QueueCommandResult = {
     entry: QueueEntryView; changed: boolean; moved: boolean;
     conflict: Record<string, unknown> | null; notifyEventId: string | null;
-    /** «Готово» freed a booking that stayed in the future (20261214090000). */
+    /** The visit goes on past the end of the master's working day. */
+    overHours: boolean;
+    /** The tickets this command has finished: «Готово» itself, or the visit that was going on before «Начать» and «Готово, следующий». */
+    finished: string[];
+    /** Always false since 20261231690000: «Готово» cancels nothing. Installed apps still read it. */
     released: boolean;
 };
 
@@ -161,6 +171,8 @@ function commandResult(data: unknown): QueueCommandResult | null {
         moved: data.moved === true,
         conflict: isRecord(data.conflict) ? data.conflict : null,
         notifyEventId: typeof data.notify_event_id === 'string' ? data.notify_event_id : null,
+        overHours: data.over_hours === true,
+        finished: Array.isArray(data.finished) ? data.finished.filter((id): id is string => typeof id === 'string') : [],
         released: data.released === true,
     };
 }
@@ -185,14 +197,21 @@ export async function commandQueueEntry(
     return data ? { ok: true as const, data } : unexpected(scope, name);
 }
 
-/** walk_in_call_next: «Позвать следующего» of one master. */
+/**
+ * walk_in_call_next: «Позвать следующего» of one master. `finishId` is the visit the screen shows with the master, it ends first («Готово,
+ * следующий»); `expectedId` is the person the button named. A screen that is behind finishes and calls nobody else instead.
+ */
 export async function callNextInQueue(
     db: QueueRpcPort,
-    input: { staffId: string; actorId: string; as: 'reception' | 'staff' },
+    input: { staffId: string; actorId: string; as: 'reception' | 'staff'; finishId?: string | null; expectedId?: string | null },
     scope: string,
 ) {
     const name = 'walk_in_call_next';
-    const result = await call(db, name, { p_staff_id: input.staffId, p_actor: input.actorId, p_as: input.as }, scope);
+    const result = await call(db, name, {
+        p_staff_id: input.staffId, p_actor: input.actorId, p_as: input.as,
+        ...(input.finishId ? { p_finish: input.finishId } : {}),
+        ...(input.expectedId ? { p_expected: input.expectedId } : {}),
+    }, scope);
     if (!result.ok) return result;
     const data = commandResult(result.data);
     return data ? { ok: true as const, data } : unexpected(scope, name);
@@ -222,9 +241,12 @@ export async function readClientEntries(db: QueueRpcPort, clientId: string, scop
     return { ok: true as const, data: result.data as QueueEntryView[] };
 }
 
-/** The command answer of the API: the ticket, whether it moved, and the booking in the way (4.3). */
+/** The command answer of the API: the ticket, whether it moved, the booking by time it goes on over, and whom it finished. */
 export function commandPayload(result: QueueCommandResult) {
-    return { entry: result.entry, changed: result.changed, moved: result.moved, conflict: result.conflict, released: result.released };
+    return {
+        entry: result.entry, changed: result.changed, moved: result.moved, conflict: result.conflict,
+        over_hours: result.overHours, finished: result.finished, released: result.released,
+    };
 }
 
 /**

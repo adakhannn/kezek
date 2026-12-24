@@ -10,7 +10,7 @@ import {
 
 import type { MobileI18nKey } from '../../i18n';
 import type { StaffUpdateBody } from './api';
-import type { StaffCard, StaffRow } from './types';
+import type { StaffCard, StaffDetailPayload, StaffRow } from './types';
 
 /** The website's StaffForm fields; numbers are kept as typed text until saving. */
 export type StaffFormState = {
@@ -23,9 +23,11 @@ export type StaffFormState = {
     percent_master: string;
     percent_salon: string;
     hourly_rate: string;
+    /** «Принимает живую очередь»: there only while the queue is on in the business. */
+    walk_in_enabled?: boolean;
 };
 
-export function staffFormFromCard(staff: StaffCard): StaffFormState {
+export function staffFormFromCard(staff: StaffCard, walkIn?: StaffDetailPayload['walkIn']): StaffFormState {
     const master = Number(staff.percent_master ?? DEFAULT_PERCENT_MASTER);
     const salon = Number(staff.percent_salon ?? DEFAULT_PERCENT_SALON);
     return {
@@ -38,6 +40,7 @@ export function staffFormFromCard(staff: StaffCard): StaffFormState {
         percent_master: String(master),
         percent_salon: String(salon),
         hourly_rate: staff.hourly_rate !== null && staff.hourly_rate !== undefined ? String(staff.hourly_rate) : '',
+        ...(walkIn ? { walk_in_enabled: walkIn.accepts } : {}),
     };
 }
 
@@ -97,6 +100,7 @@ export function validateStaffForm(form: StaffFormState, savedPhone = ''): StaffF
             percent_master: master,
             percent_salon: salon,
             hourly_rate: hourlyRate,
+            ...(form.walk_in_enabled === undefined ? {} : { walk_in_enabled: form.walk_in_enabled }),
         },
     };
 }

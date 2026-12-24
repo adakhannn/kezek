@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { normalizePersonName } from '@core-domain/booking';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { useBooking } from '../../contexts/BookingContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmBooking } from '../../hooks/useConfirmBooking';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useLanguage } from '../../i18n';
-import { getApiErrorCode, getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isNetworkError } from '../../lib/errors';
+import { getApiErrorCode, getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isAnswerLost } from '../../lib/errors';
 import { logError } from '../../lib/log';
 import { RootStackParamList } from '../../navigation/types';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
@@ -32,7 +34,9 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  * the sign-in returns to this step with the selection kept.
  */
 export function useBookingStep6Confirm(navigation: NavigationProp) {
-    const { bookingData, reset } = useBooking();
+    const { bookingData, setSelectedSlot, reset } = useBooking();
+    const queryClient = useQueryClient();
+    const focused = useIsFocused();
     const { showToast } = useToast();
     const { isOffline } = useNetworkStatus();
     const { locale, t } = useLanguage();
@@ -46,9 +50,9 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
     const selectedServices = pickSelectedServices(bookingData.services, serviceIds);
     const selectedService = selectedServices[0];
     const total = summarizeServices(selectedServices);
-    // "Any master": the master of the chosen time is the booking's master (C4).
-    const bookingStaffId =
-        bookingData.staffId === ANY_STAFF ? bookingData.selectedSlot?.staff_id ?? '' : bookingData.staffId;
+    const isAnyStaff = bookingData.staffId === ANY_STAFF;
+    // "Any master": the master listed for the chosen time (C4); the server may give the client to another free one.
+    const bookingStaffId = isAnyStaff ? bookingData.selectedSlot?.staff_id ?? '' : bookingData.staffId;
     const selectedStaff = bookingData.staff.find((staff) => staff.id === bookingStaffId);
     const dateLabel = bookingData.selectedDate ? formatBookingDateLabel(bookingData.selectedDate, locale) : null;
     const priced = selectedServices.length > 1 ? total : selectedService;
@@ -62,6 +66,12 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
 
     const handleFailure = (error: Error) => {
         errorHaptic();
+        if (getApiErrorCode(error) === 'booking_slot_unavailable') {
+            void queryClient.invalidateQueries({ queryKey: ['slots'] });
+            void queryClient.invalidateQueries({ queryKey: ['day-counts'] });
+            setSelectedSlot(null);
+            return;
+        }
         if (getApiErrorCode(error) === 'client_phone_required') {
             phone.ask();
             return;
@@ -79,23 +89,22 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             showToast(captchaMessage, 'error');
             return;
         }
-        const hasNetworkError = isOffline || isNetworkError(error);
+        const answerLost = isOffline || isAnswerLost(error);
 
-        logError('BookingStep6Confirm', 'Create booking failed', {
-            message: error.message,
-            isNetworkError: hasNetworkError,
-        });
+        logError('BookingStep6Confirm', 'Create booking failed', { message: error.message, answerLost });
 
-        if (hasNetworkError) {
-            showToast(t('booking.confirm.offlineError'), 'error');
+        if (answerLost) {
+            showToast(t('booking.confirm.noAnswer'), 'error');
             return;
         }
 
-        showToast(getErrorMessage(error, t('booking.confirm.failed'), t), 'error');
+        // 503 of the booking itself says whether the visit may be booked already; the general text about the service does not.
+        showToast(getApiErrorCode(error) === 'service_unavailable' ? error.message : getErrorMessage(error, t('booking.confirm.failed'), t), 'error');
     };
 
     const { createBooking, isPending } = useConfirmBooking({
-        onSuccess: (bookingId) => {
+        onSuccess: (bookingId, staffId) => {
+            const master = bookingData.staff.find((staff) => staff.id === staffId) ?? selectedStaff;
             // «Вы записаны» replaces the wizard (client design §4.4): Back returns to where the booking
             // started, and the emptied steps are never shown again.
             navigation.dispatch(showBookingDone({
@@ -104,12 +113,23 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
                     ? formatBookingWhen(bookingData.selectedDate, bookingData.selectedSlot, resolveBusinessTimeZone(bookingData.business?.tz), locale)
                     : '',
                 salon: bookingData.business?.name ?? '',
-                master: selectedStaff?.full_name ?? null,
+                master: master?.full_name ?? null,
             }));
             reset();
         },
         onError: handleFailure,
     });
+
+    // The chosen time is gone: the server has just refused it, or the time step under this one read its list again and it was not
+    // there. Without a time nothing can be confirmed, so the client is back at the free times of the day (as on the website).
+    const timeGone = !!bookingData.business && !bookingData.selectedSlot;
+    useEffect(() => {
+        // Behind the sign-in: said once the client is back here. While the booking is being made: it may be the one that took the time.
+        if (!timeGone || !focused || isPending) return;
+        showToast(t('booking.confirm.timeGone'), 'error');
+        navigation.popTo('BookingStep5Time');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [timeGone, focused, isPending]);
 
     const handleCreateBooking = () => {
         if (!bookingData.selectedSlot) {
@@ -128,10 +148,12 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             return;
         }
         // This step is the summary the client confirms; a second «Создать запись?» dialog only added a tap.
+        setSelectedSlot({ ...bookingData.selectedSlot, sent: true });
         createBooking(buildBookingPayload({
             bizId: bookingData.business.id,
             branchId: bookingData.branchId,
             staffId: bookingStaffId,
+            anyStaff: isAnyStaff,
             startAt: bookingData.selectedSlot.start_at,
             services: selectedServices,
             visitorName,
@@ -145,7 +167,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         selectedServices,
         totalDurationMin: total.durationMin,
         selectedStaff,
-        isAnyStaff: bookingData.staffId === ANY_STAFF,
+        isAnyStaff,
         dateLabel,
         priceLabel,
         priceIsRange,

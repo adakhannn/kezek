@@ -82,8 +82,8 @@ begin
         v_json := public.publish_staff_schedule(v_staff, v_biz, v_owner, 1, v_case, v_day, v_branch,
             case v_case when 'day' then jsonb_build_object('day', v_off) else (select jsonb_object_agg(k::text, v_off) from generate_series(1, 7) k) end);
         if v_json ->> 'error' is distinct from 'SCHEDULE_BOOKING_CONFLICT' or v_json ->> 'total' is distinct from '23'
-           or jsonb_array_length(v_json -> 'conflicts') <> 20 or (v_json -> 'conflicts' -> 0 ->> 'id')::uuid <> v_ids[1]
-           or (v_json -> 'conflicts' -> 19 ->> 'id')::uuid <> v_ids[20] or v_json -> 'conflicts' -> 0 ->> 'start_at' is null then
+           or jsonb_array_length(v_json -> 'conflicts') is distinct from 20 or (v_json -> 'conflicts' -> 0 ->> 'id')::uuid is distinct from v_ids[1]
+           or (v_json -> 'conflicts' -> 19 ->> 'id')::uuid is distinct from v_ids[20] or v_json -> 'conflicts' -> 0 ->> 'start_at' is null then
             raise exception 'PROBE: % refusal %', v_case, v_json;
         end if;
     end loop;
@@ -123,14 +123,14 @@ begin
 
     -- The rows of the list, and who gets them.
     v_rows := public.schedule_conflict_bookings(v_owner, v_biz, v_ids);
-    if jsonb_array_length(v_rows) <> 20 or v_rows -> 0 ->> 'timezone' is distinct from 'Asia/Bishkek' or v_rows -> 0 ->> 'client_name' is distinct from 'Probe Client' or v_rows -> 1 ->> 'client_name' is distinct from 'Probe 1'
-       or v_rows -> 0 ->> 'staff_name' is distinct from 'Probe Master' or jsonb_array_length(v_rows -> 0 -> 'services') <> 2
+    if jsonb_array_length(v_rows) is distinct from 20 or v_rows -> 0 ->> 'timezone' is distinct from 'Asia/Bishkek' or v_rows -> 0 ->> 'client_name' is distinct from 'Probe Client' or v_rows -> 1 ->> 'client_name' is distinct from 'Probe 1'
+       or v_rows -> 0 ->> 'staff_name' is distinct from 'Probe Master' or jsonb_array_length(v_rows -> 0 -> 'services') is distinct from 2
        or v_rows -> 0 -> 'services' -> 1 ->> 'name_en' is distinct from 'Color' or v_rows -> 1 -> 'services' -> 0 ->> 'name_ky' is distinct from 'Чач кыркуу'
        or v_rows::text like '%996555%' then
         raise exception 'PROBE: rows %', left(v_rows::text, 900);
     end if;
-    if jsonb_array_length(public.schedule_conflict_bookings(v_coowner, v_biz, v_ids[1:3])) <> 3
-       or jsonb_array_length(public.schedule_conflict_bookings(v_admin, v_biz, v_ids[1:3])) <> 3 then
+    if jsonb_array_length(public.schedule_conflict_bookings(v_coowner, v_biz, v_ids[1:3])) is distinct from 3
+       or jsonb_array_length(public.schedule_conflict_bookings(v_admin, v_biz, v_ids[1:3])) is distinct from 3 then
         raise exception 'PROBE: a manager or the branch admin does not see the list';
     end if;
     if public.schedule_conflict_bookings(v_master, v_biz, v_ids[1:2] || v_staff2_booking) @? ('$[*] ? (@.id == "' || v_staff2_booking || '")')::jsonpath

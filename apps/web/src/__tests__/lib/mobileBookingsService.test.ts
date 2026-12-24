@@ -160,6 +160,23 @@ describe('mobileBookingsService', () => {
         expect(future.services).toBeUndefined();
     });
 
+    test('a visit from the live queue says so in the list and in the card; an ordinary booking says nothing', async () => {
+        const row = (id: string, source: string | null) => ({ id, start_at: 's', end_at: 'e', status: 'confirmed', source, service: null, staff: null, branch: null, business: null });
+        const { client, select } = listClient([row('queue', 'walk_in'), row('web', 'web')]);
+        const list = await listMobileBookings({ client, userId: 'user-1', now: NOW });
+        if (!list.ok) throw new Error('expected ok');
+        expect(select.mock.calls[0][0]).toMatch(/\bsource\b/);
+        expect(list.data[0].walk_in).toBe(true);
+        expect(list.data[1]).not.toHaveProperty('walk_in');
+        const card = async (source: string) => {
+            const result = await getMobileBookingDetails({ client: detailsClient({ ...baseDetailsRow, source }).client, userId: 'user-1', bookingId: 'booking-1', now: NOW });
+            if (!result.ok) throw new Error('expected ok');
+            return result.data;
+        };
+        expect((await card('walk_in')).walk_in).toBe(true);
+        expect(await card('mobile')).not.toHaveProperty('walk_in');
+    });
+
     test('returns not_found when details row is absent', async () => {
         const { client } = detailsClient(null);
 

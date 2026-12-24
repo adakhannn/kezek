@@ -74,6 +74,7 @@ export default async function ForBusinessPage() {
         ...(catalog ? [[t('forBusiness.faq.priceQ'), catalog.launched ? t('forBusiness.faq.pricePlans') : t('forBusiness.faq.priceFree')]] : []),
         [t('forBusiness.faq.soloQ'), t('forBusiness.faq.soloA')],
         [t('forBusiness.faq.callsQ'), t('forBusiness.faq.callsA')],
+        [t('forBusiness.faq.walkInQ'), t('forBusiness.faq.walkInA')],
         [t('forBusiness.faq.importQ'), t('forBusiness.faq.importA')],
         [t('forBusiness.faq.dataQ'), t('forBusiness.faq.dataA')],
     ];

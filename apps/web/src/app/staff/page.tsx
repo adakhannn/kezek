@@ -7,7 +7,9 @@ import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getStaffPageContext } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
+import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
+import { queueInUseBy } from '@/lib/walkInQueue/queueInUse';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -16,7 +18,7 @@ export default async function Page() {
     // The layout shows sign-in, the business chooser or the error; the page renders nothing then.
     const context = await getStaffPageContext();
     if (!context) return null;
-    const { supabase, userId, staffId, branchId } = context;
+    const { supabase, userId, staffId, bizId, branchId } = context;
 
     // Текущее время в нужной TZ как ISO (с оффсетом)
     const nowISO = formatInTimeZone(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -27,7 +29,8 @@ export default async function Page() {
         branchResult,
         servicesResult,
         upcomingResult,
-        pastResult
+        pastResult,
+        queue
     ] = await Promise.all([
         // Информация о сотруднике
         // Свои контакты сотрудник читает через проверяющую функцию: колонки закрыты для чужих сессий.
@@ -82,6 +85,7 @@ export default async function Page() {
             .eq('staff_id', staffId)
             .lt('end_at', nowISO)
             .order('start_at', { ascending: false }),
+        queueInUseBy(getServiceClient(), bizId, staffId),
     ]);
 
     // FE-08: a failed read is an error, not "no assigned services" or 0/0 bookings. A missing
@@ -112,6 +116,8 @@ export default async function Page() {
         <StaffCabinet
             userId={userId}
             staffId={staffId}
+            bizId={bizId}
+            queue={queue}
             staffName={staff?.full_name ?? ''}
             avatarUrl={staff?.avatar_url ?? null}
             branch={branch ? { id: branch.id, name: branch.name, address: branch.address } : null}

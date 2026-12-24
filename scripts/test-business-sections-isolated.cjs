@@ -91,7 +91,9 @@ let created = false;
         // 20261231520000 (audit A11 step 2): the functions without the retired keys admin and manager.
         await applyMigrationFunctionsWhereExist(sql, '20261231520000_retire_admin_manager_functions.sql');
         // 20261231300000 lets an administrator mark a visit; that rule is in scripts/sql/probe-administrators.sql.
-        await sql(`set check_function_bodies = off;\n${liveFunctionSql('public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)')}`);
+        // 20261231740000: whom the live queue takes today; scripts/test-queue-and-slots-db.mjs covers it on the full chain.
+        await sql(`set check_function_bodies = off;\n${['public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)',
+            'private.walk_in_evaluate(uuid,uuid,uuid,jsonb,text,date)'].map(liveFunctionSql).join('\n')}`);
         await sql(`insert into auth.users(id) values ${Object.values(who).map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${biz.a}', '${who.owner}', 'A'), ('${biz.b}', '${who.ownerB}', 'B');
             insert into public.branches values ('${branch.a}', '${biz.a}'), ('${branch.b}', '${biz.b}');

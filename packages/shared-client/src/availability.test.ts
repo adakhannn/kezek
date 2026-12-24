@@ -58,10 +58,11 @@ describe('availabilityWindowFromHours', () => {
         expect(availabilityWindowFromHours([{ start: 'xx', end: '10:00' }])).toEqual({ start: '09:00', end: '21:00' });
     });
 
-    it('clamps to 4..16 hours', () => {
+    it('is at least 4 hours long and never leaves out a working hour', () => {
         expect(availabilityWindowFromHours([{ start: '10:00', end: '12:00' }])).toEqual({ start: '10:00', end: '14:00' });
         expect(availabilityWindowFromHours([{ start: '22:00', end: '23:30' }])).toEqual({ start: '20:00', end: '24:00' });
-        expect(availabilityWindowFromHours([{ start: '06:00', end: '23:30' }])).toEqual({ start: '06:00', end: '22:00' });
+        expect(availabilityWindowFromHours([{ start: '06:00', end: '23:30' }])).toEqual({ start: '06:00', end: '24:00' });
+        expect(availabilityWindowFromHours([{ start: '00:00', end: '23:59' }])).toEqual({ start: '00:00', end: '24:00' });
     });
 });
 
@@ -87,6 +88,13 @@ describe('buildAvailabilityMask', () => {
         expect(mask).toHaveLength(32);
         expect(mask[0]).toBe('1');
         expect(mask[31]).toBe('1');
+    });
+
+    it('shows the evening of a branch open round the clock', () => {
+        const day = availabilityWindowFromHours([{ start: '00:00', end: '24:00' }]);
+        const mask = buildAvailabilityMask([at('18:30'), at('23:45')], day, DAY, TZ);
+        expect(mask).toHaveLength(48);
+        expect(freeRanges(mask, day)).toEqual([{ start: '18:30', end: '19:00' }, { start: '23:30', end: '24:00' }]);
     });
 
     it('returns an empty mask for a malformed window', () => {

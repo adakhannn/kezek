@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { apiRequest } from '../../lib/api';
 import {
     bookingUrlFromNotification,
+    canOfferPush,
     disablePushNotifications,
     enablePushNotifications,
     initialNotificationUrl,
@@ -138,6 +139,28 @@ describe('the Profile switch', () => {
         jest.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));
         await expect(disablePushNotifications('user-1')).rejects.toThrow('offline');
         expect(await readPushRegistration()).toEqual({ userId: 'user-1', token: TOKEN });
+    });
+});
+
+describe('the offer where notifications are needed («Вы записаны»)', () => {
+    test('for whoever has none on this phone and can still say yes', async () => {
+        await expect(canOfferPush('user-1')).resolves.toBe(true);
+        expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+        // Allowed on the phone, not registered for this account.
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(true));
+        await expect(canOfferPush('user-1')).resolves.toBe(true);
+    });
+
+    test('not for whoever has them, has switched them off here, said «no» for good, or cannot get any', async () => {
+        await enablePushNotifications('user-1');
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(true));
+        await expect(canOfferPush('user-1')).resolves.toBe(false);
+        await disablePushNotifications('user-1');
+        await expect(canOfferPush('user-1')).resolves.toBe(false);
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(false, false));
+        await expect(canOfferPush('user-2')).resolves.toBe(false);
+        simulate('ios', false);
+        await expect(canOfferPush('user-3')).resolves.toBe(false);
     });
 });
 

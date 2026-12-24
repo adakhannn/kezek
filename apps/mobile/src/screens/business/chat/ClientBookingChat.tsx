@@ -361,7 +361,7 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
             for (let attempt = 0; ; attempt += 1) {
                 const json = await confirmClientDraft(slug, draft.id, phone);
                 if (json?.ok !== false && typeof json?.booking_id === 'string') {
-                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id, ...(json.staff_name ? { summary: { ...draft.summary, staff_name: json.staff_name } } : {}) });
                     return;
                 }
                 const code = json?.error;
@@ -382,15 +382,15 @@ export default function ClientBookingChat({ slug, ask, openStaffChat = false, st
                 else if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
                 else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
                 else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
-                else updateDraft(draft.id, { status: 'error', error: json?.message || null });
+                else updateDraft(draft.id, { status: 'error', error: json?.message || (code ? null : t('booking.confirm.noAnswer')) });
                 return;
             }
         } catch {
-            updateDraft(draft.id, { status: 'error', error: null });
+            updateDraft(draft.id, { status: 'error', error: t('booking.confirm.noAnswer') });
         } finally {
             confirmingRef.current.delete(draft.id);
         }
-    }, [slug, updateDraft]);
+    }, [slug, t, updateDraft]);
 
     const changeDraft = useCallback(async (draft: ClientDraftCard) => {
         updateDraft(draft.id, { status: 'cancelled' });

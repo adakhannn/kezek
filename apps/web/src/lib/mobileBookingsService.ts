@@ -66,6 +66,8 @@ type BookingListRow = {
     start_at: string;
     end_at: string;
     status: ClientBookingListItemDto['status'];
+    /** 'walk_in': a visit from the live queue. */
+    source?: string | null;
     promotion_applied?: unknown;
     subscription_applied?: unknown;
     service: BookingListService | BookingListService[] | null;
@@ -119,6 +121,7 @@ type BookingDetailsRow = {
     start_at: string;
     end_at: string;
     status: ClientBookingDetailsDto['status'];
+    source?: string | null;
     service: BookingDetailsService | BookingDetailsService[] | null;
     booking_services?: BookingServiceLine[] | null;
     staff: BookingDetailsStaff | BookingDetailsStaff[] | null;
@@ -381,6 +384,7 @@ export async function listMobileBookings({
                         start_at,
                         end_at,
                         status,
+                        source,
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en),
@@ -434,6 +438,7 @@ export async function listMobileBookings({
                 start_at: String(booking.start_at),
                 end_at: String(booking.end_at),
                 status: booking.status,
+                ...(booking.source === 'walk_in' ? { walk_in: true } : {}),
                 service: service
                     ? {
                           name_ru: service.name_ru ?? null,
@@ -521,6 +526,7 @@ export async function getMobileBookingDetails({
                         start_at,
                         end_at,
                         status,
+                        source,
                         biz_id,
                         branch_id,
                         staff_id,
@@ -600,6 +606,7 @@ export async function getMobileBookingDetails({
             start_at: String(row.start_at),
             end_at: String(row.end_at),
             status: row.status,
+            ...(row.source === 'walk_in' ? { walk_in: true } : {}),
             viewer_role: viewerRole,
             ...dayClosed,
             ...(row.biz_id ? { biz_id: row.biz_id } : {}),

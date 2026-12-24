@@ -2,7 +2,7 @@
 // booking tables and the production business-manager predicates checks what the dashboard list now
 // gets from one read: search over the whole history (beyond the first page), literal matching,
 // phone digits across formats, id prefixes, ordered disjoint pages, the total of matches, filters,
-// profile names, and that only managers of the business (or the service role) can call it.
+// profile names, visits of the live queue, and that only managers of the business (or the service role) can call it.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -72,7 +72,7 @@ let created = false;
             create table public.staff(id uuid primary key, biz_id uuid, full_name text);
             create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
-                service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text,
+                service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text, source text,
                 status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null);
             create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null,
                 service_id uuid not null, duration_min integer not null, order_index integer default 0 not null);
@@ -123,6 +123,8 @@ let created = false;
             create table public.booking_events(booking_id uuid not null, old_status text, new_status text, created_at timestamptz not null default now());`);
         await sql(['private.booking_correction_until(uuid)', 'private.booking_correctable_until(public.bookings)'].map(liveFunctionSql).join('\n'));
         await applyStatusCorrection(sql);
+        // 20261231690000: the visits of the live queue are named.
+        await sql(liveFunctionSql('public.dashboard_bookings_page(uuid,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,integer,integer)'));
 
         const page = async (args, who = manager) => JSON.parse(await sql(`${as('authenticated', who)} ${callA(args)}`));
 
@@ -131,6 +133,9 @@ let created = false;
         assert.equal(found.total, 1);
         assert.equal(found.rows[0].id, oldest);
         assert.equal(found.rows[0].staff_name, 'Второй Мастер');
+        assert.equal(found.rows[0].walk_in, false);
+        await sql(`update public.bookings set source = 'walk_in' where id = '${oldest}'`);
+        assert.equal((await page(`p_search => 'айгерим старая'`)).rows[0].walk_in, true);
 
         // (2) ordered, disjoint pages with the real total of matches (75 non-cancelled)
         const pages = await Promise.all([0, 30, 60, 90].map((offset) => page(`p_offset => ${offset}`)));

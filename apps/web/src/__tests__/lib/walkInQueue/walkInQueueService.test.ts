@@ -1,5 +1,6 @@
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { logError } from '@/lib/log';
 import {
@@ -28,6 +29,9 @@ describe('queueFailureResponse', () => {
         ['WALK_IN_BLOCKED', 403, 'walk_in_blocked', serverQueueRu['server.queue.blocked']],
         ['WALK_IN_DAILY_LIMIT', 429, 'walk_in_daily_limit', serverQueueRu['server.queue.dailyLimit']],
         ['WALK_IN_LOCATION_REQUIRED', 400, 'location_required', serverQueueRu['server.queue.locationRequired']],
+        // The codes of a booking by time: the forms open the same phone field.
+        ['WALK_IN_PHONE_REQUIRED', 400, 'client_phone_required', serverQueueRu['server.queue.phoneRequired']],
+        ['WALK_IN_PHONE_INVALID', 400, 'invalid_client_phone', serverBookingRu['server.booking.guestPhoneInvalid']],
         ['WALK_IN_NOT_FOUND', 404, 'not_found', serverQueueRu['server.queue.notFound']],
         ['WALK_IN_FORBIDDEN', 403, 'forbidden', serverQueueRu['server.queue.forbidden']],
         ['WALK_IN_INVALID_TRANSITION', 409, 'walk_in_invalid_transition', serverQueueRu['server.queue.invalidTransition']],
@@ -95,8 +99,18 @@ test('an unexpected result shape is a logged 500, not a partial answer', async (
 test('a command returns the «Мастер готов» event id to send now', async () => {
     const port = db({ data: { entry, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' } });
     const result = await commandQueueEntry(port, { entryId: 'entry-1', action: 'call', actorId: 'u', as: 'staff' }, 'T');
-    expect(result).toEqual({ ok: true, data: { entry, changed: true, moved: true, conflict: null, notifyEventId: 'event-1', released: false } });
+    expect(result).toEqual({ ok: true, data: { entry, changed: true, moved: true, conflict: null, notifyEventId: 'event-1', overHours: false, finished: [], released: false } });
     expect(port.rpc).toHaveBeenCalledWith('walk_in_command_recorded', { p_entry_id: 'entry-1', p_action: 'call', p_actor: 'u', p_as: 'staff' });
+});
+
+test('«Готово, следующий» names the person of the button and tells whom it finished', async () => {
+    const conflict = { booking_id: 'x', kind: 'upcoming' };
+    const port = db({ data: { entry, changed: true, moved: true, conflict, notify_event_id: null, over_hours: true, finished: ['previous', 7] } });
+    const result = await callNextInQueue(port, { staffId: 's', actorId: 'u', as: 'staff', finishId: 'entry-0', expectedId: 'entry-1' }, 'T');
+    expect(result).toMatchObject({ ok: true, data: { conflict, overHours: true, finished: ['previous'] } });
+    expect(port.rpc).toHaveBeenCalledWith('walk_in_call_next', { p_staff_id: 's', p_actor: 'u', p_as: 'staff', p_finish: 'entry-0', p_expected: 'entry-1' });
+    await callNextInQueue(port, { staffId: 's', actorId: 'u', as: 'reception' }, 'T');
+    expect(port.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: 's', p_actor: 'u', p_as: 'reception' });
 });
 
 test('call-next maps an empty queue to 409', async () => {

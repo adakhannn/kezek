@@ -48,6 +48,7 @@ export default function BookingDetailsScreen() {
         retry,
         offlineSavedAt,
         isStaffView,
+        inQueue,
         cancelBooking,
         isCancelling,
         primaryPhone,
@@ -215,6 +216,8 @@ export default function BookingDetailsScreen() {
                 onCall={openCall}
                 onWhatsApp={openWhatsApp}
                 isStaffView={isStaffView}
+                inQueue={inQueue}
+                onOpenQueue={inQueue && !offlineSavedAt ? () => navigation.navigate('MyQueue') : undefined}
                 offlineSavedAt={offlineSavedAt}
                 onRetry={retry}
                 canReview={canReview}

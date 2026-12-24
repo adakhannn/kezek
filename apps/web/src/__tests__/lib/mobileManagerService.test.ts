@@ -116,6 +116,15 @@ describe('listManagerBookings (O1)', () => {
         expect(result.data[1]).toMatchObject({ client_name: 'Profile Name', service: { name_ru: 'X' } });
     });
 
+    test('a visit from the live queue says so', async () => {
+        jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
+        const { admin } = fakeAdmin({ businesses: { data: { tz: null }, error: null }, bookings: { data: [row('b1', { source: 'walk_in' }), row('b2', { source: 'web' })], error: null } });
+        const result = await listManagerBookings({ admin, userId: 'user-1', query });
+        if (!result.ok) throw new Error('expected success');
+        expect(result.data[0].walk_in).toBe(true);
+        expect(result.data[1]).not.toHaveProperty('walk_in');
+    });
+
     test('upcoming has no upper bound; the last page has no next offset', async () => {
         jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
         const { admin, calls } = fakeAdmin({ businesses: { data: { tz: null }, error: null }, bookings: { data: [row('b1')], error: null } });

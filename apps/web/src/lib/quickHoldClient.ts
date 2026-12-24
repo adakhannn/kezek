@@ -1,3 +1,5 @@
+import { bookingAttemptOf } from '@shared-client/bookingAttempt';
+
 import type { ApiErrorResponse } from './apiErrorHandler';
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from './bookingRequestClient';
 import { FUNNEL_SESSION_HEADER } from './funnelEvents';
@@ -8,6 +10,8 @@ export type QuickHoldClientInput = {
     service_id?: string;
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
+    /** «Любой мастер»: staff_id is the one listed for this time, and another free one may take the client. */
+    any_staff?: boolean;
     start_at: string;
     /** The client books for someone else: the name of the person who comes. */
     visitor_name?: string;
@@ -78,7 +82,8 @@ export async function createQuickHoldBooking(
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
     // The number is not what the attempt is about: the same visit sent again with it is the same request (as in the database).
-    const { client_phone: _phone, ...attempt } = input;
+    const { client_phone: _phone, ...request } = input;
+    const attempt = bookingAttemptOf(request);
     const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(attempt, false);
     const response = await fetchImpl('/api/quick-hold', {
         method: 'POST',

@@ -1539,6 +1539,7 @@ export type Database = {
                     "for_other": boolean;
                     "id": string;
                     "notification_revision": number;
+                    "off_calendar": boolean;
                     "promotion_applied": Json | null;
                     "service_id": string;
                     "source": string | null;
@@ -1564,6 +1565,7 @@ export type Database = {
                     "for_other"?: boolean;
                     "id"?: string;
                     "notification_revision"?: number;
+                    "off_calendar"?: boolean;
                     "promotion_applied"?: Json | null;
                     "service_id": string;
                     "source"?: string | null;
@@ -1588,6 +1590,7 @@ export type Database = {
                     "for_other"?: boolean;
                     "id"?: string;
                     "notification_revision"?: number;
+                    "off_calendar"?: boolean;
                     "promotion_applied"?: Json | null;
                     "service_id"?: string;
                     "source"?: string | null;
@@ -6046,6 +6049,7 @@ export type Database = {
                     "review_count": number;
                     "skills": (string)[] | null;
                     "user_id": string | null;
+                    "walk_in_enabled": boolean;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -6070,6 +6074,7 @@ export type Database = {
                     "review_count"?: number;
                     "skills"?: (string)[] | null;
                     "user_id"?: string | null;
+                    "walk_in_enabled"?: boolean;
                 };
                 Update: {
                     "avatar_url"?: string | null;
@@ -6093,6 +6098,7 @@ export type Database = {
                     "review_count"?: number;
                     "skills"?: (string)[] | null;
                     "user_id"?: string | null;
+                    "walk_in_enabled"?: boolean;
                 };
                 Relationships: [
                     {
@@ -8657,10 +8663,13 @@ export type Database = {
                     "close_reason": string | null;
                     "closed_at": string | null;
                     "created_by": string;
+                    "duration_min": number | null;
+                    "fits_today": boolean;
                     "id": string;
                     "joined_at": string;
                     "origin": string;
                     "queue_day": string;
+                    "ready_since": string | null;
                     "request_hash": string | null;
                     "request_id": string;
                     "serving_at": string | null;
@@ -8679,10 +8688,13 @@ export type Database = {
                     "close_reason"?: string | null;
                     "closed_at"?: string | null;
                     "created_by": string;
+                    "duration_min"?: number | null;
+                    "fits_today"?: boolean;
                     "id"?: string;
                     "joined_at"?: string;
                     "origin": string;
                     "queue_day": string;
+                    "ready_since"?: string | null;
                     "request_hash"?: string | null;
                     "request_id": string;
                     "serving_at"?: string | null;
@@ -8700,10 +8712,13 @@ export type Database = {
                     "close_reason"?: string | null;
                     "closed_at"?: string | null;
                     "created_by"?: string;
+                    "duration_min"?: number | null;
+                    "fits_today"?: boolean;
                     "id"?: string;
                     "joined_at"?: string;
                     "origin"?: string;
                     "queue_day"?: string;
+                    "ready_since"?: string | null;
                     "request_hash"?: string | null;
                     "request_id"?: string;
                     "serving_at"?: string | null;
@@ -9627,6 +9642,7 @@ export type Database = {
                     "for_other": boolean;
                     "id": string;
                     "notification_revision": number;
+                    "off_calendar": boolean;
                     "promotion_applied": Json | null;
                     "service_id": string;
                     "source": string | null;
@@ -12043,6 +12059,20 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "get_free_slots_any_master_v1": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_branch_id": string;
+                    "p_day": string;
+                    "p_service_ids": (string)[];
+                };
+                Returns: {
+                    "branch_id": string;
+                    "end_at": string;
+                    "staff_id": string;
+                    "start_at": string;
+                }[];
+            };
             "get_free_slots_complex_day_v1": {
                 Args: {
                     "p_biz_id": string;
@@ -12127,6 +12157,22 @@ export type Database = {
                 Returns: {
                     "day": string;
                     "staff_id": string;
+                    "start_at": string;
+                }[];
+            };
+            "get_public_branch_times_v1": {
+                Args: {
+                    "p_audience"?: string;
+                    "p_branch_id": string;
+                    "p_days": number;
+                    "p_from": string;
+                    "p_service_ids"?: (string)[];
+                    "p_specialty"?: string;
+                    "p_staff_id"?: string;
+                    "p_stop_at_first"?: boolean;
+                };
+                Returns: {
+                    "day": string;
                     "start_at": string;
                 }[];
             };
@@ -14641,6 +14687,12 @@ export type Database = {
                 };
                 Returns: unknown;
             };
+            "staff_day_ahead": {
+                Args: {
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
             "staff_private_fields": {
                 Args: {
                     "p_staff_id": string;
@@ -15014,6 +15066,8 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_as": string;
+                    "p_expected"?: string;
+                    "p_finish"?: string;
                     "p_staff_id": string;
                 };
                 Returns: Json;
@@ -15067,6 +15121,15 @@ export type Database = {
                     "p_request_id": string;
                 };
                 Returns: Json;
+            };
+            "walk_in_masters_today": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: {
+                    "branch_id": string;
+                    "masters": number;
+                }[];
             };
             "walk_in_preview": {
                 Args: {

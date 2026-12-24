@@ -18,7 +18,7 @@ export const sectionsEn = {
     'sections.reports': 'Reports',
     'sections.reportsHint': 'Bookings, revenue, load and clients for a period.',
     'sections.walk_in_queue': 'Live queue',
-    'sections.walk_in_queueHint': 'Who adds a client without a booking to a master’s queue.',
+    'sections.walk_in_queueHint': 'Clients without a booking see the master in turn, in the free time between bookings. Who adds them to the queue?',
     'sections.queue.off': 'Off',
     'sections.queue.staff': 'Staff',
     'sections.queue.clients': 'Staff and clients',

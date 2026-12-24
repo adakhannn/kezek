@@ -16,6 +16,7 @@ import { setRequestLocale } from '../../i18n/locale';
 import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import { apiRequest } from '../../lib/api';
 import { rescheduleDays } from '../../lib/bookingReschedule';
+import { canOfferPush, enablePushNotifications } from '../../lib/pushNotifications';
 import { supabase } from '../../lib/supabase';
 import BookingDetailsScreen from '../../screens/BookingDetailsScreen';
 import CabinetScreen from '../../screens/CabinetScreen';
@@ -38,6 +39,11 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
+jest.mock('../../lib/pushNotifications', () => ({
+    ...jest.requireActual<typeof import('../../lib/pushNotifications')>('../../lib/pushNotifications'),
+    canOfferPush: jest.fn(async () => false),
+    enablePushNotifications: jest.fn(async () => 'enabled'),
+}));
 
 jest.mock('../../lib/offlineBookingsStorage', () => ({
     loadOfflineBookings: jest.fn(async () => null),
@@ -363,6 +369,31 @@ describe('«Вы записаны» (§5.5)', () => {
         fireEvent.press(screen.getByText('Добавить в календарь'));
         expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/api\/bookings\/b-1\/calendar$/));
         openURL.mockRestore();
+    });
+});
+
+describe('«Вы записаны»: the reminders', () => {
+    beforeEach(() => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'client@example.com', phone: null } }, error: null });
+        mockParams = { id: 'b-1', when: 'Ср, 9 декабря • 14:00–15:00', salon: 'Салон Ала-Тоо', master: 'Айбек Асанов' };
+        serve(upcoming, 'unavailable');
+    });
+
+    test('whoever has no notifications on this phone switches them on here, and the offer is gone', async () => {
+        jest.mocked(canOfferPush).mockResolvedValueOnce(true);
+        withClient(<BookingDoneScreen />);
+
+        fireEvent.press(await screen.findByTestId('booking-done-push-on', {}, { timeout: 5000 }));
+        await waitFor(() => expect(enablePushNotifications).toHaveBeenCalledWith('user-1'));
+        await waitFor(() => expect(screen.queryByTestId('booking-done-push')).toBeNull());
+    });
+
+    test('nobody else is asked', async () => {
+        withClient(<BookingDoneScreen />);
+
+        await waitFor(() => expect(canOfferPush).toHaveBeenCalledWith('user-1'));
+        expect(await screen.findByTestId('booking-done-status', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('booking-done-push')).toBeNull();
     });
 });
 

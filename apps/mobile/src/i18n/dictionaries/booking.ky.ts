@@ -16,7 +16,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.price.range': '{from}–{to} сом',
     'booking.price.rangeCompact': '{from}–{to} сом',
     'booking.error.businessNotFound': 'Тейлөө жайы табылган жок',
-    'booking.error.noBookingNumber': 'Түзүлгөн жазылуунун номерин алуу мүмкүн болгон жок',
     'booking.error.guestPhoneBusinessLimit': 'Бул номерден бул жерге 2 жазылуу бар. Барууңузду күтүңүз же алардын бирин жокко чыгарыңыз.',
     'booking.error.guestPhoneDailyLimit': 'Бул номерден бүгүн 3 жазылуу жасалды. Эртең кайталаңыз же аккаунтка кириңиз.',
     'booking.error.guestBusinessDailyLimit': 'Бүгүн бул жерге аккаунтсуз мындан ары жазылууга болбойт. Аккаунтка кириңиз же эртең кайталаңыз.',
@@ -47,8 +46,9 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Интернет жок кезде жазылуу түзүүгө болбойт. Байланыш калыбына келишин күтө туруңуз.',
-    'booking.confirm.offlineError': 'Интернет байланышы жок. Жазылуу түзүлгөн жок. Байланышты текшерип, кайра аракет кылыңыз.',
+    'booking.confirm.noAnswer': 'Серверден жооп келген жок. Интернетти текшерип, кайра аракет кылыңыз: экинчи жазуу түзүлбөйт.',
     'booking.confirm.failed': 'Жазылууну түзүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
+    'booking.confirm.timeGone': 'Бул убакытка жазылууга болбой калды. Башкасын тандаңыз.',
     'booking.confirm.selectTime': 'Убакытты тандаңыз',
     'booking.confirm.incomplete': 'Жазылуу маалыматтары толук эмес',
 
@@ -60,9 +60,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.step3.anyMasterHint': 'Бардык бош убакытты көрсөтөбүз',
     'booking.step5.otherBranchTitle': 'Бул күнү кызматкер башка филиалда иштейт',
     'booking.step5.otherBranchMessage': 'Башка күндү же башка кызматкерди тандаңыз.',
-    'booking.step5.partial': 'Кызматкерлердин жана убакыттын бир бөлүгү көрсөтүлдү. Кийинки варианттарды жүктөсөңүз болот.',
-    'booking.step5.loadMore': 'Дагы кызматкерлерди жана убакытты көрсөтүү',
-    'booking.step5.loadMoreFailed': 'Кийинки варианттарды жүктөө мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'booking.existingBookings.title': 'Бул күнгө жазылууңуз бар',
     'booking.existingBookings.single': 'Сизде бул жерде тандалган күнгө бир активдүү жазылуу бар. Дагы бир жолу жазылсаңыз болот.',
     'booking.existingBookings.several': 'Бул жерде тандалган күнгө активдүү жазылууларыңыз: {count}. Дагы бир жолу жазылсаңыз болот.',
@@ -204,6 +201,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.done.title': 'Сиз жазылдыңыз',
     'booking.done.check': 'Жазылуу түзүлдү',
     'booking.done.pending': 'Жазылуунун ырасталышын күтөбүз — биз кабарлайбыз.',
+    'booking.done.remind': 'Жазылууну эскертебиз жана бир нерсе өзгөрсө кабарлайбыз.',
     'booking.done.open': 'Жазылууну ачуу',
     'booking.keep.calendar': 'Календарга кошуу',
     'booking.keep.calendarFailed': 'Календарды ачуу мүмкүн болгон жок',

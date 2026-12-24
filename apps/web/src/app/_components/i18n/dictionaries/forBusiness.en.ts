@@ -42,6 +42,8 @@ export const forBusinessEn = {
     'forBusiness.faq.soloA': 'Yes. Put your own name in the application, then add yourself as a master and your services.',
     'forBusiness.faq.callsQ': 'What if a client still calls?',
     'forBusiness.faq.callsA': 'Book them yourself: service, time, name and phone. The booking goes to the same calendar, and nobody else can take that time.',
+    'forBusiness.faq.walkInQ': 'What if a client walks in without a booking?',
+    'forBusiness.faq.walkInA': 'Add them to the live queue: Kezek finds time between bookings and shows how long the wait is. Booked clients keep their time. If you allow it, clients nearby can join the queue themselves.',
     'forBusiness.faq.importQ': 'My clients are in a notebook or in Excel',
     'forBusiness.faq.importA': 'Upload the list from Excel or Google Sheets as a file. The others appear by themselves when they book.',
     'forBusiness.faq.dataQ': 'Who sees my clients and money?',

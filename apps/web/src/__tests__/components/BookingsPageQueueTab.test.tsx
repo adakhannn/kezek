@@ -49,5 +49,5 @@ test('a failed read is not «off»: the tab stays and the failure is logged', as
     expect(logError).toHaveBeenCalledWith('WalkInQueueSettings', expect.any(String), expect.objectContaining({ bizId: 'b1' }));
     logError.mockClear();
     expect(await queueEnabled({ data: { walk_in_queue_mode: 'off' } }, { error: timeout })).toBe(true);
-    expect(logError).toHaveBeenCalledWith('DashboardBookingsPage', expect.any(String), expect.objectContaining({ bizId: 'b1' }));
+    expect(logError).toHaveBeenCalledWith('WalkInQueue', expect.any(String), expect.objectContaining({ bizId: 'b1' }));
 });

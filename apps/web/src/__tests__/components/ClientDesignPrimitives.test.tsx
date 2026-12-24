@@ -350,6 +350,8 @@ describe('AvailabilityStrip', () => {
         expect(availabilityAxis({ start: '09:00', end: '21:00' }).map((tick) => tick.hour)).toEqual([9, 12, 15, 18, 21]);
         expect(availabilityAxis({ start: '10:00', end: '20:00' }).map((tick) => tick.hour)).toEqual([10, 13, 16, 19, 20]);
         expect(availabilityAxis({ start: '10:00', end: '19:30' }).map((tick) => tick.hour)).toEqual([10, 13, 16, 19.5]);
+        expect(availabilityAxis({ start: '08:00', end: '24:00' }).map((tick) => tick.hour)).toEqual([8, 11, 14, 17, 20, 24]);
+        expect(availabilityAxis({ start: '00:00', end: '24:00' }).map((tick) => tick.hour)).toEqual([0, 3, 6, 9, 12, 15, 18, 21, 24]);
         expect(availabilityAxis({ start: '10:00', end: '10:00' })).toEqual([]);
     });
 });

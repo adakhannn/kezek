@@ -89,7 +89,26 @@ describe('useConfirmBooking', () => {
             await result.current.createBookingAsync(params);
         });
 
-        expect(onSuccess).toHaveBeenCalledWith('booking-123');
+        expect(onSuccess).toHaveBeenCalledWith('booking-123', undefined);
+    });
+
+    test('«Любой мастер»: the answer names who got the client; the list naming another master meanwhile is the same request', async () => {
+        const onSuccess = jest.fn();
+        mockApiRequest.mockRejectedValueOnce(new Error('Network response lost'));
+        mockApiRequest.mockRejectedValueOnce(new Error('Network response lost'));
+        mockApiRequest.mockResolvedValueOnce({ data: { booking_id: 'b-1', confirmed: true, staff_id: 'staff-3' } });
+        const { result } = renderHook(() => useConfirmBooking({ onSuccess }), { wrapper: createWrapper() });
+        await act(async () => {
+            await expect(result.current.createBookingAsync({ ...params, any_staff: true })).rejects.toThrow('Network response lost');
+            // A master the client chose is another request.
+            await expect(result.current.createBookingAsync({ ...params, staff_id: 'staff-2' })).rejects.toThrow('Network response lost');
+            await result.current.createBookingAsync({ ...params, staff_id: 'staff-2', any_staff: true });
+        });
+        const keyOf = (call: number) => (mockApiRequest.mock.calls[call][1]?.headers as Record<string, string>)['Idempotency-Key'];
+        expect(keyOf(1)).not.toBe(keyOf(0));
+        expect(keyOf(2)).toBe(keyOf(0));
+        expect(JSON.parse(String(mockApiRequest.mock.calls[2][1]?.body))).toEqual({ ...params, staff_id: 'staff-2', any_staff: true });
+        expect(onSuccess.mock.calls).toEqual([['b-1', 'staff-3']]);
     });
 
     test('a created booking refreshes the booking lists and the slots at once (MOB-04)', async () => {
@@ -126,7 +145,7 @@ describe('useConfirmBooking', () => {
 
         await act(async () => {
             await expect(result.current.createBookingAsync(params)).rejects.toThrow(
-                'Не удалось получить номер созданной записи',
+                'Ответ от сервера не пришёл. Проверьте интернет и попробуйте ещё раз: второй записи не будет.',
             );
         });
 

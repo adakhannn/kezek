@@ -73,7 +73,7 @@ export default async function BookingPage({
     const {data, error} = await supabase
         .from('bookings')
         .select(`
-      id,status,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,biz_id,branch_id,staff_id,service_id,
+      id,status,source,start_at,end_at,promotion_applied,subscription_applied,client_id,client_name,for_other,client_phone,biz_id,branch_id,staff_id,service_id,
       services:services!bookings_service_id_fkey(id, name_ru, name_ky, name_en, duration_min, price_from, price_to),
       staff:staff!bookings_staff_id_fkey(full_name, avatar_url),
       biz:businesses!bookings_biz_id_fkey(tz, name, slug, phones, contact_phone, contact_whatsapp),
@@ -175,6 +175,7 @@ export default async function BookingPage({
                 subscriptionApplied={data.subscription_applied as Record<string, unknown> | null}
                 timeZone={biz?.tz ?? null}
                 viewer={viewer}
+                walkIn={data.source === 'walk_in'}
                 created={created}
                 salonName={biz?.name ?? null}
                 salonSlug={biz?.slug ?? null}

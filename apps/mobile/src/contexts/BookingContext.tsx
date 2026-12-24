@@ -50,6 +50,11 @@ type Slot = {
     branch_id: string;
     start_at: string;
     end_at: string;
+    /**
+     * A booking request for this time went out. From then on only the server knows about it: after a lost answer the visit may be booked,
+     * and the list, read again, no longer has the time.
+     */
+    sent?: true;
 };
 
 type Business = {

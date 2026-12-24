@@ -108,6 +108,41 @@ describe('a cancelled booking (docs/BOOKING_CANCELLATION.md)', () => {
     });
 });
 
+describe('a visit from the live queue (docs/WALK_IN_QUEUE.md §11)', () => {
+    test('while it is ahead the client follows and leaves it in «Моя очередь»: nothing to move, cancel or put in a calendar', () => {
+        renderDetails({ walkIn: true });
+        expect(screen.getByTestId('booking-my-queue').getAttribute('href')).toBe('/cabinet/queue');
+        expect(screen.getByTestId('booking-walk-in').textContent).toBe(ru['queue.workspace.title']);
+        expect(document.body.textContent).toContain(ru['queue.client.visit.hint']);
+        expect(screen.queryByText(ru['booking.status.confirmed'])).toBeNull();
+        for (const name of [/Перенести/, /Отменить/, /календар/i]) {
+            expect(screen.queryByRole('button', { name })).toBeNull();
+            expect(screen.queryByRole('link', { name })).toBeNull();
+        }
+    });
+
+    test('its time has come and nobody has called yet: still «Моя очередь», not «запись началась»', () => {
+        renderDetails({ walkIn: true, ...STARTED });
+        expect(screen.getByTestId('booking-my-queue')).toBeTruthy();
+    });
+
+    test('a place that is over says it was a place, not a cancelled booking', () => {
+        const left = renderDetails({ walkIn: true, status: 'cancelled', cancellation: { by: 'client', reason_code: null, reason_text: null } });
+        expect(screen.getByTestId('booking-track-end').textContent).toContain(ru['queue.client.closed.clientLeft']);
+        expect(screen.queryByTestId('booking-my-queue')).toBeNull();
+        left.unmount();
+        renderDetails({ walkIn: true, status: 'cancelled', cancellation: { by: 'business', reason_code: null, reason_text: null } });
+        expect(screen.getByTestId('booking-track-end').textContent).toContain(ru['queue.client.closed.other']);
+    });
+
+    test('the team sees the status with the label beside it', () => {
+        renderDetails({ walkIn: true, viewer: 'staff' });
+        expect(screen.getByTestId('booking-walk-in').textContent).toBe(ru['queue.workspace.title']);
+        expect(screen.getAllByText(ru['booking.status.confirmed']).length).toBeGreaterThan(0);
+        expect(screen.queryByTestId('booking-my-queue')).toBeNull();
+    });
+});
+
 describe('a booking the business moved (docs/BOOKING_CANCELLATION.md)', () => {
     const move = {
         old_start_at: '2026-11-26T09:00:00Z', old_end_at: '2026-11-26T10:00:00Z', start_at: '2026-11-27T04:00:00Z', end_at: '2026-11-27T05:00:00Z',

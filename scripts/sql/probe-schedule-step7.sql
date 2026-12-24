@@ -119,18 +119,18 @@ begin
     end if;
     -- The week form gets the cycle and its day 1.
     v_json := public.read_staff_schedule_draft(v_two, v_biz, v_today + 10, 'week');
-    if (v_json ->> 'cycleLength')::int <> 4 or (v_json ->> 'cycleStart')::date <> v_today or v_json -> 'days' -> '3' -> 'intervals' <> '[]'::jsonb
-       or v_json ->> 'source' <> 'week' then raise exception 'PROBE: the cycle form %', v_json; end if;
+    if (v_json ->> 'cycleLength')::int is distinct from 4 or (v_json ->> 'cycleStart')::date is distinct from v_today or v_json -> 'days' -> '3' -> 'intervals' is distinct from '[]'::jsonb
+       or v_json ->> 'source' is distinct from 'week' then raise exception 'PROBE: the cycle form %', v_json; end if;
     if public.read_staff_schedule_draft(v_mixed, v_biz, v_today, 'week') ? 'cycleLength' then raise exception 'PROBE: a master without a cycle got one'; end if;
 
     -- ---------------------------------------------------------------- 3. an absence, a branch closure, a day changed by hand win over the cycle
     insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, reason, created_by) values (v_biz, v_two, v_today + 1, v_today + 1, 'Probe sick', v_owner);
-    if public.schedule_effective_day(v_two, v_today + 1) ->> 'source' <> 'absence' or public.schedule_effective_day(v_two, v_today) -> 'intervals' = '[]'::jsonb then
+    if public.schedule_effective_day(v_two, v_today + 1) ->> 'source' is distinct from 'absence' or public.schedule_effective_day(v_two, v_today) -> 'intervals' = '[]'::jsonb then
         raise exception 'PROBE: an absence over the cycle';
     end if;
     insert into public.branch_closures(biz_id, branch_id, date_from, date_to, created_by) values (v_biz, v_north, v_today + 4, v_today + 4, v_owner);
     v_json := public.schedule_effective_day(v_two, v_today + 4);
-    if not coalesce((v_json ->> 'branch_closed')::boolean, false) or v_json -> 'intervals' <> '[]'::jsonb or v_json ->> 'source' <> 'week'
+    if not coalesce((v_json ->> 'branch_closed')::boolean, false) or v_json -> 'intervals' is distinct from '[]'::jsonb or v_json ->> 'source' is distinct from 'week'
        or public.schedule_planned_day(v_two, v_today + 4) -> 'intervals' = '[]'::jsonb then raise exception 'PROBE: a closed branch over the cycle %', v_json; end if;
     v_json := public.publish_staff_schedule(v_two, v_biz, v_owner, 1, 'day', v_today + 2, v_north, '{"day":{"intervals":[{"start":"10:00","end":"12:00"}],"breaks":[]}}'::jsonb);
     if pg_temp.plan(v_two, v_today + 2) <> v_north || ' day [{"end": "12:00", "start": "10:00"}] []' then raise exception 'PROBE: a day over the cycle: %', pg_temp.plan(v_two, v_today + 2); end if;
@@ -147,7 +147,7 @@ begin
         if i = 0 then
             if v_text <> v_south || ' unconfigured [] []' then raise exception 'PROBE: 3/3 before its start: %', v_text; end if;
         elsif (i - 1) % 6 >= 3 or extract(dow from v_day) = 0 then
-            if public.schedule_effective_day(v_three, v_day) -> 'intervals' <> '[]'::jsonb then raise exception 'PROBE: 3/3 works on % (off or Sunday)', v_day; end if;
+            if public.schedule_effective_day(v_three, v_day) -> 'intervals' is distinct from '[]'::jsonb then raise exception 'PROBE: 3/3 works on % (off or Sunday)', v_day; end if;
         elsif v_text <> v_south || ' week [{"end": "18:00", "start": "10:00"}] [{"end": "15:15", "start": "15:00"}, {"end": "12:30", "start": "12:00"}]' then
             raise exception 'PROBE: 3/3 working day %: %', v_day, v_text;
         end if;
@@ -162,7 +162,7 @@ begin
        or pg_temp.plan(v_mixed, v_today + 10) <> v_north || ' week [{"end": "20:00", "start": "09:00"}] [{"end": "14:00", "start": "13:00"}]'
        or pg_temp.plan(v_mixed, v_today + 11) <> v_north || ' week [] []' then raise exception 'PROBE: a planned cycle after a week'; end if;
     if (public.read_staff_schedule_draft(v_mixed, v_biz, v_today, 'week') ? 'cycleLength')
-       or (public.read_staff_schedule_draft(v_mixed, v_biz, v_today + 10, 'week') ->> 'cycleLength')::int <> 2 then raise exception 'PROBE: the form of a planned cycle'; end if;
+       or (public.read_staff_schedule_draft(v_mixed, v_biz, v_today + 10, 'week') ->> 'cycleLength')::int is distinct from 2 then raise exception 'PROBE: the form of a planned cycle'; end if;
     select jsonb_object_agg(k::text, '{"intervals":[{"start":"12:00","end":"13:00"}],"breaks":[]}'::jsonb) into v_week from generate_series(1, 7) k;
     perform public.publish_staff_schedule(v_mixed, v_biz, v_owner, 2, 'week', v_today + 5, v_north, v_week);
     if pg_temp.plan(v_mixed, v_today + 11) <> v_north || ' week [{"end": "13:00", "start": "12:00"}] []' then raise exception 'PROBE: a week saved after the cycle'; end if;
@@ -171,7 +171,7 @@ begin
     v_json := public.publish_staff_schedule(v_busy, v_biz, v_owner, 0, 'week', v_today, v_north, pg_temp.cycle(2, 2, v_hours), 2::smallint);
     execute format(c_book, v_biz, v_north, v_cut, v_busy, v_today + 3 + time '10:00', v_today + 3 + time '10:00') into v_booking;
     v_json := public.publish_staff_schedule(v_busy, v_biz, v_owner, 1, 'week', v_today, v_north, pg_temp.cycle(2, 1, v_hours), 2::smallint);
-    if (v_json ->> 'ok')::boolean or v_json ->> 'error' <> 'SCHEDULE_BOOKING_CONFLICT' or v_json -> 'conflicts' -> 0 ->> 'id' <> v_booking::text then
+    if (v_json ->> 'ok')::boolean or v_json ->> 'error' is distinct from 'SCHEDULE_BOOKING_CONFLICT' or v_json -> 'conflicts' -> 0 ->> 'id' is distinct from v_booking::text then
         raise exception 'PROBE: a cycle over a visit %', v_json;
     end if;
     if (select count(*) from public.staff_schedule_versions where staff_id = v_busy) <> 1 then raise exception 'PROBE: the refused cycle was kept'; end if;
@@ -181,7 +181,7 @@ begin
     insert into public.staff_schedule_versions(staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by, cycle_length)
         values (v_mover, v_biz, v_north, 'week', v_today - 5, pg_temp.cycle(3, 1, '{"intervals":[{"start":"08:00","end":"21:00"}],"breaks":[]}'), 1, v_owner, 3);
     v_json := public.transfer_staff_home(v_mover, v_biz, v_owner, v_north, v_south);
-    if v_json ->> 'note' <> 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED' or (v_json ->> 'moved_weeks')::int <> 1 then raise exception 'PROBE: the transfer %', v_json; end if;
+    if v_json ->> 'note' is distinct from 'HOME_BRANCH_CHANGED_SCHEDULE_MOVED' or (v_json ->> 'moved_weeks')::int is distinct from 1 then raise exception 'PROBE: the transfer %', v_json; end if;
     select revision into v_rev from public.staff_schedule_versions where staff_id = v_mover and kind = 'week' and branch_id = v_south and cycle_length = 3 and effective_from = v_today;
     if v_rev is null then raise exception 'PROBE: the moved cycle is not saved from today in South'; end if;
     for i in 0 .. 20 loop
@@ -189,7 +189,7 @@ begin
         v_text := pg_temp.plan(v_mover, v_day);
         if (v_day - (v_today - 5)) % 3 = 0 and extract(dow from v_day) <> 0 then
             if v_text <> v_south || ' week [{"end": "18:00", "start": "10:00"}] [{"end": "12:30", "start": "12:00"}]' then raise exception 'PROBE: moved cycle, working %: %', v_day, v_text; end if;
-        elsif public.schedule_effective_day(v_mover, v_day) -> 'intervals' <> '[]'::jsonb then raise exception 'PROBE: moved cycle, off %: %', v_day, v_text;
+        elsif public.schedule_effective_day(v_mover, v_day) -> 'intervals' is distinct from '[]'::jsonb then raise exception 'PROBE: moved cycle, off %: %', v_day, v_text;
         end if;
     end loop;
     -- Yesterday stays in North (the old row is not changed).

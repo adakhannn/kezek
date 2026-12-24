@@ -33,14 +33,23 @@ function newRequestId(): string {
         : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
 }
 
-type QueueApi = '/api/dashboard/queue' | '/api/administrator/queue' | '/api/reception/queue';
+type QueueApi = '/api/dashboard/queue' | '/api/administrator/queue' | '/api/reception/queue' | '/api/staff/queue';
+/** The laptop's own branch and the master's own card: the server is not told one. */
+const OWN: readonly QueueApi[] = ['/api/reception/queue', '/api/staff/queue'];
+/** «Пришёл» / «Не пришёл» of a booking by time, by the same cabinet. A master says only «Пришёл», and only while «Финансы» are off. */
+const ATTENDANCE: Record<QueueApi, (id: string) => string> = {
+    '/api/dashboard/queue': (id) => `/api/bookings/${id}/mark-attendance`,
+    '/api/administrator/queue': (id) => `/api/administrator/bookings/${id}/attendance`,
+    '/api/reception/queue': (id) => `/api/reception/bookings/${id}/attendance`,
+    '/api/staff/queue': (id) => `/api/bookings/${id}/mark-own-visit`,
+};
 /** The browser's fetch, found at the time of the call. */
 const browserFetch: typeof fetch = (input, init) => fetch(input, init);
 
 /**
- * The reception's live queue of one branch: the board (GET /api/dashboard/queue, or /api/administrator/queue), polled while the tab is
- * visible, and the commands. A failed poll keeps the last board on screen with an error. The shared laptop (/api/reception/queue) sends
- * with a `request` of its own, and its branch is the laptop's: the server is not told one.
+ * The live queue of one branch: the board (GET /api/dashboard/queue, or /api/administrator/queue), polled while the tab is visible, and
+ * the commands. A failed poll keeps the last board on screen with an error. The shared laptop (/api/reception/queue) and a master
+ * (/api/staff/queue) send with a `request` of their own.
  */
 export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/dashboard/queue', request: typeof fetch = browserFetch) {
     const [board, setBoard] = useState<QueueBoard | null>(null);
@@ -64,7 +73,7 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
         const at = Date.now();
         setLoading(true);
         try {
-            const response = await request(api === '/api/reception/queue' ? api : `${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
+            const response = await request(OWN.includes(api) ? api : `${api}?branch_id=${encodeURIComponent(branch)}`, { cache: 'no-store' });
             const answer = await readAnswer<unknown>(response);
             // An older answer never takes the place of a newer one.
             if (branch !== branchRef.current || turn < applied.current) return;
@@ -112,11 +121,11 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
     }, [laptop]);
 
     /** One command; the board is reloaded after it whatever the answer. */
-    const command = useCallback(async (key: string, url: string, body: object = {}): Promise<ApiAnswer<QueueCommandAnswer>> => {
+    const command = useCallback(async <T = QueueCommandAnswer>(key: string, url: string, body: object = {}): Promise<ApiAnswer<T>> => {
         setBusy(key);
         try {
             const response = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-            const answer = await readAnswer<QueueCommandAnswer>(response);
+            const answer = await readAnswer<T>(response);
             return !answer.ok && answer.unknown ? lost(true) : answer;
         } catch {
             return lost(true);
@@ -130,18 +139,25 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
     const act = useCallback((entryId: string, action: QueueAction, reason?: CancelReason) =>
         command(`${entryId}:${action}`, `${api}/${encodeURIComponent(entryId)}/${action}`, reason), [api, command]);
 
-    const callNext = useCallback((staffId: string) =>
-        command(`${staffId}:next`, `${api}/staff/${encodeURIComponent(staffId)}/call-next`), [api, command]);
+    /** What the button showed: the person to call, and for «Готово, следующий» the visit it ends. A screen that is behind touches nobody else. */
+    const callNext = useCallback((staffId: string, next: { entryId: string; finishId: string | null }) =>
+        command(`${staffId}:next`, api === '/api/staff/queue' ? `${api}/call-next` : `${api}/staff/${encodeURIComponent(staffId)}/call-next`,
+            { entry_id: next.entryId, ...(next.finishId ? { finish_id: next.finishId } : {}) }), [api, command]);
+
+    /** «Пришёл» or «Не пришёл» of a booking by time: the time it held is free, or its visit is over. */
+    const attend = useCallback((bookingId: string, attended: boolean) =>
+        command<unknown>(`${bookingId}:${attended ? 'came' : 'absent'}`, ATTENDANCE[api](encodeURIComponent(bookingId)), { attended }), [api, command]);
 
     /** Adds a ticket. The same request id is reused when the caller retries the same form. */
     const add = useCallback(async (input: QueueAddInput, requestId: string = newRequestId()) => {
         setBusy('add');
         try {
-            const { branch_id, ...ticket } = input;
+            const { branch_id, staff_id, ...client } = input;
+            const body = api === '/api/staff/queue' ? client : api === '/api/reception/queue' ? { staff_id, ...client } : { branch_id, staff_id, ...client };
             const response = await request(api, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', 'Idempotency-Key': requestId },
-                body: JSON.stringify(api === '/api/reception/queue' ? ticket : { branch_id, ...ticket }),
+                body: JSON.stringify(body),
             });
             const answer = await readAnswer<{ entry: QueueCommandAnswer['entry']; replayed: boolean }>(response);
             return !answer.ok && answer.unknown ? lost(false) : answer;
@@ -154,5 +170,5 @@ export function useWalkInQueue(branchId: string | null, api: QueueApi = '/api/da
         }
     }, [api, load, lost, request]);
 
-    return { board, loading, error, updatedAt, busy, unsure, reload: load, act, callNext, add, newRequestId };
+    return { board, loading, error, updatedAt, busy, unsure, reload: load, act, callNext, attend, add, newRequestId };
 }

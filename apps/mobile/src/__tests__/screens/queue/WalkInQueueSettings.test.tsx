@@ -50,6 +50,17 @@ describe('the business setting', () => {
         expect(await screen.findByText('Настройки очереди сохранены', undefined, WAIT)).toBeTruthy();
     });
 
+    test('the owner can read how the queue works together with bookings by time', () => {
+        renderWith(<WalkInQueueSettingsForm bizId="biz" initial={{
+            mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,
+        }} />);
+        expect(screen.queryByTestId('queue-settings-together-lines')).toBeNull();
+        fireEvent.press(screen.getByTestId('queue-settings-together'));
+        expect(screen.getByText('• Очередь занимает только свободное время между записями. Записанного клиента она не двигает.')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('queue-settings-together'));
+        expect(screen.queryByTestId('queue-settings-together-lines')).toBeNull();
+    });
+
     test('a value outside the bounds stays under its field and nothing is sent', async () => {
         renderWith(<WalkInQueueSettingsForm bizId="biz" initial={{
             mode: 'staff', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,

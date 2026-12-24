@@ -62,6 +62,8 @@ export type CreateBookingParams = {
     branch_id?: string | null; // опционально, если не указан - берется первый активный
     service_id: string;
     staff_id: string;
+    /** «Любой мастер»: staff_id is the master the client was shown for this time; when that one cannot, another free one takes the client. */
+    any_staff?: boolean;
     start_at: string; // ISO-строка с таймзоной
     services?: BookingServiceItem[];
     /** The signed-in client books for someone else: the name of the person who comes. */
@@ -81,6 +83,8 @@ export type CreateGuestBookingParams = {
     branch_id: string;
     service_id: string;
     staff_id: string;
+    /** As in CreateBookingParams. */
+    any_staff?: boolean;
     start_at: string; // ISO-строка с таймзоной
     client_name: string;
     client_phone: string;

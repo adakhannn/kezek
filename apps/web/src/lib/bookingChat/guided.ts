@@ -96,8 +96,8 @@ const failed = (g: Guided): GuidedResult => ({ reply: buttons(g, tr(g, 'menu.fai
 type FreeTimes = Map<string, { start: string; staff: string }>;
 
 /** Free start times of a day («10:30» → the instant and a master), without the ones too soon to book. Null = not read. */
-async function freeTimes({ ctx }: Guided, service: PublicService, staffId: string | null, day: string, pages?: number): Promise<FreeTimes | null> {
-    const slots = await daySlots(ctx, [service], day, staffId, pages);
+async function freeTimes({ ctx }: Guided, service: PublicService, staffId: string | null, day: string): Promise<FreeTimes | null> {
+    const slots = await daySlots(ctx, [service], day, staffId);
     if (!slots) return null;
     const earliest = (ctx.now ?? Date.now)() + BOOKING_MIN_LEAD_MIN * 60_000;
     const shown = new Set(ctx.salon.staff.map((person) => person.id));
@@ -160,7 +160,7 @@ async function daysStep(g: Guided, { service, master, staff }: Choice, offset: n
 }
 
 async function timesStep(g: Guided, { service, master, staff }: Choice, day: string, taken = false): Promise<GuidedResult> {
-    const times = await freeTimes(g, service, staff?.id ?? null, day, 10);
+    const times = await freeTimes(g, service, staff?.id ?? null, day);
     if (!times) return failed(g);
     const choice = `${key(service.id)}-${master}`;
     const back = [{ title: tr(g, 'button.otherDay'), data: `m:${choice}-0` }];
@@ -218,11 +218,11 @@ export async function guidedStep(g: Guided, action: string, arg: string): Promis
     if (action !== 't' || !/^\d{4}$/.test(clock ?? '')) return null;
 
     const time = `${clock.slice(0, 2)}:${clock.slice(2)}`;
-    const times = await freeTimes(g, service, staff?.id ?? null, day, 10);
+    const times = await freeTimes(g, service, staff?.id ?? null, day);
     if (!times) return failed(g);
     const slot = times.get(time);
     if (!slot) return timesStep(g, choice, day, true);
-    const proposed = await proposeClientBooking(g.ctx, { service_ids: [service.id], staff_id: slot.staff, branch_id: service.branch_id, start_at: slot.start });
+    const proposed = await proposeClientBooking(g.ctx, { service_ids: [service.id], ...(staff ? { staff_id: staff.id } : {}), branch_id: service.branch_id, start_at: slot.start });
     if (!proposed.isError) return { draft: `${localized(service, g.ctx.locale)}, ${day} ${time}`, outcome: 'guided_draft' };
     return proposed.content.includes('"slot_unavailable"') ? timesStep(g, choice, day, true) : failed(g);
 }

@@ -38,6 +38,8 @@ export type ManagerBookingDto = {
     service: ServiceNames | null;
     staff_name: string | null;
     branch_name: string | null;
+    /** A visit from the live queue; absent otherwise. */
+    walk_in?: boolean;
 };
 
 export type ManagerBookingsScope = 'today' | 'upcoming';
@@ -100,7 +102,7 @@ export function managerBookingsWindow(scope: ManagerBookingsScope, tz: string, n
 }
 
 type BookingRow = {
-    id: string; status: ManagerBookingDto['status']; start_at: string; end_at: string;
+    id: string; status: ManagerBookingDto['status']; source?: string | null; start_at: string; end_at: string;
     client_id: string | null; client_name: string | null; client_phone: string | null;
     service: ServiceNames | ServiceNames[] | null;
     staff: { full_name: string | null } | { full_name: string | null }[] | null;
@@ -127,7 +129,7 @@ export async function listManagerBookings({ admin, userId, query, now = new Date
     const window = managerBookingsWindow(query.scope, timezone, now);
 
     let request = admin.from('bookings')
-        .select(`id, status, start_at, end_at, client_id, client_name, client_phone,
+        .select(`id, status, source, start_at, end_at, client_id, client_name, client_phone,
             service:services!bookings_service_id_fkey ( name_ru, name_ky, name_en ),
             staff:staff!bookings_staff_id_fkey ( full_name ),
             branch:branches!bookings_branch_id_fkey ( name )`)
@@ -169,6 +171,7 @@ export async function listManagerBookings({ admin, userId, query, now = new Date
             service: one(row.service),
             staff_name: one(row.staff)?.full_name ?? null,
             branch_name: one(row.branch)?.name ?? null,
+            ...(row.source === 'walk_in' ? { walk_in: true } : {}),
         })),
     };
 }

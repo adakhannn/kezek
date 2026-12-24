@@ -2,7 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
 import type { Service } from '../types';
-import { fmtErr, isBookingLimitError, withNetworkRetry } from '../utils';
+import { fmtErr, isBookingLimitError, isSlotUnavailableError, withNetworkRetry } from '../utils';
 
 import { getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
@@ -23,7 +23,11 @@ type UseBookingCreationParams = {
     isAuthed: boolean;
     t: (key: string, fallback?: string) => string;
     onAuthChoiceRequest: (slotTime: Date, slotStaffId?: string) => void;
+    /** The request goes out: from now on only the server knows about this time. */
+    onBookingSent?: () => void;
+    /** The visit is booked; its page opens next. */
     onBookingCreated?: () => void;
+    /** Somebody else has taken the time: the message is already shown. */
     onSlotUnavailable?: () => void;
     /** The server knows no number of the client: the page asks for one. */
     onPhoneRequired?: () => void;
@@ -40,6 +44,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
         isAuthed,
         t,
         onAuthChoiceRequest,
+        onBookingSent,
         onBookingCreated,
         onSlotUnavailable,
         onPhoneRequired,
@@ -105,13 +110,15 @@ export function useBookingCreation(params: UseBookingCreationParams) {
 
         inFlight.current = true;
         setLoading(true);
+        onBookingSent?.();
         try {
             const startISO = formatInTimeZone(
                 slotTime,
                 businessTz,
                 "yyyy-MM-dd'T'HH:mm:ssXXX",
             );
-            const people = {
+            const extra = {
+                ...(staffId === 'any' ? { any_staff: true } : {}),
                 ...(visitorName ? { visitor_name: visitorName } : {}),
                 ...(clientPhone ? { client_phone: clientPhone } : {}),
             };
@@ -123,14 +130,14 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                           service_id: services[0].id,
                           staff_id: actualStaffId,
                           start_at: startISO,
-                          ...people,
+                          ...extra,
                       }
                     : {
                           biz_id: bizId,
                           branch_id: branchId,
                           staff_id: actualStaffId,
                           start_at: startISO,
-                          ...people,
+                          ...extra,
                           services: services.map((service, index) => ({
                               service_id: service.id,
                               duration_min: service.duration_min,
@@ -144,17 +151,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 { retries: 1, delayMs: 500, scope: 'BookingFlow' },
             );
 
-            logDebug('BookingFlow', 'Updating slots cache before redirect');
-            if (onBookingCreated) {
-                onBookingCreated();
-                logDebug('BookingFlow', 'Slots cache update callback called');
-            } else {
-                logError(
-                    'BookingFlow',
-                    'onBookingCreated callback is not provided!',
-                );
-            }
-
+            onBookingCreated?.();
             logDebug('BookingFlow', 'Redirecting to booking page', {
                 bookingId,
             });
@@ -162,7 +159,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 location.href = `/booking/${bookingId}?created=1`;
             }, 200);
         } catch (e) {
-            if (e instanceof QuickHoldClientError && e.code === 'booking_slot_unavailable') {
+            if (isSlotUnavailableError(e)) {
                 feedback.showError(fmtErr(e, t));
                 onSlotUnavailable?.();
                 return;

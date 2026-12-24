@@ -16,6 +16,8 @@ export type QuickHoldRequestBody = {
     service_id?: string;
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
+    /** «Любой мастер»: staff_id is the one shown for this time. */
+    any_staff?: boolean;
     start_at: string;
     /** Someone else comes: their name (bookings.for_other). */
     visitor_name?: string;
@@ -64,6 +66,7 @@ export async function runQuickHoldHttp(req: Request): Promise<NextResponse> {
     return createSuccessResponse({
         booking_id: booked.bookingId,
         confirmed: true,
+        staff_id: booked.staffId,
     });
 }
 
@@ -72,12 +75,13 @@ export async function runQuickHoldHttp(req: Request): Promise<NextResponse> {
  * create_confirmed_booking with the client's verified id (online booking: horizon, limits, notifications,
  * created_via = 'online'), then the server-side booking_success under the request's funnel session header. The client
  * booking chat confirms its drafts through this same function (docs/assistant/ASSISTANT.md §v3), so both paths are one.
+ * staffId: the master who got the client; with any_staff not always the one of the request.
  */
 export async function createSignedInQuickHold(
     req: Request,
     deps: { actorId: string; identity: BookingRequestIdentity },
     raw: QuickHoldRequestBody,
-): Promise<NextResponse | { bookingId: string }> {
+): Promise<NextResponse | { bookingId: string; staffId: string }> {
     const normalized = normalizeQuickHoldInput(raw);
     if (normalized instanceof Response) {
         return normalized as NextResponse;
@@ -87,13 +91,14 @@ export async function createSignedInQuickHold(
     const result = await runQuickHold({ admin, actorId: deps.actorId, identity: deps.identity }, normalized);
     if (result instanceof NextResponse) return result;
 
+    const staffId = result.staffId ?? normalized.staff_id;
     await recordServerBookingSuccess(admin, req, {
         bookingId: result.bookingId,
         bizId: normalized.biz_id,
         branchId: normalized.branch_id ?? null,
         serviceIds: normalized.services?.length ? normalized.services.map((service) => service.service_id) : [normalized.service_id],
-        staffId: normalized.staff_id,
+        staffId,
         startAt: normalized.start_at,
     });
-    return { bookingId: result.bookingId };
+    return { bookingId: result.bookingId, staffId };
 }

@@ -3,7 +3,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
 import type { Service } from '../types';
-import { fmtErr, isBookingLimitError, isCaptchaError, isNetworkError, withNetworkRetry } from '../utils';
+import { fmtErr, isBookingLimitError, isCaptchaError, isSlotUnavailableError, withNetworkRetry } from '../utils';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getTurnstileSiteKey } from '@/components/TurnstileWidget';
@@ -29,12 +29,17 @@ type UseGuestBookingParams = {
     staffId: string;
     branchId: string;
     t: (key: string, fallback?: string) => string;
+    /** The request goes out: from now on only the server knows about this time. */
+    onBookingSent?: () => void;
+    /** The visit is booked; its page opens next. */
     onBookingCreated?: () => void;
+    /** Somebody else has taken the time: the message is already shown and the form is closed. */
+    onSlotUnavailable?: () => void;
     feedback: BookingFeedbackApi;
 };
 
 export function useGuestBooking(params: UseGuestBookingParams) {
-    const { bizId, businessTz, services, staffId, branchId, t, onBookingCreated, feedback } = params;
+    const { bizId, businessTz, services, staffId, branchId, t, onBookingSent, onBookingCreated, onSlotUnavailable, feedback } = params;
     const { locale } = useLanguage();
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -68,6 +73,11 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         setSlotTime(null);
         setSlotStaffId(null);
         setCaptchaToken(null);
+    }
+
+    /** Closes the form and keeps the name and the number for another time. */
+    function hide() {
+        setModalOpen(false);
     }
 
     async function createGuestBooking() {
@@ -203,24 +213,20 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 return;
             }
 
+            const common = {
+                biz_id: bizId,
+                branch_id: branchId,
+                staff_id: actualStaffId,
+                ...(staffId === 'any' ? { any_staff: true } : {}),
+                start_at: startISO,
+                client_name: name,
+                client_phone: phone,
+            };
             const requestBody =
                 services.length === 1
-                    ? {
-                          biz_id: bizId,
-                          branch_id: branchId,
-                          staff_id: actualStaffId,
-                          start_at: startISO,
-                          client_name: name,
-                          client_phone: phone,
-                          service_id: services[0].id,
-                      }
+                    ? { ...common, service_id: services[0].id }
                     : {
-                          biz_id: bizId,
-                          branch_id: branchId,
-                          staff_id: actualStaffId,
-                          start_at: startISO,
-                          client_name: name,
-                          client_phone: phone,
+                          ...common,
                           services: services.map((service, index) => ({
                               service_id: service.id,
                               duration_min: service.duration_min,
@@ -229,6 +235,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                       };
 
             logDebug('GuestBooking', 'Sending booking request');
+            onBookingSent?.();
 
             const { bookingId } = await withNetworkRetry(
                 // booking_success is recorded by the server under this session (FUNNEL_SESSION_HEADER).
@@ -236,17 +243,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 { retries: 1, delayMs: 700, scope: 'GuestBooking' },
             );
 
-            logDebug('GuestBooking', 'Updating slots cache before redirect');
-            if (onBookingCreated) {
-                onBookingCreated();
-                logDebug('GuestBooking', 'Slots cache update callback called');
-            } else {
-                logError(
-                    'GuestBooking',
-                    'onBookingCreated callback is not provided!',
-                );
-            }
-
+            onBookingCreated?.();
             closeModal();
 
             logDebug('GuestBooking', 'Redirecting to booking page', { bookingId });
@@ -259,22 +256,22 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 setCaptchaToken(null);
                 setCaptchaResetKey((key) => key + 1);
             }
+            if (isSlotUnavailableError(e)) {
+                // Another time is needed; the name and the number stay for it.
+                hide();
+                feedback.showError(fmtErr(e, t));
+                onSlotUnavailable?.();
+                return;
+            }
             if (!isBookingLimitError(e) && !isCaptchaError(e)) {
                 logError('GuestBooking', '[createGuestBooking] unexpected error', e);
             }
-            let message =
+            const message =
                 fmtErr(e, t) ||
                 t(
                     'booking.guest.error.technical',
                     'Произошла техническая ошибка при создании бронирования. Пожалуйста, проверьте подключение к интернету и попробуйте ещё раз.',
                 );
-
-            if (isNetworkError(e)) {
-                message = t(
-                    'booking.guest.error.network',
-                    'Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.',
-                );
-            }
 
             feedback.showError(message);
         } finally {
@@ -290,6 +287,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         loading,
         openModal,
         closeModal,
+        hide,
         setForm,
         createGuestBooking,
         captchaRequired,

@@ -194,6 +194,15 @@ describe('StaffScreen', () => {
         expect(screen.queryByText(TEXT.changeBusiness)).toBeNull();
     });
 
+    test('a visit from the live queue says so in the bookings of the master', async () => {
+        const bookings = mockBookingsQuery([{ ...booking('b-time', 'Стрижка'), source: 'web' }, { ...booking('b-queue', 'Борода'), source: 'walk_in' }]);
+        mockedSupabase.from.mockImplementation((table: string) => (table === 'staff' ? staffCardsQuery([staffCard({ id: 'staff-1', full_name: 'Adakhan' })]) : bookings));
+        renderWithProviders(<StaffScreen />);
+        expect((await screen.findByTestId('staff-booking-walk-in-b-queue')).props.children).toBe('Живая очередь');
+        expect(screen.queryByTestId('staff-booking-walk-in-b-time')).toBeNull();
+        expect(String(bookings.select.mock.calls[0][0])).toMatch(/\bsource\b/);
+    });
+
     test('navigates to key staff actions', async () => {
         mockedSupabase.from.mockImplementation((table: string) => {
             if (table === 'staff') {

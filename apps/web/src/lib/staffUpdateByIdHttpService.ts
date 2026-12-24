@@ -16,6 +16,7 @@ type Body = {
     percent_master?: number;
     percent_salon?: number;
     hourly_rate?: number | null;
+    walk_in_enabled?: boolean;
 };
 
 export async function runStaffUpdateByIdHttp(

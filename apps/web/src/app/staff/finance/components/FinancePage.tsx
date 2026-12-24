@@ -6,8 +6,10 @@
 'use client';
 
 import { DEFAULT_PERCENT_MASTER, DEFAULT_PERCENT_SALON } from '@core-domain/finance/defaults';
+import { formatInTimeZone } from 'date-fns-tz';
 import { useState, useCallback, memo, useRef, lazy } from 'react';
 
+import { useSelectedStaffId } from '../../staffSelectionContext';
 import { useFinanceClientAutosave } from '../hooks/useFinanceClientAutosave';
 import { useFinanceData } from '../hooks/useFinanceData';
 import { useFinanceDraft } from '../hooks/useFinanceDraft';
@@ -17,6 +19,7 @@ import { useFinancePageDerivedState } from '../hooks/useFinancePageDerivedState'
 import { useFinancePageViewState } from '../hooks/useFinancePageViewState';
 import { useFinanceShiftActions } from '../hooks/useFinanceShiftActions';
 import { useShiftCalculations } from '../hooks/useShiftCalculations';
+import { readDayAhead } from '../services/dayAhead';
 import type { ShiftItem } from '../types';
 import { prepareShiftItemsForSave, serializeShiftItems } from '../utils/itemLogic';
 
@@ -203,7 +206,14 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         financeData.data?.currentGuaranteedAmount ?? null,
     );
 
-    const shiftActions = useFinanceShiftActions({ localItems, mutations, t });
+    // Only the shift of today has clients still ahead.
+    const timezone = financeData.data?.calendar?.timezone ?? 'Asia/Bishkek';
+    const selectedStaffId = useSelectedStaffId();
+    const readAhead = useCallback(
+        () => (!calendarDate || calendarDate === formatInTimeZone(new Date(), timezone, 'yyyy-MM-dd') ? readDayAhead(staffId, selectedStaffId) : null),
+        [calendarDate, timezone, staffId, selectedStaffId],
+    );
+    const shiftActions = useFinanceShiftActions({ localItems, mutations, t, readAhead });
     const { handleOpenShift, handleCloseShift, loadingMessage, shouldShowLoading } = shiftActions;
 
     return (
@@ -216,7 +226,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
                 onRemove={toast.removeToast}
             />
             <CloseShiftConfirm open={shiftActions.closeConfirmOpen} isOwnerView={!!staffId} clientsCount={localItems.length} turnover={calculations.totalAmount}
-                masterShare={calculations.masterShare} onCancel={shiftActions.cancelCloseShift} onConfirm={() => void shiftActions.confirmCloseShift()} />
+                masterShare={calculations.masterShare} closesToday={shiftActions.closesToday} ahead={shiftActions.ahead} timezone={timezone}
+                onCancel={shiftActions.cancelCloseShift} onConfirm={() => void shiftActions.confirmCloseShift()} />
             
             <FinanceHeaderSection
                 showHeader={showHeader}

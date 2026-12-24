@@ -378,6 +378,8 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.staff.form.active.inactive': 'Inactive',
     'manageStaff.staff.form.active.label': 'Active',
     'manageStaff.staff.form.active.working': 'Working',
+    'manageStaff.staff.form.walkIn.label': 'Takes the live queue',
+    'manageStaff.staff.form.walkIn.hint': 'Clear it if the master works by booking only. Whoever is waiting already stays in the queue.',
     'manageStaff.staff.form.email.label': 'E-mail',
     'manageStaff.staff.form.email.placeholder': 'ivan@example.com',
     'manageStaff.staff.form.errors.branchRequired': 'Choose a branch',

@@ -55,7 +55,7 @@ const ANSWERS: Record<string, unknown> = {
     mark_booking_attendance_command: { ok: true, status: 'paid', promotion_applied: true, subscription_applied: false, promotion_info: { final_amount: 900 } },
     walk_in_staff_queue: { queue_day: '2026-12-17', settings: { mode: 'staff' }, staff: [{ staff_id: STAFF, name: 'Айгуль', working_today: true, shift: 'open', cash: 5000, entries: [entry] }], revenue: 5000 },
     walk_in_join: { entry, replayed: false },
-    walk_in_command_recorded: { entry, changed: true, moved: false, conflict: { booking_id: BOOKING, client_name: 'Бек', client_phone: PHONE }, notify_event_id: null },
+    walk_in_command_recorded: { entry, changed: true, moved: false, conflict: { booking_id: BOOKING, status: 'paid', client_name: 'Бек', client_phone: PHONE }, notify_event_id: null },
     walk_in_call_next: { entry, changed: true, moved: false, conflict: null, notify_event_id: null },
 };
 const history = { created_at: booking.start_at, created_by: null, events: [], request: null, actions: { can_cancel: true } };
@@ -167,6 +167,38 @@ test('the queue: no client account, a reason to take somebody out, and only know
     expect((await queueAction(post({ reason_code: 'client_asked' }), params({ id: ENTRY, action: 'remove' }))).status).toBe(200);
     const board = await (await queue(new Request(`http://localhost/api?branch_id=${HERE}`))).json();
     expect(board.data.staff[0].entries[0]).toMatchObject({ client_name: 'Нурия', client_phone_masked: '•••• 34 56' });
+});
+
+test('the queue beside the bookings by time: names and times, never a number, a sum or a booking of another branch', async () => {
+    const later = { id: id(9), start_at: booking.end_at, staff_name: 'Бермет', client_phone: PHONE };
+    const member = {
+        staff_id: STAFF, name: 'Айгуль', working_today: true, shift: 'open', accepts: true, delay_min: 10, day_end: '2026-12-17T12:00:00Z', cash: 5000,
+        bookings: [{ id: BOOKING, start_at: booking.start_at, end_at: booking.end_at, status: 'confirmed', client_name: 'Бек', client_phone: PHONE, price: 1000 }],
+        recent: [{ ...entry, status: 'skipped', return_until: '2026-12-17T07:00:00Z' }], entries: [{ ...entry, fits_today: false, booked_ahead: 1, gets_messages: false, later_booking: later }],
+    };
+    rpc.mockResolvedValue({ data: { queue_day: '2026-12-17', settings: { mode: 'staff', shifts: true }, staff: [member] }, error: null });
+    const response = await queue(new Request(`http://localhost/api?branch_id=${HERE}`));
+    const text = await response.text();
+    const [row] = JSON.parse(text).data.staff;
+    expect(row).toMatchObject({ accepts: true, delay_min: 10, day_end: '2026-12-17T12:00:00Z' });
+    expect(row.bookings).toEqual([{ id: BOOKING, start_at: booking.start_at, end_at: booking.end_at, status: 'confirmed', client_name: 'Бек' }]);
+    expect(row.recent[0]).toMatchObject({ status: 'skipped', return_until: '2026-12-17T07:00:00Z', client_phone_masked: '•••• 34 56' });
+    expect(row.entries[0]).toMatchObject({ fits_today: false, booked_ahead: 1, gets_messages: false, later_booking: { start_at: booking.end_at, staff_name: 'Бермет' } });
+    expect(text).not.toMatch(/price|cash|5000|1000/);
+    for (const hidden of [PHONE, later.id]) expect(text).not.toContain(hidden);
+});
+
+test('«Готово, следующий» names who the button showed; «Вернуть в очередь» is a command like the others', async () => {
+    expect((await callNext(post({ finish_id: BOOKING, entry_id: ENTRY }), params({ staffId: STAFF }))).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith('walk_in_call_next', expect.objectContaining({ p_staff_id: STAFF, p_actor: 'here', p_finish: BOOKING, p_expected: ENTRY }));
+    // An older page sends nothing, and then nothing is finished.
+    expect((await callNext(new Request('http://localhost/api', { method: 'POST' }), params({ staffId: STAFF }))).status).toBe(200);
+    expect(rpc.mock.lastCall?.[1]).not.toHaveProperty('p_finish');
+    rpc.mockClear();
+    for (const body of [{ finish_id: 'yes' }, { entry_id: 'x' }, { actor_id: 'owner' }]) expect((await callNext(post(body), params({ staffId: STAFF }))).status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await queueAction(post(), params({ id: ENTRY, action: 'return' }))).status).toBe(200);
+    expect(JSON.stringify(rpc.mock.lastCall)).toContain('"return"');
 });
 
 describe('what the pages read', () => {

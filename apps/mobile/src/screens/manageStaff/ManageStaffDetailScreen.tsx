@@ -60,7 +60,7 @@ export default function ManageStaffDetailScreen() {
         queryKey: staffQueryKeys.detail(params.bizId, params.staffId),
         queryFn: () => fetchStaffDetail(params.bizId, params.staffId),
     });
-    const formInitial = useMemo(() => (detail.data ? staffFormFromCard(detail.data.staff) : null), [detail.data]);
+    const formInitial = useMemo(() => (detail.data ? staffFormFromCard(detail.data.staff, detail.data.walkIn) : null), [detail.data]);
 
     const financeIsOff = useBusinessSections({ bizId: params.bizId }).isOff('finance');
 

@@ -58,9 +58,16 @@ jest.mock('@/app/b/[slug]/hooks/useTemporaryTransfers', () => ({
 jest.mock('@/app/b/[slug]/hooks/useBookingViewerMeta', () => ({ useBookingViewerMeta: () => ({ isAuthed: true }) }));
 const mockCreateBooking = jest.fn();
 let mockPhoneRequired: (() => void) | undefined;
+/** The request went out, and then: the visit is booked; the page of the visit opens next. */
+let mockSent: (() => void) | undefined;
+let mockBooked: (() => void) | undefined;
+let mockTaken: (() => void) | undefined;
 jest.mock('@/app/b/[slug]/hooks/useBookingCreation', () => ({
-    useBookingCreation: (params: { onPhoneRequired?: () => void }) => {
+    useBookingCreation: (params: { onPhoneRequired?: () => void; onBookingSent?: () => void; onBookingCreated?: () => void; onSlotUnavailable?: () => void }) => {
         mockPhoneRequired = params.onPhoneRequired;
+        mockSent = params.onBookingSent;
+        mockBooked = params.onBookingCreated;
+        mockTaken = params.onSlotUnavailable;
         return { createBooking: mockCreateBooking, loading: false };
     },
 }));
@@ -102,14 +109,12 @@ const dayAt = (offset: number) => formatDateInTz(addDays(new Date(), offset), tz
 const today = dayAt(0);
 const tomorrow = dayAt(1);
 
-/** Free time at 11:00 Bishkek: «Любой мастер» gets Айбек and Нурлан at the same time. */
-function freeAt11(days: string[] = []) {
+/** Free time at 11:00 Bishkek: Айбек and Нурлан are free, the database gives «Любой мастер» the less booked one. */
+function freeAt11(days: string[] = [], anyMaster: string | null = 'staff-1') {
     rpc.mockImplementation(async (name: string, args: { p_day: string; p_staff_id?: string | null }) => {
         const open = days.length === 0 || days.includes(args.p_day);
         const slot = (staffId: string) => ({ staff_id: staffId, branch_id: 'branch-1', start_at: `${args.p_day}T05:00:00Z`, end_at: `${args.p_day}T06:00:00Z` });
-        if (name === 'get_free_slots_page_v1') {
-            return { data: { slots: open ? [slot('staff-1'), slot('staff-2')] : [], next_cursor: null }, error: null };
-        }
+        if (name === 'get_free_slots_any_master_v1') return { data: open && anyMaster ? [slot(anyMaster)] : [], error: null };
         return { data: open ? [slot(args.p_staff_id ?? 'staff-1')] : [], error: null };
     });
 }
@@ -120,6 +125,14 @@ function lastUrl(): URLSearchParams {
 }
 
 const title = () => screen.getByTestId('booking-step-title').textContent;
+/** The client was on another tab: the free times are read again (once in two seconds at most). */
+let returns = 0;
+function comeBack() {
+    returns += 1;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + returns * 3000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    clock.mockRestore();
+}
 const open = (count: number): DayCount => ({ state: 'open', count, window: { start: '09:00', end: '21:00' } });
 const full: DayCount = { state: 'full', count: 0, window: { start: '09:00', end: '21:00' } };
 
@@ -187,6 +200,79 @@ test('«Время» → «Проверка» → «Записаться»: one 
     const [startAt, staffId] = mockCreateBooking.mock.calls[0];
     expect((startAt as Date).toISOString()).toBe(`${tomorrow}T05:00:00.000Z`);
     expect(staffId).toBe('staff-1');
+});
+
+test('«Любой мастер»: the chosen time stays when its master changes, and goes away when nobody is free then', async () => {
+    openLink(`branch=branch-1&service=svc-1`);
+    fireEvent.click((await screen.findAllByTestId('time-slot', undefined, { timeout: 5000 }))[0]);
+    expect(screen.getByTestId('summary-bar').textContent).toContain('Айбек');
+
+    // The list is read again: Айбек is busy now, Нурлан is free.
+    freeAt11([], 'staff-2');
+    comeBack();
+    await waitFor(() => expect(screen.getByTestId('summary-bar').textContent).toContain('Нурлан'), { timeout: 5000 });
+    expect(screen.getByTestId('time-slot').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByTestId('booking-next'));
+    await waitFor(() => expect(title()).toBe('Проверка'));
+    expect(screen.getByTestId('review-master').textContent).toContain('Нурлан');
+    fireEvent.click(screen.getByTestId('booking-submit'));
+    expect(mockCreateBooking.mock.calls[0][1]).toBe('staff-2');
+
+    freeAt11([], null);
+    comeBack();
+    await waitFor(() => expect(title()).toBe('Время'), { timeout: 5000 });
+    expect(await screen.findAllByText(bookingRu['booking.error.timeGone'])).toHaveLength(1);
+    expect(screen.queryByTestId('summary-bar')?.getAttribute('data-open')).not.toBe('true');
+});
+
+test('a booked visit: «Проверка» stays busy until the page of the visit opens; «Назад» of the browser shows the times', async () => {
+    openLink(`branch=branch-1&service=svc-1`);
+    fireEvent.click((await screen.findAllByTestId('time-slot', undefined, { timeout: 5000 }))[0]);
+    fireEvent.click(screen.getByTestId('booking-next'));
+    await waitFor(() => expect(title()).toBe('Проверка'));
+
+    act(() => { mockSent?.(); mockBooked?.(); });
+    // Read again, the list no longer has the time: this very booking took it.
+    freeAt11([], null);
+    const reads = rpc.mock.calls.length;
+    comeBack();
+    await waitFor(() => expect(rpc.mock.calls.length).toBeGreaterThan(reads), { timeout: 5000 });
+    await act(async () => undefined);
+    expect(title()).toBe('Проверка');
+    const submit = screen.getByTestId('booking-submit');
+    expect(submit.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(submit);
+    expect(mockCreateBooking).not.toHaveBeenCalled();
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    await waitFor(() => expect(title()).toBe('Время'));
+    expect(screen.queryByText(bookingRu['booking.error.timeGone'])).toBeNull();
+});
+
+test('no answer to the request: the time stays, whatever the list says, until the server refuses it', async () => {
+    openLink(`branch=branch-1&service=svc-1`);
+    fireEvent.click((await screen.findAllByTestId('time-slot', undefined, { timeout: 5000 }))[0]);
+    fireEvent.click(screen.getByTestId('booking-next'));
+    await waitFor(() => expect(title()).toBe('Проверка'));
+    fireEvent.click(screen.getByTestId('booking-submit'));
+    act(() => mockSent?.());
+
+    // The visit may be booked: the list has the time with another master now, and then not at all.
+    for (const other of ['staff-2', null]) {
+        freeAt11([], other);
+        const reads = rpc.mock.calls.length;
+        comeBack();
+        await waitFor(() => expect(rpc.mock.calls.length).toBeGreaterThan(reads), { timeout: 5000 });
+        await act(async () => undefined);
+        expect(title()).toBe('Проверка');
+        fireEvent.click(screen.getByTestId('booking-submit'));
+        expect(mockCreateBooking.mock.calls.at(-1)).toEqual(mockCreateBooking.mock.calls[0]);
+    }
+    expect(mockCreateBooking).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText(bookingRu['booking.error.timeGone'])).toBeNull();
+
+    act(() => mockTaken?.());
+    await waitFor(() => expect(title()).toBe('Время'));
 });
 
 describe('the number the salon calls', () => {
@@ -315,13 +401,12 @@ test('the branch sheet offers the branches with the same services and carries th
 
 test('nothing in two weeks: «Любой мастер» offers the salon phone, a master offers another master', async () => {
     mockCounts = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [dayAt(index), full]));
-    rpc.mockResolvedValue({ data: { slots: [], next_cursor: null }, error: null });
+    rpc.mockResolvedValue({ data: [], error: null });
     const view = openLink(`branch=branch-1&service=svc-1`);
     expect((await screen.findByTestId('booking-none-soon')).textContent).toContain('На 2 недели вперёд мест нет');
     expect(screen.getByTestId('booking-call-salon').getAttribute('href')).toBe('tel:+996555000111');
     view.unmount();
 
-    rpc.mockResolvedValue({ data: [], error: null });
     openLink(`branch=branch-1&service=svc-1&staff=staff-1`);
     fireEvent.click(await screen.findByTestId('booking-other-master'));
     expect(await screen.findByTestId('booking-master-sheet')).toBeTruthy();

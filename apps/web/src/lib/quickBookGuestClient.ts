@@ -1,3 +1,5 @@
+import { bookingAttemptOf } from '@shared-client/bookingAttempt';
+
 import type { ApiErrorResponse } from './apiErrorHandler';
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from './bookingRequestClient';
 import { FUNNEL_SESSION_HEADER } from './funnelEvents';
@@ -9,6 +11,8 @@ export type QuickBookGuestClientInput = {
     service_id?: string;
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
+    /** «Любой мастер», as in QuickHoldClientInput. */
+    any_staff?: boolean;
     start_at: string;
     client_name: string;
     client_phone: string;
@@ -79,7 +83,8 @@ export async function createGuestBookingRequest(
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
-    const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(input, true);
+    const attempt = bookingAttemptOf(input);
+    const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(attempt, true);
     const response = await fetchImpl('/api/quick-book-guest', {
         method: 'POST',
         headers: {
@@ -120,6 +125,6 @@ export async function createGuestBookingRequest(
     }
 
     // A storage cleanup failure keeps a replayable receipt, never a false error.
-    try { await (deps.acknowledgeRequest ?? acknowledgeBookingRequest)(input, true, requestHeaders); } catch { /* Keep the receipt identity. */ }
+    try { await (deps.acknowledgeRequest ?? acknowledgeBookingRequest)(attempt, true, requestHeaders); } catch { /* Keep the receipt identity. */ }
     return { bookingId };
 }

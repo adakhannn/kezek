@@ -14,8 +14,8 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
  * (assistantDraftService.confirmAssistantDraft → the dashboard booking command).
  *
  * Kept free of owner-only assumptions so a client-facing booking chat (site, app, WhatsApp) can reuse it later: the
- * scope (business, actor) comes from the caller, slots come from the same RPC the public booking page and the dashboard
- * use (get_free_slots_page_v1, called with the caller's own session), the draft rows are per actor.
+ * scope (business, actor) comes from the caller, slots come from get_free_slots_page_v1 (every free master, by the generator of
+ * the public booking page), called with the caller's own session, the draft rows are per actor.
  *
  * What reaches the model: opaque client refs, first name + surname initial, visit counts and dates, service / master /
  * branch names, times. Never a phone, an e-mail, a note or a raw client key.
@@ -87,6 +87,11 @@ export type EngineContext = {
     now?: () => number;
     /** The dates a branch is closed for from `from` on: why a day has no free time. Absent or empty when unknown. */
     closures?: (branchId: string, from: string) => Promise<readonly ClosurePeriod[]>;
+    /**
+     * The client's chat, when no master was chosen: every start of a day once, with the master who would take the client. Absent (the
+     * owner's assistant): every start with all the masters free then.
+     */
+    anyMasterDay?: (day: string) => Promise<Slot[] | null>;
 };
 
 export type EngineResult = { ok: true; value: unknown } | { ok: false; error: string; hint: string };
@@ -246,7 +251,7 @@ async function resolveServices(ctx: EngineContext, ids: string[], branchId: stri
 }
 
 /**
- * Free slots of one business day from get_free_slots_page_v1, the RPC the public booking page uses (one service:
+ * Free slots of one business day from get_free_slots_page_v1, by the generator of the public booking page (one service:
  * get_free_slots_service_day_v2 inside; several: get_free_slots_complex_day_v1 with the total duration, only masters who
  * perform every service), called as the caller. null: the read failed.
  */
@@ -316,7 +321,7 @@ export async function findFreeSlots(ctx: EngineContext, input: FindSlotsInput, t
     let failed = false;
     for (let i = 0; i < days && picked.length < MAX_SLOTS; i += 1) {
         const day = addDays(from, i);
-        const list = await daySlots(ctx, services, day, input.staff_id ?? null);
+        const list = input.staff_id || !ctx.anyMasterDay ? await daySlots(ctx, services, day, input.staff_id ?? null) : await ctx.anyMasterDay(day);
         if (!list) { failed = true; break; }
         const byStart = new Map<string, { start_at: string; end_at: string; staff: string[] }>();
         for (const slot of list.sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))) {

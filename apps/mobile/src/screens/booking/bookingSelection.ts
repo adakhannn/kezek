@@ -127,6 +127,8 @@ export type BookingRequestPayload = {
     biz_id: string;
     branch_id: string;
     staff_id: string;
+    /** «Любой мастер»: staff_id is the one listed for this time, and another free one may take the client. */
+    any_staff?: boolean;
     start_at: string;
     service_id?: string;
     services?: BookingServiceItem[];
@@ -144,6 +146,8 @@ export function buildBookingPayload(params: {
     bizId: string;
     branchId: string;
     staffId: string;
+    /** The client chose «Любой мастер»; staffId is the master of the chosen time. */
+    anyStaff?: boolean;
     startAt: string;
     services: { id: string; duration_min: number }[];
     visitorName?: string;
@@ -153,6 +157,7 @@ export function buildBookingPayload(params: {
         biz_id: params.bizId,
         branch_id: params.branchId,
         staff_id: params.staffId,
+        ...(params.anyStaff ? { any_staff: true } : {}),
         start_at: params.startAt,
         ...(params.visitorName ? { visitor_name: params.visitorName } : {}),
         ...(params.clientPhone ? { client_phone: params.clientPhone } : {}),

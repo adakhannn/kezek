@@ -59,7 +59,7 @@ jobs:
           node --test scripts/check-silent-server-errors.test.mjs
           pnpm check:silent-errors
 
-      - name: Check offline OpenAPI, SDK and typed consumer
+      - name: Check offline OpenAPI
         run: |
           pnpm check:openapi
           node --test scripts/openapi-tools.test.mjs
@@ -431,6 +431,11 @@ jobs:
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: pnpm test:sql:walk-in
+
+      - name: The live queue and bookings by time together, on the full chain (committed synthetic rows)
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pnpm test:sql:queue-and-slots
 
       - name: Booking history and cancellation reasons on the full chain (rolled back)
         env:

@@ -20,6 +20,8 @@ export type Biz = {
     tz?: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: 'women' | 'men' | 'all';
+    /** Clients may join the live queue themselves (docs/WALK_IN_QUEUE.md). */
+    walk_in?: boolean;
 };
 
 export type Branch = {

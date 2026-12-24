@@ -10,6 +10,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 
+import { ApiError } from '@shared-client/api';
+
 import { apiRequest } from '../../../lib/api';
 import { chatHistoryGeneration, clearChatHistories, clientChatHistoryKey, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
 import type { AssistantSseEvent, DraftSummary } from '../../../lib/assistant/sse';
@@ -56,7 +58,10 @@ function mockApi() {
             if (status instanceof Error) throw status;
             return status;
         }
-        if (endpoint in drafts) return drafts[endpoint];
+        if (endpoint in drafts) {
+            if (drafts[endpoint] instanceof Error) throw drafts[endpoint];
+            return drafts[endpoint];
+        }
         return { ok: true };
     });
 }
@@ -187,6 +192,35 @@ describe('«Записаться в чате»', () => {
         expect(await screen.findByText('Вы записаны')).toBeTruthy();
         expect(api).toHaveBeenLastCalledWith(path, { method: 'POST', headers: {}, body: JSON.stringify({ client_phone: '+996555123456' }) });
         expect(screen.queryByTestId('client-chat-draft-phone')).toBeNull();
+    });
+
+    test('no answer to «Записаться»: nobody says it failed; the same press books and the card names the master who got the client', async () => {
+        stream([
+            { event: 'draft', data: { draft_id: 'd-1', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'done', data: {} },
+        ]);
+        const path = '/api/public/salons/salon/assistant/drafts/d-1/confirm';
+        const noAnswer = 'Ответ от сервера не пришёл. Проверьте интернет и попробуйте ещё раз: второй записи не будет.';
+        renderChat();
+        await openChat();
+        fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+        for (const lost of [new ApiError('Network request failed'), new ApiError('HTTP 504', 504), {}]) {
+            drafts[path] = lost;
+            const sent = api.mock.calls.length;
+            fireEvent.press(await screen.findByText('Записаться'));
+            await waitFor(() => expect(api.mock.calls.length).toBeGreaterThan(sent));
+            expect(await screen.findByText(noAnswer)).toBeTruthy();
+            expect(screen.queryByText('Не удалось записаться. Попробуйте ещё раз.')).toBeNull();
+        }
+        // The server's own reason, and the general words when it gave none.
+        drafts[path] = new ApiError('x', 500, { ok: false, error: 'client_assistant_failed' });
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(await screen.findByText('Не удалось записаться. Попробуйте ещё раз.')).toBeTruthy();
+
+        drafts[path] = { ok: true, booking_id: 'bk-1', already_confirmed: true, staff_name: 'Бермет' };
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(await screen.findByText('Вы записаны')).toBeTruthy();
+        expect(screen.getByText('Стрижка · Бермет · чт, 19 дек., 19:00–20:00 · 600 сом')).toBeTruthy();
     });
 
     test('«Изменить» cancels the draft and puts the request for another time into the field; slot taken says so', async () => {

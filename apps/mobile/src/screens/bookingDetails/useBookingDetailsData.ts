@@ -115,8 +115,10 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
     const primaryPhone = booking?.business?.phones?.[0] || null;
     // The branch or the salon may write from another number than the one it answers.
     const whatsapp = booking?.business?.whatsapp || primaryPhone;
+    // The client's place in the live queue: its time is an estimate that moves with the queue, and it is followed and left in «Моя очередь».
+    const inQueue = !!booking && !isStaffView && booking.walk_in === true && (booking.status === 'hold' || booking.status === 'confirmed');
     // R25-10: the client's cancel and reschedule end at the start; then only the business changes it.
-    const ownActions = clientActionsAllowed && booking
+    const ownActions = clientActionsAllowed && booking && !booking.walk_in
         ? clientBookingActions({
               status: booking.status,
               startAt: booking.start_at,
@@ -176,6 +178,7 @@ export function useBookingDetailsData({ bookingId, onCancelled, onRescheduled }:
         retry: () => void bookingQuery.refetch(),
         offlineSavedAt,
         isStaffView,
+        inQueue,
         cancelBooking: () => cancelMutation.mutate(),
         isCancelling: cancelMutation.isPending,
         rescheduleBooking: (startAt: string) => rescheduleMutation.mutate(startAt),

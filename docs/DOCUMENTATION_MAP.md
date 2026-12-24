@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 135.
+Документов: 134.
 
 | Документ | Путь |
 | --- | --- |
@@ -109,7 +109,7 @@
 | [UI Definition Of Done](UI_DEFINITION_OF_DONE.md) | `docs/UI_DEFINITION_OF_DONE.md` |
 | [UI System Foundation](UI_SYSTEM_FOUNDATION.md) | `docs/UI_SYSTEM_FOUNDATION.md` |
 | [user_current_business — модель выбора и границы инвариантов](USER_CURRENT_BUSINESS_INVARIANTS.md) | `docs/USER_CURRENT_BUSINESS_INVARIANTS.md` |
-| [Живая очередь к мастеру («Записаться следующим»)](WALK_IN_QUEUE.md) | `docs/WALK_IN_QUEUE.md` |
+| [Живая очередь и запись на время](WALK_IN_QUEUE.md) | `docs/WALK_IN_QUEUE.md` |
 | [WhatsApp mobile auth: события, SQL и предлагаемые alerts](WHATSAPP_MOBILE_ALERTS_DASHBOARD.md) | `docs/WHATSAPP_MOBILE_ALERTS_DASHBOARD.md` |
 | [Аналитика платформы для суперадмина: «Запуск» и «Воронка»](analytics/ADMIN_LAUNCH.md) | `docs/analytics/ADMIN_LAUNCH.md` |
 | [Отчёты владельца](analytics/REPORTS.md) | `docs/analytics/REPORTS.md` |
@@ -142,7 +142,6 @@
 | [Booking Domain Module](../packages/core-domain/src/booking/README.md) | `packages/core-domain/src/booking/README.md` |
 | [Schedule Domain Module](../packages/core-domain/src/schedule/README.md) | `packages/core-domain/src/schedule/README.md` |
 | [Shared Client Package](../packages/shared-client/README.md) | `packages/shared-client/README.md` |
-| [Проверенный subset SDK](../packages/shared-client/src/generated-sdk/README.md) | `packages/shared-client/src/generated-sdk/README.md` |
 | [Миграции БД: порядок работы и исторические ссылки](../supabase/APPLY_MIGRATIONS.md) | `supabase/APPLY_MIGRATIONS.md` |
 | [Резервное копирование и восстановление](../supabase/BACKUP_AND_RESTORE.md) | `supabase/BACKUP_AND_RESTORE.md` |
 | [Supabase: схема и подготовка окружения](../supabase/README.md) | `supabase/README.md` |

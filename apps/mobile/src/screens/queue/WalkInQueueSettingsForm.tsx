@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
@@ -8,7 +8,8 @@ import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup } from '../../components/ui/FormField';
 import Section from '../../components/ui/Section';
 import { RadioRow, SwitchRow } from '../../components/ui/SelectionRow';
-import { space } from '../../constants/theme';
+import { colors } from '../../constants/colors';
+import { space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { getApiErrorStatus } from '../../lib/errors';
 import { catalogApi, catalogKeys, type BusinessSettings, type WalkInQueueSettingsRead } from '../manage/catalog/catalogApi';
@@ -21,6 +22,11 @@ const MODES: { mode: Mode; label: MobileI18nKey; hint?: MobileI18nKey }[] = [
     { mode: 'off', label: 'queue.settings.mode.off' },
     { mode: 'staff', label: 'queue.settings.mode.staff', hint: 'queue.settings.mode.staffHint' },
     { mode: 'clients', label: 'queue.settings.mode.clients', hint: 'queue.settings.mode.clientsHint' },
+];
+
+/** How the queue lives with the bookings by time, in the owner's words. */
+const TOGETHER: MobileI18nKey[] = [
+    'queue.settings.together.free', 'queue.settings.together.sooner', 'queue.settings.together.later', 'queue.settings.together.online', 'queue.settings.together.staff',
 ];
 
 /** The database bounds (businesses_walk_in_settings_check). */
@@ -73,6 +79,7 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
     const [errors, setErrors] = useState<Partial<Record<Limit, string>>>({});
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<Message>(null);
+    const [explained, setExplained] = useState(false);
     const radii = radius === null || RADII.includes(radius) ? RADII : [...RADII, radius].sort((a, b) => a - b);
 
     const save = async () => {
@@ -135,6 +142,19 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
 
     return (
         <Section title={t('queue.settings.title')} caption={t('queue.settings.caption')} testID="settings-walk-in-queue">
+            <Button
+                title={t('queue.settings.together')}
+                onPress={() => setExplained((shown) => !shown)}
+                variant="ghost"
+                size="sm"
+                accessibilityHint={t(explained ? 'queue.settings.together.hide' : 'queue.settings.together.show')}
+                testID="queue-settings-together"
+            />
+            {explained ? (
+                <View style={styles.together} testID="queue-settings-together-lines">
+                    {TOGETHER.map((key) => <Text key={key} style={styles.line}>{`• ${t(key)}`}</Text>)}
+                </View>
+            ) : null}
             <Card variant="plain" padding="md">
                 {MODES.map((option) => (
                     <RadioRow
@@ -207,4 +227,6 @@ export default function WalkInQueueSettingsForm({ bizId, initial }: { bizId: str
 
 const styles = StyleSheet.create({
     block: { gap: space.md },
+    together: { gap: space.sm },
+    line: { ...typeScale.body, color: colors.text.secondary },
 });

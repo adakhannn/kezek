@@ -144,8 +144,8 @@ test('«Не смогу принять»: another master first and the ready-mad
 });
 
 test('the list offers a move for a confirmed visit that has not begun', () => {
-    const row = (status: 'confirmed' | 'hold', startAt: string) => (
-        <BookingRowActions bookingId="b-1" status={status} startAt={startAt} timezone="UTC" now={new Date()} pending={false} onAction={jest.fn()} />
+    const row = (status: 'confirmed' | 'hold', startAt: string, walkIn = false) => (
+        <BookingRowActions bookingId="b-1" status={status} startAt={startAt} walkIn={walkIn} timezone="UTC" now={new Date()} pending={false} onAction={jest.fn()} />
     );
     const view = show(row('confirmed', at('06:00')));
     expect(screen.getByTestId('booking-row-move')).toBeTruthy();
@@ -153,8 +153,13 @@ test('the list offers a move for a confirmed visit that has not begun', () => {
     const past = show(row('confirmed', '2020-01-01T06:00:00Z'));
     expect(screen.queryByTestId('booking-row-move')).toBeNull();
     past.unmount();
-    show(row('hold', at('06:00')));
+    const waiting = show(row('hold', at('06:00')));
     expect(screen.queryByTestId('booking-row-move')).toBeNull();
+    waiting.unmount();
+    // A visit from the live queue is moved only by the queue.
+    show(row('confirmed', at('06:00'), true));
+    expect(screen.queryByTestId('booking-row-move')).toBeNull();
+    expect(screen.getByText('Отменить')).toBeTruthy();
 });
 
 test('the client reads was and is and refuses in one tap; the history says who told them', async () => {

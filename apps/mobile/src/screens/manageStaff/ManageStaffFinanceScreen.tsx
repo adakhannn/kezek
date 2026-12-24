@@ -34,6 +34,8 @@ import { useLanguage } from '../../i18n';
 import { linePaymentMethod, shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { businessTodayYmd } from '../../utils/businessWeek';
+import { readManagedDayAhead } from '../queue/queueApi';
+import { shiftCloseNotes } from '../queue/shiftCloseNotes';
 import { closeManagedShift, fetchManagedFinance, openManagedShift, saveManagedShiftItems } from './api';
 import { staffErrorMessage } from './errors';
 import {
@@ -159,13 +161,21 @@ export default function ManageStaffFinanceScreen() {
 
     const closeShift = async () => {
         if (!shift) return;
+        // With the shift of today the online booking for today and the live queue end (docs/WALK_IN_QUEUE.md §4.8).
+        let notes: string | null = null;
+        if (!calendarDate || calendarDate === businessTodayYmd(resolveBusinessTimeZone(timezone))) {
+            setBusy('close');
+            notes = shiftCloseNotes(await readManagedDayAhead(params.staffId), t, timezone, 'master');
+            setBusy(null);
+        }
+        const totals = t('manageStaff.closeConfirm', {
+            clients: String(items.length),
+            turnover: money(calculations.totalAmount),
+            earned: share(calculations.masterShare),
+        });
         const accepted = await confirm({
             title: t('manageStaff.staff.finance.shift.close'),
-            message: t('manageStaff.closeConfirm', {
-                clients: String(items.length),
-                turnover: money(calculations.totalAmount),
-                earned: share(calculations.masterShare),
-            }),
+            message: [totals, notes].filter(Boolean).join('\n\n'),
             confirmLabel: t('manageStaff.staff.finance.shift.close'),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',

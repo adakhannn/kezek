@@ -30,16 +30,16 @@ function DismissibleNameReminderBanner() {
                 </svg>
                 <h2
                     id="name-reminder-title"
-                    className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]"
-                    title={t('common.nameReminder.message', 'Пожалуйста, заполните ваше имя в профиле для лучшего опыта использования сервиса.')}
+                    className="min-w-0 flex-1 text-sm text-[var(--text-primary)] max-sm:line-clamp-2 sm:truncate"
+                    title={t('common.nameReminder.message', 'В профиле нет вашего имени')}
                 >
-                    {t('common.nameReminder.message', 'Пожалуйста, заполните ваше имя в профиле для лучшего опыта использования сервиса.')}
+                    {t('common.nameReminder.message', 'В профиле нет вашего имени')}
                 </h2>
                 <Link
                     href="/cabinet/profile"
                     className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
-                    {t('common.nameReminder.action', 'Заполнить профиль')}
+                    {t('common.nameReminder.action', 'Указать имя')}
                 </Link>
                 <button
                     type="button"

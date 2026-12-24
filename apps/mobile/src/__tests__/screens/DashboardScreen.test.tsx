@@ -95,6 +95,13 @@ describe('DashboardScreen (O1)', () => {
         expect(api).toHaveBeenCalledWith('/api/mobile/manager/bookings?bizId=biz-1&scope=upcoming&limit=30&offset=0');
     });
 
+    test('a visit from the live queue says so in the feed', async () => {
+        mockApi({ businesses: [BIZ], bookings: { 'biz-1:today': [booking('b-time'), booking('b-queue', { status: 'confirmed', walk_in: true })] } });
+        renderScreen();
+        expect((await screen.findByTestId('manager-walk-in-b-queue')).props.children).toBe('Живая очередь');
+        expect(screen.queryByTestId('manager-walk-in-b-time')).toBeNull();
+    });
+
     test('confirm calls the Bearer-capable confirm endpoint and reloads the feed', async () => {
         mockApi({ businesses: [BIZ], bookings: { 'biz-1:today': [booking('b-1')] } });
         renderScreen();

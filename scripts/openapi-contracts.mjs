@@ -10,6 +10,7 @@ const success = data => object({ ok: { type: 'boolean', enum: [true] }, data }, 
 const json = schema => ({ 'application/json': { schema } });
 const bookingProperties = {
     biz_id: uuid, branch_id: uuid, staff_id: uuid, service_id: uuid,
+    any_staff: { type: 'boolean', description: 'True when the client chose no master: staff_id is the one shown for this time and is tried first, another free one may take the client. Such an attempt keeps its identity when only staff_id changes.' },
     services: { type: 'array', minItems: 1, items: ref('BookingServiceInput') },
     start_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:?\\d{2})$', description: 'A valid date with seconds and timezone; fractional seconds are not accepted by the HTTP validator.' },
 };
@@ -20,9 +21,9 @@ const items = { type: 'array', maxItems: 1000, items: ref('ShiftItemInput') };
 export const schemas = {
     ApiErrorEnvelope: object({ ok: { type: 'boolean', enum: [false] }, error: { type: 'string' }, message: { type: 'string' }, details: {} }, ['ok', 'error']),
     BookingServiceInput: object({ service_id: uuid, duration_min: { type: 'integer', minimum: 1 }, order_index: { type: 'integer', minimum: 0 } }, ['service_id', 'duration_min']),
-    QuickHoldInput: object({ ...bookingProperties, client_phone: { type: 'string', pattern: '^\\+[1-9]\\d{7,14}$', description: 'The number of a client whose account has none (400 client_phone_required). Kept in an empty profile.' } }, commonBookingRequired, { anyOf: serviceChoice, description: 'Either service_id or a non-empty services array is required. If services is supplied it must be non-empty even when service_id is also supplied. Unknown keys are stripped. Calendar, schedule and tenant validity are enforced by the server.' }),
+    QuickHoldInput: object({ ...bookingProperties, visitor_name: { type: 'string', minLength: 1, maxLength: 60, description: 'A booking for someone else: the name of the person who comes. Letters, spaces, apostrophes and hyphens.' }, client_phone: { type: 'string', pattern: '^\\+[1-9]\\d{7,14}$', description: 'The number of a client whose account has none (400 client_phone_required). Kept in an empty profile.' } }, commonBookingRequired, { anyOf: serviceChoice, description: 'Either service_id or a non-empty services array is required. If services is supplied it must be non-empty even when service_id is also supplied. Unknown keys are stripped. Calendar, schedule and tenant validity are enforced by the server.' }),
     QuickBookGuestInput: object({ ...bookingProperties, client_name: { type: 'string', minLength: 2, maxLength: 100, description: 'Must contain non-whitespace characters.' }, client_phone: { type: 'string', pattern: '^\\+[1-9]\\d{7,14}$' }, client_email: { type: 'string', format: 'email', maxLength: 255, nullable: true } }, [...commonBookingRequired, 'branch_id', 'client_name', 'client_phone'], { anyOf: serviceChoice, description: 'Unknown keys are stripped. Business rules and service availability are validated on the server.' }),
-    BookingSuccess: success(object({ booking_id: { type: 'string' }, confirmed: { type: 'boolean', enum: [true] } }, ['booking_id', 'confirmed'])),
+    BookingSuccess: success(object({ booking_id: { type: 'string' }, staff_id: { ...uuid, description: 'The master who got the client. With any_staff it may be another than the request named.' }, confirmed: { type: 'boolean', enum: [true] } }, ['booking_id', 'staff_id', 'confirmed'])),
     ShiftItemInput: object({
         id: nullable(uuid), clientId: { ...uuid, description: 'Stable client-generated identity for a new draft row.' },
         clientName: { type: 'string', maxLength: 200, nullable: true }, serviceName: { type: 'string', maxLength: 200, nullable: true },
@@ -104,4 +105,5 @@ export const reviewedSources = [
     'supabase/migrations/20261110114000_finance_calendar.sql',
     'supabase/migrations/20261110123000_service_only_booking_commands.sql',
     'supabase/migrations/20261231670000_client_phone_before_booking.sql',
+    'supabase/migrations/20261231730000_any_master_is_chosen_by_the_booking.sql',
 ];

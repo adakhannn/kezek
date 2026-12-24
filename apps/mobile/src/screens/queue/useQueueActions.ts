@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import type { CancelReason } from '@core-domain/booking';
+import { callNextOutcome, type QueueBookingByTime } from '@shared-client/queueBoard';
 
 import { useCancelReason } from '../../components/CancelReasonSheet';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
-import { useLanguage } from '../../i18n';
+import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { localizedClientName } from '../../utils/clientName';
-import { formatTime } from '../../utils/format';
 import {
     callNextInQueue,
+    markQueueAttendance,
     queueErrorMessage,
     runQueueAction,
     type QueueAction,
@@ -24,7 +25,19 @@ const RESULT_KEYS = {
     done: 'queue.result.done',
     skip: 'queue.result.skip',
     remove: 'queue.result.remove',
-} as const;
+    return: 'queue.result.return',
+} as const satisfies Record<QueueAction, MobileI18nKey>;
+
+/** «Позвать следующего»: what it did, not what was asked for. */
+const CALL_NEXT_KEYS = {
+    called: 'queue.result.call',
+    finishedAndCalled: 'queue.result.finishNext',
+    finished: 'queue.result.nextGone',
+    behind: 'queue.result.behind',
+} as const satisfies Record<ReturnType<typeof callNextOutcome>, MobileI18nKey>;
+
+/** What a command of a master led to: the booking the visit goes on over (§4.3), or an end after the working day. */
+export type QueueNotice = { conflict?: QueueConflict | null; overHours?: boolean };
 
 /** The name of a ticket's client as the salon calls them; a ticket without data is «Клиент в зале». */
 export function useEntryName() {
@@ -33,11 +46,11 @@ export function useEntryName() {
 }
 
 /**
- * The commands of the board: one at a time per ticket (the key is the ticket or «next:<staff>»), «Не подошёл»
- * confirmed and «Убрать» asked why first (the board renders `sheet`), the result as a toast, the booking in the way (§4.3) kept under the master
- * until the next command, then `onChanged` reads the board again right away.
+ * The commands of the board: one at a time (`pending` is the ticket, «next:<staff>» or «<booking>:came|absent»), «Не подошёл» and «Не
+ * пришёл» confirmed and «Убрать» asked why first (the board renders `sheet`), the result as a toast. What it led to stays in the card of
+ * the master until the next command; then `onChanged` reads the board again right away.
  */
-export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueActor; timezone?: string | null; onChanged: () => void }) {
+export function useQueueActions({ actor, onChanged }: { actor: QueueActor; onChanged: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -45,31 +58,15 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
     const nameOf = useEntryName();
     const [pending, setPending] = useState<string | null>(null);
     const busy = useRef(false);
-    const [conflicts, setConflicts] = useState<Record<string, string>>({});
+    const [notices, setNotices] = useState<Record<string, QueueNotice>>({});
+    const say = (staffId: string, notice: QueueNotice) => setNotices((current) => ({ ...current, [staffId]: notice }));
 
-    // The one before from the queue is in the chair: «Не пришёл» would be wrong for them.
-    const conflictText = (conflict: QueueConflict) => t(conflict.walk_in ? 'queue.conflictQueue' : 'queue.conflict', {
-        client: conflict.client_name?.trim() || t(conflict.walk_in ? 'queue.conflictQueueUnnamed' : 'queue.conflictClient'),
-        time: formatTime(conflict.start_at, timezone),
-    });
-
-    const finish = (staffId: string, action: QueueAction, result: QueueCommandResult) => {
-        setConflicts((current) => {
-            const next = { ...current };
-            if (result.conflict) next[staffId] = conflictText(result.conflict);
-            else delete next[staffId];
-            return next;
-        });
-        if (result.conflict) showToast(conflictText(result.conflict), 'warning');
-        else showToast(t(action === 'done' && result.released ? 'queue.result.released' : RESULT_KEYS[action]), 'success');
-    };
-
-    const run = async (key: string, staffId: string, action: QueueAction, command: () => Promise<QueueCommandResult>) => {
+    const run = async <T,>(key: string, command: () => Promise<T>, onDone: (result: T) => void) => {
         if (busy.current) return false;
         busy.current = true;
         setPending(key);
         try {
-            finish(staffId, action, await command());
+            onDone(await command());
             return true;
         } catch (error) {
             showToast(queueErrorMessage(error, t('queue.actionError'), t), 'error');
@@ -79,6 +76,11 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
             setPending(null);
             onChanged();
         }
+    };
+
+    const told = (staffId: string, result: QueueCommandResult, key: MobileI18nKey, type: 'success' | 'info' = 'success') => {
+        say(staffId, { conflict: result.conflict, overHours: result.overHours });
+        showToast(t(key), type);
     };
 
     const act = async (entry: QueueEntry, action: QueueAction) => {
@@ -102,16 +104,39 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
             });
             if (!accepted) return false;
         }
-        return run(entry.id, entry.staff_id, action, () => runQueueAction(actor, entry.id, action, reason));
+        return run(entry.id, () => runQueueAction(actor, entry.id, action, reason), (result) => told(entry.staff_id, result, RESULT_KEYS[action]));
     };
 
-    const callNext = (staffId: string) => run(`next:${staffId}`, staffId, 'call', () => callNextInQueue(actor, staffId));
+    /** The one who is next on this screen: a second tap, or the same button on another phone, calls nobody else. */
+    const callNext = (staffId: string, next: { entryId: string; finishId: string | null }) =>
+        run(`next:${staffId}`, () => callNextInQueue(actor, staffId, next), (result) => {
+            const outcome = callNextOutcome(result, next.finishId !== null);
+            told(staffId, result, CALL_NEXT_KEYS[outcome], outcome === 'finished' || outcome === 'behind' ? 'info' : 'success');
+        });
 
-    /** «Не подошёл — следующий» after the call timer: the no-show (confirmed), then the next ticket. */
-    const skipAndCallNext = async (entry: QueueEntry, hasNext: boolean) => {
+    /** «Не подошёл — следующий» after the call timer: the no-show (confirmed), then the one who waits first. */
+    const skipAndCallNext = async (entry: QueueEntry, next: QueueEntry | null) => {
         const skipped = await act(entry, 'skip');
-        if (skipped && hasNext) await callNext(entry.staff_id);
+        if (skipped && next) await callNext(entry.staff_id, { entryId: next.id, finishId: null });
     };
 
-    return { pending, conflicts, act, callNext, skipAndCallNext, sheet };
+    /** Whether the client of a booking by time came. Refused, the question about the booking stays. */
+    const attend = async (staffId: string, booking: QueueBookingByTime, attended: boolean) => {
+        if (!attended) {
+            const accepted = await confirm({
+                title: t('ops.bookings.actions.noShowTitle'),
+                message: t('ops.bookings.actions.noShowMessage'),
+                confirmLabel: t('queue.byTime.absent'),
+                cancelLabel: t('queue.cancel'),
+                variant: 'danger',
+            });
+            if (!accepted) return;
+        }
+        await run(`${booking.id}:${attended ? 'came' : 'absent'}`, () => markQueueAttendance(actor, booking.id, attended), () => {
+            say(staffId, {});
+            showToast(t(attended ? 'queue.result.came' : 'queue.result.absent'), 'success');
+        });
+    };
+
+    return { pending, notices, clearNotice: (staffId: string) => say(staffId, {}), act, callNext, skipAndCallNext, attend, sheet };
 }

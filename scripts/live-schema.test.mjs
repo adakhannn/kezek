@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, checkAgainstRatchet, compareFunctions, lastJsonLine, liveFunctionSql, loadCatalog, migrationFunctionsWhereExistSql, migrationWhereObjectsExistSql, statusCorrectionSql } = require('./lib/live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, checkAgainstRatchet, compareFunctions, installOnlineRules, lastJsonLine, liveFunctionSql, loadCatalog, migrationFunctionsWhereExistSql, migrationWhereObjectsExistSql, statusCorrectionSql } = require('./lib/live-schema.cjs');
 
 const fingerprint = (overrides = {}) => ({
     arguments: 'p_biz_id uuid, p_window_minutes integer DEFAULT 60',
@@ -31,6 +31,13 @@ test('the status correction brings its six redefinitions and its column, not the
         'public.lock_shift_for_item_write', 'public.check_explicit_schedule_booking', 'private.booking_events_record', 'public.booking_history', 'public.dashboard_bookings_page']);
     assert.match(sql, /to_regclass\('public\.client_visit_package_uses'\) is not null then alter table public\.client_visit_package_uses add column if not exists status_correction /);
     assert.doesNotMatch(sql, /create or replace function/);
+});
+
+test('the rules of online booking come with the live definition of every function that asks them, where the suite has it', () => {
+    const sql = installOnlineRules((text) => text);
+    const asks = Object.keys(loadCatalog().functions).filter((signature) => signature.startsWith('public.') && liveFunctionSql(signature).includes('private.online_day_over('));
+    assert.deepEqual([...sql.matchAll(/to_regprocedure\('([^']+)'\) is not null then execute/g)].map((match) => match[1]).sort(), asks.sort());
+    for (const rule of ['walk_in_business_tz', 'books_for_every_master', 'online_day_over', 'online_hidden_staff']) assert.match(sql, new RegExp(`FUNCTION private\\.${rule}\\(`));
 });
 
 test('identical fingerprints and functions unknown to the chain pass', () => {

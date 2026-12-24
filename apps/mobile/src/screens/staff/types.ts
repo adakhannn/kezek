@@ -31,11 +31,14 @@ export type UpcomingBooking = {
     service: ServiceNames | null;
     client_name: string | null;
     client_phone: string | null;
+    /** A visit from the live queue. */
+    walkIn?: boolean;
 };
 
 export type BookingRow = {
     id: string;
     status?: string | null;
+    source?: string | null;
     start_at: string;
     end_at: string;
     client_name: string | null;

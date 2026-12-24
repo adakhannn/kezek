@@ -163,6 +163,17 @@ describe('HomeScreen', () => {
         expect(screen.queryByText(/ • 20:00/)).toBeNull();
     });
 
+    test('a place in the live queue is not «the next visit»: its card has a time that moves', async () => {
+        const row = (id: string, start: string, extra: Record<string, unknown> = {}) => ({
+            id, start_at: `2099-01-15T${start}:00Z`, end_at: `2099-01-15T${start.replace(':00', ':30')}:00Z`, status: 'confirmed', service: { name_ru: 'Cut' }, staff: null,
+            branch: { name: 'Center', address: null }, business: { name: 'Salon', slug: 'salon', tz: 'Asia/Bishkek' }, ...extra,
+        });
+        mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint === '/mobile/bookings' ? [row('place', '05:00', { walk_in: true }), row('by-time', '09:00')] : []));
+        renderWithProviders(<HomeScreen />);
+        expect(await screen.findByText(/ • 15:00 · Salon$/)).toBeTruthy();
+        expect(screen.queryByText(/ • 11:00/)).toBeNull();
+    });
+
     test('renders loaded business list', async () => {
         renderWithProviders(<HomeScreen />);
 

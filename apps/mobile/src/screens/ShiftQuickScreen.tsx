@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -10,14 +11,16 @@ import { SkeletonBlock, SkeletonCard } from '../components/ui/Skeleton';
 import { StatGrid } from '../components/ui/StatTile';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
-import { translatePlural, useLanguage } from '../i18n';
+import { useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { linePaymentFields, linePaymentMethod, parseTipAmount, type ShiftPaymentMethod } from '../lib/shiftLine';
+import { businessTodayYmd } from '../utils/businessWeek';
 import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import { fetchBookingClient, openClientCardOf } from './manage/clients/bookingClient';
 import { usePinnedNotes } from './manage/clients/clientNotes';
-import { readStaffQueueWaiting } from './queue/queueApi';
+import { readStaffDayAhead } from './queue/queueApi';
+import { shiftCloseNotes } from './queue/shiftCloseNotes';
 import { useStaffServices } from './staff/useStaffServices';
 import { applyServiceSelection, bookingPicks, localizedServiceName, selectedServiceIds } from './shiftQuick/addClientPicks';
 import { ShiftQuickSections } from './shiftQuick/ShiftQuickSections';
@@ -49,6 +52,8 @@ export default function ShiftQuickScreen() {
     const [linkedBookingId, setLinkedBookingId] = useState<string | null>(null);
     // New clients sent and not answered yet, or refused: the form is free for the next one meanwhile.
     const [drafts, setDrafts] = useState<ShiftClientDraft[]>([]);
+    // «Закрыть смену» was pressed and the question is being put together.
+    const [askingToClose, setAskingToClose] = useState(false);
     const formOpen = useRef(false);
     formOpen.current = showAddClient;
     const { confirm } = useConfirm();
@@ -211,8 +216,14 @@ export default function ShiftQuickScreen() {
         let base: ShiftLedgerSnapshot;
         try { base = captureShiftLedger(financeData, t); }
         catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.refreshShift'), t), 'error'); return; }
-        // People still in the master's live queue lose their places with the shift (docs/WALK_IN_QUEUE.md §4.8).
-        const waiting = staffInfo ? await readStaffQueueWaiting(staffInfo.id) : 0;
+        // Who is still ahead: the live queue ends with the shift of today, the bookings by time stay (docs/WALK_IN_QUEUE.md §4.8).
+        const tz = staffInfo?.business?.tz;
+        let notes: string | null = null;
+        if (staffInfo && financeData?.today.shift?.shift_date === businessTodayYmd(resolveBusinessTimeZone(tz))) {
+            setAskingToClose(true);
+            notes = shiftCloseNotes(await readStaffDayAhead(staffInfo.id), t, tz, 'own');
+            setAskingToClose(false);
+        }
         // The master sees what they close with: clients, turnover and their earnings.
         const totals = t('staff.shiftQuick.closeConfirmTotals', {
             clients: String(base.items.length),
@@ -221,7 +232,7 @@ export default function ShiftQuickScreen() {
         });
         const shouldClose = await confirm({
             title: t('staff.shiftQuick.closeConfirmTitle'),
-            message: `${totals} ${waiting > 0 ? translatePlural(t, 'queue.shiftClose.message', waiting) : t('staff.shiftQuick.closeConfirmMessage')}`,
+            message: [`${totals} ${t('staff.shiftQuick.closeConfirmMessage')}`, notes].filter(Boolean).join('\n\n'),
             confirmLabel: t('staff.shiftQuick.closeConfirmLabel'),
             cancelLabel: t('staff.cancel'),
             variant: 'danger',
@@ -445,7 +456,7 @@ export default function ShiftQuickScreen() {
             onReopenDraft={(draft) => reopenDraft(draft, draft.error ?? t('staff.shiftQuick.addError'))}
             savingBlocked={isProcessingQueue || !!queueError || (pendingQueueCount > 0 && !replacesQueuedAt)}
             isOpening={openShiftMutation.isPending}
-            isClosing={closeShiftMutation.isPending}
+            isClosing={closeShiftMutation.isPending || askingToClose}
             isAddingClient={addClientMutation.isPending || updateClientMutation.isPending}
             deletingClient={deleteClientMutation.isPending}
             metrics={metrics}

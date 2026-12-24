@@ -26,7 +26,7 @@ export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.draft.busy': 'The booking is being made. Please wait a moment.',
     'server.clientAssistant.draft.slotTaken': 'This time has just been taken. Ask the chat for another one.',
     'server.clientAssistant.draft.rateLimited': 'Too many presses in a row. Please wait a minute.',
-    'server.clientAssistant.draft.unavailable': 'The booking could not be made. Try again in a minute.',
+    'server.clientAssistant.draft.unavailable': 'No answer about the booking came. Try again in a minute: there will be no second booking.',
     'server.clientAssistant.settings.forbidden': 'Only the business owner can turn on chat booking.',
     'server.clientAssistant.settings.unavailable': 'Chat booking settings could not be loaded. Try again later.',
     'server.clientAssistant.settings.invalid': 'The chat booking setting could not be saved. Refresh the page.',

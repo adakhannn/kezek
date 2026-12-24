@@ -59,7 +59,14 @@ export type Booking = {
     canReview?: boolean;
     /** «Записаться снова» of a completed visit (docs/REBOOK.md); undefined from older servers and caches. */
     rebook?: ClientBookingRebookDto | null;
+    /** A visit from the live queue (docs/WALK_IN_QUEUE.md): its time is an estimate. */
+    walkIn?: boolean;
 };
+
+/** A place in the live queue that is still held: «Моя очередь» shows it, and its time moves with the queue. */
+export function isQueuePlace(booking: { walkIn?: boolean; status: string }): boolean {
+    return booking.walkIn === true && (booking.status === 'hold' || booking.status === 'confirmed');
+}
 
 export function mapClientBookingListItemToBooking(b: ClientBookingListItemDto): Booking {
     return {
@@ -98,6 +105,7 @@ export function mapClientBookingListItemToBooking(b: ClientBookingListItemDto): 
         review: b.review ?? null,
         canReview: !!b.can_review,
         ...(b.rebook !== undefined ? { rebook: b.rebook } : {}),
+        ...(b.walk_in ? { walkIn: true } : {}),
     };
 }
 

@@ -1,7 +1,6 @@
-import { countsForMove, loadAnyMasterSlotsPage, loadMasterDaySlots, loadMoveSlots, parseSlotsPage, type SlotsCursor } from './slots';
+import { countsForMove, loadAnyMasterSlots, loadMasterDaySlots, loadMoveSlots } from './slots';
 
 const slot = { staff_id: 'm1', branch_id: 'b1', start_at: '2026-12-22T04:00:00Z', end_at: '2026-12-22T05:00:00Z' };
-const cursor: SlotsCursor = { v: 1, scope: 's', staff_id: 'm1', start_at: null };
 const client = (data: unknown, error: unknown = null) => ({ rpc: jest.fn(async () => ({ data, error })) });
 
 describe('free slots loader (audit M10)', () => {
@@ -23,7 +22,7 @@ describe('free slots loader (audit M10)', () => {
 
     test('«any master» and a missing duration never reach the day functions', async () => {
         const db = client([]);
-        await expect(loadMasterDaySlots(db, { bizId: 'biz', staffId: 'any', day: 'd', serviceIds: ['s1'] })).rejects.toThrow('USE_PAGED_SLOTS');
+        await expect(loadMasterDaySlots(db, { bizId: 'biz', staffId: 'any', day: 'd', serviceIds: ['s1'] })).rejects.toThrow('USE_ANY_MASTER_SLOTS');
         await expect(loadMasterDaySlots(db, { bizId: 'biz', staffId: 'm1', day: 'd', serviceIds: ['s1', 's2'] })).rejects.toThrow('SLOTS_DURATION_REQUIRED');
         expect(db.rpc).not.toHaveBeenCalled();
     });
@@ -33,17 +32,23 @@ describe('free slots loader (audit M10)', () => {
         await expect(loadMasterDaySlots(client(null, error), { bizId: 'biz', staffId: 'm1', day: 'd', serviceIds: ['s1'] })).rejects.toBe(error);
     });
 
-    test('any master: every selected service is required, the cursor goes through', async () => {
-        const db = client({ slots: [slot], next_cursor: null });
-        await expect(loadAnyMasterSlotsPage(db, { bizId: 'biz', branchId: 'b1', day: 'd', serviceIds: ['s1', 's2'], durationMin: 60, cursor })).resolves.toEqual({ slots: [slot], nextCursor: null });
-        expect(db.rpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_service_id: null, p_duration_min: 60, p_service_ids: ['s1', 's2'], p_cursor: cursor }));
+    test('any master: every selected service goes to the database, which names the master of each time', async () => {
+        const db = client([slot, { ...slot, staff_id: 'm2', start_at: '2026-12-22T04:15:00Z' }]);
+        const input = { bizId: 'biz', branchId: 'b1', day: '2026-12-22', serviceIds: ['s1', 's2'] };
+        await expect(loadAnyMasterSlots(db, input)).resolves.toEqual([slot, { ...slot, staff_id: 'm2', start_at: '2026-12-22T04:15:00Z' }]);
+        expect(db.rpc).toHaveBeenCalledWith('get_free_slots_any_master_v1', {
+            p_biz_id: 'biz', p_branch_id: 'b1', p_day: '2026-12-22', p_service_ids: ['s1', 's2'],
+        });
+        await expect(loadAnyMasterSlots(client([]), input)).resolves.toEqual([]);
     });
 
-    test('a cursor that does not move and a malformed page are errors, not «no free time»', async () => {
-        const input = { bizId: 'biz', branchId: 'b1', day: 'd', serviceIds: ['s1'], cursor };
-        await expect(loadAnyMasterSlotsPage(client({ slots: [], next_cursor: cursor }), input)).rejects.toThrow('SLOTS_CURSOR_DID_NOT_ADVANCE');
-        for (const bad of [null, { slots: [] }, { slots: [{ ...slot, start_at: 'x' }], next_cursor: null }]) expect(() => parseSlotsPage(bad)).toThrow('INVALID_SLOTS_PAGE');
-        expect(() => parseSlotsPage({ slots: [], next_cursor: { v: 2 } })).toThrow('INVALID_SLOTS_CURSOR');
+    test('any master: a refusal and an answer of another shape are errors, not «no free time»', async () => {
+        const input = { bizId: 'biz', branchId: 'b1', day: 'd', serviceIds: ['s1'] };
+        const error = { message: 'SERVICE_NOT_FOUND_OR_INACTIVE', code: 'P0001' };
+        await expect(loadAnyMasterSlots(client(null, error), input)).rejects.toBe(error);
+        for (const bad of [null, { slots: [] }, [null], [{ ...slot, start_at: 'x' }], [{ ...slot, staff_id: null }]]) {
+            await expect(loadAnyMasterSlots(client(bad), input)).rejects.toThrow('INVALID_ANY_MASTER_SLOTS');
+        }
     });
 });
 

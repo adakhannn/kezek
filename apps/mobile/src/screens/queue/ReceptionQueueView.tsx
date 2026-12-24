@@ -34,8 +34,8 @@ export const receptionQueueKey = (branchId: string) => ['reception-queue', branc
 
 /**
  * «Живая очередь» of the reception (the website's QuickDesk queue section, docs/WALK_IN_QUEUE.md §11): per
- * master of the branch the shift, the current client and the waiting line with their buttons, «Позвать
- * следующего», and «Добавить в очередь» (a master or «Любой мастер», the master's services, the client).
+ * master of the branch the shift, the bookings by time around the queue, the current client and the waiting line with their
+ * buttons, «Позвать следующего», and «Добавить в очередь» (a master or «Любой мастер», the master's services, the client).
  */
 export default function ReceptionQueueView({
     bizId,
@@ -62,7 +62,7 @@ export default function ReceptionQueueView({
     const [adding, setAdding] = useState(false);
     // A command moves, shortens or cancels the ticket's booking: the calendar and the list read again too.
     const refresh = () => { void invalidateBookingEverywhere(queryClient); };
-    const actions = useQueueActions({ actor: { kind: 'reception' }, timezone, onChanged: refresh });
+    const actions = useQueueActions({ actor: { kind: 'reception' }, onChanged: refresh });
     const openCard = (key: string, bookingId?: string) => openClientCardOf(navigation, { bizId, key }, { tz: timezone, bookingId });
 
     const staffIds = useMemo(() => options.staff.map((member) => member.id), [options.staff]);
@@ -73,8 +73,10 @@ export default function ReceptionQueueView({
     });
 
     const data = board.data;
-    const staff = data?.staff ?? [];
-    const working = staff.filter((member) => member.working_today);
+    const queueOn = !!data && data.settings.mode !== 'off';
+    // Switched off with people waiting: only their masters are left, and they are served to the end.
+    const staff = (data?.staff ?? []).filter((member) => queueOn || member.entries.length > 0);
+    const working = staff.filter((member) => member.working_today && member.accepts !== false);
     const masters: SheetOption[] = working.map((member) => {
         const option = options.staff.find((row) => row.id === member.staff_id);
         return { key: member.staff_id, label: option ? staffPickerLabel(option, staffNotes) : member.name };
@@ -127,6 +129,7 @@ export default function ReceptionQueueView({
                         action={<Button title={t('cabinet.ui.retry')} onPress={() => void board.refetch()} size="sm" variant="outline" />}
                     />
                 ) : null}
+                {queueOn ? null : <FeedbackBanner variant="info" message={t('queue.offWithTickets')} compact />}
                 {staff.every((member) => member.entries.length === 0) ? (
                     <EmptyState compact icon="people-outline" title={t('queue.empty.title')} message={t('queue.empty.message')} />
                 ) : null}
@@ -137,21 +140,23 @@ export default function ReceptionQueueView({
                         timezone={timezone}
                         callTimeoutMin={data.settings.call_timeout_min}
                         now={now}
+                        shifts={data.settings.shifts}
                         showName
                         canRemove
+                        attendance="both"
                         pending={actions.pending}
-                        conflict={actions.conflicts[member.staff_id]}
+                        notice={actions.notices[member.staff_id]}
+                        onNoticeClose={() => actions.clearNotice(member.staff_id)}
                         onAction={(entry, action) => void actions.act(entry, action)}
-                        onCallNext={(staffId) => void actions.callNext(staffId)}
-                        onSkipAndNext={(entry, hasNext) => void actions.skipAndCallNext(entry, hasNext)}
+                        onCallNext={(next) => void actions.callNext(member.staff_id, next)}
+                        onSkipAndNext={(entry, next) => void actions.skipAndCallNext(entry, next)}
+                        onAttend={(booking, attended) => void actions.attend(member.staff_id, booking, attended)}
                         onOpenCard={(entry, key) => openCard(key, entry.booking_id)}
                     />
                 ))}
             </>
         );
     }
-
-    const queueOn = !!data && data.settings.mode !== 'off';
 
     return (
         <Screen refreshing={board.isRefetching && !board.isLoading} onRefresh={async () => { await board.refetch(); }} testID="reception-queue">

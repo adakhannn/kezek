@@ -362,6 +362,23 @@ describe('the buttons', () => {
         expect(text).toContain('ул. Ленина 1');
         expect(text).toContain('+996 555 123 456');
         expect(text).not.toContain('/booking/');
+        // The client chose this master themselves: the card has said it.
+        expect(text).not.toContain('Мастер:');
+    });
+
+    test('nobody was chosen: the answer names the master who takes the client, not the one of the card', async () => {
+        const store = fakeStore();
+        const claim = claimed();
+        store.claimDraft.mockResolvedValue({ ...claim, payload: { ...claim.payload, any_staff: true } });
+        const other = '00000000-0000-4000-8000-0000000000d2';
+        const { deps: d } = deps(store, {
+            readSalonPage: jest.fn(async () => ({ ...page(), staff: [...page().staff, { id: other, full_name: 'Бакыт', branch_id: BRANCH }] }) as never),
+            bookGuest: jest.fn(async () => ({ bookingId: BOOKING, staffId: other })),
+        });
+        const text = bodies(await handleInbound(d, press(`wa1:c:${DRAFT}`)))[0];
+        expect(d.bookGuest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ staff_id: STAFF, any_staff: true }));
+        expect(text).toContain('Мастер: Бакыт');
+        expect(text).not.toContain('Азамат');
     });
 
     test('a signed-in owner of the number: the salon page command and a manage link; a number that changed hands is refused', async () => {

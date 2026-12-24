@@ -1,5 +1,7 @@
+import { ApiError } from '@shared-client/api';
+
 import { createTranslate, translate } from '../../i18n/translate';
-import { getApiErrorCode, getBookingLimitMessage, getGuestCaptchaMessage, getWhatsAppOtpLimitMessage, getErrorMessage, isAccountSuspendedError, isAuthError, isNetworkError } from '../../lib/errors';
+import { getApiErrorCode, getBookingLimitMessage, getGuestCaptchaMessage, getWhatsAppOtpLimitMessage, getErrorMessage, isAccountSuspendedError, isAnswerLost, isAuthError, isNetworkError } from '../../lib/errors';
 
 describe('user-facing error mapping', () => {
     test.each([
@@ -61,6 +63,20 @@ describe('user-facing error mapping', () => {
         expect(isNetworkError(new Error('Network request failed'))).toBe(true);
         expect(isAuthError(Object.assign(new Error('JWT expired'), { status: 401 }))).toBe(true);
         expect(isAuthError(new Error('OAuth provider unavailable'))).toBe(false);
+    });
+});
+
+describe('whether the server has answered at all', () => {
+    test('no answer, a timeout and a gateway say nothing about what was done', () => {
+        for (const lost of [new TypeError('Network request failed'), new ApiError('Request timeout'), new ApiError('HTTP 504', 504), new ApiError('Internal Server Error', 500, { ok: false, error: 'internal' })]) {
+            expect(isAnswerLost(lost)).toBe(true);
+        }
+    });
+
+    test('a refusal is an answer, also the 503 with the reason of the service itself', () => {
+        for (const answered of [new ApiError('busy', 503, { ok: false, error: 'service_unavailable' }), new ApiError('taken', 409, { error: 'booking_slot_unavailable' }), new ApiError('bad', 400), new Error('Internal resolver exploded')]) {
+            expect(isAnswerLost(answered)).toBe(false);
+        }
     });
 });
 

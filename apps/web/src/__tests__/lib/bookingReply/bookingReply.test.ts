@@ -93,6 +93,15 @@ test('what cannot be cancelled is explained with the phone of the business', asy
     expect(nobody.rpc).not.toHaveBeenCalled();
 });
 
+test('a place in the live queue is left after its time too: it has not begun until the master starts', async () => {
+    const place = setup({ source: 'walk_in', start_at: '2026-12-22T05:00:00Z' });
+    expect((await place.run('c')).text).toContain('Отменить эту запись?');
+    expect((await place.run('y')).outcome).toBe('cancelled');
+    // The database is the judge: a visit that is going on is refused there.
+    place.rpc.mockResolvedValue({ data: null, error: { message: 'BOOKING_ALREADY_STARTED' } });
+    expect((await place.run('y')).outcome).toBe('started');
+});
+
 test('moving: days with free time, times, a question, the move', async () => {
     const { run, slots } = setup();
     const days = await run('m');

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration, migrationPart, dropRetiredFunctions } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { applyMigrationFunctionsWhereExist, applyStatusCorrection, applyTeamDeliveryRecipients, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, applyStatusCorrection, applyTeamDeliveryRecipients, assertLiveFunctions, installCancelBooking, installLiveFunction } from './lib/live-schema.cjs';
 const container=`kezek-booking-finance-${randomUUID()}`;
 function docker(args,input='') { return new Promise((resolve,reject)=>{
  const p=spawn('docker',args,{windowsHide:true});let out='',err='';
@@ -38,8 +38,8 @@ try {
  await sql(await migrationPart('20261110123000_service_only_booking_commands.sql','create or replace function public.cancel_booking(','-- Deprecated internal wrappers'));
  // R25-10: cancel_booking as 20261125150000 redefines it (client cut-off at the start).
  await sql(await migration('20261125150000_client_cancel_cutoff.sql'));
- // 20261231170000: a session cancels only its own booking.
- await installLiveFunction(sql, 'public.cancel_booking(uuid)');
+ // 20261231170000: a session cancels only its own booking; 20261231690000: a place in the live queue is left, not cancelled.
+ await installCancelBooking(sql);
  // 20261226090600: the outbox lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  await applyTeamDeliveryRecipients(sql);

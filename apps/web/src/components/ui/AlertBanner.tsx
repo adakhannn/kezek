@@ -88,14 +88,19 @@ export function AlertBanner({
             )}
         >
             <div className="flex items-start gap-3">
-                <div className={clsx('mt-0.5 shrink-0', appearance === 'elevated' && iconStyles[variant])} aria-hidden="true">
-                    {icon ?? defaultIcons[variant]}
+                {/* A long action leaves the text no room on a phone: it wraps under the text there. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+                    <div className="flex min-w-0 flex-1 basis-40 items-start gap-3">
+                        <div className={clsx('mt-0.5 shrink-0', appearance === 'elevated' && iconStyles[variant])} aria-hidden="true">
+                            {icon ?? defaultIcons[variant]}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            {title ? <p className="type-label">{title}</p> : null}
+                            <p className={clsx(title ? 'type-caption mt-1 opacity-95' : 'type-body')}>{message}</p>
+                        </div>
+                    </div>
+                    {action ? <div className="shrink-0">{action}</div> : null}
                 </div>
-                <div className="min-w-0 flex-1">
-                    {title ? <p className="type-label">{title}</p> : null}
-                    <p className={clsx(title ? 'type-caption mt-1 opacity-95' : 'type-body')}>{message}</p>
-                </div>
-                {action ? <div className="shrink-0">{action}</div> : null}
                 {onClose ? (
                     <button
                         type="button"

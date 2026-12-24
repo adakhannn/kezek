@@ -294,15 +294,17 @@ export default function BusinessInfo({
                         </section>
                     ) : null}
 
-                    <WalkInQueueBlock
-                        bizId={biz.id}
-                        slug={biz.slug}
-                        timezone={biz.tz}
-                        branches={branches}
-                        services={audienceServices}
-                        staff={staff}
-                        signedIn={signedIn}
-                    />
+                    {biz.walk_in ? (
+                        <WalkInQueueBlock
+                            bizId={biz.id}
+                            slug={biz.slug}
+                            timezone={biz.tz}
+                            branches={branches}
+                            services={audienceServices}
+                            staff={staff}
+                            signedIn={signedIn}
+                        />
+                    ) : null}
 
                     {hasActiveBranches && staffAtBranch.length > 0 ? (
                         <section id="masters" aria-labelledby="salon-masters-title" className="scroll-mt-32 space-y-2">

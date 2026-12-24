@@ -197,7 +197,60 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
     });
 });
 
+describe('the live queue in the master\'s card (docs/WALK_IN_QUEUE.md §5)', () => {
+    beforeEach(() => {
+        mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', staffId: 'staff-1', staffName: 'Азамат Касымов' };
+    });
+
+    test('a master who works by booking only is taken out of the queue', async () => {
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff/staff-1' ? { ...DETAIL, data: { ...DETAIL.data, walkIn: { accepts: true } } } : { ok: true }));
+        renderWithClient(<ManageStaffDetailScreen />);
+        const toggle = await screen.findByTestId('staff-form-walk-in');
+        expect(toggle.props.accessibilityState.checked).toBe(true);
+        fireEvent.press(toggle);
+        fireEvent.press(screen.getByText('Сохранить изменения'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/update', expect.objectContaining({ method: 'POST' })));
+        const call = api.mock.calls.find(([endpoint]) => endpoint === '/api/staff/staff-1/update');
+        expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ walk_in_enabled: false });
+    });
+
+    test('a business without the queue is not asked', async () => {
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByTestId('staff-form-master')).toBeTruthy();
+        expect(screen.queryByTestId('staff-form-walk-in')).toBeNull();
+    });
+});
+
 describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
+    test.each([
+        ['today', '\n\nНовые клиенты уже не смогут записаться к этому мастеру на сегодня.\n\nВ очереди 2 человека: с закрытием смены их места отменятся.\n\n'
+            + 'Впереди ещё 1 запись, ближайшая в 15:30: с закрытием смены она не отменится, клиент придёт.'],
+        ['an earlier day', ''],
+    ])('closing the shift of %s says who is still ahead', async (day, line) => {
+        const today = new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10);
+        const date = day === 'today' ? today : '2026-12-05';
+        mockParams = { bizId: 'biz-1', staffId: 'staff-1', staffName: 'Азамат Касымов' };
+        mockConfirm.mockResolvedValue(false);
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/queue/staff/staff-1') return { ok: true, data: { waiting: 2, booked_ahead: 1, next_booking_at: `${date}T09:30:00Z` } };
+            if (!endpoint.startsWith('/api/staff/finance')) return { ok: true };
+            return { ok: true, data: {
+                calendar: { date, timezone: 'Asia/Bishkek' },
+                today: { exists: true, status: 'open', items: [], shift: {
+                    id: 'shift-1', ledger_revision: 2, shift_date: date, opened_at: `${date}T03:00:00Z`, closed_at: null, status: 'open',
+                    total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0, percent_master: 60, percent_salon: 40,
+                } },
+                staffPercentMaster: 60, staffPercentSalon: 40, hourlyRate: null, currentHoursWorked: null, currentGuaranteedAmount: null, isDayOff: false,
+            } };
+        });
+        renderWithClient(<ManageStaffFinanceScreen />);
+        fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 5000 }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            message: `Закрыть смену? Клиентов: 0 · Выручка 0 сом · Мастеру 0 сом. После закрытия добавить клиентов нельзя.${line}`,
+        })));
+        expect(api.mock.calls.some(([endpoint]) => endpoint === '/api/dashboard/queue/staff/staff-1')).toBe(day === 'today');
+    });
+
     test('closing the shift states the clients, the turnover and what goes to the master', async () => {
         mockParams = { bizId: 'biz-1', staffId: 'staff-1', staffName: 'Азамат Касымов' };
         mockConfirm.mockResolvedValue(false);

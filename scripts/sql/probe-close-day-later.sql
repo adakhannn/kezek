@@ -96,7 +96,7 @@ begin
     v_text := pg_temp.refusal(format('insert into public.staff_time_off(biz_id, staff_id, date_from, date_to, created_by, kind, open_bookings_accepted) values (%L, %L, %L, %L, %L, ''day_off'', true)',
         v_biz, v_staff, v_day, v_day, v_owner));
     if v_text not like '%staff_time_off_open_bookings_absence%' then raise exception 'PROBE: a picked day off over bookings: %', v_text; end if;
-    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '0' then raise exception 'PROBE: a list before any day is closed'; end if;
+    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' is distinct from '0' then raise exception 'PROBE: a list before any day is closed'; end if;
 
     -- 2. A manager closes three days of one master and a day of the other: the visits stay as they were, no message is queued.
     v_json := public.create_staff_absence(v_coowner, v_biz, v_staff, v_day, v_day + 2, 'probe', false, true);
@@ -130,16 +130,16 @@ begin
 
     -- 4. «Нужно решить»: the visits of the closed days, earliest first, for the managers of their branch only, without a phone.
     v_json := public.bookings_to_decide(v_owner, v_biz);
-    if v_json ->> 'total' <> '4' or jsonb_array_length(v_json -> 'bookings') <> 4 or (v_json -> 'bookings' -> 3 ->> 'id')::uuid <> v_third
-       or (v_json -> 'bookings' -> 3 ->> 'staff_id')::uuid <> v_staff or v_json -> 'bookings' -> 3 ->> 'branch_name' <> 'Probe 1'
-       or v_json -> 'bookings' -> 3 ->> 'can_move' <> 'true' or v_json -> 'bookings' -> 3 ->> 'queue' <> 'false' or v_json -> 'bookings' -> 3 ->> 'client_name' <> 'Probe'
+    if v_json ->> 'total' is distinct from '4' or jsonb_array_length(v_json -> 'bookings') is distinct from 4 or (v_json -> 'bookings' -> 3 ->> 'id')::uuid is distinct from v_third
+       or (v_json -> 'bookings' -> 3 ->> 'staff_id')::uuid is distinct from v_staff or v_json -> 'bookings' -> 3 ->> 'branch_name' is distinct from 'Probe 1'
+       or v_json -> 'bookings' -> 3 ->> 'can_move' is distinct from 'true' or v_json -> 'bookings' -> 3 ->> 'queue' is distinct from 'false' or v_json -> 'bookings' -> 3 ->> 'client_name' is distinct from 'Probe'
        or v_json::text like '%996555%' or v_json::text like '%' || v_later || '%' or v_json::text like '%' || v_hold || '%' then
         raise exception 'PROBE: the list %', left(v_json::text, 900);
     end if;
-    if public.bookings_to_decide(v_coowner, v_biz) ->> 'total' <> '4' or public.bookings_to_decide(v_admin, v_biz) ->> 'total' <> '4' then
+    if public.bookings_to_decide(v_coowner, v_biz) ->> 'total' is distinct from '4' or public.bookings_to_decide(v_admin, v_biz) ->> 'total' is distinct from '4' then
         raise exception 'PROBE: a manager or the branch admin does not see the list';
     end if;
-    if public.bookings_to_decide(v_owner, v_biz, v_staff) ->> 'total' <> '3' or public.bookings_to_decide(v_owner, v_biz, v_staff2) ->> 'total' <> '1' then
+    if public.bookings_to_decide(v_owner, v_biz, v_staff) ->> 'total' is distinct from '3' or public.bookings_to_decide(v_owner, v_biz, v_staff2) ->> 'total' is distinct from '1' then
         raise exception 'PROBE: the list of one master';
     end if;
     foreach v_user in array array[v_admin2, v_master, v_stranger, null] loop
@@ -180,12 +180,12 @@ begin
 
     -- 7. Decided one by one: moved, cancelled, the rest by opening the days again.
     perform public.move_booking_by_business(gen_random_uuid(), v_first, v_biz, v_owner, v_staff, (v_day + 3 + time '12:00') at time zone 'Asia/Bishkek', 'master_unavailable');
-    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '3' then raise exception 'PROBE: a moved visit stays in the list'; end if;
+    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' is distinct from '3' then raise exception 'PROBE: a moved visit stays in the list'; end if;
     perform public.cancel_booking_by_business(v_second, v_biz, v_owner, 'mistake', null);
-    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '2' then raise exception 'PROBE: a cancelled visit stays in the list'; end if;
+    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' is distinct from '2' then raise exception 'PROBE: a cancelled visit stays in the list'; end if;
     update public.staff_time_off set cancelled_at = now(), cancelled_by = v_owner where id = v_absence;
     v_json := public.bookings_to_decide(v_owner, v_biz);
-    if v_json ->> 'total' <> '1' or (v_json -> 'bookings' -> 0 ->> 'id')::uuid <> v_old or public.booking_day_closed(v_third)
+    if v_json ->> 'total' is distinct from '1' or (v_json -> 'bookings' -> 0 ->> 'id')::uuid is distinct from v_old or public.booking_day_closed(v_third)
        or not public.schedule_contains_booking(v_staff, v_branch, (v_day + 2 + time '10:00') at time zone 'Asia/Bishkek', (v_day + 2 + time '10:30') at time zone 'Asia/Bishkek') then
         raise exception 'PROBE: after the days are open again %', v_json;
     end if;

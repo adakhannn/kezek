@@ -8,12 +8,15 @@ import { useQuery } from '@tanstack/react-query';
 
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Screen from '../../components/ui/Screen';
 import SuccessCheck from '../../components/ui/SuccessCheck';
 import { colors } from '../../constants/colors';
 import { motion } from '../../constants/motion';
 import { layout, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../hooks/useAuth';
+import { usePushOffer } from '../../hooks/useEnablePush';
 import { useLanguage } from '../../i18n';
 import { successHaptic } from '../../lib/haptics';
 import { bookingCalendarUrl } from '../../lib/webLinks';
@@ -31,8 +34,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  * ink2): the moment that says the booking exists, between «Записаться»
  * and the booking details. The check with the ribbon ring and one success haptic, the visit in one
  * line, the salon and master, where and for how much, the status the salon gave it (with a line when
- * it still has to confirm), then «Открыть запись», «Добавить в календарь» or «На главную». The flow is
- * gone from the stack under it.
+ * it still has to confirm), «Включить уведомления» for whoever has none on this phone, then «Открыть запись»,
+ * «Добавить в календарь» or «На главную». The flow is gone from the stack under it.
  */
 export default function BookingDoneScreen() {
     const navigation = useNavigation<NavigationProp>();
@@ -41,6 +44,8 @@ export default function BookingDoneScreen() {
     const { showToast } = useToast();
     const reduceMotion = useReducedMotion();
     const insets = useContext(SafeAreaInsetsContext);
+    const { user } = useAuth();
+    const push = usePushOffer(user?.id);
     // The details screen reads the same query: opening the booking next shows it at once.
     const booking = useQuery({
         queryKey: ['booking', params.id],
@@ -110,6 +115,26 @@ export default function BookingDoneScreen() {
                 ) : null}
                 {status === 'hold' ? <Text style={styles.note}>{t('booking.done.pending')}</Text> : null}
             </Animated.View>
+            {push.offered ? (
+                <View style={styles.offer} testID="booking-done-push">
+                    <FeedbackBanner
+                        variant="info"
+                        message={t('booking.done.remind')}
+                        compact
+                        action={(
+                            <Button
+                                title={t('push.offer.button')}
+                                onPress={() => void push.accept()}
+                                size="sm"
+                                variant="outline"
+                                loading={push.busy}
+                                disabled={push.busy}
+                                testID="booking-done-push-on"
+                            />
+                        )}
+                    />
+                </View>
+            ) : null}
         </Screen>
     );
 }
@@ -122,5 +147,6 @@ const styles = StyleSheet.create({
     meta: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
     pill: { alignSelf: 'center', marginTop: space.xs },
     note: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
+    offer: { alignSelf: 'stretch', marginTop: space.lg },
     actions: { gap: space.sm, paddingHorizontal: layout.gutter, paddingTop: space.md },
 });

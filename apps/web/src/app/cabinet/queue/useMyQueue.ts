@@ -1,16 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { CLIENT_QUEUE_POLL_MS, parseMyQueue, type ClientQueueEntry } from '@/lib/walkInQueue/clientQueueModel';
+import { CLIENT_QUEUE_POLL_MS, isActiveEntry, parseMyQueue, type ClientQueueEntry } from '@/lib/walkInQueue/clientQueueModel';
 
 /**
  * The client's tickets (GET /api/queue/my): the active one and those closed in the last 30 minutes. With
- * `poll` it reloads every 15 s while the tab is visible and when it becomes visible again (docs §8).
+ * `poll` it reloads every 15 s while the tab is visible and when it becomes visible again (docs §8); `'active'`
+ * does so only while there is a ticket to follow.
  */
-export function useMyQueue({ poll }: { poll: boolean }) {
+export function useMyQueue({ poll }: { poll: boolean | 'active' }) {
     const [items, setItems] = useState<ClientQueueEntry[] | null>(null);
     const [error, setError] = useState(false);
+    const queued = useRef(true);
 
     const load = useCallback(async () => {
         try {
@@ -20,7 +22,9 @@ export function useMyQueue({ poll }: { poll: boolean }) {
                 setError(true);
                 return;
             }
-            setItems(parseMyQueue(payload.data));
+            const next = parseMyQueue(payload.data);
+            queued.current = next.some(isActiveEntry);
+            setItems(next);
             setError(false);
         } catch {
             setError(true);
@@ -31,17 +35,15 @@ export function useMyQueue({ poll }: { poll: boolean }) {
         // The first read right after mount (outside the effect body, so it is not a synchronous state update).
         const first = setTimeout(() => void load(), 0);
         if (!poll) return () => clearTimeout(first);
-        const timer = setInterval(() => {
-            if (document.visibilityState === 'visible') void load();
-        }, CLIENT_QUEUE_POLL_MS);
-        const onVisible = () => {
-            if (document.visibilityState === 'visible') void load();
+        const reload = () => {
+            if (document.visibilityState === 'visible' && (poll === true || queued.current)) void load();
         };
-        document.addEventListener('visibilitychange', onVisible);
+        const timer = setInterval(reload, CLIENT_QUEUE_POLL_MS);
+        document.addEventListener('visibilitychange', reload);
         return () => {
             clearTimeout(first);
             clearInterval(timer);
-            document.removeEventListener('visibilitychange', onVisible);
+            document.removeEventListener('visibilitychange', reload);
         };
     }, [load, poll]);
 

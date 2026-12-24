@@ -75,7 +75,7 @@ begin
             and not (v_case.role = 'owner' and v_history -> 'created_by' ->> 'actor_role' = v_case.role and v_history -> 'created_by' ->> 'via' = v_case.via) then
             raise exception 'PROBE: % by % is remembered as %', v_case.way, v_case.role, v_history -> 'created_by';
         end if;
-        if v_history -> 'events' <> '[]'::jsonb then raise exception 'PROBE: the list got something an installed app may not know: %', v_history -> 'events'; end if;
+        if v_history -> 'events' is distinct from '[]'::jsonb then raise exception 'PROBE: the list got something an installed app may not know: %', v_history -> 'events'; end if;
         if (select count(*) from public.booking_events where booking_id = v_booking and kind = 'created' and actor_id is not distinct from v_case.actor) <> 1 then
             raise exception 'PROBE: % wrote another number of events or another author', v_case.way;
         end if;
@@ -86,7 +86,7 @@ begin
         values (v_old, v_biz, v_branch, v_cut, v_staff, (v_day + 3 + time '10:00') at time zone v_tz, (v_day + 3 + time '10:15') at time zone v_tz, 'confirmed', v_client);
     perform public.cancel_booking_by_business(v_old, v_biz, v_coowner, 'mistake', null);
     v_history := public.booking_history(v_old, v_master);
-    if v_history -> 'created_by' <> 'null'::jsonb or jsonb_array_length(v_history -> 'events') <> 1 or v_history -> 'events' -> 0 ->> 'kind' <> 'cancelled' then
+    if v_history -> 'created_by' is distinct from 'null'::jsonb or jsonb_array_length(v_history -> 'events') is distinct from 1 or v_history -> 'events' -> 0 ->> 'kind' is distinct from 'cancelled' then
         raise exception 'PROBE: an old booking has another history: %', v_history;
     end if;
 

@@ -1,26 +1,34 @@
 'use client';
 
+import { formatStaffName, getServiceName } from '@shared-client/i18n';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { useClientPhone } from '../hooks/useClientPhone';
+import { chooseTimeHref } from '../salon/salonModel';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import {
+    clockTime,
     confirmationLine,
+    delayText,
     fill,
     joinBody,
     joinFormKey,
     MAX_QUEUE_SERVICES,
     needsAdministrator,
     optionLine,
+    isFreeNow,
+    ownBookingText,
     parseQueuePreview,
     previewUrl,
     refusalText,
-    serviceName,
     suggestsBooking,
     tooFarDetails,
     type QueueOption,
@@ -55,8 +63,10 @@ function readPosition(): Promise<QueuePosition | 'denied' | 'unsupported' | 'una
 /**
  * «Встать в очередь» (docs/WALK_IN_QUEUE.md §11): services (1–5) and a master or «Любой мастер», each master
  * with «Свободен сейчас» / «Примерно в 14:40 · перед вами 2 человека» / why not (one preview with any=1), the
- * confirmation line and one button. The position is asked at that moment when the branch checks it. A retry
- * of the same form keeps its Idempotency-Key, so a lost answer gives the same ticket.
+ * confirmation line and one button. The position is asked at that moment when the branch checks it; the phone
+ * number, when the account has none, as in a booking by time. The client also sees what else to weigh: their own
+ * booking later today and the first exact time. A retry of the same form keeps its Idempotency-Key, so a lost
+ * answer gives the same ticket.
  */
 export function QueueJoinForm({
     slug,
@@ -84,11 +94,12 @@ export function QueueJoinForm({
     const [joining, setJoining] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
     const request = useRef<{ form: string; id: string } | null>(null);
+    const clientPhone = useClientPhone(true, t as (key: string, fallback?: string) => string);
 
     const branch = branches.find((item) => item.id === branchId) ?? branches[0];
     const branchServices = useMemo(() => services.filter((service) => service.branch_id === branch?.id), [services, branch?.id]);
     const masters = useMemo(() => staff.filter((member) => member.branch_id === branch?.id), [staff, branch?.id]);
-    const names = useMemo(() => new Map(staff.map((member) => [member.id, member.full_name])), [staff]);
+    const names = useMemo(() => new Map(staff.map((member) => [member.id, formatStaffName(member.full_name, locale)])), [staff, locale]);
 
     const branchKey = branch?.id ?? null;
     useEffect(() => {
@@ -129,6 +140,8 @@ export function QueueJoinForm({
     async function join() {
         if (!branch || !chosen?.available) return;
         setNotice(null);
+        const phone = clientPhone.read();
+        if (phone === null) return;
         const form = { branch_id: branch.id, staff_id: staffId, service_ids: serviceIds };
         let position: QueuePosition | null = null;
         setJoining(true);
@@ -145,7 +158,7 @@ export function QueueJoinForm({
             const response = await fetch('/api/queue/join', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', 'Idempotency-Key': request.current.id },
-                body: JSON.stringify(joinBody(form, position)),
+                body: JSON.stringify(joinBody(form, position, phone)),
             });
             const payload = await response.json().catch(() => null) as { ok?: boolean; error?: string; message?: string } | null;
             if (response.ok && payload?.ok) {
@@ -155,6 +168,7 @@ export function QueueJoinForm({
             }
             const far = tooFarDetails(payload);
             const code = payload?.error ?? null;
+            if (code === 'client_phone_required') { clientPhone.ask(); return; }
             setNotice({
                 text: far ? fill(t('queue.client.tooFar'), { distance: far.distance, radius: far.radius })
                     : typeof payload?.message === 'string' ? payload.message : t('queue.client.joinError'),
@@ -169,7 +183,12 @@ export function QueueJoinForm({
         }
     }
 
-    const bookHref = `/b/${slug}/booking`;
+    const bookHref = branch && serviceIds.length > 0
+        ? chooseTimeHref({ slug, branchId: branch.id, serviceIds, staffId, day: null }) : `/b/${slug}/booking`;
+    const canBook = Boolean((chosen && suggestsBooking(chosen.reason)) || refusedForAll);
+    // An exact time is a choice whenever the queue does not take the client at once.
+    const exactTime = chosen?.online_start && !isFreeNow(chosen, now) ? clockTime(chosen.online_start, timezone) : null;
+    const delay = chosen?.available ? delayText(chosen, t) : null;
 
     return (
         <div className="mt-5 space-y-5" data-testid="walk-in-queue-form">
@@ -180,7 +199,7 @@ export function QueueJoinForm({
                     value={branch?.id ?? ''}
                     onChange={(event) => { setBranchId(event.target.value); setServiceIds([]); setStaffId(null); setNotice(null); }}
                 >
-                    {branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    {branches.map((item) => <option key={item.id} value={item.id}>{formatStaffName(item.name, locale)}</option>)}
                 </Select>
             ) : null}
 
@@ -194,7 +213,7 @@ export function QueueJoinForm({
                         {branchServices.map((service) => (
                             <label key={service.id} className="flex min-h-[44px] items-center gap-2">
                                 <input type="checkbox" className="h-4 w-4" checked={serviceIds.includes(service.id)} onChange={() => toggleService(service.id)} />
-                                <span className="type-body">{serviceName(service, locale)} · {fill(t('queue.durationMin', '{min} мин'), { min: service.duration_min })}</span>
+                                <span className="type-body">{getServiceName(service, locale)} · {fill(t('queue.durationMin', '{min} мин'), { min: service.duration_min })}</span>
                             </label>
                         ))}
                     </div>
@@ -215,7 +234,7 @@ export function QueueJoinForm({
                     ) : preview ? (
                         <div className="mt-2 space-y-1" role="radiogroup">
                             {[{ id: null as string | null, name: t('queue.add.anyStaff', 'Любой мастер'), option: preview as QueueOption },
-                                ...masters.map((member) => ({ id: member.id as string | null, name: member.full_name, option: options.find((option) => option.staff_id === member.id) }))]
+                                ...masters.map((member) => ({ id: member.id as string | null, name: names.get(member.id) ?? '', option: options.find((option) => option.staff_id === member.id) }))]
                                 .filter((row): row is { id: string | null; name: string; option: QueueOption } => Boolean(row.option))
                                 .map((row) => (
                                     <label key={row.id ?? 'any'} className={`flex min-h-[44px] items-start gap-3 rounded-[var(--radius-md)] border px-3 py-2 ${staffId === row.id ? 'border-[var(--accent-primary)] bg-[var(--surface-emphasis)]' : 'border-[var(--border-subtle)]'}`}>
@@ -248,6 +267,29 @@ export function QueueJoinForm({
                     {confirmationLine(chosen, staffId ? names.get(staffId) ?? null : null, t, locale, timezone, now)}
                 </p>
             ) : null}
+            {delay ? <p className="type-caption text-[var(--text-secondary)]">{delay}</p> : null}
+            {chosen?.available && preview?.own_booking ? (
+                <AlertBanner variant="info" compact message={ownBookingText({ ...preview.own_booking, staff_name: formatStaffName(preview.own_booking.staff_name, locale) }, t, timezone)} />
+            ) : null}
+            {exactTime ? (
+                <p className="type-caption text-[var(--text-secondary)]" data-testid="walk-in-queue-exact-time">
+                    {fill(t('queue.client.exactTime'), { time: exactTime })}
+                    {canBook ? null : <>{' '}<Link href={bookHref} className="type-label underline">{t('queue.client.book')}</Link></>}
+                </p>
+            ) : null}
+            {clientPhone.field && chosen?.available ? (
+                <div className="max-w-sm">
+                    <PhoneField
+                        ref={clientPhone.input}
+                        label={t('booking.review.phone')}
+                        value={clientPhone.field.value}
+                        onChange={clientPhone.field.onChange}
+                        error={clientPhone.field.error ?? undefined}
+                        helperText={t('booking.review.phoneHint')}
+                        data-testid="walk-in-queue-phone"
+                    />
+                </div>
+            ) : null}
             {branch?.needs_location && chosen?.available ? (
                 <p className="type-caption text-[var(--text-muted)]">{t('queue.client.location.explain')}</p>
             ) : null}
@@ -268,7 +310,7 @@ export function QueueJoinForm({
                     {t('queue.client.join')}
                 </Button>
                 <Button type="button" variant="ghost" onClick={onCancel}>{t('queue.add.cancel', 'Отмена')}</Button>
-                {(chosen && suggestsBooking(chosen.reason)) || refusedForAll ? (
+                {canBook ? (
                     <Link href={bookHref} className={buttonStyles({ variant: 'outline' })}>{t('queue.client.book')}</Link>
                 ) : null}
             </div>

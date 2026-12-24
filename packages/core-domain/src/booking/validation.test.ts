@@ -27,6 +27,17 @@ describe('core-domain/booking/validation', () => {
         for (const client_phone of [undefined, '', '  ', 5]) expect(validateCreateBookingParams({ ...booking, client_phone }).data).not.toHaveProperty('client_phone');
     });
 
+    test('«Любой мастер» goes on with the booking, only as the very word of the client', () => {
+        const booking = { biz_id: 'biz-1', branch_id: 'branch-1', service_id: 'service-1', staff_id: 'staff-1', start_at: '2025-01-01T10:00:00.000Z' };
+        const guest = { ...booking, client_name: 'Test', client_phone: '+996555000000' };
+        expect(validateCreateBookingParams({ ...booking, any_staff: true }).data).toMatchObject({ staff_id: 'staff-1', any_staff: true });
+        expect(validateCreateGuestBookingParams({ ...guest, any_staff: true }).data).toMatchObject({ staff_id: 'staff-1', any_staff: true });
+        for (const any_staff of [undefined, false, 'true', 1, null]) {
+            expect(validateCreateBookingParams({ ...booking, any_staff }).data).not.toHaveProperty('any_staff');
+            expect(validateCreateGuestBookingParams({ ...guest, any_staff }).data).not.toHaveProperty('any_staff');
+        }
+    });
+
     test('validateCreateBookingParams валидирует массив services и нормализует элементы', () => {
         const result = validateCreateBookingParams({
             biz_id: 'biz-1',

@@ -98,7 +98,7 @@ begin
 
     -- 2. A manager closes one branch for two days: the visits stay as they were, no message is queued.
     v_json := public.close_branches(v_coowner, v_biz, array[v_branch], v_day, v_day + 1, 'Probe repair', true);
-    if v_json ->> 'open_bookings' <> '4' or jsonb_array_length(v_json -> 'ids') <> 1 then raise exception 'PROBE: closing %', v_json; end if;
+    if v_json ->> 'open_bookings' is distinct from '4' or jsonb_array_length(v_json -> 'ids') is distinct from 1 then raise exception 'PROBE: closing %', v_json; end if;
     v_ids := array(select x::uuid from jsonb_array_elements_text(v_json -> 'ids') x);
     if v_before <> (select string_agg(md5(b::text), ',' order by b.id) from public.bookings b where b.biz_id = v_biz)
         || (select count(*) from public.booking_notification_outbox o join public.bookings b on b.id = o.booking_id where b.biz_id = v_biz) then
@@ -122,38 +122,38 @@ begin
         (v_day + time '16:00') at time zone 'Asia/Bishkek'));
     if v_text = 'none' then raise exception 'PROBE: a visit moved into a closed branch'; end if;
     v_json := public.schedule_effective_day(v_staff, v_day);
-    if v_json ->> 'branch_closed' is distinct from 'true' or (v_json ->> 'branch_closed_until')::date <> v_day + 1 or v_json ->> 'branch_closed_note' <> 'Probe repair'
-       or v_json ->> 'source' <> 'week' or v_json -> 'intervals' <> '[]' then raise exception 'PROBE: the day of the master %', v_json; end if;
-    if public.read_staff_schedule_draft(v_staff, v_biz, v_day, 'day') -> 'days' -> 'day' -> 'intervals' <> v_open then raise exception 'PROBE: the form lost the plan of the day'; end if;
+    if v_json ->> 'branch_closed' is distinct from 'true' or (v_json ->> 'branch_closed_until')::date is distinct from v_day + 1 or v_json ->> 'branch_closed_note' is distinct from 'Probe repair'
+       or v_json ->> 'source' is distinct from 'week' or v_json -> 'intervals' is distinct from '[]' then raise exception 'PROBE: the day of the master %', v_json; end if;
+    if public.read_staff_schedule_draft(v_staff, v_biz, v_day, 'day') -> 'days' -> 'day' -> 'intervals' is distinct from v_open then raise exception 'PROBE: the form lost the plan of the day'; end if;
     if jsonb_array_length(public.schedule_effective_day(v_staff, v_day + 1) -> 'intervals') = 0 then raise exception 'PROBE: the other branch is closed too'; end if;
 
     -- 4. «Нужно решить» and the reminders.
     v_json := public.bookings_to_decide(v_owner, v_biz);
-    if v_json ->> 'total' <> '3' or v_json -> 'bookings' -> 0 ->> 'branch_closed' <> 'true' or v_json::text like '%' || v_south || '%' or v_json::text like '%' || v_later || '%'
-       or public.bookings_to_decide(v_admin, v_biz) ->> 'total' <> '3' then raise exception 'PROBE: the list %', left(v_json::text, 700); end if;
+    if v_json ->> 'total' is distinct from '3' or v_json -> 'bookings' -> 0 ->> 'branch_closed' is distinct from 'true' or v_json::text like '%' || v_south || '%' or v_json::text like '%' || v_later || '%'
+       or public.bookings_to_decide(v_admin, v_biz) ->> 'total' is distinct from '3' then raise exception 'PROBE: the list %', left(v_json::text, 700); end if;
     foreach v_user in array array[v_admin2, v_master, v_stranger, null] loop
-        if public.bookings_to_decide(v_user, v_biz) ->> 'total' <> '0' then raise exception 'PROBE: the list is shown to %', coalesce(v_user::text, 'nobody'); end if;
+        if public.bookings_to_decide(v_user, v_biz) ->> 'total' is distinct from '0' then raise exception 'PROBE: the list is shown to %', coalesce(v_user::text, 'nobody'); end if;
     end loop;
     if not public.booking_day_closed(v_first) or not public.booking_day_closed(v_old) or public.booking_day_closed(v_later) or public.booking_day_closed(v_south) then raise exception 'PROBE: booking_day_closed'; end if;
     if pg_get_functiondef('public.enqueue_booking_reminders(integer)'::regprocedure) not like '%private.booking_in_closed_branch(%' then raise exception 'PROBE: reminders ignore closed branches'; end if;
 
     -- 5. The lists of the cabinet and of the clients; all branches over an older closure add only the open days.
     v_json := public.close_branches(v_owner, v_biz, null, v_day, v_day + 2, null, true);
-    if jsonb_array_length(v_json -> 'ids') <> 2 or v_json ->> 'open_bookings' <> '1' then raise exception 'PROBE: all branches %', v_json; end if;
+    if jsonb_array_length(v_json -> 'ids') is distinct from 2 or v_json ->> 'open_bookings' is distinct from '1' then raise exception 'PROBE: all branches %', v_json; end if;
     v_ids := v_ids || array(select x::uuid from jsonb_array_elements_text(v_json -> 'ids') x);
     if pg_temp.refusal(format(c_close, v_owner, v_biz, array[v_branch], v_day, v_day + 2, null, true)) <> 'BRANCH_ALREADY_CLOSED' then raise exception 'PROBE: closed twice'; end if;
-    if jsonb_array_length(public.branch_closures_for_manager(v_coowner, v_biz) -> 'items') <> 3 or jsonb_array_length(public.branch_closures_ahead(array[v_branch], v_day)) <> 2
+    if jsonb_array_length(public.branch_closures_for_manager(v_coowner, v_biz) -> 'items') is distinct from 3 or jsonb_array_length(public.branch_closures_ahead(array[v_branch], v_day)) is distinct from 2
        or pg_temp.refusal(format('select public.branch_closures_for_manager(%L, %L)', v_admin, v_biz)) <> 'SCHEDULE_FORBIDDEN'
-       or (public.schedule_effective_day(v_staff2, v_day) ->> 'branch_closed_until')::date <> v_day + 2 then raise exception 'PROBE: the lists of closures'; end if;
+       or (public.schedule_effective_day(v_staff2, v_day) ->> 'branch_closed_until')::date is distinct from v_day + 2 then raise exception 'PROBE: the lists of closures'; end if;
 
     -- 6. Decided one by one, then the branches are open again: every day is what it was and contains its visits.
     perform public.move_booking_by_business(gen_random_uuid(), v_first, v_biz, v_owner, v_staff, (v_day + 4 + time '12:00') at time zone 'Asia/Bishkek', 'master_unavailable');
     perform public.cancel_booking_by_business(v_old, v_biz, v_owner, 'mistake', null);
-    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '2' then raise exception 'PROBE: settled visits stay in the list'; end if;
+    if public.bookings_to_decide(v_owner, v_biz) ->> 'total' is distinct from '2' then raise exception 'PROBE: settled visits stay in the list'; end if;
     if pg_temp.refusal(format('select public.open_branch_closures(%L, %L, %L)', v_stranger, v_far, v_ids)) <> 'BRANCH_CLOSURE_NOT_FOUND'
        or pg_temp.refusal(format('select public.open_branch_closures(%L, %L, %L)', v_admin, v_biz, v_ids)) <> 'SCHEDULE_FORBIDDEN' then raise exception 'PROBE: opened by somebody else'; end if;
     v_json := public.open_branch_closures(v_coowner, v_biz, v_ids);
-    if v_json ->> 'opened' <> '3' or public.bookings_to_decide(v_owner, v_biz) ->> 'total' <> '0'
+    if v_json ->> 'opened' is distinct from '3' or public.bookings_to_decide(v_owner, v_biz) ->> 'total' is distinct from '0'
        or v_days <> (select string_agg(public.schedule_effective_day(s, v_today + i)::text, '|' order by s, i) from unnest(array[v_staff, v_staff2]) s, generate_series(0, 9) i)
        or not public.schedule_contains_booking(v_staff, v_branch, (v_day + time '12:00') at time zone 'Asia/Bishkek', (v_day + time '12:30') at time zone 'Asia/Bishkek') then
         raise exception 'PROBE: the schedule after opening differs';

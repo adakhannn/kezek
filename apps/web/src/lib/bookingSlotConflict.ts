@@ -7,7 +7,7 @@ export class BookingSlotConflictError extends Error {
 }
 
 export function bookingCommandError(error: { message: string; code?: string }): Error {
-    if (error.code === '23P01' || error.message === 'time slot is already booked') {
+    if (error.code === '23P01' || error.message === 'time slot is already booked' || error.message === 'SCHEDULE_SLOT_TAKEN') {
         return new BookingSlotConflictError();
     }
     return new Error(error.message);

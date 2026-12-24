@@ -21,7 +21,8 @@ import type { ClosuresByBranch } from '@/lib/scheduling/branchClosuresPublic';
  * The tools of the client booking chat (docs/assistant/ASSISTANT.md §v3). Everything is public or the client's own:
  *   - the salon (business, branches, services, masters) is the snapshot the salon page itself shows
  *     (readPublicBusinessPage with the anonymous client), resolved from the page slug on the server;
- *   - free time is the public slot RPC (get_free_slots_page_v1, through the v2 engine) called with the client's session;
+ *   - free time is the public slot RPC (get_free_slots_page_v1 for the master the client chose, get_free_slots_any_master_v1
+ *     when they chose nobody) called with the client's session;
  *   - my_bookings reads the client's own bookings with the client's session (RLS) and client_id = the signed-in user;
  *   - propose_booking stores a draft whose client is always the signed-in user.
  * The business and the client never come from the model: every input schema is closed (strict, additionalProperties
@@ -125,8 +126,9 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     },
     {
         name: 'find_free_slots',
-        description: 'Free start times for one visit (the same computation as the booking page): up to 10, each with the masters '
-            + 'free then. Several services are done one after another by one master. Days are local dates, at most 14 days per '
+        description: 'Free start times for one visit (the same computation as the booking page): up to 10. Without staff_id each '
+            + 'has the master who would take the client; others may be free too, so for a certain master call again with staff_id. '
+            + 'Several services are done one after another by one master. Days are local dates, at most 14 days per '
             + 'call and at most 60 days ahead; time_of_day: morning (before 12:00), afternoon (12:00-17:00), evening (from 17:00).',
         strict: true,
         eager_input_streaming: true,
@@ -155,8 +157,8 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     {
         name: 'propose_booking',
         description: 'Prepares a booking DRAFT for the client who is writing and shows a card. It does NOT book: only the client\'s '
-            + 'Book button on the card creates the booking. start_at and staff_id must come from find_free_slots (staff_id may be '
-            + 'omitted: then any master free at that time). At most 3 drafts per message.',
+            + 'Book button on the card creates the booking. start_at must come from find_free_slots. staff_id only when the client '
+            + 'chose a master: without it the least busy master free at that time is assigned. At most 3 drafts per message.',
         strict: true,
         eager_input_streaming: true,
         input_schema: {
@@ -164,7 +166,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
             additionalProperties: false,
             properties: {
                 service_ids: { type: 'array', items: { type: 'string' }, description: '1 to 5 service ids, one branch.' },
-                staff_id: { type: 'string', description: 'Optional: the master, from find_free_slots.' },
+                staff_id: { type: 'string', description: 'Only when the client chose this master: the id from find_free_slots. Omit it otherwise.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
                 start_at: { type: 'string', description: 'A start_at value from find_free_slots.' },
                 visitor_name: { type: 'string', description: 'Only when the visit is for another person: their name as the client gave it, letters only. Omit it when the client books for themselves.' },
@@ -351,7 +353,8 @@ async function findSlots(ctx: ClientToolContext, input: z.infer<typeof INPUTS.fi
     if (input.staff_id && !ctx.salon.staff.some((person) => person.id === input.staff_id)) return fail('staff_invalid', ENGINE_HINTS.staff_invalid);
     const last = addDays(ctx.today, BOOKING_HORIZON_DAYS);
     if (input.date_from > last) return fail('range_invalid', `Bookings are possible up to ${last}.`);
-    const result: EngineResult = await findFreeSlots(engineContext(ctx), { ...input, date_to: input.date_to > last ? last : input.date_to }, ctx.today);
+    const engine = { ...engineContext(ctx), anyMasterDay: (day: string) => daySlots(ctx, services, day, null) };
+    const result: EngineResult = await findFreeSlots(engine, { ...input, date_to: input.date_to > last ? last : input.date_to }, ctx.today);
     if (!result.ok) return fail(result.error, ENGINE_HINTS[result.error] ?? result.hint);
     // Only masters the salon page shows (masters hidden from online booking are not offered here either).
     const shown = new Set(ctx.salon.staff.map((person) => person.id));
@@ -360,7 +363,7 @@ async function findSlots(ctx: ClientToolContext, input: z.infer<typeof INPUTS.fi
         .map((slot) => ({ ...slot, staff: slot.staff.filter((person) => shown.has(person.id)) }))
         .filter((slot) => slot.staff.length > 0);
     ctx.onSlots?.([...new Set(slots.map((slot) => slot.start_at))]);
-    return ok({ ...value, slots });
+    return ok({ ...value, note: 'Business local time. Propose only one of these start_at values; staff_id only when the client chose a master.', slots });
 }
 
 type BookingRow = {
@@ -427,36 +430,33 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
 
 type Slot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
 
-/** The free slots of one salon day for these services, the RPC the booking page and find_free_slots use (client's session). */
-export async function daySlots(ctx: ClientToolContext, services: PublicService[], day: string, staffId: string | null, maxPages = 3): Promise<Slot[] | null> {
-    const singleService = services.length === 1;
-    const minutes = services.reduce((sum, service) => sum + service.duration_min, 0);
-    const out: Slot[] = [];
-    let cursor: unknown = null;
-    for (let page = 0; page < maxPages; page += 1) {
-        const { data, error } = await ctx.db.rpc('get_free_slots_page_v1', {
-            p_biz_id: ctx.salon.biz.id,
-            p_branch_id: services[0].branch_id,
-            p_day: day,
-            p_service_id: singleService ? services[0].id : null,
-            p_duration_min: singleService ? null : minutes,
+/**
+ * The free slots of one salon day for these services, by the RPCs the booking page uses (client's session): a master's, or
+ * without a master every start once, with the master who gets the client.
+ */
+export async function daySlots(ctx: ClientToolContext, services: PublicService[], day: string, staffId: string | null): Promise<Slot[] | null> {
+    const single = services.length === 1;
+    const ids = services.map((service) => service.id);
+    const where = { p_biz_id: ctx.salon.biz.id, p_branch_id: services[0].branch_id, p_day: day };
+    const { data, error } = staffId
+        ? await ctx.db.rpc('get_free_slots_page_v1', {
+            ...where,
+            p_service_id: single ? ids[0] : null,
+            p_duration_min: single ? null : services.reduce((sum, service) => sum + service.duration_min, 0),
             p_staff_id: staffId,
-            p_cursor: cursor,
+            p_cursor: null,
+            // A day of one master has at most 96 quarter-hour starts: one page.
             p_limit: 100,
-            p_service_ids: singleService ? null : services.map((service) => service.id),
-        });
-        if (error) {
-            logError('ClientAssistant', 'get_free_slots_page_v1 failed', { code: error.code ?? null });
-            return null;
-        }
-        const pageData = data as { slots?: unknown; next_cursor?: unknown } | null;
-        for (const slot of Array.isArray(pageData?.slots) ? (pageData.slots as Slot[]) : []) {
-            if (slot && typeof slot.staff_id === 'string' && slot.branch_id === services[0].branch_id && Number.isFinite(Date.parse(slot.start_at))) out.push(slot);
-        }
-        cursor = pageData?.next_cursor ?? null;
-        if (!cursor) break;
+            p_service_ids: single ? null : ids,
+        })
+        : await ctx.db.rpc('get_free_slots_any_master_v1', { ...where, p_service_ids: ids });
+    if (error) {
+        logError('ClientAssistant', 'free slots read failed', { code: error.code ?? null, any: !staffId });
+        return null;
     }
-    return out;
+    const rows = staffId ? (data as { slots?: unknown } | null)?.slots : data;
+    return (Array.isArray(rows) ? (rows as Slot[]) : []).filter((slot) => slot && typeof slot.staff_id === 'string'
+        && slot.branch_id === services[0].branch_id && Number.isFinite(Date.parse(slot.start_at)));
 }
 
 /**
@@ -506,6 +506,8 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
         kind: 'client',
         branch_id: branch.id,
         staff_id: staff.id,
+        // Nobody was chosen: the booking command may give the client to another free master (20261231730000).
+        ...(input.staff_id ? {} : { any_staff: true }),
         start_at: startAt,
         end_at: endAt,
         services: services.map((service) => ({ service_id: service.id, duration_min: service.duration_min })),

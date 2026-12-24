@@ -14,7 +14,6 @@ Exports определяет [package.json](package.json), состав корн
 | @shared-client/types | [DTO](src/types.ts), включая BookingDto, Slot, StaffInfo |
 | @shared-client/i18n | [Имена услуг/мастеров и статусы](src/i18n.ts) |
 | @shared-client/formatters | [Форматирование](src/formatters.ts) |
-| @shared-client/generated-sdk | [Проверенный booking/shift subset](src/generated-sdk/README.md); собственный fetch transport и ApiError |
 
 Отдельного package export @shared-client/api нет; API client импортируется из корня пакета. Вспомогательные исходники не становятся публичными subpath автоматически.
 
@@ -61,7 +60,7 @@ DTO и generic TypeScript не валидируют ответ сервера ru
 
 ## Сопровождение
 
-Пакет включён через workspace; отдельная переустановка/публикация для локального использования не требуется. Проверки изменений shared и потребителей указаны в [CONTRIBUTING](../../CONTRIBUTING.md). Для новых exports обновляйте package manifest, index и этот справочник. Каталог generated SDK имеет [отдельные ограничения](src/generated-sdk/README.md).
+Пакет включён через workspace; отдельная переустановка/публикация для локального использования не требуется. Проверки изменений shared и потребителей указаны в [CONTRIBUTING](../../CONTRIBUTING.md). Для новых exports обновляйте package manifest, index и этот справочник.
 
 BookingStatus определяется единожды в types.ts; корневой export и прежний i18n subpath ссылаются на тот же union.
 

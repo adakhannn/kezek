@@ -24,7 +24,6 @@ import {
     nothingInRibbon,
     openingDay,
     salonPageHref,
-    slotsForGrid,
     TIME_STEP_DAYS,
 } from './flow/timeStepModel';
 import { useBookingAvailabilityRefresh } from './hooks/useBookingAvailabilityRefresh';
@@ -42,6 +41,7 @@ import { useGuestBooking } from './hooks/useGuestBooking';
 import { useNearestFreeDayAfter, useNearestSlotDay } from './hooks/useNearestSlotDay';
 import { useServicesFilter } from './hooks/useServicesFilter';
 import { useTemporaryTransfers } from './hooks/useTemporaryTransfers';
+import { QueueHint } from './queue/QueueHint';
 import { mapServicesToBranch } from './salon/salonModel';
 import type { Data, ServiceStaffRow, Slot } from './types';
 
@@ -64,8 +64,11 @@ import { dateAtTz, getBusinessTimezone, toLabel } from '@/lib/time';
 /** What the form made of a «Записаться снова» link (see the check below). */
 type RebookVerdict = 'slots' | 'choose_staff' | 'business_page';
 
-/** The chosen free time, valid only for the choices it was picked with (`sig`). */
-type SlotChoice = { sig: string; startAt: string; staffId: string };
+/**
+ * The chosen free time, valid only for the choices it was picked with (`sig`). `sent`: a request for it went out. From then on only the
+ * server knows about it: after a lost answer the visit may be booked, and the list, read again, no longer has the time.
+ */
+type SlotChoice = { sig: string; startAt: string; staffId: string; sent?: true };
 
 function nextDayOf(day: string): string {
     return new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -209,7 +212,7 @@ export default function BookingForm({ data }: { data: Data }) {
 
     const flowReady = restoredFromStorage && rebookChecked && !serviceStaffLoading && !windowLocations.loading && !!branchId;
 
-    const { refreshSlots, slots, slotsError, slotsLoading, hasMore, loadingMore, loadMore, moreError } = useBookingSlotsState({
+    const { refreshSlots, slots, slotsError, slotsLoading } = useBookingSlotsState({
         bizId: biz.id,
         branchId,
         dayStr,
@@ -245,12 +248,39 @@ export default function BookingForm({ data }: { data: Data }) {
     // The chosen time belongs to the branch, master, services and day it was picked for.
     const slotSig = JSON.stringify([branchId, staffId, [...serviceIds].sort(), dayStr]);
     const [slotChoice, setSlotChoice] = useState<SlotChoice | null>(null);
-    const selectedSlot = slotChoice?.sig === slotSig ? slotChoice : null;
-    const slotListed = !!selectedSlot && (slotsLoading || slots.some((slot) =>
-        Date.parse(slot.start_at) === Date.parse(selectedSlot.startAt) && slot.staff_id === selectedSlot.staffId));
+    const chosenSlot = slotChoice?.sig === slotSig ? slotChoice : null;
+    // «Любой мастер»: the choice is the time. Its master comes from the list as it is now: another one may have become free or less busy.
+    const listedSlot = chosenSlot ? slots.find((slot) =>
+        Date.parse(slot.start_at) === Date.parse(chosenSlot.startAt) && (anyMaster || slot.staff_id === chosenSlot.staffId)) : undefined;
+    const selectedSlot = chosenSlot && listedSlot && !chosenSlot.sent
+        ? { ...chosenSlot, startAt: listedSlot.start_at, staffId: listedSlot.staff_id } : chosenSlot;
+    // Booked: the page stays as it is until the page of the visit opens.
+    const [booked, setBooked] = useState(false);
+    const slotListed = !!chosenSlot && (!!chosenSlot.sent || slotsLoading || !!listedSlot);
     const dayInRange = !!dayStr && dayStr >= todayStr && dayStr <= maxStr;
     const slotReady = !!selectedSlot && dayInRange && slotListed;
     const slotMaster = selectedSlot ? staff.find((member) => member.id === selectedSlot.staffId) ?? null : null;
+
+    const handleSlotSent = () => {
+        if (selectedSlot) setSlotChoice({ ...selectedSlot, sent: true });
+    };
+    /** The server refused the time: back to the free times of the same day. */
+    const handleSlotTaken = () => {
+        setSlotChoice(null);
+        refreshAvailability();
+    };
+    useEffect(() => {
+        if (!booked) return;
+        // «Назад» of the browser may bring this very page back.
+        const handleReturn = (event: PageTransitionEvent) => {
+            if (!event.persisted) return;
+            setBooked(false);
+            setSlotChoice(null);
+            refreshAvailability();
+        };
+        window.addEventListener('pageshow', handleReturn);
+        return () => window.removeEventListener('pageshow', handleReturn);
+    }, [booked, refreshAvailability]);
 
     const guestBooking = useGuestBooking({
         businessTz,
@@ -260,13 +290,29 @@ export default function BookingForm({ data }: { data: Data }) {
         branchId,
         t,
         feedback: toast,
-        onBookingCreated: () => {
-            refreshAvailability();
-        },
+        onBookingSent: handleSlotSent,
+        onSlotUnavailable: handleSlotTaken,
+        onBookingCreated: () => setBooked(true),
     });
 
     const [authChoiceModalOpen, setAuthChoiceModalOpen] = useState(false);
     const [authSlot, setAuthSlot] = useState<{ time: Date; staffId: string | null } | null>(null);
+
+    // The time went away meanwhile (the client signed in, or came back to this tab): said, and the free times are shown. A window over
+    // the last step was about that time.
+    const [timesGone, setTimesGone] = useState(0);
+    if (flowReady && chosenSlot && !slotListed && !slotsError) {
+        setSlotChoice(null);
+        setTimesGone((count) => count + 1);
+        setAuthChoiceModalOpen(false);
+        guestBooking.hide();
+    }
+    const { showError } = toast;
+    useEffect(() => {
+        if (timesGone > 0) showError(t('booking.error.timeGone'));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each time, not again for another language
+    }, [timesGone]);
+
     const [exitOpen, setExitOpen] = useState(false);
     const [visitor, setVisitor] = useState<Visitor>(null);
     const clientPhone = useClientPhone(isAuthed, t);
@@ -280,19 +326,14 @@ export default function BookingForm({ data }: { data: Data }) {
         isAuthed,
         t,
         feedback: toast,
-        onSlotUnavailable: () => {
-            // The time was taken meanwhile: back to the free times of the same day.
-            setSlotChoice(null);
-            refreshAvailability();
-        },
+        onBookingSent: handleSlotSent,
+        onSlotUnavailable: handleSlotTaken,
         onPhoneRequired: clientPhone.ask,
         onAuthChoiceRequest: (slotTime, slotStaffId) => {
             setAuthSlot({ time: slotTime, staffId: slotStaffId || null });
             setAuthChoiceModalOpen(true);
         },
-        onBookingCreated: () => {
-            refreshAvailability();
-        },
+        onBookingCreated: () => setBooked(true),
     });
 
     const steps = useBookingSteps({ slotReady, ready: flowReady, t, initialStep: entry.step });
@@ -525,16 +566,11 @@ export default function BookingForm({ data }: { data: Data }) {
     };
 
     // ---------- «Время» ----------
-    const shown = useMemo(() => slotsForGrid(slots, anyMaster), [slots, anyMaster]);
     const timeLoading = !flowReady || slotsLoading || dayCounts.loading || searchingNearest || !daySettled;
-    const live = dayStr && !timeLoading && !hasMore && !slotsError ? { day: dayStr, count: shown.length } : null;
+    const live = dayStr && !timeLoading && !slotsError ? { day: dayStr, count: slots.length } : null;
     const ribbon = dayStripItems({ dates, today: todayStr, locale: flowLocale, t, counts, isDayOff, live });
     const dayCount = counts?.get(dayStr);
-    const countLabel = timeLoading || shown.length === 0
-        ? null
-        : hasMore
-            ? (dayCount?.count ? freeCountText(dayCount.count, flowLocale, t) : null)
-            : freeCountText(shown.length, flowLocale, t);
+    const countLabel = timeLoading || slots.length === 0 ? null : freeCountText(slots.length, flowLocale, t);
     const chosenNames = selectedServices.map((service) => getServiceName(service, flowLocale));
     const masterName = anyMaster ? null : formatName(staff.find((person) => person.id === staffId)?.full_name ?? '');
     const servicesChipLabel = selectedServices.length === 1
@@ -570,7 +606,7 @@ export default function BookingForm({ data }: { data: Data }) {
     ];
 
     // An empty day: no master for these services, nothing in two weeks, or the nearest day with free time.
-    const dayEmpty = step === BOOKING_STEP.time && !timeLoading && !slotsError && shown.length === 0 && !hasMore;
+    const dayEmpty = step === BOOKING_STEP.time && !timeLoading && !slotsError && slots.length === 0;
     const nearestAfter = useNearestFreeDayAfter({
         enabled: dayEmpty && !counts && !anyMaster,
         bizId: biz.id,
@@ -650,7 +686,7 @@ export default function BookingForm({ data }: { data: Data }) {
                 countsLoading={dayCounts.loading}
                 heading={dayStr ? dayHeading(dayStr, flowLocale) : null}
                 countLabel={countLabel}
-                slots={shown}
+                slots={slots}
                 selectedKey={selectedSlot ? slotKey({ start_at: selectedSlot.startAt, staff_id: selectedSlot.staffId }) : null}
                 onSelectSlot={handleSlotSelect}
                 loading={timeLoading}
@@ -659,10 +695,6 @@ export default function BookingForm({ data }: { data: Data }) {
                 anyMaster={anyMaster}
                 staff={staff}
                 timezone={businessTz}
-                hasMore={hasMore}
-                loadingMore={loadingMore}
-                moreError={moreError}
-                onLoadMore={loadMore}
                 empty={emptyContent}
                 notices={(
                     <>
@@ -684,6 +716,7 @@ export default function BookingForm({ data }: { data: Data }) {
                                 t={t}
                             />
                         ) : null}
+                        {biz.walk_in && branchId && dayStr === todayStr ? <QueueHint bizId={biz.id} slug={biz.slug} branchId={branchId} /> : null}
                     </>
                 )}
                 locale={flowLocale}
@@ -740,10 +773,10 @@ export default function BookingForm({ data }: { data: Data }) {
             open: true,
             regionLabel: t('booking.step.review', 'Проверка'),
             label: t('booking.flow.book', 'Записаться'),
-            loading: bookingLoading,
+            loading: bookingLoading || booked,
             disabled: !selectedSlot,
             onClick: () => {
-                if (!selectedSlot || bookingLoading) return;
+                if (!selectedSlot || bookingLoading || booked) return;
                 const visitorName = isAuthed && visitor ? normalizePersonName(visitor.name) : undefined;
                 if (visitorName === null) {
                     setVisitor((current) => current && { ...current, error: t('booking.review.visitorInvalid', 'Укажите имя буквами, без цифр') });

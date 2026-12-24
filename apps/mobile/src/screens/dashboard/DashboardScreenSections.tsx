@@ -224,6 +224,7 @@ export function DashboardScreenSections(props: Props) {
                                         </Text>
                                         {booking.staff_name ? <Text style={styles.bookingMeta} numberOfLines={1}>{t('manager.feed.staff', { name: booking.staff_name })}</Text> : null}
                                         {booking.branch_name ? <Text style={styles.bookingMeta} numberOfLines={1}>{t('manager.feed.branch', { name: booking.branch_name })}</Text> : null}
+                                        {booking.walk_in ? <Text style={styles.bookingMeta} testID={`manager-walk-in-${booking.id}`}>{t('queue.title')}</Text> : null}
                                     </MotionPressable>
                                     <ClientContactActions phone={booking.client_phone} />
                                     {actions.length > 0 ? (

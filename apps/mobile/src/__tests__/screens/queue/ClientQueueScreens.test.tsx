@@ -10,15 +10,21 @@ import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 
 import { apiRequest } from '../../../lib/api';
+import { enablePushNotifications } from '../../../lib/pushNotifications';
 import { supabase } from '../../../lib/supabase';
 import ActiveQueueCard from '../../../screens/queue/ActiveQueueCard';
 import MyQueueScreen from '../../../screens/queue/MyQueueScreen';
+import QueueHint from '../../../screens/queue/QueueHint';
 import QueueJoinScreen from '../../../screens/queue/QueueJoinScreen';
 import WalkInQueueEntry from '../../../screens/queue/WalkInQueueEntry';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' }, isLoading: false }) }));
+jest.mock('../../../lib/pushNotifications', () => ({
+    ...jest.requireActual<typeof import('../../../lib/pushNotifications')>('../../../lib/pushNotifications'),
+    enablePushNotifications: jest.fn(),
+}));
 
 let mockFocused = true;
 jest.mock('../../../hooks/useScreenFocused', () => ({ useScreenFocused: () => mockFocused }));
@@ -84,7 +90,19 @@ function renderWith(node: React.ReactElement) {
 }
 
 const store = new Map<string, string>();
+/** What the app reads by itself: the number in the profile and who may join the salon's queue. */
+let profilePhone: string | null = null;
+let queueMode = 'clients';
 beforeEach(() => {
+    profilePhone = '+996700111222';
+    queueMode = 'clients';
+    (supabase.from as jest.Mock).mockImplementation((table: string) => {
+        const row: Record<string, jest.Mock> = {
+            maybeSingle: jest.fn(async () => ({ data: table === 'profiles' ? { phone: profilePhone } : { walk_in_queue_mode: queueMode }, error: null })),
+        };
+        for (const method of ['select', 'eq']) row[method] = jest.fn(() => row);
+        return row;
+    });
     api.mockReset();
     mockFocused = true;
     mockParams = {};
@@ -135,6 +153,29 @@ describe('the «Живая очередь» block of the salon', () => {
         await waitFor(() => expect(api).toHaveBeenCalledTimes(4));
         expect(screen.queryByTestId('walk-in-queue-entry')).toBeNull();
     });
+
+    test('a salon whose clients do not join by themselves is not asked about at all', async () => {
+        queueMode = 'staff';
+        renderWith(<WalkInQueueEntry bizId={BIZ} onJoin={jest.fn()} />);
+        await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('businesses'));
+        await act(async () => { await Promise.resolve(); });
+        expect(api).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('walk-in-queue-entry')).toBeNull();
+    });
+
+    test('«Время», today: the hint of the chosen branch opens the queue, another branch has none', async () => {
+        api.mockResolvedValue(availability() as never);
+        const onJoin = jest.fn();
+        const here = renderWith(<QueueHint bizId={BIZ} branchId={BRANCH} onJoin={onJoin} />);
+        fireEvent.press(await screen.findByTestId('booking-queue-hint-join', undefined, WAIT));
+        expect(screen.getByText('Вы рядом и хотите раньше? Мастер принимает и без записи.')).toBeTruthy();
+        expect(onJoin).toHaveBeenCalledTimes(1);
+        here.unmount();
+
+        renderWith(<QueueHint bizId={BIZ} branchId="branch-2" onJoin={onJoin} />);
+        await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+        expect(screen.queryByTestId('booking-queue-hint')).toBeNull();
+    });
 });
 
 describe('«Встать в очередь»', () => {
@@ -178,6 +219,66 @@ describe('«Встать в очередь»', () => {
         const init = join[1] as RequestInit;
         expect(JSON.parse(init.body as string)).toEqual({ branch_id: BRANCH, staff_id: 'staff-1', service_ids: ['svc-1'], lat: 40.51, lon: 72.8, accuracy_m: 25 });
         expect((init.headers as Record<string, string>)['Idempotency-Key']).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    });
+
+    /** The preview of one master, the same for «Любой мастер». */
+    const joining = (extra: Record<string, unknown>, top: Record<string, unknown> = {}) => {
+        mockParams = { slug: 'low-fade', branchId: BRANCH };
+        api.mockImplementation(async (path: string) => {
+            if (path.startsWith('/api/queue/availability')) return availability() as never;
+            if (path.startsWith('/api/queue/preview')) return { ok: true, data: { ...option('staff-1', extra), ...top, options: path.includes('any=1') ? [option('staff-1', extra)] : [] } } as never;
+            return { ok: true, data: { entry: ticket(), replayed: false } } as never;
+        });
+    };
+    const lastJoin = () => api.mock.calls.filter(([path]) => path === '/api/queue/join').at(-1);
+
+    test('a client without a number gives one, as in a booking by time: the salon has somebody to call', async () => {
+        profilePhone = null;
+        joining({});
+        renderWith(<QueueJoinScreen />);
+        fireEvent.press(await screen.findByTestId('queue-join-service-svc-1', undefined, WAIT));
+        await screen.findByTestId('queue-join-phone', undefined, WAIT);
+        fireEvent.press(screen.getByTestId('queue-join-submit'));
+        expect(await screen.findByText('Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.', undefined, WAIT)).toBeTruthy();
+        expect(lastJoin()).toBeUndefined();
+
+        fireEvent.changeText(screen.getByTestId('queue-join-phone'), '555 000 111');
+        fireEvent.press(screen.getByTestId('queue-join-submit'));
+        await waitFor(() => expect(mockNavigation.replace).toHaveBeenCalledWith('MyQueue', { entryId: ENTRY }));
+        expect(JSON.parse((lastJoin()![1] as RequestInit).body as string)).toMatchObject({ client_phone: '+996555000111' });
+    });
+
+    test('a client with a number is not asked for one, and none is sent', async () => {
+        joining({});
+        renderWith(<QueueJoinScreen />);
+        fireEvent.press(await screen.findByTestId('queue-join-service-svc-1', undefined, WAIT));
+        await screen.findByText('Азамат', undefined, WAIT);
+        expect(screen.queryByTestId('queue-join-phone')).toBeNull();
+        fireEvent.press(screen.getByTestId('queue-join-submit'));
+        await waitFor(() => expect(lastJoin()).toBeTruthy());
+        expect(JSON.parse((lastJoin()![1] as RequestInit).body as string)).not.toHaveProperty('client_phone');
+    });
+
+    test('before joining: the bookings ahead, the delay, the own booking today and the first exact time of the chosen master', async () => {
+        joining({ booked_ahead: 2, delay_min: 15, online_start: '2026-12-04T10:00:00Z' }, { own_booking: { start_at: '2026-12-04T11:00:00Z', staff_name: 'Азамат' } });
+        renderWith(<QueueJoinScreen />);
+        fireEvent.press(await screen.findByTestId('queue-join-service-svc-1', undefined, WAIT));
+        expect(await screen.findByText(/Перед вами 1 человек\. До вас ещё 2 записи на время\.$/, undefined, WAIT)).toBeTruthy();
+        expect(screen.getByText('Мастер задерживается на 15 мин, это уже учтено')).toBeTruthy();
+        expect(screen.getByText('Сегодня в 17:00 у вас запись к мастеру Азамат. Место в очереди её не отменяет.')).toBeTruthy();
+        expect(screen.getByText('Нужно точное время? Ближайшая запись сегодня в 16:00.')).toBeTruthy();
+
+        fireEvent.press(screen.getByTestId('queue-join-master-staff-1'));
+        fireEvent.press(await screen.findByTestId('queue-join-exact-time-book', undefined, WAIT));
+        expect(mockNavigation.navigate).toHaveBeenCalledWith('Booking', expect.objectContaining({ slug: 'low-fade', branch: BRANCH, staff: 'staff-1', service: ['svc-1'] }));
+    });
+
+    test('a master who is free now needs no exact time', async () => {
+        joining({ position: 1, eta_start: soon(0), online_start: '2026-12-04T10:00:00Z' });
+        renderWith(<QueueJoinScreen />);
+        fireEvent.press(await screen.findByTestId('queue-join-service-svc-1', undefined, WAIT));
+        expect(await screen.findByText(/Мастер свободен сейчас/, undefined, WAIT)).toBeTruthy();
+        expect(screen.queryByTestId('queue-join-exact-time')).toBeNull();
     });
 
     test('a refused position stops the join with a clear text and the administrator', async () => {
@@ -259,6 +360,65 @@ describe('«Моя очередь»', () => {
         renderWith(<MyQueueScreen />);
         expect(await screen.findByText('У мастера', undefined, WAIT)).toBeTruthy();
         expect(screen.queryByTestId('my-queue-leave')).toBeNull();
+    });
+
+    test('first in the queue after a booking by time: what comes before and how late the master is', async () => {
+        api.mockResolvedValue(my([ticket({ people_ahead: 0, position: 1, booked_ahead: 1, delay_min: 10 })]) as never);
+        renderWith(<MyQueueScreen />);
+        expect(await screen.findByText('Вы первый в очереди', undefined, WAIT)).toBeTruthy();
+        expect(screen.getByText('До вас ещё 1 запись на время')).toBeTruthy();
+        expect(screen.getByText('Мастер задерживается на 10 мин, это уже учтено')).toBeTruthy();
+    });
+
+    test('a place that will hardly be reached today promises no time and says what to do', async () => {
+        api.mockResolvedValue(my([ticket({ fits_today: false })]) as never);
+        renderWith(<MyQueueScreen />);
+        expect(await screen.findByTestId('my-queue-not-today', undefined, WAIT)).toBeTruthy();
+        expect(screen.queryByText(/Ожидаемое время/)).toBeNull();
+    });
+
+    test('says how the client will hear that it is their turn', async () => {
+        for (const [told_by, text] of [['app', 'Когда подойдёт ваша очередь, пришлём уведомление.'], ['telegram', 'Когда подойдёт ваша очередь, напишем в Telegram.']]) {
+            api.mockResolvedValueOnce({ ok: true, data: { items: [ticket({ told_by })] } } as never);
+            const view = renderWith(<MyQueueScreen />);
+            expect((await screen.findByTestId('my-queue-told', undefined, WAIT)).props.children).toBe(text);
+            expect(screen.queryByTestId('my-queue-enable-push')).toBeNull();
+            view.unmount();
+        }
+        // Called: they are reading it. A server without the field says nothing.
+        for (const extra of [{ told_by: 'none', status: 'called' }, {}]) {
+            api.mockResolvedValueOnce({ ok: true, data: { items: [ticket(extra)] } } as never);
+            const view = renderWith(<MyQueueScreen />);
+            expect(await screen.findByTestId('my-queue-headline', undefined, WAIT)).toBeTruthy();
+            expect(screen.queryByTestId('my-queue-enable-push')).toBeNull();
+            expect(screen.queryByTestId('my-queue-told')).toBeNull();
+            view.unmount();
+        }
+    });
+
+    test('nothing reaches the client: «Включить уведомления» right here, then the ticket is read again', async () => {
+        api.mockResolvedValue({ ok: true, data: { items: [ticket({ told_by: 'none' })] } } as never);
+        jest.mocked(enablePushNotifications).mockResolvedValueOnce('tokenUnavailable').mockResolvedValueOnce('enabled');
+        renderWith(<MyQueueScreen />);
+        fireEvent.press(await screen.findByTestId('my-queue-enable-push', undefined, WAIT));
+        await waitFor(() => expect(enablePushNotifications).toHaveBeenCalledWith('user-1'));
+        // It did not work out: nothing changes on the screen.
+        await waitFor(() => expect(screen.getByTestId('my-queue-enable-push').props.accessibilityState?.disabled).not.toBe(true));
+        expect(api).toHaveBeenCalledTimes(1);
+
+        api.mockResolvedValue({ ok: true, data: { items: [ticket({ told_by: 'app' })] } } as never);
+        fireEvent.press(screen.getByTestId('my-queue-enable-push'));
+        expect(await screen.findByTestId('my-queue-told', undefined, WAIT)).toBeTruthy();
+        expect(screen.queryByTestId('my-queue-not-told')).toBeNull();
+    });
+
+    test('called and changed their mind: the client can still leave', async () => {
+        api.mockImplementation(async (path: string, init?: RequestInit) => (init?.method === 'POST'
+            ? { ok: true, data: { entry: ticket({ status: 'left' }), changed: true, moved: false, conflict: null } }
+            : my([ticket({ status: 'called', people_ahead: 0 })])) as never);
+        renderWith(<MyQueueScreen />);
+        fireEvent.press(await screen.findByTestId('my-queue-leave', undefined, WAIT));
+        await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/queue/${ENTRY}/leave`, { method: 'POST' }));
     });
 
     test('a closed ticket explains why and offers the salon; none at all is an empty state; a failure a retry', async () => {

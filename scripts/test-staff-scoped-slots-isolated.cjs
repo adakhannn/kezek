@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE, POSTGRES_MAJOR } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, installOnlineRules, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-staff-slots-' + randomUUID();
 const run = (args, input, allowError = false) => {
@@ -216,8 +216,8 @@ const failure = (statement, regex) => {
     sql(`create schema if not exists auth; create or replace function auth.uid() returns uuid language sql stable as 'select null::uuid';`); // no GoTrue here: the slot pages are read anonymously
     sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
     sql(source('20261205090000_billing_over_limit_staff_offline.sql'));
-    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
-    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
+    // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).
+    installOnlineRules(sql);
     await assertLiveFunctions(sql, { suite: 'test-staff-scoped-slots-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_effective_day(uuid,date)': {

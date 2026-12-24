@@ -66,6 +66,7 @@ function mapBookingDto(booking: ClientBookingListItemDto): HomeBooking {
                   name_en: booking.service.name_en ?? null,
               }
             : null,
+        ...(booking.walk_in ? { walkIn: true } : {}),
     };
 }
 
@@ -222,7 +223,8 @@ export function useHomeScreenData() {
         const nowTime = Date.now();
         return bookings
             .filter((booking) => {
-                if (booking.status === 'cancelled' || booking.status === 'no_show') return false;
+                // A place in the live queue has its own card above, with a time that moves with the queue.
+                if (booking.walkIn || booking.status === 'cancelled' || booking.status === 'no_show') return false;
                 const start = new Date(booking.start_at).getTime();
                 return Number.isFinite(start) && start >= nowTime;
             })

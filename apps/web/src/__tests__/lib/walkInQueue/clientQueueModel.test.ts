@@ -1,6 +1,6 @@
 import { clientQueueRu } from '@/app/_components/i18n/dictionaries/clientQueue.ru';
 import {
-    closedText, isFreeNow, joinBody, joinFormKey, needsAdministrator, optionLine, parseClientEntry, parseQueueAvailability,
+    closedText, confirmationLine, isFreeNow, joinBody, joinFormKey, needsAdministrator, optionLine, parseClientEntry, parseQueueAvailability,
     pickEntry, queueBranches, refusalText, suggestsBooking, ticketHeadline, tooFarDetails, type ClientQueueEntry,
 } from '@/lib/walkInQueue/clientQueueModel';
 
@@ -16,22 +16,34 @@ test('availability: a strange answer is «off»; a branch counts only with a mas
 });
 
 test('every refusal has words; unknown reasons read as «нельзя сейчас»; booking and the administrator where they help', () => {
-    for (const reason of ['disabled', 'already_queued', 'blocked', 'daily_limit', 'staff_unavailable', 'not_working_today', 'shift_not_open', 'service_not_performed', 'full', 'no_time_today', 'wait_too_long', 'no_staff_available']) {
+    for (const reason of ['disabled', 'already_queued', 'blocked', 'daily_limit', 'staff_unavailable', 'not_working_today', 'shift_not_open', 'shift_closed', 'service_not_performed', 'full', 'no_time_today', 'wait_too_long', 'no_staff_available']) {
         expect(refusalText(reason, t)).not.toMatch(/^queue\./);
     }
     expect(refusalText('from_the_future', t)).toBe(clientQueueRu['queue.client.reason.unknown']);
-    expect(['full', 'no_time_today', 'wait_too_long'].every(suggestsBooking)).toBe(true);
-    expect(suggestsBooking('blocked')).toBe(false);
+    expect(['full', 'no_time_today', 'wait_too_long', 'shift_closed'].every(suggestsBooking)).toBe(true);
+    expect(['blocked', 'shift_not_open', null].some(suggestsBooking)).toBe(false);
     expect(needsAdministrator('walk_in_too_far')).toBe(true);
     expect(needsAdministrator('walk_in_full')).toBe(false);
 });
 
 test('a master free within a minute is «Свободен сейчас»; otherwise the time and the plural people ahead', () => {
-    const free = { staff_id: 's', available: true, reason: null, eta_start: '2026-12-04T08:00:30Z', position: 1, waiting_count: 0 };
+    const free = { staff_id: 's', available: true, reason: null, eta_start: '2026-12-04T08:00:30Z', position: 1, waiting_count: 0, booked_ahead: 0, delay_min: 0 } as Parameters<typeof isFreeNow>[0];
     expect(isFreeNow(free, NOW)).toBe(true);
+    // The visit before should have ended three minutes ago and has not.
+    expect(isFreeNow({ ...free, delay_min: 3 }, NOW)).toBe(false);
+    expect(optionLine({ ...free, delay_min: 3 }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Примерно в 14:00');
     expect(optionLine(free, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Свободен сейчас');
     expect(optionLine({ ...free, eta_start: '2026-12-04T08:40:00Z', position: 6 }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Примерно в 14:40 · перед вами 5 человек');
     expect(optionLine({ ...free, eta_start: '2026-12-04T08:40:00Z', position: 3 }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Примерно в 14:40 · перед вами 2 человека');
+});
+
+test('the join form names the reason of a wait: people ahead, bookings ahead, or the master who is not free yet', () => {
+    const later = { staff_id: 's', available: true, reason: null, eta_start: '2026-12-04T08:40:00Z', position: 1, waiting_count: 0, booked_ahead: 0 } as Parameters<typeof confirmationLine>[0];
+    const line = (over: Record<string, unknown>) => confirmationLine({ ...later, ...over }, 'Азамат', t, 'ru', 'Asia/Bishkek', NOW);
+    expect(line({ eta_start: '2026-12-04T08:00:30Z' })).toBe('Вы встанете в очередь к мастеру Азамат. Мастер свободен сейчас. В очереди перед вами никого.');
+    expect(line({})).toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. В очереди перед вами никого, мастер освободится к этому времени.');
+    expect(line({ booked_ahead: 1 })).toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. В очереди перед вами никого. До вас ещё 1 запись на время.');
+    expect(line({ position: 2 })).toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. Перед вами 1 человек.');
 });
 
 test('join body: the position only when there is one; the key follows the form, not the order of services', () => {

@@ -27,7 +27,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, installOnlineRules } = require('./lib/live-schema.cjs');
 
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-billing-' + randomUUID();
@@ -139,7 +139,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(source('20261207090000_billing_review_fixes.sql'));
     // 20261231300000: an administrator of a branch sees every master, like a manager.
     sql('create table if not exists public.branch_admins(branch_id uuid, user_id uuid);');
-    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
+    installOnlineRules(sql);
     // The AI quota columns and ledgers of 20261230090000 / 20261231100000 (the columns those quota-state functions
     // read, with the same checks and plan values) and the live quota-state functions, then the tariff-screen migration.
     sql(`

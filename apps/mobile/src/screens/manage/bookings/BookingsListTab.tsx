@@ -196,6 +196,7 @@ export default function BookingsListTab({
                 <View style={styles.people}>
                     <View style={styles.statusRow}>
                         <StatusPill label={t(`ops.bookings.status.${row.status}`)} tone={STATUS_TONE[row.status]} />
+                        {row.walk_in ? <Text style={ui.muted} testID={`bookings-walk-in-${row.id}`}>{t('queue.title')}</Text> : null}
                         {pinned[row.id] ? <PinnedMark testID={`bookings-pinned-${row.id}`} /> : null}
                     </View>
                     {branchName ? (
@@ -220,6 +221,7 @@ export default function BookingsListTab({
                     status={row.status}
                     startAt={row.start_at}
                     timezone={timezone}
+                    walkIn={row.walk_in}
                     now={now}
                     pending={action.isPending && action.variables?.bookingId === row.id}
                     onAction={(bookingId, kind, reason) => action.mutate({ bookingId, kind, reason })}

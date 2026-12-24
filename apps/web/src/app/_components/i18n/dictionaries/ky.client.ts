@@ -9,7 +9,6 @@ import { applicationHistoryKy } from './applicationHistory';
 import { authKy } from './auth.ky';
 import { billingKy } from './billing.ky';
 import { bookingKy } from './booking.ky';
-import { bookingFlowKy } from './bookingFlow';
 import { branchClosuresKy } from './branchClosures';
 import { businessKy } from './business.ky';
 import { cabinetKy } from './cabinet.ky';
@@ -42,7 +41,6 @@ export const clientKy: Translations = Object.assign(
     {},
     authKy,
     bookingKy,
-    bookingFlowKy,
     homeKy,
     businessKy,
     headerKy,

@@ -20,7 +20,7 @@ export const pricingEn = {
     'pricing.compare.notIncluded': 'Not included',
     'pricing.compare.staff': 'Active masters',
     'pricing.compare.branches': 'Branches',
-    'pricing.compare.booking': 'Online booking, calendar, services, shifts',
+    'pricing.compare.booking': 'Online booking, live queue, calendar, services, shifts',
     'pricing.compare.notifications': 'Notifications in Telegram and in the app',
     'pricing.compare.analytics': 'Day and month summary',
     'pricing.soon': 'Coming soon: WhatsApp messages to clients and e-mail.',

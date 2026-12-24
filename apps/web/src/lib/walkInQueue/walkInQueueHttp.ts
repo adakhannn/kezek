@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { readCallNextBody } from './callNextBody';
 import { scheduleQueueNotification } from './queueNotifyNow';
 import { readQueueAvailability } from './walkInQueueAvailability';
 import {
@@ -28,6 +29,7 @@ import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authB
 import { cancelReasonResponse, readCancelReason } from '@/lib/bookingCancelReason';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
+import { logError } from '@/lib/log';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
@@ -76,7 +78,7 @@ async function clientAuth(req: Request, scope: string) {
 
 /**
  * GET /api/queue/availability?biz_id= — public (the salon page is public): the mode, the shift rule and the
- * open shifts per branch, never clients or tickets. The join itself needs an account.
+ * masters per branch who still take people today, never clients or tickets. The join itself needs an account.
  */
 export async function runQueueAvailabilityHttp(req: Request): Promise<NextResponse> {
     const scope = 'QueueAvailability';
@@ -129,6 +131,7 @@ export async function runQueueJoinHttp(req: Request): Promise<NextResponse> {
         payload: {
             biz_id: bizId, branch_id: body.data.branch_id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
             lat: body.data.lat ?? null, lon: body.data.lon ?? null, accuracy_m: body.data.accuracy_m ?? null,
+            ...(body.data.client_phone ? { client_phone: body.data.client_phone } : {}),
         },
     }, scope);
     if (!result.ok) return result.response;
@@ -236,7 +239,7 @@ export async function runReceptionQueueAddHttp(req: Request): Promise<NextRespon
     return createSuccessResponse(result.data);
 }
 
-/** POST /api/dashboard/queue/[id]/{call,start,done,skip,remove} */
+/** POST /api/dashboard/queue/[id]/{call,start,done,skip,remove,return} */
 export async function runReceptionQueueActionHttp(req: Request, context: unknown, action: Exclude<QueueAction, 'leave'>): Promise<NextResponse> {
     const scope = 'DashboardQueueAction';
     const entryId = await getRouteParamUuid(context, 'id');
@@ -252,6 +255,24 @@ export async function runReceptionQueueActionHttp(req: Request, context: unknown
     return commandResponse(result.data);
 }
 
+/**
+ * GET /api/dashboard/queue/staff/[staffId]: who is still ahead of the master today. Asked before the shift is closed: the places in the
+ * queue end with it, the bookings by time stay (docs/WALK_IN_QUEUE.md §4.8).
+ */
+export async function runStaffDayAheadHttp(req: Request, context: unknown): Promise<NextResponse> {
+    const scope = 'DashboardStaffDayAhead';
+    const staffId = await getRouteParamUuid(context, 'staffId');
+    const admin = getServiceClient();
+    const actor = await receptionActor(req, scope, admin, { table: 'staff', id: staffId });
+    if (actor instanceof NextResponse) return actor;
+    const { data, error } = await admin.rpc('staff_day_ahead', { p_staff: staffId });
+    if (error || !data) {
+        logError(scope, 'Failed to read who is ahead of a master today', { staffId, error });
+        return failed();
+    }
+    return createSuccessResponse(data);
+}
+
 /** POST /api/dashboard/queue/staff/[staffId]/call-next */
 export async function runReceptionQueueCallNextHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = 'DashboardQueueCallNext';
@@ -259,7 +280,9 @@ export async function runReceptionQueueCallNextHttp(req: Request, context: unkno
     const admin = getServiceClient();
     const actor = await receptionActor(req, scope, admin, { table: 'staff', id: staffId });
     if (actor instanceof NextResponse) return actor;
-    const result = await callNextInQueue(admin, { staffId, actorId: actor.userId, as: 'reception' }, scope);
+    const body = await readCallNextBody(req);
+    if (body instanceof NextResponse) return body;
+    const result = await callNextInQueue(admin, { staffId, actorId: actor.userId, as: 'reception', ...body }, scope);
     if (!result.ok) return result.response;
     return commandResponse(result.data);
 }
@@ -300,8 +323,8 @@ export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> 
     return createSuccessResponse(result.data);
 }
 
-/** POST /api/staff/queue/[id]/{call,start,done,skip} */
-export async function runStaffQueueActionHttp(req: Request, context: unknown, action: 'call' | 'start' | 'done' | 'skip'): Promise<NextResponse> {
+/** POST /api/staff/queue/[id]/{call,start,done,skip,return} */
+export async function runStaffQueueActionHttp(req: Request, context: unknown, action: Exclude<QueueAction, 'remove' | 'leave'>): Promise<NextResponse> {
     const scope = 'StaffQueueAction';
     const entryId = await getRouteParamUuid(context, 'id');
     const staff = await getStaffContextForRequest(req, scope);
@@ -314,7 +337,9 @@ export async function runStaffQueueActionHttp(req: Request, context: unknown, ac
 export async function runStaffQueueCallNextHttp(req: Request): Promise<NextResponse> {
     const scope = 'StaffQueueCallNext';
     const staff = await getStaffContextForRequest(req, scope);
-    const result = await callNextInQueue(getServiceClient(), { staffId: staff.staffId, actorId: staff.userId, as: 'staff' }, scope);
+    const body = await readCallNextBody(req);
+    if (body instanceof NextResponse) return body;
+    const result = await callNextInQueue(getServiceClient(), { staffId: staff.staffId, actorId: staff.userId, as: 'staff', ...body }, scope);
     if (!result.ok) return result.response;
     return commandResponse(result.data);
 }

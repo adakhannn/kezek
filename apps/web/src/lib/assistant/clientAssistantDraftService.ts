@@ -30,6 +30,8 @@ type Scope = { draftId: string; bizId: string; clientId: string };
 
 type ClientPayload = {
     v: 1; kind: 'client'; branch_id: string; staff_id: string; start_at: string;
+    /** The client chose no master: staff_id is the one the card names. */
+    any_staff?: boolean;
     services: Array<{ service_id: string; duration_min: number }>;
     /** The booking is for someone else. */
     visitor_name?: string;
@@ -43,11 +45,15 @@ function isClientPayload(value: unknown): value is ClientPayload {
 
 /** The public booking command's body from a draft (as useBookingCreation sends it). Exported for tests. */
 export function quickHoldInputOf(bizId: string, payload: ClientPayload): QuickHoldRequestBody | null {
-    const visitor = payload.visitor_name ? { visitor_name: payload.visitor_name } : {};
+    const common = {
+        biz_id: bizId, branch_id: payload.branch_id, staff_id: payload.staff_id, start_at: payload.start_at,
+        ...(payload.any_staff === true ? { any_staff: true } : {}),
+        ...(payload.visitor_name ? { visitor_name: payload.visitor_name } : {}),
+    };
     const body = payload.services.length === 1
-        ? { biz_id: bizId, branch_id: payload.branch_id, service_id: payload.services[0].service_id, staff_id: payload.staff_id, start_at: payload.start_at, ...visitor }
+        ? { ...common, service_id: payload.services[0].service_id }
         : {
-            biz_id: bizId, branch_id: payload.branch_id, staff_id: payload.staff_id, start_at: payload.start_at, ...visitor,
+            ...common,
             services: payload.services.map((service, index) => ({ service_id: service.service_id, duration_min: service.duration_min, order_index: index })),
         };
     const parsed = quickHoldSchema.safeParse(body);

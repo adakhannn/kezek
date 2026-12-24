@@ -103,8 +103,18 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
         <Card variant="elevated" padding="lg" data-testid="walk-in-queue-settings">
             <h2 className="type-section-title text-[var(--text-primary)]">{t('queue.settings.title', 'Живая очередь')}</h2>
             <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                {t('queue.settings.hint', 'Клиент на месте встаёт в очередь к мастеру без выбора времени: место — это запись в ближайшее свободное окно сегодня, онлайн-записи не сдвигаются.')}
+                {t('queue.settings.hint')}
             </p>
+            <details className="mt-2" data-testid="walk-in-together">
+                <summary className="type-label min-h-[44px] cursor-pointer py-3 text-[var(--text-primary)]">{t('queue.settings.together')}</summary>
+                <ul className="type-body list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
+                    <li>{t('queue.settings.together.free')}</li>
+                    <li>{t('queue.settings.together.sooner')}</li>
+                    <li>{t('queue.settings.together.later')}</li>
+                    <li>{t('queue.settings.together.online')}</li>
+                    <li>{t('queue.settings.together.staff')}</li>
+                </ul>
+            </details>
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <Select

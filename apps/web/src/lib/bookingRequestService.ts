@@ -23,6 +23,13 @@ export function isFinalBookingFailure(response: Response): boolean {
     return FINAL_FAILURES.has(response);
 }
 
+/**
+ * Whether an error says that nothing was booked under this request. Only PostgreSQL's own answer does, not a code of the API before it
+ * (PGRST…) or a connection that broke. Nor a lock that was not given: the same request, sent a moment earlier, may still be running and
+ * hold its receipt.
+ */
+const nothingBooked = (code: string | undefined) => code !== undefined && /^[0-9A-Z]{5}$/.test(code) && code !== '55P03' && !code.startsWith('08');
+
 type Failure = readonly [error: string, message: string, status: number];
 
 /**
@@ -45,6 +52,16 @@ const TEAM_FAILURES: Readonly<Record<string, Failure>> = {
     BOOKING_CLIENT_NOT_ALLOWED: ['booking_client_not_allowed', serverBookingRu['server.booking.clientNotAllowed'], 400],
     ADMINISTRATOR_PHONE_LIMIT: ['phone_limit', serverAdministratorsRu['server.administrators.ownCardPhoneLimit'], 429],
 };
+
+/**
+ * This master cannot take the client at this time any more: the schedule has changed, the master has left, does not do the service now,
+ * or is over the plan's limit and takes no online bookings (20261205090000). To a client all of it is a time that is gone, so the page
+ * offers the free ones again. The team has its own answers below.
+ */
+const CLIENT_TIME_GONE: ReadonlySet<string> = new Set([
+    'SCHEDULE_OUTSIDE_WORKING_HOURS', 'booking is outside effective schedule', 'staff not found or inactive',
+    'STAFF_DOES_NOT_PERFORM_SERVICE', 'STAFF_NOT_BOOKABLE_ONLINE',
+]);
 
 function bookingLimitResponse(code: string, args: Record<string, unknown>) {
     const failure = BOOKING_LIMIT_FAILURES[code] ?? TEAM_FAILURES[code];
@@ -112,9 +129,8 @@ export async function callBookingCommand(
 
 async function executeBookingCommand(supabase: BookingRequestSupabasePort, name: string, args: Record<string, unknown>) {
     const result = await callBookingCommand(supabase, name, args);
-    if (!result) {
-        return createErrorResponse('service_unavailable', 'Booking result is unavailable. Retry the same request.', undefined, 503);
-    }
+    const unknown = () => createErrorResponse('service_unavailable', serverBookingRu['server.booking.resultUnknown'], undefined, 503);
+    if (!result) return unknown();
     const { data, error } = result;
     if (error) {
         const limit = bookingLimitResponse(error.message, args);
@@ -123,39 +139,42 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
             return createErrorResponse('booking_request_conflict', 'This request belongs to another booking attempt', undefined, 409);
         }
         if (bookingCommandError(error) instanceof BookingSlotConflictError) {
-            return createErrorResponse('booking_slot_unavailable', 'The selected time is no longer available', undefined, 409);
+            return createErrorResponse('booking_slot_unavailable', serverBookingRu['server.booking.rescheduleSlotTaken'], undefined, 409);
         }
-        // A master over the plan's active-master limit takes no online bookings (20261205090000): to the
-        // client this is a slot that is gone, so the same answer lets the page offer other times or masters.
-        if (error.message === 'STAFF_NOT_BOOKABLE_ONLINE') {
-            return createErrorResponse('booking_slot_unavailable', 'The selected master does not take online bookings now', undefined, 409);
+        if (name === 'create_confirmed_booking' && CLIENT_TIME_GONE.has(error.message)) {
+            return createErrorResponse('booking_slot_unavailable', serverBookingRu['server.booking.rescheduleTimeUnavailable'], undefined, 409);
         }
         if (error.message === 'BOOKING_AUTH_REQUIRED') {
             return createErrorResponse('auth', 'Not signed in', undefined, 401);
         }
         if (error.message === 'BUSINESS_NOT_BOOKABLE') {
-            return createErrorResponse('business_not_bookable', 'This business does not accept bookings', undefined, 403);
+            return createErrorResponse('business_not_bookable', serverBookingRu['server.booking.rescheduleBusinessNotBookable'], undefined, 403);
         }
         if (error.message === 'BOOKING_FORBIDDEN') {
             return createErrorResponse('forbidden', 'Нет доступа к созданию записи для этого сотрудника или филиала', undefined, 403);
         }
+        if (error.message === 'SCHEDULE_OUTSIDE_WORKING_HOURS' || error.message === 'booking is outside effective schedule') {
+            return createErrorResponse('validation', serverBookingRu['server.booking.rescheduleTimeUnavailable'], undefined, 400);
+        }
         const validationMessages = [
             'INVALID_BOOKING_REQUEST', 'NO_ACTIVE_BRANCH_FOR_BIZ', 'branch not found or inactive',
-            'staff not found or inactive', 'service not found or inactive', 'SCHEDULE_OUTSIDE_WORKING_HOURS', 'booking is outside effective schedule',
-            'client_name is required', 'client_phone is required', 'User profile not found',
+            'staff not found or inactive', 'service not found or inactive', 'client_name is required', 'client_phone is required', 'User profile not found',
         ];
         if (validationMessages.includes(error.message) || error.code?.startsWith('22') || error.code === '23503') {
-            return createErrorResponse('validation', 'The booking parameters are no longer valid', undefined, 400);
+            return createErrorResponse('validation', serverBookingRu['server.booking.detailsChanged'], undefined, 400);
         }
         // SQLSTATE only: PostgREST messages and details may echo guest data.
         logError('BookingRequest', 'Booking command failed', { command: name, sqlState: error.code ?? null });
-        const failed = createErrorResponse('service_unavailable', 'Booking could not be confirmed. Retry the same request.', undefined, 503);
-        if (error.code) FINAL_FAILURES.add(failed);
+        if (!nothingBooked(error.code)) return unknown();
+        const failed = createErrorResponse('service_unavailable', serverBookingRu['server.booking.notCreated'], undefined, 503);
+        FINAL_FAILURES.add(failed);
         return failed;
     }
     if (!data || typeof data !== 'object' || !('booking_id' in data) ||
         typeof data.booking_id !== 'string' || !('confirmed' in data) || data.confirmed !== true) {
-        return createErrorResponse('service_unavailable', 'Booking result is unavailable. Retry the same request.', undefined, 503);
+        return unknown();
     }
-    return { bookingId: data.booking_id, confirmed: true as const };
+    // The master who got the client (20261231730000); an answer kept from before it, and the team's command, name none.
+    const staffId = 'staff_id' in data && typeof data.staff_id === 'string' ? data.staff_id : undefined;
+    return { bookingId: data.booking_id, confirmed: true as const, ...(staffId ? { staffId } : {}) };
 }

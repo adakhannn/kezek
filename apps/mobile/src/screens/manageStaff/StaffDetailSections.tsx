@@ -101,6 +101,15 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
                     onChange={(value) => set('is_active', value)}
                     testID="staff-form-active"
                 />
+                {form.walk_in_enabled === undefined ? null : (
+                    <ToggleRow
+                        label={t('manageStaff.staff.form.walkIn.label')}
+                        hint={t('manageStaff.staff.form.walkIn.hint')}
+                        value={form.walk_in_enabled}
+                        onChange={(value) => set('walk_in_enabled', value)}
+                        testID="staff-form-walk-in"
+                    />
+                )}
             </Card>
 
             <FieldGroup title={t('manageStaff.staff.form.income.title')} caption={t('manageStaff.staff.form.income.desc')}>

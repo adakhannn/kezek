@@ -169,6 +169,6 @@ describe('slot list when the existing-bookings filter fails', () => {
         const { result } = renderHook(() => useBookingSlotsState({ ...params, prerequisiteError: 'Не удалось загрузить услуги мастера' }));
         await tick();
         await act(async () => {});
-        expect(result.current).toMatchObject({ slots: [], slotsLoading: false, hasMore: false, slotsError: 'Не удалось загрузить услуги мастера' });
+        expect(result.current).toMatchObject({ slots: [], slotsLoading: false, slotsError: 'Не удалось загрузить услуги мастера' });
     });
 });

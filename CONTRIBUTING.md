@@ -126,7 +126,12 @@ catalog in the same commit (`pnpm generate:function-catalog`; `pnpm check:functi
 commit diff of that file is the real change of the function, and a line that disappears there is a fix the copy lost.
 
 A changed function is checked on the full chain too, not only in the disposable suites that name it: `pnpm test:sql`
-(all scenarios of `supabase/tests_critical_scenarios.sql`), `pnpm test:sql:walk-in` and `pnpm test:sql:booking-events`.
+(all scenarios of `supabase/tests_critical_scenarios.sql`), `pnpm test:sql:walk-in`, `pnpm test:sql:queue-and-slots` and
+`pnpm test:sql:booking-events`. The time of a booking and of a place in the live queue is one calendar: a change to either is
+checked by both queue suites ([WALK_IN_QUEUE](docs/WALK_IN_QUEUE.md)).
+
+In a probe (`scripts/sql/probe-*.sql`) compare what an answer holds with `is distinct from`, not `<>`: a missing key gives null,
+`null <> 'x'` is null, and an `if` on it raises nothing. A new check is shown to fail once without the rule it guards.
 Without a local `psql`, pipe `begin;` + the scenarios + `rollback;` into `docker exec -i <db container> psql -v ON_ERROR_STOP=1`.
 
 Links in `apps/web` are `@/components/ui/IntentLink`, not `next/link` (enforced by ESLint in `src/app`): it prefetches

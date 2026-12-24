@@ -780,6 +780,21 @@ begin
             if v_actual is distinct from v_expected then
                 raise exception '[TEST 10] % on %: starts differ, page % vs public %', v_case.label, v_check_day, v_expected, v_actual;
             end if;
+            -- 20261231720000: what the site reads for the days and for today: the same starts, each once.
+            select coalesce(array_agg(r.start_at order by r.start_at), '{}') into v_actual
+              from public.get_public_branch_times_v1(v_branch_id, v_check_day, 1, v_case.service_ids, v_case.specialty) r
+             where r.start_at is not null;
+            if v_actual is distinct from v_expected then
+                raise exception '[TEST 10] % on %: starts differ, page % vs times %', v_case.label, v_check_day, v_expected, v_actual;
+            end if;
+            -- 20261231710000: the time step of today, every start once.
+            if v_case.service_ids is not null then
+                select coalesce(array_agg(r.start_at order by r.start_at), '{}') into v_actual
+                  from public.get_free_slots_any_master_v1(v_biz_id, v_branch_id, v_check_day, v_case.service_ids) r;
+                if v_actual is distinct from v_expected then
+                    raise exception '[TEST 10] % on %: starts differ, page % vs any master %', v_case.label, v_check_day, v_expected, v_actual;
+                end if;
+            end if;
             if v_check_day = v_day and cardinality(v_actual) = 0 then
                 raise exception '[TEST 10] % on %: expected free starts', v_case.label, v_check_day;
             end if;
@@ -796,6 +811,8 @@ begin
     if v_count <> 0 then raise exception '[TEST 10] closed day must have no rows, got %', v_count; end if;
     select count(*) into v_count from public.get_public_branch_starts_v1(v_branch_id, v_full, 1, array[v_manicure]) r;
     if v_count <> 1 then raise exception '[TEST 10] full day must have only the marker row, got %', v_count; end if;
+    select count(*) into v_count from public.get_public_branch_times_v1(v_branch_id, v_full, 1, array[v_manicure]) r where r.start_at is null;
+    if v_count <> 1 then raise exception '[TEST 10] a full day must keep its marker, got %', v_count; end if;
 
     -- Nearest lookahead from the closed day stops at the next day that has a start.
     select count(distinct r.day) into v_count
@@ -825,6 +842,34 @@ begin
     exception when others then
         if sqlerrm <> 'INVALID_AVAILABILITY_INPUT' then raise; end if;
     end;
+    reset role;
+
+    -- 20261231720000: a branch with sixteen masters. The day is open when only the last of them is free, and every time comes once.
+    insert into public.staff (biz_id, branch_id, full_name, is_active)
+    select v_biz_id, v_branch_id, 'Мастер ' || n, true from generate_series(1, 14) n;
+    insert into public.staff_branch_assignments (biz_id, staff_id, branch_id, valid_from)
+    select v_biz_id, st.id, v_branch_id, v_today - 30 from public.staff st where st.biz_id = v_biz_id and st.id not in (v_master_a, v_master_b);
+    insert into public.staff_schedule_versions (staff_id, biz_id, branch_id, kind, effective_from, days, revision, created_by)
+    select st.id, v_biz_id, v_branch_id, 'week', v_today - 30,
+           (select jsonb_object_agg(d::text, '{"intervals":[{"start":"09:00","end":"20:00"}],"breaks":[]}'::jsonb) from generate_series(1, 7) d),
+           1, private.day_off_system_actor()
+      from public.staff st where st.biz_id = v_biz_id and st.id not in (v_master_a, v_master_b);
+    insert into public.service_staff (service_id, staff_id, is_active)
+    select v_manicure, st.id, true from public.staff st where st.biz_id = v_biz_id and st.id not in (v_master_a, v_master_b);
+    insert into public.bookings (biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name)
+    select v_biz_id, v_branch_id, v_manicure, st.id, (v_full + time '09:00') at time zone 'Asia/Bishkek', (v_full + time '20:00') at time zone 'Asia/Bishkek', 'confirmed', 'Тест'
+      from public.staff st
+     where st.biz_id = v_biz_id and st.id not in (v_master_a, v_master_b)
+       and st.id <> (select x.id from public.staff x where x.biz_id = v_biz_id and x.id not in (v_master_a, v_master_b) order by x.id desc limit 1);
+    set local role anon;
+    select count(r.start_at) into v_count from public.get_public_branch_times_v1(v_branch_id, v_full, 1, array[v_manicure]) r;
+    if v_count = 0 then raise exception '[TEST 10] the day is open while the last master is free'; end if;
+    select count(*) - count(distinct (r.day, r.start_at)) into v_count
+      from public.get_public_branch_times_v1(v_branch_id, v_day, 4, array[v_manicure]) r;
+    if v_count <> 0 then raise exception '[TEST 10] a time comes once however many masters are free, % too many', v_count; end if;
+    select max(x.n) into v_count
+      from (select count(*) as n from public.get_public_branch_times_v1(v_branch_id, v_today, 14, array[v_manicure]) r group by r.day) x;
+    if v_count > 97 then raise exception '[TEST 10] a day is at most 97 rows, got %', v_count; end if;
     reset role;
     raise notice '[TEST 10] Готово';
 end $$;

@@ -28,9 +28,11 @@ const owner = { userId: 'user-1', staffId: 'staff-1' };
 // The queue is kept per person, business and staff card (audit M6).
 const queueOwner = { ...owner, bizId: 'biz-1' };
 const item: ShiftItem = { clientName: 'Draft client', serviceName: 'Haircut', serviceAmount: 500, consumablesAmount: 50, bookingId: null };
+/** The day of the salon in Bishkek. */
+const TODAY = new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10);
 const finance = (revision = 3, items: ShiftItem[] = []): FinanceData => ({
     today: { exists: true, status: 'open', items, shift: { id: 'shift-1', ledger_revision: revision,
-        shift_date: '2026-11-10', status: 'open', opened_at: '2026-11-10T08:00:00Z',
+        shift_date: TODAY, status: 'open', opened_at: `${TODAY}T02:00:00Z`,
         total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0,
         hours_worked: null, hourly_rate: null, guaranteed_amount: 0 } },
     staffPercentMaster: 60, staffPercentSalon: 40, hourlyRate: null, currentHoursWorked: null,
@@ -259,12 +261,12 @@ test('Close confirmation retains its initial version while the dialog is open', 
     expect(JSON.parse(String(call?.[1]?.body)).expectedRevision).toBe(3);
 });
 
-test('closing the shift with people in the live queue warns that their places are cancelled', async () => {
-    const waiting = (id: string, status: string) => ({ id, status, booking_id: `b-${id}`, staff_id: 'staff-1', start_at: '', end_at: '', joined_at: '', services: [] });
+test('closing the shift says who is still ahead: the places in the live queue end, the bookings by time stay', async () => {
     api.mockImplementation(async (path) => {
         if (path === '/api/staff/finance') return { ok: true, data: server };
         if (path === '/api/staff/queue') {
-            return { ok: true, data: { settings: { mode: 'staff' }, staff: [{ staff_id: 'staff-1', entries: [waiting('a', 'waiting'), waiting('b', 'called')] }] } };
+            const ahead = { waiting: 2, booked_ahead: 1, next_booking_at: `${TODAY}T09:30:00Z` };
+            return { ok: true, data: { settings: { mode: 'staff' }, staff: [{ staff_id: 'staff-1', entries: [], ahead }] } };
         }
         return { ok: true, data: { shift: { ...server.today.shift, status: 'closed', ledger_revision: 4 } } };
     });
@@ -273,10 +275,46 @@ test('closing the shift with people in the live queue warns that their places ar
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Клиентов: 0 · Выручка 0 сом · Вам 0 сом. В очереди 2 человека. Закрыть смену и отменить их места?',
+        message: 'Клиентов: 0 · Выручка 0 сом · Вам 0 сом. После закрытия добавить клиентов нельзя.\n\nНовые клиенты уже не смогут записаться к вам на сегодня.\n\n'
+            + 'В очереди 2 человека: с закрытием смены их места отменятся.\n\nВпереди ещё 1 запись, ближайшая в 15:30: с закрытием смены она не отменится, клиент придёт.',
     })));
-    expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': 'staff-1' } });
+    expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': 'staff-1' }, timeoutMs: 6_000 });
     expect(api.mock.calls.some(([path]) => path === '/api/staff/shift/close')).toBe(false);
+});
+
+test('while the question is being put together the button is busy, so it is asked once; without an answer that is said', async () => {
+    const answer = deferred<never>();
+    api.mockImplementation(async (path) => {
+        if (path === '/api/staff/finance') return { ok: true, data: server };
+        if (path === '/api/staff/queue') return answer.promise;
+        return { ok: true, data: {} };
+    });
+    mockConfirm.mockResolvedValue(false);
+    const { wrapper } = createWrapper();
+    render(<ShiftQuickScreen />, { wrapper });
+    const close = await screen.findByRole('button', { name: 'Закрыть смену' }, { timeout: 15000 });
+    fireEvent.press(close);
+    await waitFor(() => expect(close.props.accessibilityState).toMatchObject({ disabled: true, busy: true }));
+    fireEvent.press(close);
+    expect(mockConfirm).not.toHaveBeenCalled();
+    await act(async () => { answer.reject(new Error('offline')); });
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+    expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        message: expect.stringContaining('на сегодня.\n\nНе удалось проверить, кто ещё ждёт и записан на сегодня. Посмотрите записи, прежде чем закрывать.'),
+    }));
+    expect(close.props.accessibilityState).toMatchObject({ disabled: false });
+});
+
+test('a shift of an earlier day says nothing about today', async () => {
+    const open = finance();
+    server = { ...open, today: { ...open.today, shift: { ...open.today.shift!, shift_date: '2026-11-10' } } };
+    mockConfirm.mockResolvedValue(false);
+    const { wrapper } = createWrapper();
+    render(<ShiftQuickScreen />, { wrapper });
+    fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'Клиентов: 0 · Выручка 0 сом · Вам 0 сом. После закрытия добавить клиентов нельзя.',
+    })));
 });
 
 test('explicit review reloads fresh data and requires a new Save before replacing the old draft', async () => {
@@ -492,7 +530,7 @@ test('the close confirmation states the clients, the turnover and what the maste
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Клиентов: 1 · Выручка 500 сом · Вам 300 сом. После закрытия добавить клиентов нельзя.',
+        message: 'Клиентов: 1 · Выручка 500 сом · Вам 300 сом. После закрытия добавить клиентов нельзя.\n\nНовые клиенты уже не смогут записаться к вам на сегодня.\n\nНе удалось проверить, кто ещё ждёт и записан на сегодня. Посмотрите записи, прежде чем закрывать.',
     })));
 });
 

@@ -8,6 +8,8 @@ export type QuickBookGuestInput = {
     service_id: string;
     services?: { service_id: string; duration_min: number; order_index?: number }[];
     staff_id: string;
+    /** «Любой мастер»: staff_id is the one shown for this time. */
+    any_staff?: boolean;
     start_at: string;
     client_name: string;
     client_phone: string;

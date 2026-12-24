@@ -21,7 +21,7 @@ function bookingRow(overrides: Partial<DashboardBookingRow> = {}): DashboardBook
     return {
         id: 'b-1', status: 'confirmed', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z',
         branch_id: null, staff_id: 's-1', client_id: null, client_name: null, client_phone: null,
-        service: null, staff_name: null, booking_services: [], correctable_until: null,
+        service: null, staff_name: null, booking_services: [], correctable_until: null, walk_in: false,
         ...overrides,
     };
 }

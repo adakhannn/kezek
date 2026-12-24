@@ -2,6 +2,7 @@ import { bookingCommandError, BookingSlotConflictError } from '@/lib/bookingSlot
 test.each([
     { message: 'time slot is already booked', code: 'P0001' },
     { message: 'exclusion constraint rejects overlapping range', code: '23P01' },
+    { message: 'SCHEDULE_SLOT_TAKEN', code: 'P0001' },
 ])('recognizes the booking writer conflict: %s', error => {
     expect(bookingCommandError(error)).toBeInstanceOf(BookingSlotConflictError);
 });

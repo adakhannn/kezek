@@ -6,9 +6,9 @@ import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import Link from '@/components/ui/IntentLink';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz'; // <-- твой рабочий хелпер
-import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
+import { queueInUse } from '@/lib/walkInQueue/queueInUse';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -51,17 +51,7 @@ export default async function Page() {
             return <LoadFailedNotice page />;
         }
 
-        // The live queue tab when the business turned the queue on. A failed read is not «off»: the tab stays, and the board
-        // it opens reads the settings again and shows its own error.
-        // When the queue was turned off with tickets still active, the tab stays until they are served.
-        const admin = getServiceClient();
-        const [walkInQueue, activeTickets] = await Promise.all([
-            readWalkInQueueSettings(admin, bizId),
-            admin.from('walk_in_queue_entries').select('id', { count: 'exact', head: true })
-                .eq('biz_id', bizId).in('status', ['waiting', 'called', 'serving']),
-        ]);
-        if (activeTickets.error) logError('DashboardBookingsPage', 'Failed to count active queue tickets', { bizId, error: activeTickets.error });
-        const queueEnabled = !walkInQueue || walkInQueue.mode !== 'off' || Boolean(activeTickets.error) || (activeTickets.count ?? 0) > 0;
+        const queueEnabled = await queueInUse(getServiceClient(), bizId);
 
         // Вкладка «Список» сама загружает страницы через dashboard_bookings_page (FE-03): прежняя
         // SSR-страница без фильтра (с отменёнными, без имён клиентов) только мелькала под «Загрузка...».

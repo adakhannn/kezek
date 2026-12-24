@@ -12,6 +12,8 @@ function setup(isAuthed = true, selection: { staffId?: string; branchId?: string
     const selectionChanged = jest.fn();
     const onAuthChoiceRequest = jest.fn();
     const onBookingCreated = jest.fn();
+    const onBookingSent = jest.fn();
+    const onSlotUnavailable = jest.fn();
     const showError = jest.fn();
     const services = [{ id: 'service', branch_id: 'branch', name_ru: 'Test', duration_min: 60, price_from: 100, price_to: 300 }];
     if (selection.complex) services.push({ ...services[0], id: 'second', duration_min: 15 });
@@ -19,11 +21,11 @@ function setup(isAuthed = true, selection: { staffId?: string; branchId?: string
         bizId: 'biz', businessTz: 'Asia/Bishkek', branchId: selection.branchId ?? 'branch', staffId: selection.staffId ?? 'any', isAuthed,
         services: selection.noServices ? [] : services,
         t: (key: string, fallback?: string) => fallback ?? key,
-        feedback: { showError }, onAuthChoiceRequest, onBookingCreated,
+        feedback: { showError }, onAuthChoiceRequest, onBookingSent, onBookingCreated, onSlotUnavailable,
         // Legacy callback models the URL-changing selection side effect from WB151.
         onStaffIdChange: selectionChanged,
     };
-    return { ...renderHook(() => useBookingCreation(params)), selectionChanged, onAuthChoiceRequest, onBookingCreated, showError };
+    return { ...renderHook(() => useBookingCreation(params)), selectionChanged, onAuthChoiceRequest, onBookingSent, onBookingCreated, onSlotUnavailable, showError };
 }
 
 beforeEach(() => { jest.clearAllMocks(); jest.useFakeTimers(); });
@@ -38,7 +40,9 @@ test('resolves the command staff without changing any-master selection during cr
     expect(hook.result.current.loading).toBe(true);
     expect(hook.selectionChanged).not.toHaveBeenCalled();
     // The funnel session goes with the command: the server records booking_success (no browser beacon).
-    expect(createQuickHoldBooking).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'resolved-staff', start_at: '2026-10-19T09:00:00+06:00' }), { funnelSessionId: 'web-session' });
+    // The master is the one shown for this time; the database knows that nobody was chosen.
+    expect(createQuickHoldBooking).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'resolved-staff', any_staff: true, start_at: '2026-10-19T09:00:00+06:00' }), { funnelSessionId: 'web-session' });
+    expect(hook.onBookingSent).toHaveBeenCalledTimes(1);
     await act(async () => { complete({ bookingId: 'booking' }); await pending; });
     expect(hook.onBookingCreated).toHaveBeenCalledTimes(1);
     expect(hook.selectionChanged).not.toHaveBeenCalled();
@@ -50,13 +54,24 @@ test('a rejected any-master command preserves selection and reports the error', 
     await act(async () => { await hook.result.current.createBooking(slot, 'resolved-staff'); });
     expect(hook.selectionChanged).not.toHaveBeenCalled();
     expect(hook.showError).toHaveBeenCalledTimes(1);
+    expect(hook.onSlotUnavailable).toHaveBeenCalledTimes(1);
     expect(hook.onBookingCreated).not.toHaveBeenCalled();
+});
+
+test('no answer: the time is not given up, and the text says that a repeat makes no second booking', async () => {
+    jest.mocked(createQuickHoldBooking).mockRejectedValue(new QuickHoldClientError('Failed to create booking', { status: 504 }));
+    const hook = setup();
+    await act(async () => { await hook.result.current.createBooking(slot, 'resolved-staff'); });
+    expect(hook.onSlotUnavailable).not.toHaveBeenCalled();
+    expect(hook.showError).toHaveBeenCalledWith('booking.error.noAnswer');
+    expect(hook.result.current.loading).toBe(false);
 });
 
 test('guest auth choice still receives the resolved staff without issuing a command', async () => {
     const hook = setup(false);
     await act(async () => { await hook.result.current.createBooking(slot, 'resolved-staff'); });
     expect(hook.onAuthChoiceRequest).toHaveBeenCalledWith(slot, 'resolved-staff');
+    expect(hook.onBookingSent).not.toHaveBeenCalled();
     expect(createQuickHoldBooking).not.toHaveBeenCalled();
 });
 
@@ -82,6 +97,7 @@ test('concrete staff and multiple services retain the complex command payload', 
         { service_id: 'service', duration_min: 60, order_index: 0 },
         { service_id: 'second', duration_min: 15, order_index: 1 },
     ] }), { funnelSessionId: 'web-session' });
+    expect(jest.mocked(createQuickHoldBooking).mock.calls[0][0]).not.toHaveProperty('any_staff');
     expect(hook.onBookingCreated).toHaveBeenCalledTimes(1);
 });
 

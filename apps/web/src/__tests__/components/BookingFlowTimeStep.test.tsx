@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { MasterSheet } from '@/app/b/[slug]/flow/ChoiceSteps';
-import { ExistingVisitsNotice, slotsForGrid, TimeStep } from '@/app/b/[slug]/flow/TimeStep';
+import { ExistingVisitsNotice, TimeStep } from '@/app/b/[slug]/flow/TimeStep';
 
 const dictionaries = { ru, ky, en } as const;
 const tFor = (locale: keyof typeof dictionaries) => (key: string, fallback?: string) => dictionaries[locale][key] ?? fallback ?? key;
@@ -29,20 +29,14 @@ function props(overrides: Partial<ComponentProps<typeof TimeStep>> = {}): Compon
         heading: 'Monday, January 1', countLabel: '2 slots',
         slots, selectedKey: null, onSelectSlot: jest.fn(),
         loading: false, error: null, onRetry: jest.fn(), anyMaster: false, staff, timezone: 'Asia/Bishkek',
-        hasMore: false, loadingMore: false, moreError: null, onLoadMore: jest.fn(),
         empty: <p>Nothing here</p>, locale: 'en', t: tFor('en'),
         ...overrides,
     };
 }
 
-test('«any master» shows one button per time; a chosen master keeps every slot', () => {
-    expect(slotsForGrid(slots, true)).toEqual([slots[0]]);
-    expect(slotsForGrid(slots, false)).toEqual(slots);
-});
-
 test('a time of «any master» names who serves it and selects that master', () => {
     const onSelectSlot = jest.fn();
-    render(<TimeStep {...props({ anyMaster: true, slots: slotsForGrid(slots, true), onSelectSlot })} />);
+    render(<TimeStep {...props({ anyMaster: true, slots: [slots[0]], onSelectSlot })} />);
     const buttons = screen.getAllByTestId('time-slot');
     expect(buttons).toHaveLength(1);
     expect(buttons[0].getAttribute('aria-label')).toBe('10:00, with First Staff');
@@ -83,19 +77,6 @@ test('loading, error with retry, and an empty day with what the caller offers', 
     rerender(<TimeStep {...props({ slots: [], empty: <button type="button">Nearest: Thu, 3 January</button> })} />);
     expect(screen.getByTestId('booking-no-slots')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Nearest: Thu, 3 January' })).toBeTruthy();
-});
-
-test.each(['ru', 'ky', 'en'] as const)('an empty page with more to load does not claim the day is empty (%s)', (locale) => {
-    const dictionary = dictionaries[locale];
-    const onLoadMore = jest.fn();
-    const { rerender } = render(<TimeStep {...props({ slots: [], hasMore: true, onLoadMore, locale, t: tFor(locale) })} />);
-    expect(screen.queryByTestId('booking-no-slots')).toBeNull();
-    expect(screen.getByText(dictionary['booking.slots.partial'])).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: dictionary['booking.slots.loadMore'] }));
-    expect(onLoadMore).toHaveBeenCalledTimes(1);
-    rerender(<TimeStep {...props({ hasMore: true, moreError: 'Retry this page', locale, t: tFor(locale) })} />);
-    expect(screen.getAllByTestId('time-slot')).toHaveLength(2);
-    expect(screen.getByRole('alert').textContent).toContain('Retry this page');
 });
 
 describe.each([

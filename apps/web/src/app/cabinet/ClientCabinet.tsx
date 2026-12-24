@@ -24,6 +24,7 @@ import { formatDateInTz, getBusinessTimezone, toLabel } from '@/lib/time';
 type Booking = {
     id: string;
     status: BookingStatus;
+    source?: string | null;
     start_at: string;
     end_at: string;
     promotion_applied?: Record<string, unknown> | null;
@@ -95,6 +96,7 @@ export default function ClientCabinet({
     past,
     rebook,
     rebookCandidates = [],
+    queued = false,
 }: {
     userId: string;
     upcoming: Booking[];
@@ -102,6 +104,8 @@ export default function ClientCabinet({
     /** «Записаться снова» per completed visit (null = hidden); undefined when the check failed. */
     rebook?: Record<string, { action: RebookAction; href: string } | null>;
     rebookCandidates?: RebookCandidate[];
+    /** The client stands in a live queue: its card replaces the visit, whose time is only an estimate. */
+    queued?: boolean;
 }) {
     const { t, locale } = useLanguage();
     const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
@@ -147,7 +151,7 @@ export default function ClientCabinet({
         <div className="space-y-6">
             {/* The «Мои записи» tab above names the page. */}
             <h1 className="sr-only">{t('cabinet.bookings.title', 'Мои записи')}</h1>
-            <ActiveQueueCard />
+            <ActiveQueueCard expected={queued} />
             <StaffInvitationsBlock />
 
             {next && nextVisit && nextParts ? (
@@ -225,7 +229,7 @@ export default function ClientCabinet({
                                         <span className="min-w-0 flex-1">
                                             <span className="kz-type-body-medium block truncate text-[var(--text-primary)]">{visit.service}</span>
                                             <span className="kz-type-caption kz-tabular block truncate text-[var(--text-secondary)]">
-                                                {[visit.time, visit.salon].filter(Boolean).join(' · ')}
+                                                {[visit.time, visit.salon, booking.source === 'walk_in' ? t('queue.workspace.title') : null].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
                                         {showStatus ? <StatusChip status={booking.status} label={t(`booking.status.${statusKey(booking.status)}`, booking.status)} /> : null}

@@ -1,3 +1,4 @@
+import { getBookingRequestHeaders } from '@/lib/bookingRequestClient';
 import {
     createGuestBookingRequest,
     QuickBookGuestClientError,
@@ -40,6 +41,17 @@ describe('quickBookGuestClient', () => {
                 { fetchImpl: fetchImpl as unknown as typeof fetch },
             ),
         ).resolves.toEqual({ bookingId: 'guest-booking-123' });
+    });
+
+    it('«Любой мастер»: another master for the same time is the same attempt', async () => {
+        const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { booking_id: 'guest-booking-123', confirmed: true } }) });
+        const visit = { biz_id: 'biz', branch_id: 'branch', service_id: 'service', start_at: '2026-03-21T10:00:00Z', client_name: 'Ada', client_phone: '+996555000111' };
+        jest.mocked(getBookingRequestHeaders).mockClear();
+        for (const staff_id of ['first', 'second']) await createGuestBookingRequest({ ...visit, staff_id, any_staff: true }, { fetchImpl: fetchImpl as unknown as typeof fetch });
+        const attempts = jest.mocked(getBookingRequestHeaders).mock.calls.map(([attempt]) => attempt);
+        expect(attempts[0]).toEqual(expect.objectContaining({ any_staff: true, start_at: visit.start_at, client_phone: visit.client_phone }));
+        expect(attempts[0]).not.toHaveProperty('staff_id');
+        expect(attempts[1]).toEqual(attempts[0]);
     });
 
     it('returns booking id from direct top-level payload', async () => {

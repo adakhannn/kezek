@@ -16,7 +16,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.price.range': '{from}–{to} som',
     'booking.price.rangeCompact': '{from}–{to} som',
     'booking.error.businessNotFound': 'Business not found',
-    'booking.error.noBookingNumber': 'Could not get the number of the created booking',
     'booking.error.guestPhoneBusinessLimit': 'This phone number already has 2 bookings here. Wait for your visit or cancel one of them.',
     'booking.error.guestPhoneDailyLimit': 'This phone number has already made 3 bookings today. Try again tomorrow or sign in.',
     'booking.error.guestBusinessDailyLimit': 'No more bookings can be made here without an account today. Sign in or try again tomorrow.',
@@ -47,8 +46,9 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'You cannot create a booking while offline. Wait until the connection is back.',
-    'booking.confirm.offlineError': 'No internet connection. The booking was not created. Check the connection and try again.',
+    'booking.confirm.noAnswer': 'No answer came from the server. Check your internet and try again: there will be no second booking.',
     'booking.confirm.failed': 'Could not create the booking. Please try again.',
+    'booking.confirm.timeGone': 'This time is no longer available. Choose another one.',
     'booking.confirm.selectTime': 'Choose a time',
     'booking.confirm.incomplete': 'The booking details are incomplete',
 
@@ -60,9 +60,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.step3.anyMasterHint': "We'll show every free time",
     'booking.step5.otherBranchTitle': 'On this day the master works at another branch',
     'booking.step5.otherBranchMessage': 'Choose another date or another master.',
-    'booking.step5.partial': 'Some masters and times are shown. You can load more options.',
-    'booking.step5.loadMore': 'Show more masters and times',
-    'booking.step5.loadMoreFailed': 'Could not load more options. Please try again.',
     'booking.existingBookings.title': 'You already have a booking for this day',
     'booking.existingBookings.single': 'You already have one active booking in this business on the selected day. You can book one more visit.',
     'booking.existingBookings.several': 'Active bookings in this business on the selected day: {count}. You can book one more visit.',
@@ -204,6 +201,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.done.title': "You're booked",
     'booking.done.check': 'Booking created',
     'booking.done.pending': "Waiting for confirmation — we'll let you know.",
+    'booking.done.remind': "We'll remind you about the visit and tell you if anything changes.",
     'booking.done.open': 'Open booking',
     'booking.keep.calendar': 'Add to calendar',
     'booking.keep.calendarFailed': 'Could not open the calendar',

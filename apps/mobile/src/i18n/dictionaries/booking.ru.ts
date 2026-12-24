@@ -16,7 +16,6 @@ export const bookingRu = {
     'booking.price.range': '{from}–{to} сом',
     'booking.price.rangeCompact': '{from}–{to} сом',
     'booking.error.businessNotFound': 'Заведение не найдено',
-    'booking.error.noBookingNumber': 'Не удалось получить номер созданной записи',
     'booking.error.guestPhoneBusinessLimit': 'С этого номера здесь уже есть 2 записи. Дождитесь визита или отмените одну из них.',
     'booking.error.guestPhoneDailyLimit': 'С этого номера сегодня уже сделано 3 записи. Попробуйте завтра или войдите в аккаунт.',
     'booking.error.guestBusinessDailyLimit': 'Сегодня сюда больше нельзя записаться без входа. Войдите в аккаунт или попробуйте завтра.',
@@ -47,8 +46,9 @@ export const bookingRu = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Создание записи недоступно без сети. Дождитесь восстановления соединения.',
-    'booking.confirm.offlineError': 'Нет подключения к интернету. Запись не создана. Проверьте соединение и попробуйте снова.',
+    'booking.confirm.noAnswer': 'Ответ от сервера не пришёл. Проверьте интернет и попробуйте ещё раз: второй записи не будет.',
     'booking.confirm.failed': 'Не удалось создать запись. Попробуйте снова.',
+    'booking.confirm.timeGone': 'Это время уже недоступно. Выберите другое.',
     'booking.confirm.selectTime': 'Выберите время',
     'booking.confirm.incomplete': 'Данные записи неполные',
 
@@ -60,9 +60,6 @@ export const bookingRu = {
     'booking.step3.anyMasterHint': 'Покажем всё свободное время',
     'booking.step5.otherBranchTitle': 'В этот день мастер работает в другом филиале',
     'booking.step5.otherBranchMessage': 'Выберите другую дату или другого мастера.',
-    'booking.step5.partial': 'Показана часть мастеров и времени. Можно загрузить следующие варианты.',
-    'booking.step5.loadMore': 'Показать ещё мастеров и время',
-    'booking.step5.loadMoreFailed': 'Не удалось загрузить следующие варианты. Попробуйте ещё раз.',
     'booking.existingBookings.title': 'У вас уже есть запись на этот день',
     'booking.existingBookings.single': 'У вас уже есть одна активная запись в этом заведении на выбранный день. Можно записаться ещё раз.',
     'booking.existingBookings.several': 'Активных записей в этом заведении на выбранный день: {count}. Можно записаться ещё раз.',
@@ -203,6 +200,7 @@ export const bookingRu = {
     'booking.done.title': 'Вы записаны',
     'booking.done.check': 'Запись создана',
     'booking.done.pending': 'Ждём подтверждения записи — мы сообщим.',
+    'booking.done.remind': 'Напомним о визите и сообщим, если что-то изменится.',
     'booking.done.open': 'Открыть запись',
     'booking.keep.calendar': 'Добавить в календарь',
     'booking.keep.calendarFailed': 'Не удалось открыть календарь',

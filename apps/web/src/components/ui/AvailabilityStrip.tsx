@@ -47,8 +47,9 @@ export function availabilityAxis(window: AvailabilityWindow): Array<{ hour: numb
     if (!(length > 0)) return [];
     const hours: number[] = [];
     for (let hour = Math.ceil(start); hour < end; hour += 3) hours.push(hour);
-    // The end label would collide with a tick less than an hour before it.
-    if (hours.length > 1 && end - hours[hours.length - 1] < 1) hours.pop();
+    // The end label would collide with a tick right before it: less than an hour, or an hour or two of a long day.
+    const gap = end - hours[hours.length - 1];
+    if (hours.length > 1 && (gap < 1 || gap / length < 0.09)) hours.pop();
     hours.push(end);
     return hours.map((hour) => ({ hour, position: (hour - start) / length }));
 }
