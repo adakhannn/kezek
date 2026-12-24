@@ -8,13 +8,15 @@ insert into t_ids (name) select unnest(array['owner', 'coowner', 'branchadmin', 
     'biz', 'biz2', 'branch', 'staff', 'staff2', 'service']);
 create function pg_temp.i(p_name text) returns uuid language sql stable as $$ select id from pg_temp.t_ids where name = p_name $$;
 
--- A confirmed booking at now + p_hours.
+-- A confirmed booking at now + p_hours. Midnight of today belongs to the visit settled in the shift below, and between two and three in the
+-- morning «two hours ago» is midnight (25.12.2026, SCHEDULE_SLOT_TAKEN in CI): a past visit that falls on it takes place at noon the day before.
 create sequence pg_temp.t_slot;
 create function pg_temp.book(p_hours integer default null, p_client uuid default null, p_status text default 'confirmed', p_source text default 'web')
 returns uuid language plpgsql as $$
 declare v uuid; v_start timestamptz;
 begin
     v_start := date_trunc('hour', now()) + make_interval(hours => coalesce(p_hours, 24 + nextval('pg_temp.t_slot')::integer));
+    if p_hours < 0 and (v_start at time zone 'Asia/Bishkek')::time = time '00:00' then v_start := v_start - interval '12 hours'; end if;
     insert into public.bookings (biz_id, branch_id, service_id, staff_id, start_at, end_at, status, source, client_id, client_name, client_phone)
     values (pg_temp.i('biz'), pg_temp.i('branch'), pg_temp.i('service'), pg_temp.i('staff'), v_start, v_start + interval '30 minutes',
             p_status::public.booking_status, p_source, p_client, 'Проверка', case when p_client is null then '+996555000111' end)
