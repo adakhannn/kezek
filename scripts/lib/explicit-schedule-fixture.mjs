@@ -212,6 +212,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     // Its last function corrects a finished visit and its money: there are no shifts here (test-booking-events-db.mjs and the queue suites).
     const offCalendar = '20261231680000_queue_visits_off_calendar.sql';
     await sql(`${part(await migration(offCalendar), offCalendar, '\nbegin;\n', '\ncreate or replace function public.correct_booking_status_command(')}\ncommit;`);
+    // 20261231750000: a visit that is over does not hold the schedule of today.
+    await applyMigrationFunctionsWhereExist(sql, '20261231750000_past_visits_do_not_hold_the_schedule.sql');
     await sql(`
 insert into public.businesses values ('${biz}', '${owner}', 'Asia/Bishkek');
 insert into public.branches values ('${branch}', '${biz}', true), ('${branch2}', '${biz}', true);

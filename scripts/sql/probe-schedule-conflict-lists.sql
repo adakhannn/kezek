@@ -1,4 +1,4 @@
--- Probe of 20261231240000_schedule_conflict_lists: for the live database after the migration, and in CI on the full chain
+-- Probe of 20261231240000_schedule_conflict_lists and 20261231750000_past_visits_do_not_hold_the_schedule: for the live database after the migration, and in CI on the full chain
 -- (scripts/test-booking-events-db.mjs). Safe to run any time: short timeouts, only rows it creates itself (synthetic
 -- accounts, one business with two branches, two masters, their visits), always rolled back at the end; it locks no existing
 -- row. Prints «PROBE OK …» as a notice and as the result row, or stops at the first failed check.
@@ -18,6 +18,7 @@ declare
     v_user uuid; v_day date; v_start timestamptz; v_open jsonb := '[{"start":"08:00","end":"22:00"}]';
     v_work jsonb := '{"intervals":[{"start":"08:00","end":"22:00"}],"breaks":[]}'; v_off jsonb := '{"intervals":[],"breaks":[]}';
     v_week jsonb; v_closed jsonb; v_json jsonb; v_rows jsonb; v_ids uuid[]; v_staff2_booking uuid; v_message text; v_detail text; v_case text;
+    v_today date; v_master3 uuid := gen_random_uuid(); v_branch3 uuid := gen_random_uuid(); v_past uuid; v_now uuid;
 begin
     if has_function_privilege('anon', 'public.schedule_conflict_bookings(uuid,uuid,uuid[])', 'execute')
        or has_function_privilege('authenticated', 'public.schedule_conflict_bookings(uuid,uuid,uuid[])', 'execute')
@@ -142,7 +143,33 @@ begin
         raise exception 'PROBE: a client is shown to someone who may not open the booking';
     end if;
 
-    raise notice 'PROBE OK: grants, day, week, absence, branch hours and transfer name the bookings (first 20 and the count), nothing refused is saved, only who may open a booking sees it';
+    -- 20261231750000: today asks only about visits that are not over. The other business lives where it is 11:xx now.
+    update public.businesses set tz = (select name from pg_timezone_names where name ~ '^Etc/GMT[-+][0-9]+$'
+        and extract(hour from now() at time zone name) = 11 order by name limit 1) where id = v_other_biz;
+    select (now() at time zone tz)::date into v_today from public.businesses where id = v_other_biz;
+    insert into public.branches(id, biz_id, name, is_active) values (v_branch3, v_other_biz, 'Probe 3', true);
+    insert into public.staff(id, biz_id, branch_id, full_name, is_active) values (v_master3, v_other_biz, v_branch3, 'Probe Third', true);
+    insert into public.services(biz_id, branch_id, name_ru, duration_min, price_from, price_to, active) values (v_other_biz, v_branch3, 'Стрижка', 30, 100, 100, true);
+    insert into public.branch_working_hours(biz_id, branch_id, day_of_week, intervals, breaks) select v_other_biz, v_branch3, d, v_open, '[]' from generate_series(0, 6) d;
+    v_json := public.publish_staff_schedule(v_master3, v_other_biz, v_stranger, 0, 'week', v_today, v_branch3, v_week);
+    if not (v_json ->> 'ok')::boolean then raise exception 'PROBE: the week of today %', v_json; end if;
+    insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name)
+        select v_other_biz, v_branch3, id, v_master3, now() - interval '70 minutes', now() - interval '40 minutes', 'confirmed', 'Probe past'
+          from public.services where branch_id = v_branch3 returning id into v_past;
+    insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name)
+        select v_other_biz, v_branch3, id, v_master3, now() - interval '10 minutes', now() + interval '20 minutes', 'confirmed', 'Probe now'
+          from public.services where branch_id = v_branch3 returning id into v_now;
+    v_json := public.publish_staff_schedule(v_master3, v_other_biz, v_stranger, 1, 'day', v_today, v_branch3, jsonb_build_object('day', v_off));
+    if v_json ->> 'error' is distinct from 'SCHEDULE_BOOKING_CONFLICT' or v_json ->> 'total' is distinct from '1'
+       or (v_json -> 'conflicts' -> 0 ->> 'id')::uuid is distinct from v_now then
+        raise exception 'PROBE: the visit that goes on now must refuse, the one that is over must not: %', v_json;
+    end if;
+    update public.bookings set status = 'cancelled' where id = v_now;
+    v_json := public.publish_staff_schedule(v_master3, v_other_biz, v_stranger, 1, 'day', v_today, v_branch3, jsonb_build_object('day', v_off));
+    if not coalesce((v_json ->> 'ok')::boolean, false) then raise exception 'PROBE: a visit that is over holds the day: %', v_json; end if;
+    update public.bookings set status = 'paid' where id = v_past;
+
+    raise notice 'PROBE OK: grants, day, week, absence, branch hours and transfer name the bookings (first 20 and the count), nothing refused is saved, only who may open a booking sees it, a visit that is over refuses nothing';
     -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.
     perform pg_advisory_lock(20261231, pg_backend_pid());
 end;

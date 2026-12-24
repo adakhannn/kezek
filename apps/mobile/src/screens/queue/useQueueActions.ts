@@ -90,6 +90,7 @@ export function useQueueActions({ actor, onChanged }: { actor: QueueActor; onCha
                 title: t('queue.confirmRemove.title'),
                 message: t('queue.confirmRemove.message', { name: nameOf(entry) }),
                 submitLabel: t('queue.action.remove'),
+                keepLabel: t('queue.confirmRemove.keep'),
             });
             if (!given) return false;
             reason = given;

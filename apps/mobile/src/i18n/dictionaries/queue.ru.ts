@@ -84,6 +84,7 @@ export const queueRu = {
     'queue.result.absent': 'Отмечено: клиент не пришёл',
     'queue.confirmRemove.title': 'Почему убираете из очереди?',
     'queue.confirmRemove.message': '{name} уйдёт из очереди, запись отменится. Клиент увидит причину.',
+    'queue.confirmRemove.keep': 'Оставить в очереди',
     'queue.confirmSkip.title': 'Клиент не подошёл?',
     'queue.confirmSkip.message': '{name} получит отметку «Не пришёл». В течение часа клиента можно вернуть в очередь.',
     'queue.cancel': 'Отмена',

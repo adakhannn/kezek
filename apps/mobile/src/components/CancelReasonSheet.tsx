@@ -13,6 +13,8 @@ type Texts = {
     title: string;
     message: string;
     submitLabel: string;
+    /** The button that changes nothing; without it «Не отменять» / «Не отправлять». */
+    keepLabel?: string;
     /** request: a master's «Не смогу принять» to the managers; the client sees nothing of it. */
     mode?: 'cancel' | 'request';
     /** Picked when the sheet opens. */
@@ -29,7 +31,7 @@ type Props = Texts & {
  * reason, then the cancel button; only «Другое» needs a text. The client sees the reason, so nothing is sent without one.
  * The same list asks a master why they cannot take the visit (`mode` request).
  */
-export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel', initialCode = null, onClose, onSubmit }: Props) {
+export function CancelReasonSheet({ title, message, submitLabel, keepLabel, mode = 'cancel', initialCode = null, onClose, onSubmit }: Props) {
     const { t } = useLanguage();
     const [code, setCode] = useState<CancelReasonCode | null>(initialCode);
     const [text, setText] = useState('');
@@ -56,7 +58,7 @@ export function CancelReasonSheet({ title, message, submitLabel, mode = 'cancel'
                             fullWidth
                             testID="cancel-reason-submit"
                         />
-                        <Button title={t(request ? 'cancelRequest.askKeep' : 'cancelReason.keep')} variant="outline" size="lg" onPress={onClose} fullWidth testID="cancel-reason-keep" />
+                        <Button title={keepLabel ?? t(request ? 'cancelRequest.askKeep' : 'cancelReason.keep')} variant="outline" size="lg" onPress={onClose} fullWidth testID="cancel-reason-keep" />
                     </View>
                 </View>
             </KeyboardArea>
@@ -93,6 +95,7 @@ export function useCancelReason(): { askReason: (texts?: Texts) => Promise<Cance
                 title={question.title}
                 message={question.message}
                 submitLabel={question.submitLabel}
+                keepLabel={question.keepLabel}
                 mode={question.mode}
                 initialCode={question.initialCode}
                 onClose={() => answer(null)}

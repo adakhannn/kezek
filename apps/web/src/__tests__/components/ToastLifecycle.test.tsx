@@ -20,6 +20,11 @@ test('callback identity updates do not restart the toast lifetime and the latest
     expect(latest).toHaveBeenCalledTimes(1);
 });
 
+test.each(['success', 'error', 'warning', 'info'] as const)('%s lies on a solid card: it floats over the page', type => {
+    render(<Toast message="Saved" type={type} />);
+    expect(screen.getByRole(type === 'error' ? 'alert' : 'status').className).toContain('bg-[var(--surface-elevated)]');
+});
+
 test.each(['message', 'type'])('replacing %s starts a new visible lifetime and cancels the previous closing timer', change => {
     const oldClose = jest.fn();
     const nextClose = jest.fn();

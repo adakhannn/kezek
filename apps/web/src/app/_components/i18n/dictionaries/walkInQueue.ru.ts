@@ -56,6 +56,7 @@ export const walkInQueueRu = {
     'queue.action.return': 'Вернуть в очередь',
     'queue.action.remove': 'Убрать',
     'queue.action.removeConfirm': 'Почему убираете клиента из очереди?',
+    'queue.action.removeKeep': 'Оставить в очереди',
     'queue.action.failed': 'Не удалось выполнить действие. Попробуйте ещё раз.',
     'queue.nextGone': 'Визит завершён. Следующего уже нет в очереди, никого не позвали.',
     'queue.behind': 'Очередь уже изменилась, экран обновлён.',

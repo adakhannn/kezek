@@ -86,6 +86,21 @@ test('«Позвать следующего» and a ticket action call their end
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/dashboard/queue?')).length).toBeGreaterThanOrEqual(3));
 });
 
+test('«Убрать» asks why; «Оставить в очереди» changes nothing', async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Убрать: Бакыт' }));
+    const question = () => screen.findByRole('dialog', { name: 'Почему убираете клиента из очереди?' });
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Оставить в очереди' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent('/api/dashboard/queue/e1/remove')).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Убрать: Бакыт' }));
+    const dialog = await question();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'booking.cancelReason.client_asked' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Убрать' }));
+    await waitFor(() => expect(sent('/api/dashboard/queue/e1/remove')).toEqual([{ reason_code: 'client_asked' }]));
+});
+
 test('one press ends the visit and calls the next one; while a called person is on the way there is no big button', async () => {
     answers(board('staff', [entry('e0', 'serving', { client_name: 'Айбек' }), entry('e1', 'waiting')]));
     const { unmount } = renderPanel();

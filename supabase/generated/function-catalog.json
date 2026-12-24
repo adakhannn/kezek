@@ -11358,7 +11358,7 @@
     },
     "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb,smallint)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb, p_cycle_length smallint DEFAULT NULL::smallint",
-      "body": "61fd1bda2830d18458a2ab627d3e3f8f",
+      "body": "3fc856067e49c6144410283373d8e946",
       "config": [
         "search_path=public"
       ],

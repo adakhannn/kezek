@@ -82,6 +82,7 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.result.absent': 'Белгиленди: кардар келген жок',
     'queue.confirmRemove.title': 'Кезектен эмнеге алып саласыз?',
     'queue.confirmRemove.message': '{name} кезектен чыгат, жазылуу жокко чыгарылат. Кардар себебин көрөт.',
+    'queue.confirmRemove.keep': 'Кезекте калтыруу',
     'queue.confirmSkip.title': 'Кардар келген жокпу?',
     'queue.confirmSkip.message': '{name} «Келген жок» деп белгиленет. Бир сааттын ичинде кардарды кезекке кайтарууга болот.',
     'queue.cancel': 'Жокко чыгаруу',

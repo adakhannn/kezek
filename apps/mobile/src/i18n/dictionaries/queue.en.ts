@@ -82,6 +82,7 @@ export const queueEn: Record<keyof typeof queueRu, string> = {
     'queue.result.absent': 'Marked: the client did not come',
     'queue.confirmRemove.title': 'Why are you removing from the queue?',
     'queue.confirmRemove.message': '{name} leaves the queue and the booking is cancelled. The client will see the reason.',
+    'queue.confirmRemove.keep': 'Keep in the queue',
     'queue.confirmSkip.title': 'Client did not come?',
     'queue.confirmSkip.message': '{name} will be marked «No-show». You can put the client back in the queue within an hour.',
     'queue.cancel': 'Cancel',

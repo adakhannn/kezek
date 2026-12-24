@@ -16,6 +16,8 @@ type CancelReasonDialogProps = {
     onSubmit: (reason: CancelReason) => Promise<boolean>;
     title?: string;
     submitLabel?: string;
+    /** The button that changes nothing; without it «Не отменять» / «Не отправлять». */
+    keepLabel?: string;
     /** request: a master's «Не смогу принять» to the managers; the client sees nothing of it. */
     mode?: 'cancel' | 'request';
     /** Picked when the dialog opens. */
@@ -27,7 +29,7 @@ type CancelReasonDialogProps = {
  * button; only «Другое» needs a text. The client sees the reason, so nothing can be sent without one. The same list asks
  * a master why they cannot take the visit (`mode` request).
  */
-export function CancelReasonDialog({ open, onClose, onSubmit, title, submitLabel, mode = 'cancel', initialCode = null }: CancelReasonDialogProps) {
+export function CancelReasonDialog({ open, onClose, onSubmit, title, submitLabel, keepLabel, mode = 'cancel', initialCode = null }: CancelReasonDialogProps) {
     const { t } = useLanguage();
     const [code, setCode] = useState<CancelReasonCode | null>(null);
     const [text, setText] = useState('');
@@ -67,7 +69,7 @@ export function CancelReasonDialog({ open, onClose, onSubmit, title, submitLabel
             footer={
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-                        {request ? t('booking.cancelRequest.askKeep', 'Не отправлять') : t('booking.visit.cancelKeep', 'Не отменять')}
+                        {keepLabel ?? (request ? t('booking.cancelRequest.askKeep', 'Не отправлять') : t('booking.visit.cancelKeep', 'Не отменять'))}
                     </Button>
                     <Button type="button" variant={request ? 'primary' : 'danger'} onClick={() => void submit()} disabled={!reason || busy} isLoading={busy}>
                         {submitLabel ?? (request ? t('booking.cancelRequest.askSubmit', 'Отправить') : t('booking.visit.cancel', 'Отменить запись'))}

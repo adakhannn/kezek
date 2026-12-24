@@ -54,6 +54,7 @@ export const walkInQueueKy = {
     'queue.action.return': 'Кезекке кайтаруу',
     'queue.action.remove': 'Алып салуу',
     'queue.action.removeConfirm': 'Кардарды кезектен эмнеге алып саласыз?',
+    'queue.action.removeKeep': 'Кезекте калтыруу',
     'queue.action.failed': 'Аракет аткарылган жок. Кайра аракет кылыңыз.',
     'queue.nextGone': 'Визит аяктады. Кийинки кардар кезекте жок, эч ким чакырылган жок.',
     'queue.behind': 'Кезек өзгөрүптүр, экран жаңыланды.',

@@ -59,15 +59,16 @@ function ToastInstance({ message, type = 'info', duration = 5000, onClose }: Toa
         closingTimer.current = null;
     }, []);
 
+    // The soft colours are see-through in the dark theme and a message floats over the header: they lie on a solid card.
     const typeStyles = {
         success:
-            'bg-[var(--status-success-soft)] border-[color:color-mix(in_srgb,var(--status-success)_36%,transparent)] text-[var(--status-success)]',
+            'bg-[linear-gradient(var(--status-success-soft),var(--status-success-soft))] border-[color:color-mix(in_srgb,var(--status-success)_36%,transparent)] text-[var(--status-success)]',
         error:
-            'bg-[var(--status-danger-soft)] border-[color:color-mix(in_srgb,var(--status-danger)_36%,transparent)] text-[var(--status-danger)]',
+            'bg-[linear-gradient(var(--status-danger-soft),var(--status-danger-soft))] border-[color:color-mix(in_srgb,var(--status-danger)_36%,transparent)] text-[var(--status-danger)]',
         warning:
-            'bg-[var(--status-warning-soft)] border-[color:color-mix(in_srgb,var(--status-warning)_36%,transparent)] text-[var(--status-warning)]',
+            'bg-[linear-gradient(var(--status-warning-soft),var(--status-warning-soft))] border-[color:color-mix(in_srgb,var(--status-warning)_36%,transparent)] text-[var(--status-warning)]',
         info:
-            'bg-[var(--status-info-soft)] border-[color:color-mix(in_srgb,var(--status-info)_36%,transparent)] text-[var(--status-info)]',
+            'bg-[linear-gradient(var(--status-info-soft),var(--status-info-soft))] border-[color:color-mix(in_srgb,var(--status-info)_36%,transparent)] text-[var(--status-info)]',
     };
 
     const icons = {
@@ -102,7 +103,7 @@ function ToastInstance({ message, type = 'info', duration = 5000, onClose }: Toa
             aria-live={ariaLive}
             aria-atomic="true"
             className={clsx(
-                'motion-toast fixed left-4 right-4 top-4 z-[140] flex sm:left-auto sm:max-w-md items-center gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-[var(--shadow-lg)]',
+                'motion-toast fixed left-4 right-4 top-4 z-[140] flex sm:left-auto sm:max-w-md items-center gap-3 rounded-[var(--radius-md)] border bg-[var(--surface-elevated)] px-4 py-3 shadow-[var(--shadow-lg)]',
                 phase === 'visible'
                     ? 'translate-y-0 opacity-100'
                     : 'translate-y-[var(--motion-toast-distance)] opacity-0',

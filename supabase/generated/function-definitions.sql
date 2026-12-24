@@ -20856,7 +20856,8 @@ begin
         from (select b.id,b.start_at,b.end_at,row_number() over (order by b.start_at,b.id) n
             from public.bookings b where b.staff_id=p_staff and b.biz_id=p_biz
             and (b.status::text in ('confirmed','paid') or (b.status::text='hold' and b.expires_at>now()))
-            and (b.start_at at time zone tz)::date>=p_from
+            -- 20261231750000: a visit that is over holds nothing, as in an absence, in the hours of a branch and in its closure.
+            and b.end_at>now() and (b.start_at at time zone tz)::date>=p_from
             and (p_kind='week' or (b.start_at at time zone tz)::date=p_from)
             and not private.schedule_keeps_booking(p_staff,b.branch_id,b.start_at,b.end_at)) c;
         if conflicts is not null then raise exception 'SCHEDULE_BOOKING_CONFLICT'; end if;

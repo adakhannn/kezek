@@ -1,5 +1,5 @@
 // The live queue next to bookings by time (docs/WALK_IN_QUEUE.md, «Очередь и запись вместе») on the full migration chain:
-// every place where the two meet. Each case was a wrong answer on 24 December 2026, before 20261231680000 … 20261231740000.
+// every place where the two meet. Each case was a wrong answer on 24 December 2026, before 20261231680000 … 20261231750000.
 //   KEZEK_PSQL_DOCKER=supabase_db_<project> node scripts/test-queue-and-slots-db.mjs   (or SUPABASE_DB_URL of a local stack; CI: db_bootstrap)
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +11,7 @@ const stands = (spot, from, to, message) => { near(spot.from, from, `${message}:
 const minutesFromNow = value => (Date.parse(value) - Date.now()) / 60_000;
 
 const masters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9',
-    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told'];
+    'came', 'over', 'ask', 'sum', 'sum2', 'sum3', 'stale', 'stale2', 'wrong', 'fix', 'fix2', 'fix3', 'idle', 'sits', 'long', 'told', 'past'];
 const clients = Array.from({ length: 23 }, (_, i) => `c${i + 1}`);
 const cases = [];
 const failed = [];
@@ -653,6 +653,39 @@ await withQueueSalon({ masters, clients, noPhone: ['c15', 'c16'] }, async q => {
         assert.equal(sql(`select count(*) from public.booking_notification_outbox o join public.bookings b on b.id = o.booking_id
             where b.biz_id = ${lit(q.B)} and b.source = 'walk_in' and o.event_type in ('confirm', 'cancel', 'reminder_24h', 'reminder_2h');`), '0');
         assert.equal(sql(`select count(*) from public.bookings where biz_id = ${lit(q.B)} and source = 'web' and off_calendar;`), '0', 'an ordinary booking is always on the calendar');
+    });
+
+    await check('a visit that is over does not hold the schedule of today, one that goes on now does', () => {
+        const past = lit(id('past'));
+        const command = (call, args) => serviceJson(`select public.${call}(${past}, ${lit(q.B)}, ${lit(id('owner'))},
+            (select max(revision) from public.staff_schedule_versions where staff_id = ${past}), ${args});`);
+        const off = { intervals: [], breaks: [] };
+        const publish = (kind, days) => command('publish_staff_schedule', `${lit(kind)}, ${lit(q.today)}, ${lit(q.A)}, ${json(days)}`);
+        const usual = () => command('reset_staff_schedule_day', lit(q.today));
+        const hours = () => Number(sql(`select jsonb_array_length(public.schedule_effective_day(${past}, ${lit(q.today)}) -> 'intervals');`));
+        // Called in on a day off: this day has hours of its own, the usual week has none.
+        q.dayEndsIn('past', 600);
+        const [served, noted] = [q.book('past', -90, -60), q.book('past', -60, -30, { status: 'paid' })];
+        const queued = q.add('past', S.s15, 'Азамат');
+        q.act(queued, 'start');
+        q.act(queued, 'done');
+        q.shift(queued.booking_id, -25, -20);
+        const week = publish('week', Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(day => [day, off])));
+        assert.equal(week.ok, true, `a week from today, the day keeps its own hours: ${JSON.stringify(week)}`);
+
+        const now = q.book('past', -10, 20);
+        for (const [name, answer] of [['«Вернуть обычный график»', usual()], ['a day off', publish('day', { day: off })]]) {
+            assert.deepEqual([answer.ok, answer.error, answer.total, answer.conflicts.map(row => row.id)],
+                [false, 'SCHEDULE_BOOKING_CONFLICT', 1, [now]], `${name}: only the visit that goes on now`);
+        }
+        sql(`update public.bookings set status = 'cancelled' where id = ${lit(now)};`);
+        assert.equal(usual().ok, true, 'nothing is left to decide');
+        assert.equal(hours(), 0, 'the day off is back');
+        sql(`update public.bookings set status = 'paid' where id in (${lit(served)}, ${lit(queued.booking_id)});`);
+        for (const [visit, from, to] of [[served, -90, -60], [noted, -60, -30], [queued.booking_id, -25, -20]]) {
+            stands(spot(visit), from, to, 'the visit stays where it was');
+            assert.equal(spot(visit).status, 'paid', 'and can be marked as done');
+        }
     });
 });
 

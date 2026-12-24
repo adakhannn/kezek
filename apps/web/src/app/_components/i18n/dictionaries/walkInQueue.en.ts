@@ -54,6 +54,7 @@ export const walkInQueueEn = {
     'queue.action.return': 'Back to the queue',
     'queue.action.remove': 'Remove',
     'queue.action.removeConfirm': 'Why are you removing the client from the queue?',
+    'queue.action.removeKeep': 'Keep in the queue',
     'queue.action.failed': 'The action failed. Please try again.',
     'queue.nextGone': 'Visit finished. The next client is no longer in the queue, nobody was called.',
     'queue.behind': 'The queue has changed, the screen is up to date now.',

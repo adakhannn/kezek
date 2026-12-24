@@ -148,6 +148,7 @@ export function WalkInQueuePanel({
                 onClose={() => setRemoving(null)}
                 title={t('queue.action.removeConfirm')}
                 submitLabel={t('queue.action.remove', 'Убрать')}
+                keepLabel={t('queue.action.removeKeep')}
                 onSubmit={async (reason) => {
                     if (removing) await commands.act(removing, 'remove', reason);
                     return true;

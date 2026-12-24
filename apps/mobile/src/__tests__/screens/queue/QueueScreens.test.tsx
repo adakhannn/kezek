@@ -331,6 +331,12 @@ describe('the reception', () => {
         expect(screen.getByText('Азамат')).toBeTruthy();
         expect(screen.getByText('Бакыт')).toBeTruthy();
 
+        // The question is about the queue, and so is the way out of it.
+        fireEvent.press(screen.getByTestId(`queue-remove-${ENTRY_WAITING}`));
+        fireEvent.press(await screen.findByText('Оставить в очереди'));
+        await waitFor(() => expect(screen.queryByTestId('cancel-reason-sheet')).toBeNull());
+        expect(api).not.toHaveBeenCalledWith(`/api/dashboard/queue/${ENTRY_WAITING}/remove`, expect.anything());
+
         fireEvent.press(screen.getByTestId(`queue-remove-${ENTRY_WAITING}`));
         // «Убрать» cancels the booking: the client is told why.
         fireEvent.press(await screen.findByText('Клиент попросил'));

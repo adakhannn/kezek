@@ -751,6 +751,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 Один вид 409 у шести изменений: неделя и день (`POST /api/staff/[id]/schedule`, в том числе `reset-day`), отсутствие (`POST /api/staff/[id]/time-off`), часы филиала (`POST /api/branches/[id]/schedule`, `POST /admin/api/businesses/[id]/branches/[branchId]/schedule`), перевод (`POST /api/staff/[id]/transfer`), закрытие филиала (`POST /api/branches/closures`). Код `error` и `message` у каждого свои, как раньше; к ним добавлены:
 
 - `details`: до 20 ближайших записей по времени `[{ id, start_at, end_at, timezone, client_name, staff_name, services: [{ name_ru, name_ky, name_en }] }]`. Только те, которые этот человек вправе открыть: решает база (`schedule_conflict_bookings` → `_internal_booking_actor_allowed`), телефона нет. Поля имён могут быть `null`, если имена не прочитались: неделя и день тогда сохраняют время записей, остальные отказы остаются без `details`.
+- Мешают только визиты, которые ещё не закончились. До [20261231750000](../../supabase/migrations/20261231750000_past_visits_do_not_hold_the_schedule.sql) неделя и день с сегодняшнего числа считали и состоявшиеся сегодня.
 - `total`: сколько записей мешает всего, вместе с непоказанными. Нет, если база ещё без миграции 20261231240000.
 
 Отсутствие и закрытие филиала можно сохранить и поверх записей: повторить `POST /api/staff/[id]/time-off` или `POST /api/branches/closures` с `closeWithBookings: true`, записи уйдут в [«Нужно решить»](BOOKING_AND_CATALOG.md#get-apibookingsto-decide). У остальных четырёх изменений такого пути нет.
