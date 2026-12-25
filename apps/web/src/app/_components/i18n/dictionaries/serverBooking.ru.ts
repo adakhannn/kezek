@@ -49,6 +49,7 @@ export const serverBookingRu = {
     'server.booking.rescheduleSameTime': 'Запись уже назначена на это время',
     'server.booking.rescheduleBusinessNotBookable': 'Организация сейчас не принимает записи',
     'server.booking.rescheduleRequestConflict': 'Этот запрос уже использован для другого переноса. Обновите страницу и повторите.',
+    'server.booking.requestConflict': 'Этот запрос уже использован для другой записи. Обновите страницу и повторите.',
     'server.booking.rescheduleBookingChanged': 'Запись изменилась. Обновите страницу и повторите.',
     'server.booking.rescheduleUnavailable': 'Не удалось подтвердить перенос. Повторите попытку.',
     'server.booking.createForbidden': 'Нет доступа к созданию записи для этого сотрудника или филиала',

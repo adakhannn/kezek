@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
+import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import type { DbClient } from '@/lib/supabaseTypes';
 import type { Database } from '@/types/supabase';
 
@@ -64,7 +65,7 @@ export async function resolveMobileBookingAuth({
         return {
             ok: false,
             error: 'auth',
-            message: 'Not signed in',
+            message: serverAuthRu['server.auth.signInAgain'],
             status: 401,
         };
     }

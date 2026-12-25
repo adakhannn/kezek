@@ -49,6 +49,7 @@ export const serverBookingEn = {
     'server.booking.rescheduleSameTime': 'The booking is already at this time',
     'server.booking.rescheduleBusinessNotBookable': 'The business does not accept bookings right now',
     'server.booking.rescheduleRequestConflict': 'This request was already used for another reschedule. Refresh the page and try again.',
+    'server.booking.requestConflict': 'This request was already used for another booking. Refresh the page and try again.',
     'server.booking.rescheduleBookingChanged': 'The booking has changed. Refresh the page and try again.',
     'server.booking.rescheduleUnavailable': 'The reschedule could not be confirmed. Try again.',
     'server.booking.createForbidden': 'You are not allowed to create bookings for this staff member or branch',

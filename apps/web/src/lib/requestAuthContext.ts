@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { NextResponse } from 'next/server';
 
+import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { logDebug, logError } from '@/lib/log';
@@ -13,6 +14,9 @@ export type RequestAuthContext = {
     user: User;
     authSource: 'bearer' | 'cookie';
 };
+
+/** The session has ended: the words the person reads, in their language (serverMessages.ts). */
+const signInAgain = () => createErrorResponse('auth', serverAuthRu['server.auth.signInAgain'], undefined, 401);
 
 export async function resolveRequestAuthContext(
     req: Request,
@@ -47,7 +51,7 @@ export async function resolveRequestAuthContext(
                 hasToken: !!bearerToken,
                 tokenLength: bearerToken.length,
             });
-            return createErrorResponse('auth', 'Not signed in', undefined, 401);
+            return signInAgain();
         }
 
         logDebug(scope, 'Bearer token auth successful', { userId: user.id });
@@ -60,9 +64,7 @@ export async function resolveRequestAuthContext(
         error,
     } = await supabase.auth.getUser();
 
-    if (error || !user) {
-        return createErrorResponse('auth', 'Not signed in', undefined, 401);
-    }
+    if (error || !user) return signInAgain();
 
     return { supabase, user, authSource: 'cookie' };
 }

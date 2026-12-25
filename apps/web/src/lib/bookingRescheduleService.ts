@@ -1,5 +1,6 @@
 import type { NextResponse } from 'next/server';
 
+import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
@@ -22,7 +23,7 @@ const UNAVAILABLE: Failure = ['service_unavailable', 'Не удалось под
 /** The SQL errors of reschedule_booking_request (20261125150100) as public answers. */
 const FAILURES: Readonly<Record<string, Failure>> = {
     BOOKING_REQUEST_CONFLICT: ['booking_request_conflict', 'Этот запрос уже использован для другого переноса. Обновите страницу и повторите.', 409],
-    BOOKING_AUTH_REQUIRED: ['auth', 'Not signed in', 401],
+    BOOKING_AUTH_REQUIRED: ['auth', serverAuthRu['server.auth.signInAgain'], 401],
     BOOKING_FORBIDDEN: ['forbidden', 'Перенести запись может только её клиент', 403],
     BOOKING_NOT_FOUND: ['not_found', 'Запись не найдена', 404],
     BOOKING_ALREADY_STARTED: ['booking_already_started', 'Запись уже началась. Перенести её может только организация.', 409],

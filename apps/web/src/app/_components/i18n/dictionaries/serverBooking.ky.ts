@@ -49,6 +49,7 @@ export const serverBookingKy = {
     'server.booking.rescheduleSameTime': 'Жазылуу ушул убакытка коюлган',
     'server.booking.rescheduleBusinessNotBookable': 'Уюм азыр жазылууларды кабыл албайт',
     'server.booking.rescheduleRequestConflict': 'Бул суроо башка жылдырууга колдонулган. Баракты жаңылап, кайталаңыз.',
+    'server.booking.requestConflict': 'Бул суроо башка жазылууга колдонулган. Баракты жаңылап, кайталаңыз.',
     'server.booking.rescheduleBookingChanged': 'Жазылуу өзгөрдү. Баракты жаңылап, кайталаңыз.',
     'server.booking.rescheduleUnavailable': 'Жылдырууну ырастоо мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.booking.createForbidden': 'Бул кызматкерге же филиалга жазылуу түзүүгө укугуңуз жок',

@@ -88,12 +88,19 @@ test.each([
     ['canceling statement due to lock timeout', '55P03', 'server.booking.resultUnknown'],
     ['Could not connect with the database', 'PGRST001', 'server.booking.resultUnknown'],
     ['connection failure', '08006', 'server.booking.resultUnknown'],
+    ['BOOKING_REQUEST_CONFLICT', undefined, 'server.booking.requestConflict'],
 ] as const)('says in the client\'s words what «%s» means', async (message, code, key) => {
     const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message, code } }));
     const response = await createConfirmedBooking({ rpc }, { requestId }, {}, 'verified-user') as NextResponse;
     expect((await response.json()).message).toBe(serverBookingRu[key]);
     // Only an answer of the database makes it certain that nothing was booked.
     expect(isFinalBookingFailure(response)).toBe(key === 'server.booking.notCreated');
+});
+
+test('an ended session asks to sign in again, not «Not signed in»', async () => {
+    const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message: 'BOOKING_AUTH_REQUIRED', code: '42501' } }));
+    const response = await createInternalBookingRequest({ rpc }, { requestId }, {}, 'verified-staff') as NextResponse;
+    expect((await response.json()).message).toBe('Войдите в Kezek заново');
 });
 
 // 20261223090000: the booking trigger refuses a master's absence day with SCHEDULE_OUTSIDE_WORKING_HOURS.

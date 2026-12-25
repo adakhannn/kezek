@@ -1,4 +1,5 @@
 import { serverAdministratorsRu } from '@/app/_components/i18n/dictionaries/serverAdministrators.ru';
+import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
@@ -136,7 +137,7 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
         const limit = bookingLimitResponse(error.message, args);
         if (limit) return limit;
         if (error.message === 'BOOKING_REQUEST_CONFLICT') {
-            return createErrorResponse('booking_request_conflict', 'This request belongs to another booking attempt', undefined, 409);
+            return createErrorResponse('booking_request_conflict', serverBookingRu['server.booking.requestConflict'], undefined, 409);
         }
         if (bookingCommandError(error) instanceof BookingSlotConflictError) {
             return createErrorResponse('booking_slot_unavailable', serverBookingRu['server.booking.rescheduleSlotTaken'], undefined, 409);
@@ -145,7 +146,7 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
             return createErrorResponse('booking_slot_unavailable', serverBookingRu['server.booking.rescheduleTimeUnavailable'], undefined, 409);
         }
         if (error.message === 'BOOKING_AUTH_REQUIRED') {
-            return createErrorResponse('auth', 'Not signed in', undefined, 401);
+            return createErrorResponse('auth', serverAuthRu['server.auth.signInAgain'], undefined, 401);
         }
         if (error.message === 'BUSINESS_NOT_BOOKABLE') {
             return createErrorResponse('business_not_bookable', serverBookingRu['server.booking.rescheduleBusinessNotBookable'], undefined, 403);
