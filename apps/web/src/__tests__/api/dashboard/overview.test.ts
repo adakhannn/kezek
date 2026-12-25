@@ -49,7 +49,7 @@ function adminWith(overrides: Record<string, unknown> = {}) {
         staff: (q) => (q.calls.some(([m, col]) => m === 'eq' && col === 'user_id')
             ? { data: null }
             : { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] }),
-        branch_working_hours: { data: [{ branch_id: 'b1' }] },
+        branch_working_hours: { data: [{ branch_id: 'b1', intervals: [{ start: '10:00', end: '19:00' }] }] },
         service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
         staff_schedule_versions: { data: ['st1', 'st2'].map((id) => ({
             staff_id: id, effective_from: '2026-01-05', revision: 1, days: { 1: { intervals: [{ start: '10:00', end: '19:00' }], breaks: [] } },
@@ -112,6 +112,26 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         const body = await (await read()).json();
 
         expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, bookable: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
+    });
+
+    test('awaitingFirstClient: clients can book, and nobody has booked or stood in the queue yet', async () => {
+        const load = (admin: ReturnType<typeof adminWith>) => loadDashboardHomeData(
+            { supabase: supabaseWith({ bookings: 0 }) as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, admin as never);
+        const fresh = adminWith();
+        expect((await load(fresh))?.awaitingFirstClient).toBe(true);
+        for (const table of ['bookings', 'walk_in_queue_entries']) {
+            expect(fresh.queries.find((q) => q.table === table)?.calls).toEqual(expect.arrayContaining([['eq', 'biz_id', 'biz-1'], ['limit', 1]]));
+        }
+
+        const booked = adminWith({ bookings: { data: [{ id: 'booking-1' }] } });
+        expect((await load(booked))?.awaitingFirstClient).toBe(false);
+        // One small read is enough for a business that works already.
+        expect(booked.queries.map((q) => q.table)).not.toContain('walk_in_queue_entries');
+        expect((await load(adminWith({ walk_in_queue_entries: { data: [{ id: 'entry-1' }] } })))?.awaitingFirstClient).toBe(false);
+        // Not known: the home looks as it always does.
+        expect((await load(adminWith({ bookings: { error: { message: 'timeout' } } })))?.awaitingFirstClient).toBe(false);
+        // The setup is not finished: there is nothing to send yet.
+        expect((await load(adminWith({ service_staff: { data: [] } })))?.awaitingFirstClient).toBe(false);
     });
 
     test('a caller that shows another business gets 409, not the numbers of the current one', async () => {

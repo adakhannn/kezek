@@ -41,7 +41,7 @@ describe('staffCreateService (API-06: no linking, silent invitation)', () => {
 
     const expected = {
         ok: true,
-        data: { id: 'staff-id', schedule_initialized: false, schedule_days_created: 0, schedule_error: null },
+        data: { id: 'staff-id', services_linked: 0, schedule_initialized: false, schedule_days_created: 0, schedule_error: null },
     };
 
     beforeEach(() => {
@@ -72,6 +72,37 @@ describe('staffCreateService (API-06: no linking, silent invitation)', () => {
         expect(admin.queries.map((query) => query.table)).not.toContain('user_roles');
         expectBusinessScoped(admin, 'staff', bizId);
         expectBusinessScoped(admin, 'staff_invitations', bizId);
+    });
+
+    test('the services and the hours chosen in the form are saved with the card', async () => {
+        const [cut, colour] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+        const admin = createTableMock({
+            staff_branch_assignments: { data: null },
+            services: { data: [{ id: cut }, { id: colour }] },
+            service_staff: { data: null },
+            branch_working_hours: { data: [{ day_of_week: 1, intervals: [{ start: '09:00', end: '20:00' }], breaks: [] }] },
+            businesses: { data: { tz: 'Asia/Bishkek' } },
+        });
+        admin.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+        const { email: _email, ...withoutEmail } = body;
+
+        const result = await runStaffCreate({
+            supabase: sessionClient([{ roles: { key: 'owner' } }]) as never, admin: admin as never, userId: managerId, bizId,
+            body: { ...withoutEmail, service_ids: [cut], schedule: 'branch' },
+        });
+
+        expect(result).toEqual({ ok: true, data: { id: 'staff-id', services_linked: 1, schedule_initialized: true, schedule_days_created: 1, schedule_error: null } });
+        expect(admin.queries.find((query) => query.table === 'service_staff')?.calls[0][1]).toEqual([{ service_id: cut, staff_id: 'staff-id', is_active: true }]);
+        expect(admin.rpc).toHaveBeenCalledWith('publish_staff_schedule', expect.objectContaining({ p_staff: 'staff-id', p_actor: managerId, p_branch: 'branch-id' }));
+    });
+
+    test('services or a schedule of another kind are refused before the card is saved', async () => {
+        for (const wrong of [{ service_ids: ['not-an-id'] }, { schedule: 'always' }]) {
+            const supabase = sessionClient([{ roles: { key: 'owner' } }]);
+            const result = await run(supabase, adminClient(), { ...body, ...wrong } as never);
+            expect(result).toMatchObject({ ok: false, status: 400, error: 'validation' });
+            expect(supabase.queries.some((query) => has(query, 'insert'))).toBe(false);
+        }
     });
 
     // The response must not reveal whether an account with this contact exists.

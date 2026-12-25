@@ -175,7 +175,7 @@ describe('loadLaunchState', () => {
             // One service of two branches: two rows, one service for the owner.
             services: { data: [{ id: 's1', name_ru: 'Стрижка' }, { id: 's2', name_ru: 'Стрижка' }] },
             staff: { data: [{ id: 'st1', full_name: 'Айгуль' }, { id: 'st2', full_name: 'Бекзат' }] },
-            branch_working_hours: { data: [{ branch_id: 'b1' }] },
+            branch_working_hours: { data: [{ branch_id: 'b1', intervals: [{ start: '10:00', end: '19:00' }] }] },
             service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
             staff_schedule_versions: { data: [week('st1', '2026-11-01', 1)] },
             profiles: { data: [{ telegram_id: 123, telegram_verified: true, notify_telegram: true }] },
@@ -207,6 +207,14 @@ describe('loadLaunchState', () => {
         for (const table of ['branches', 'services', 'staff', 'branch_working_hours']) {
             expect(has(client.queries.find((q) => q.table === table)!, 'eq', 'biz_id', 'biz-1')).toBe(true);
         }
+    });
+
+    test('a branch closed on every weekday has no hours', async () => {
+        const closed = [0, 1, 2, 3, 4, 5, 6].map(() => ({ branch_id: 'b1', intervals: [] }));
+        const all = await loadLaunchChecklist(admin({ branch_working_hours: { data: closed } }) as never, 'biz-1', business, now);
+        expect(stepOf(all!, 'branch').done).toBe(false);
+        const one = await loadLaunchChecklist(admin({ branch_working_hours: { data: [...closed, { branch_id: 'b1', intervals: [{ start: '10:00', end: '19:00' }] }] } }) as never, 'biz-1', business, now);
+        expect(stepOf(one!, 'branch').done).toBe(true);
     });
 
     test('a push token is enough to receive bookings; an unverified Telegram is not', async () => {

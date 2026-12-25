@@ -10,6 +10,7 @@ import {
   createBranch,
   type BranchCreateBody,
 } from '@/lib/branchCreateService';
+import { parseBranchWeek, saveNewBranchWeek } from '@/lib/branchScheduleService';
 import { logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -45,9 +46,16 @@ export async function runBranchCreateHttp(req: Request): Promise<NextResponse> {
     );
   }
 
-  const body = (await req.json().catch(() => ({} as BranchCreateBody))) as BranchCreateBody;
+  // The week comes with the branch (the short form of a new salon); an app without it sends the hours later.
+  const { schedule, ...body } = (await req.json().catch(() => ({}))) as BranchCreateBody & { schedule?: unknown };
+  const week = schedule == null ? null : parseBranchWeek(schedule);
+  if (schedule != null && !week) {
+    return createErrorResponse('validation', serverStaffRu['server.staff.branchHoursInvalid'], undefined, 400);
+  }
+
+  const admin = getServiceClient();
   const result = await createBranch({
-    admin: getServiceClient(),
+    admin,
     bizId,
     body,
   });
@@ -56,5 +64,8 @@ export async function runBranchCreateHttp(req: Request): Promise<NextResponse> {
     return createErrorResponse(result.error, result.message, undefined, result.status);
   }
 
-  return createSuccessResponse(result.data);
+  const branchId = result.data.id;
+  if (!week || !branchId) return createSuccessResponse(result.data);
+  const scheduleSaved = await saveNewBranchWeek(admin, { bizId, branchId, actorId: userId, week });
+  return createSuccessResponse({ ...result.data, schedule_saved: scheduleSaved });
 }

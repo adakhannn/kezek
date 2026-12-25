@@ -7,6 +7,7 @@ export const serverStaffEn = {
     'server.staff.invalidBranchIdentifier': 'Invalid branch ID',
     'server.staff.userNotFound': 'User not found',
     'server.staff.branchCreateForbidden': 'Only the business owner can create branches',
+    'server.staff.branchHoursInvalid': 'Check the opening hours: choose at least one day, and the start must be before the end.',
     'server.staff.branchLimitReached': 'Branch limit reached: {count} of {limit}. To open more, write to the Kezek team.',
     'server.staff.branchNameRequired': 'Branch name is required',
     'server.staff.invalidCoordinates': 'Invalid coordinates',

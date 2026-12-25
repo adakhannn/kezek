@@ -41,6 +41,8 @@ export type DashboardHomeData = {
     bookingLink: string | null;
     /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
+    /** Clients can book already, but nobody has come yet: the home opens with the link to send them. */
+    awaitingFirstClient: boolean;
     /** The caller owns the business and has no active staff card: «Я сам работаю мастером» is offered. */
     canAddSelfAsStaff: boolean;
     ratingScore: number | null;
@@ -101,6 +103,7 @@ export async function loadDashboardHomeData(
         favoritesTotal,
         kezekMonth,
         workIndexOpen,
+        hadClients,
     ] = await Promise.all([
         supabase
             .from('bookings')
@@ -132,6 +135,7 @@ export async function loadDashboardHomeData(
         readBusinessFavoritesTotal(admin as unknown as FavoriteDb, bizId),
         readKezekMonthStats(admin, { bizId, actorId: userId, timezone: businessTz }, now),
         isBusinessInOpenRankingCity(admin, bizId),
+        readHadClients(admin, bizId),
     ]);
 
     if (bookingsTodayError) {
@@ -160,6 +164,7 @@ export async function loadDashboardHomeData(
         // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
         // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
         needOnboarding: !launchChecklist.ready,
+        awaitingFirstClient: launchChecklist.bookable && !hadClients,
         canAddSelfAsStaff: Boolean(biz?.owner_id && biz.owner_id === userId && ownCard !== 'active'),
         ratingScore: biz?.rating_score ?? null,
         ratingConfigScope: effectiveRatingConfig ? (bizRatingConfig ? 'biz' : 'global') : null,
@@ -177,6 +182,20 @@ export async function loadDashboardHomeData(
         favoritesTotal,
         kezekMonth,
     };
+}
+
+/** Whether anybody has ever booked here or stood in the live queue. A failed read says yes: the home then looks as it always does. */
+async function readHadClients(admin: DbTableClient, bizId: string): Promise<boolean> {
+    // The queue is asked only where there is no booking: a working business answers with the first read.
+    for (const table of ['bookings', 'walk_in_queue_entries'] as const) {
+        const { data, error } = await admin.from(table).select('id').eq('biz_id', bizId).limit(1);
+        if (error) {
+            logError('DashboardHome', 'Failed to read whether the business had clients', { bizId, table, error });
+            return true;
+        }
+        if ((data ?? []).length > 0) return true;
+    }
+    return false;
 }
 
 /** The review-request numbers are secondary: a failed read hides the line instead of failing the home. */

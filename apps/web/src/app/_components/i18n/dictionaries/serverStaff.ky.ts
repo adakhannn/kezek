@@ -7,6 +7,7 @@ export const serverStaffKy = {
     'server.staff.invalidBranchIdentifier': 'Филиалдын идентификатору туура эмес',
     'server.staff.userNotFound': 'Колдонуучу табылган жок',
     'server.staff.branchCreateForbidden': 'Филиалды бизнестин ээси гана түзө алат',
+    'server.staff.branchHoursInvalid': 'Иштөө убактысын текшериңиз: жок дегенде бир күн тандаңыз, башталышы аягынан эрте болсун.',
     'server.staff.branchLimitReached': 'Филиалдардын саны чегине жетти: {limit} ичинен {count}. Көбүрөөк ачуу үчүн Kezek командасына жазыңыз.',
     'server.staff.branchNameRequired': 'Филиалдын аталышы милдеттүү',
     'server.staff.invalidCoordinates': 'Координаттар туура эмес',

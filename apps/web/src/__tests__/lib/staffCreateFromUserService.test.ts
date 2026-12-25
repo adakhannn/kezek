@@ -86,6 +86,7 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
                 staff_id: 'staff-new',
                 invitation_id: 'inv-new',
                 status: 'pending',
+                services_linked: 0,
                 schedule_initialized: false,
                 schedule_days_created: 0,
                 schedule_error: null,
@@ -105,6 +106,24 @@ describe('staffCreateFromUserService (API-06: invitation instead of linking)', (
         expectBusinessScoped(admin, 'staff', bizId);
         expectBusinessScoped(admin, 'staff_invitations', bizId);
         expectBusinessScoped(admin, 'staff_branch_assignments', bizId);
+    });
+
+    test('the services and the hours chosen in the form are saved with the new card', async () => {
+        const service = '11111111-1111-4111-8111-111111111111';
+        const admin = createTableMock({
+            staff: (query) => (has(query, 'insert') ? { data: { id: 'staff-new' } } : { data: null }),
+            staff_invitations: (query) => (has(query, 'insert') ? { data: { id: 'inv-new', staff_id: 'staff-new' } } : { data: null }),
+            services: { data: [{ id: service }] },
+            branch_working_hours: { data: [{ day_of_week: 1, intervals: [{ start: '09:00', end: '20:00' }], breaks: [] }] },
+            businesses: { data: { name: 'Test Biz', tz: 'Asia/Bishkek' } },
+        });
+        admin.auth.admin.getUserById.mockResolvedValue({ data: { user: { id: userId, user_metadata: { full_name: 'Test User' } } }, error: null });
+        admin.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+
+        const result = await run(admin as never, { user_id: userId, branch_id: branchId, service_ids: [service], schedule: 'branch' });
+
+        expect(result).toMatchObject({ ok: true, data: { status: 'pending', services_linked: 1, schedule_initialized: true, schedule_days_created: 1 } });
+        expect(admin.rpc).toHaveBeenCalledWith('publish_staff_schedule', expect.objectContaining({ p_staff: 'staff-new', p_actor: managerId, p_branch: branchId }));
     });
 
     test('a repeated request reuses the pending invitation and its card', async () => {

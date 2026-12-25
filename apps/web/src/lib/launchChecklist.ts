@@ -190,7 +190,7 @@ export async function loadLaunchState(
         admin.from('branches').select('id, name, contact_phone').eq('biz_id', bizId).eq('is_active', true).order('name'),
         admin.from('services').select('id, name_ru').eq('biz_id', bizId).eq('active', true).order('name_ru'),
         admin.from('staff').select('id, full_name').eq('biz_id', bizId).eq('is_active', true).order('full_name'),
-        admin.from('branch_working_hours').select('branch_id').eq('biz_id', bizId),
+        admin.from('branch_working_hours').select('branch_id, intervals').eq('biz_id', bizId),
         admin.from('service_staff').select('service_id, staff_id, service:services!service_staff_service_id_fkey!inner(id)')
             .eq('is_active', true).eq('service.biz_id', bizId).eq('service.active', true),
         admin.from('staff_schedule_versions')
@@ -207,7 +207,7 @@ export async function loadLaunchState(
         ReadResult<{ id: string; name: string | null; contact_phone: string | null }>,
         ReadResult<{ id: string; name_ru: string | null }>,
         ReadResult<{ id: string; full_name: string | null }>,
-        ReadResult<{ branch_id: string }>,
+        ReadResult<{ branch_id: string; intervals: unknown }>,
         ReadResult<{ service_id: string; staff_id: string }>,
         ReadResult<WeekRow>,
         ReadResult<{ telegram_id: number | null; telegram_verified: boolean | null; notify_telegram: boolean | null }>,
@@ -222,7 +222,9 @@ export async function loadLaunchState(
     }
 
     const today = formatInTimeZone(now, getBusinessTimezone(business?.tz), 'yyyy-MM-dd');
-    const branchesWithHours = new Set((hours.data ?? []).map((row) => row.branch_id));
+    // A saved week has a row for every weekday, closed ones too: a branch closed all week long has no hours.
+    const branchesWithHours = new Set((hours.data ?? [])
+        .filter((row) => Array.isArray(row.intervals) && row.intervals.length > 0).map((row) => row.branch_id));
     const performers = new Map<string, Set<string>>();
     for (const row of serviceStaff.data ?? []) {
         if (!performers.has(row.service_id)) performers.set(row.service_id, new Set());

@@ -286,6 +286,8 @@ const expectFailure = (statement, pattern) => {
     installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
     // 20261231200000: the worker claims one event of a master's request right away.
     installLiveFunction(sql, 'public.claim_booking_notification(uuid,integer)');
+    // 20261231790000: the queue also tells the master that the client is at the salon.
+    installLiveFunction(sql, 'public.walk_in_queue_skip_reason(uuid)');
     applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     applyTeamDeliveryRecipients(sql);
     // The ranking of masters kept online follows the latest migration, and a closed shift ends the day (20261231740000).

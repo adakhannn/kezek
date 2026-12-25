@@ -12,6 +12,9 @@ type Body = {
   is_active?: boolean;
   /** Invite the account to this existing card without an account instead of a new card. */
   staff_id?: string | null;
+  /** Services and the week of the branch for a new card (newCardSetup.ts); an existing card keeps its own. */
+  service_ids?: string[] | null;
+  schedule?: 'branch' | null;
 };
 
 export async function runStaffCreateFromUserHttp(req: Request): Promise<NextResponse> {

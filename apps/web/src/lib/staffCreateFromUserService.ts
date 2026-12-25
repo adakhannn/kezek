@@ -1,10 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logWarn } from '@/lib/log';
+import { NO_CARD_SETUP, parseCardSetup, setUpNewCard, type NewCardSetup } from '@/lib/newCardSetup';
 import { notifyNewStaffInvitation } from '@/lib/staffInvitationNotification';
 import { createPendingStaffInvitation, findPendingStaffInvitation } from '@/lib/staffInvitationService';
 import { todayDateString } from '@/lib/time';
@@ -23,6 +25,8 @@ type StaffCreateFromUserInput = {
          * account is invited to it, and accepting links that card. branch_id is then the card's own.
          */
         staff_id?: string | null;
+        service_ids?: string[] | null;
+        schedule?: 'branch' | null;
     };
 };
 
@@ -47,10 +51,7 @@ type StaffCreateFromUserSuccess = {
         /** null when the account already has its own card in this business. */
         invitation_id: string | null;
         status: 'pending' | 'already_staff';
-        schedule_initialized: boolean;
-        schedule_days_created: number;
-        schedule_error: string | null;
-    };
+    } & NewCardSetup;
 };
 
 type StaffCreateFromUserResult =
@@ -83,6 +84,10 @@ export async function runStaffCreateFromUser({
             error: 'validation',
             message: 'user_id и branch_id обязательны',
         };
+    }
+    const wanted = parseCardSetup(body);
+    if (!wanted) {
+        return { ok: false, status: 400, error: 'validation', message: serverCommonRu['server.common.validationError'] };
     }
 
     const branchCheck = await checkResourceBelongsToBiz<{ id: string; biz_id: string }>(
@@ -133,6 +138,7 @@ export async function runStaffCreateFromUser({
 
     let staffId = existingStaff?.id as string | undefined;
     let invitationId: string | null = null;
+    let setup = NO_CARD_SETUP;
 
     if (!staffId) {
         const pending = await findPendingStaffInvitation(admin, bizId, body.user_id);
@@ -206,6 +212,7 @@ export async function runStaffCreateFromUser({
         staffId = invitation.invitation.staff_id;
         invitationId = invitation.invitation.id;
         if (staffId === newStaffId) {
+            setup = await setUpNewCard(admin, { bizId, branchId: body.branch_id, staffId, actorId: invitedBy ?? '' }, wanted);
             // Only a new invitation is announced; a concurrent request's one was announced by it.
             await notifyNewStaffInvitation(admin, { bizId, branchId: body.branch_id, invitedUserId: body.user_id });
         }
@@ -219,7 +226,6 @@ export async function runStaffCreateFromUser({
     });
 
     const alreadyStaff = invitationId === null;
-    // No hours are assigned: the owner publishes the week. The three schedule fields stay for installed app builds.
     return {
         ok: true,
         message: alreadyStaff ? STAFF_ALREADY_IN_TEAM_MESSAGE : STAFF_INVITATION_SENT_MESSAGE,
@@ -228,9 +234,7 @@ export async function runStaffCreateFromUser({
             staff_id: staffId,
             invitation_id: invitationId,
             status: alreadyStaff ? 'already_staff' : 'pending',
-            schedule_initialized: false,
-            schedule_days_created: 0,
-            schedule_error: null,
+            ...setup,
         },
     };
 }
@@ -287,9 +291,7 @@ async function inviteToExistingCard({
             staff_id: id,
             invitation_id: invitationId,
             status: invitationId ? 'pending' : 'already_staff',
-            schedule_initialized: false,
-            schedule_days_created: 0,
-            schedule_error: null,
+            ...NO_CARD_SETUP,
         },
     });
     if (ownCard) return success((ownCard as { id: string }).id, null);

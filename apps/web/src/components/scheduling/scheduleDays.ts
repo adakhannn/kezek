@@ -1,8 +1,8 @@
 import { formatDateInText, formatLocalizedDate, KY_WEEKDAYS_SHORT } from '@/lib/kyDateFormat';
 import { addDaysYmd } from '@/lib/scheduling/businessWeek';
-import { emptyWeek, type ScheduleDay, type TimeRange, type WeekPlan } from '@/lib/scheduling/model';
+import { branchRowsToWeek, emptyWeek, hasWorkingDays, type BranchHoursRow, type ScheduleDay, type TimeRange, type WeekPlan } from '@/lib/scheduling/model';
 
-export { addDaysYmd };
+export { addDaysYmd, branchRowsToWeek, hasWorkingDays, type BranchHoursRow };
 
 /** ISO weekday (Monday 1 … Sunday 7) of a business date `YYYY-MM-DD`. */
 export function isoWeekday(ymd: string): number {
@@ -47,11 +47,6 @@ export function dayTimesFilled(day: ScheduleDay): boolean {
     return [...day.intervals, ...day.breaks].every(range => Boolean(range.start && range.end));
 }
 
-/** True when the week has at least one working day. */
-export function hasWorkingDays(week: WeekPlan): boolean {
-    return Object.values(week).some(day => day.intervals.length > 0);
-}
-
 /** Weekdays the master works now and would no longer work after saving `next`. */
 export function lostWorkDays(current: WeekPlan, next: WeekPlan): string[] {
     return Object.keys(current).filter(key => current[key].intervals.length > 0 && !next[key]?.intervals.length);
@@ -77,9 +72,6 @@ export function wholeWeek(value: unknown): WeekPlan | null {
     return Object.fromEntries(keys.map(key => [key, cloneDay(week[key])]));
 }
 
-/** Branch hours rows of GET /api/branches/[id]/schedule (day_of_week: 0 = Sunday). */
-export type BranchHoursRow = { day_of_week: number; intervals?: TimeRange[] | null; breaks?: TimeRange[] | null };
-
 /** Opening hours of the branch on an ISO weekday; [] when it is closed that day. */
 export function branchHoursOn(rows: BranchHoursRow[], isoDay: number): TimeRange[] {
     return rows.find(row => row.day_of_week === isoDay % 7)?.intervals ?? [];
@@ -94,16 +86,4 @@ export function branchFit(rows: BranchHoursRow[], isoDay: number, day: ScheduleD
     const open = branchHoursOn(rows, isoDay);
     if (!open.length) return 'closed';
     return day.intervals.every(work => open.some(range => range.start <= work.start && range.end >= work.end)) ? 'ok' : 'outside';
-}
-
-/** Branch hours as a week plan (ISO weekday keys); closed days have no intervals. */
-export function branchRowsToWeek(rows: BranchHoursRow[]): WeekPlan {
-    const week = emptyWeek();
-    for (const row of rows) {
-        week[String(row.day_of_week === 0 ? 7 : row.day_of_week)] = {
-            intervals: (row.intervals ?? []).map(range => ({ ...range })),
-            breaks: (row.breaks ?? []).map(range => ({ ...range })),
-        };
-    }
-    return week;
 }

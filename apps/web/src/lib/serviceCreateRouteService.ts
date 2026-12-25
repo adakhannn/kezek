@@ -1,7 +1,10 @@
 import { isBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+import { isUuid } from '@shared-client/validation';
 
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE } from '@/lib/audienceParam';
+import { logError } from '@/lib/log';
 import { INVALID_SPECIALTY_CODE, INVALID_SPECIALTY_MESSAGE, parseSpecialtyField, specialtyIdBySlug } from '@/lib/specialtyParam';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
@@ -19,12 +22,17 @@ export type ServiceCreateBody = {
   audience?: BusinessAudience;
   /** The rankings' specialty slug (docs/RATINGS_V2.md §3); written into every branch copy. null/omitted = none. */
   specialty?: string | null;
+  /** Masters who do the service: each gets the copy of the branch they work in. Without it nobody does the service yet. */
+  staff_ids?: string[] | null;
 };
 
 export type ServiceCreateAdminLike = DbTableClient;
 
+const MAX_MASTERS = 200;
+
 export type ServiceCreateResult =
-  | { ok: true; data: { count: number; ids: string[] } }
+  /** `masters_linked`: how many masters do the service now; null when they could not be saved (the service is saved). */
+  | { ok: true; data: { count: number; ids: string[]; masters_linked: number | null } }
   | {
       ok: false;
       error: 'validation' | typeof INVALID_AUDIENCE_CODE | typeof INVALID_SPECIALTY_CODE;
@@ -102,6 +110,11 @@ export async function createServiceRouteEntry(params: {
     }
     if (!lookup.id) return { ok: false, error: INVALID_SPECIALTY_CODE, message: INVALID_SPECIALTY_MESSAGE, status: 400 };
     specialty_id = lookup.id;
+  }
+
+  const staffIds = body.staff_ids ?? [];
+  if (!Array.isArray(staffIds) || staffIds.length > MAX_MASTERS || !staffIds.every((id) => typeof id === 'string' && isUuid(id))) {
+    return { ok: false, error: 'validation', message: serverCommonRu['server.common.validationError'], status: 400 };
   }
 
   let branchIds = Array.isArray(body.branch_ids) ? body.branch_ids.filter(Boolean) : [];
@@ -191,6 +204,30 @@ export async function createServiceRouteEntry(params: {
     data: {
       count: inserted?.length ?? 0,
       ids: (inserted ?? []).map((r) => r.id),
+      masters_linked: staffIds.length > 0 ? await linkMasters(admin, bizId, inserted ?? [], staffIds) : 0,
     },
   };
+}
+
+/** A master does the copy of the branch they work in, as PUT …/masters requires; the ids of other businesses and of dismissed masters are skipped. */
+async function linkMasters(
+  admin: ServiceCreateAdminLike,
+  bizId: string,
+  copies: Array<{ id: string; branch_id: string }>,
+  staffIds: string[],
+): Promise<number | null> {
+  const { data, error } = await admin.from('staff').select('id, branch_id').eq('biz_id', bizId).eq('is_active', true).in('id', staffIds);
+  if (error) {
+    logError('ServiceCreate', 'Failed to read the masters of a new service', { bizId, error });
+    return null;
+  }
+  const rows = (data ?? []).flatMap((master) => copies.filter((copy) => copy.branch_id === master.branch_id)
+    .map((copy) => ({ service_id: copy.id, staff_id: master.id, is_active: true })));
+  if (rows.length === 0) return 0;
+  const { error: writeError } = await admin.from('service_staff').upsert(rows, { onConflict: 'service_id,staff_id' });
+  if (writeError) {
+    logError('ServiceCreate', 'Failed to save the masters of a new service', { bizId, error: writeError });
+    return null;
+  }
+  return rows.length;
 }

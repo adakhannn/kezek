@@ -7,6 +7,7 @@ export const serverStaffRu = {
     'server.staff.invalidBranchIdentifier': 'Неверный идентификатор филиала',
     'server.staff.userNotFound': 'Пользователь не найден',
     'server.staff.branchCreateForbidden': 'Создавать филиалы может только владелец бизнеса',
+    'server.staff.branchHoursInvalid': 'Проверьте часы работы: выберите хотя бы один день, время начала должно быть раньше конца.',
     'server.staff.branchLimitReached': 'Достигнут лимит филиалов: {count} из {limit}. Чтобы открыть больше, напишите команде Kezek.',
     'server.staff.branchNameRequired': 'Название филиала обязательно',
     'server.staff.invalidCoordinates': 'Некорректные координаты',

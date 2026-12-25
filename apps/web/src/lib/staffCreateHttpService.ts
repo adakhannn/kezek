@@ -12,6 +12,9 @@ type Body = {
   phone?: string | null;
   branch_id: string;
   is_active: boolean;
+  /** Services of the branch the master does, and `'branch'`: the week of the branch as the master's. Both optional (newCardSetup.ts). */
+  service_ids?: string[] | null;
+  schedule?: 'branch' | null;
 };
 
 export async function runStaffCreateHttp(req: Request): Promise<NextResponse> {

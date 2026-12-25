@@ -2,6 +2,7 @@ import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.r
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { logError, logWarn } from '@/lib/log';
+import { NO_CARD_SETUP, setUpNewCard, type NewCardSetup } from '@/lib/newCardSetup';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { todayDateString } from '@/lib/time';
 
@@ -21,7 +22,7 @@ import { todayDateString } from '@/lib/time';
  */
 
 export type SelfStaffCardResult =
-    | { ok: true; data: { staff_id: string; status: 'created' | 'reactivated' | 'already_active' } }
+    | { ok: true; data: { staff_id: string; status: 'created' | 'reactivated' | 'already_active' } & NewCardSetup }
     | { ok: false; status: 400 | 403 | 500; error: 'validation' | 'forbidden' | 'internal'; message: string; details?: undefined }
     | StaffLimitFailure;
 
@@ -35,13 +36,16 @@ export async function runSelfStaffCard({
     userId,
     business,
     branchId,
+    setUp = false,
 }: {
-    admin: Pick<DbClient, 'from' | 'auth'>;
+    admin: Pick<DbClient, 'from' | 'auth' | 'rpc'>;
     bizId: string;
     userId: string;
     business: Business;
     /** The branch of a new card; the first active branch when absent. */
     branchId?: string | null;
+    /** A new card does every service of the branch in the hours of the branch. An older app does not say so to the owner, so it does not ask for it. */
+    setUp?: boolean;
 }): Promise<SelfStaffCardResult> {
     if (!business || business.owner_id !== userId) {
         return { ok: false, status: 403, error: 'forbidden', message: serverStaffRu['server.staff.selfStaffOwnerOnly'] };
@@ -50,7 +54,7 @@ export async function runSelfStaffCard({
     const existing = await readOwnCard(admin, bizId, userId);
     if (existing === 'error') return failed();
     if (existing?.is_active) {
-        return { ok: true, data: { staff_id: existing.id, status: 'already_active' } };
+        return { ok: true, data: { staff_id: existing.id, status: 'already_active', ...NO_CARD_SETUP } };
     }
     if (existing) {
         const { error } = await admin.from('staff').update({ is_active: true }).eq('id', existing.id).eq('biz_id', bizId);
@@ -58,7 +62,8 @@ export async function runSelfStaffCard({
             return staffLimitFailure(error)
                 ?? { ok: false, status: 400, error: 'validation', message: reportDatabaseError('SelfStaffCard', error, DATABASE_FAILURE_MESSAGES.save) };
         }
-        return { ok: true, data: { staff_id: existing.id, status: 'reactivated' } };
+        // Its former services and week are still there.
+        return { ok: true, data: { staff_id: existing.id, status: 'reactivated', ...NO_CARD_SETUP } };
     }
 
     const branch = await pickBranch(admin, bizId, branchId);
@@ -86,7 +91,7 @@ export async function runSelfStaffCard({
         // 23505: a concurrent tap created the card first.
         if ((insertError as { code?: string } | null)?.code === '23505') {
             const again = await readOwnCard(admin, bizId, userId);
-            if (again && again !== 'error') return { ok: true, data: { staff_id: again.id, status: 'already_active' } };
+            if (again && again !== 'error') return { ok: true, data: { staff_id: again.id, status: 'already_active', ...NO_CARD_SETUP } };
         }
         return insertError
             ? staffLimitFailure(insertError)
@@ -105,8 +110,10 @@ export async function runSelfStaffCard({
         logWarn('SelfStaffCard', 'Failed to create the initial branch assignment', { message: assignmentError.message });
     }
 
-    // No hours are assigned: the owner publishes their own week, like any master's.
-    return { ok: true, data: { staff_id: staffId, status: 'created' } };
+    const setup = setUp
+        ? await setUpNewCard(admin, { bizId, branchId: branch, staffId, actorId: userId }, { services: 'all', branchHours: true })
+        : NO_CARD_SETUP;
+    return { ok: true, data: { staff_id: staffId, status: 'created', ...setup } };
 }
 
 async function readOwnCard(admin: Pick<DbClient, 'from'>, bizId: string, userId: string) {

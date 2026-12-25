@@ -1,5 +1,7 @@
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import { logError } from '@/lib/log';
+import { validateScheduleDay, type TimeRange } from '@/lib/scheduling/model';
+import type { DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 
 export type ScheduleItem = {
   day_of_week: number;
@@ -12,6 +14,32 @@ export type BranchScheduleBody = {
 };
 
 export type BranchScheduleAdminLike = DbTableClient;
+
+/** Seven days, each weekday once, with ranges replace_branch_schedule accepts and at least one open day; otherwise null. */
+export function parseBranchWeek(value: unknown): ScheduleItem[] | null {
+  if (!Array.isArray(value) || value.length !== 7) return null;
+  const ranges = (list: TimeRange[]) => list.map(({ start, end }) => ({ start, end }));
+  try {
+    const week = value.map((day: ScheduleItem) => {
+      validateScheduleDay(day);
+      return { day_of_week: day.day_of_week, intervals: ranges(day.intervals), breaks: ranges(day.breaks) };
+    });
+    const days = new Set(week.map((day) => day.day_of_week).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6));
+    return days.size === 7 && week.some((day) => day.intervals.length > 0) ? week : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The hours sent with a new branch. The branch is saved by now, so a failure is told to the caller and does not undo it. */
+export async function saveNewBranchWeek(
+  admin: DbRpcClient,
+  { bizId, branchId, actorId, week }: { bizId: string; branchId: string; actorId: string; week: ScheduleItem[] },
+): Promise<boolean> {
+  const { error } = await admin.rpc('replace_branch_schedule', { p_biz: bizId, p_branch: branchId, p_actor: actorId, p_days: week });
+  if (error) logError('BranchCreate', 'The hours of a new branch were not saved', { bizId, branchId, error });
+  return !error;
+}
 
 export type BranchScheduleResult<T> =
   | { ok: true; data: T }

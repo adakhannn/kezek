@@ -1,11 +1,13 @@
 import { isE164 } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { logWarn } from '@/lib/log';
+import { parseCardSetup, setUpNewCard, type NewCardSetup } from '@/lib/newCardSetup';
 import { notifyNewStaffInvitation } from '@/lib/staffInvitationNotification';
 import { createPendingStaffInvitation, findPendingStaffInvitation } from '@/lib/staffInvitationService';
 import { todayDateString } from '@/lib/time';
@@ -21,6 +23,8 @@ type StaffCreateInput = {
         phone?: string | null;
         branch_id: string;
         is_active: boolean;
+        service_ids?: string[] | null;
+        schedule?: 'branch' | null;
     };
 };
 
@@ -34,12 +38,7 @@ type StaffCreateFailure = {
 
 type StaffCreateSuccess = {
     ok: true;
-    data: {
-        id: string;
-        schedule_initialized: boolean;
-        schedule_days_created: number;
-        schedule_error: string | null;
-    };
+    data: { id: string } & NewCardSetup;
 };
 
 type StaffCreateResult = StaffCreateFailure | StaffCreateSuccess;
@@ -80,6 +79,10 @@ export async function runStaffCreate({
         return { ok: false, status: 400, error: 'validation', message: serverStaffRu['server.staff.staffPhoneInvalid'] };
     }
     const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim() : null;
+    const wanted = parseCardSetup(body);
+    if (!wanted) {
+        return { ok: false, status: 400, error: 'validation', message: serverCommonRu['server.common.validationError'] };
+    }
 
     // The card is never linked to an account here (API-06): a client session cannot set user_id
     // (staff_guard_client_write), and the account that confirmed this contact only gets an invitation.
@@ -110,25 +113,6 @@ export async function runStaffCreate({
     }
 
     const staffId = data?.id as string | undefined;
-    await createInitialBranchAssignment({
-        admin,
-        bizId,
-        branchId: body.branch_id,
-        staffId,
-    });
-
-    if (staffId) {
-        await inviteAccountByContact({
-            admin,
-            bizId,
-            staffId,
-            branchId: body.branch_id,
-            invitedBy: userId,
-            email,
-            phone,
-        });
-    }
-
     if (!staffId) {
         return {
             ok: false,
@@ -138,16 +122,12 @@ export async function runStaffCreate({
         };
     }
 
-    // No hours are assigned: the owner publishes the week. The three schedule fields stay for installed app builds.
-    return {
-        ok: true,
-        data: {
-            id: staffId,
-            schedule_initialized: false,
-            schedule_days_created: 0,
-            schedule_error: null,
-        },
-    };
+    await createInitialBranchAssignment({ admin, bizId, branchId: body.branch_id, staffId });
+    // Nothing is assigned unless the form asked for it: an app without these fields sets the services and the week on their own screens.
+    const setup = await setUpNewCard(admin, { bizId, branchId: body.branch_id, staffId, actorId: userId }, wanted);
+    await inviteAccountByContact({ admin, bizId, staffId, branchId: body.branch_id, invitedBy: userId, email, phone });
+
+    return { ok: true, data: { id: staffId, ...setup } };
 }
 
 /**
@@ -252,7 +232,7 @@ async function createInitialBranchAssignment({
     admin: SupabaseClient;
     bizId: string;
     branchId: string;
-    staffId: string | undefined;
+    staffId: string;
 }) {
     try {
         const todayISO = todayDateString();

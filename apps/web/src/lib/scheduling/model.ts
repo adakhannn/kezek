@@ -98,3 +98,23 @@ export function validateScheduleDay(value: unknown): asserts value is ScheduleDa
 export function emptyWeek(): WeekPlan {
     return Object.fromEntries(Array.from({ length: 7 }, (_, i) => [String(i + 1), { intervals: [], breaks: [] }]));
 }
+
+/** True when the week has at least one working day. */
+export function hasWorkingDays(week: WeekPlan): boolean {
+    return Object.values(week).some(day => day.intervals.length > 0);
+}
+
+/** Branch hours rows of GET /api/branches/[id]/schedule (day_of_week: 0 = Sunday). */
+export type BranchHoursRow = { day_of_week: number; intervals?: TimeRange[] | null; breaks?: TimeRange[] | null };
+
+/** Branch hours as a week plan (ISO weekday keys); closed days have no intervals. */
+export function branchRowsToWeek(rows: BranchHoursRow[]): WeekPlan {
+    const week = emptyWeek();
+    for (const row of rows) {
+        week[String(row.day_of_week === 0 ? 7 : row.day_of_week)] = {
+            intervals: (row.intervals ?? []).map(range => ({ ...range })),
+            breaks: (row.breaks ?? []).map(range => ({ ...range })),
+        };
+    }
+    return week;
+}
