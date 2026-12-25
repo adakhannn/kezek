@@ -111,6 +111,16 @@ afterEach(() => {
 });
 
 describe('GET /api/public/availability', () => {
+    test('the break of a branch is left out of its hours; the strip still covers the whole day', async () => {
+        const tables = baseTables();
+        (tables.branch_working_hours.data as { breaks?: unknown }[])[0].breaks = [{ start: '13:00', end: '14:00' }];
+        (getServiceClient as jest.Mock).mockReturnValue(fakeClient(tables, () => ({ data: [], error: null })).client);
+        const body = await (await availabilityGET(request(`/api/public/availability?day=${TODAY}&biz=${BIZ_A}`))).json();
+        expect(body.data.businesses[0].branches.find((branch: { branchId: string }) => branch.branchId === BRANCH_A1)).toMatchObject({
+            hours: [{ start: '09:00', end: '13:00' }, { start: '14:00', end: '20:00' }], window: { start: '09:00', end: '20:00' },
+        });
+    });
+
     test('home rows: mask, free count, nearest per branch and business, promotion flag, cache header', async () => {
         const fake = fakeClient(baseTables(), startsRpc({
             [BRANCH_A1]: {

@@ -14,6 +14,7 @@ type BookingsClientProps = {
     staff: unknown[];
     branches: unknown[];
     queueEnabled?: boolean;
+    startNew?: boolean;
 };
 
 // Используем dynamic без жёсткой проверки типов модуля и приводим к ожидаемым пропсам

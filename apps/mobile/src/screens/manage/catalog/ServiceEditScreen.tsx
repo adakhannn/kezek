@@ -20,6 +20,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { announceNextLaunchStep } from '../overview/launchNav';
+import { AddBranchFirst } from './AddBranchFirst';
 import { catalogApi, catalogKeys, type CatalogBranch } from './catalogApi';
 import { catalogErrorText } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
@@ -39,7 +40,7 @@ import {
 } from '../../returnReminder/returnReminderApi';
 import {
     buildServicePayload,
-    NEW_SERVICE_FORM,
+    newServiceForm,
     normalizeDurationInput,
     serviceFormFrom,
     toggleAllIds,
@@ -65,10 +66,16 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
     });
 
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} skeleton="form">
-            {() => {
-                const data = query.data!;
+        <QueryState query={query} skeleton="form">
+            {(data) => {
                 const isEdit = 'service' in data;
+                if (!isEdit && data.branches.length === 0) {
+                    return (
+                        <Screen testID="manage-service-no-branch">
+                            <AddBranchFirst onAdd={() => navigation.navigate('ManageBranchEdit', { bizId, bizName: route.params.bizName, tz: route.params.tz })} />
+                        </Screen>
+                    );
+                }
                 return (
                     <ServiceEditor
                         key={isEdit ? data.service.id : 'new'}
@@ -78,7 +85,7 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
                         branches={data.branches}
                         businessAudience={data.businessAudience}
                         initialReturnReminder={isEdit ? serviceReturnReminderFrom(data.service.return_reminder) : null}
-                        initial={isEdit ? serviceFormFrom(data) : NEW_SERVICE_FORM}
+                        initial={isEdit ? serviceFormFrom(data) : newServiceForm(data.branches)}
                         onDone={() => {
                             navigation.goBack();
                             // A new service: «Готово. Следующий шаг: …» (the website's list notice).

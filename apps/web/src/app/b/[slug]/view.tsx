@@ -1,6 +1,6 @@
 'use client';
 
-import { normalizePersonName } from '@core-domain/booking';
+import { normalizeClientNote, normalizePersonName } from '@core-domain/booking';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -110,6 +110,7 @@ export default function BookingForm({ data }: { data: Data }) {
         todayStr,
         maxStr,
         restoredFromStorage,
+        restoredNote,
         restoredSlot,
         serviceIds,
         setBranchId,
@@ -282,12 +283,18 @@ export default function BookingForm({ data }: { data: Data }) {
         return () => window.removeEventListener('pageshow', handleReturn);
     }, [booked, refreshAvailability]);
 
+    // «Пожелание» as typed; null = the field is closed. Until the client touches it, the one typed before the sign-in.
+    const [typedNote, setTypedNote] = useState<string | null | undefined>(undefined);
+    const note = typedNote === undefined ? restoredNote : typedNote;
+    const clientNote = normalizeClientNote(note ?? '') ?? undefined;
+
     const guestBooking = useGuestBooking({
         businessTz,
         bizId: biz.id,
         services: selectedServices,
         staffId,
         branchId,
+        clientNote,
         t,
         feedback: toast,
         onBookingSent: handleSlotSent,
@@ -351,6 +358,7 @@ export default function BookingForm({ data }: { data: Data }) {
                 step: BOOKING_STEP.review,
                 slotStartAt: authSlot?.time.toISOString() ?? selectedSlot?.startAt,
                 slotStaffId: authSlot?.staffId ?? selectedSlot?.staffId,
+                ...(note ? { note, noteAt: Date.now() } : {}),
             };
             window.localStorage.setItem(key, JSON.stringify(payload));
         } catch (error) {
@@ -762,6 +770,8 @@ export default function BookingForm({ data }: { data: Data }) {
                 onVisitorChange={(name) => setVisitor(name === null ? null : { name, error: null })}
                 phone={clientPhone.field}
                 phoneInput={clientPhone.input}
+                clientNote={note}
+                onClientNoteChange={setTypedNote}
                 promotions={branchPromotions}
                 signedIn={isAuthed}
                 guestNote={isAuthed ? null : t('booking.review.guestNote', 'После «Записаться» войдите в аккаунт или продолжите без регистрации — понадобятся имя и телефон.')}
@@ -783,7 +793,7 @@ export default function BookingForm({ data }: { data: Data }) {
                 }
                 const phone = clientPhone.read();
                 if (visitorName === null || phone === null) return;
-                void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId, visitorName, phone);
+                void createBooking(new Date(selectedSlot.startAt), selectedSlot.staffId, { visitorName, clientPhone: phone, clientNote });
             },
             testId: 'booking-submit',
         };

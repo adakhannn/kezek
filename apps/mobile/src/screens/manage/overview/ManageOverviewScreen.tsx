@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, ru } from 'date-fns/locale';
 
@@ -31,7 +31,8 @@ import { BookingLinkSection } from './BookingLinkSection';
 import { KezekMonthCard } from './KezekMonthCard';
 import { LaunchChecklistSection } from './LaunchChecklistSection';
 import { OwnerRankingsSection } from './OwnerRankingsSection';
-import { fetchOverview, homeFocus, quickActions, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
+import { homeFocus, launchStepsFirst, QUICK_ACTIONS, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
+import { useOverview } from './useOverview';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -82,11 +83,7 @@ export default function ManageOverviewScreen() {
     const business = useCurrentBusinessReady(params.bizId);
     const [refreshing, setRefreshing] = useState(false);
     const queryClient = useQueryClient();
-    const query = useQuery({
-        queryKey: ['manage-overview', params.bizId],
-        queryFn: fetchOverview,
-        enabled: business.ready,
-    });
+    const query = useOverview(params.bizId, { enabled: business.ready, rereadUntil: 'done', choose: true });
 
     const routeParams: ManageRouteParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
     const openSection = async (section: DashboardSection) => {
@@ -110,6 +107,16 @@ export default function ManageOverviewScreen() {
     const focus = homeFocus(data);
     const focusStep = focus.step;
     const tone = colors.tone[focus.tone];
+    const stepsFirst = launchStepsFirst(data.launchChecklist);
+    const launchSteps = (
+        <LaunchChecklistSection
+            checklist={data.launchChecklist}
+            canAddSelfAsStaff={Boolean(data.canAddSelfAsStaff)}
+            bizId={params.bizId}
+            onOpen={(target) => openLaunchTarget(navigation, routeParams, target)}
+            onChanged={() => void query.refetch()}
+        />
+    );
     // Audit P2: the work index only where the city's ranking is open, as the website's /dashboard.
     const weights = data.workIndexOpen === true ? data.ratingWeights : null;
     const onRefresh = async () => {
@@ -128,6 +135,8 @@ export default function ManageOverviewScreen() {
 
             <BookingsToDecideSection bizId={params.bizId} timezone={data.timezone} />
 
+            {stepsFirst ? launchSteps : null}
+
             <StatGrid>
                 {METRICS.map((metric) => (
                     <StatTile
@@ -145,51 +154,49 @@ export default function ManageOverviewScreen() {
 
             <KezekMonthCard stats={data.kezekMonth} />
 
-            <Card variant="plain" padding="md" style={styles.focus} testID={`overview-focus-${focus.kind}`}>
-                <View style={styles.focusHead}>
-                    <View style={[styles.focusIcon, { backgroundColor: tone.bg }]}>
-                        <Ionicons name={FOCUS_ICON[focus.tone]} size={20} color={tone.fg} />
+            {/* The steps above already say what the setup card would. */}
+            {stepsFirst && focus.kind === 'setup' ? null : (
+                <Card variant="plain" padding="md" style={styles.focus} testID={`overview-focus-${focus.kind}`}>
+                    <View style={styles.focusHead}>
+                        <View style={[styles.focusIcon, { backgroundColor: tone.bg }]}>
+                            <Ionicons name={FOCUS_ICON[focus.tone]} size={20} color={tone.fg} />
+                        </View>
+                        <Text style={styles.focusTitle} accessibilityRole="header">
+                            {t(focus.titleKey)}{focus.count != null ? ` · ${focus.count}` : ''}
+                        </Text>
                     </View>
-                    <Text style={[ui.overline, { color: tone.fg }]}>{t('ops.home.priority')}</Text>
-                </View>
-                <Text style={styles.focusTitle} accessibilityRole="header">
-                    {t(focus.titleKey)}{focus.count != null ? ` · ${focus.count}` : ''}
-                </Text>
-                <Text style={ui.muted}>{t(focus.description.key, focus.description.params)}</Text>
-                <Button
-                    title={t(focus.ctaKey)}
-                    onPress={() => (focusStep ? openLaunchTarget(navigation, routeParams, focusStep) : void openSection(focus.section))}
-                    fullWidth
-                    style={styles.focusButton}
-                    testID="overview-focus-cta"
-                />
-            </Card>
+                    <Text style={ui.muted}>{t(focus.description.key, focus.description.params)}</Text>
+                    <Button
+                        title={t(focus.ctaKey)}
+                        onPress={() => (focusStep ? openLaunchTarget(navigation, routeParams, focusStep) : void openSection(focus.section))}
+                        fullWidth
+                        style={styles.focusButton}
+                        testID="overview-focus-cta"
+                    />
+                </Card>
+            )}
 
-            <Section title={t('ops.home.quick.title')}>
-                <ListGroup inset>
-                    {quickActions(data).map((action) => (
-                        <ListRow
-                            key={action.key}
-                            icon={action.icon as keyof typeof Ionicons.glyphMap}
-                            title={t(action.title)}
-                            subtitle={t(action.hint)}
-                            onPress={() => void openSection(action.section)}
-                            testID={`overview-quick-${action.key}`}
-                        />
-                    ))}
-                </ListGroup>
-            </Section>
+            {stepsFirst ? null : (
+                <Section title={t('ops.home.quick.title')}>
+                    <ListGroup inset>
+                        {QUICK_ACTIONS.map((action) => (
+                            <ListRow
+                                key={action.key}
+                                icon={action.icon as keyof typeof Ionicons.glyphMap}
+                                title={t(action.title)}
+                                subtitle={t(action.hint)}
+                                onPress={() => void openSection(action.section)}
+                                testID={`overview-quick-${action.key}`}
+                            />
+                        ))}
+                    </ListGroup>
+                </Section>
+            )}
 
-            <LaunchChecklistSection
-                checklist={data.launchChecklist}
-                canAddSelfAsStaff={Boolean(data.canAddSelfAsStaff)}
-                bizId={params.bizId}
-                onOpen={(target) => openLaunchTarget(navigation, routeParams, target)}
-                onChanged={() => void query.refetch()}
-            />
+            {stepsFirst ? null : launchSteps}
 
             {data.bookingLink ? (
-                <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} />
+                <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable} />
             ) : null}
 
             {data.reviewRequests ? (
@@ -259,7 +266,7 @@ const styles = StyleSheet.create({
     focus: { gap: space.sm },
     focusHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     focusIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
-    focusTitle: { ...typeScale.headline, color: colors.text.primary },
+    focusTitle: { ...typeScale.headline, color: colors.text.primary, flex: 1 },
     focusButton: { marginTop: space.sm },
     score: { gap: space.xxs, paddingBottom: space.md },
     scoreValue: { ...typeScale.display, color: colors.text.primary },

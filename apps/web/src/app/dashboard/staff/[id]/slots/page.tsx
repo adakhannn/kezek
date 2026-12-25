@@ -117,7 +117,7 @@ export default async function StaffSlotsPage({
                                 </Link>
                                 <div>
                                     <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight">
-                                        {t('staff.detail.nav.slots', 'Свободные слоты')}
+                                        {t('staff.detail.nav.slots', 'Свободное время')}
                                     </h1>
                                     <p className="text-sm lg:text-base text-indigo-100/90 mt-1">{staff.full_name}</p>
                                 </div>

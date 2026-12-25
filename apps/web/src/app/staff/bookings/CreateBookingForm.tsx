@@ -190,7 +190,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
             toast.showError(
                 t(
                     'staff.cabinet.bookings.create.errors.noSlots',
-                    'Нет свободных слотов',
+                    'Нет свободного времени',
                 ),
             );
             return;
@@ -398,7 +398,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
 
             {slotsLoading ? (
                 <div className="text-center py-4 text-[var(--text-muted)]">
-                    {t('staff.cabinet.bookings.create.loadingSlots', 'Загрузка слотов...')}
+                    {t('staff.cabinet.bookings.create.loadingSlots', 'Ищем свободное время…')}
                 </div>
             ) : slotsFailed ? (
                 <LoadFailedNotice
@@ -433,7 +433,7 @@ export function CreateBookingForm({ bizId, staffId, defaultBranchId, services, b
                 </div>
             ) : branchId && selectedServiceIds.length > 0 && date ? (
                 <div className="text-center py-4 text-[var(--text-muted)]">
-                    {t('staff.cabinet.bookings.create.noSlots', 'Нет свободных слотов')}
+                    {t('staff.cabinet.bookings.create.noSlots', 'Нет свободного времени')}
                 </div>
             ) : null}
 

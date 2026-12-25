@@ -27,6 +27,7 @@ type QuickBookGuestRequestBody = {
     client_name: string;
     client_phone: string;
     client_email?: string | null;
+    client_note?: string;
 };
 
 function normalizeQuickBookGuestInput(

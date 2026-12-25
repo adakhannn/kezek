@@ -13,6 +13,7 @@ import BookingHistorySection, { bookingHistoryKey } from '../../../components/Bo
 import BookingTeamActions from '../../../components/BookingTeamActions';
 import { useCancelReason } from '../../../components/CancelReasonSheet';
 import ClientContactActions from '../../../components/ClientContactActions';
+import ClientNoteRow from '../../../components/ClientNoteRow';
 import { useCorrectStatus } from '../../../components/CorrectStatusSheet';
 import Card from '../../../components/ui/Card';
 import EmptyState from '../../../components/ui/EmptyState';
@@ -28,6 +29,7 @@ import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatTime } from '../../../utils/format';
+import { formatBookingPrice } from '../../booking/bookingFormat';
 import { runManagerBookingAction } from '../../dashboard/managerBookings';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
@@ -138,6 +140,7 @@ export default function ManageBookingDetailsScreen() {
     const staffNote = row.staff_id ? staffNotes.get(row.staff_id) : undefined;
     // The client card (step 1): an account, or a guest with a phone the server can normalise.
     const clientKey = clientKeyOf(row);
+    const price = formatBookingPrice(row, t);
     const minutes = Math.round((new Date(row.end_at).getTime() - new Date(row.start_at).getTime()) / 60000);
 
     return (
@@ -170,6 +173,8 @@ export default function ManageBookingDetailsScreen() {
                         value={`${row.staff_name || '—'}${staffNote ? ` · ${staffNote}` : ''}`}
                     />
                     {branchName ? <KeyValueRow label={t('ops.bookings.filters.branch')} value={branchName} /> : null}
+                    {price ? <KeyValueRow label={t('booking.review.price')} value={price} testID="manage-booking-price" /> : null}
+                    {row.client_note ? <ClientNoteRow label={t('booking.note.team')} text={row.client_note} testID="manage-booking-note" /> : null}
                     <KeyValueRow label={t('ops.bookings.details.number')} value={`#${row.id.slice(0, 8)}`} />
                 </ListGroup>
                 <ListGroup inset>

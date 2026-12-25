@@ -370,6 +370,13 @@ describe('«Вы записаны» (§5.5)', () => {
         expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/\/api\/bookings\/b-1\/calendar$/));
         openURL.mockRestore();
     });
+
+    test('several services: the price of all of them', async () => {
+        mockParams = { id: 'b-1', when: 'Ср, 9 декабря • 14:00–15:00', salon: 'Салон Ала-Тоо', master: 'Айбек Асанов' };
+        serve({ ...upcoming, services: [{ name_ru: 'Стрижка', price_from: 1000, price_to: 1500 }, { name_ru: 'Укладка', price_from: 300, price_to: 300 }] }, 'unavailable');
+        withClient(<BookingDoneScreen />);
+        expect((await screen.findByTestId('booking-done-price', {}, { timeout: 5000 })).props.children).toBe('Стоимость: 1300–1800 сом');
+    });
 });
 
 describe('«Вы записаны»: the reminders', () => {

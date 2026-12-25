@@ -422,7 +422,7 @@ Copy is ru / ky / en; existing strings are kept unless a new text is given. New 
 6. Anchor tabs (sticky under the header, canvas fill, hairline bottom): «Услуги / Мастера / Филиалы» (+ «О салоне» / «Салон жөнүндө» / «About» when there is a description). Active tab: ink text + 2 px ink underline. Tap scrolls (instant with reduced motion, else smooth 240 ms); scrolling updates the active tab.
 7. Services (§3.5) of the selected branch and audience, grouped by specialty; with `s` the group of that specialty comes first and is scrolled to. Master filter chip (when a master was preset): «Мастер: Гульнара Ташиева» with «×» «Убрать мастера» / «Чеберди алып салуу» / «Remove master» — only that master's services are listed.
 8. Masters: horizontal row of cards 150 wide (surface, radius 12, padding 12): avatar 40, name (2 lines), rating or nothing. Tap → sets the master filter chip and scrolls to services.
-9. Branches: rows (surface, radius 12) name `bodyStrong` + short address `caption`, then «Маршрут» and «Позвонить» icon buttons 44 (existing links and labels).
+9. Branches: rows (surface, radius 12) name `bodyStrong` + short address `caption`, the working hours by weekday in as few lines as the week has different days (today's line in ink) and the closed dates of the next two weeks (25.12.2026), then «Маршрут» and «Позвонить» icon buttons 44 (existing links and labels).
 10. About (if a description): text, 4 lines + «Ещё».
 11. `SummaryBar` (§3.5).
 

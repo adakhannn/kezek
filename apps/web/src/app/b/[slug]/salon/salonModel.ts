@@ -5,6 +5,7 @@
  * rules are easy to test and to mirror in the app (M3).
  */
 import { localDayAndMinutes, parseClockMinutes, type HoursInterval } from '@shared-client/availability';
+import { isAllDay } from '@shared-client/branchHours';
 import { isSpecialtySlug, type SpecialtySlug } from '@shared-client/rankings';
 
 import { filterStaffForServices, staffForBranch, type ServiceStaffLink, type WorkLocation } from '../bookingSelection';
@@ -223,6 +224,8 @@ export function chooseTimeHref({
 
 export type OpeningState =
     | { kind: 'open'; until: string }
+    /** Today round the clock. */
+    | { kind: 'allDay' }
     | { kind: 'opensAt'; at: string }
     | { kind: 'opensTomorrow'; at: string }
     | { kind: 'closedToday' }
@@ -249,6 +252,7 @@ export function openingState(hours: WeekHours | null | undefined, tz: string, no
     if (!hours || !Object.values(hours).some((list) => (list ?? []).length > 0)) return null;
     const local = localDayAndMinutes(now, tz);
     if (!local) return null;
+    if (isAllDay(hours[weekday(local.day)])) return { kind: 'allDay' };
     const today = intervalsOf(hours, local.day);
     const current = today.find((item) => local.minutes >= item.start && local.minutes < item.end);
     if (current) return { kind: 'open', until: current.endText.slice(0, 5) };

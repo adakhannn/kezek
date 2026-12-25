@@ -99,6 +99,20 @@ test('coming back to the tab reads the day again, and a failure then keeps what 
     expect(names()).toHaveLength(2);
 });
 
+test('a branch without masters says so, not that the salon has none', async () => {
+    mockDay.mockResolvedValue([]);
+    window.history.replaceState({ kezekBookingCalendar: { bizId: 'biz-1', date: '2026-10-19', branchId: 'branch-2' } }, '');
+    const { unmount } = render(<CalendarDaySection {...props} branches={[...props.branches, { id: 'branch-2', name: 'Юг' }]} />);
+    expect(await screen.findByText('В этом филиале нет мастеров')).toBeTruthy();
+    expect(screen.getByText('Выберите другой филиал или добавьте сюда мастера.')).toBeTruthy();
+    expect(screen.queryByText('Мастеров пока нет')).toBeNull();
+    unmount();
+
+    window.history.replaceState({ kezekBookingCalendar: { bizId: 'biz-1', date: '2026-10-19', branchId: 'all' } }, '');
+    render(<CalendarDaySection {...props} staff={[]} />);
+    expect(await screen.findByText('Мастеров пока нет')).toBeTruthy();
+});
+
 describe('the hour scale', () => {
     const at = (id: string, from: string, to: string) => visit(id, from, to);
 

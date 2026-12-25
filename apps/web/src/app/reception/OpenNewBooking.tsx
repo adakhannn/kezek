@@ -61,6 +61,7 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
                 branches={[{ id: 'laptop', name: desk.branch_name }]}
                 staff={options.staff.map((item) => ({ id: item.id, full_name: item.name }))}
                 services={services}
+                branchHasServices={options.services.length > 0}
                 branchId="laptop"
                 date={date}
                 staffId={staffId}

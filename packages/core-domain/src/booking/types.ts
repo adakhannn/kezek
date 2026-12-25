@@ -70,6 +70,8 @@ export type CreateBookingParams = {
     visitor_name?: string;
     /** The signed-in client's own number, asked for when neither the profile nor the account has one. */
     client_phone?: string;
+    /** What the client asks of the business with this visit (./clientNote). */
+    client_note?: string;
 };
 
 /**
@@ -90,6 +92,8 @@ export type CreateGuestBookingParams = {
     client_phone: string;
     client_email?: string | null;
     services?: BookingServiceItem[];
+    /** As in CreateBookingParams. */
+    client_note?: string;
 };
 
 /**

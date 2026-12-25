@@ -10,6 +10,7 @@ import {Button} from '@/components/ui/Button';
 import {ToastContainer} from '@/components/ui/Toast';
 import {useToast} from '@/hooks/useToast';
 import {logError} from '@/lib/log';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { staffSelectionHeaders } from '@/lib/staffSelection';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
@@ -143,6 +144,7 @@ export default function StaffAvatarUpload({
             }
             onUploaded?.(url);
             toast.showSuccess(t('staff.avatar.success.uploaded', 'Avatar updated'));
+            pagesChanged();
         } catch (error) {
             logError('StaffAvatarUpload', 'Error uploading avatar', error);
             const errorMessage = error instanceof Error ? error.message : t('staff.avatar.error.unknown', 'Unknown error');
@@ -175,6 +177,7 @@ export default function StaffAvatarUpload({
             }
             onUploaded?.('');
             toast.showSuccess(t('staff.avatar.success.removed', 'Avatar removed'));
+            pagesChanged();
         } catch (error) {
             logError('StaffAvatarUpload', 'Error removing avatar', error);
             toast.showError(t('staff.avatar.error.removeFailed', 'Error removing avatar. Please try again.'));

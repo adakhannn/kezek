@@ -99,7 +99,7 @@ export const ratingsEn = {
     'ratings.admin.compute': 'Compute results',
     'ratings.admin.recompute': 'Recompute',
     'ratings.admin.recomputeConfirm': 'Recompute the snapshot? Places will change and masters in the new top 10 will be notified.',
-    'ratings.admin.frozen': 'The snapshot exists and is frozen. Press «Recompute» to change it.',
+    'ratings.admin.frozen': 'The snapshot exists and is frozen. Press “Recompute” to change it.',
     'ratings.admin.computed': 'Results computed: {groups} groups, {published} published, {rows} places',
     'ratings.admin.computedAt': 'Computed {date}',
     'ratings.admin.groupLine': '{city} · {specialty}: {participants} masters, {reviews} reviews',

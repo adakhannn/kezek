@@ -1,7 +1,10 @@
 'use client';
 
+import { closureSentences, type ClosurePeriod } from '@shared-client/branchClosures';
+import { closuresAheadNotices, weekHoursLines, type WeekHours } from '@shared-client/branchHours';
 import { publicReviewRating } from '@shared-client/reviewRating';
 import { sameText } from '@shared-client/sameText';
+import type { VisitLocale } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
 import { type CSSProperties, useState } from 'react';
 
@@ -30,6 +33,7 @@ export function SalonIdentity({
     biz,
     reviews,
     opening,
+    onHours,
     t,
 }: {
     biz: PublicBusiness;
@@ -37,6 +41,8 @@ export function SalonIdentity({
     reviews: string;
     /** «Открыто до 20:00» etc., or null when the hours are unknown. */
     opening: string | null;
+    /** To the hours of the whole week in «Филиалы»; without it the line is plain text. */
+    onHours?: () => void;
     t: Translate;
 }) {
     const [photoOpen, setPhotoOpen] = useState(false);
@@ -72,9 +78,21 @@ export function SalonIdentity({
                     {opening ? (
                         <>
                             <span aria-hidden="true"> · </span>
-                            <span className="kz-tabular" data-testid="salon-opening" suppressHydrationWarning>
-                                {opening}
-                            </span>
+                            {onHours ? (
+                                <button
+                                    type="button"
+                                    onClick={onHours}
+                                    className="kz-tabular relative text-left underline decoration-dotted underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:text-[var(--text-primary)]"
+                                    data-testid="salon-opening"
+                                    suppressHydrationWarning
+                                >
+                                    {opening}
+                                </button>
+                            ) : (
+                                <span className="kz-tabular" data-testid="salon-opening" suppressHydrationWarning>
+                                    {opening}
+                                </span>
+                            )}
                         </>
                     ) : null}
                 </p>
@@ -269,11 +287,21 @@ export function branchRouteHref(branch: Pick<PublicBranch, 'address' | 'director
 export function BranchList({
     branches,
     biz,
+    hours = {},
+    closures = {},
+    today,
+    locale,
     formatName,
     t,
 }: {
     branches: readonly PublicBranch[];
     biz: PublicBusiness;
+    /** Weekly working hours by branch; a branch without any gets no lines. */
+    hours?: Record<string, WeekHours>;
+    closures?: Record<string, ClosurePeriod[]>;
+    /** The salon's own calendar day. */
+    today: string;
+    locale: VisitLocale;
     formatName: (name: string) => string;
     t: Translate;
 }) {
@@ -285,35 +313,71 @@ export function BranchList({
                 const route = branchRouteHref(branch);
                 const phone = resolvePublicContacts(biz, branch).phone;
                 return (
-                    <li key={branch.id} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="branch-row">
-                        <div className="min-w-0 flex-1">
-                            <p className="kz-type-body-strong truncate text-[var(--text-primary)]">{name}</p>
-                            {/* The address only when it says more than the name (audit U19: «ул. Ленина 5» twice). */}
-                            {branch.address && !sameText(shortAddress(branch.address), name) ? (
-                                <p className="kz-type-caption truncate text-[var(--text-secondary)]" title={branch.address}>
-                                    {shortAddress(branch.address)}
-                                </p>
+                    <li key={branch.id} className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="branch-row">
+                        <div className="flex items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                                <p className="kz-type-body-strong truncate text-[var(--text-primary)]">{name}</p>
+                                {/* The address only when it says more than the name (audit U19: «ул. Ленина 5» twice). */}
+                                {branch.address && !sameText(shortAddress(branch.address), name) ? (
+                                    <p className="kz-type-caption truncate text-[var(--text-secondary)]" title={branch.address}>
+                                        {shortAddress(branch.address)}
+                                    </p>
+                                ) : null}
+                            </div>
+                            {route ? (
+                                <a href={route} target="_blank" rel="noreferrer noopener" aria-label={t('business.page.routeTo', 'Маршрут: {branch}').replace('{branch}', name)} className={iconButton}>
+                                    <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" />
+                                        <circle cx="12" cy="9.5" r="2.5" strokeWidth={1.7} />
+                                    </svg>
+                                </a>
+                            ) : null}
+                            {phone ? (
+                                <a href={phoneHref(phone)} aria-label={t('business.page.callTo', 'Позвонить: {branch}').replace('{branch}', name)} className={iconButton}>
+                                    <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M5 4h3.5l1.6 4.2-2.2 1.4a11 11 0 006.5 6.5l1.4-2.2L20 15.5V19a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z" />
+                                    </svg>
+                                </a>
                             ) : null}
                         </div>
-                        {route ? (
-                            <a href={route} target="_blank" rel="noreferrer noopener" aria-label={t('business.page.routeTo', 'Маршрут: {branch}').replace('{branch}', name)} className={iconButton}>
-                                <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" />
-                                    <circle cx="12" cy="9.5" r="2.5" strokeWidth={1.7} />
-                                </svg>
-                            </a>
-                        ) : null}
-                        {phone ? (
-                            <a href={phoneHref(phone)} aria-label={t('business.page.callTo', 'Позвонить: {branch}').replace('{branch}', name)} className={iconButton}>
-                                <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M5 4h3.5l1.6 4.2-2.2 1.4a11 11 0 006.5 6.5l1.4-2.2L20 15.5V19a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z" />
-                                </svg>
-                            </a>
-                        ) : null}
+                        <BranchHours hours={hours[branch.id]} closures={closures[branch.id]} today={today} locale={locale} t={t} />
                     </li>
                 );
             })}
         </ul>
+    );
+}
+
+/** «Пн–Пт 09:00–20:00», «Сб 10:00–18:00», «Вс выходной» with today in ink, and the dates the branch is closed for in the next two weeks. */
+function BranchHours({ hours, closures, today, locale, t }: {
+    hours: WeekHours | undefined;
+    closures: ClosurePeriod[] | undefined;
+    today: string;
+    locale: VisitLocale;
+    t: Translate;
+}) {
+    const lines = weekHoursLines(hours, locale, today);
+    const closed = closuresAheadNotices(closures, today, locale, t);
+    if (!lines.length && !closed.length) return null;
+    return (
+        <div className="mt-2 space-y-1" data-testid="branch-hours">
+            {lines.length ? (
+                <dl aria-label={t('business.salon.hours')} className="kz-type-caption kz-tabular grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+                    {lines.map((line) => {
+                        const tone = line.today ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]';
+                        return (
+                            <div key={line.days} className="contents">
+                                <dt className={tone}>{line.daily ? t('business.salon.hoursDaily') : line.days}</dt>
+                                <dd className={tone}>{line.allDay ? t('business.salon.hoursAllDay') : line.hours ?? t('business.salon.hoursDayOff')}</dd>
+                            </div>
+                        );
+                    })}
+                </dl>
+            ) : null}
+            {closed.map((notice) => (
+                <p key={notice.text} className="kz-type-caption text-[var(--text-primary)]" data-testid="branch-closed-ahead">{closureSentences(notice.text, notice.note)}</p>
+            ))}
+        </div>
     );
 }
 

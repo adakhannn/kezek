@@ -196,7 +196,8 @@ describe('owner side', () => {
         render(withQuery(<ServiceEditScreen {...props(params)} />));
         expect(await screen.findByText('Для кого услуга')).toBeTruthy();
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Борода');
-        fireEvent.press(screen.getByTestId('service-branch-b1'));
+        // The only branch is chosen already.
+        expect(screen.getByTestId('service-branch-b1').props.accessibilityState.checked).toBe(true);
         fireEvent.press(screen.getByTestId('service-audience-men'));
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/services/create', expect.objectContaining({ method: 'POST' })));
@@ -210,7 +211,6 @@ describe('owner side', () => {
         expect(await screen.findByText('Для мужчин, как указано для бизнеса')).toBeTruthy();
         expect(screen.queryByTestId('service-audience-men')).toBeNull();
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Борода');
-        fireEvent.press(screen.getByTestId('service-branch-b1'));
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/services/create', expect.objectContaining({ method: 'POST' })));
         const body = JSON.parse((api.mock.calls.find(([e]) => e === '/services/create')![1] as RequestInit).body as string);

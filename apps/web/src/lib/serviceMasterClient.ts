@@ -1,3 +1,5 @@
+import { pagesChanged } from '@/lib/pagesChanged';
+
 /** Says whether the master performs the service (PUT …/masters, audit M19). The message to show, or null on success. */
 export async function saveServiceMaster(serviceId: string, staffId: string, enabled: boolean, fallback: string): Promise<string | null> {
     try {
@@ -7,7 +9,9 @@ export async function saveServiceMaster(serviceId: string, staffId: string, enab
             body: JSON.stringify({ staff_id: staffId, enabled }),
         });
         const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
-        return response.ok && json?.ok ? null : json?.message || fallback;
+        if (!response.ok || !json?.ok) return json?.message || fallback;
+        pagesChanged();
+        return null;
     } catch {
         return fallback;
     }

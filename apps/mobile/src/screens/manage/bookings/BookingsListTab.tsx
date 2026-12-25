@@ -25,6 +25,7 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { getServiceName } from '../../../utils/i18n';
+import { formatBookingPrice } from '../../booking/bookingFormat';
 import { runManagerBookingAction } from '../../dashboard/managerBookings';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import { PinnedMark } from '../clients/PinnedNotesNotice';
@@ -182,6 +183,7 @@ export default function BookingsListTab({
         const start = formatInTimeZone(new Date(row.start_at), timezone, 'HH:mm');
         const end = formatInTimeZone(new Date(row.end_at), timezone, 'HH:mm');
         const day = shortDate(row.start_at, timezone);
+        const price = formatBookingPrice(row, t);
         return (
             <View style={[styles.item, dimmed ? styles.dimmed : null]} testID={`bookings-row-${row.id}`}>
                 <ListRow
@@ -213,6 +215,18 @@ export default function BookingsListTab({
                         <Ionicons name="person-outline" size={14} color={colors.text.tertiary} />
                         <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.client')}: {clientLabel}</Text>
                     </View>
+                    {price ? (
+                        <View style={styles.person}>
+                            <Ionicons name="cash-outline" size={14} color={colors.text.tertiary} />
+                            <Text style={[ui.muted, styles.personText]} testID={`bookings-price-${row.id}`}>{price}</Text>
+                        </View>
+                    ) : null}
+                    {row.client_note ? (
+                        <View style={styles.person}>
+                            <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.text.tertiary} />
+                            <Text style={[ui.muted, styles.personText, styles.note]} numberOfLines={2} testID={`bookings-note-${row.id}`}>{t('booking.note.team')}: {row.client_note}</Text>
+                        </View>
+                    ) : null}
                     <Badge label={`#${row.id.slice(0, 8)}`} style={styles.id} />
                 </View>
                 <ClientContactActions phone={row.client_phone} />
@@ -332,6 +346,7 @@ const styles = StyleSheet.create({
     statusRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.xs },
     person: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     personText: { flexShrink: 1 },
+    note: { color: colors.text.primary },
     id: { marginTop: space.xxs },
     pagination: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
 });

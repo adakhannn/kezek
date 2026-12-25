@@ -5,7 +5,7 @@
 // only src/lib/notifications/notificationText.ts imports these. HTML values hold markup, and their
 // {placeholders} take HTML-escaped values.
 export const serverNotificationsEn = {
-    'server.notifications.titleHold': 'Slot on hold',
+    'server.notifications.titleHold': 'Booking awaiting confirmation',
     'server.notifications.titleConfirm': 'Booking confirmed',
     'server.notifications.titleCancel': 'Booking cancelled',
     'server.notifications.titleCancelByBusiness': 'The salon cancelled the booking',
@@ -61,6 +61,7 @@ export const serverNotificationsEn = {
     'server.notifications.clientName': 'Name',
     'server.notifications.bookedBy': 'Booked by',
     'server.notifications.clientPhone': 'Phone',
+    'server.notifications.clientNote': "Client's request",
     'server.notifications.clientUnknown': 'Client not specified',
     'server.notifications.contacts': 'Contacts',
     'server.notifications.phones': 'Phones',

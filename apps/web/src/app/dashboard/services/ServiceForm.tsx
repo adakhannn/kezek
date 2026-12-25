@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { validateName } from '@/lib/validation';
 
 type Branch = { id: string; name: string };
@@ -163,8 +164,9 @@ export default function ServiceForm({
                 name_ky: nameKy || null,
                 name_en: nameEn || null,
                 duration_min: duration,
-                price_from: priceFromNum,
-                price_to: priceToNum,
+                // One filled field is the price: the base keeps a range, and «500 – 0» is refused there.
+                price_from: priceFromNum || priceToNum,
+                price_to: priceToNum || priceFromNum,
                 active: !!form.active,
                 // A salon for one side: its services follow it, the stored value is kept as it is.
                 ...(businessAudience === 'all' ? { audience: form.audience ?? 'all' } : {}),
@@ -187,6 +189,7 @@ export default function ServiceForm({
             }
             // A new service: the list shows the next launch step (LaunchNextStepNotice).
             r.push(isEdit ? '/dashboard/services' : '/dashboard/services?saved=1');
+            pagesChanged();
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {
@@ -326,15 +329,17 @@ export default function ServiceForm({
                     <label className="text-sm font-medium text-[var(--text-secondary)]">
                         {t('services.form.branches', 'Филиалы *')}
                     </label>
-                    <button
-                        type="button"
-                        className="text-xs font-medium text-[var(--accent-text)] hover:underline"
-                        onClick={toggleAll}
-                    >
-                        {allSelected
-                            ? t('services.form.branchesClearAll', 'Снять все')
-                            : t('services.form.branchesSelectAll', 'Выбрать все')}
-                    </button>
+                    {branches.length > 1 ? (
+                        <button
+                            type="button"
+                            className="text-xs font-medium text-[var(--accent-text)] hover:underline"
+                            onClick={toggleAll}
+                        >
+                            {allSelected
+                                ? t('services.form.branchesClearAll', 'Снять все')
+                                : t('services.form.branchesSelectAll', 'Выбрать все')}
+                        </button>
+                    ) : null}
                 </div>
 
                 <div className="max-h-56 overflow-auto bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] p-4 space-y-2">

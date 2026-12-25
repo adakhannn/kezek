@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import BookingStatusBadge from '../../components/BookingStatusBadge';
@@ -25,7 +26,9 @@ import { localizedClientName } from '../../utils/clientName';
 import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { manageMenuFor, type ManageMenuItem } from '../manage/manageMenu';
-import { availableManagerActions } from './managerBookings';
+import type { LaunchChecklist, LaunchStepTarget } from '../manage/overview/overviewData';
+import { SetupNextStep } from '../manage/overview/SetupNextStep';
+import { availableManagerActions, FEED_PREVIEW, feedPreview } from './managerBookings';
 import OpenCancelRequestsSection from './OpenCancelRequestsSection';
 import type { Business, ManagerBooking, ManagerBookingAction, ManagerBookingsScope } from './types';
 
@@ -61,6 +64,11 @@ type Props = {
     pendingBookingId: string | null;
     onAction: (booking: ManagerBooking, action: ManagerBookingAction) => void;
     onOpenBooking: (bookingId: string) => void;
+    /** «Новая запись»: the owner's booking form for the chosen business. */
+    onCreateBooking: () => void;
+    /** The launch checklist while clients cannot book yet: its next step stands in place of «Новая запись». */
+    setup?: LaunchChecklist | null;
+    onOpenSetupStep: (target: LaunchStepTarget) => void;
     refreshing: boolean;
     onRefresh: () => Promise<void>;
     onOpenWeb: () => void;
@@ -74,13 +82,15 @@ type Props = {
 };
 
 /**
- * The Business tab: the header says «Бизнес», so the screen opens with the business itself
- * (switcher, name and role), then the management sections as an even grid with the rarely used ones
- * as a list under it, then today's bookings.
+ * The Business tab: the header says «Бизнес», so the screen opens with the business itself (switcher, name and role) and what the day
+ * needs: «Новая запись», what waits for a decision, the nearest visits of today. The management sections follow as an even grid with the
+ * rarely used ones as a list under it.
  */
 export function DashboardScreenSections(props: Props) {
     const { t, locale } = useLanguage();
     const { businesses, business, bookings, scope, timezone } = props;
+    // «Показать все» holds for this business and tab only.
+    const [expandedFeed, setExpandedFeed] = useState<string | null>(null);
 
     if (!business) {
         return (
@@ -98,6 +108,11 @@ export function DashboardScreenSections(props: Props) {
     const tiles = menu.filter((item) => !item.rare);
     const rare = menu.filter((item) => item.rare);
     const allBookings = menu.find((item) => item.key === 'bookings');
+    const allSteps = menu.find((item) => item.key === 'overview');
+    const feedKey = `${business.id}:${scope}`;
+    const preview = feedPreview(bookings, props.now, FEED_PREVIEW);
+    const collapsed = expandedFeed !== feedKey && preview.length < bookings.length;
+    const shown = collapsed ? preview : bookings;
 
     return (
         <Screen tabBar refreshing={props.refreshing} onRefresh={props.onRefresh} testID="dashboard-screen">
@@ -125,56 +140,20 @@ export function DashboardScreenSections(props: Props) {
                 </Card>
             </View>
 
+            {props.setup ? (
+                <SetupNextStep checklist={props.setup} onOpenStep={props.onOpenSetupStep} onOpenAll={() => { if (allSteps) props.onOpenManage(allSteps); }} />
+            ) : (
+                <Button
+                    title={t('ops.bookings.new')}
+                    onPress={props.onCreateBooking}
+                    leadingIcon={<Ionicons name="add" size={20} color={colors.accent.onFill} />}
+                    fullWidth
+                    testID="dashboard-new-booking"
+                />
+            )}
+
             <BookingsToDecideSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} />
             <OpenCancelRequestsSection bizId={business.id} timezone={props.timezone ?? business.tz ?? null} onOpenBooking={props.onOpenBooking} />
-
-            {menu.length > 0 ? (
-                <Section title={t('manager.manage.sectionTitle')}>
-                    {/* Rows of two equal cells: MotionPressable styles its inner view, so the cell
-                        width is set on a wrapper here, not on the pressable. */}
-                    <View style={styles.grid} testID="manage-menu">
-                        {Array.from({ length: Math.ceil(tiles.length / 2) }, (_, row) => tiles.slice(row * 2, row * 2 + 2)).map((pair) => (
-                            <View key={pair[0].key} style={styles.gridRow}>
-                                {pair.map((item) => (
-                            <View key={item.key} style={styles.gridCell}>
-                            <MotionPressable
-                                key={item.key}
-                                onPress={() => props.onOpenManage(item)}
-                                accessibilityRole="button"
-                                accessibilityLabel={t(item.label)}
-                                style={styles.tile}
-                                testID={`manage-${item.key}`}
-                            >
-                                <View style={styles.tileIcon}>
-                                    <Ionicons name={item.icon} size={18} color={colors.text.primary} />
-                                </View>
-                                <Text style={styles.tileLabel} numberOfLines={2}>{t(item.label)}</Text>
-                            </MotionPressable>
-                            </View>
-                                ))}
-                                {pair.length === 1 ? <View style={styles.gridCell} /> : null}
-                            </View>
-                        ))}
-                    </View>
-                    {rare.length > 0 || props.hiddenSections ? (
-                        <ListGroup testID="manage-menu-rare">
-                            {rare.map((item) => (
-                                <ListRow
-                                    key={item.key}
-                                    icon={`${item.icon}-outline` as keyof typeof Ionicons.glyphMap}
-                                    iconTone="neutral"
-                                    title={t(item.label)}
-                                    onPress={() => props.onOpenManage(item)}
-                                    testID={`manage-${item.key}`}
-                                />
-                            ))}
-                            {props.hiddenSections ? (
-                                <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
-                            ) : null}
-                        </ListGroup>
-                    ) : null}
-                </Section>
-            ) : null}
 
             <Section
                 title={t('manager.feed.title')}
@@ -196,7 +175,7 @@ export function DashboardScreenSections(props: Props) {
                     <ErrorState compact title={t('manager.feed.loadError')} onRetry={props.onRetryBookings} />
                 ) : bookings.length > 0 ? (
                     <View style={styles.bookings}>
-                        {bookings.map((booking) => {
+                        {shown.map((booking) => {
                             const actions = availableManagerActions(booking, props.now);
                             const pending = props.pendingBookingId === booking.id;
                             return (
@@ -246,7 +225,15 @@ export function DashboardScreenSections(props: Props) {
                                 </Card>
                             );
                         })}
-                        {props.hasMore ? (
+                        {collapsed ? (
+                            <Button
+                                title={t('manager.feed.showAll')}
+                                onPress={() => setExpandedFeed(feedKey)}
+                                variant="outline"
+                                fullWidth
+                                testID="manager-feed-show-all"
+                            />
+                        ) : props.hasMore ? (
                             <Button
                                 title={t('manager.feed.loadMore')}
                                 onPress={props.onLoadMore}
@@ -267,6 +254,54 @@ export function DashboardScreenSections(props: Props) {
                     />
                 )}
             </Section>
+
+            {menu.length > 0 ? (
+                <Section title={t('manager.manage.sectionTitle')}>
+                    {/* Rows of two equal cells: MotionPressable styles its inner view, so the cell
+                        width is set on a wrapper here, not on the pressable. */}
+                    <View style={styles.grid} testID="manage-menu">
+                        {Array.from({ length: Math.ceil(tiles.length / 2) }, (_, row) => tiles.slice(row * 2, row * 2 + 2)).map((pair) => (
+                            <View key={pair[0].key} style={styles.gridRow}>
+                                {pair.map((item) => (
+                            <View key={item.key} style={styles.gridCell}>
+                            <MotionPressable
+                                key={item.key}
+                                onPress={() => props.onOpenManage(item)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t(item.label)}
+                                style={styles.tile}
+                                testID={`manage-${item.key}`}
+                            >
+                                <View style={styles.tileIcon}>
+                                    <Ionicons name={item.icon} size={18} color={colors.text.primary} />
+                                </View>
+                                <Text style={styles.tileLabel} numberOfLines={2}>{t(item.label)}</Text>
+                            </MotionPressable>
+                            </View>
+                                ))}
+                                {pair.length === 1 ? <View style={styles.gridCell} /> : null}
+                            </View>
+                        ))}
+                    </View>
+                    {rare.length > 0 || props.hiddenSections ? (
+                        <ListGroup testID="manage-menu-rare">
+                            {rare.map((item) => (
+                                <ListRow
+                                    key={item.key}
+                                    icon={`${item.icon}-outline` as keyof typeof Ionicons.glyphMap}
+                                    iconTone="neutral"
+                                    title={t(item.label)}
+                                    onPress={() => props.onOpenManage(item)}
+                                    testID={`manage-${item.key}`}
+                                />
+                            ))}
+                            {props.hiddenSections ? (
+                                <ListRow icon="eye-off-outline" title={t('sections.more', { count: props.hiddenSections })} onPress={props.onOpenSections} testID="manage-more-sections" />
+                            ) : null}
+                        </ListGroup>
+                    ) : null}
+                </Section>
+            ) : null}
 
             <ListGroup>
                 <ListRow

@@ -28,6 +28,8 @@ type UseGuestBookingParams = {
     services: Service[];
     staffId: string;
     branchId: string;
+    /** What the guest asks for with this visit, as it is sent. */
+    clientNote?: string;
     t: (key: string, fallback?: string) => string;
     /** The request goes out: from now on only the server knows about this time. */
     onBookingSent?: () => void;
@@ -39,7 +41,7 @@ type UseGuestBookingParams = {
 };
 
 export function useGuestBooking(params: UseGuestBookingParams) {
-    const { bizId, businessTz, services, staffId, branchId, t, onBookingSent, onBookingCreated, onSlotUnavailable, feedback } = params;
+    const { bizId, businessTz, services, staffId, branchId, clientNote, t, onBookingSent, onBookingCreated, onSlotUnavailable, feedback } = params;
     const { locale } = useLanguage();
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -221,6 +223,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 start_at: startISO,
                 client_name: name,
                 client_phone: phone,
+                ...(clientNote ? { client_note: clientNote } : {}),
             };
             const requestBody =
                 services.length === 1

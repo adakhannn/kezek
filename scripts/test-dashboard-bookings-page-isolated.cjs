@@ -2,7 +2,8 @@
 // booking tables and the production business-manager predicates checks what the dashboard list now
 // gets from one read: search over the whole history (beyond the first page), literal matching,
 // phone digits across formats, id prefixes, ordered disjoint pages, the total of matches, filters,
-// profile names, visits of the live queue, and that only managers of the business (or the service role) can call it.
+// profile names, visits of the live queue, the client's wish, the price of the visit, and that only managers of the business (or the
+// service role) can call it.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -70,9 +71,10 @@ let created = false;
             create table public.super_admins_legacy(user_id uuid);
             create table public.profiles(id uuid primary key, full_name text);
             create table public.staff(id uuid primary key, biz_id uuid, full_name text);
-            create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text);
+            create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text,
+                price_from integer not null default 0, price_to integer not null default 0);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
-                service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text, source text,
+                service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text, client_note text, source text,
                 status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null);
             create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null,
                 service_id uuid not null, duration_min integer not null, order_index integer default 0 not null);
@@ -123,7 +125,7 @@ let created = false;
             create table public.booking_events(booking_id uuid not null, old_status text, new_status text, created_at timestamptz not null default now());`);
         await sql(['private.booking_correction_until(uuid)', 'private.booking_correctable_until(public.bookings)'].map(liveFunctionSql).join('\n'));
         await applyStatusCorrection(sql);
-        // 20261231690000: the visits of the live queue are named.
+        // 20261231690000: the visits of the live queue are named. 20261231760000: the client's wish and the price of the visit.
         await sql(liveFunctionSql('public.dashboard_bookings_page(uuid,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,integer,integer)'));
 
         const page = async (args, who = manager) => JSON.parse(await sql(`${as('authenticated', who)} ${callA(args)}`));
@@ -176,6 +178,14 @@ let created = false;
         const complexRow = (await page(`p_search => 'маникюр'`)).rows;
         assert.deepEqual(complexRow.map((row) => row.id), [complex]);
         assert.deepEqual(complexRow[0].booking_services.map((item) => item.service.name_ru), ['Стрижка', 'Маникюр']);
+        assert.deepEqual([complexRow[0].price_from, complexRow[0].price_to, complexRow[0].client_note], [null, null, null], 'no price is not zero');
+        await sql(`update public.services set price_from = 300, price_to = 300 where id = '${haircut}';
+            update public.services set price_from = 500, price_to = 800 where id = '${manicure}';
+            update public.bookings set client_note = 'Без разговоров' where id = '${complex}'`);
+        const priced = (await page(`p_search => 'маникюр'`)).rows[0];
+        assert.deepEqual([priced.price_from, priced.price_to, priced.client_note], [800, 1100, 'Без разговоров'], 'every service of the visit');
+        const single = (await page(`p_search => 'айгерим старая'`)).rows[0];
+        assert.deepEqual([single.price_from, single.price_to], [300, 300], 'one service, without lines');
         const legacyRow = (await page(`p_search => 'жылдыз'`)).rows;
         assert.deepEqual(legacyRow.map((row) => [row.id, row.client_name]), [[legacy, 'Жылдыз Профиль']]);
 

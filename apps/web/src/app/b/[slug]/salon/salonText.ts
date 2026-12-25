@@ -48,6 +48,8 @@ export function openingText(state: OpeningState, t: Translate): string {
     switch (state.kind) {
         case 'open':
             return t('business.salon.openUntil').replace('{time}', state.until);
+        case 'allDay':
+            return t('business.salon.openAllDay');
         case 'opensAt':
             return t('business.salon.opensAt').replace('{time}', state.at);
         case 'opensTomorrow':

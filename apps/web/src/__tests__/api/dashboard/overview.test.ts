@@ -60,6 +60,8 @@ function adminWith(overrides: Record<string, unknown> = {}) {
     } as never);
 }
 
+const read = (headers: Record<string, string> = {}) => GET(new Request('http://localhost/api/dashboard/overview', { headers }));
+
 describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -75,7 +77,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             business: { name: 'Low Fade', slug: 'low-fade', tz: 'Asia/Bishkek', rating_score: 61.5, owner_id: 'u-1' },
         });
 
-        const response = await GET();
+        const response = await read();
         const body = await response.json();
 
         expect(response.status).toBe(200);
@@ -84,7 +86,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             staffApplications: { pending: 2 }, bizName: 'Low Fade', timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 2,
             servicesActive: 1, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
             ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
-            launchChecklist: { ready: true, next: 'contacts' },
+            launchChecklist: { ready: true, bookable: true, next: 'contacts' },
             // The owner has no card of their own: «Я сам работаю мастером» is offered.
             canAddSelfAsStaff: true,
         });
@@ -107,9 +109,21 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             business: { name: 'Low Fade', tz: 'Asia/Bishkek', owner_id: 'owner-1' },
         });
 
-        const body = await (await GET()).json();
+        const body = await (await read()).json();
 
-        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
+        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, bookable: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
+    });
+
+    test('a caller that shows another business gets 409, not the numbers of the current one', async () => {
+        const current = '11111111-1111-4111-8111-111111111111';
+        const supabase = supabaseWith({ bookings: 0 });
+        getBizContextForManagers.mockResolvedValue({ supabase, bizId: current, userId: 'u-1', business: { name: 'Low Fade', tz: 'Asia/Bishkek' } });
+
+        const refused = await read({ 'X-Kezek-Biz-Id': '22222222-2222-4222-8222-222222222222' });
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ ok: false, error: 'business_mismatch' });
+        expect(supabase.from).not.toHaveBeenCalled();
+        expect((await read({ 'X-Kezek-Biz-Id': current })).status).toBe(200);
     });
 
     test('a failed count is an error, not zeros (FE-08)', async () => {
@@ -120,7 +134,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             business: { name: 'Low Fade', tz: 'Asia/Bishkek' },
         });
 
-        const response = await GET();
+        const response = await read();
 
         expect(response.status).toBe(500);
         expect((await response.json()).ok).toBe(false);
@@ -135,7 +149,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             business: { name: 'Low Fade', tz: 'Asia/Bishkek' },
         });
 
-        expect((await GET()).status).toBe(500);
+        expect((await read()).status).toBe(500);
     });
 
     test('the loader picks the business formula over the global one', async () => {

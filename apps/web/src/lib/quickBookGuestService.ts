@@ -14,6 +14,8 @@ export type QuickBookGuestInput = {
     client_name: string;
     client_phone: string;
     client_email?: string | null;
+    /** What the guest asks for with this visit (bookings.client_note). */
+    client_note?: string;
     /** The language the guest booked in (B-005), null = not known. Stored as bookings.client_locale (20261231260000). */
     client_locale?: ServerLocale | null;
 };

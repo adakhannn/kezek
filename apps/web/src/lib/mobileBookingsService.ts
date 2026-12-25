@@ -41,14 +41,20 @@ type BookingListBusiness = {
     tz?: string | null;
 };
 
+type BookingLineService = {
+    name_ru: string | null;
+    name_ky?: string | null;
+    name_en?: string | null;
+    duration_min?: number | null;
+    price_from?: number | null;
+    price_to?: number | null;
+};
+
 type BookingServiceLine = {
     service_id?: string | null;
     order_index?: number | null;
     duration_min?: number | null;
-    service:
-        | { name_ru: string | null; name_ky?: string | null; name_en?: string | null; duration_min?: number | null }
-        | Array<{ name_ru: string | null; name_ky?: string | null; name_en?: string | null; duration_min?: number | null }>
-        | null;
+    service: BookingLineService | BookingLineService[] | null;
 };
 
 type BookingReviewRow = {
@@ -115,6 +121,7 @@ type BookingDetailsRow = {
     service_id?: string | null;
     client_id?: string | null;
     client_name?: string | null;
+    client_note?: string | null;
     for_other?: boolean | null;
     promotion_applied?: unknown;
     subscription_applied?: unknown;
@@ -248,6 +255,7 @@ export function mapBookingServices(lines: BookingServiceLine[] | null | undefine
                 name_ky: service?.name_ky ?? null,
                 name_en: service?.name_en ?? null,
                 duration_min: line.duration_min ?? service?.duration_min ?? null,
+                ...(service?.price_from !== undefined ? { price_from: service.price_from, price_to: service.price_to ?? null } : {}),
             };
         })
         .filter((line) => line.name_ru !== '' || !!line.name_ky || !!line.name_en);
@@ -533,11 +541,12 @@ export async function getMobileBookingDetails({
                         service_id,
                         client_id,
                         client_name,
+                        client_note,
                         for_other,
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to),
-                        booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
+                        booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to)),
                         staff:staff(full_name, user_id, is_active),
                         branch:branches(name, address, lat, lon, contact_phone, contact_whatsapp, inherit_business_contacts),
                         business:businesses(name, slug, phones, contact_phone, contact_whatsapp, tz),
@@ -661,6 +670,7 @@ export async function getMobileBookingDetails({
             ...(isClient
                 ? { review, can_review: canLeaveReview(row, review, now), ...(row.for_other && row.client_name ? { visitor_name: row.client_name } : {}) }
                 : { can_review: false, client_name: row.client_name ?? null }),
+            ...(row.client_note ? { client_note: row.client_note } : {}),
             ...rebook,
             ...cancellation,
             ...move,

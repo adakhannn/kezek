@@ -253,14 +253,28 @@ function installCancelBooking(query) {
 }
 
 /**
- * public.create_confirmed_booking as it is now, with the step that books one master (20261231730000). For «Любой мастер» it also asks
+ * public.create_confirmed_booking as it is now, with the step that books one master (20261231730000) and the client's wish
+ * (20261231760000). For «Любой мастер» it also asks
  * the schedule and the live queue: scripts/test-queue-and-slots-db.mjs covers that on the full chain.
  */
 function installClientBooking(query) {
     return query(['create schema if not exists private;',
+        'alter table public.bookings add column if not exists client_note text;',
+        liveFunctionSql('private.booking_client_note(jsonb)'),
         liveFunctionSql('private.client_booking_take(uuid,uuid,uuid,timestamp with time zone,uuid,jsonb,uuid,text,text,text,boolean)'),
         liveFunctionSql('private.booking_master_refused(text,text)'),
         liveFunctionSql('public.create_confirmed_booking(uuid,jsonb,text,uuid)')].join('\n'));
+}
+
+const CLIENT_NOTE_MIGRATION = '20261231760000_booking_client_note.sql';
+
+/** The client's wish on a booking (20261231760000): the column, and the trigger that takes it away with the client's other data. */
+function installClientNote(query) {
+    const text = fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', CLIENT_NOTE_MIGRATION), 'utf8').replace(/\r/g, '');
+    const trigger = /^create trigger booking_client_note_forget\n[^;]+;$/m.exec(text);
+    if (!trigger) throw new Error(`${CLIENT_NOTE_MIGRATION}: the trigger was not found`);
+    return query(['create schema if not exists private;', 'alter table public.bookings add column if not exists client_note text;',
+        liveFunctionSql('private.booking_client_note_forget()'), trigger[0]].join('\n'));
 }
 
 // Whoever offers, takes or moves a booking of a client asks the two rules below.
@@ -441,6 +455,7 @@ module.exports = {
     functionName,
     installCancelBooking,
     installClientBooking,
+    installClientNote,
     installLiveFunction,
     installOnlineRules,
     lastJsonLine,

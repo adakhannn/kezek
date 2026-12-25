@@ -45,6 +45,13 @@ export type AvailabilityWindow = { start: string; end: string };
 export type FreeRange = { start: string; end: string };
 export type HoursInterval = { start: string; end: string };
 
+/** The working hours of a day without its breaks: 09:00–20:00 with a break at 13:00–14:00 is open 09:00–13:00 and 14:00–20:00. */
+export function hoursWithoutBreaks(hours: readonly HoursInterval[], breaks: readonly HoursInterval[]): HoursInterval[] {
+    return breaks.reduce<HoursInterval[]>((open, pause) => open.flatMap((item) => (pause.end <= item.start || pause.start >= item.end
+        ? [item]
+        : [{ start: item.start, end: pause.start }, { start: pause.end, end: item.end }].filter((part) => part.start < part.end))), [...hours]);
+}
+
 /** Dictionary keys of the strip's text alternative (ru/ky/en in both apps' `common` dictionaries). */
 export type AvailabilityTextKey = 'availability.free' | 'availability.more' | 'availability.none';
 

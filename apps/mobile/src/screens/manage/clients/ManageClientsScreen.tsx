@@ -35,9 +35,9 @@ import {
     clientsFailure,
     fetchClientsPage,
     visitWhen,
-    type ClientListItem,
     type ClientSort,
 } from './clientsData';
+import ClientAddSheet from './ClientAddSheet';
 import ClientsImportSheet from './ClientsImportSheet';
 
 const lastPageOf = (total: number) => Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE));
@@ -45,7 +45,8 @@ const lastPageOf = (total: number) => Math.max(1, Math.ceil(total / CLIENTS_PAGE
 /**
  * «Клиенты» of the business (the website's /dashboard/clients, client card step 1): search over the whole
  * history (name, phone from 3 digits, e-mail), sort by last visit / visits / spent, pages; a row opens
- * the client's card; «Загрузить из файла» adds the owner's list from a CSV. Owner only: 403 to anyone else.
+ * the client's card; «Добавить клиента» adds one before the first booking, «Загрузить из файла» the owner's list
+ * from a CSV. Owner only: 403 to anyone else.
  */
 export default function ManageClientsScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -59,6 +60,7 @@ export default function ManageClientsScreen() {
     const [page, setPage] = useState(1);
     const [refreshing, setRefreshing] = useState(false);
     const [importing, setImporting] = useState(false);
+    const [adding, setAdding] = useState(false);
 
     // Typing is debounced; a new search starts on page 1.
     useEffect(() => {
@@ -84,7 +86,11 @@ export default function ManageClientsScreen() {
     }, [data, query.isPlaceholderData, page]);
 
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
-    const open = (item: ClientListItem) => navigation.navigate('ManageClientCard', { ...routeParams, clientRef: clientCardRef(item.key) });
+    const openCard = (key: string) => navigation.navigate('ManageClientCard', { ...routeParams, clientRef: clientCardRef(key) });
+    const showNew = () => {
+        setPage(1);
+        void queryClient.invalidateQueries({ queryKey: ['manage-clients', params.bizId] });
+    };
     const onRefresh = async () => {
         setRefreshing(true);
         try { await query.refetch(); } finally { setRefreshing(false); }
@@ -129,8 +135,8 @@ export default function ManageClientsScreen() {
                                 item.lastVisitAt
                                     ? t('clientCard.list.lastVisit', { date: clientDate(item.lastVisitAt, t, params.tz) })
                                     : t('clientCard.list.noVisitsYet'),
-                                translatePlural(t, 'clientCard.visits', item.visits),
-                            ].join(' · '),
+                                item.visits > 0 ? translatePlural(t, 'clientCard.visits', item.visits) : null,
+                            ].filter(Boolean).join(' · '),
                         ].filter((line): line is string => !!line);
                         return (
                             <ListRow
@@ -141,11 +147,11 @@ export default function ManageClientsScreen() {
                                 subtitleNumberOfLines={lines.length}
                                 trailing={(
                                     <View style={styles.trailing}>
-                                        <Text style={styles.spent}>{formatMoney(item.spent, t)}</Text>
+                                        {item.visits > 0 || item.spent > 0 ? <Text style={styles.spent}>{formatMoney(item.spent, t)}</Text> : null}
                                         {item.kind === 'guest' ? <StatusPill label={t('clientCard.guest')} tone="neutral" /> : null}
                                     </View>
                                 )}
-                                onPress={() => open(item)}
+                                onPress={() => openCard(item.key)}
                                 accessibilityHint={t('clientCard.list.openHint')}
                                 testID={`client-row-${index}`}
                             />
@@ -174,6 +180,16 @@ export default function ManageClientsScreen() {
                 />
             ) : null}
             <Section gap={space.md}>
+                {failure ? null : (
+                    <Button
+                        title={t('clientCard.add.button')}
+                        onPress={() => setAdding(true)}
+                        leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
+                        fullWidth
+                        disabled={isOffline}
+                        testID="clients-add"
+                    />
+                )}
                 <Input
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -203,10 +219,14 @@ export default function ManageClientsScreen() {
                 visible={importing}
                 bizId={params.bizId}
                 onClose={() => setImporting(false)}
-                onImported={() => {
-                    setPage(1);
-                    void queryClient.invalidateQueries({ queryKey: ['manage-clients', params.bizId] });
-                }}
+                onImported={showNew}
+            />
+            <ClientAddSheet
+                visible={adding}
+                bizId={params.bizId}
+                onClose={() => setAdding(false)}
+                onAdded={(key) => { setAdding(false); showNew(); openCard(key); }}
+                onOpenCard={(key) => { setAdding(false); openCard(key); }}
             />
         </Screen>
     );

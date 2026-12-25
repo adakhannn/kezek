@@ -144,11 +144,11 @@ test('salons with one long name differ by the address; a short name leaves the d
 
 describe('no text tells the client to type a word the inbox takes as a command', () => {
     test.each([['ru', serverWhatsAppAssistantRu], ['ky', serverWhatsAppAssistantKy], ['en', serverWhatsAppAssistantEn]] as const)('%s', (_locale, d) => {
-        const word = [...d['server.whatsAppAssistant.choose.stayHint'].matchAll(/«([^»{]+)»/g)].map((m) => m[1]);
+        const word = [...d['server.whatsAppAssistant.choose.stayHint'].matchAll(/[«“]([^»”{]+)[»”]/g)].map((m) => m[1]);
         expect(word).toHaveLength(1);
         expect(isCancelText(word[0])).toBe(true);
         for (const [key, value] of Object.entries(d)) {
-            for (const [, quoted] of value.matchAll(/«([^»]+)»/g)) expect([key, parseInboxCommand(quoted).command]).toEqual([key, 'booking_info']);
+            for (const [, quoted] of value.matchAll(/[«“]([^»”]+)[»”]/g)) expect([key, parseInboxCommand(quoted).command]).toEqual([key, 'booking_info']);
         }
     });
 });
@@ -159,7 +159,7 @@ describe('the words the texts offer for another business open the list', () => {
     ] as const)('%s', (_locale, d, phrase) => {
         expect(isSwitchSalonText(phrase)).toBe(true);
         for (const key of ['welcome', 'choose.notFound', 'choose.unavailable'] as const) {
-            expect(d[`server.whatsAppAssistant.${key}`]).toContain(`«${phrase}»`);
+            expect(d[`server.whatsAppAssistant.${key}`]).toMatch(new RegExp(`[«“]${phrase}[»”]`));
         }
     });
 

@@ -1,9 +1,10 @@
-import type { ClientCard, ClientsPage, ClientSort } from './clientCardTypes';
+import type { ClientCard, ClientCardPackageSale, ClientKind, ClientsPage, ClientSort } from './clientCardTypes';
 
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { BusinessAccessReadError, listManagedBusinessRoles } from '@/lib/businessManagerAccess';
 import { logWarn } from '@/lib/log';
+import { readSectionRows, sectionOff } from '@/lib/sections/businessSections';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
 /**
@@ -93,6 +94,28 @@ export async function readViewerRole(admin: DbTableClient, userId: string, bizId
         if (!(error instanceof BusinessAccessReadError)) {
             logWarn('BusinessClientCard', 'viewer role was not read', { error: error instanceof Error ? error.message : 'unknown' });
         }
+        return null;
+    }
+}
+
+/**
+ * Whether «Продать пакет» belongs on the card: the owner keeps «Пакеты визитов» on and at least one package is on sale. The sale itself
+ * checks everything again. Unread: no button, the card still opens.
+ */
+export async function readPackageSale(admin: DbTableClient, bizId: string, kind: ClientKind): Promise<ClientCardPackageSale | null> {
+    try {
+        const [rows, plans] = await Promise.all([
+            readSectionRows(admin, bizId),
+            admin.from('visit_package_plans').select('id').eq('biz_id', bizId).eq('is_active', true).limit(1),
+        ]);
+        if (plans.error) {
+            logWarn('BusinessClientCard', 'packages on sale were not read', { code: plans.error.code ?? 'unknown' });
+            return null;
+        }
+        if (sectionOff(rows, 'visit_packages') || !plans.data?.length) return null;
+        return kind === 'guest' ? 'account_needed' : 'ready';
+    } catch (error) {
+        logWarn('BusinessClientCard', 'packages on sale were not read', { error: error instanceof Error ? error.message : 'unknown' });
         return null;
     }
 }

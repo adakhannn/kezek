@@ -21,9 +21,11 @@ import { SkeletonCard } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { space } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
+import { useRereadOnReturn } from '../../hooks/useRereadOnReturn';
 import { useLanguage } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import type { RootStackParamList } from '../../navigation/types';
+import { AddBranchFirst } from '../manage/catalog/AddBranchFirst';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import { announceNextLaunchStep } from '../manage/overview/launchNav';
 import { fetchOverview } from '../manage/overview/overviewData';
@@ -80,13 +82,19 @@ export default function ManageStaffNewScreen() {
             if (error) throw error;
             return (data ?? []) as { id: string; name: string }[];
         },
+        // A card that is linked to an account has its branch already.
+        enabled: !linkStaffId,
+        // A branch added a minute ago is offered at once.
+        staleTime: 0,
     });
+    // The branch is added on another screen: coming back reads the list again.
+    useRereadOnReturn(branches.data?.length === 0, branches.refetch);
     // Whether «Я сам работаю мастером» is offered: the same answer as the owner home.
     const overview = useQuery({
         queryKey: ['manage-overview', params.bizId],
         queryFn: async () => {
             await ensureCurrentBusiness(params.bizId);
-            return fetchOverview();
+            return fetchOverview(params.bizId);
         },
         enabled: !linkStaffId,
     });
@@ -103,20 +111,24 @@ export default function ManageStaffNewScreen() {
 
     const doSearch = async () => {
         const normalized = q.trim();
+        // The person chosen in the former search is not in the new one.
+        setResults([]);
+        setSelectedUserId('');
+        setHasSearched(false);
+        setInvitation(null);
         if (!normalized) {
-            setResults([]);
-            setSelectedUserId('');
-            setHasSearched(false);
             setSearchError(t('manageStaff.staff.new.table.empty.enterQuery'));
             return;
         }
         setLoading(true);
         setSearchError(null);
-        setHasSearched(true);
         try {
-            setResults(await searchUsers(params.bizId, normalized));
+            const found = await searchUsers(params.bizId, normalized);
+            setResults(found);
+            // An exact phone or e-mail finds one person: there is nobody to choose between.
+            if (found.length === 1) setSelectedUserId(found[0].id);
+            setHasSearched(true);
         } catch (error) {
-            setResults([]);
             setSearchError(staffErrorMessage(error, t('manageStaff.searchFailed'), t));
         } finally {
             setLoading(false);
@@ -132,6 +144,11 @@ export default function ManageStaffNewScreen() {
                 ? await inviteToStaffCard(params.bizId, { userId: selectedUserId, staffId: linkStaffId })
                 : await createStaffFromUser(params.bizId, { userId: selectedUserId, branchId, isActive });
             setInvitation(result.status === 'already_staff' ? 'already_staff' : 'pending');
+            // Sent: the form is ready for the next person.
+            setQ('');
+            setResults([]);
+            setSelectedUserId('');
+            setHasSearched(false);
             await refreshLists();
         } catch (error) {
             if (showPlanError(error)) return;
@@ -179,49 +196,52 @@ export default function ManageStaffNewScreen() {
         }
     };
 
-    if (branches.isLoading) {
-        return (
-            <Screen>
-                <SkeletonCard lines={2} />
-                <SkeletonCard lines={3} />
-            </Screen>
-        );
-    }
-    if (branches.error) {
-        return (
-            <Screen>
-                <ErrorState
-                    title={t('manageStaff.loadError')}
-                    message={staffErrorMessage(branches.error, t('staff.checkConnection'), t)}
-                    onRetry={() => void branches.refetch()}
-                />
-            </Screen>
-        );
-    }
-
     const branchList = branches.data ?? [];
+    if (!linkStaffId && branchList.length === 0) {
+        if (branches.isFetching) {
+            return (
+                <Screen>
+                    <SkeletonCard lines={2} />
+                    <SkeletonCard lines={3} />
+                </Screen>
+            );
+        }
+        // Without a connection the read waits: nothing loads, there is no error and no list. That is not «no branch».
+        if (branches.error || !branches.data) {
+            return (
+                <Screen>
+                    <ErrorState
+                        title={t('manageStaff.loadError')}
+                        message={staffErrorMessage(branches.error, t('staff.checkConnection'), t)}
+                        onRetry={() => void branches.refetch()}
+                    />
+                </Screen>
+            );
+        }
+        return (
+            <Screen testID="manage-staff-new-no-branch">
+                <AddBranchFirst onAdd={() => navigation.navigate('ManageBranchEdit', routeParams)} />
+            </Screen>
+        );
+    }
     const showByName = !linkStaffId && mode === 'byName';
     const footer = showByName
         ? { title: t('manageStaff.staff.new.byName.submit'), onPress: () => void addByName(), testID: 'manage-staff-new-by-name-submit' }
         : {
-            title: t(linkStaffId ? 'manageStaff.staff.new.link.submit' : 'manageStaff.staff.new.create.button'),
+            title: t('manageStaff.staff.new.link.submit'),
             onPress: () => void invite(),
             testID: 'manage-staff-new-create',
         };
 
     const branchSection = linkStaffId ? null : (
         <Section title={t('manageStaff.staff.new.branch.label')}>
-            {branchList.length === 0 ? (
-                <Text style={ui.muted}>{t('manageStaff.staff.new.byName.noBranch')}</Text>
-            ) : (
-                <OptionList
-                    card
-                    options={branchList.map((branch) => ({ value: branch.id, label: branch.name }))}
-                    value={branchId}
-                    onChange={setBranchId}
-                    testID="manage-staff-new-branch"
-                />
-            )}
+            <OptionList
+                card
+                options={branchList.map((branch) => ({ value: branch.id, label: branch.name }))}
+                value={branchId}
+                onChange={setBranchId}
+                testID="manage-staff-new-branch"
+            />
         </Section>
     );
 
@@ -298,14 +318,7 @@ export default function ManageStaffNewScreen() {
                 </>
             ) : (
                 <>
-                    {!linkStaffId ? (
-                        <FeedbackBanner
-                            variant="info"
-                            title={t('manageStaff.staff.new.manualOverride.title')}
-                            message={t('manageStaff.staff.new.manualOverride.message')}
-                            compact
-                        />
-                    ) : null}
+                    {!linkStaffId ? <Text style={ui.muted}>{t('manageStaff.staff.new.byAccount.hint')}</Text> : null}
                     {invitation ? (
                         <FeedbackBanner
                             variant="success"
@@ -339,16 +352,14 @@ export default function ManageStaffNewScreen() {
                         </View>
                         {searchError ? <FeedbackBanner variant="danger" message={searchError} compact /> : null}
                         {results.length === 0 ? (
-                            <Text style={ui.muted}>
-                                {t(hasSearched ? 'manageStaff.staff.new.table.empty.noResults' : 'manageStaff.staff.new.table.empty.enterQuery')}
-                            </Text>
+                            hasSearched ? <Text style={ui.muted} accessibilityLiveRegion="polite">{t('manageStaff.staff.new.table.empty.noResults')}</Text> : null
                         ) : (
                             <OptionList
                                 card
                                 options={results.map((user) => ({
                                     value: user.id,
                                     label: user.full_name,
-                                    hint: [user.email ?? '—', user.phone ?? '—'].join(' · '),
+                                    hint: [user.phone, user.email].filter(Boolean).join(' · ') || '—',
                                 }))}
                                 value={selectedUserId}
                                 onChange={setSelectedUserId}
@@ -357,9 +368,10 @@ export default function ManageStaffNewScreen() {
                         )}
                     </Section>
 
-                    {branchSection}
+                    {/* The rest of the form is for the person found. */}
+                    {results.length > 0 ? branchSection : null}
 
-                    {!linkStaffId ? (
+                    {!linkStaffId && results.length > 0 ? (
                         <Card variant="plain" padding="md" style={styles.switchCard}>
                             <ToggleRow label={t('manageStaff.staff.new.active.label')} value={isActive} onChange={setIsActive} />
                         </Card>

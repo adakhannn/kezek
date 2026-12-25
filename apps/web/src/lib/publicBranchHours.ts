@@ -1,11 +1,15 @@
-import type { HoursInterval } from '@shared-client/availability';
+import { hoursWithoutBreaks, localDayAndMinutes, type HoursInterval } from '@shared-client/availability';
+import type { ClosurePeriod } from '@shared-client/branchClosures';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { unstable_cache } from 'next/cache';
 
 import { logWarn } from '@/lib/log';
+import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
+import { readClosuresAhead } from '@/lib/scheduling/branchClosuresPublic';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
-/** Weekday (0 = Sunday, the `extract(isodow …) % 7` convention of package S) → that day's intervals. */
+/** Weekday (0 = Sunday, the `extract(isodow …) % 7` convention of package S) → that day's intervals, the breaks of the branch left out. */
 export type BranchWeekHours = Partial<Record<number, HoursInterval[]>>;
 
 function parseIntervals(value: unknown): HoursInterval[] {
@@ -32,6 +36,29 @@ export const loadBranchWeekHours = unstable_cache(
     { revalidate: 60, tags: ['public-business-page'] },
 );
 
+export type PublicSalonHours = {
+    /** The answer is kept by the CDN, so the reader finds the salon's «today» itself. */
+    tz: string;
+    branches: { branchId: string; week: BranchWeekHours; closures: ClosurePeriod[] }[];
+};
+
+/**
+ * The working hours by weekday and the dates each active branch is closed for from today on, as the rows of «Филиалы» show them: what the
+ * app reads for its salon page (GET /api/public/salons/[slug]/hours). Null when no approved business has this slug.
+ */
+export async function loadPublicSalonHours(slug: string, now: Date = new Date()): Promise<PublicSalonHours | null> {
+    const page = await loadPublicBusinessPage(slug);
+    if (!page) return null;
+    const tz = resolveBusinessTimeZone(page.biz.tz);
+    const today = localDayAndMinutes(now, tz)?.day ?? now.toISOString().slice(0, 10);
+    const branchIds = page.branches.map((branch) => branch.id);
+    const [hours, closures] = await Promise.all([
+        loadBranchWeekHours(page.biz.id, branchIds),
+        readClosuresAhead(getServiceClient(), branchIds, today),
+    ]);
+    return { tz, branches: branchIds.map((branchId) => ({ branchId, week: hours[branchId] ?? {}, closures: closures[branchId] ?? [] })) };
+}
+
 export async function readBranchWeekHours(
     bizId: string,
     branchIds: readonly string[],
@@ -42,7 +69,7 @@ export async function readBranchWeekHours(
         const db = client ?? getServiceClient();
         const { data, error } = await db
             .from('branch_working_hours')
-            .select('branch_id, day_of_week, intervals')
+            .select('branch_id, day_of_week, intervals, breaks')
             .eq('biz_id', bizId)
             .in('branch_id', [...branchIds]);
         if (error) {
@@ -50,11 +77,11 @@ export async function readBranchWeekHours(
             return {};
         }
         const out: Record<string, BranchWeekHours> = {};
-        for (const row of (data ?? []) as Array<{ branch_id: string; day_of_week: number; intervals: unknown }>) {
+        for (const row of (data ?? []) as Array<{ branch_id: string; day_of_week: number; intervals: unknown; breaks?: unknown }>) {
             if (!branchIds.includes(row.branch_id)) continue;
             const day = Number(row.day_of_week);
             if (!Number.isInteger(day) || day < 0 || day > 6) continue;
-            (out[row.branch_id] ??= {})[day] = parseIntervals(row.intervals);
+            (out[row.branch_id] ??= {})[day] = hoursWithoutBreaks(parseIntervals(row.intervals), parseIntervals(row.breaks));
         }
         return out;
     } catch (error) {

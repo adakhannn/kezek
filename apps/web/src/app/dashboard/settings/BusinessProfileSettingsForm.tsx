@@ -12,6 +12,7 @@ import {
     descriptionLength,
     isBusinessLogoType,
 } from '@/lib/businessProfile';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Message = { variant: 'success' | 'danger'; text: string } | null;
@@ -66,6 +67,7 @@ export function BusinessProfileSettingsForm({ bizId, initial }: Props) {
             }
             setLogoUrl(payload.data?.logo_url ?? null);
             setMessage({ variant: 'success', text: t('business.profileSettings.photoSaved', 'Фото сохранено') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {
@@ -86,6 +88,7 @@ export function BusinessProfileSettingsForm({ bizId, initial }: Props) {
             }
             setLogoUrl(null);
             setMessage({ variant: 'success', text: t('business.profileSettings.photoRemoved', 'Фото удалено') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {
@@ -113,6 +116,7 @@ export function BusinessProfileSettingsForm({ bizId, initial }: Props) {
             setDescription(next);
             setSavedDescription(next);
             setMessage({ variant: 'success', text: t('business.profileSettings.descriptionSaved', 'Описание сохранено') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {

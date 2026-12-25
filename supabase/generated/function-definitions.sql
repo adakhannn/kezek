@@ -611,6 +611,41 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_client_note_forget()
+CREATE OR REPLACE FUNCTION private.booking_client_note_forget()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    new.client_note := null;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.booking_client_note(jsonb)
+CREATE OR REPLACE FUNCTION private.booking_client_note(p_value jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+    v_note text;
+begin
+    if p_value is null or p_value = 'null'::jsonb then return null; end if;
+    if jsonb_typeof(p_value) = 'string' then
+        v_note := btrim(regexp_replace(p_value #>> '{}', '[[:cntrl:][:space:]]+', ' ', 'g'));
+    end if;
+    if v_note is null or char_length(v_note) > 300 then
+        raise exception using errcode = '22023', message = 'INVALID_BOOKING_REQUEST';
+    end if;
+    return nullif(v_note, '');
+end;
+$function$
+;
+
 -- signature: private.booking_correctable_until(public.bookings)
 CREATE OR REPLACE FUNCTION private.booking_correctable_until(p_booking public.bookings)
  RETURNS timestamp with time zone
@@ -7562,9 +7597,10 @@ begin
     set
         client_name = case when trim(coalesce(client_name, '')) <> '' then 'Anonymized' else client_name end,
         client_phone = null,
-        client_email = null
+        client_email = null,
+        client_note = null
     where start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval
-      and (client_name is not null or client_phone is not null or client_email is not null);
+      and (client_name is not null or client_phone is not null or client_email is not null or client_note is not null);
     get diagnostics v_updated_count = row_count;
     -- Typed cancellation reasons of the same age, bookings of accounts without a typed name included (20261231160000).
     update public.booking_events e set reason_text = null
@@ -14793,6 +14829,7 @@ declare
   v_own_phone text;
   v_booking_id uuid;
   v_visitor text;
+  v_note text;
   v_response jsonb;
   v_any boolean;
   v_service_ids uuid[];
@@ -14843,6 +14880,8 @@ begin
       raise exception using errcode = '22023', message = 'INVALID_BOOKING_REQUEST';
     end if;
   end if;
+  -- 20261231760000: what the client asks of the salon with this visit.
+  v_note := private.booking_client_note(p_payload->'client_note');
   -- Hash the effective command, not JSON property order, timestamp spelling,
   -- ignored extra fields, or caller-supplied identity fields.
   v_payload := jsonb_build_object(
@@ -14865,7 +14904,13 @@ begin
   if v_receipt.caller_hash <> v_caller_hash or v_receipt.payload_hash <> v_payload_hash then
     raise exception using errcode = 'P0001', message = 'BOOKING_REQUEST_CONFLICT';
   end if;
-  if v_receipt.response is not null then return v_receipt.response; end if;
+  if v_receipt.response is not null then
+    -- The wish is not in the hash above, as the number is not: the same visit sent again after a lost answer is the same booking,
+    -- and what the client left in the field is what the salon reads, nothing included.
+    update public.bookings b set client_note = v_note
+     where b.id = v_receipt.booking_id and b.status = 'confirmed' and b.start_at > now() and b.client_note is distinct from v_note;
+    return v_receipt.response;
+  end if;
   -- R25-09: public and client pages show approved businesses only; the command must refuse the rest
   -- too, so a direct API call or a page opened before the business was unpublished cannot book it.
   -- After the idempotency lookup, so a replay of a booking made while approved still answers.
@@ -14943,12 +14988,12 @@ begin
     -- The public guest path is the only writer of source 'guest': what the guest limits count
     -- (business-created bookings without a client keep the default and are never counted).
     -- 20261231260000: and the language the guest booked in; anything else, or none, is «not known».
-    update public.bookings set source = 'guest',
+    update public.bookings set source = 'guest', client_note = v_note,
         client_locale = case when p_payload->>'client_locale' in ('ru', 'ky', 'en') then p_payload->>'client_locale' end
       where id = v_booking_id;
   else
     update public.bookings
-       set client_phone = v_phone, client_name = coalesce(v_visitor, client_name), for_other = v_visitor is not null
+       set client_phone = v_phone, client_name = coalesce(v_visitor, client_name), for_other = v_visitor is not null, client_note = v_note
      where id = v_booking_id;
   end if;
   perform public._confirm_created_booking(v_booking_id, v_user_id);
@@ -15444,6 +15489,11 @@ begin
                        'correctable_until', private.booking_correctable_until(b),
                        -- 20261231690000: a visit of the live queue; its time moves with the queue.
                        'walk_in', b.source is not distinct from 'walk_in',
+                       -- 20261231760000: the client's wish, and what the visit costs by the price list as it is now: the sum over its
+                       -- services, null without a price. What was really paid is in the shift.
+                       'client_note', b.client_note,
+                       'price_from', nullif(price.low, 0),
+                       'price_to', nullif(price.high, 0),
                        'service', case when sv.id is null then null
                                        else jsonb_build_object('name_ru', sv.name_ru, 'name_ky', sv.name_ky, 'name_en', sv.name_en) end,
                        'staff_name', st.full_name,
@@ -15462,6 +15512,15 @@ begin
               left join public.services sv on sv.id = b.service_id
               left join public.staff st on st.id = b.staff_id
               left join public.profiles pr on pr.id = b.client_id and nullif(btrim(b.client_name), '') is null
+              left join lateral (
+                  select sum(l.price_from) as low, sum(l.price_to) as high
+                    from (select s3.price_from, s3.price_to
+                            from public.booking_services bs3 join public.services s3 on s3.id = bs3.service_id
+                           where bs3.booking_id = b.id
+                          union all
+                          select sv.price_from, sv.price_to
+                           where not exists (select 1 from public.booking_services bs4 where bs4.booking_id = b.id)) l
+              ) price on true
         ), '[]'::jsonb))
       into v_result;
 

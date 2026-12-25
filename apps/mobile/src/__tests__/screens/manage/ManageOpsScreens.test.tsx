@@ -1,11 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import ManageBookingDetailsScreen from '../../../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../../../screens/manage/bookings/ManageBookingsScreen';
+import ManageNewBookingScreen from '../../../screens/manage/bookings/ManageNewBookingScreen';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import ManageCashReportScreen from '../../../screens/manage/finance/ManageCashReportScreen';
 import ManageFinanceScreen from '../../../screens/manage/finance/ManageFinanceScreen';
@@ -22,6 +23,7 @@ const mockNavigate = jest.fn();
 const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', bookingId: 'b-12345678' };
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useFocusEffect: (effect: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
     useRoute: () => ({ params: mockParams }),
 }));
 const mockConfirm = jest.fn();
@@ -74,7 +76,7 @@ describe('business management screens', () => {
         } : { ok: true });
         renderScreen(ManageOverviewScreen);
 
-        expect(await screen.findByText('Сегодня кабинет уже в рабочем режиме')).toBeTruthy();
+        expect(await screen.findByText('Сегодня есть записи')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ method: 'POST', body: JSON.stringify({ bizId: 'biz-1' }) }));
         expect(screen.getByLabelText('Текущий балл 72.5 / 100')).toBeTruthy();
         fireEvent.press(screen.getByTestId('overview-metric-bookingsToday'));
@@ -147,7 +149,7 @@ describe('business management screens', () => {
                 return { ok: true };
             });
             const { unmount } = renderScreen(ManageOverviewScreen);
-            expect(await screen.findByText('Сегодня кабинет уже в рабочем режиме')).toBeTruthy();
+            expect(await screen.findByText('Сегодня есть записи')).toBeTruthy();
             await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/rankings', undefined));
             expect(screen.queryByTestId('overview-rating')).toBeNull();
             expect(screen.queryByLabelText('Текущий балл 72.5 / 100')).toBeNull();
@@ -455,6 +457,27 @@ describe('business management screens', () => {
         expect(screen.getByText('владелец')).toBeTruthy();
     });
 
+    test('the price of the visit and the wish of the client: in the list and in the card, and nothing where there is none', async () => {
+        mockApi(() => ({ ok: true }));
+        const row = (id: string, extra: object) => ({
+            id, status: 'confirmed', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z', branch_id: null, staff_id: 's-1', client_id: null, client_name: 'Айбек', client_phone: null,
+            service: { name_ru: 'Стрижка', name_ky: null, name_en: null }, staff_name: 'Азамат', booking_services: [], ...extra,
+        });
+        const noted = row('b-12345678', { price_from: 700, price_to: 1200, client_note: 'Длинные волосы' });
+        rpc.mockResolvedValue({ data: { total: 2, rows: [noted, row('b-2', {})] }, error: null });
+        const list = renderScreen(ManageBookingsScreen);
+        fireEvent.press(await screen.findByText('Список'));
+        expect((await screen.findByTestId('bookings-price-b-12345678')).props.children).toBe('700–1200 сом');
+        expect(within(screen.getByTestId('bookings-row-b-12345678')).getByText('Пожелание клиента: Длинные волосы')).toBeTruthy();
+        expect(screen.queryByTestId('bookings-price-b-2')).toBeNull();
+        expect(screen.queryByTestId('bookings-note-b-2')).toBeNull();
+        list.unmount();
+        rpc.mockResolvedValue({ data: { total: 1, rows: [noted] }, error: null });
+        renderScreen(ManageBookingDetailsScreen);
+        expect(await screen.findByLabelText('Стоимость: 700–1200 сом')).toBeTruthy();
+        expect(screen.getByLabelText('Пожелание клиента: Длинные волосы')).toBeTruthy();
+    });
+
     test('a visit from the live queue: the label in the list, on the calendar and in the card, and no «Перенести»', async () => {
         mockApi(() => ({ ok: true }));
         const from = supabase.from as jest.Mock;
@@ -550,5 +573,45 @@ describe('business management screens', () => {
         expect(await screen.findByText('Стрижка')).toBeTruthy();
         expect(screen.getByText(/Клиент у стойки/)).toBeTruthy();
         expect(screen.queryByText('#dcda5923')).toBeNull();
+    });
+
+    test('a branch without masters says so, not that the salon has none', async () => {
+        mockApi(() => ({ ok: true }));
+        const from = supabase.from as jest.Mock;
+        const defaultFrom = from.getMockImplementation();
+        afterTest = () => from.mockImplementation(defaultFrom);
+        from.mockImplementation((table: string) => {
+            const chain: Record<string, unknown> = {};
+            const tables: Record<string, unknown[]> = {
+                staff: [{ id: 's-1', full_name: 'Азамат', branch_id: 'br-1', is_active: true }],
+                branches: [{ id: 'br-1', name: 'Центр', is_active: true }, { id: 'br-2', name: 'Юг', is_active: true }],
+            };
+            const rows = { data: tables[table] ?? [], error: null };
+            for (const name of ['select', 'eq', 'order', 'in', 'neq']) chain[name] = jest.fn(() => chain);
+            chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
+            return chain;
+        });
+        rpc.mockResolvedValue({ data: { total: 0, rows: [] }, error: null });
+        renderScreen(ManageBookingsScreen);
+        expect(await screen.findByText('Азамат')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('calendar-branch-br-2'));
+        expect(await screen.findByText('В этом филиале нет мастеров')).toBeTruthy();
+        expect(screen.getByText('Выберите другой филиал или добавьте сюда мастера.')).toBeTruthy();
+        expect(screen.queryByText('Мастеров пока нет')).toBeNull();
+    });
+
+    test('a new business: the empty day offers to add a master, «Новая запись» the launch steps instead of a form', async () => {
+        mockApi(() => ({ ok: true }));
+        rpc.mockResolvedValue({ data: { total: 0, rows: [] }, error: null });
+        const day = renderScreen(ManageBookingsScreen);
+        expect(await screen.findByText('Мастеров пока нет')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('calendar-add-staff'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffNew', { bizId: 'biz-1', tz: 'Asia/Bishkek' });
+        day.unmount();
+
+        renderScreen(ManageNewBookingScreen);
+        expect(await screen.findByText('Чтобы записать клиента, нужны филиал, услуга и мастер.')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('manage-new-booking-steps'));
+        expect(mockNavigate).toHaveBeenLastCalledWith('ManageOverview', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
     });
 });

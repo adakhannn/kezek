@@ -46,6 +46,7 @@ import {
     type BusinessPageData,
 } from './businessPageModel';
 import { panelStrip, useSalonAvailability, type SalonAvailabilityInput } from './salon/salonAvailability';
+import { useSalonHours } from './salon/salonHours';
 import {
     groupBySpecialty,
     initialBranchId,
@@ -203,10 +204,8 @@ export default function BusinessScreen() {
     );
 }
 
-/** Minutes since midnight in the business zone now. */
-function nowMinutesIn(tz: string | null | undefined): number | null {
-    return localDayAndMinutes(new Date(), resolveBusinessTimeZone(tz))?.minutes ?? null;
-}
+/** The calendar day and the minutes since midnight in the business zone now. */
+const nowIn = (tz: string | null | undefined) => localDayAndMinutes(new Date(), resolveBusinessTimeZone(tz));
 
 export function BusinessPageContent({
     data,
@@ -307,8 +306,9 @@ export function BusinessPageContent({
         : null;
     const panel = useSalonAvailability(hasBranches ? panelInput : null);
     const openingAnswer = useSalonAvailability(hasBranches ? openingInput : null);
-    const nowMinutes = nowMinutesIn(business.tz);
-    const openingRaw = openingAnswer.data && nowMinutes !== null ? openingStateOf(openingAnswer.data.branch.hours, nowMinutes) : null;
+    const hours = useSalonHours(business.slug, hasBranches);
+    const salonNow = nowIn(business.tz);
+    const openingRaw = openingAnswer.data && salonNow ? openingStateOf(openingAnswer.data.branch.hours, salonNow.minutes) : null;
     // «Сегодня выходной» never sits above a panel that shows free time today (as W3).
     const todayFree = panelDay === today && panel.data ? Boolean(panelStrip(panel.data, today, today)?.cells.some(Boolean)) : false;
     const opening = openingRaw?.kind === 'closedToday' && todayFree ? null : openingRaw;
@@ -412,6 +412,7 @@ export function BusinessPageContent({
                     business={business}
                     opening={opening}
                     closed={closedToday ? closedDayText(closedToday, today, today, locale, t) : null}
+                    onHours={hasBranches ? () => scrollToSection('branches') : undefined}
                     action={<BusinessFavoriteButton name={business.name} branches={branches} />}
                 />
             </View>
@@ -511,7 +512,16 @@ export function BusinessPageContent({
             node: (
                 <View style={styles.section} testID="business-branches">
                     <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.branches')}</Text>
-                    {branches.map((item) => <BranchRow key={item.id} business={business} branch={item} onOpenMap={onOpenMap} />)}
+                    {branches.map((item) => (
+                        <BranchRow
+                            key={item.id}
+                            business={business}
+                            branch={item}
+                            hours={hours.data?.[item.id] ?? null}
+                            today={salonNow?.day ?? today}
+                            onOpenMap={onOpenMap}
+                        />
+                    ))}
                 </View>
             ),
         });
@@ -560,6 +570,7 @@ export function BusinessPageContent({
                             onRefresh();
                             void panel.refetch();
                             void openingAnswer.refetch();
+                            void hours.refetch();
                         }}
                         tintColor={colors.accent.fill}
                         colors={[colors.accent.fill]}

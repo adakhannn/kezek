@@ -290,6 +290,31 @@ describe('«Проверка»', () => {
         expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('visitor_name');
     });
 
+    test.each([['user-1'], [null]])('«Пожелание»: closed at first, typed by a client (%s) it goes with the booking and stays with the draft', async (userId) => {
+        mockSessionUser = { userId, ready: true };
+        mockSlots = [SLOT_MORNING];
+        const client = createTestQueryClient();
+        const show = (step: React.ReactElement) => <QueryClientProvider client={client}><BookingProvider><Seeded seed={seed}>{step}</Seeded></BookingProvider></QueryClientProvider>;
+        const view = render(show(<BookingStep6Confirm />));
+        expect(await screen.findByText('Без пожеланий')).toBeTruthy();
+        expect(screen.queryByTestId('booking-client-note')).toBeNull();
+        fireEvent.press(screen.getByLabelText('Добавить пожелание'));
+        const field = screen.getByTestId('booking-client-note');
+        expect(field.props.maxLength).toBe(300);
+        fireEvent.changeText(field, '  Длинные волосы,\n без разговоров ');
+        // Back to «Время» and here again: the draft keeps what was typed.
+        view.rerender(show(<BookingStep5Time />));
+        expect(await screen.findByLabelText('Шаг 2 из 3: Время')).toBeTruthy();
+        view.rerender(show(<BookingStep6Confirm />));
+        expect((await screen.findByTestId('booking-client-note')).props.value).toBe('  Длинные волосы,\n без разговоров ');
+        if (!userId) return;
+        fireEvent.press(screen.getByTestId('booking-book'));
+        expect(mockCreate).toHaveBeenLastCalledWith(expect.objectContaining({ client_note: 'Длинные волосы, без разговоров' }));
+        fireEvent.press(screen.getByLabelText('Убрать пожелание'));
+        fireEvent.press(screen.getByTestId('booking-book'));
+        expect(mockCreate.mock.calls.at(-1)?.[0]).not.toHaveProperty('client_note');
+    });
+
     describe('«Ваш телефон»', () => {
         const REQUIRED = 'Укажите номер телефона: по нему с вами свяжутся, если что-то изменится.';
 

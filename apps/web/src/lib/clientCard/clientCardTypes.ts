@@ -55,6 +55,9 @@ export type ClientCardPackage = {
     validUntil: string | null;
 };
 
+/** ready: the salon sells packages now and the client has an account; account_needed: it does, but a package belongs to an account and this is a guest. */
+export type ClientCardPackageSale = 'ready' | 'account_needed';
+
 export type ClientCard = {
     timezone: string;
     client: {
@@ -81,6 +84,8 @@ export type ClientCard = {
     history: CardBooking[];
     historyTotal: number;
     packages: ClientCardPackage[];
+    /** Whether a package can be sold from this card; read with the first page for managers, null otherwise. */
+    packageSale?: ClientCardPackageSale | null;
     /** Step 2: who reads the card and what they may do. */
     viewer: ClientCardViewer;
     /** Step 2: not deleted; pinned first, then the newest (at most 200). */

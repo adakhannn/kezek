@@ -204,8 +204,9 @@ export function promotionDescription(promotion: BusinessPagePromotion, locale: L
 
 /** "1 000–1 500 сом", "1 000 сом" or "Цена по запросу", as the web business page. */
 export function formatServicePrice(service: Pick<BusinessPageService, 'price_from' | 'price_to'>, t: Translate): string {
-    const from = typeof service.price_from === 'number' ? service.price_from : null;
-    const to = typeof service.price_to === 'number' ? service.price_to : null;
+    // 0 in the base is a price that was not filled in.
+    const from = service.price_from || null;
+    const to = service.price_to || null;
 
     if (from !== null && to !== null && from !== to) {
         return t('discovery.business.priceRange', { from: formatNumber(from, t.locale), to: formatNumber(to, t.locale) });

@@ -34,6 +34,35 @@ test.each([['ru', bookingsRu], ['ky', bookingsKy], ['en', bookingsEn]] as const)
     },
 );
 
+test('«Новая запись» without a branch, a service or a master leads to the launch steps instead of an unfillable form', () => {
+    jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t: (key: string, fallback?: string) => (bookingsRu as Record<string, string>)[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
+    const full = {
+        branches: [{ id: 'b1', name: 'Центр' }], staff: [{ id: 's1', full_name: 'Айгуль', branch_id: 'b1' }],
+        services: [{ id: 'sv1', name_ru: 'Стрижка', duration_min: 30, branch_id: 'b1' }],
+    } as unknown as Pick<React.ComponentProps<typeof AdminBookingsView>, 'branches' | 'staff' | 'services'>;
+    for (const missing of ['branches', 'staff', 'services'] as const) {
+        const { unmount } = render(<AdminBookingsView bizId="biz" {...full} {...{ [missing]: [] }} startNew />);
+        expect(screen.getByText('Чтобы записать клиента, нужны филиал, услуга и мастер.')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Открыть шаги запуска' }).getAttribute('href')).toBe('/dashboard');
+        expect(screen.queryByText(bookingsRu['bookings.desk.description'])).toBeNull();
+        unmount();
+    }
+    render(<AdminBookingsView bizId="biz" {...full} startNew />);
+    expect(screen.queryByRole('link', { name: 'Открыть шаги запуска' })).toBeNull();
+    expect(screen.getByText(bookingsRu['bookings.desk.description'])).toBeTruthy();
+});
+
+test('opened for a new booking: the form at once, «К записям» leads to the calendar', () => {
+    jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t: (key: string, fallback?: string) => (bookingsRu as Record<string, string>)[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
+    window.history.replaceState(null, '', '/dashboard/bookings?new=1');
+    render(<AdminBookingsView bizId="biz" services={[]} staff={[]} branches={[]} startNew />);
+    expect(screen.getByRole('heading', { name: bookingsRu['bookings.new'] })).toBeTruthy();
+    // A refresh after «К записям» opens the list, not the form again.
+    expect(window.location.pathname + window.location.search).toBe('/dashboard/bookings');
+    fireEvent.click(screen.getByRole('button', { name: bookingsRu['bookings.new.back'] }));
+    expect(screen.getByText(bookingsRu['bookings.workspace.tab.calendarDesc'])).toBeTruthy();
+});
+
 test.each([['ru', bookingsRu], ['ky', bookingsKy], ['en', bookingsEn]] as const)(
     'localizes history filters and no-show status in %s', (locale, dictionary) => {
         jest.mocked(useLanguage).mockReturnValue({locale, t: (key: string, fallback?: string) =>

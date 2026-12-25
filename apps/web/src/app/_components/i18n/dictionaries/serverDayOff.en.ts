@@ -23,5 +23,5 @@ export const serverDayOffEn = {
     'server.dayOff.busy': 'Too many requests right now. Try again in a few seconds.',
     'server.dayOff.failed': 'Could not save the day off. No changes were made.',
     'server.dayOff.invalidWeekStart': 'A week must start on a Monday.',
-    'server.dayOff.invalidProfile': 'Choose the mode «Fixed» or «Picks themselves» and a limit from 0 to 7.',
+    'server.dayOff.invalidProfile': 'Choose the mode “Fixed” or “Picks themselves” and a limit from 0 to 7.',
 } as const;

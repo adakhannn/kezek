@@ -49,6 +49,11 @@ export type LaunchChecklist = {
     steps: LaunchStep[];
     /** Steps 1–5 are done: a client can really book. */
     ready: boolean;
+    /**
+     * Somebody can be booked already: a branch has hours and a master with a schedule does a service. Stays true when a working business
+     * gets one more master without a schedule or a second branch without hours, while `ready` turns false.
+     */
+    bookable: boolean;
     /** The first unfinished step: a required one first, then a recommended one; null when all are done. */
     next: LaunchStepKey | null;
     /** Always 'explicit'; a field of the API for installed app builds. */
@@ -70,7 +75,7 @@ const hrefOf = (target: LaunchStepTarget): string => {
         case 'service': return `/dashboard/services/${encodeURIComponent(target.id)}`;
         case 'staffNew': return '/dashboard/staff/new';
         case 'staffSchedule': return `/dashboard/staff/${encodeURIComponent(target.id)}/schedule`;
-        case 'settings': return '/dashboard/settings';
+        case 'settings': return '/dashboard/settings#contacts';
         case 'profile': return '/cabinet/profile';
     }
 };
@@ -129,8 +134,10 @@ export function buildLaunchChecklist(input: {
     ];
 
     const ready = steps.filter((s) => s.required).every((s) => s.done);
+    const bookable = input.branches.some((b) => b.hasHours)
+        && input.services.some((service) => [...(input.serviceStaff.get(service.id) ?? [])].some((id) => activeStaffIds.has(id) && input.scheduledStaff.has(id)));
     const next = steps.find((s) => s.required && !s.done) ?? steps.find((s) => !s.done) ?? null;
-    return { steps, ready, next: next?.key ?? null, scheduleModel: 'explicit' };
+    return { steps, ready, bookable, next: next?.key ?? null, scheduleModel: 'explicit' };
 }
 
 type WeekRow = { staff_id: string; effective_from?: string | null; revision?: number | null; days?: unknown };

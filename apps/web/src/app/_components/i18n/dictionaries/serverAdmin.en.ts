@@ -38,7 +38,7 @@ export const serverAdminEn = {
     'server.admin.panelLoadFailed': 'Could not load the admin panel data',
     'server.admin.invalidBusinessIdentifier': 'Invalid business identifier',
     'server.admin.invalidUserIdentifier': 'Invalid user identifier',
-    'server.admin.launchReportFailed': 'Could not load the «Launch» report',
+    'server.admin.launchReportFailed': 'Could not load the “Launch” report',
     'server.admin.funnelReportFailed': 'Could not load the funnel',
     'server.admin.periodTooLong': 'The period must not be longer than 366 days',
 } as const;

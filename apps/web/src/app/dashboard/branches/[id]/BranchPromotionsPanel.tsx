@@ -611,7 +611,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                                 onClick={() => startEdit(promotion)}
                                                 className="flex-auto sm:flex-none px-3 py-2 text-xs font-medium bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] active:bg-[var(--surface-raised)] transition-all shadow-sm"
                                             >
-                                                {t('branches.promotions.edit', 'Редакт.')}
+                                                {t('branches.promotions.edit', 'Изменить')}
                                             </button>
                                         )}
                                         <button

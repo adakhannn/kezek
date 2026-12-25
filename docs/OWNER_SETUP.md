@@ -81,7 +81,7 @@ expo.dev → проект Kezek → **Environment variables** → Add. Окру�
 
 ## Переменные окружения в Vercel
 
-[vercel.com](https://vercel.com) → проект kezek → **Settings → Environment Variables**, окружение **Production**. После сохранения нужен **Redeploy** последнего деплоя: переменные подхватываются только при сборке и запуске.
+[vercel.com](https://vercel.com) → проект kezek → **Settings → Environment Variables**, окружение **Production**. После сохранения нужен **Redeploy** последнего деплоя: переменные подхватываются только при сборке и запуске. Если верхний деплой в списке «Canceled», это коммит без правок сайта ([почему](OPERATIONS.md#источники-конфигурации)); «Redeploy» его соберёт, а если снова «Canceled» — снимите в окне галочку «Use project's Ignore Build Step».
 
 | Переменная | Зачем | Значение |
 | --- | --- | --- |

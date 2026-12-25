@@ -41,6 +41,9 @@ const sheetSizeStyles = {
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** The open dialogs, the last one on top: Escape and Tab belong to it alone, so closing a dialog opened from a sheet keeps the sheet. */
+const openDialogs: symbol[] = [];
+
 export function Dialog({
     open,
     onClose,
@@ -83,7 +86,11 @@ export function Dialog({
             (dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog).focus();
         });
 
+        const self = Symbol('dialog');
+        openDialogs.push(self);
+
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (openDialogs[openDialogs.length - 1] !== self) return;
             if (event.key === 'Escape' && dismissibleRef.current) {
                 onCloseRef.current();
                 return;
@@ -120,6 +127,7 @@ export function Dialog({
             window.cancelAnimationFrame(frame);
             document.body.style.overflow = previousOverflow;
             window.removeEventListener('keydown', handleKeyDown);
+            openDialogs.splice(openDialogs.indexOf(self), 1);
             previouslyFocusedRef.current?.focus();
         };
     }, [open]);

@@ -44,7 +44,7 @@ describe('BookingLinkCard', () => {
     it.each(['ru', 'ky', 'en'] as const)('shows the link and the buttons in %s', (locale) => {
         const dictionary = setLanguage(locale);
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
 
         expect(screen.getByText(dictionary['dashboard.bookingLink.title'])).toBeTruthy();
         expect(screen.getByTestId('booking-link-url').textContent).toBe(URL_VALUE);
@@ -57,8 +57,10 @@ describe('BookingLinkCard', () => {
     it('says the link starts working after the launch steps while the checklist is not ready', () => {
         const dictionary = setLanguage('ru');
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready={false} />);
-
+        const { rerender } = render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready={false} bookable={false} />);
+        expect(screen.getByTestId('booking-link-hint').textContent).toBe(dictionary['dashboard.bookingLink.notBookable']);
+        // A new master without a schedule: the others can be booked already.
+        rerender(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready={false} bookable />);
         expect(screen.getByTestId('booking-link-hint').textContent).toBe(dictionary['dashboard.bookingLink.notReady']);
     });
 
@@ -67,7 +69,7 @@ describe('BookingLinkCard', () => {
         const writeText = jest.fn().mockResolvedValue(undefined);
         setNavigator({ clipboard: { writeText } });
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.copy'] })); });
 
         expect(writeText).toHaveBeenCalledWith(URL_VALUE);
@@ -78,7 +80,7 @@ describe('BookingLinkCard', () => {
         const dictionary = setLanguage('ru');
         setNavigator({});
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.copy'] })); });
 
         expect(screen.getByRole('status').textContent).toBe(dictionary['dashboard.bookingLink.copyFailed']);
@@ -90,7 +92,7 @@ describe('BookingLinkCard', () => {
         const writeText = jest.fn();
         setNavigator({ share, clipboard: { writeText } });
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.share'] })); });
 
         expect(share).toHaveBeenCalledWith({ title: 'Salon One', text: 'Запишитесь онлайн в Salon One', url: URL_VALUE });
@@ -102,7 +104,7 @@ describe('BookingLinkCard', () => {
         const writeText = jest.fn().mockResolvedValue(undefined);
         setNavigator({ clipboard: { writeText } });
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.share'] })); });
 
         expect(writeText).toHaveBeenCalledWith(URL_VALUE);
@@ -115,7 +117,7 @@ describe('BookingLinkCard', () => {
         const writeText = jest.fn();
         setNavigator({ share: jest.fn().mockRejectedValue(abort), clipboard: { writeText } });
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.share'] })); });
 
         expect(writeText).not.toHaveBeenCalled();
@@ -124,7 +126,7 @@ describe('BookingLinkCard', () => {
     it('draws the QR code of the link in the browser and offers to download it', () => {
         const dictionary = setLanguage('ru');
 
-        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready />);
+        render(<BookingLinkCard url={URL_VALUE} bizName="Salon One" ready bookable />);
         expect(screen.queryByTestId('booking-link-qr')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: dictionary['dashboard.bookingLink.qr'] }));
 

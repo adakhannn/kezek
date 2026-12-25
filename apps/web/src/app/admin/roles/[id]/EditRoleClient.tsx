@@ -9,6 +9,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { pagesChanged } from '@/lib/pagesChanged';
 
 type Role = {
     id: string;
@@ -51,6 +52,7 @@ export default function EditRoleClient({ role }: { role: Role }) {
                 throw new Error(('error' in json && json.error) || `HTTP ${response.status}`);
             }
             setSuccess(true);
+            pagesChanged();
             setTimeout(() => setSuccess(false), 2500);
         } catch (submitError) {
             setError(submitError instanceof Error ? submitError.message : String(submitError));

@@ -27,7 +27,7 @@ export function AuthChoiceModal({
             title={t('booking.authChoice.title', 'Как продолжить запись')}
             description={t(
                 'booking.authChoice.subtitle',
-                'Вы уже выбрали слот. Теперь можно войти в аккаунт или продолжить как гость.',
+                'Вы уже выбрали время. Теперь можно войти в аккаунт или продолжить как гость.',
             )}
             size="lg"
             footer={
@@ -42,7 +42,7 @@ export function AuthChoiceModal({
                 {slotTimeLabel ? (
                     <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-4 py-3">
                         <div className="type-caption text-[var(--text-secondary)]">
-                            {t('booking.authChoice.selectedSlot', 'Выбранный слот')}
+                            {t('booking.authChoice.selectedSlot', 'Выбранное время')}
                         </div>
                         <div className="type-label mt-1 text-[var(--text-primary)]">{slotTimeLabel}</div>
                     </div>

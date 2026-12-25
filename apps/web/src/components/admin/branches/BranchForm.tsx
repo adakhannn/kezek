@@ -157,9 +157,11 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
                             if (addr) setAddress(addr); // адрес заполняется только через карту
                         }}
                     />
-                    <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                        {t('admin.branchForm.coordinates', 'Координаты: {lat}, {lon}').replace('{lat}', lat ? lat.toFixed(6) : '—').replace('{lon}', lon ? lon.toFixed(6) : '—')}
-                    </div>
+                    {lat && lon ? (
+                        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                            {t('admin.branchForm.coordinates', 'Координаты: {lat}, {lon}').replace('{lat}', lat.toFixed(6)).replace('{lon}', lon.toFixed(6))}
+                        </div>
+                    ) : null}
                     <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                         {t('admin.branchForm.mapHint', 'Кликните на карте, чтобы установить метку. Адрес заполнится автоматически.')}
                     </p>
@@ -168,7 +170,7 @@ export function BranchForm({ mode, bizId, branchId, yandexMapsApiKey, initial }:
 
             <Input
                 label={t('admin.branchForm.address', 'Адрес')}
-                placeholder={t('admin.branchForm.addressPlaceholder', 'Адрес будет заполнен автоматически при выборе на карте')}
+                placeholder={t('admin.branchForm.addressPlaceholder', 'Например: ул. Ленина, 205')}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 name="branch_address"

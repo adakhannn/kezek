@@ -10,7 +10,7 @@ import {
 import { csvCell, toCsv } from '../../../screens/manage/opsKit/csv';
 import { addDaysToDate, dayRangeInclusive, hourInTz, isValidDateString, todayInTz } from '../../../screens/manage/opsKit/dates';
 import { formatMoney, formatMoneyRounded, formatNumber, formatShare } from '../../../screens/manage/opsKit/money';
-import { fetchOverview, homeFocus, launchStepHint, quickActions, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
+import { fetchOverview, homeFocus, launchStepHint, launchStepsFirst, QUICK_ACTIONS, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
 import { decisionBody, historyNotice } from '../../../screens/manage/roleApplications/roleApplicationsData';
 import { parseFormNumber } from '../../../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
 import {
@@ -232,15 +232,32 @@ describe('dashboard home', () => {
     test('an older server without the checklist: no steps, the setup focus keeps its general text', async () => {
         const { launchChecklist: _omitted, ...old } = data;
         (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...old, needOnboarding: true } });
-        const read = await fetchOverview();
-        expect(read.launchChecklist).toEqual({ steps: [], ready: false, next: null });
+        const read = await fetchOverview('biz-1');
+        expect(apiRequest).toHaveBeenLastCalledWith('/api/dashboard/overview', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } });
+        expect(read.launchChecklist).toEqual({ steps: [], ready: false, bookable: false, next: null });
         expect(homeFocus(read)).toMatchObject({ kind: 'setup', description: { key: 'ops.home.focus.setupDesc' }, step: undefined });
+        expect(launchStepsFirst(read.launchChecklist)).toBe(false);
     });
 
-    test('quick actions match the website: «Добавить филиал» only without a branch, create forms', () => {
-        expect(quickActions({ branchesCount: 1 }).map((a) => [a.key, a.section])).toEqual([
+    test('a server that does not say whether anybody can be booked: only a finished setup counts', async () => {
+        const answer = async (done: Parameters<typeof launchChecklistFixture>[0]) => {
+            const { bookable: _omitted, ...launchChecklist } = launchChecklistFixture(done);
+            (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...data, launchChecklist } });
+            return (await fetchOverview('biz-1')).launchChecklist.bookable;
+        };
+        expect(await answer(ALL_LAUNCH_STEPS)).toBe(true);
+        expect(await answer(['branch'])).toBe(false);
+    });
+
+    test('quick actions match the website: the calendar and the create forms', () => {
+        expect(QUICK_ACTIONS.map((a) => [a.key, a.section])).toEqual([
             ['openCalendar', 'bookings'], ['addStaff', 'staffNew'], ['addService', 'servicesNew'], ['assignServices', 'staff'],
         ]);
-        expect(quickActions({ branchesCount: 0 })[0]).toMatchObject({ key: 'addBranch', section: 'branchesNew' });
+    });
+
+    test('the launch steps stand first only while nobody can be booked', () => {
+        expect(launchStepsFirst(launchChecklistFixture())).toBe(true);
+        expect(launchStepsFirst(launchChecklistFixture(['branch', 'services', 'staff', 'serviceStaff'], { staffSchedule: 1 }, true))).toBe(false);
+        expect(launchStepsFirst(launchChecklistFixture(ALL_LAUNCH_STEPS))).toBe(false);
     });
 });

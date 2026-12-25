@@ -14,9 +14,9 @@ const sent = jest.fn();
 beforeEach(() => { jest.clearAllMocks(); jest.useFakeTimers(); });
 afterEach(() => { jest.clearAllTimers(); jest.useRealTimers(); });
 
-function setup() {
+function setup(clientNote?: string) {
     return renderHook(() => useGuestBooking({
-        bizId: 'biz', businessTz: 'Asia/Bishkek', branchId: 'branch', staffId: 'any',
+        bizId: 'biz', businessTz: 'Asia/Bishkek', branchId: 'branch', staffId: 'any', clientNote,
         services: [{ id: 'service', branch_id: 'branch', name_ru: 'Test', duration_min: 60, price_from: 100, price_to: 300 }],
         t: (key, fallback) => fallback ?? key, feedback: { showError }, onBookingSent: sent, onBookingCreated: created, onSlotUnavailable: taken,
     }));
@@ -33,6 +33,18 @@ it('sends the anonymous funnel session with the booking; the server records book
     expect(trackFunnelEvent).not.toHaveBeenCalled();
     expect(getSessionId).toHaveBeenCalledTimes(1);
     expect(created).toHaveBeenCalledTimes(1);
+});
+
+it('the wish typed on «Проверка» goes with the booking of a guest; without one nothing is added', async () => {
+    jest.mocked(createGuestBookingRequest).mockResolvedValue({ bookingId: 'created-id', confirmed: true });
+    for (const note of ['Длинные волосы', undefined]) {
+        const { result } = setup(note);
+        act(() => { result.current.openModal(new Date('2035-01-01T03:00:00Z'), 'synthetic-staff'); result.current.setForm({ client_name: 'Synthetic Guest', client_phone: '+996555000111' }); });
+        await act(async () => { await result.current.createGuestBooking(); });
+    }
+    const [withNote, without] = jest.mocked(createGuestBookingRequest).mock.calls.map(([body]) => body);
+    expect(withNote).toMatchObject({ client_note: 'Длинные волосы' });
+    expect(without).not.toHaveProperty('client_note');
 });
 
 it('does not report success for a locally invalid guest request', async () => {

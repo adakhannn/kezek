@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import ClientContactActions from '../../../components/ClientContactActions';
 import Avatar from '../../../components/ui/Avatar';
@@ -23,8 +23,11 @@ import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useLanguage, type Translate } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
+import { ensureCurrentBusiness } from '../currentBusiness';
 import { formatMoney } from '../opsKit/money';
 import { LoadError } from '../opsKit/ui';
+import SellPackageModal from '../visitPackages/SellPackageModal';
+import { fetchDashboardBranches } from '../visitPackages/visitPackagesData';
 import { DeleteGuestDataSection, MergedCardsSection, MergeSuggestionsSection } from './ClientMergeSections';
 import ClientNotesSection from './ClientNotesSection';
 import {
@@ -84,7 +87,9 @@ export default function ManageClientCardScreen() {
     const { showToast } = useToast();
     const { isOffline } = useNetworkStatus();
     const [refreshing, setRefreshing] = useState(false);
+    const [selling, setSelling] = useState(false);
     const key = clientKeyForRef(params.clientRef);
+    const branches = useQuery({ queryKey: ['manage-branches-list', params.bizId], queryFn: fetchDashboardBranches, enabled: selling });
 
     const query = useInfiniteQuery({
         queryKey: ['manage-client-card', params.bizId, key],
@@ -142,6 +147,17 @@ export default function ManageClientCardScreen() {
         setRefreshing(true);
         try { await query.refetch(); } finally { setRefreshing(false); }
     };
+    // The packages on sale are read for the server's current business: the card's business first.
+    const openSale = async () => {
+        try {
+            await ensureCurrentBusiness(params.bizId);
+            setSelling(true);
+        } catch {
+            showToast(t('manager.manage.selectError'), 'error');
+        }
+    };
+    const accountId = card.client.kind === 'account' && card.client.key.startsWith('a:') ? card.client.key.slice(2) : null;
+    const canSell = card.packageSale === 'ready' && !!accountId && !isOffline;
     const loadMore = async () => {
         const result = await query.fetchNextPage();
         if (result.isFetchNextPageError) showToast(t('clientCard.history.moreError'), 'error');
@@ -216,23 +232,45 @@ export default function ManageClientCardScreen() {
                 }}
             />
 
-            {card.packages.length > 0 ? (
-                <Section title={t('clientCard.packages.title')}>
-                    <ListGroup testID="client-card-packages">
-                        {card.packages.map((pkg) => (
-                            <ListRow
-                                key={pkg.id}
-                                icon="pricetags-outline"
-                                iconTone="accent"
-                                title={pkg.planName || '—'}
-                                subtitle={pkg.validUntil
-                                    ? t('clientCard.packages.leftUntil', { remaining: pkg.remaining, total: pkg.total, date: packageUntil(pkg.validUntil, t, tz) })
-                                    : t('clientCard.packages.left', { remaining: pkg.remaining, total: pkg.total })}
-                                subtitleNumberOfLines={2}
-                            />
-                        ))}
-                    </ListGroup>
+            {card.packages.length > 0 || card.packageSale ? (
+                <Section
+                    title={t('clientCard.packages.title')}
+                    actionLabel={canSell ? t('ops.packages.sell.button') : undefined}
+                    onAction={canSell ? () => void openSale() : undefined}
+                >
+                    {card.packages.length === 0 ? (
+                        <Text style={styles.muted} testID="client-card-no-packages">
+                            {t(card.packageSale === 'account_needed' ? 'clientCard.packages.accountNeeded' : 'clientCard.packages.none')}
+                        </Text>
+                    ) : (
+                        <ListGroup testID="client-card-packages">
+                            {card.packages.map((pkg) => (
+                                <ListRow
+                                    key={pkg.id}
+                                    icon="pricetags-outline"
+                                    iconTone="accent"
+                                    title={pkg.planName || '—'}
+                                    subtitle={pkg.validUntil
+                                        ? t('clientCard.packages.leftUntil', { remaining: pkg.remaining, total: pkg.total, date: packageUntil(pkg.validUntil, t, tz) })
+                                        : t('clientCard.packages.left', { remaining: pkg.remaining, total: pkg.total })}
+                                    subtitleNumberOfLines={2}
+                                />
+                            ))}
+                        </ListGroup>
+                    )}
                 </Section>
+            ) : null}
+            {accountId && card.packageSale === 'ready' ? (
+                <SellPackageModal
+                    bizId={params.bizId}
+                    visible={selling}
+                    clientId={accountId}
+                    clientName={name}
+                    clientPhone={card.client.phone}
+                    clientEmail={card.client.email}
+                    branches={branches.data ?? []}
+                    onClose={() => setSelling(false)}
+                />
             ) : null}
 
             {card.upcoming.length > 0 ? (

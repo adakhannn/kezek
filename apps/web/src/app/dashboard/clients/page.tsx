@@ -16,7 +16,7 @@ export default async function ClientsPage() {
             <div>
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('clients.title', 'Клиенты')}</h1>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                    {t('clients.subtitle', 'Все, кто записывался в ваш бизнес или загружен из файла: визиты, неявки и сколько потрачено.')}
+                    {t('clients.subtitle', 'Все, кто записывался в ваш бизнес, и те, кого вы добавили сами: визиты, неявки и сколько потрачено.')}
                 </p>
             </div>
             <ClientsPageClient />

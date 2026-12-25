@@ -1,6 +1,6 @@
 import { TextDecoder } from 'node:util';
 
-import { decodeClientFile, parseClientBytes, parseClientFile, phoneOfCell } from '@shared-client/clientImport';
+import { clientAddOutcome, decodeClientFile, parseClientBytes, parseClientFile, phoneOfCell } from '@shared-client/clientImport';
 
 import { toCsv } from '@/lib/csv';
 
@@ -27,6 +27,14 @@ describe('decodeClientFile', () => {
         expect(decodeClientFile(bytes(0x50, 0x4b, 0x03, 0x04, 0))).toBeNull();
         expect(decodeClientFile(bytes(0xd0, 0xcf, 0x11, 0xe0, 0))).toBeNull();
     });
+});
+
+describe('clientAddOutcome: what the only row of «Добавить клиента» came to', () => {
+    const row = { total: 1, added: 0, existing: 0, duplicates: 0, invalid: 0, team: 0 };
+    test.each([
+        ['added', { ...row, added: 1 }], ['existing', { ...row, existing: 1 }], ['team', { ...row, team: 1 }],
+        ['invalid', { ...row, invalid: 1 }], ['invalid', row],
+    ])('%s', (outcome, result) => expect(clientAddOutcome(result)).toBe(outcome));
 });
 
 describe('phoneOfCell', () => {

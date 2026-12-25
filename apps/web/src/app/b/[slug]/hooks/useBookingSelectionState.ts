@@ -1,6 +1,6 @@
 'use client';
 
-import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
+import { BOOKING_HORIZON_DAYS, CLIENT_NOTE_MAX } from '@core-domain/booking';
 import { addDays } from 'date-fns';
 import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,6 +9,9 @@ import type { Branch, Service, Staff } from '../types';
 
 import { logError } from '@/lib/log';
 import { dateAtTz, formatDateInTz, getBusinessTimezone, todayStringInTz, todayTz } from '@/lib/time';
+
+/** How long a wish typed before the sign-in waits for its client: the next person at a shared device must not read it. */
+const NOTE_KEPT_MS = 60 * 60 * 1000;
 
 type UseBookingSelectionStateParams = {
     bizId: string;
@@ -39,6 +42,8 @@ export function useBookingSelectionState({
     const [restoredFromStorage, setRestoredFromStorage] = useState(false);
     // The time chosen before sign-in (the review step sends a guest to sign in and back).
     const [restoredSlot, setRestoredSlot] = useState<{ startAt: string; staffId: string } | null>(null);
+    /** The wish typed before the client went to sign in. */
+    const [restoredNote, setRestoredNote] = useState<string | null>(null);
 
     const urlRestoredRef = useRef(false);
     const skipBranchClearOnceRef = useRef(false);
@@ -144,6 +149,8 @@ export function useBookingSelectionState({
                 step?: number;
                 slotStartAt?: string;
                 slotStaffId?: string;
+                note?: string;
+                noteAt?: number;
             };
 
             if (parsed.branchId && branchIds.has(parsed.branchId)) {
@@ -173,6 +180,10 @@ export function useBookingSelectionState({
                 setRestoredSlot({ startAt: parsed.slotStartAt, staffId: parsed.slotStaffId });
             }
 
+            if (typeof parsed.note === 'string' && parsed.note && typeof parsed.noteAt === 'number' && Date.now() - parsed.noteAt < NOTE_KEPT_MS) {
+                setRestoredNote(parsed.note.slice(0, CLIENT_NOTE_MAX));
+            }
+
             if (parsed.day) {
                 try {
                     setDay(dateAtTz(parsed.day, '00:00', businessTz));
@@ -196,6 +207,7 @@ export function useBookingSelectionState({
         dayStr,
         maxStr,
         restoredFromStorage,
+        restoredNote,
         restoredSlot,
         serviceId,
         serviceIds,

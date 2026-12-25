@@ -6,6 +6,7 @@
  */
 
 import { parseClockMinutes, type HoursInterval } from '@shared-client/availability';
+import { isAllDay } from '@shared-client/branchHours';
 
 import { translatePlural, type Translate } from '../../../i18n';
 import {
@@ -157,6 +158,8 @@ export function groupBySpecialty<T extends { id: string; specialty?: string | nu
 
 export type OpeningState =
     | { kind: 'open'; until: string }
+    /** Today round the clock. */
+    | { kind: 'allDay' }
     | { kind: 'opensAt'; at: string }
     | { kind: 'closedToday' }
     | { kind: 'closed' };
@@ -167,6 +170,7 @@ export type OpeningState =
  */
 export function openingStateOf(hours: readonly HoursInterval[] | null | undefined, nowMinutes: number): OpeningState | null {
     if (!hours) return null;
+    if (isAllDay(hours)) return { kind: 'allDay' };
     const intervals = hours
         .map((interval) => ({ start: parseClockMinutes(interval.start), end: parseClockMinutes(interval.end), raw: interval }))
         .filter((interval): interval is { start: number; end: number; raw: HoursInterval } => interval.start !== null && interval.end !== null)
@@ -183,6 +187,8 @@ export function openingStateText(state: OpeningState, t: Translate): string {
     switch (state.kind) {
         case 'open':
             return t('discovery.salon.open.until', { time: state.until });
+        case 'allDay':
+            return t('discovery.salon.open.allDay');
         case 'opensAt':
             return t('discovery.salon.open.opensAt', { time: state.at });
         case 'closedToday':

@@ -46,6 +46,12 @@ export default function ServicesListClient({
     const formatNumber = (n: number) =>
         n.toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU');
 
+    /** «500 сом» or «500–700 сом»; a service without a price has no sum to show. */
+    const priceText = ({ price_from: from, price_to: to }: GroupedService) => {
+        const sums = [...new Set([from, to])].filter((sum) => sum > 0);
+        return sums.length > 0 ? t('booking.price.value').replace('{price}', sums.map(formatNumber).join('–')) : '—';
+    };
+
     const displayBizName = bizName || t('finance.biz.defaultName', 'Ваш бизнес в Kezek');
     const displayServiceName = (service: GroupedService) => getServiceName(service, locale);
 
@@ -82,7 +88,8 @@ export default function ServicesListClient({
                 <ServiceTemplatesCard templates={templates} branchIds={branches.map((branch) => branch.id)} />
             ) : null}
 
-            <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-3 sm:p-4 shadow-lg border border-[var(--border-subtle)]">
+            {/* One branch is not a choice; a filter left in the address can always be taken off. */}
+            {branches.length > 1 || branchFilter ? <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-3 sm:p-4 shadow-lg border border-[var(--border-subtle)]">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center">
                     <span className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] flex-shrink-0">
                         {t('services.filter.branch', 'Филиал:')}
@@ -113,7 +120,7 @@ export default function ServicesListClient({
                         ))}
                     </div>
                 </div>
-            </div>
+            </div> : null}
 
             {/* Compact view: cards stay readable while the workspace sidebar is visible. */}
             <div className="grid grid-cols-1 xl:grid-cols-2 2xl:hidden gap-3 sm:gap-4">
@@ -157,10 +164,7 @@ export default function ServicesListClient({
                                     <dt className="text-xs font-medium text-[var(--text-muted)] mb-1">
                                         {t('services.table.price', 'Цена')}:
                                     </dt>
-                                    <dd className="font-medium text-[var(--text-primary)] break-words">
-                                        {formatNumber(s.price_from)}–{formatNumber(s.price_to)}{' '}
-                                        {t('booking.currency', 'сом')}
-                                    </dd>
+                                    <dd className="font-medium text-[var(--text-primary)] break-words">{priceText(s)}</dd>
                                 </div>
                                 <div className="min-w-0 rounded-lg bg-[var(--surface-raised)] p-3">
                                     <dt className="text-xs font-medium text-[var(--text-muted)] mb-1">
@@ -185,7 +189,7 @@ export default function ServicesListClient({
                                         className: 'w-full sm:w-auto text-center',
                                     })}
                                 >
-                                    {t('common.editShort', 'Редакт.')}
+                                    {t('common.editShort', 'Изменить')}
                                 </Link>
                                 <div className="w-full sm:w-auto">
                                     <DeleteServiceButton id={s.first_id} />
@@ -253,10 +257,7 @@ export default function ServicesListClient({
                                             {s.duration_min}{' '}
                                             {t('services.unit.minutes', 'мин')}
                                         </td>
-                                        <td className="p-4 text-sm text-[var(--text-secondary)]">
-                                            {formatNumber(s.price_from)}–{formatNumber(s.price_to)}{' '}
-                                            {t('booking.currency', 'сом')}
-                                        </td>
+                                        <td className="p-4 text-sm text-[var(--text-secondary)]">{priceText(s)}</td>
                                         <td className="p-4 text-sm text-[var(--text-secondary)]">
                                             {branchNames || '—'}
                                             {s.branch_ids.length > 1 && (
@@ -288,7 +289,7 @@ export default function ServicesListClient({
                                                         className: 'leading-none',
                                                     })}
                                                 >
-                                                    {t('common.editShort', 'Редакт.')}
+                                                    {t('common.editShort', 'Изменить')}
                                                 </Link>
                                                 <DeleteServiceButton id={s.first_id} />
                                             </div>

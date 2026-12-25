@@ -25,6 +25,7 @@ import { manageSuppliesEn } from './manageSupplies.en';
 import { monthPickerEn } from './monthPicker.en';
 import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
+import { packageSaleEn } from './packageSale.en';
 import { pricingEn } from './pricing.en';
 import { promotionEn } from './promotion.en';
 import { ratingsEn } from './ratings.en';
@@ -48,6 +49,7 @@ export const clientEn: Translations = Object.assign(
     clientAssistantEn,
     branchClosuresEn,
     visitPackagesEn,
+    packageSaleEn,
     applicationHistoryEn,
     commonEn,
     datePickerEn,

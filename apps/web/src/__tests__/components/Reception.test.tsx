@@ -36,7 +36,7 @@ const reply = (body: object, status = 200) => {
 const ok = (data: unknown) => reply({ ok: true, data });
 const PERSON = { user_id: 'u1', name: 'Айгуль', pin: 'ready' };
 const session = { status: 'ready', device_name: 'Ноутбук', business_name: 'Салон', branch_name: 'Центр', time_zone: 'Asia/Bishkek', today: '2026-12-17', queue: false, people: [PERSON, { user_id: 'u2', name: 'Бермет', pin: 'none' }] };
-const visit = { id: 'b1', status: 'confirmed', start_at: '2026-12-17T05:00:00Z', end_at: '2026-12-17T06:00:00Z', staff_id: 's1', staff_name: 'Айгуль', client_name: 'Нурия', client_phone_masked: '•••• 34 56', services: [], walk_in: false };
+const visit = { id: 'b1', status: 'confirmed', start_at: '2026-12-17T05:00:00Z', end_at: '2026-12-17T06:00:00Z', staff_id: 's1', staff_name: 'Айгуль', client_name: 'Нурия', client_phone_masked: '•••• 34 56', services: [], client_note: null, walk_in: false };
 let answers: Record<string, () => unknown>;
 const fetchMock = jest.fn();
 const sent = (path: string) => fetchMock.mock.calls.filter(([url]) => String(url).startsWith(`/api/reception${path}`));
@@ -144,6 +144,18 @@ describe('the laptop', () => {
         expect(JSON.parse(sent('/unlock')[0][1].body)).toEqual({ user_id: 'u1', pin: '7294' });
         expect(sent('/bookings')[0][1].headers['x-desk-unlock']).toBe('screen-1');
         expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain('screen-1');
+    });
+
+    it('the opened booking shows what the client asked for', async () => {
+        answers['/bookings/b1'] = () => ok({
+            ...visit, client_note: 'Длинные волосы', branch_id: 'b1', branch_name: 'Центр', business_name: 'Салон', time_zone: 'Asia/Bishkek', duration_min: 60,
+            can_confirm: false, can_attend: false, can_no_show: false, in_shift: false, history: { created_at: visit.start_at, events: [], request: null, actions: {} },
+        });
+        await opened();
+        expect(document.body.textContent).not.toContain('Длинные волосы');
+        fireEvent.click(screen.getByText(/Нурия/));
+        await flush(10);
+        expect(screen.getByTestId('reception-booking-card').textContent).toContain('Пожелание клиентаДлинные волосы');
     });
 
     it('a wrong PIN says how many are left and clears the digits', async () => {

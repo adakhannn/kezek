@@ -20,7 +20,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
 
     // components/ErrorDisplay.tsx
     'cabinet.errorDisplay.title': 'Бир нерсе туура эмес болду',
-    'cabinet.errorDisplay.message': 'Колдонмодо ката кетти. Кайра аракет кылыңыз, жардам бербесе, колдонмону кайра ачыңыз.',
+    'cabinet.errorDisplay.message': 'Тиркемеде ката кетти. Кайра аракет кылыңыз, жардам бербесе, тиркемени кайра ачыңыз.',
     'cabinet.errorDisplay.envTitle': 'Жөндөөлөрдү текшериңиз:',
     'cabinet.errorDisplay.envStep1': '1. apps/mobile/ папкасында .env.local файлын түзүңүз',
     'cabinet.errorDisplay.envStep2': '2. Өзгөрмөлөрдү кошуңуз:',
@@ -103,7 +103,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.cancelMessage': 'Тейлөө жайына билдирүү барат.',
     'cabinet.details.cancelConfirm': 'Жазылууну жокко чыгаруу',
     'cabinet.details.cancelKeep': 'Жокко чыгарбоо',
-    'cabinet.details.staff': 'Мастер',
+    'cabinet.details.staff': 'Чебер',
     'cabinet.details.branch': 'Филиал',
     'cabinet.details.dayClosed.status': 'Салон убакытты тактап жатат',
     'cabinet.details.dayClosed.hint': 'Салон визиттин убактысын тактоосу керек. Күтпөө үчүн салонго чалыңыз же жазыңыз.',

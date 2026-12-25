@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { normalizePersonName } from '@core-domain/booking';
+import { normalizeClientNote, normalizePersonName } from '@core-domain/booking';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,7 +34,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  * the sign-in returns to this step with the selection kept.
  */
 export function useBookingStep6Confirm(navigation: NavigationProp) {
-    const { bookingData, setSelectedSlot, reset } = useBooking();
+    const { bookingData, setSelectedSlot, setClientNote, reset } = useBooking();
     const queryClient = useQueryClient();
     const focused = useIsFocused();
     const { showToast } = useToast();
@@ -158,6 +158,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
             services: selectedServices,
             visitorName,
             clientPhone,
+            clientNote: normalizeClientNote(bookingData.clientNote ?? '') ?? undefined,
         }));
     };
 
@@ -177,6 +178,9 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         /** «Ваш телефон»: only for a client without a number. */
         phone: phone.field,
         phoneInput: phone.input,
+        /** «Пожелание» as typed; null = the field is closed. */
+        note: bookingData.clientNote ?? null,
+        changeNote: setClientNote,
         handleCreateBooking,
         isOffline,
         isPending,

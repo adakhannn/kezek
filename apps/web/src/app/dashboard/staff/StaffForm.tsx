@@ -10,6 +10,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import {logDebug} from '@/lib/log';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { validateEmail, validateName, validatePercent, validatePercentSum, validatePhone, validatePositiveNumber } from '@/lib/validation';
 
 type Staff = {
@@ -145,6 +146,7 @@ export default function StaffForm({
             }
             // успех
             r.push('/dashboard/staff');
+            pagesChanged();
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {

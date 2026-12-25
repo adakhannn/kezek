@@ -48,6 +48,26 @@ describe('Dialog focus (FE-01)', () => {
         expect(onClose).toHaveBeenCalledWith('Bek');
     });
 
+    it('Escape closes only the top one of two open dialogs', () => {
+        const closeSheet = jest.fn();
+        const closeTop = jest.fn();
+        const windows = (top: boolean) => (
+            <>
+                <Dialog open title="Card" onClose={closeSheet}><input aria-label="Note" /></Dialog>
+                <Dialog open={top} title="Sale" onClose={closeTop}><input aria-label="Plan" /></Dialog>
+            </>
+        );
+        const { rerender } = render(windows(false));
+        rerender(windows(true));
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(closeTop).toHaveBeenCalledTimes(1);
+        expect(closeSheet).not.toHaveBeenCalled();
+
+        rerender(windows(false));
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(closeSheet).toHaveBeenCalledTimes(1);
+    });
+
     it('moves focus into the dialog once when it opens and returns it to the opener', () => {
         function Opener() {
             const [open, setOpen] = useState(false);

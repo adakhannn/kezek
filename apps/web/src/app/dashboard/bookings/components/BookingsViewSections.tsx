@@ -14,7 +14,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
 import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonStyles } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import Link from '@/components/ui/IntentLink';
 import { StatusChip } from '@/components/ui/StatusChip';
@@ -262,7 +262,16 @@ export function CalendarDaySection({
             ) : !rows ? (
                 <p role="status" className="py-6 text-center text-sm text-[var(--text-muted)]">{t('bookings.list.loading', 'Загрузка...')}</p>
             ) : days.length === 0 ? (
-                <EmptyState compact title={t('bookings.calendar.noStaff', 'Нет мастеров')} />
+                <EmptyState
+                    compact
+                    title={t(selectedBranchId === 'all' ? 'bookings.calendar.noStaff' : 'bookings.calendar.noStaffInBranch')}
+                    description={t(selectedBranchId === 'all' ? 'bookings.calendar.noStaffHint' : 'bookings.calendar.noStaffInBranchHint')}
+                    action={
+                        <Link href="/dashboard/staff/new" className={buttonStyles({ variant: 'outline', size: 'md' })}>
+                            {t('teamSchedule.addStaff', 'Добавить мастера')}
+                        </Link>
+                    }
+                />
             ) : (
                 <div className="lg:overflow-x-auto">
                     <div

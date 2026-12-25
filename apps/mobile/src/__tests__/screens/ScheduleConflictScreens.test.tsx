@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
@@ -38,6 +38,27 @@ test('branch hours stopped by bookings list them with the master', async () => {
     fireEvent.press(await screen.findByText('21.12.2026 11:00 · Айгуль'));
     expect(screen.getByText('Стрижка · Азиз')).toBeTruthy();
     expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', opened);
+});
+
+test('one button gives every day the hours of the first open one', async () => {
+    let saved: { day_of_week: number; intervals: unknown[]; breaks: unknown[] }[] = [];
+    api.mockImplementation(async (endpoint: string, init?: RequestInit) => {
+        if (endpoint.endsWith('/schedule')) { saved = JSON.parse(String(init?.body)).schedule; return { ok: true }; }
+        return { ok: true, data: { schedule: [{ day_of_week: 2, intervals: [{ start: '09:00', end: '19:00' }], breaks: [{ start: '13:00', end: '14:00' }] }] } };
+    });
+    const props = { route: { key: 'k', name: 'x', params: { bizId: 'biz-1', branchId: 'branch-1' } } } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    wrap(<BranchScheduleScreen {...props} />);
+    fireEvent.press(await screen.findByTestId('schedule-repeat'));
+    expect(screen.queryByText('Закрыто')).toBeNull();
+    // All days are the same: the button has nothing left to do.
+    expect(screen.queryByTestId('schedule-repeat')).toBeNull();
+    const said = 'Часы поставлены во все дни. Проверьте их и сохраните.';
+    expect(screen.getByText(said)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('branch-schedule-save'));
+    await waitFor(() => expect(saved).toHaveLength(7));
+    for (const day of saved) expect(day).toMatchObject({ intervals: [{ start: '09:00', end: '19:00' }], breaks: [{ start: '13:00', end: '14:00' }] });
+    // Saved: nothing is left to check.
+    await waitFor(() => expect(screen.queryByText(said)).toBeNull());
 });
 
 test('a transfer stopped by bookings lists them; only a count when the names are not given', async () => {

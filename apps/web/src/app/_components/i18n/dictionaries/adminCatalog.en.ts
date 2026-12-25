@@ -99,7 +99,7 @@ export const adminCatalogEn = {
     'admin.branchForm.coordinates': 'Coordinates: {lat}, {lon}',
     'admin.branchForm.mapHint': 'Click the map to place a marker. The address will be filled in automatically.',
     'admin.branchForm.address': 'Address',
-    'admin.branchForm.addressPlaceholder': 'The address is filled in automatically when you pick a point on the map',
+    'admin.branchForm.addressPlaceholder': 'For example: Lenin St, 205',
     'admin.branchForm.addressHelper': 'Pick the address on the map or enter it manually',
     'admin.branchForm.linksTitle': 'Branch links',
     'admin.branchForm.linksHint': 'Clients will see these links on the business\'s public page.',

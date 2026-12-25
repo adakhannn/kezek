@@ -7,6 +7,7 @@ import { ClientCardDialog } from './ClientCardDialog';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
+import { buttonStyles } from '@/components/ui/Button';
 import { clientKeyForBooking } from '@/lib/clientCard/clientCardTypes';
 
 type Props = {
@@ -20,13 +21,15 @@ type Props = {
     bizId?: string | null;
     /** Opened from a booking: a new note is linked to it («к визиту», step 2). */
     booking?: { id: string; startAt: string } | null;
+    /** A full-width button (the visit page) instead of a line of text in a list row. */
+    asButton?: boolean;
 };
 
 /**
  * «Карточка клиента» from a booking or a sold package (client card step 1), and from a master's own booking (step 2). A guest without a usable phone has no
  * card: the button is disabled with «Нет телефона — карточку не собрать». The key stays in memory.
  */
-export function ClientCardLauncher({ clientId, clientPhone, clientName, className, bizId: bizIdProp, booking = null }: Props) {
+export function ClientCardLauncher({ clientId, clientPhone, clientName, className, bizId: bizIdProp, booking = null, asButton = false }: Props) {
     const { t } = useLanguage();
     const dashboardBizId = useDashboardBizId();
     const bizId = bizIdProp ?? dashboardBizId;
@@ -53,7 +56,7 @@ export function ClientCardLauncher({ clientId, clientPhone, clientName, classNam
                 type="button"
                 onClick={() => setOpenKey(key)}
                 aria-label={clientName ? t('clients.card.openFor', 'Открыть карточку клиента: {name}').replace('{name}', clientName) : label}
-                className="type-caption font-medium text-[var(--accent-primary)] hover:underline"
+                className={asButton ? buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true }) : 'type-caption font-medium text-[var(--accent-primary)] hover:underline'}
             >
                 {label}
             </button>

@@ -23,6 +23,8 @@ export type QuickHoldRequestBody = {
     visitor_name?: string;
     /** The client's own number when the account has none: goes to the booking and to the empty profile. */
     client_phone?: string;
+    /** What the client asks for with this visit (bookings.client_note). */
+    client_note?: string;
 };
 
 function normalizeQuickHoldInput(raw: QuickHoldRequestBody) {

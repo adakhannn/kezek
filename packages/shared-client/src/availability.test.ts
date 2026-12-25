@@ -7,6 +7,7 @@ import {
     emptyDay,
     formatFreeRanges,
     freeRanges,
+    hoursWithoutBreaks,
     localDayAndMinutes,
     nowTickPosition,
     type AvailabilityTextKey,
@@ -152,6 +153,26 @@ describe('emptyDay', () => {
         expect(emptyDay(null, '2026-12-10')).toEqual(unknown);
         expect(emptyDay(days('open', 'open'), '2027-02-01')).toEqual(unknown);
         expect(emptyDay(days('off', 'off', 'off'), '2026-12-10')).toEqual(unknown);
+    });
+});
+
+describe('hoursWithoutBreaks', () => {
+    const day = [{ start: '09:00', end: '20:00' }];
+
+    it('splits the day at every break', () => {
+        expect(hoursWithoutBreaks(day, [])).toEqual(day);
+        expect(hoursWithoutBreaks(day, [{ start: '13:00', end: '14:00' }])).toEqual([{ start: '09:00', end: '13:00' }, { start: '14:00', end: '20:00' }]);
+        expect(hoursWithoutBreaks(day, [{ start: '12:00', end: '12:30' }, { start: '16:00', end: '16:30' }])).toEqual([
+            { start: '09:00', end: '12:00' }, { start: '12:30', end: '16:00' }, { start: '16:30', end: '20:00' },
+        ]);
+    });
+
+    it('a break at the edge shortens the day, one outside changes nothing, one over all of it closes the day', () => {
+        expect(hoursWithoutBreaks(day, [{ start: '09:00', end: '10:00' }])).toEqual([{ start: '10:00', end: '20:00' }]);
+        expect(hoursWithoutBreaks(day, [{ start: '19:00', end: '21:00' }])).toEqual([{ start: '09:00', end: '19:00' }]);
+        expect(hoursWithoutBreaks(day, [{ start: '20:00', end: '21:00' }])).toEqual(day);
+        expect(hoursWithoutBreaks(day, [{ start: '08:00', end: '21:00' }])).toEqual([]);
+        expect(hoursWithoutBreaks([], [{ start: '13:00', end: '14:00' }])).toEqual([]);
     });
 });
 

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import NewStaffPageClient from '@/app/dashboard/staff/new/NewStaffPageClient';
+import { branchesRu } from '@/app/_components/i18n/dictionaries/branches.ru';
 import { commonRu } from '@/app/_components/i18n/dictionaries/common.ru';
 import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
 import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
@@ -9,7 +10,7 @@ import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
     useLanguage: () => ({
-        t: (key: string, fallback: string) => ({ ...commonRu, ...dashboardRu, ...staffRu } as Record<string, string>)[key] ?? fallback,
+        t: (key: string, fallback: string) => ({ ...branchesRu, ...commonRu, ...dashboardRu, ...staffRu } as Record<string, string>)[key] ?? fallback,
     }),
 }));
 jest.mock('@/hooks/useToast', () => ({ useToast: () => ({ showError: jest.fn(), toasts: [], removeToast: jest.fn() }) }));
@@ -101,9 +102,13 @@ describe('/dashboard/staff/new', () => {
         await waitFor(() => expect(within(form).getByText('Имя и филиал обязательны')).toBeTruthy());
     });
 
-    test('without a branch the by-name form explains what to do first', () => {
-        render(<NewStaffPageClient branches={[]} />);
-        expect(screen.getAllByText('Сначала добавьте филиал: мастер работает в филиале.').length).toBeGreaterThan(0);
+    test('without a branch the page offers the branch instead of forms that cannot be saved', () => {
+        render(<NewStaffPageClient branches={[]} canAddSelfAsStaff />);
+        expect(screen.getByText('Сначала добавьте филиал')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Добавить филиал' }).getAttribute('href')).toBe('/dashboard/branches/new');
+        expect(screen.queryByTestId('staff-new-by-name')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Я сам работаю мастером' })).toBeNull();
+        expect(screen.queryByRole('textbox')).toBeNull();
     });
 
     test('link mode: invites an account to the existing card', async () => {

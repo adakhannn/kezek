@@ -20,6 +20,21 @@ import { OwnerRankingsCard } from '@/components/rankings/RankingCards';
 export function DashboardHomeClient(props: DashboardHomeClientProps) {
     const { t, locale } = useLanguage();
     const viewModel = getDashboardHomeViewModel(props, locale, t);
+    // Until somebody can be booked the launch steps are the page: they stand first, and the shortcuts to the same screens wait.
+    const { bookable } = props.launchChecklist;
+    const launchChecklist = (
+        <DashboardLaunchChecklist
+            items={viewModel.launchItems}
+            ready={props.launchChecklist.ready}
+            title={t('dashboard.launch.title', 'Запуск онлайн-записи')}
+            progressLabel={t('dashboard.launch.progress', 'Сделано {done} из {total}')}
+            introLabel={t(bookable ? 'dashboard.launch.introBookable' : 'dashboard.launch.intro')}
+            readyLabel={t('dashboard.launch.ready', 'Готово')}
+            readyText={t('dashboard.launch.readyText', 'Клиенты уже могут записаться онлайн. Остались рекомендуемые шаги.')}
+            recommendedLabel={t('dashboard.launch.recommended', 'Рекомендуем')}
+            selfStaffAction={props.canAddSelfAsStaff ? <SelfStaffButton /> : undefined}
+        />
+    );
 
     return (
         <main className="mx-auto max-w-[var(--container-2xl)] space-y-6 px-4 py-6 lg:px-8 lg:py-7">
@@ -36,22 +51,15 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 activeStaffLabel={t('dashboard.stats.activeStaff', 'Активных сотрудников')}
                 activeStaffHint={t('dashboard.stats.activeStaffHint', 'готовы принимать клиентов')}
                 badgeLabel={t('dashboard.header.badge', 'Кабинет владельца бизнеса')}
+                newBookingLabel={bookable ? t('bookings.new', 'Новая запись') : null}
             />
+
+            {bookable ? null : launchChecklist}
 
             <DashboardQuickActionsCard
                 actions={viewModel.quickActions}
                 focus={viewModel.primaryFocus}
                 title={t('dashboard.quickActions.title', 'Быстрые действия')}
-                subtitle={t(
-                    'dashboard.quickActions.subtitle',
-                    'Частые операции для экономии времени.',
-                )}
-                navigationHint={t(
-                    'dashboard.quickActions.navigationHint',
-                    'Навигация слева доступна на всех страницах — всегда можно быстро вернуться к нужному разделу.',
-                )}
-                priorityLabel={t('dashboard.commandCenter.priority', 'Главный фокус')}
-                actionLabel={t('dashboard.quickActions.go', 'Перейти')}
             />
 
             <DashboardMetricsGrid
@@ -63,20 +71,10 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
 
             {props.reportsVisible ? <WeeklyDigestHomeCard /> : null}
 
-            <DashboardLaunchChecklist
-                items={viewModel.launchItems}
-                ready={props.launchChecklist.ready}
-                title={t('dashboard.launch.title', 'Запуск онлайн-записи')}
-                progressLabel={t('dashboard.launch.progress', 'Сделано {done} из {total}')}
-                introLabel={t('dashboard.launch.intro', 'Пройдите шаги 1–5, и клиенты смогут записаться онлайн.')}
-                readyLabel={t('dashboard.launch.ready', 'Готово')}
-                readyText={t('dashboard.launch.readyText', 'Клиенты уже могут записаться онлайн. Остались рекомендуемые шаги.')}
-                recommendedLabel={t('dashboard.launch.recommended', 'Рекомендуем')}
-                selfStaffAction={props.canAddSelfAsStaff ? <SelfStaffButton /> : undefined}
-            />
+            {bookable ? launchChecklist : null}
 
             {props.bookingLink ? (
-                <BookingLinkCard url={props.bookingLink} bizName={props.bizName} ready={props.launchChecklist.ready} />
+                <BookingLinkCard url={props.bookingLink} bizName={props.bizName} ready={props.launchChecklist.ready} bookable={bookable} />
             ) : null}
 
             {props.reviewRequests ? (

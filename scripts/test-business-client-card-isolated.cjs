@@ -17,7 +17,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { applyMigrationFunctionsWhereExist, applyStatusCorrection, assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, applyStatusCorrection, assertLiveFunctions, installClientNote, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -238,10 +238,13 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
     const guestCards = (await sql(`select string_agg(id::text, ',' order by created_at) from public.business_clients
         where client_id = '${guestOnly}' or phone_e164 = '+996700999888'`)).split(',');
     assert.equal(guestCards.length, 2);
-    await sql(`insert into public.account_deletion_requests(user_id, scheduled_for) values ('${guestOnly}', now() - interval '1 day');`);
+    await sql(`update public.bookings set client_note = 'Пожелание к визиту' where id in ('${guestOnlyOwn}', '${c1}');
+        insert into public.account_deletion_requests(user_id, scheduled_for) values ('${guestOnly}', now() - interval '1 day');`);
     assert.equal(await sql(`select public.finalize_due_account_deletions(10)`), '1');
     assert.equal(await sql(`select status from public.account_deletion_requests where user_id = '${guestOnly}'`), 'completed');
     assert.equal(await count(`select count(*) from public.business_client_notes where id in ('${guestNote.id}', '${ownNote.id}')`), 0, 'notes are deleted, not soft-deleted');
+    assert.equal(await sql(`select string_agg(coalesce(client_note, '-'), ',' order by id = '${c1}') from public.bookings where id in ('${guestOnlyOwn}', '${c1}')`), '-,Пожелание к визиту',
+        'the wish leaves with the account; another client keeps theirs');
     assert.equal(await sql(`select string_agg(format('%s|%s|%s', anonymized_at is not null, client_id is null, phone_e164 is null), ',')
         from public.business_clients where id in ('${guestCards.join("','")}')`), 't|t|t,t|t|t');
     assert.equal(await count(`select count(*) from public.business_client_audit where business_client_id in ('${guestCards.join("','")}')
@@ -496,7 +499,8 @@ async function stepThree({ sql, as, page, R }) {
         where c.phone_e164 in ('${PH(1)}', '${PH(2)}') and n.deleted_at is null`);
     await assert.rejects(erase(G(1), '0001'), /CLIENT_DELETE_HAS_UPCOMING/, 'a visit ahead (on the merged phone) blocks the deletion');
     assert.equal(await count(`select count(*) from public.bookings where id in ('${B.g1a}', '${B.g2a}') and client_phone is not null`), 2, 'nothing was changed');
-    await sql(`update public.bookings set status = 'cancelled' where id = '${future2}'`);
+    await sql(`update public.bookings set status = 'cancelled' where id = '${future2}';
+        update public.bookings set client_note = 'Пожелание к визиту' where id in ('${B.g1a}', '${B.g2a}', '${B.c1}');`);
     const revisions = () => sql(`select string_agg(ledger_revision::text, ',' order by status desc) from public.staff_shifts where id in ('${openShift}', '${closedShift}')`);
     const [openRev, closedRev] = (await revisions()).split(',').map(Number);
     const erased = await erase(G(1), '0001');
@@ -505,6 +509,7 @@ async function stepThree({ sql, as, page, R }) {
     assert.equal(await sql(`select string_agg(format('%s|%s|%s', client_name, client_phone is null, client_email is null), ',' order by id)
         from public.bookings where id in ('${B.g1a}', '${B.g1b}', '${B.g2a}', '${B.g2b}')`),
         Array(4).fill('Удалённый пользователь|t|t').join(','));
+    assert.equal(await sql(`select string_agg(id::text, ',') from public.bookings where client_note is not null and id in ('${B.g1a}', '${B.g2a}', '${B.c1}')`), B.c1, 'the wishes of the erased guest go, another business keeps its own');
     assert.equal(await sql(`select string_agg(format('%s|%s|%s', guest_phone is null, rating, coalesce(comment, '-')), ',' order by rating)
         from public.reviews where booking_id in ('${B.g1b}', '${B.g2a}')`), 't|4|-,t|5|Отлично', 'rating and comment stay');
     assert.equal(await count(`select count(*) from public.walk_in_queue_entries where biz_id = '${bizA}' and client_phone_e164 is not null`), 0);
@@ -771,6 +776,8 @@ async function clientImport({ sql, as, R }) {
         // 20261231160000 and 20261231200000: retention also erases typed reasons of cancellations and of masters' requests;
         // the two tables are the subject of test-booking-events-db.mjs, so only the columns the job writes are here.
         await sql('create table public.booking_events (booking_id uuid, reason_text text); create table public.booking_cancel_requests (booking_id uuid, reason_text text);');
+        // 20261231760000: the client's wish on a booking leaves with the client's other data.
+        await installClientNote(sql);
         await sql(liveFunctionSql('public.anonymize_old_bookings_pii(integer)'));
 
         const R = { manager: id(), admin: id(), staff: id(), client: id(), superAdmin: id() };

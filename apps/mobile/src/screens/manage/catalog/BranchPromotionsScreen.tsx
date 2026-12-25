@@ -168,8 +168,8 @@ export default function BranchPromotionsScreen({ route, navigation }: Props) {
     };
 
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-            {() => (
+        <QueryState query={query}>
+            {(promotions) => (
                 <Screen
                     refreshing={query.isRefetching}
                     onRefresh={() => void query.refetch()}
@@ -197,7 +197,7 @@ export default function BranchPromotionsScreen({ route, navigation }: Props) {
                         </ListGroup>
                     ) : null}
 
-                    {query.data!.length === 0 ? (
+                    {promotions.length === 0 ? (
                         <EmptyState
                             icon="gift-outline"
                             title={t('catalog.branches.promotions.emptyTitle')}
@@ -206,7 +206,7 @@ export default function BranchPromotionsScreen({ route, navigation }: Props) {
                         />
                     ) : (
                         <View style={ui.list}>
-                            {query.data!.map((promotion) => {
+                            {promotions.map((promotion) => {
                                 const typeKey = promotionTypeLabel(promotion.promotion_type);
                                 const paramsText = promotionParamsText(promotion, t);
                                 const busy = busyId === promotion.id;

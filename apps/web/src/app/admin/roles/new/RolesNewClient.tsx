@@ -10,6 +10,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { pagesChanged } from '@/lib/pagesChanged';
 
 type Props = { baseURL: string };
 
@@ -54,6 +55,7 @@ export default function RolesNewClient({ baseURL }: Props) {
                 throw new Error(json.error || `HTTP ${response.status}`);
             }
             router.push('/admin/roles');
+            pagesChanged();
         } catch (submitError) {
             setError(submitError instanceof Error ? submitError.message : String(submitError));
         } finally {

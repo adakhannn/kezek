@@ -23,5 +23,5 @@ export const selectBusinessKy = {
     'selectCabinet.optionDashboard': 'Бизнес',
     'selectCabinet.optionAdministrator': 'Администратордун кабинети',
     'selectCabinet.optionStaff': 'Иш',
-    'selectCabinet.optionCabinet': 'Менин жазылыштарым',
+    'selectCabinet.optionCabinet': 'Менин жазылууларым',
 } as const;

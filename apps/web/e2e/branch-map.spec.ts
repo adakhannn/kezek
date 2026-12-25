@@ -34,7 +34,8 @@ test.describe('Админка: филиал с картой', () => {
 
         await test.step('Заполнить название и адрес', async () => {
             await page.locator('input[name="branch_name"]').fill(name);
-            await expect(page.getByText(/Координаты:/)).toBeVisible();
+            // No point is chosen on the map: there are no coordinates to show.
+            await expect(page.getByText(/Координаты:/)).toHaveCount(0);
             await page.locator('input[name="branch_address"]').fill('Бишкек, пр. Чуй, 100');
         });
 
@@ -55,7 +56,7 @@ test.describe('Админка: филиал с картой', () => {
 
             await expect(page.locator('input[name="branch_name"]')).toHaveValue(name);
             await expect(page.locator('input[name="branch_address"]')).toHaveValue('Бишкек, пр. Чуй, 100');
-            await expect(page.getByText(/Координаты:/)).toBeVisible();
+            await expect(page.getByText(/Координаты:/)).toHaveCount(0);
         });
     });
 

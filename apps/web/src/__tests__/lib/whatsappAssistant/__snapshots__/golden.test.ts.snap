@@ -230,7 +230,7 @@ exports[`golden WhatsApp answers, en booked, account 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Done, you are booked at «Тестовый бизнес 1»: Wed 16 Dec • 10:00–11:00.
+          "body": "Done, you are booked at “Тестовый бизнес 1”: Wed 16 Dec • 10:00–11:00.
 Address: ул. Ленина 1
 Change or cancel the booking: https://kezek.vercel.app/booking/00000000-0000-4000-8000-000000000b01",
           "preview_url": false,
@@ -263,7 +263,7 @@ exports[`golden WhatsApp answers, en booked, guest 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Done, you are booked at «Тестовый бизнес 1»: Wed 16 Dec • 10:00–11:00.
+          "body": "Done, you are booked at “Тестовый бизнес 1”: Wed 16 Dec • 10:00–11:00.
 Address: ул. Ленина 1
 To change or cancel the booking, call: +996 555 123 456",
           "preview_url": false,
@@ -296,7 +296,7 @@ exports[`golden WhatsApp answers, en booked, guest, no phone and address 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Done, you are booked at «Тестовый бизнес 1»: Wed 16 Dec • 10:00–11:00.
+          "body": "Done, you are booked at “Тестовый бизнес 1”: Wed 16 Dec • 10:00–11:00.
 To change or cancel the booking, contact the business.",
           "preview_url": false,
         },
@@ -359,7 +359,7 @@ exports[`golden WhatsApp answers, en booking unavailable 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "No answer about the booking came. Tap «Book» again in a minute: there will be no second booking.",
+          "body": "No answer about the booking came. Tap “Book” again in a minute: there will be no second booking.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -704,7 +704,7 @@ exports[`golden WhatsApp answers, en choice, no 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "We stay with «Тестовый бизнес 1». Tell me which service you need and when suits you.",
+          "body": "We stay with “Тестовый бизнес 1”. Tell me which service you need and when suits you.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -768,7 +768,7 @@ exports[`golden WhatsApp answers, en choice, yes 1`] = `
         "text": {
           "body": "Choose a business from the list. If yours is not there, type its name.
 
-To stay with «Тестовый бизнес 1», write «no».",
+To stay with “Тестовый бизнес 1”, write “no”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -1068,9 +1068,9 @@ exports[`golden WhatsApp answers, en greeting by the link 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at «Тестовый бизнес 1» through Kezek. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kezek. Tell me which service you need and when suits you, and I will find a free time.
 
-To choose another business, write «another business». To stop my messages: «stop».",
+To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -1131,7 +1131,7 @@ exports[`golden WhatsApp answers, en list 1`] = `
           "body": {
             "text": "Choose a business from the list. If yours is not there, type its name.
 
-To stay with «Тестовый бизнес 1», write «no».",
+To stay with “Тестовый бизнес 1”, write “no”.",
           },
           "type": "list",
         },
@@ -1167,7 +1167,7 @@ exports[`golden WhatsApp answers, en list, limited 1`] = `
         "text": {
           "body": "You are asking for the list too often. Try again in an hour or open the page you need on Kezek.
 
-We stay with «Тестовый бизнес 1». Tell me which service you need and when suits you.",
+We stay with “Тестовый бизнес 1”. Tell me which service you need and when suits you.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -1200,7 +1200,7 @@ exports[`golden WhatsApp answers, en list, none 1`] = `
         "text": {
           "body": "No other businesses take WhatsApp bookings yet.
 
-We stay with «Тестовый бизнес 1». Tell me which service you need and when suits you.",
+We stay with “Тестовый бизнес 1”. Tell me which service you need and when suits you.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -1293,7 +1293,7 @@ exports[`golden WhatsApp answers, en list, old database 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "To book with another business, open its page on Kezek and tap «Book via WhatsApp».",
+          "body": "To book with another business, open its page on Kezek and tap “Book via WhatsApp”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -1815,13 +1815,13 @@ Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the pa
             ],
           },
           "body": {
-            "text": "Please check your booking at «Тестовый бизнес 1»:
+            "text": "Please check your booking at “Тестовый бизнес 1”:
 • Haircut
 Wed 16 Dec • 10:00–11:00
 Master: Азамат
 Price: 800 som
 
-The booking is made only when you tap «Book».",
+The booking is made only when you tap “Book”.",
           },
           "type": "button",
         },
@@ -1954,13 +1954,13 @@ Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the pa
             ],
           },
           "body": {
-            "text": "Please check your booking at «Тестовый бизнес 1»:
+            "text": "Please check your booking at “Тестовый бизнес 1”:
 • Haircut
 Wed 16 Dec • 10:00–11:00
 Master: Азамат
 Price: 800 som
 
-The booking is made only when you tap «Book».",
+The booking is made only when you tap “Book”.",
           },
           "type": "button",
         },
@@ -2097,13 +2097,13 @@ Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the pa
             ],
           },
           "body": {
-            "text": "Please check your booking at «Тестовый бизнес 1»:
+            "text": "Please check your booking at “Тестовый бизнес 1”:
 • Haircut
 Wed 16 Dec • 10:00–11:00
 Master: Азамат
 Price: 800 som
 
-The booking is made only when you tap «Book».",
+The booking is made only when you tap “Book”.",
           },
           "type": "button",
         },
@@ -2240,14 +2240,14 @@ Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the pa
             ],
           },
           "body": {
-            "text": "Please check your booking at «Тестовый бизнес 1»:
+            "text": "Please check your booking at “Тестовый бизнес 1”:
 • Haircut
 Wed 16 Dec • 10:00–11:00
 Master: Азамат
 Branch: Центр
 Price: 800 to 1500 som
 
-The booking is made only when you tap «Book».",
+The booking is made only when you tap “Book”.",
           },
           "type": "button",
         },
@@ -2342,7 +2342,7 @@ exports[`golden WhatsApp answers, en search 1`] = `
           "body": {
             "text": "Here is what I found. Choose a business from the list or type another name.
 
-To stay with «Тестовый бизнес 1», write «no».",
+To stay with “Тестовый бизнес 1”, write “no”.",
           },
           "type": "list",
         },
@@ -2376,9 +2376,9 @@ exports[`golden WhatsApp answers, en search, nothing 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "I found no such business among those that take WhatsApp bookings. Check the name, or write «another business» to see the list again.
+          "body": "I found no such business among those that take WhatsApp bookings. Check the name, or write “another business” to see the list again.
 
-To stay with «Тестовый бизнес 1», write «no».",
+To stay with “Тестовый бизнес 1”, write “no”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -2471,9 +2471,9 @@ exports[`golden WhatsApp answers, en start, bound 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at «Тестовый бизнес 1» through Kezek. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kezek. Tell me which service you need and when suits you, and I will find a free time.
 
-To choose another business, write «another business». To stop my messages: «stop».",
+To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -2504,7 +2504,7 @@ exports[`golden WhatsApp answers, en start, not bound 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Back in touch. To book, open the business page on Kezek and tap «Book via WhatsApp».",
+          "body": "Back in touch. To book, open the business page on Kezek and tap “Book via WhatsApp”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -2535,7 +2535,7 @@ exports[`golden WhatsApp answers, en stop 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "All right, I will not write any more. To book through WhatsApp again, write «start».",
+          "body": "All right, I will not write any more. To book through WhatsApp again, write “start”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -2566,9 +2566,9 @@ exports[`golden WhatsApp answers, en tap on a row 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "Hello! This is booking at «Тестовый бизнес 1» through Kezek. Tell me which service you need and when suits you, and I will find a free time.
+          "body": "Hello! This is booking at “Тестовый бизнес 1” through Kezek. Tell me which service you need and when suits you, and I will find a free time.
 
-To choose another business, write «another business». To stop my messages: «stop».",
+To choose another business, write “another business”. To stop my messages: “stop”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -2599,7 +2599,7 @@ exports[`golden WhatsApp answers, en tap on a row, off 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "This business does not take WhatsApp bookings right now. Write «another business» to choose a different one.",
+          "body": "This business does not take WhatsApp bookings right now. Write “another business” to choose a different one.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -5198,7 +5198,7 @@ exports[`golden WhatsApp answers, ky stop 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "All right, I will not write any more. To book through WhatsApp again, write «start».",
+          "body": "All right, I will not write any more. To book through WhatsApp again, write “start”.",
           "preview_url": false,
         },
         "to": "996555000111",
@@ -7861,7 +7861,7 @@ exports[`golden WhatsApp answers, ru stop 1`] = `
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "text": {
-          "body": "All right, I will not write any more. To book through WhatsApp again, write «start».",
+          "body": "All right, I will not write any more. To book through WhatsApp again, write “start”.",
           "preview_url": false,
         },
         "to": "996555000111",

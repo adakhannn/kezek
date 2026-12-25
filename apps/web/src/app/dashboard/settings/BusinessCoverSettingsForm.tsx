@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BUSINESS_COVER_MAX_BYTES, isBusinessLogoType } from '@/lib/businessProfile';
 import { prepareCoverFile } from '@/lib/coverImage';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
@@ -59,6 +60,7 @@ export function BusinessCoverSettingsForm({ bizId, initial }: { bizId: string; i
             }
             setCoverUrl(payload.data?.cover_url ?? null);
             setMessage({ variant: 'success', text: t('business.coverSettings.saved') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {
@@ -79,6 +81,7 @@ export function BusinessCoverSettingsForm({ bizId, initial }: { bizId: string; i
             }
             setCoverUrl(null);
             setMessage({ variant: 'success', text: t('business.coverSettings.removed') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {

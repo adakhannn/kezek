@@ -55,6 +55,16 @@ test('«Любой мастер» goes on as such; the answer names the one who 
     expect(admin.rpc.mock.calls[0][1].p_payload).toMatchObject({ staff_id: payload.staff_id, any_staff: true });
 });
 
+test('«Пожелание» goes on as one line, an empty one is not sent, a longer one than the field allows is refused', async () => {
+    await expectSuccessResponse(await POST(request({ ...payload, client_note: '  Длинные волосы,\n\tбез разговоров ' })));
+    expect(admin.rpc.mock.calls[0][1].p_payload.client_note).toBe('Длинные волосы, без разговоров');
+    await expectSuccessResponse(await POST(request({ ...payload, client_note: ' \n ' })));
+    expect(admin.rpc.mock.calls[1][1].p_payload).not.toHaveProperty('client_note');
+    await expectErrorResponse(await POST(request({ ...payload, client_note: 'я'.repeat(301) })), 400, 'validation');
+    await expectErrorResponse(await POST(request({ ...payload, client_note: { text: 'Длинные волосы' } })), 400, 'validation');
+    expect(admin.rpc).toHaveBeenCalledTimes(2);
+});
+
 test('payload identity fields cannot replace the verified actor', async () => {
     await expectSuccessResponse(await POST(request({ ...payload, actor_id: 'foreign', p_actor_id: 'foreign', client_id: 'foreign' })));
     const args = admin.rpc.mock.calls[0][1];

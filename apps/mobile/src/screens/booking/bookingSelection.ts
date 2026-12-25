@@ -136,6 +136,8 @@ export type BookingRequestPayload = {
     visitor_name?: string;
     /** The client's own number, asked for when the account has none. */
     client_phone?: string;
+    /** What the client asks for with this visit. */
+    client_note?: string;
 };
 
 /**
@@ -152,6 +154,7 @@ export function buildBookingPayload(params: {
     services: { id: string; duration_min: number }[];
     visitorName?: string;
     clientPhone?: string;
+    clientNote?: string;
 }): BookingRequestPayload {
     const base = {
         biz_id: params.bizId,
@@ -161,6 +164,7 @@ export function buildBookingPayload(params: {
         start_at: params.startAt,
         ...(params.visitorName ? { visitor_name: params.visitorName } : {}),
         ...(params.clientPhone ? { client_phone: params.clientPhone } : {}),
+        ...(params.clientNote ? { client_note: params.clientNote } : {}),
     };
     if (params.services.length === 1) return { ...base, service_id: params.services[0].id };
     return {

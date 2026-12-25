@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
@@ -35,6 +36,7 @@ export function RankingOptOutSettingsForm({ bizId, initial }: { bizId: string; i
                 return;
             }
             setMessage({ variant: 'success', text: t('ratings.settings.saved', 'Сохранено') });
+            pagesChanged();
         } catch {
             setOptOut(previous);
             setMessage({ variant: 'danger', text: t('ratings.settings.error', 'Не удалось сохранить. Попробуйте ещё раз.') });

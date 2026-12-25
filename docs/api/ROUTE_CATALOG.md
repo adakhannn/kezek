@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **395 route-файлов, 477 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **396 route-файлов, 478 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 990 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `6c94e968a68f52d685833a27c10542eabdae169b9e37e2a0a8ff48ca6509fdb1`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 994 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `355a1e3b86eb853b2c6d0cb86d5dd489a7cdb29d38abab0ebd246e804eff4e99`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -320,6 +320,7 @@
 | `/api/public/salons/[slug]/assistant/staff/close` | POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/staff/close/route.ts) | [runStaffChatClientCloseHttp](../../apps/web/src/lib/clientChat/clientChatHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/salons/[slug]/assistant/staff/messages` | POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/staff/messages/route.ts) | [runStaffChatClientMessageHttp](../../apps/web/src/lib/clientChat/clientChatHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/salons/[slug]/assistant/staff` | GET, POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/staff/route.ts) | [runOwnStaffChatHttp, runStaffChatStartHttp](../../apps/web/src/lib/clientChat/clientChatHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/public/salons/[slug]/hours` | GET | [route](../../apps/web/src/app/api/public/salons/[slug]/hours/route.ts) | [runPublicSalonHoursHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/specialties` | GET | [route](../../apps/web/src/app/api/public/specialties/route.ts) | [runPublicSpecialtiesHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/work-locations` | GET | [route](../../apps/web/src/app/api/public/work-locations/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/[id]/leave` | POST | [route](../../apps/web/src/app/api/queue/[id]/leave/route.ts) | [runQueueLeaveHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

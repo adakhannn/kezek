@@ -19,7 +19,8 @@ export function textWithoutCode(text: string): string {
     return text.replace(SALON_CODE, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const normalize = (text: string) => text.trim().toLowerCase().replace(/ё/g, '\u0435').replace(/[.!?,;:]+$/g, '').replace(/\s+/g, ' ');
+// Quotes go too: our texts say «напишите «стоп»», and a copied word keeps them.
+const normalize = (text: string) => text.trim().toLowerCase().replace(/ё/g, '\u0435').replace(/^[«»“”"]+|[«»“”".!?,;:]+$/g, '').replace(/\s+/g, ' ');
 
 /** STOP in the three languages (and the WhatsApp convention STOP / UNSUBSCRIBE): no more answers until START. */
 export function isStopText(text: string): boolean {
@@ -120,12 +121,12 @@ const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко
  * Kyrgyz letters or words = Kyrgyz; «орусча» / «по-русски» = Russian; Latin without Cyrillic = English; other Cyrillic =
  * Russian, except that a Kyrgyz conversation stays Kyrgyz until a clearly Russian word («Адахан» changes nothing). Null
  * when the message has no letters (a code, digits, an emoji): the caller keeps the last language.
- * A name in «» says nothing about the language: the English link reads «Booking at «Тестовый бизнес 2» #k-…». Mostly
+ * A name in quotes («» or “”) says nothing about the language: the English link reads «Booking at “Тестовый бизнес 2” #k-…». Mostly
  * Latin words with a Cyrillic name («Book a haircut with Адахан») are English too.
  */
 export function detectLocale(text: string, previous: ReportsLocale | null = null): ReportsLocale | null {
-    // In a link message the name is everything between the first « and the last »: a name may have quotes of its own.
-    const quoted = salonCodeOf(text) ? /«.*»/g : /«[^»]*»/g;
+    // In a link message the name is everything between the first and the last quote: a name may have quotes of its own.
+    const quoted = salonCodeOf(text) ? /«.*»|“.*”/g : /«[^»]*»|“[^”]*”/g;
     const body = textWithoutCode(text).replace(quoted, ' ').toLowerCase();
     const words = body.split(/[^a-zа-яёңөү]+/).filter(Boolean);
     if (words.some((word) => /^(?:орусча|русски)$/.test(word))) return 'ru';

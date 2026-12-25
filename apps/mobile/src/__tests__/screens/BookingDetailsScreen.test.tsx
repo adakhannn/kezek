@@ -442,6 +442,36 @@ describe('BookingDetailsScreen', () => {
         openURL.mockRestore();
     });
 
+    test('the price is of the whole visit, and the wish is there in the words of the one who reads', async () => {
+        const visit = (extra: object) => ({
+            ok: true,
+            data: {
+                id: 'test-booking-id', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', status: 'confirmed', viewer_role: 'client',
+                service: { name_ru: 'Стрижка', duration_min: 45, price_from: 1000, price_to: 1500 }, client_note: 'Длинные волосы',
+                staff: { full_name: 'Тестовый мастер' }, business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [] }, branch: null, ...extra,
+            },
+        }) as never;
+        const services = [{ name_ru: 'Стрижка', duration_min: 45, price_from: 1000, price_to: 1500 }, { name_ru: 'Укладка', duration_min: 15, price_from: 300, price_to: 300 }];
+        mockedApiRequest.mockResolvedValue(visit({ services }));
+        const client = renderWithProviders(<BookingDetailsScreen />);
+        expect(await screen.findByText(/1300–1800 сом/)).toBeTruthy();
+        expect(screen.getByLabelText('Ваше пожелание: Длинные волосы')).toBeTruthy();
+        client.unmount();
+
+        mockedApiRequest.mockResolvedValue(visit({ viewer_role: 'staff', client_name: 'Айда' }));
+        const team = renderWithProviders(<BookingDetailsScreen />);
+        expect(await screen.findByLabelText('Пожелание клиента: Длинные волосы')).toBeTruthy();
+        expect(screen.getByText(/1000–1500 сом/)).toBeTruthy();
+        team.unmount();
+
+        // An older server names the services without their prices: the price of the first one is not the price of the visit.
+        mockedApiRequest.mockResolvedValue(visit({ client_note: undefined, services: services.map(({ name_ru, duration_min }) => ({ name_ru, duration_min })) }));
+        renderWithProviders(<BookingDetailsScreen />);
+        expect(await screen.findByText('Стрижка + Укладка')).toBeTruthy();
+        expect(screen.queryByText(/сом/)).toBeNull();
+        expect(screen.queryByTestId('booking-details-note')).toBeNull();
+    });
+
     test('a booking without a promotion has no dead promo step', async () => {
         renderWithProviders(<BookingDetailsScreen />);
 

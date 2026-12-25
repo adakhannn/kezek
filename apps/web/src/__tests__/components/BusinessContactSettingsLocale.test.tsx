@@ -23,9 +23,9 @@ const cases = [
     ['ky', 'Бизнес жөндөөлөрү', 'Бизнестин байланыштары', 'Жалпыга ачык телефон', 'Байланыштарды сактоо'],
 ] as const;
 const copy = {
-    ru: ['Эти данные видят клиенты. Они не связаны с телефонами входа, владельцев или сотрудников.', 'Основной номер для звонков клиентов', 'Только бизнес-номер, не номер авторизации', 'Только HTTPS-ссылка', 'Рабочий WhatsApp', 'Публичный email', 'Сайт'],
-    en: ['Clients can see these details. They are separate from sign-in, owner and staff phone numbers.', 'Main number for client calls', 'Business number only, not a sign-in number', 'HTTPS links only', 'Business WhatsApp', 'Public email', 'Website'],
-    ky: ['Бул маалыматтар кардарларга көрүнөт. Алар кирүү, ээсинин же кызматкерлердин телефон номерлерине байланыштуу эмес.', 'Кардарлардын чалуулары үчүн негизги номер', 'Кирүү номери эмес, бизнестин номери гана', 'HTTPS шилтемеси гана', 'Иш WhatsApp номери', 'Жалпыга ачык email', 'Веб-сайт'],
+    ru: ['Эти контакты видят клиенты. Телефон, с которым вы входите в Kezek, им не показывается.', 'Основной номер для звонков клиентов', 'Номер, на который клиенты пишут вам в WhatsApp', 'Адрес должен начинаться с https://', 'Рабочий WhatsApp', 'Публичный email', 'Сайт'],
+    en: ['Clients see these contacts. The phone you sign in to Kezek with is not shown to them.', 'Main number for client calls', 'The number clients write to you on in WhatsApp', 'The address must start with https://', 'Business WhatsApp', 'Public email', 'Website'],
+    ky: ['Бул байланыштарды кардарлар көрөт. Kezekке кирген телефонуңуз аларга көрсөтүлбөйт.', 'Кардарлардын чалуулары үчүн негизги номер', 'Кардарлар сизге WhatsAppтан жазган номер', 'Дарек https:// менен башталышы керек', 'Иш WhatsApp номери', 'Жалпыга ачык email', 'Веб-сайт'],
 };
 const originalFetch = global.fetch;
 let from: jest.Mock;

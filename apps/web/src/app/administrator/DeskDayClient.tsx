@@ -78,6 +78,7 @@ export function DeskDayClient({ branches, branch, day, today, bookings, closed =
                                     <span className="block break-words text-sm text-[var(--text-secondary)]">{[deskServices(booking.services, locale), booking.staff_name || t('administrator.noMaster')].filter(Boolean).join(' · ')}</span>
                                     {booking.client_phone_masked ? <span className="block text-sm text-[var(--text-secondary)]">{booking.client_phone_masked}</span> : null}
                                     {booking.walk_in ? <span className="block text-sm text-[var(--text-secondary)]">{t('administrator.walkIn')}</span> : null}
+                                    {booking.client_note ? <span className="line-clamp-2 break-words text-sm text-[var(--text-primary)]" data-testid="desk-booking-note">{t('booking.note.team')}: {booking.client_note}</span> : null}
                                 </span>
                                 <StatusChip className="shrink-0" status={booking.status} label={deskStatusLabel(booking.status, t)} />
                             </Link>

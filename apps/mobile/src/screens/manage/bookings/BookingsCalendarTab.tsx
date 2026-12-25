@@ -10,6 +10,7 @@ import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
 import BookingsToDecideSection from '../../../components/BookingsToDecideSection';
 import Avatar from '../../../components/ui/Avatar';
 import Badge from '../../../components/ui/Badge';
+import Button from '../../../components/ui/Button';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import { DateNavigator } from '../../../components/ui/DateTimeFields';
 import EmptyState from '../../../components/ui/EmptyState';
@@ -161,7 +162,20 @@ export default function BookingsCalendarTab({
                 ) : query.error ? (
                     <LoadError title={t('ops.bookings.calendar.loadError')} onRetry={() => void query.refetch()} />
                 ) : groups.length === 0 ? (
-                    <EmptyState compact icon="people-outline" title={t('ops.bookings.calendar.noStaff')} />
+                    <EmptyState
+                        compact
+                        icon="people-outline"
+                        title={t(branchId === 'all' ? 'ops.bookings.calendar.noStaff' : 'ops.bookings.calendar.noStaffInBranch')}
+                        message={t(branchId === 'all' ? 'ops.bookings.calendar.noStaffHint' : 'ops.bookings.calendar.noStaffInBranchHint')}
+                        action={(
+                            <Button
+                                title={t('manageStaff.staff.new.byName.submit')}
+                                onPress={() => navigation.navigate('ManageStaffNew', { bizId, tz: timezone })}
+                                variant="outline"
+                                testID="calendar-add-staff"
+                            />
+                        )}
+                    />
                 ) : null}
             </Section>
         </>

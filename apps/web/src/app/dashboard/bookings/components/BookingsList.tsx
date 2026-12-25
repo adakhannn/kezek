@@ -6,6 +6,7 @@ import { formatVisitDate, formatVisitRange, formatVisitWhen } from '@shared-clie
 import { QuickActions } from './QuickActions';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { priceLabel } from '@/app/b/[slug]/flow/bookingFormat';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
 import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
@@ -32,6 +33,9 @@ type BookingItem = {
     client_phone?: string | null;
     correctable_until?: string | null;
     walk_in?: boolean;
+    client_note?: string | null;
+    price_from?: number | null;
+    price_to?: number | null;
     servicesSummary?: string;
 };
 
@@ -52,6 +56,17 @@ type BookingsListProps = {
     itemsPerPage?: number;
     onPageChange: (page: number) => void;
 };
+
+/** What the client asked for with the visit, in their own words. */
+function ClientNote({ text, className }: { text?: string | null; className?: string }) {
+    const { t } = useLanguage();
+    if (!text) return null;
+    return (
+        <p className={`type-caption break-words text-[var(--text-primary)] ${className ?? ''}`} data-testid="booking-client-note">
+            <span className="text-[var(--text-secondary)]">{t('booking.note.team')}: </span>{text}
+        </p>
+    );
+}
 
 export function BookingsList({
     bookings,
@@ -149,6 +164,7 @@ export function BookingsList({
                             const master = Array.isArray(booking.staff) ? booking.staff[0] : booking.staff;
                             const branchName = getBranchName(booking.branch_id);
                             const serviceLabel = booking.servicesSummary || getServiceName(service);
+                            const price = priceLabel(booking.price_from, booking.price_to, t);
 
                             return (
                                 <tr key={booking.id} className="align-top transition hover:bg-[var(--surface-elevated)]">
@@ -160,7 +176,9 @@ export function BookingsList({
                                     <td className="px-3 py-4">
                                         <div className="max-w-[20rem]">
                                             <p className="type-label text-[var(--text-primary)]">{serviceLabel}</p>
+                                            {price ? <p className="type-caption kz-tabular mt-1 text-[var(--text-secondary)]" data-testid="booking-price">{price}</p> : null}
                                             {branchName ? <p className="type-caption mt-1 text-[var(--text-muted)]">{branchName}</p> : null}
+                                            <ClientNote text={booking.client_note} className="mt-2" />
                                         </div>
                                     </td>
                                     <td className="px-3 py-4">
@@ -219,6 +237,7 @@ export function BookingsList({
                     const master = Array.isArray(booking.staff) ? booking.staff[0] : booking.staff;
                     const branchName = getBranchName(booking.branch_id);
                     const serviceLabel = booking.servicesSummary || getServiceName(service);
+                    const price = priceLabel(booking.price_from, booking.price_to, t);
 
                     return (
                         <div
@@ -231,6 +250,7 @@ export function BookingsList({
                                         #{String(booking.id).slice(0, 8)}
                                     </Link>
                                     <p className="type-label mt-1 text-[var(--text-primary)]">{serviceLabel || '—'}</p>
+                                    {price ? <p className="type-caption kz-tabular mt-1 text-[var(--text-secondary)]" data-testid="booking-price">{price}</p> : null}
                                     {branchName ? <p className="type-caption mt-1 text-[var(--text-muted)]">{branchName}</p> : null}
                                 </div>
                                 <StatusChip status={booking.status} tone="soft" label={getStatusLabel(booking)} />
@@ -254,6 +274,8 @@ export function BookingsList({
                                     {booking.walk_in ? <p className="type-caption mt-1 text-[var(--text-secondary)]" data-testid="booking-walk-in">{t('queue.workspace.title')}</p> : null}
                                 </div>
                             </div>
+
+                            <ClientNote text={booking.client_note} className="mt-3" />
 
                             <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
                                 <QuickActions

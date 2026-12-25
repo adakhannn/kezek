@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { readClientCard, readClientsPage, readViewerRole, recordClientCardOpened, type ClientCardRpc, type ClientCardViewerRole } from './clientCardService';
+import { readClientCard, readClientsPage, readPackageSale, readViewerRole, recordClientCardOpened, type ClientCardRpc, type ClientCardViewerRole } from './clientCardService';
 import {
     CLIENT_AUDIT_PAGE,
     CLIENT_CARD_HISTORY_PAGE,
@@ -12,6 +12,7 @@ import {
     CLIENTS_PAGE_SIZE,
     CLIENT_SORTS,
     isClientKey,
+    type ClientCardPackageSale,
     type ClientSort,
 } from './clientCardTypes';
 import { deleteGuestData, importBusinessClients, lookupBusinessClients, mergeClientCards, unmergeClientCard, type ClientLookupAdmin, type ClientMergeFailure } from './clientMergeService';
@@ -89,7 +90,7 @@ export async function runBusinessClientsHttp(req: Request): Promise<NextResponse
 
 /**
  * POST /api/dashboard/clients/card { bizId, key, historyLimit?, historyOffset? } → { ok, timezone, client, summary,
- * upcoming, history, historyTotal, packages }. Service names are in the request language (X-Kezek-Locale of the
+ * upcoming, history, historyTotal, packages, packageSale }. Service names are in the request language (X-Kezek-Locale of the
  * app, else the site's kezek_lang cookie). Opening a card (its first history page) records client_card_opened on
  * the server with the business and the opener's role; «Показать ещё» pages record nothing.
  */
@@ -107,15 +108,19 @@ export async function runBusinessClientCardHttp(req: Request): Promise<NextRespo
         locale: await requestLocale(),
     });
     if (!result.ok) return noStore(createErrorResponse(result.error, result.message, undefined, result.status));
+    let packageSale: ClientCardPackageSale | null = null;
     if ((body.historyOffset ?? 0) === 0) {
         const admin = getServiceClient();
         // a master's card (step 2) says so itself; a manager's role is read for the event
-        const role: ClientCardViewerRole | null = result.data.viewer?.role === 'staff'
-            ? 'staff'
-            : await readViewerRole(admin, auth.userId, body.bizId);
+        const isStaff = result.data.viewer?.role === 'staff';
+        const [role, sale] = await Promise.all([
+            isStaff ? ('staff' as ClientCardViewerRole) : readViewerRole(admin, auth.userId, body.bizId),
+            isStaff ? null : readPackageSale(admin, body.bizId, result.data.client.kind),
+        ]);
+        packageSale = sale;
         if (role) await recordClientCardOpened(admin as unknown as Parameters<typeof recordClientCardOpened>[0], { bizId: body.bizId, role, source: auth.source });
     }
-    return noStore(NextResponse.json({ ok: true, ...result.data }));
+    return noStore(NextResponse.json({ ok: true, ...result.data, packageSale }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

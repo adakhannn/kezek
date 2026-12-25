@@ -42,17 +42,17 @@ describe('legal pages state the facts of the code', () => {
         expect(formatLegalUpdatedAt(locale)).toBe(expected);
     });
 
-    // The privacy policy says what a salon's administrator sees since 20 December 2026; terms and data deletion did not change.
+    // The privacy policy and data deletion name the client's wish for a booking since 25 December 2026; the terms did not change.
     const dates = {
-        privacy: ['24 декабря 2026', 'December 24, 2026', '2026-ж., 24-декабрь'],
+        privacy: ['25 декабря 2026', 'December 25, 2026', '2026-ж., 25-декабрь'],
         terms: ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
-        'data-deletion': ['28 ноября 2026', 'November 28, 2026', '2026-ж., 28-ноябрь'],
+        'data-deletion': ['25 декабря 2026', 'December 25, 2026', '2026-ж., 25-декабрь'],
     } as const;
 
     it('the privacy date is formatted in the owner style', () => {
-        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('24 декабря 2026');
-        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 24-декабрь');
-        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 24, 2026');
+        expect(formatLegalUpdatedAt('ru', PRIVACY_UPDATED_AT)).toBe('25 декабря 2026');
+        expect(formatLegalUpdatedAt('ky', PRIVACY_UPDATED_AT)).toBe('2026-ж., 25-декабрь');
+        expect(formatLegalUpdatedAt('en', PRIVACY_UPDATED_AT)).toBe('December 25, 2026');
     });
 
     it.each(pages)('%s shows the fixed update date, not the day it is opened', async (name, Page) => {
@@ -90,8 +90,12 @@ describe('legal pages state the facts of the code', () => {
         expect(ru).toContain('Сервис использует только необходимые cookies. Аналитических и рекламных cookies нет.');
         expect(ru).toContain('kezek_lang');
         expect(ru).toContain('по e-mail, в Telegram, WhatsApp и push-уведомлениями');
+        // the client's wish for a booking (20261231760000): what is kept and who reads it
+        expect(ru).toContain('пожелание к записи, если вы его написали');
+        expect(ru).toContain('статус, пожелание и последние цифры телефона');
         const en = await textOf(PrivacyPage, 'en');
         expect(en).toContain('There are no analytics or advertising cookies.');
+        expect(en).toContain('your request for the booking, if you write one');
     });
 
     it('data deletion explains the 7 days, the daily job, what stays and what blocks it', async () => {
@@ -99,7 +103,7 @@ describe('legal pages state the facts of the code', () => {
         expect(ru).toContain('Удаление выполняется автоматически через 7 дней после запроса.');
         expect(ru).toContain('7 дней запрос можно отменить там же, в разделе «Удаление аккаунта»');
         expect(ru).toContain('затем аккаунт удаляется автоматически ежедневной задачей; отдельного уведомления о завершении удаления нет');
-        expect(ru).toContain('вместо имени указывается «Удалённый пользователь», а телефон и e-mail стираются');
+        expect(ru).toContain('вместо имени указывается «Удалённый пользователь», а телефон, e-mail и пожелания к записям стираются');
         expect(ru).toContain('неиспользованные визиты');
         expect(ru).toContain('вы владелец бизнеса');
         expect(ru).toContain('у вас есть будущие записи');

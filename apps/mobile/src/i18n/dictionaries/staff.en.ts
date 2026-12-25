@@ -166,7 +166,7 @@ export const staffEn: Record<keyof typeof staffRu, string> = {
     'staff.shiftQuick.saveChanges': 'Save changes',
     'staff.shiftQuick.clientsCount': 'Clients ({count})',
     'staff.shiftQuick.emptyTitle': 'No clients in this shift yet',
-    'staff.shiftQuick.emptyMessage': 'Finished a service? Tap «Add client».',
+    'staff.shiftQuick.emptyMessage': 'Finished a service? Tap “Add client”.',
     'staff.shiftQuick.reviewTitle': 'Check the shift',
     'staff.shiftQuick.reviewDraft': 'Your changes (not sent yet)',
     'staff.shiftQuick.reviewLine': '{client} · {service} · {amount} · materials {consumables}',

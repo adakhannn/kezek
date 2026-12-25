@@ -15,6 +15,14 @@ export const CLIENT_IMPORT_SKIPPED_SHOWN = 10;
 export type ClientImportRow = { name: string; phone: string };
 /** `existing`: already a client of this business; `duplicates`: the phone again in the file; `team`: the business's own. */
 export type ClientImportResult = { total: number; added: number; existing: number; duplicates: number; invalid: number; team: number };
+/** «Добавить клиента»: one client added by hand is a load of one row; this is what the row came to. */
+export type ClientAddOutcome = 'added' | 'existing' | 'team' | 'invalid';
+export function clientAddOutcome(result: ClientImportResult): ClientAddOutcome {
+    if (result.added > 0) return 'added';
+    if (result.team > 0) return 'team';
+    return result.existing > 0 ? 'existing' : 'invalid';
+}
+
 export type ClientImportFileError = 'tooBig' | 'excel' | 'empty' | 'noPhones' | 'tooMany';
 export type ClientImportFile =
     /** `skipped`: line numbers of rows that have text but no readable phone. */

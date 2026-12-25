@@ -2,6 +2,7 @@
   "regions": [
     "arn1"
   ],
+  "ignoreCommand": "node \"$(git rev-parse --show-toplevel)/scripts/vercel-ignore-build.mjs\"",
   "crons": [
     {
       "path": "/api/cron/close-shifts",

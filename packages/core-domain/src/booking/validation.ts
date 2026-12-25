@@ -2,6 +2,7 @@
  * Валидация данных для бронирований и промоакций
  */
 
+import { normalizeClientNote } from './clientNote';
 import type { BookingServiceItem, CreateBookingParams, CreateGuestBookingParams, PromotionType, PromotionParams } from './types';
 
 /** Минимальный тип филиала для проверки при бронировании */
@@ -116,6 +117,8 @@ export function validateCreateBookingParams(params: unknown): {
         services = parsed;
     }
 
+    const client_note = typeof p.client_note === 'string' ? normalizeClientNote(p.client_note) : null;
+
     return {
         valid: true,
         data: {
@@ -128,6 +131,7 @@ export function validateCreateBookingParams(params: unknown): {
             ...(p.any_staff === true ? { any_staff: true } : {}),
             ...(typeof p.visitor_name === 'string' && p.visitor_name.trim() ? { visitor_name: p.visitor_name.trim() } : {}),
             ...(typeof p.client_phone === 'string' && p.client_phone.trim() ? { client_phone: p.client_phone.trim() } : {}),
+            ...(client_note ? { client_note } : {}),
         },
     };
 }
@@ -159,6 +163,7 @@ export function validateCreateGuestBookingParams(params: unknown): {
         any_staff: p.any_staff,
         start_at: p.start_at,
         services: Array.isArray(p.services) ? p.services : undefined,
+        client_note: p.client_note,
     });
 
     if (!bookingValidation.valid || !bookingValidation.data) {

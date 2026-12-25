@@ -79,6 +79,6 @@ describe('staff free slots (FE-12)', () => {
         fireEvent.change(serviceSelect, { target: { value: 'svc-1' } });
 
         expect(await screen.findByText('Сервис недоступен')).toBeTruthy();
-        expect(screen.queryByText('Нет свободных слотов')).toBeNull();
+        expect(screen.queryByText('Попробуйте другой день или другую услугу.')).toBeNull();
     });
 });

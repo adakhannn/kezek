@@ -65,6 +65,11 @@ export type DashboardBookingRow = {
     correctable_until: string | null;
     /** A visit from the live queue: only the queue moves it. */
     walk_in: boolean;
+    /** What the client asked for with this visit. */
+    client_note: string | null;
+    /** The visit by the price list as it is now, all its services together; null without a price. */
+    price_from: number | null;
+    price_to: number | null;
 };
 
 /** The arguments of public.dashboard_bookings_page for what the manager selected (web dashboardBookingsRpcArgs). */
@@ -97,6 +102,7 @@ export function dashboardBookingsRpcArgs(selection: BookingsSelection): Bookings
 }
 
 const isTextOrNull = (value: unknown) => value === null || value === undefined || typeof value === 'string';
+const numberOrNull = (value: unknown) => (typeof value === 'number' ? value : null);
 
 /** Checks the JSON of dashboard_bookings_page (web parseDashboardBookingsPage). */
 export function parseDashboardBookingsPage(data: unknown): { total: number; rows: DashboardBookingRow[] } {
@@ -123,6 +129,9 @@ export function parseDashboardBookingsPage(data: unknown): { total: number; rows
             booking_services: (row.booking_services as DashboardBookingRow['booking_services'] | undefined) ?? [],
             correctable_until: typeof row.correctable_until === 'string' ? row.correctable_until : null,
             walk_in: row.walk_in === true,
+            client_note: typeof row.client_note === 'string' ? row.client_note : null,
+            price_from: numberOrNull(row.price_from),
+            price_to: numberOrNull(row.price_to),
         } as DashboardBookingRow;
     });
     return { total: value.total, rows };

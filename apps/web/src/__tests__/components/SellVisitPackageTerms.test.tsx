@@ -2,9 +2,9 @@
 import { render, screen } from '@testing-library/react';
 import { SellVisitPackageModal } from '@/app/dashboard/bookings/components/SellVisitPackageModal';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
-import { dashboardKy } from '@/app/_components/i18n/dictionaries/dashboard.ky';
-import { dashboardEn } from '@/app/_components/i18n/dictionaries/dashboard.en';
+import { packageSaleEn } from '@/app/_components/i18n/dictionaries/packageSale.en';
+import { packageSaleKy } from '@/app/_components/i18n/dictionaries/packageSale.ky';
+import { packageSaleRu } from '@/app/_components/i18n/dictionaries/packageSale.ru';
 import { formatMoney } from '@/lib/finance/financeFormat';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
@@ -12,9 +12,9 @@ const fetchMock = jest.fn();
 beforeEach(() => { jest.clearAllMocks(); global.fetch = fetchMock; });
 
 test.each([
-    ['ru', dashboardRu, 'Визиты', 'Срок (дней)', 'Скидка', 'Цена за визит'],
-    ['ky', dashboardKy, 'Визиттер', 'Мөөнөтү (күн)', 'Арзандатуу', 'Бир визиттин баасы'],
-    ['en', dashboardEn, 'Visits', 'Validity (days)', 'Discount', 'Price per visit'],
+    ['ru', packageSaleRu, 'Визиты', 'Срок (дней)', 'Скидка', 'Цена за визит'],
+    ['ky', packageSaleKy, 'Визиттер', 'Мөөнөтү (күн)', 'Арзандатуу', 'Бир визиттин баасы'],
+    ['en', packageSaleEn, 'Visits', 'Validity (days)', 'Discount', 'Price per visit'],
 ] as const)('localizes percent and fixed-price terms in %s, without offering inactive plans', async (locale, dictionary, visits, days, discount, price) => {
     jest.mocked(useLanguage).mockReturnValue({ locale, t: (key: string, fallback?: string) =>
         (dictionary as Record<string, string>)[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);

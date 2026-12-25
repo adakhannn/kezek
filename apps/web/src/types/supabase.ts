@@ -1531,6 +1531,7 @@ export type Database = {
                     "client_id": string | null;
                     "client_locale": string | null;
                     "client_name": string | null;
+                    "client_note": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;
                     "created_via": string | null;
@@ -1557,6 +1558,7 @@ export type Database = {
                     "client_id"?: string | null;
                     "client_locale"?: string | null;
                     "client_name"?: string | null;
+                    "client_note"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
                     "created_via"?: string | null;
@@ -1582,6 +1584,7 @@ export type Database = {
                     "client_id"?: string | null;
                     "client_locale"?: string | null;
                     "client_name"?: string | null;
+                    "client_note"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
                     "created_via"?: string | null;
@@ -9634,6 +9637,7 @@ export type Database = {
                     "client_id": string | null;
                     "client_locale": string | null;
                     "client_name": string | null;
+                    "client_note": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;
                     "created_via": string | null;

@@ -135,6 +135,12 @@ describe('opening line', () => {
         expect(openingState(undefined, 'Asia/Bishkek', at('12:00'))).toBeNull();
     });
 
+    test('round the clock today', () => {
+        const allDay = { 1: [{ start: '00:00', end: '23:59' }], 2: [{ start: '10:00', end: '18:00' }] };
+        expect(openingState(allDay, 'Asia/Bishkek', at('23:30'))).toEqual({ kind: 'allDay' });
+        expect(openingText({ kind: 'allDay' }, t)).toBe('Сегодня круглосуточно');
+    });
+
     test('words', () => {
         expect(openingText({ kind: 'open', until: '20:00' }, t)).toBe('Открыто до 20:00');
         expect(openingText({ kind: 'opensAt', at: '09:00' }, t)).toBe('Закрыто · откроется в 09:00');

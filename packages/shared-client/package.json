@@ -16,6 +16,7 @@
     "./audience": "./src/audience.ts",
     "./audienceTint": "./src/audienceTint.ts",
     "./availability": "./src/availability.ts",
+    "./branchHours": "./src/branchHours.ts",
     "./reviewRating": "./src/reviewRating.ts",
     "./rankings": "./src/rankings.ts",
     "./dayOff": "./src/dayOff.ts",

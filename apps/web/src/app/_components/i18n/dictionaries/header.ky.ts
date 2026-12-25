@@ -3,7 +3,7 @@ export const headerKy = {
     'header.adminPanel': 'Админ-панель',
     'header.businessCabinet': 'Бизнес',
     'header.language': 'Тил',
-    'header.myBookings': 'Менин жазылыштарым',
+    'header.myBookings': 'Менин жазылууларым',
     'header.signIn': 'Кирүү',
     'header.signOut': 'Чыгуу',
     'header.staffCabinet': 'Иш',

@@ -4,7 +4,7 @@ import type { manageSuppliesRu } from './manageSupplies.ru';
 
 export const manageSuppliesKy: Record<keyof typeof manageSuppliesRu, string> = {
     'manageSupplies.title': 'Сатып алуулар',
-    'manageSupplies.forbidden': 'Сатып алууларды бизнестин ээси жана жетекчилери көрөт',
+    'manageSupplies.forbidden': 'Сатып алууларды бизнестин ээси көрөт',
     'manageSupplies.branchClosed': '{name} (жабык)',
     'manageSupplies.status.open': 'Тизме түзүлүүдө',
     'manageSupplies.status.shopping': 'Сатып алуу жүрүп жатат',
@@ -13,7 +13,7 @@ export const manageSuppliesKy: Record<keyof typeof manageSuppliesRu, string> = {
     'manageSupplies.editRound': 'Күнү жана эскертүү',
     'manageSupplies.roundTitle': 'Күнү жана эскертүү',
     'manageSupplies.plannedDate': 'Сатып алуу күнү',
-    'manageSupplies.plannedDateHint': 'Мурунку күнү саат 18:00дө чеберлерге жана жетекчилерге эскертме келет.',
+    'manageSupplies.plannedDateHint': 'Мурунку күнү саат 18:00дө чеберлерге жана ээсине эскертме келет.',
     'manageSupplies.note': 'Эскертүү',
     'manageSupplies.notePlaceholder': 'Мисалы, «Келечек» базарына кайрылуу',
     'manageSupplies.save': 'Сактоо',

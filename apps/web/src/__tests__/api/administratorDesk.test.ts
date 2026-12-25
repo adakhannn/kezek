@@ -40,7 +40,7 @@ const PHONE = '+996555123456';
 const branch = (branchId: string, bizId: string, active = true) => ({ id: branchId, name: `Филиал ${branchId[0]}`, biz_id: bizId, is_active: active, businesses: { name: bizId === BIZ ? 'Салон' : 'Чужой', tz: 'Asia/Bishkek', client_chat_staff_enabled: false } });
 const booking = {
     id: BOOKING, biz_id: BIZ, branch_id: HERE, status: 'hold', start_at: '2026-12-17T05:00:00Z', end_at: '2026-12-17T06:00:00Z', staff_id: STAFF,
-    client_id: 'client', client_name: null, client_phone: PHONE, client_email: 'client@kezek.test', source: null, promotion_applied: { final_amount: 900 },
+    client_id: 'client', client_name: null, client_phone: PHONE, client_note: ' Длинные волосы ', client_email: 'client@kezek.test', source: null, promotion_applied: { final_amount: 900 },
     services: { name_ru: 'Стрижка', name_ky: null, name_en: null, price_from: 1000 }, staff: { full_name: 'Айгуль', user_id: 'master' }, booking_services: [],
 };
 
@@ -223,11 +223,11 @@ describe('what the pages read', () => {
         const day = await readDeskDay(admin(), branches[0], '2026-12-17');
         expect(day).toEqual([{
             id: BOOKING, status: 'hold', start_at: booking.start_at, end_at: booking.end_at, staff_id: STAFF, staff_name: 'Айгуль', client_name: 'Нурия',
-            client_phone_masked: '•••• 34 56', services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }], walk_in: false,
+            client_phone_masked: '•••• 34 56', services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }], client_note: 'Длинные волосы', walk_in: false,
         }]);
         expect(await readDeskDay(admin(), branches[0], '2026-12-18')).toEqual([]);
         const card = await readDeskBooking(admin(), branches, BOOKING, 'here', Date.parse('2026-12-17T04:00:00Z'));
-        expect(card).toMatchObject({ can_confirm: true, can_attend: false, can_no_show: false, branch_id: HERE, duration_min: 60 });
+        expect(card).toMatchObject({ can_confirm: true, can_attend: false, can_no_show: false, branch_id: HERE, duration_min: 60, client_note: 'Длинные волосы' });
         expect(JSON.stringify(card)).not.toMatch(/555123456|client@|price|final_amount|user_id/);
         expect(rpc).toHaveBeenCalledWith('booking_history', { p_booking_id: BOOKING, p_actor_id: 'here' });
     });

@@ -22,7 +22,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.connections.yandexWebOpened': 'Ачылган баракта Яндексти туташтырып, тиркемеге кайтыңыз.',
     'parity.whatsapp.changeNumber': 'Номерди алмаштыруу',
     'parity.whatsapp.changeHint': 'WhatsApp номерин өзгөртүү үчүн жаңы номерди код менен ырастоо керек. Жогорудагы байланыш номери өзгөрбөйт.',
-    'parity.profile.phoneHint': 'Мастерлер керек болгондо сиз менен байланыша алыш үчүн телефон номериңизди көрсөтүңүз',
+    'parity.profile.phoneHint': 'Чеберлер керек болгондо сиз менен байланыша алыш үчүн телефон номериңизди көрсөтүңүз',
     'parity.profile.phoneMissing': 'Бул сиз менен байланышуу үчүн керек',
 
     // Profile: Telegram linking through the bot (web TelegramBotLink)
@@ -232,7 +232,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.selectBranchFirst': 'Адегенде филиалды тандаңыз',
     'parity.staffBooking.noServicesInBranch': 'Бул филиалда активдүү кызматтар жок',
     'parity.staffBooking.time': 'Убакыт',
-    'parity.staffBooking.loadingSlots': 'Убакыттар жүктөлүүдө…',
+    'parity.staffBooking.loadingSlots': 'Бош убакыт изделүүдө…',
     'parity.staffBooking.slotsLoadError': 'Бош убакыттарды жүктөө мүмкүн болгон жок',
     'parity.staffBooking.noSlots': 'Бош убакыт жок',
     'parity.staffBooking.client': 'Кардардын маалыматтары',
@@ -253,6 +253,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.staffServices.empty': 'Сизге кызматтар бекитилген эмес',
     'parity.staffServices.duration': '{minutes} мүн',
     'parity.staffServices.priceBetween': '{from}–{to} сом',
+    'parity.staffServices.priceValue': '{price} сом',
     'parity.staffServices.priceFromValue': '{price} сомдон баштап',
     'parity.staffServices.priceToValue': '{price} сомго чейин',
 

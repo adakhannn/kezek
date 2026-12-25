@@ -83,7 +83,9 @@ export function getDashboardHomeViewModel(
 
     const pending = props.staffApplications?.pending;
     const applicationsTitle = t('dashboard.applications.title', 'Заявки сотрудников');
-    const primaryFocus: DashboardHomeFocus = pending != null && pending > 0
+    const { bookable } = props.launchChecklist;
+    // Null while nobody can be booked: the launch checklist stands above and says the same.
+    const primaryFocus: DashboardHomeFocus | null = pending != null && pending > 0
         ? {
               title: `${applicationsTitle} · ${pending}`,
               description: t('dashboard.applications.pending', 'Ожидают вашего решения. Рассмотрите заявки и выберите филиал для новых сотрудников.'),
@@ -91,6 +93,8 @@ export function getDashboardHomeViewModel(
               href: '/dashboard/role-applications',
               tone: 'info',
           }
+        : !bookable
+        ? null
         : props.needOnboarding
         ? {
               title: t('dashboard.commandCenter.focus.setupTitle', 'Следующий шаг запуска'),
@@ -106,20 +110,20 @@ export function getDashboardHomeViewModel(
           }
         : props.bookingsToday > 0
           ? {
-                title: t('dashboard.commandCenter.focus.todayTitle', 'Сегодня кабинет уже в рабочем режиме'),
+                title: t('dashboard.commandCenter.focus.todayTitle', 'Сегодня есть записи'),
                 description: t(
                     'dashboard.commandCenter.focus.todayDesc',
-                    'Проверьте календарь, загрузку команды и будьте готовы к ближайшим клиентам.',
+                    'Откройте календарь: кто придёт, к какому мастеру и во сколько.',
                 ),
                 ctaLabel: t('dashboard.commandCenter.focus.todayCta', 'Открыть календарь'),
                 href: '/dashboard/bookings',
                 tone: 'info',
             }
           : {
-                title: t('dashboard.commandCenter.focus.growthTitle', 'Сегодня можно заняться ростом кабинета'),
+                title: t('dashboard.commandCenter.focus.growthTitle', 'На сегодня записей нет'),
                 description: t(
                     'dashboard.commandCenter.focus.growthDesc',
-                    'Записей на сегодня нет, поэтому это хорошее время обновить услуги, график и доступность команды.',
+                    'Есть время проверить услуги, цены и график мастеров.',
                 ),
                 ctaLabel: t('dashboard.commandCenter.focus.growthCta', 'Проверить услуги'),
                 href: '/dashboard/services',
@@ -213,26 +217,14 @@ export function getDashboardHomeViewModel(
         },
     ];
 
-    const addBranch: DashboardQuickAction = {
-        key: 'addBranch',
-        href: '/dashboard/branches/new',
-        title: t('dashboard.quickActions.addBranch', 'Добавить филиал'),
-        hint: t('dashboard.quickActions.addBranchHint', 'адрес и часы работы'),
-        emphasis: t('dashboard.quickActions.addBranchEmphasis', 'Первый шаг'),
-        className:
-            'border-[var(--status-warning-border)] bg-amber-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-warning)] hover:bg-amber-500/[0.12]',
-        hintClassName: 'text-[var(--text-muted)]',
-    };
-
-    // The app shows the same actions in the same order (ManageOverviewScreen QUICK_ACTIONS).
-    const quickActions: DashboardQuickAction[] = [
-        ...(props.branchesCount === 0 ? [addBranch] : []),
+    // The app shows the same actions in the same order (overviewData QUICK_ACTIONS). None while nobody can be booked:
+    // the launch checklist leads to the same screens.
+    const quickActions: DashboardQuickAction[] = !bookable ? [] : [
         {
             key: 'openCalendar',
             href: '/dashboard/bookings',
             title: t('dashboard.quickActions.openCalendar', 'Открыть календарь'),
             hint: t('dashboard.quickActions.openCalendarHint', 'посмотреть ближайшие записи'),
-            emphasis: t('dashboard.quickActions.openCalendarEmphasis', 'Контроль дня'),
             className:
                 'border-[var(--border-default)] bg-indigo-500/[0.07] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-indigo-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
@@ -241,8 +233,7 @@ export function getDashboardHomeViewModel(
             key: 'addStaff',
             href: '/dashboard/staff/new',
             title: t('dashboard.quickActions.addStaff', 'Добавить сотрудника'),
-            hint: t('dashboard.quickActions.addStaffHint', 'усилить команду или открыть новую смену'),
-            emphasis: t('dashboard.quickActions.addStaffEmphasis', 'Рост команды'),
+            hint: t('dashboard.quickActions.addStaffHint', 'имя, телефон и филиал'),
             className:
                 'border-[var(--status-success-border)] bg-emerald-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-success)] hover:bg-emerald-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
@@ -251,8 +242,7 @@ export function getDashboardHomeViewModel(
             key: 'addService',
             href: '/dashboard/services/new',
             title: t('dashboard.quickActions.addService', 'Добавить услугу'),
-            hint: t('dashboard.quickActions.addServiceHint', 'обновить каталог, цену и длительность'),
-            emphasis: t('dashboard.quickActions.addServiceEmphasis', 'Каталог услуг'),
+            hint: t('dashboard.quickActions.addServiceHint', 'указать цену и длительность'),
             className:
                 'border-[var(--status-info-border)] bg-sky-500/[0.07] text-[var(--text-primary)] hover:border-[var(--status-info)] hover:bg-sky-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',
@@ -260,9 +250,8 @@ export function getDashboardHomeViewModel(
         {
             key: 'assignServices',
             href: '/dashboard/staff',
-            title: t('dashboard.quickActions.assignServices', 'Назначить услуги сотруднику'),
-            hint: t('dashboard.quickActions.assignServicesHint', 'проверить связки между командой и услугами'),
-            emphasis: t('dashboard.quickActions.assignServicesEmphasis', 'Операционная точность'),
+            title: t('dashboard.quickActions.assignServices', 'Назначить услуги'),
+            hint: t('dashboard.quickActions.assignServicesHint', 'кто какие услуги делает'),
             className:
                 'border-purple-500/25 bg-purple-500/[0.07] text-[var(--text-primary)] hover:border-purple-400/55 hover:bg-purple-500/[0.12]',
             hintClassName: 'text-[var(--text-muted)]',

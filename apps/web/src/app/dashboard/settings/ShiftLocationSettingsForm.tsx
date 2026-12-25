@@ -7,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /** Radii the owner picks from; the database accepts 50..5000 metres. */
@@ -40,6 +41,7 @@ export function ShiftLocationSettingsForm({ bizId, initial }: { bizId: string; i
                 return;
             }
             setMessage({ variant: 'success', text: t('business.shiftLocation.saved', 'Сохранено.') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {

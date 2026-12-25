@@ -40,14 +40,14 @@ describe('Kyrgyz', () => {
 
     test('Telegram', () => {
         expect(buildTelegramText(details, 'hold', 'ky')).toBe(
-            'Убакыт убактылуу ээленди: <b>Salon</b>\n\n<b>Кызмат:</b> Чач кыркуу\n<b>Кызматкер:</b> Aibek\n'
+            'Жазылуу ырастоону күтүүдө: <b>Salon</b>\n\n<b>Кызмат:</b> Чач кыркуу\n<b>Кызматкер:</b> Aibek\n'
             + '<b>Убакыт:</b> 20.11.2026 12:00 (Asia/Bishkek)\n<b>Абалы:</b> Ырасталган\n\n'
             + '<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555">Жазылууну ачуу</a>');
     });
 
     test('WhatsApp', () => {
         expect(buildWhatsAppText({ ...details, booking: { ...details.booking, status: 'hold' } }, 'hold', 'ky')).toBe(
-            'Убакыт убактылуу ээленди: Salon\n\nКызмат: Чач кыркуу\nКызматкер: Aibek\nУбакыт: 20.11.2026 12:00\n'
+            'Жазылуу ырастоону күтүүдө: Salon\n\nКызмат: Чач кыркуу\nКызматкер: Aibek\nУбакыт: 20.11.2026 12:00\n'
             + 'Абалы: Күтүүдө\n\nhttps://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555');
     });
 
@@ -73,7 +73,7 @@ describe('English', () => {
 
     test('e-mail text', () => {
         const text = buildEmailText({ ...details, branch: null, clientName: null, clientPhone: null }, 'hold', 'en');
-        expect(text).toContain('Slot on hold: Salon\n\nBooking details:\n');
+        expect(text).toContain('Booking awaiting confirmation: Salon\n\nBooking details:\n');
         expect(text).toContain('Client details:\nClient not specified');
         expect(text).toContain('Contacts: +996555000000');
         expect(text).not.toMatch(/[А-Яа-яЁё]/);

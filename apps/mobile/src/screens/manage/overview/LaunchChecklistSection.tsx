@@ -39,6 +39,7 @@ export function LaunchChecklistSection({
 
     if (checklist.steps.length === 0 || checklist.steps.every((step) => step.done)) return null;
     const done = checklist.steps.filter((step) => step.done).length;
+    const intro = checklist.ready ? 'ops.home.launch.readyText' : checklist.bookable ? 'ops.home.launch.introBookable' : 'ops.home.launch.intro';
 
     const addSelf = async () => {
         setBusy(true);
@@ -57,7 +58,7 @@ export function LaunchChecklistSection({
     return (
         <Section
             title={t('ops.home.launch.title')}
-            caption={`${t(checklist.ready ? 'ops.home.launch.readyText' : 'ops.home.launch.intro')} · ${t('ops.home.launch.progress', { done, total: checklist.steps.length })}`}
+            caption={`${t(intro)} · ${t('ops.home.launch.progress', { done, total: checklist.steps.length })}`}
             testID="overview-launch"
         >
             {checklist.ready ? (

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Link from '@/components/ui/IntentLink';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 export type BranchOption = { id: string; name: string };
@@ -166,6 +167,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 return;
             }
             router.push('/dashboard/visit-packages');
+            pagesChanged();
         } catch (e) {
             setErr(e instanceof Error ? e.message : t('dashboard.visitPackages.form.error.save', 'Ошибка сохранения'));
             setSaving(false);

@@ -8,7 +8,7 @@ export const manageDaysOffEn: Record<keyof typeof manageDaysOffRu, string> = {
     'manageDaysOff.groupTitle': 'Branches {branches} share a day off',
     'manageDaysOff.groupVia': 'through {names}',
     'manageDaysOff.and': 'and',
-    'manageDaysOff.publishHint': 'If a master works at another branch next week, mark it in «Schedule» before Monday 10:00. After that masters start picking their days off.',
+    'manageDaysOff.publishHint': 'If a master works at another branch next week, mark it in “Schedule” before Monday 10:00. After that masters start picking their days off.',
     'manageDaysOff.frozenWeek': 'The week is closed: changes are logged and the staff member is notified',
     'manageDaysOff.conflicts': 'Conflicts',
     'manageDaysOff.conflictLine': '{date}: two people off in the group — {names}',

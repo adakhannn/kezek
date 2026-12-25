@@ -9,6 +9,7 @@ import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { pagesChanged } from '@/lib/pagesChanged';
 
 type Branch = { id: string; name: string };
 
@@ -64,6 +65,7 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
             }
             setCreated(fullName);
             setSaves((count) => count + 1);
+            pagesChanged();
             setName('');
             setPhone('');
         } catch {
@@ -84,9 +86,6 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                     {t('staff.new.byName.hint', 'Для мастера без аккаунта в Kezek. Позже карточку можно связать с его аккаунтом через приглашение.')}
                 </p>
             </div>
-            {branches.length === 0 ? (
-                <AlertBanner variant="warning" message={t('staff.new.byName.noBranch', 'Сначала добавьте филиал: мастер работает в филиале.')} />
-            ) : null}
             {created ? (
                 <div className="space-y-2">
                     <AlertBanner variant="success" message={t('staff.new.byName.created', 'Мастер «{name}» добавлен.').replace('{name}', created)} />
@@ -129,7 +128,7 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
             <div className="flex justify-end">
                 <button
                     type="submit"
-                    disabled={saving || branches.length === 0}
+                    disabled={saving}
                     className="rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-semibold text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {t('staff.new.byName.submit', 'Добавить мастера')}

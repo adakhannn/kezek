@@ -50,7 +50,8 @@ export function QuickDesk({
 }: QuickDeskProps) {
     const { t } = useLanguage();
     const toast = useToast();
-    const [branchId, setBranchId] = useState<string>('');
+    // The only branch is not a choice.
+    const [branchId, setBranchId] = useState<string>(() => (branches.length === 1 ? branches[0].id : ''));
     const [pickedServiceId, setPickedServiceId] = useState<string>('');
     const [pickedStaffId, setPickedStaffId] = useState<string>('');
     const [date, setDate] = useState<string>(() => todayStringInTz(timezone));
@@ -130,7 +131,7 @@ export function QuickDesk({
             if (!slotsApi.slotStartISO) {
                 return {
                     ok: false,
-                    error: t('bookings.desk.errors.noSlots', 'Нет свободных слотов на выбранные параметры'),
+                    error: t('bookings.desk.errors.noSlots', 'Свободного времени нет'),
                 };
             }
             if (!staffId) {
@@ -203,6 +204,8 @@ export function QuickDesk({
             <div className="grid gap-4 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] xl:grid-rows-[auto_1fr] xl:gap-x-6">
                 <div>
                     <QuickDeskBookingFields branches={branches} staff={staffByBranch} services={servicesByBranch}
+                        branchHasServices={services.some((service) => service.branch_id === branchId)}
+                        noMasterServicesHint={t('bookings.desk.noMasterServicesHint')}
                         branchId={branchId} date={date} staffId={staffId} serviceId={serviceId}
                         slotStartISO={slotsApi.slotStartISO} today={today} tomorrow={tomorrow}
                         timezone={timezone} slots={slotsApi.slots} slotsLoading={slotsLoading}

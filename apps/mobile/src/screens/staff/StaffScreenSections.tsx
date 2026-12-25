@@ -281,6 +281,7 @@ function BookingItem({ booking, tz, important, asked, onOpen, onMark, marking }:
                         {formatDate(booking.start_at, locale, tz)} · {start}–{formatTime(booking.end_at, tz)}
                     </Text>
                     {booking.walkIn ? <Text style={styles.bookingMeta} testID={`staff-booking-walk-in-${booking.id}`}>{t('queue.title')}</Text> : null}
+                    {booking.clientNote ? <Text style={styles.bookingNote} testID={`staff-booking-note-${booking.id}`}>{t('booking.note.team')}: {booking.clientNote}</Text> : null}
                 </View>
                 <View style={styles.bookingTrailing}>
                     <BookingStatusPill status={booking.status} />
@@ -313,4 +314,5 @@ const styles = StyleSheet.create({
     bookingTrailing: { alignItems: 'flex-end', gap: space.xs },
     bookingService: { ...typeScale.bodyStrong, color: colors.text.primary },
     bookingMeta: { ...typeScale.caption, color: colors.text.secondary },
+    bookingNote: { ...typeScale.caption, color: colors.text.primary, marginTop: space.xxs },
 });

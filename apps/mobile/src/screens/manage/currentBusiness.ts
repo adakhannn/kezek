@@ -29,6 +29,9 @@ export function ensureCurrentBusiness(bizId: string): Promise<void> {
     return request;
 }
 
+/** Resolves when the last choice sent is answered, accepted or not: a read right after a switch does not overtake it. */
+export const lastChoiceAnswered = (): Promise<void> => lastSent.then(() => undefined, () => undefined);
+
 /** Forget the cached choice (sign-out, or the website may have switched the business). */
 export function resetCurrentBusiness(): void {
     pending.clear();

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 export type WalkInQueueSettingsValue = {
@@ -90,6 +91,7 @@ function QueueSettingsFields({ bizId, initial }: { bizId: string; initial: WalkI
                 return;
             }
             setMessage({ variant: 'success', text: t('queue.settings.saved', 'Сохранено') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('queue.settings.error', 'Не удалось сохранить. Попробуйте ещё раз.') });
         } finally {

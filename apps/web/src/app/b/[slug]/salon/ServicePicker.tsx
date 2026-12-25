@@ -13,8 +13,9 @@ type Locale = 'ru' | 'ky' | 'en';
 
 /** «600–900 сом», «500 сом» or «Цена по запросу» (the salon page's price format). */
 export function formatServicePrice(service: Pick<PublicService, 'price_from' | 'price_to'>, locale: string, t: Translate): string {
-    const from = typeof service.price_from === 'number' ? service.price_from : null;
-    const to = typeof service.price_to === 'number' ? service.price_to : null;
+    // 0 in the base is a price that was not filled in.
+    const from = service.price_from || null;
+    const to = service.price_to || null;
     const formatter = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'ru-RU');
     const currency = t('booking.currency', 'сом');
     if (from !== null && to !== null && from !== to) return `${formatter.format(from)}–${formatter.format(to)} ${currency}`;

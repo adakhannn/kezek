@@ -20,7 +20,11 @@ jest.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'owne
 const mockNavigate = jest.fn();
 const mockSetParams = jest.fn();
 const mockRoute: { params: Record<string, unknown> } = { params: {} };
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, setParams: mockSetParams }), useRoute: () => mockRoute }));
+jest.mock('@react-navigation/native', () => ({
+    useNavigation: () => ({ navigate: mockNavigate, setParams: mockSetParams }),
+    useRoute: () => mockRoute,
+    useFocusEffect: (effect: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
+}));
 const mockConfirm = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: jest.fn() }) }));
@@ -154,7 +158,7 @@ describe('a screen of a hidden section', () => {
         mockApi({ '/api/me/business-sections': member(['supplies'], false) });
         const Gated = withStaffSection(Content, 'supplies');
         show(<Gated />);
-        expect(await screen.findByText('Данные сохранены. Попросите владельца включить раздел в «Настройки → Разделы».')).toBeTruthy();
+        expect(await screen.findByText('Попросите владельца включить раздел в «Настройки → Разделы». Если он уже работал раньше, все данные на месте.')).toBeTruthy();
         expect(screen.queryByTestId('section-turn-on')).toBeNull();
         expect(api).toHaveBeenCalledWith('/api/me/business-sections?staffId=staff-2');
     });

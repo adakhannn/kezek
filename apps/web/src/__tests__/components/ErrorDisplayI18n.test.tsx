@@ -55,7 +55,7 @@ describe('ErrorDisplay localization', () => {
             );
             expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
             expect(screen.getByText(help, { exact: true })).toBeTruthy();
-            expect(screen.getByRole('link', { name: /Мои записи|Менин жазылыштарым|My bookings/, exact: true }).getAttribute('href')).toBe('/cabinet');
+            expect(screen.getByRole('link', { name: /Мои записи|Менин жазылууларым|My bookings/, exact: true }).getAttribute('href')).toBe('/cabinet');
             expect(screen.getByRole('link', { name: /Подключить бизнес|Бизнести кошуу|Add your business/ }).getAttribute('href')).toBe('/business/apply');
             // The plain sign-in page sends a signed-in person straight back to the cabinet; ?switch=1 lets them change the account.
             expect(screen.getByRole('link', { name: /Войти под другой учётной записью|Башка аккаунт менен кирүү|Sign in with another account/ }).getAttribute('href')).toBe('/auth/sign-in?switch=1');

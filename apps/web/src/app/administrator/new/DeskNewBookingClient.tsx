@@ -68,6 +68,7 @@ export function DeskNewBookingClient({ branches, branch, today, day, options }: 
                     branches={[{ id: branch.id, name: branch.name }]}
                     staff={options.staff.map((item) => ({ id: item.id, full_name: item.name }))}
                     services={services}
+                    branchHasServices={options.services.length > 0}
                     branchId={branch.id}
                     date={date}
                     staffId={staffId}

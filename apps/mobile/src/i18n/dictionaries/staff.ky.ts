@@ -26,7 +26,7 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
 
     'staff.workspace.selectError': 'Бизнести тандоо мүмкүн болбоду. Кайра аракет кылып көрүңүз.',
     'staff.workspace.loadError': 'Иш аймагын жүктөө мүмкүн болбоду',
-    'staff.workspace.notStaffMessage': 'Кызматкер болуп дайындалгандан кийин жазылыштарыңыз ушул жерде көрүнөт',
+    'staff.workspace.notStaffMessage': 'Кызматкер болуп дайындалгандан кийин жазылууларыңыз ушул жерде көрүнөт',
     'staff.workspace.title': 'Иш',
     'staff.workspace.branch': 'Филиал',
     'staff.workspace.business': 'Бизнес',
@@ -35,12 +35,12 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.workspace.stats': 'Статистика',
     'staff.workspace.upcoming': 'Менин жазылууларым',
     'staff.workspace.bookingClient': 'Кардар: {name}',
-    'staff.workspace.emptyTitle': 'Алдыда турган жазылыштар жок',
-    'staff.workspace.emptyMessage': 'Кардарлар сизге жазылганда, жазылыштар ушул жерде пайда болот',
+    'staff.workspace.emptyTitle': 'Алдыда турган жазылуулар жок',
+    'staff.workspace.emptyMessage': 'Кардарлар сизге жазылганда, жазылуулар ушул жерде пайда болот',
 
     'staff.picker.title': 'Бизнести тандаңыз',
     'staff.picker.subtitle':
-        'Сиз бир нече бизнесте иштейсиз. Жазылыштар, смена жана статистика тандалган бизнес боюнча көрсөтүлөт.',
+        'Сиз бир нече бизнесте иштейсиз. Жазылуулар, смена жана статистика тандалган бизнес боюнча көрсөтүлөт.',
     'staff.picker.optionHint': 'Бул бизнестин иш аймагын ачат',
     'staff.picker.current': 'Учурдагы',
 
@@ -129,7 +129,7 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.shiftQuick.unknownRevision': 'Сменаны жаңылап, кайра сактаңыз.',
     'staff.shiftQuick.refreshBeforeSave': 'Сактоодон мурун сменаны жаңылаңыз.',
     'staff.shiftQuick.clientGone': 'Бул кардар сменада жок.',
-    'staff.shiftQuick.bookingRowReadOnly': 'Жазылыштан келген жазууну кол менен түзөтүүгө болбойт.',
+    'staff.shiftQuick.bookingRowReadOnly': 'Жазылуудан келген жазууну кол менен түзөтүүгө болбойт.',
     'staff.shiftQuick.refreshBeforeClose': 'Жабуудан мурун сменаны жаңылаңыз.',
     'staff.shiftQuick.unconfirmed': 'Өзгөрүүлөр сакталганын текшерүү мүмкүн болбоду. Сменаны жаңылап, текшериңиз.',
     'staff.shiftQuick.changedWhileSaving': 'Сактоо учурунда смена өзгөрдү. Маалыматтарды жаңылаңыз.',
@@ -178,7 +178,7 @@ export const staffKy: Record<keyof typeof staffRu, string> = {
     'staff.shiftQuick.syncingQueueMessage': 'Бир аз күтө туруңуз — тизме өзү жаңыланат.',
     'staff.shiftQuick.queueMessage': 'Байланыш жок — телефонго сакталды, өзүбүз жөнөтөбүз. Ушул убакта смена өзгөрсө, текшерүүнү суранабыз.',
     'staff.shiftQuick.itemConsumables': 'Материалдар {amount}',
-    'staff.shiftQuick.fromBooking': 'Жазылыштан',
+    'staff.shiftQuick.fromBooking': 'Жазылуудан',
     'staff.shiftQuick.addedManually': 'Кол менен кошулган',
     'staff.shiftQuick.edit': 'Түзөтүү',
     'staff.shiftQuick.activeLabel': 'Смена активдүү',

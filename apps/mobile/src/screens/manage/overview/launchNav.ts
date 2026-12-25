@@ -31,7 +31,7 @@ export function openLaunchTarget(navigation: Navigate, params: ManageRouteParams
 export async function announceNextLaunchStep(navigation: Navigate, params: ManageRouteParams, t: Translate): Promise<void> {
     let next;
     try {
-        next = nextLaunchStep((await fetchOverview()).launchChecklist);
+        next = nextLaunchStep((await fetchOverview(params.bizId)).launchChecklist);
     } catch {
         return;
     }

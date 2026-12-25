@@ -215,6 +215,8 @@ describe('staff services (web "Мои услуги")', () => {
     test('price text', () => {
         expect(staffServicePriceKey({ price_from: 500, price_to: 800 })).toEqual({ key: 'parity.staffServices.priceBetween', params: { from: '500', to: '800' } });
         expect(staffServicePriceKey({ price_from: null, price_to: 800 })?.key).toBe('parity.staffServices.priceToValue');
+        // One price is one number, not «500–500».
+        expect(staffServicePriceKey({ price_from: 500, price_to: 500 })).toEqual({ key: 'parity.staffServices.priceValue', params: { price: '500' } });
         expect(staffServicePriceKey({ price_from: null, price_to: null })).toBeNull();
     });
 });

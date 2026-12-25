@@ -63,8 +63,9 @@ export function formatBookingPrice(
     { compact = false }: { compact?: boolean } = {},
 ): string | null {
     if (!service) return null;
-    const from = service.price_from;
-    const to = service.price_to;
+    // 0 in the base is a price that was not filled in.
+    const from = service.price_from || null;
+    const to = service.price_to || null;
     if (from != null && to != null && from !== to) {
         return t(compact ? 'booking.price.rangeCompact' : 'booking.price.range', { from, to });
     }
@@ -73,6 +74,18 @@ export function formatBookingPrice(
     }
     if (to != null) return t('booking.price.upTo', { price: to });
     return null;
+}
+
+/**
+ * What the visit costs: its services together, by the price list as it is now. Several services without prices (an older server) give
+ * nothing: the price of the first one would be wrong for the visit.
+ */
+export function visitPrice(visit: { service?: PriceRange | null; services?: readonly PriceRange[] | null } | null | undefined): PriceRange | null {
+    const services = visit?.services ?? [];
+    if (services.length < 2) return visit?.service ?? null;
+    if (services.some((service) => service.price_from == null)) return null;
+    const sum = (of: (service: PriceRange) => number) => services.reduce((total, service) => total + of(service), 0) || null;
+    return { price_from: sum((service) => service.price_from ?? 0), price_to: sum((service) => service.price_to ?? service.price_from ?? 0) };
 }
 
 /** «Чт, 10 декабря» of a YYYY-MM-DD day. */

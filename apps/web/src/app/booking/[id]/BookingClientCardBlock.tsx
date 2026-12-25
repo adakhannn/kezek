@@ -27,6 +27,7 @@ export function BookingClientCardBlock({ bookingId, startAt, client }: { booking
                 clientPhone={client.clientPhone}
                 clientName={client.clientName}
                 booking={{ id: bookingId, startAt }}
+                asButton
             />
         </div>
     );

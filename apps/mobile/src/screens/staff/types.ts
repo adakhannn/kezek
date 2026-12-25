@@ -31,6 +31,8 @@ export type UpcomingBooking = {
     service: ServiceNames | null;
     client_name: string | null;
     client_phone: string | null;
+    /** What the client asked for with this visit. */
+    clientNote?: string;
     /** A visit from the live queue. */
     walkIn?: boolean;
 };
@@ -43,5 +45,6 @@ export type BookingRow = {
     end_at: string;
     client_name: string | null;
     client_phone: string | null;
+    client_note?: string | null;
     service: ServiceNames[] | ServiceNames | null;
 };

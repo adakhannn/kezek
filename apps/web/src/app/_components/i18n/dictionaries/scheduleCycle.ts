@@ -28,7 +28,7 @@ export const scheduleCycleRu = {
 } as const;
 
 export const scheduleCycleKy = {
-    'scheduleCycle.modeLabel': 'Мастер кантип иштейт',
+    'scheduleCycle.modeLabel': 'Чебер кантип иштейт',
     'scheduleCycle.modeWeek': 'Апта күндөрү боюнча',
     'scheduleCycle.modeCycle': 'Сменалуу',
     'scheduleCycle.presetLabel': 'Сменалар',
@@ -46,7 +46,7 @@ export const scheduleCycleKy = {
     'scheduleCycle.preview': 'Ушул график боюнча жакынкы күндөр',
     'scheduleCycle.previewWorks': 'иштейт',
     'scheduleCycle.previewOff': 'дем алыш',
-    'scheduleCycle.branchNote': 'Цикл апта күндөрүнө байланышпайт. Ар бир күндүн сааттары ошол күнкү филиалдын сааттарына чейин кыскарат, филиал жабык болсо мастер иштебейт. Жоктуктар жана өзүнчө өзгөртүлгөн күндөр циклден маанилүү.',
+    'scheduleCycle.branchNote': 'Цикл апта күндөрүнө байланышпайт. Ар бир күндүн сааттары ошол күнкү филиалдын сааттарына чейин кыскарат, филиал жабык болсо чебер иштебейт. Жоктуктар жана өзүнчө өзгөртүлгөн күндөр циклден маанилүү.',
     'scheduleCycle.outsideDays': 'Сааттар филиалдын эч бир күнүнүн сааттарына батпайт: {days}.',
     'scheduleCycle.confirmTitle': 'Сменалуу графикти сактайсызбы?',
     'scheduleCycle.confirmText': 'Циклдеги күндөр: {count}. 1-күн — {start}, цикл токтобой кайталанат. График {date} күчүнө кирет. Өзүнчө өзгөртүлгөн күндөр ошол бойдон калат. Жаңы сааттар кардарлардын жазылууларына дал келбесе, эч нерсе сакталбайт.',

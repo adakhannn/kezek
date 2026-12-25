@@ -12,6 +12,8 @@ type Props = {
     bizName: string | null;
     /** Steps 1–5 of the launch checklist are done: clients can book through the link now. */
     ready: boolean;
+    /** Somebody can be booked already, with a launch step left. */
+    bookable: boolean;
 };
 
 type Status = 'copied' | 'copyFailed' | null;
@@ -59,7 +61,7 @@ async function downloadQr(svg: SVGSVGElement, fileName: string) {
  * Instagram or WhatsApp, copy, share (Web Share API, copy when the browser has none) and a QR code
  * drawn in the browser, downloadable as an image. The app shows the same card (BookingLinkSection).
  */
-export function BookingLinkCard({ url, bizName, ready }: Props) {
+export function BookingLinkCard({ url, bizName, ready, bookable }: Props) {
     const { t } = useLanguage();
     const [status, setStatus] = useState<Status>(null);
     const [qrOpen, setQrOpen] = useState(false);
@@ -109,7 +111,7 @@ export function BookingLinkCard({ url, bizName, ready }: Props) {
             <p className="type-body mt-1 [color:var(--text-secondary)]" data-testid="booking-link-hint">
                 {ready
                     ? t('dashboard.bookingLink.description', 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.')
-                    : t('dashboard.bookingLink.notReady', 'Пока шаги запуска не закончены, часть услуг или мастеров недоступна для записи.')}
+                    : t(bookable ? 'dashboard.bookingLink.notReady' : 'dashboard.bookingLink.notBookable')}
             </p>
 
             <p className="type-body mt-3 select-all break-all rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 font-medium [color:var(--text-primary)]" data-testid="booking-link-url">

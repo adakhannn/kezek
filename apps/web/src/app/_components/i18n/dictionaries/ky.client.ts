@@ -25,6 +25,7 @@ import { manageSuppliesKy } from './manageSupplies.ky';
 import { monthPickerKy } from './monthPicker.ky';
 import { networkCheckKy } from './networkCheck.ky';
 import { notificationsKy } from './notifications.ky';
+import { packageSaleKy } from './packageSale.ky';
 import { pricingKy } from './pricing.ky';
 import { promotionKy } from './promotion.ky';
 import { ratingsKy } from './ratings.ky';
@@ -48,6 +49,7 @@ export const clientKy: Translations = Object.assign(
     clientAssistantKy,
     branchClosuresKy,
     visitPackagesKy,
+    packageSaleKy,
     applicationHistoryKy,
     commonKy,
     datePickerKy,

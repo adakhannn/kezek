@@ -64,7 +64,7 @@ export const clientQueueKy = {
     'queue.client.ticket.next': 'Сиз кийинкисиз',
     'queue.client.ticket.first': 'Сиз кезекте биринчисиз',
     'queue.client.ticket.notToday': 'Чебер сизди бүгүн кабыл алууга үлгүрбөй калышы мүмкүн. Администратордон сураңыз же убакытка жазылыңыз.',
-    'queue.client.told.app': 'Кезегиңиз келгенде Kezek колдонмосуна билдирме жөнөтөбүз.',
+    'queue.client.told.app': 'Кезегиңиз келгенде Kezek тиркемесине билдирме жөнөтөбүз.',
     'queue.client.told.telegram': 'Кезегиңиз келгенде Telegram аркылуу жазабыз.',
     'queue.client.told.none': 'Биз сизге жаза албайбыз. Бул баракты ачык кармаңыз, ал өзү жаңырып турат. Же Telegram туташтырыңыз, кезегиңиз келгенде жазабыз.',
     'queue.client.told.connect': 'Telegram туташтыруу',

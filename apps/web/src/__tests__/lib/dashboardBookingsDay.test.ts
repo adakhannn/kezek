@@ -19,6 +19,14 @@ test('one business day without the cancelled bookings, whole even when it does n
     });
 });
 
+test('the price and the wish are read as they are; a database that does not send them, or sends something else, gives none', async () => {
+    const answer = page(0, 3, 3);
+    Object.assign(answer.data.rows[0], { client_note: 'Длинные волосы', price_from: 700, price_to: 1200 });
+    Object.assign(answer.data.rows[1], { client_note: 5, price_from: '700', price_to: null });
+    mockRpc.mockResolvedValueOnce(answer);
+    expect((await read()).map(({ client_note, price_from, price_to }) => [client_note, price_from, price_to])).toEqual([['Длинные волосы', 700, 1200], [null, null, null], [null, null, null]]);
+});
+
 test('a day that fits one page is one read, and a failure of any page is a failure of the day', async () => {
     mockRpc.mockResolvedValueOnce(page(0, 100, 100));
     expect(await read()).toHaveLength(100);

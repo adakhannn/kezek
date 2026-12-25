@@ -15,7 +15,17 @@ import { createMockRequest } from '../testHelpers';
 
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
 const insert = jest.fn();
-const admin = { from: jest.fn(() => ({ insert })) };
+/** What the business has: its section switches and its packages on sale. */
+let sectionRows: { section: string; is_on: boolean }[] = [];
+let plansOnSale: { data: { id: string }[] | null; error: { code: string } | null } = { data: [], error: null };
+const plansQuery = () => ({ eq: jest.fn(() => ({ eq: jest.fn(() => ({ limit: jest.fn(async () => plansOnSale) })) })) });
+const admin = {
+    from: jest.fn((table: string) => {
+        if (table === 'visit_package_plans') return { select: jest.fn(plansQuery) };
+        if (table === 'business_sections') return { select: jest.fn(() => ({ eq: jest.fn(async () => ({ data: sectionRows, error: null })) })) };
+        return { insert };
+    }),
+};
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn(() => admin) }));
 jest.mock('@/lib/businessManagerAccess', () => ({
     ...jest.requireActual('@/lib/businessManagerAccess'),
@@ -49,6 +59,8 @@ describe('client card routes', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetRateLimitMemoryForTests();
+        sectionRows = [];
+        plansOnSale = { data: [], error: null };
         headers.mockResolvedValue(new Headers());
         getLocaleFromCookieServer.mockResolvedValue(null);
         (resolveRequestAuthContext as jest.Mock).mockResolvedValue({ supabase: { rpc }, user: { id: USER }, authSource: 'bearer' });
@@ -112,7 +124,7 @@ describe('client card routes', () => {
         rpc.mockResolvedValue({ data: cardData, error: null });
         const res = await card({ bizId: BIZ, key: KEY });
         expect(res.status).toBe(200);
-        expect(await res.json()).toEqual({ ok: true, ...cardData });
+        expect(await res.json()).toEqual({ ok: true, ...cardData, packageSale: null });
         expect(rpc).toHaveBeenCalledWith('business_client_card', { p_biz_id: BIZ, p_key: KEY, p_history_limit: 50, p_history_offset: 0, p_locale: 'ky' });
         expect(listManagedBusinessRoles).toHaveBeenCalledWith(getServiceClient(), USER);
         expect(admin.from).toHaveBeenCalledWith('analytics_events');
@@ -127,6 +139,31 @@ describe('client card routes', () => {
         expect((await card({ bizId: BIZ, key: KEY })).status).toBe(200);
         expect(listManagedBusinessRoles).not.toHaveBeenCalled();
         expect(insert).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'client_card_opened', metadata: { role: 'staff' } }));
+    });
+
+    test.each([
+        ['an account and a package on sale', 'account', [{ id: 'p' }], [], 'ready'],
+        ['a guest: a package belongs to an account', 'guest', [{ id: 'p' }], [], 'account_needed'],
+        ['nothing on sale', 'account', [], [], null],
+        ['the owner keeps «Пакеты визитов» off', 'account', [{ id: 'p' }], [{ section: 'visit_packages', is_on: false }], null],
+    ])('packageSale, %s', async (_label, kind, plans, rows, expected) => {
+        plansOnSale = { data: plans as { id: string }[], error: null };
+        sectionRows = rows as { section: string; is_on: boolean }[];
+        rpc.mockResolvedValue({ data: { ...cardData, client: { ...cardData.client, kind } }, error: null });
+        expect((await (await card({ bizId: BIZ, key: KEY })).json()).packageSale).toBe(expected);
+    });
+
+    test('packageSale: a master is never offered a sale; an unread plan list hides the button, the card opens', async () => {
+        plansOnSale = { data: [{ id: 'p' }], error: null };
+        rpc.mockResolvedValue({ data: { ...cardData, viewer: { role: 'staff', canSeeMoney: false, canManageAllNotes: false } }, error: null });
+        expect((await (await card({ bizId: BIZ, key: KEY })).json()).packageSale).toBeNull();
+        expect(admin.from).not.toHaveBeenCalledWith('visit_package_plans');
+
+        plansOnSale = { data: null, error: { code: '57014' } };
+        rpc.mockResolvedValue({ data: cardData, error: null });
+        const res = await card({ bizId: BIZ, key: KEY });
+        expect(res.status).toBe(200);
+        expect((await res.json()).packageSale).toBeNull();
     });
 
     test('«Показать ещё» pages record nothing and read no role', async () => {

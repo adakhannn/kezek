@@ -97,7 +97,7 @@ export default function StaffPageClient({
                 </Link>
             )}
             <Link href="/dashboard/schedule" data-testid="schedule-entry"
-                className="flex min-h-16 flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] sm:flex-row sm:items-center sm:justify-between">
+                className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]">
                 <div className="min-w-0">
                     <h2 className="font-semibold text-[var(--text-primary)]">{t('teamSchedule.entry')}</h2>
                     <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('teamSchedule.entryHint')}</p>

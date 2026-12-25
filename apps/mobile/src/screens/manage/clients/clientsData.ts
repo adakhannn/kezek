@@ -65,6 +65,9 @@ export type CardBooking = {
 
 export type ClientPackage = { id: string; planName: string; remaining: number; total: number; validUntil: string | null };
 
+/** ready: «Продать пакет»; account_needed: packages are on sale, but a package belongs to an account and this is a guest. */
+export type ClientPackageSale = 'ready' | 'account_needed';
+
 export type ClientCard = {
     timezone: string | null;
     client: {
@@ -91,6 +94,8 @@ export type ClientCard = {
     history: CardBooking[];
     historyTotal: number;
     packages: ClientPackage[];
+    /** Whether a package can be sold from this card; null for a master, when nothing is on sale and from an older server. */
+    packageSale: ClientPackageSale | null;
     /** Step 2: who reads the card (a step 1 server sends none: a manager). */
     viewer: CardViewer;
     /** Step 2: the salon's notes, pinned first; null from a server without notes. */
@@ -204,6 +209,7 @@ export function parseClientCard(raw: unknown): ClientCard {
             const id = str(item.id);
             return id ? [{ id, planName: str(item.planName) ?? '', remaining: num(item.remaining), total: num(item.total), validUntil: str(item.validUntil) }] : [];
         }),
+        packageSale: viewer.role === 'manager' && (body.packageSale === 'ready' || body.packageSale === 'account_needed') ? body.packageSale : null,
         viewer,
         notes: parseClientNotes(body.notes),
         merged: viewer.role === 'manager' ? parseMergedCards(body.merged) : [],

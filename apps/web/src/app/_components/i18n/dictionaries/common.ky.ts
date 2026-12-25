@@ -83,7 +83,7 @@ export const commonKy = {
     'common.notFound.title': 'Мындай бет жок',
     'common.notFound.description': 'Шилтеме эскирип калышы мүмкүн.',
     'common.globalError.description': 'Биз билдирүү алдык жана катаны оңдоп жатабыз.',
-    'common.nameReminder.message': 'Профилиңизде атыңыз жазылган эмес',
+    'common.nameReminder.message': 'Профилде атыңыз жок',
     'common.nameReminder.action': 'Атты жазуу',
     'audience.switch.label': 'Кызматтарды кимге көрсөтүү',
     'audience.option.women': 'Аялдарга',

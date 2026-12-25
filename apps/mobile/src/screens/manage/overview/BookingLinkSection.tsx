@@ -16,7 +16,13 @@ import { useLanguage } from '../../../i18n';
  * sheet and a QR code drawn in the app. The system share sheet carries «Копировать», so «Скопировать»
  * opens it with the bare link (a clipboard module would need a new app build).
  */
-export function BookingLinkSection({ url, bizName, ready }: { url: string; bizName: string | null; ready: boolean }) {
+export function BookingLinkSection({ url, bizName, ready, bookable }: {
+    url: string;
+    bizName: string | null;
+    ready: boolean;
+    /** Somebody can be booked already, with a launch step left. */
+    bookable: boolean;
+}) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const [qrOpen, setQrOpen] = useState(false);
@@ -32,7 +38,7 @@ export function BookingLinkSection({ url, bizName, ready }: { url: string; bizNa
     return (
         <Section
             title={t('ops.home.bookingLink.title')}
-            caption={t(ready ? 'ops.home.bookingLink.description' : 'ops.home.bookingLink.notReady')}
+            caption={t(ready ? 'ops.home.bookingLink.description' : bookable ? 'ops.home.bookingLink.notReady' : 'ops.home.bookingLink.notBookable')}
             testID="overview-booking-link"
         >
             <Card variant="plain" padding="md" style={styles.card}>

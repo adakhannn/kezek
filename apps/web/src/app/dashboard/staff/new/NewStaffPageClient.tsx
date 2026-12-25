@@ -5,6 +5,7 @@ import NewFromUser from '../NewFromUser';
 import { SelfStaffButton } from '../SelfStaffButton';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { AddBranchFirst } from '@/app/dashboard/components/AddBranchFirst';
 
 type Branch = { id: string; name: string };
 
@@ -25,6 +26,15 @@ export default function NewStaffPageClient({
             <main className="mx-auto max-w-3xl p-6 space-y-4">
                 <h1 className="text-2xl font-semibold">{t('staff.detail.linkAccount', 'Связать с аккаунтом')}</h1>
                 <NewFromUser branches={branches} linkStaff={linkStaff} />
+            </main>
+        );
+    }
+
+    if (branches.length === 0) {
+        return (
+            <main className="mx-auto max-w-3xl p-6 space-y-6">
+                <h1 className="text-2xl font-semibold">{t('staff.new.title', 'Добавить сотрудника')}</h1>
+                <AddBranchFirst />
             </main>
         );
     }

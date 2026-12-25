@@ -4,6 +4,7 @@ import {
     AVAILABILITY_LOOKAHEAD_DAYS,
     availabilityWindowFromHours,
     buildAvailabilityMask,
+    hoursWithoutBreaks,
     localDayAndMinutes,
     type AvailabilityWindow,
     type HoursInterval,
@@ -59,7 +60,7 @@ export const AVAILABILITY_MESSAGES = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,99}$/i;
+export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 
 export type AvailabilityFailure =
     | { ok: false; status: 400; error: 'validation' | 'invalid_specialty' | 'invalid_audience'; message: string }
@@ -346,15 +347,15 @@ export async function loadPublicAvailability({
     const today = todayInCalendarTz(now);
     const [hoursRead, promotionsRead, closures] = await Promise.all([
         branchIds.length
-            ? db.from('branch_working_hours').select('branch_id, intervals').in('branch_id', branchIds).eq('day_of_week', weekdayOf(query.day))
+            ? db.from('branch_working_hours').select('branch_id, intervals, breaks').in('branch_id', branchIds).eq('day_of_week', weekdayOf(query.day))
             : Promise.resolve({ data: [], error: null }),
         db.from('branch_promotions').select('biz_id, branch_id, promotion_type, params, valid_from, valid_to').in('biz_id', bizIds).eq('is_active', true),
         readClosuresAhead(db, branchIds, query.day),
     ]);
     if (hoursRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: hoursRead.error };
     const hoursByBranch = new Map<string, HoursInterval[]>();
-    for (const row of (hoursRead.data ?? []) as Array<{ branch_id: string; intervals: unknown }>) {
-        hoursByBranch.set(row.branch_id, parseHours(row.intervals));
+    for (const row of (hoursRead.data ?? []) as Array<{ branch_id: string; intervals: unknown; breaks?: unknown }>) {
+        hoursByBranch.set(row.branch_id, hoursWithoutBreaks(parseHours(row.intervals), parseHours(row.breaks)));
     }
     // A failed promotions read only hides the flag.
     if (promotionsRead.error) logWarn('PublicAvailability', 'Promotions read failed', promotionsRead.error);

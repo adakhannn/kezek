@@ -57,8 +57,8 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
     }
 
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} skeleton="form">
-            {() => (
+        <QueryState query={query} skeleton="form">
+            {(settings) => (
                 <Screen keyboard testID="manage-settings-screen">
                     {/* The header says "Настройки": one muted line names the business. */}
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
@@ -73,24 +73,24 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                             testID="settings-open-sections"
                         />
                     </ListGroup>
-                    <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
-                    <BusinessCoverForm bizId={bizId} initial={query.data!} />
-                    <ContactsForm bizId={bizId} initial={query.data!} />
-                    {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
-                    <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
-                    <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
+                    <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={settings} />
+                    <BusinessCoverForm bizId={bizId} initial={settings} />
+                    <ContactsForm bizId={bizId} initial={settings} />
+                    {settings.audience ? <AudienceForm bizId={bizId} initial={settings.audience} /> : null}
+                    <TimeZoneForm bizId={bizId} initial={settings.tz} />
+                    <ShiftLocationForm bizId={bizId} initial={settings.shift_open_radius_m === undefined ? 300 : settings.shift_open_radius_m} />
                     {/* An older server does not read the queue settings: no block rather than a wrong «Выключена». */}
-                    {query.data!.walk_in_queue ? <WalkInQueueSettingsForm bizId={bizId} initial={query.data!.walk_in_queue} /> : null}
+                    {settings.walk_in_queue ? <WalkInQueueSettingsForm bizId={bizId} initial={settings.walk_in_queue} /> : null}
                     {/* Not read: no fields, so nothing can be saved over the real settings. */}
-                    {query.data!.walk_in_queue === null ? (
+                    {settings.walk_in_queue === null ? (
                         <Section title={t('queue.settings.title')} testID="settings-walk-in-queue-failed">
                             <LoadError title={t('queue.settings.loadError')} onRetry={() => void query.refetch()} compact />
                         </Section>
                     ) : null}
-                    {typeof query.data!.review_requests_enabled === 'boolean' ? (
+                    {typeof settings.review_requests_enabled === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}
-                            initial={query.data!.review_requests_enabled}
+                            initial={settings.review_requests_enabled}
                             field="review_requests_enabled"
                             patchKey="reviewRequests"
                             sectionTitle={t('ratings.reviewRequests.settingsTitle')}
@@ -105,17 +105,17 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                     {/* «Чат-запись для клиентов» (AI v3): its own read; hidden while it loads and on an older server. */}
                     <ClientAssistantSettingsSection
                         bizId={bizId}
-                        tz={tz ?? query.data!.tz}
+                        tz={tz ?? settings.tz}
                         onOpenBilling={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
                     />
                     {/* «Кто может отменять записи клиентов»: its own read; hidden while it loads and on an older server. */}
                     <BookingCancelSettingsSection bizId={bizId} />
                     {/* «Итоги недели на почту»: its own read; hidden while it loads and on an older server. */}
                     <WeeklyDigestSettingsSection bizId={bizId} />
-                    {typeof query.data!.ranking_opt_out === 'boolean' ? (
+                    {typeof settings.ranking_opt_out === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}
-                            initial={query.data!.ranking_opt_out}
+                            initial={settings.ranking_opt_out}
                             field="ranking_opt_out"
                             patchKey="rankingOptOut"
                             sectionTitle={t('ratings.settings.title')}

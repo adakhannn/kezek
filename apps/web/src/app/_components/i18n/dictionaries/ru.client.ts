@@ -26,6 +26,7 @@ import { manageSuppliesRu } from './manageSupplies.ru';
 import { monthPickerRu } from './monthPicker.ru';
 import { networkCheckRu } from './networkCheck.ru';
 import { notificationsRu } from './notifications.ru';
+import { packageSaleRu } from './packageSale.ru';
 import { pricingRu } from './pricing.ru';
 import { promotionRu } from './promotion.ru';
 import { ratingsRu } from './ratings.ru';
@@ -49,6 +50,7 @@ export const clientRu: Translations = Object.assign(
     clientAssistantRu,
     branchClosuresRu,
     visitPackagesRu,
+    packageSaleRu,
     applicationHistoryRu,
     commonRu,
     datePickerRu,

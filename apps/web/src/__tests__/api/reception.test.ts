@@ -267,6 +267,27 @@ describe('the open screen', () => {
         }
     });
 
+    it('the wish of a client is read on the opened booking, not in the list that stands at the counter', async () => {
+        const start = new Date(Date.now() + 86_400_000);
+        const day = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Bishkek' });
+        tables = {
+            bookings: [{
+                id: BOOKING, biz_id: BIZ, branch_id: BRANCH, status: 'confirmed', start_at: start.toISOString(), end_at: new Date(start.getTime() + 3_600_000).toISOString(), staff_id: STAFF,
+                client_id: null, client_name: 'Нурия', client_phone: PHONE, client_note: 'Длинные волосы', source: null,
+                services: { name_ru: 'Стрижка', name_ky: null, name_en: null }, staff: { full_name: 'Айгуль', user_id: null }, booking_services: [],
+            }],
+            business_sections: [],
+        };
+        const history = () => ({ data: { created_at: start.toISOString(), events: [], request: null, actions: {} } });
+        Object.assign(answers, { booking_history: history, desk_command: history });
+        const list = await call('GET /api/reception/bookings', { query: `?day=${day}` });
+        expect(list.status).toBe(200);
+        const { data } = await list.json() as { data: { bookings: Array<{ id: string; client_name: string; client_note: string | null }> } };
+        expect(data.bookings).toEqual([expect.objectContaining({ id: BOOKING, client_name: 'Нурия', client_note: null })]);
+        const card = await call('GET /api/reception/bookings/[id]');
+        expect((await card.json() as { data: object }).data).toMatchObject({ id: BOOKING, client_note: 'Длинные волосы' });
+    });
+
     it('books in its own branch, whatever the request says', async () => {
         answers.desk_command = () => ({ data: { booking_id: BOOKING, replayed: false, outcome: 'created' } });
         const body = { service_id: SERVICE, staff_id: STAFF, start_at: '2026-12-18T05:00:00Z', client_name: 'Нурия', client_phone: PHONE };

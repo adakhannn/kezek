@@ -27,11 +27,13 @@ import { salonStyles as styles } from './salonStyles';
  * then today's opening state of the selected branch when package S knows it. With a cover the thumb
  * opens the photo full-screen.
  */
-export function SalonIdentity({ business, opening, closed = null, action }: {
+export function SalonIdentity({ business, opening, closed = null, onHours, action }: {
     business: BusinessPageBusiness;
     opening: OpeningState | null;
     /** «Филиал закрыт по 10 янв. включительно»: comes before the usual hours. */
     closed?: string | null;
+    /** To the hours of the whole week in «Филиалы»: a tap on the opening line. */
+    onHours?: () => void;
     /** On the right of the name: the favorites heart. */
     action?: ReactNode;
 }) {
@@ -41,7 +43,7 @@ export function SalonIdentity({ business, opening, closed = null, action }: {
     const ratingText = rating.kind === 'new'
         ? t('discovery.business.newSalon')
         : t('discovery.business.ratingLine', { value: rating.label, reviews: reviewCountText(t, rating.count) });
-    const meta = [ratingText, closed ?? (opening ? openingStateText(opening, t) : null)].filter(Boolean).join(' · ');
+    const openingText = closed ?? (opening ? openingStateText(opening, t) : null);
     const cover = business.cover_url || null;
 
     return (
@@ -57,7 +59,11 @@ export function SalonIdentity({ business, opening, closed = null, action }: {
             />
             <View style={styles.identityText}>
                 <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>{business.name}</Text>
-                <Text style={styles.meta} testID="business-meta">{meta}</Text>
+                <Text style={styles.meta} testID="business-meta">
+                    {ratingText}
+                    {openingText ? ' · ' : null}
+                    {openingText ? <Text onPress={onHours} accessibilityRole={onHours ? 'link' : undefined} style={onHours ? styles.metaLink : null} testID="business-opening">{openingText}</Text> : null}
+                </Text>
             </View>
             {action}
             {cover ? <PhotoViewer uri={cover} visible={photoOpen} onClose={() => setPhotoOpen(false)} /> : null}

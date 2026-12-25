@@ -22,39 +22,42 @@ const props = {
     ratingWeights: null,
 } as const;
 
+/** Clients can book already, one more master has no schedule yet. */
+const working = { ...props, branchesCount: 1, staffActive: 2, servicesActive: 1, launchChecklist: launchChecklist('newMaster') };
+
 function translator(dictionary: Record<string, string>) {
     return (key: string, fallback: string) => dictionary[key] ?? fallback;
 }
 
 describe('dashboard home localization', () => {
     test('English view model has no Russian fallback strings', () => {
-        const viewModel = getDashboardHomeViewModel(props, 'en', translator(dashboardEn));
-        const visibleStrings = [
-            viewModel.primaryFocus.title,
-            viewModel.primaryFocus.description,
-            viewModel.primaryFocus.ctaLabel,
+        const viewModels = [props, working, { ...working, needOnboarding: false }, { ...working, needOnboarding: false, bookingsToday: 3 }]
+            .map((state) => getDashboardHomeViewModel(state, 'en', translator(dashboardEn)));
+        const visibleStrings = viewModels.flatMap((viewModel) => [
+            viewModel.primaryFocus?.title,
+            viewModel.primaryFocus?.description,
+            viewModel.primaryFocus?.ctaLabel,
             ...viewModel.launchItems.flatMap((item) => [item.title, item.hint]),
             ...viewModel.metricCards.flatMap((card) => [card.title, card.hint, card.actionLabel]),
-            ...viewModel.quickActions.flatMap((action) => [action.title, action.hint, action.emphasis]),
-        ];
+            ...viewModel.quickActions.flatMap((action) => [action.title, action.hint]),
+        ]);
 
         expect(visibleStrings.join(' ')).not.toMatch(/[А-Яа-яЁё]/);
-        expect(viewModel.primaryFocus.title).toBe('Next launch step');
+        // An empty business has its launch steps instead of the card.
+        expect(viewModels.map((viewModel) => viewModel.primaryFocus?.title)).toEqual([
+            undefined, 'Next launch step', 'No bookings today', 'You have bookings today',
+        ]);
     });
 
     test('Kyrgyz and Russian dictionaries contain every dashboard home key', () => {
-        const ky = getDashboardHomeViewModel(props, 'ky', translator(dashboardKy));
-        const ru = getDashboardHomeViewModel(props, 'ru', translator(dashboardRu));
+        const ky = getDashboardHomeViewModel(working, 'ky', translator(dashboardKy));
+        const ru = getDashboardHomeViewModel(working, 'ru', translator(dashboardRu));
 
-        expect(ky.primaryFocus.title).toBe('Ишке киргизүүнүн кийинки кадамы');
-        expect(ky.quickActions.map((action) => action.emphasis)).toEqual([
-            'Биринчи кадам',
-            'Күндү көзөмөлдөө',
-            'Команданы өстүрүү',
-            'Кызматтар каталогу',
-            'Иш тактыгы',
+        expect(ky.primaryFocus?.title).toBe('Ишке киргизүүнүн кийинки кадамы');
+        expect(ky.quickActions.map((action) => action.title)).toEqual([
+            'Календарды ачуу', 'Кызматкерди кошуу', 'Кызматты кошуу', 'Кызматтарды ыйгаруу',
         ]);
-        expect(ru.primaryFocus.ctaLabel).toBe('Завершить настройку');
+        expect(ru.primaryFocus?.ctaLabel).toBe('Завершить настройку');
         expect(ru.launchItems.map((item) => item.title)).toEqual([
             'Филиал и часы работы', 'Услуги', 'Мастера', 'Кто какие услуги делает', 'График мастеров',
             'Контакты бизнеса', 'Где получать новые записи',

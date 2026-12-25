@@ -17,6 +17,8 @@ export type QuickHoldClientInput = {
     visitor_name?: string;
     /** The client's own number, asked for when the account has none. */
     client_phone?: string;
+    /** What the client asks for with this visit. */
+    client_note?: string;
 };
 
 type QuickHoldSuccessPayload = {

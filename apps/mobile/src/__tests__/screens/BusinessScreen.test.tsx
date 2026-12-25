@@ -18,6 +18,7 @@ import {
     type BusinessPageData,
 } from '../../screens/business/businessPageModel';
 import { salonAvailabilityPath } from '../../screens/business/salon/salonAvailability';
+import { readSalonHours } from '../../screens/business/salon/salonHours';
 import {
     groupBySpecialty,
     initialBranchId,
@@ -169,8 +170,9 @@ function mockSupabase({ page = data, links = [] as Links } = {}) {
     });
 }
 
-function mockApi(availability: (endpoint: string) => unknown) {
+function mockApi(availability: (endpoint: string) => unknown, hours?: unknown) {
     api.mockImplementation(async (endpoint: string) => {
+        if (hours && endpoint === '/public/salons/salon/hours') return { ok: true, data: hours } as never;
         if (endpoint.startsWith('/api/public/work-locations')) return { ok: true, data: [], availabilityComplete: true } as never;
         if (endpoint.startsWith('/public/availability')) return availability(endpoint) as never;
         throw new Error(`unexpected ${endpoint}`);
@@ -221,6 +223,9 @@ describe('business page model', () => {
     test('prices and promotion texts', () => {
         expect(formatServicePrice(data.services[0], ru)).toBe(`${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`);
         expect(formatServicePrice(data.services[2], ru)).toBe('Цена по запросу');
+        // The base keeps 0 for a price that was not filled in: that is not «0 сом».
+        expect(formatServicePrice({ price_from: 0, price_to: 0 }, ru)).toBe('Цена по запросу');
+        expect(formatServicePrice({ price_from: 0, price_to: 700 }, ru)).toBe('700 сом');
         expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит');
         expect(promotionTitle({ ...data.promotions[0], title_ru: 'Осень', title_en: 'Autumn' }, createTranslate('en'))).toBe('Autumn');
     });
@@ -292,6 +297,7 @@ describe('salon page rules (M3)', () => {
         expect(openingStateOf(hours, 13 * 60 + 30)).toEqual({ kind: 'opensAt', at: '14:00' });
         expect(openingStateOf(hours, 21 * 60)).toEqual({ kind: 'closed' });
         expect(openingStateOf([], 10 * 60)).toEqual({ kind: 'closedToday' });
+        expect(openingStateOf([{ start: '00:00', end: '23:59' }], 23 * 60 + 30)).toEqual({ kind: 'allDay' });
         expect(openingStateOf(undefined, 10 * 60)).toBeNull();
         expect(openingStateText({ kind: 'open', until: '20:00' }, ru)).toBe('Открыто до 20:00');
         expect(openingStateText({ kind: 'opensAt', at: '09:00' }, ru)).toBe('Закрыто · откроется в 09:00');
@@ -347,7 +353,7 @@ describe('BusinessPageContent', () => {
 
         expect(screen.getByText('Salon Aru')).toBeTruthy();
         // The opening state comes from package S once it answers (today's hours).
-        expect(await screen.findByText('★ 4.3 · 12 отзывов · Открыто до 23:59', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('★ 4.3 · 12 отзывов · Сегодня круглосуточно', {}, { timeout: 5000 })).toBeTruthy();
         // The panel: the day, the scope, the visible text alternative of the strip; S called without auth.
         expect(screen.getByText('Сегодня')).toBeTruthy();
         expect(screen.getByTestId('business-panel-scope').props.children).toBe('все мастера');
@@ -380,6 +386,37 @@ describe('BusinessPageContent', () => {
         fireEvent.press(screen.getByLabelText('Позвонить в филиал «Центр»'));
         expect(Linking.openURL).toHaveBeenCalledWith('tel:+996555000111');
         expect(screen.getByText('Контакты')).toBeTruthy();
+    });
+
+    test('the hours of the week and the closed dates stand under the branch', async () => {
+        const day = [{ start: '09:00', end: '20:00' }];
+        const open = { 1: day, 2: day, 3: day, 4: day, 5: day, 6: day, 0: [] };
+        mockApi((endpoint) => sAnswer(new URLSearchParams(endpoint.split('?')[1]).get('branch')!, [2, 3]), {
+            tz: 'Asia/Bishkek',
+            branches: [{ branchId: 'br-1', week: open, closures: [{ from: TODAY, to: TODAY, note: 'Санитарный день' }] }],
+        });
+        renderContent();
+        expect(await screen.findByText('Пн–Сб', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('09:00–20:00')).toBeTruthy();
+        expect(screen.getByText('выходной')).toBeTruthy();
+        expect(screen.getByLabelText('Часы работы: Пн–Сб 09:00–20:00; Вс выходной')).toBeTruthy();
+        expect(screen.getByText('Филиал сегодня закрыт. Санитарный день')).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/public/salons/salon/hours', { skipAuth: true });
+    });
+
+    test('without an answer about the hours the branch stays as it was', async () => {
+        renderContent();
+        expect(await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByTestId('business-branch-br-1')).toBeTruthy();
+        expect(screen.queryByTestId('business-branch-hours')).toBeNull();
+    });
+
+    test('readSalonHours takes the answer as it is and leaves out what it cannot read', () => {
+        expect(readSalonHours({ tz: 'Asia/Bishkek', branches: [
+            { branchId: 'a', week: { 1: [{ start: '09:00', end: '18:00' }, { start: 9 }], 9: [], x: [] }, closures: [{ from: '2026-12-31', to: '2027-01-01' }, { from: 'x', to: 'y' }] },
+            { week: {} },
+        ] })).toEqual({ a: { week: { 1: [{ start: '09:00', end: '18:00' }] }, closures: [{ from: '2026-12-31', to: '2027-01-01', note: null }] } });
+        for (const value of [null, 'x', {}, { tz: 'Asia/Bishkek' }, { branches: 'x' }]) expect(readSalonHours(value)).toBeNull();
     });
 
     test('ticking services: the summary bar, the panel for those services, «Выбрать время» with the choice', async () => {

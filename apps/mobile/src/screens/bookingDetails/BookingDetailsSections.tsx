@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import BookingHistorySection from '../../components/BookingHistorySection';
 import BookingMovedCard from '../../components/BookingMovedCard';
 import BookingTeamActions from '../../components/BookingTeamActions';
+import ClientNoteRow from '../../components/ClientNoteRow';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -19,7 +20,7 @@ import { shortAddress } from '../../utils/address';
 import { businessTodayYmd } from '../../utils/businessWeek';
 import { formatDate, formatPrice, formatTime } from '../../utils/format';
 import { getLocalizedText, getServiceName, getStatusText } from '../../utils/i18n';
-import { formatBookingPrice, formatBookingWhen } from '../booking/bookingFormat';
+import { formatBookingPrice, formatBookingWhen, visitPrice } from '../booking/bookingFormat';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
 import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
 import { styles } from './bookingDetailsStyles';
@@ -130,7 +131,7 @@ export function BookingDetailsSections({
     const finalAmount = promotion?.final_amount ?? (prepaidPackage ? null : visitPackage?.final_amount ?? null);
     const review = booking.review ?? null;
     const isOffline = !!offlineSavedAt;
-    const price = formatBookingPrice(booking.service, t);
+    const price = formatBookingPrice(visitPrice(booking), t);
     const servicesTitle = services.length > 1
         ? services.map((item) => getServiceName(item, locale)).join(' + ')
         : getServiceName(booking.service, locale) || t('cabinet.ui.serviceFallback');
@@ -288,6 +289,9 @@ export function BookingDetailsSections({
                         accessibilityHint={canShowMap && onShowMap ? t('cabinet.details.showOnMap') : undefined}
                         testID="booking-details-branch"
                     />
+                ) : null}
+                {booking.client_note ? (
+                    <ClientNoteRow label={t(isStaffView ? 'booking.note.team' : 'booking.note.mine')} text={booking.client_note} testID="booking-details-note" />
                 ) : null}
             </ListGroup>
 

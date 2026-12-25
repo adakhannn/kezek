@@ -6,7 +6,7 @@ export const serverSuppliesEn: Record<keyof typeof serverSuppliesRu, string> = {
     'server.supplies.invalid': 'Check the supplies details.',
     'server.supplies.forbidden': 'You have no access to the supplies of this branch.',
     'server.supplies.notFound': 'Item or shopping round not found. Refresh the page.',
-    'server.supplies.duplicate': 'This item is already on the list. Tap «I need it too».',
+    'server.supplies.duplicate': 'This item is already on the list. Tap “I need it too”.',
     'server.supplies.limit': 'The list has too many items: {limit} at most.',
     'server.supplies.addDisabled': 'The owner has turned off adding items by staff.',
     'server.supplies.roundDone': 'This shopping round is already finished. Refresh the page.',

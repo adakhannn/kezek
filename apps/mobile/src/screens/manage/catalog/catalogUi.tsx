@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { UseQueryResult } from '@tanstack/react-query';
 
 import { StatusPill as KitStatusPill } from '../../../components/ui/Badge';
 import ErrorState from '../../../components/ui/ErrorState';
@@ -33,17 +34,19 @@ export function ItemCard({ children, actions, dimmed, testID }: {
     );
 }
 
-/** Loading (skeleton), then a failed read with a retry (FE-08: an error, never an empty form). */
-export function QueryState({ isLoading, error, onRetry, skeleton = 'list', children }: {
-    isLoading: boolean;
-    error: unknown;
-    onRetry: () => void;
+/**
+ * Loading (skeleton), then a failed read with a retry (FE-08: an error, never an empty form). Without a connection a read waits: nothing
+ * loads and there is no error, only no data. A form that is being filled in stays when a later read of it fails; a list says so.
+ */
+export function QueryState<T>({ query, skeleton = 'list', children }: {
+    query: Pick<UseQueryResult<T>, 'data' | 'error' | 'isLoading' | 'refetch'>;
     /** The shape of the page while it loads: a list of rows or a form. */
     skeleton?: 'list' | 'form';
-    children: () => ReactNode;
+    children: (data: T) => ReactNode;
 }) {
     const { t } = useLanguage();
-    if (isLoading) {
+    const { data, error } = query;
+    if (query.isLoading) {
         return (
             <Screen testID="catalog-loading">
                 {skeleton === 'list' ? <SkeletonList rows={4} avatar /> : (
@@ -55,19 +58,19 @@ export function QueryState({ isLoading, error, onRetry, skeleton = 'list', child
             </Screen>
         );
     }
-    if (error) {
+    if (data === undefined || (error && skeleton === 'list')) {
         return (
             <Screen>
                 <ErrorState
                     title={t('catalog.app.loadError')}
                     message={getErrorMessage(error, t('staff.checkConnection'), t)}
                     retryLabel={t('catalog.app.retry')}
-                    onRetry={onRetry}
+                    onRetry={() => void query.refetch()}
                 />
             </Screen>
         );
     }
-    return <>{children()}</>;
+    return <>{children(data)}</>;
 }
 
 export const ui = StyleSheet.create({

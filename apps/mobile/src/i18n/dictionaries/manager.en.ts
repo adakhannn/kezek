@@ -17,6 +17,7 @@ export const managerEn: Record<keyof typeof managerRu, string> = {
     'manager.manage.selectError': 'Could not open this business section. Check your connection and try again.',
     'manager.manage.sectionTitle': 'Manage',
     'manager.feed.allBookings': 'All bookings',
+    'manager.feed.showAll': 'Show all',
     'manager.role.owner': 'Owner',
     'manager.role.admin': 'Administrator',
     'manager.action.confirm': 'Confirm',

@@ -136,6 +136,54 @@ describe('client card dialog', () => {
         expect(await screen.findByTestId('client-card')).toBeTruthy();
     });
 
+    describe('«Продать пакет»', () => {
+        const inCabinet = (biz: string, key = `a:${ACCOUNT}`) => render(
+            <DashboardBizProvider bizId={biz}><ClientCardDialog bizId={BIZ} clientKey={key} onClose={jest.fn()} /></DashboardBizProvider>,
+        );
+        const plan = { id: 'plan-1', name_ru: '5 стрижек', visit_count: 5, validity_days: 30, discount_type: 'percent', discount_value: 0, price: 4000, branch_ids: null, is_active: true };
+
+        test('sells to the account of the card and shows the package at once', async () => {
+            const sold = { ...card, packageSale: 'ready', packages: [...card.packages, { id: 'p-2', planName: '5 стрижек', remaining: 5, total: 5, validUntil: '2027-02-01' }] };
+            let cards = 0;
+            fetchMock.mockImplementation((url: string) => {
+                if (url === '/api/dashboard/clients/card') { cards += 1; return respond(200, cards === 1 ? { ...card, packageSale: 'ready' } : sold); }
+                if (url === '/api/dashboard/visit-package-plans') return respond(200, { ok: true, data: { plans: [plan] } });
+                if (url === '/api/dashboard/branches/list') return respond(200, { ok: true, data: [{ id: 'br-1', name: 'Центр' }] });
+                return respond(200, { ok: true, data: { package: { id: 'p-2' } } });
+            });
+            inCabinet(BIZ);
+            fireEvent.click(await screen.findByTestId('client-card-sell-package'));
+            const sale = await screen.findByRole('dialog', { name: 'Продать пакет визитов' });
+            await within(sale).findByTestId('sell-package-plan');
+            await act(async () => { fireEvent.click(within(sale).getByRole('button', { name: 'Продать пакет' })); });
+
+            const request = fetchMock.mock.calls.find(([url]) => url === `/api/dashboard/clients/${ACCOUNT}/visit-packages`);
+            expect(JSON.parse(request[1].body)).toMatchObject({ plan_id: 'plan-1', expected_price: 4000, client_phone: '+996700111222' });
+            await waitFor(() => expect(screen.getAllByTestId('client-card-package')).toHaveLength(2));
+            expect(screen.queryByRole('dialog', { name: 'Продать пакет визитов' })).toBeNull();
+        });
+
+        test('a guest gets the reason instead of the button; nothing on sale or another business: neither', async () => {
+            fetchMock.mockImplementation(() => respond(200, { ...card, packageSale: 'account_needed', packages: [], client: { ...card.client, key: 'p:+996700111222', kind: 'guest' } }));
+            const guest = inCabinet(BIZ, 'p:+996700111222');
+            expect((await screen.findByTestId('client-card-no-packages')).textContent).toBe(clientsRu['clients.card.packages.accountNeeded']);
+            expect(screen.queryByTestId('client-card-sell-package')).toBeNull();
+            guest.unmount();
+
+            fetchMock.mockImplementation(() => respond(200, { ...card, packageSale: null, packages: [] }));
+            const none = inCabinet(BIZ);
+            await screen.findByTestId('client-card');
+            expect(screen.queryByTestId('client-card-sell-package')).toBeNull();
+            expect(screen.queryByText(clientsRu['clients.card.packages.title'])).toBeNull();
+            none.unmount();
+
+            fetchMock.mockImplementation(() => respond(200, { ...card, packageSale: 'ready' }));
+            inCabinet('123e4567-e89b-42d3-a456-426614174099');
+            await screen.findByTestId('client-card');
+            expect(screen.queryByTestId('client-card-sell-package')).toBeNull();
+        });
+    });
+
     test.each(['ky', 'en'] as const)('the statuses and sections are translated in %s', async (locale) => {
         useLocale(locale);
         fetchMock.mockImplementation(() => respond(200, card));
@@ -168,7 +216,8 @@ describe('clients list', () => {
         expect(within(rows[0]).getByText('5 визитов')).toBeTruthy();
         expect(within(rows[1]).getByText('Без имени')).toBeTruthy();
         expect(within(rows[1]).getByText('Гость')).toBeTruthy();
-        expect(within(rows[1]).getByText('Визитов пока не было')).toBeTruthy();
+        // Nobody came yet: no «0 визитов» and «0 сом» after the words that already say so.
+        expect(rows[1].textContent).toBe('Без имениГость+996555123456Визитов пока не было');
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ bizId: BIZ, sort: 'lastVisit', limit: 30, offset: 0 });
 
         await act(async () => { fireEvent.click(rows[1]); });

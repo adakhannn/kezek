@@ -2,6 +2,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { bookingEn } from '@/app/_components/i18n/dictionaries/booking.en';
 import { commonEn } from '@/app/_components/i18n/dictionaries/common.en';
 import { servicesEn } from '@/app/_components/i18n/dictionaries/services.en';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -17,7 +18,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
 
 describe('ServicesListClient', () => {
     beforeEach(() => {
-        const translations: Record<string, string> = { ...commonEn, ...servicesEn };
+        const translations: Record<string, string> = { ...bookingEn, ...commonEn, ...servicesEn };
         (useLanguage as jest.Mock).mockReturnValue({
             locale: 'en',
             t: (key: string, fallback?: string) => translations[key] ?? fallback ?? key,
@@ -96,6 +97,22 @@ describe('ServicesListClient', () => {
         );
 
         expect(screen.getAllByText(expectedName)).toHaveLength(2);
+    });
+
+    it('one price is one number, and one branch is not a filter', () => {
+        const service = (first_id: string, price_from: number, price_to: number) => ({
+            name_ru: first_id, name_ky: null, name_en: null, duration_min: 30, price_from, price_to, active: true, branch_ids: ['branch-1'], first_id,
+        });
+        const list = [service('same', 1500, 1500), service('range', 500, 700), service('to', 0, 900), service('none', 0, 0)];
+        const { rerender } = render(<ServicesListClient list={list} branches={[{ id: 'branch-1', name: 'Branch 1' }]} branchFilter="" />);
+        expect(screen.getAllByText('1,500 som')).toHaveLength(2);
+        expect(screen.getAllByText('500–700 som')).toHaveLength(2);
+        // 0 is a price that was not filled in, not «0–900».
+        expect(screen.getAllByText('900 som')).toHaveLength(2);
+        expect(screen.getAllByText('—')).toHaveLength(2);
+        expect(screen.queryByText('Branch:')).toBeNull();
+        rerender(<ServicesListClient list={list} branches={[{ id: 'branch-1', name: 'Branch 1' }, { id: 'branch-2', name: 'Branch 2' }]} branchFilter="" />);
+        expect(screen.getByRole('link', { name: 'Branch 2' }).getAttribute('href')).toBe('/dashboard/services?branch=branch-2');
     });
 
     it('an empty list offers «Добавить услугу» as its primary action', () => {

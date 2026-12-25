@@ -50,6 +50,11 @@ export type DashboardBookingRow = {
     correctable_until: string | null;
     /** A visit of the live queue: its time moves with the queue, so it is not moved by hand. */
     walk_in: boolean;
+    /** What the client asked for with this visit. */
+    client_note: string | null;
+    /** The visit by the price list as it is now, all its services together; null without a price. */
+    price_from: number | null;
+    price_to: number | null;
     service: ServiceNames | null;
     staff_name: string | null;
     booking_services: Array<{ duration_min: number | null; service: ServiceNames | null }>;
@@ -85,6 +90,7 @@ export function dashboardBookingsRpcArgs(selection: DashboardBookingsSelection):
 }
 
 const isTextOrNull = (value: unknown) => value === null || value === undefined || typeof value === 'string';
+const numberOrNull = (value: unknown) => (typeof value === 'number' ? value : null);
 
 /** Checks the JSON of dashboard_bookings_page; the generated type is only Json. */
 export function parseDashboardBookingsPage(data: unknown): { total: number; rows: DashboardBookingRow[] } {
@@ -108,6 +114,9 @@ export function parseDashboardBookingsPage(data: unknown): { total: number; rows
             client_phone: (row.client_phone as string | null | undefined) ?? null,
             correctable_until: typeof row.correctable_until === 'string' ? row.correctable_until : null,
             walk_in: row.walk_in === true,
+            client_note: typeof row.client_note === 'string' ? row.client_note : null,
+            price_from: numberOrNull(row.price_from),
+            price_to: numberOrNull(row.price_to),
             service: (row.service as ServiceNames | null | undefined) ?? null,
             staff_name: (row.staff_name as string | null | undefined) ?? null,
             booking_services: (row.booking_services as DashboardBookingRow['booking_services'] | undefined) ?? [],

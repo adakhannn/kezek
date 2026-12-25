@@ -17,6 +17,7 @@ export const managerKy: Record<keyof typeof managerRu, string> = {
     'manager.manage.selectError': 'Бул бизнестин бөлүмүн ачуу мүмкүн болбоду. Байланышты текшерип, кайра аракет кылыңыз.',
     'manager.manage.sectionTitle': 'Башкаруу',
     'manager.feed.allBookings': 'Бардык жазылуулар',
+    'manager.feed.showAll': 'Баарын көрсөтүү',
     'manager.role.owner': 'Ээси',
     'manager.role.admin': 'Администратор',
     'manager.action.confirm': 'Ырастоо',

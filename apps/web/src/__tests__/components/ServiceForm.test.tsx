@@ -6,6 +6,7 @@ import ServiceForm from '@/app/dashboard/services/ServiceForm';
 import { servicesEn } from '@/app/_components/i18n/dictionaries/services.en';
 import { servicesKy } from '@/app/_components/i18n/dictionaries/services.ky';
 import { servicesRu } from '@/app/_components/i18n/dictionaries/services.ru';
+import { PAGES_CHANGED_EVENT } from '@/lib/pagesChanged';
 
 const mockPush = jest.fn();
 let mockDictionary: Record<string, string> = {};
@@ -84,6 +85,37 @@ describe('ServiceForm duration', () => {
         expect(JSON.parse(request.body)).toMatchObject({ duration_min: 30 });
         // A new service: the list shows the next launch step.
         expect(mockPush).toHaveBeenCalledWith('/dashboard/services?saved=1');
+    });
+
+    it.each([
+        ['500', '', [500, 500]],
+        ['', '700', [700, 700]],
+        ['500', '700', [500, 700]],
+        ['', '', [0, 0]],
+    ])('price from «%s» to «%s» is sent as a range the server takes', async (from, to, [priceFrom, priceTo]) => {
+        const duration = renderForm();
+        (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+        fireEvent.change(screen.getByLabelText('services.form.priceFrom'), { target: { value: from } });
+        fireEvent.change(screen.getByLabelText('services.form.priceTo'), { target: { value: to } });
+        fireEvent.submit(duration.closest('form')!);
+        await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+        expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toMatchObject({ price_from: priceFrom, price_to: priceTo });
+    });
+
+    it('drops the kept pages after opening the list, and not after a refusal', async () => {
+        const order: string[] = [];
+        const heard = () => order.push('fresh');
+        mockPush.mockImplementation(() => order.push('push'));
+        window.addEventListener(PAGES_CHANGED_EVENT, heard);
+        const duration = renderForm();
+        (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({ ok: false, message: 'refused' }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+        fireEvent.submit(duration.closest('form')!);
+        expect(await screen.findByText('refused')).toBeTruthy();
+        expect(order).toEqual([]);
+        fireEvent.submit(duration.closest('form')!);
+        await waitFor(() => expect(order).toEqual(['push', 'fresh']));
+        window.removeEventListener(PAGES_CHANGED_EVENT, heard);
     });
 });
 

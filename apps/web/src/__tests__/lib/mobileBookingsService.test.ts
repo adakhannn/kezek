@@ -229,6 +229,25 @@ describe('mobileBookingsService', () => {
         });
     });
 
+    test('details carry the price of every service of the visit and the wish, for the client and for the team', async () => {
+        const service = (name_ru: string, price_from: number | null, price_to: number | null) => ({ name_ru, duration_min: 30, price_from, price_to });
+        const row = {
+            ...baseDetailsRow, client_note: 'Длинные волосы',
+            booking_services: [
+                { service_id: 'svc-b', order_index: 1, duration_min: 30, service: service('Укладка', 300, 300) },
+                { service_id: 'svc-a', order_index: 0, duration_min: 60, service: service('Стрижка', 1000, 1500) },
+            ],
+        };
+        for (const userId of ['user-1', 'master-user']) {
+            const result = await getMobileBookingDetails({ client: detailsClient(row).client, userId, bookingId: 'booking-1', now: NOW });
+            if (!result.ok) throw new Error('expected ok');
+            expect(result.data.client_note).toBe('Длинные волосы');
+            expect(result.data.services?.map(({ name_ru, price_from, price_to }) => [name_ru, price_from, price_to])).toEqual([['Стрижка', 1000, 1500], ['Укладка', 300, 300]]);
+        }
+        const without = await getMobileBookingDetails({ client: detailsClient({ ...baseDetailsRow, client_note: null }).client, userId: 'user-1', bookingId: 'booking-1', now: NOW });
+        expect(without.ok && 'client_note' in without.data).toBe(false);
+    });
+
     // docs/BUGS.md B-041: installed apps call and write to phones[0], so the branch's own number stands first.
     test('details carry the contacts of the branch, else of the business', async () => {
         const contacts = async (business: object, branch: object) => {

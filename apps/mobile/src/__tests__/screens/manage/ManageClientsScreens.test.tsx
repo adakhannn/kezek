@@ -74,7 +74,8 @@ describe('«Клиенты» list', () => {
         expect(screen.getByText('Без имени')).toBeTruthy();
         expect(screen.getByText('Гость')).toBeTruthy();
         expect(screen.getByText(/Последний визит: 27 нояб\. · 5 визитов/)).toBeTruthy();
-        expect(screen.getByText(/Визитов ещё не было · 0 визитов/)).toBeTruthy();
+        expect(screen.getByText(/Визитов пока не было$/)).toBeTruthy();
+        expect(screen.queryByText('0 сом')).toBeNull();
         expect(screen.getByText('4 500 сом')).toBeTruthy();
         expect(screen.getByText('Всего клиентов: 2')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/dashboard/clients', expect.objectContaining({ method: 'POST' }));
@@ -224,6 +225,45 @@ describe('client card', () => {
         expect(screen.queryByTestId('client-card-packages')).toBeNull();
     });
 
+    test('«Продать пакет»: the card\'s business becomes current, the package is sold to the account and the card is read again', async () => {
+        openCard();
+        let cards = 0;
+        const sales: Record<string, unknown>[] = [];
+        api.mockImplementation(async (endpoint: string, options?: RequestInit) => {
+            if (endpoint === '/api/dashboard/clients/card') { cards += 1; return card({ packageSale: 'ready', packages: [] }); }
+            if (endpoint === '/api/dashboard/visit-package-plans') return { ok: true, data: { plans: [{ id: 'plan-1', name_ru: '5 стрижек', name_ky: null, name_en: null, visit_count: 5, validity_days: 30, discount_type: 'percent', discount_value: 0, price: 4000, branch_ids: null, service_id: null, is_active: true }] } };
+            if (endpoint === '/api/dashboard/branches/list') return { ok: true, data: [{ id: 'br-1', name: 'Центр' }] };
+            if (endpoint === '/api/dashboard/clients/u-1/visit-packages') { sales.push(JSON.parse(String(options?.body))); return { ok: true, data: { package: { id: 'pk-2' } } }; }
+            return { ok: true, data: {} };
+        });
+        renderScreen(ManageClientCardScreen);
+        expect(await screen.findByText('Активных пакетов нет.', undefined, { timeout: 5000 })).toBeTruthy();
+
+        fireEvent.press(screen.getByText('Продать пакет'));
+        fireEvent.press(await screen.findByTestId('sell-plan-plan-1', undefined, { timeout: 5000 }));
+        expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ body: JSON.stringify({ bizId: 'biz-1' }) }));
+        await waitFor(() => expect(screen.getByTestId('sell-confirm').props.accessibilityState?.disabled).toBeFalsy());
+        fireEvent.press(screen.getByTestId('sell-confirm'));
+        await waitFor(() => expect(sales).toHaveLength(1), { timeout: 5000 });
+        expect(sales[0]).toMatchObject({ plan_id: 'plan-1', expected_price: 4000, client_phone: '+996555123456' });
+        await waitFor(() => expect(cards).toBe(2), { timeout: 5000 });
+    });
+
+    test('a guest: why there is no sale; nothing on sale or an older server: no section', async () => {
+        openCard('p:+996700111222');
+        mockApi(() => card({ packageSale: 'account_needed', packages: [], client: { key: 'p:+996700111222', kind: 'guest', name: 'Азиз', phone: '+996700111222', email: null, firstVisitAt: null } }));
+        const guest = renderScreen(ManageClientCardScreen);
+        expect(await screen.findByText(/Пакет визитов продают клиенту с аккаунтом/, undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText('Продать пакет')).toBeNull();
+        guest.unmount();
+
+        openCard();
+        mockApi(() => card({ packages: [] }));
+        renderScreen(ManageClientCardScreen);
+        expect(await screen.findByText('Айпери', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText('Активные пакеты')).toBeNull();
+    });
+
     test('403 shows no client data; 404 «Клиент не найден»; a network failure retries', async () => {
         openCard();
         mockApi(() => { throw httpError(403); });
@@ -330,6 +370,66 @@ describe('entry points', () => {
     });
 });
 
+describe('«Добавить клиента»', () => {
+    const row = { ok: true, total: 1, added: 0, existing: 0, duplicates: 0, invalid: 0, team: 0 };
+    const sent: Record<string, unknown>[] = [];
+    let lists = 0;
+    const serve = (answer: () => unknown) => {
+        sent.length = 0;
+        lists = 0;
+        mockApi((endpoint, body) => {
+            if (endpoint !== '/api/dashboard/clients/import') { lists += 1; return { ok: true, total: 0, items: [] }; }
+            sent.push(body);
+            return answer();
+        });
+    };
+    const open = async () => {
+        renderScreen(ManageClientsScreen);
+        fireEvent.press(await screen.findByTestId('clients-add', undefined, { timeout: 5000 }));
+        await screen.findByTestId('client-add-name');
+    };
+    const fill = (name: string, phone: string) => {
+        fireEvent.changeText(screen.getByTestId('client-add-name'), name);
+        fireEvent.changeText(screen.getByTestId('client-add-phone'), phone);
+        fireEvent.press(screen.getByTestId('client-add-submit'));
+    };
+
+    test('a name and a full number are asked first; a new client opens as a card and the list is read again', async () => {
+        serve(() => ({ ...row, added: 1 }));
+        await open();
+        fill('', '555123456');
+        expect(await screen.findByText('Укажите имя клиента.')).toBeTruthy();
+        fill('Айпери', '55512');
+        expect(await screen.findByText('Укажите номер полностью, например 555 123 456.')).toBeTruthy();
+        expect(sent).toEqual([]);
+
+        fill('Айпери', '555123456');
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
+        expect(sent).toEqual([{ bizId: 'biz-1', rows: [{ name: 'Айпери', phone: '+996555123456' }], apply: true }]);
+        const [route, params] = mockNavigate.mock.calls[0];
+        expect(route).toBe('ManageClientCard');
+        expect(JSON.stringify(params)).not.toContain('555');
+        expect(clientKeyForRef(params.clientRef)).toBe('p:+996555123456');
+        await waitFor(() => expect(lists).toBeGreaterThan(1));
+    });
+
+    test('a known number offers its card; the team\'s number and a refusal are explained', async () => {
+        serve(() => ({ ...row, existing: 1 }));
+        await open();
+        fill('Айпери', '555123456');
+        fireEvent.press(await screen.findByTestId('client-add-open'));
+        expect(clientKeyForRef(mockNavigate.mock.calls[0][1].clientRef)).toBe('p:+996555123456');
+
+        serve(() => ({ ...row, team: 1 }));
+        fireEvent.press(screen.getByTestId('clients-add'));
+        fill('Айгуль', '555123456');
+        expect(await screen.findByText('Это номер владельца или сотрудника. В «Клиенты» его не добавляют.')).toBeTruthy();
+        serve(() => { throw httpError(403); });
+        fireEvent.press(screen.getByTestId('client-add-submit'));
+        expect(await screen.findByText('Добавлять клиентов может только владелец.')).toBeTruthy();
+    });
+});
+
 describe('«Загрузить из файла»', () => {
     const csv = 'Имя;Телефон\nАйпери;0555 100 200\nБез номера;\n';
     const withFile = (text: string) => {
@@ -382,7 +482,7 @@ describe('«Загрузить из файла»', () => {
 
         withFile(csv);
         fireEvent.press(screen.getByTestId('clients-import-choose'));
-        expect(await screen.findByText('Загружать клиентов может только владелец.')).toBeTruthy();
+        expect(await screen.findByText('Добавлять клиентов может только владелец.')).toBeTruthy();
         expect(screen.queryByTestId('clients-import-apply')).toBeNull();
     });
 });

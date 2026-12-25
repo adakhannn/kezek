@@ -17,6 +17,8 @@ export type QuickBookGuestClientInput = {
     client_name: string;
     client_phone: string;
     client_email?: string | null;
+    /** What the guest asks for with this visit. */
+    client_note?: string;
 };
 
 type QuickBookGuestSuccessPayload = {

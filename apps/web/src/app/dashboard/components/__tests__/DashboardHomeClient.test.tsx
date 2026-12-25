@@ -30,8 +30,10 @@ describe('DashboardHomeClient', () => {
         const { rerender } = render(<DashboardHomeClient {...emptyProps} staffApplications={{ pending: 2 }} />);
         expect(screen.getByText('Заявки сотрудников · 2')).toBeTruthy();
         expect(screen.getByRole('link', { name: /Рассмотреть заявки/ }).getAttribute('href')).toBe('/dashboard/role-applications');
+        const working = { ...emptyProps, branchesCount: 1, staffActive: 2, servicesActive: 1, launchChecklist: launchChecklist('newMaster') };
+        rerender(<DashboardHomeClient {...working} staffApplications={{ pending: 2 }} />);
         expect(screen.queryByText('Следующий шаг запуска')).toBeNull();
-        rerender(<DashboardHomeClient {...emptyProps} staffApplications={{ pending: 0 }} />);
+        rerender(<DashboardHomeClient {...working} staffApplications={{ pending: 0 }} />);
         expect(screen.queryByText('Заявки сотрудников · 2')).toBeNull();
         expect(screen.getByText('Следующий шаг запуска')).toBeTruthy();
     });
@@ -69,11 +71,13 @@ describe('DashboardHomeClient', () => {
                 .getAllByRole('link', { name: /Открыть календарь/i })
                 .some((link) => link.getAttribute('href') === '/dashboard/bookings'),
         ).toBe(true);
+        // What the day needs stands first: today's bookings and a new one.
+        expect(screen.getByRole('link', { name: /Брони сегодня.*в календаре записи/ }).getAttribute('href')).toBe('/dashboard/bookings');
+        expect(screen.getByRole('link', { name: 'Новая запись' }).getAttribute('href')).toBe('/dashboard/bookings?new=1');
         // The quick actions open the create forms, as in the app.
         expect(screen.getByRole('link', { name: /Добавить сотрудника/i }).getAttribute('href')).toBe('/dashboard/staff/new');
         expect(screen.getByRole('link', { name: /Добавить услугу/i }).getAttribute('href')).toBe('/dashboard/services/new');
-        // With branches there is no «Добавить филиал»; with everything done there is no checklist.
-        expect(screen.queryByRole('link', { name: /Добавить филиал/i })).toBeNull();
+        // With everything done there is no checklist.
         expect(screen.queryByTestId('launch-checklist')).toBeNull();
         expect(screen.getByText('87.4')).toBeTruthy();
     });
@@ -85,12 +89,15 @@ describe('DashboardHomeClient', () => {
         expect(screen.queryByText('Индекс работы, видит только команда')).toBeNull();
     });
 
-    test('an empty business: every launch step is a link, the focus leads to the first one', () => {
+    test('an empty business: the launch steps stand first, every one is a link, nothing repeats them', () => {
         render(<DashboardHomeClient {...emptyProps} bizName={null} />);
 
         expect(screen.getByText('Ваш бизнес в Kezek')).toBeTruthy();
+        // Nothing can be booked yet.
+        expect(screen.queryByRole('link', { name: 'Новая запись' })).toBeNull();
         const checklist = screen.getByTestId('launch-checklist');
         expect(within(checklist).getByText('Запуск онлайн-записи')).toBeTruthy();
+        expect(within(checklist).getByText('dashboard.launch.intro')).toBeTruthy();
         expect(within(checklist).getByText('Сделано 0 из 7')).toBeTruthy();
         expect(within(checklist).queryByText('Готово')).toBeNull();
         const hrefs = within(checklist).getAllByRole('link').map((link) => link.getAttribute('href'));
@@ -100,16 +107,28 @@ describe('DashboardHomeClient', () => {
             '/dashboard/staff/new',
             '/dashboard/services/new',
             '/dashboard/staff/new',
-            '/dashboard/settings',
+            '/dashboard/settings#contacts',
             '/cabinet/profile',
         ]);
         expect(within(checklist).getAllByText('Рекомендуем')).toHaveLength(2);
         // «Проверьте Календарь» is no longer a setup step.
         expect(screen.queryByText(/Проверьте «Календарь»/)).toBeNull();
-        // The focus card explains and opens the first step.
-        expect(screen.getByRole('link', { name: /Завершить настройку/ }).getAttribute('href')).toBe('/dashboard/branches/new');
-        // While there is no branch, «Добавить филиал» is a quick action too.
-        expect(screen.getAllByRole('link', { name: /Добавить филиал/i }).some((l) => l.getAttribute('href') === '/dashboard/branches/new')).toBe(true);
+        // The steps come before the numbers and replace the focus card and the shortcuts to the same screens.
+        expect(checklist.compareDocumentPosition(screen.getByRole('region', { name: 'Ключевые показатели' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.queryByRole('link', { name: /Завершить настройку/ })).toBeNull();
+        expect(screen.queryByText('Быстрые действия')).toBeNull();
+    });
+
+    test('a working business with a new master without a schedule keeps «Новая запись» next to the open step', () => {
+        render(<DashboardHomeClient {...emptyProps} branchesCount={1} staffActive={2} servicesActive={1} launchChecklist={launchChecklist('newMaster')} />);
+        expect(screen.getByRole('link', { name: 'Новая запись' }).getAttribute('href')).toBe('/dashboard/bookings?new=1');
+        expect(screen.getByTestId('launch-step-staffSchedule').getAttribute('data-done')).toBe('false');
+        // Clients can book already: the steps do not promise that they will.
+        expect(screen.getByText('dashboard.launch.introBookable')).toBeTruthy();
+        expect(screen.queryByText('dashboard.launch.intro')).toBeNull();
+        // The card of the day opens that step; the shortcuts stay.
+        expect(screen.getByRole('link', { name: /Завершить настройку/ }).getAttribute('href')).toBe('/dashboard/staff/st2/schedule');
+        expect(screen.getByText('Быстрые действия')).toBeTruthy();
     });
 
     test('«Готово» once steps 1–5 are done; recommended steps stay listed', () => {

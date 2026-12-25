@@ -113,6 +113,15 @@ describe('salon page (direction C §5.2)', () => {
         await waitFor(() => expect(requests.some((url) => url.includes('service=service-1'))).toBe(true));
     });
 
+    it('a price that was not filled in is never «0 сом»', () => {
+        setLanguage('ru');
+        const [hair, beard, nails] = fixture.services;
+        const services = [{ ...hair, price_from: 0, price_to: 0 }, { ...beard, price_from: 0, price_to: 700 }, nails];
+        render(<BusinessInfo data={{ ...fixture, services }} />);
+        expect(screen.getByRole('checkbox', { name: 'Fixture RU, 30 мин, Цена по запросу' })).toBeTruthy();
+        expect(screen.getByRole('checkbox', { name: 'Борода, 20 мин, 700 сом' })).toBeTruthy();
+    });
+
     it('dims a service no master can do together with the choice and says why', () => {
         setLanguage('ru');
         render(<BusinessInfo data={fixture} />);
@@ -252,6 +261,37 @@ describe('salon page (direction C §5.2)', () => {
         jest.useFakeTimers({ now: new Date('2026-12-14T06:00:00Z'), doNotFake: ['setTimeout', 'clearTimeout'] });
         render(<BusinessInfo data={fixture} branchHours={{ 'branch-1': { 1: [{ start: '09:00', end: '20:00' }] } }} />);
         expect(screen.getByTestId('salon-opening').textContent).toBe('Открыто до 20:00');
+    });
+
+    it('lists the hours of the week under the branch with the closed dates, and the opening line leads there', () => {
+        setLanguage('ru');
+        // Monday, 14 December.
+        jest.useFakeTimers({ now: new Date('2026-12-14T06:00:00Z'), doNotFake: ['setTimeout', 'clearTimeout'] });
+        const day = [{ start: '09:00', end: '20:00' }];
+        render(<BusinessInfo
+            data={fixture}
+            branchHours={{ 'branch-1': { 1: day, 2: day, 3: day, 4: day, 5: day, 6: [{ start: '10:00', end: '13:00' }, { start: '14:00', end: '18:00' }], 0: [] } }}
+            closures={{ 'branch-1': [{ from: '2026-12-24', to: '2026-12-25', note: 'Переезд' }, { from: '2027-02-01', to: '2027-02-02', note: null }] }}
+        />);
+        const hours = screen.getByTestId('branch-hours');
+        expect([...hours.querySelectorAll('dt')].map((item) => item.textContent)).toEqual(['Пн–Пт', 'Сб', 'Вс']);
+        expect([...hours.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['09:00–20:00', '10:00–13:00, 14:00–18:00', 'выходной']);
+        expect(hours.querySelector('dt')?.className).toContain('text-[var(--text-primary)]');
+        expect(within(hours).getAllByTestId('branch-closed-ahead').map((item) => item.textContent)).toEqual(['Филиал закрыт 24 дек. – 25 дек. Переезд']);
+        const scroll = jest.fn();
+        document.getElementById('branches')!.scrollIntoView = scroll;
+        fireEvent.click(screen.getByTestId('salon-opening'));
+        expect(scroll).toHaveBeenCalledTimes(1);
+    });
+
+    it('says «Ежедневно» for a week without differences and nothing for a branch without hours', () => {
+        setLanguage('ky');
+        const day = [{ start: '09:00', end: '20:00' }];
+        const { unmount } = render(<BusinessInfo data={fixture} branchHours={{ 'branch-1': Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((weekday) => [weekday, day])) }} />);
+        expect(screen.getByTestId('branch-hours').textContent).toBe('Күн сайын09:00–20:00');
+        unmount();
+        render(<BusinessInfo data={fixture} />);
+        expect(screen.queryByTestId('branch-hours')).toBeNull();
     });
 
     it('shows the review rating and the first promotion of the branch with «Все акции»', () => {

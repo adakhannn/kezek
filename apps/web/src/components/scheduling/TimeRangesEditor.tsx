@@ -1,5 +1,7 @@
 'use client';
 
+import { X } from 'lucide-react';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import type { TimeRange } from '@/lib/scheduling/model';
 
@@ -16,10 +18,11 @@ export function TimeRangesEditor({ label, ranges, change }: {
                     className="w-full min-w-0 rounded-lg border border-slate-500/40 bg-transparent px-1.5 py-2 text-base sm:px-2"
                     value={range[part]} onChange={e => change(ranges.map((r, i) => i === index ? { ...r, [part]: e.target.value } : r))} />
             </label>)}
-            <button type="button" className="rounded-lg p-2 text-sm underline" aria-label={`${label}: ${t('scheduling.remove')} ${index + 1}`}
-                onClick={() => change(ranges.filter((_, i) => i !== index))}>{t('scheduling.remove')}</button>
+            <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-emphasis)]"
+                aria-label={`${label}: ${t('scheduling.remove')} ${index + 1}`} title={t('scheduling.remove')}
+                onClick={() => change(ranges.filter((_, i) => i !== index))}><X size={18} aria-hidden="true" /></button>
         </div>)}
-        {ranges.length < 8 && <button type="button" className="text-sm text-[var(--text-secondary)] underline"
+        {ranges.length < 8 && <button type="button" className="py-1 text-sm text-[var(--text-secondary)] underline"
             onClick={() => change([...ranges, { start: '', end: '' }])}>{t('scheduling.add')}</button>}
     </fieldset>;
 }

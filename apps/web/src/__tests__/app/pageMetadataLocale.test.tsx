@@ -25,7 +25,7 @@ describe('localized page titles (M3)', () => {
     test.each([
         [null, 'Запись — Kezek'],
         ['ru', 'Запись — Kezek'],
-        ['ky', 'Жазылыш — Kezek'],
+        ['ky', 'Жазылуу — Kezek'],
         ['en', 'Booking — Kezek'],
     ] as const)('the booking details page is titled in the cookie locale %s', async (locale, title) => {
         mockLocale.value = locale;

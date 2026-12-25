@@ -110,6 +110,23 @@ test('another master keeps the service when he does it, and not when he does not
     expect(screen.queryByTestId('desk-no-time')).toBeNull();
 });
 
+test('a master without services: the reason is the master, and the branch only when it has none', async () => {
+    jest.mocked(fetchServiceStaffMap).mockResolvedValue(new Map([['sv-1', new Set(['s-2'])]]));
+    const show = (services: typeof options.services) => render(
+        <QueryClientProvider client={createTestQueryClient()}>
+            <QuickDeskTab bizId="biz-1" timezone={TZ} options={{ ...options, services }} staffNotes={new Map()} />
+        </QueryClientProvider>,
+    );
+    const view = show(options.services);
+    fireEvent.press(await screen.findByText('Айгуль', undefined, WAIT));
+    expect(await screen.findByText('У мастера не отмечена ни одна услуга. Отметьте услуги на его странице.', undefined, WAIT)).toBeTruthy();
+    view.unmount();
+
+    show(options.services.map((service) => ({ ...service, branch_id: 'br-2' })));
+    fireEvent.press(await screen.findByText('Айгуль', undefined, WAIT));
+    expect(await screen.findByText('Нет услуг в филиале', undefined, WAIT)).toBeTruthy();
+});
+
 test('a master who works in another branch that day is not kept', async () => {
     jest.mocked(fetchWorkLocations).mockImplementation(async (_biz, date) => (date === day(1) ? [{ staff_id: 's-1', branch_id: 'br-2', date_on: date }] : []) as never);
     await chooseVisit();

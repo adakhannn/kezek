@@ -41,6 +41,11 @@ export const NEW_SERVICE_FORM: ServiceFormState = {
     specialty: null,
 };
 
+/** A business with one branch has nothing to choose: its new service is in that branch. */
+export function newServiceForm(branches: { id: string }[]): ServiceFormState {
+    return branches.length === 1 ? { ...NEW_SERVICE_FORM, branch_ids: [branches[0].id] } : NEW_SERVICE_FORM;
+}
+
 export function serviceFormFrom(data: ServiceForEdit): ServiceFormState {
     const { service } = data;
     return {
@@ -99,13 +104,16 @@ export function validateServiceForm(form: ServiceFormState, t: Translate): Servi
  * side applies and the field is not sent.
  */
 export function buildServicePayload(form: ServiceFormState, serviceId?: string, businessAudience?: BusinessAudience) {
+    const from = priceOf(form.price_from);
+    const to = priceOf(form.price_to);
     return {
         name_ru: form.name_ru.trim(),
         name_ky: form.name_ky.trim() || null,
         name_en: form.name_en.trim() || null,
         duration_min: Number(form.duration_min.trim()),
-        price_from: priceOf(form.price_from),
-        price_to: priceOf(form.price_to),
+        // One filled field is the price: the base keeps a range, and «500 – 0» is refused there.
+        price_from: from || to,
+        price_to: to || from,
         active: form.active,
         ...(serviceId ? { service_id: serviceId } : {}),
         branch_ids: form.branch_ids,

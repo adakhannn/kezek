@@ -139,7 +139,7 @@ describe('the one-time link', () => {
 describe('the cabinet', () => {
     const card = {
         id: 'k1', status: 'hold', start_at: '2034-01-02T05:00:00Z', end_at: '2034-01-02T06:00:00Z', staff_id: 's1', staff_name: 'Айгуль', client_name: 'Нурия', client_phone_masked: '•••• 34 56',
-        services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }], walk_in: false, branch_id: 'b1', branch_name: 'Центр', business_name: 'Салон', time_zone: 'Asia/Bishkek', duration_min: 60,
+        services: [{ name_ru: 'Стрижка', name_ky: null, name_en: null }], client_note: null, walk_in: false, branch_id: 'b1', branch_name: 'Центр', business_name: 'Салон', time_zone: 'Asia/Bishkek', duration_min: 60,
         can_confirm: true, can_attend: false, history: { created_at: '2034-01-01T05:00:00Z', events: [], request: null, actions: {} },
     } as unknown as DeskBookingCard;
 
@@ -153,6 +153,19 @@ describe('the cabinet', () => {
         await waitFor(() => expect(mockRouter.refresh).toHaveBeenCalled());
         expect(calls()).toEqual([['/api/administrator/bookings/k1/phone', 'POST', {}], ['/api/administrator/bookings/k1/confirm', 'POST', {}]]);
         expect(screen.queryByRole('button', { name: t('administrator.attended') })).toBeNull();
+    });
+
+    test('the wish of the client stands in the day and on the booking', () => {
+        const noted = { ...card, client_note: 'Длинные волосы' };
+        const branch = { id: 'b1', name: 'Центр', bizId: 'z1', bizName: 'Салон', timeZone: 'Asia/Bishkek' };
+        fetchMock.mockImplementation(() => reply({ ok: true, data: { requests: [] } }));
+        const list = render(<DeskDayClient branches={[branch]} branch={branch} day="2034-01-02" today="2034-01-02" bookings={[noted, { ...card, id: 'k2' }]} />);
+        expect(screen.getAllByTestId('desk-booking-note').map((note) => note.textContent)).toEqual(['Пожелание клиента: Длинные волосы']);
+        list.unmount();
+        const page = render(<DeskBookingClient booking={noted} />);
+        expect(screen.getByTestId('desk-booking-note').textContent).toBe('Пожелание клиентаДлинные волосы');
+        page.rerender(<DeskBookingClient booking={card} />);
+        expect(screen.queryByTestId('desk-booking-note')).toBeNull();
     });
 
     test('«Не пришёл» is missing on the administrator\'s own visit as a master', () => {

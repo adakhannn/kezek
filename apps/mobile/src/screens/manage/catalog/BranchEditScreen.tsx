@@ -65,9 +65,8 @@ export default function BranchEditScreen({ navigation, route }: Props) {
 
     if (!branchId) {
         return (
-            <QueryState isLoading={overview.isLoading} error={overview.error} onRetry={() => void overview.refetch()} skeleton="form">
-                {() => {
-                    const data = overview.data!;
+            <QueryState query={overview} skeleton="form">
+                {(data) => {
                     // The website's /dashboard/branches/new: owner or super admin, within the limit.
                     if (!data.canManageBranches) {
                         return (
@@ -109,20 +108,20 @@ export default function BranchEditScreen({ navigation, route }: Props) {
     }
 
     return (
-        <QueryState isLoading={detail.isLoading} error={detail.error} onRetry={() => void detail.refetch()} skeleton="form">
-            {() => (
+        <QueryState query={detail} skeleton="form">
+            {(data) => (
                 <BranchEditor
-                    key={detail.data!.branch.id}
+                    key={data.branch.id}
                     bizId={bizId}
-                    detail={detail.data!}
-                    initial={branchFormFrom(detail.data!.branch)}
-                    businessContacts={detail.data!.businessContacts}
+                    detail={data}
+                    initial={branchFormFrom(data.branch)}
+                    businessContacts={data.businessContacts}
                     onDone={() => navigation.goBack()}
                     onOpenSchedule={() => navigation.navigate('ManageBranchSchedule', {
-                        ...route.params, branchId, branchName: detail.data!.branch.name,
+                        ...route.params, branchId, branchName: data.branch.name,
                     })}
                     onOpenPromotions={() => navigation.navigate('ManageBranchPromotions', {
-                        ...route.params, branchId, branchName: detail.data!.branch.name, bizSlug: detail.data!.bizSlug,
+                        ...route.params, branchId, branchName: data.branch.name, bizSlug: data.bizSlug,
                     })}
                 />
             )}

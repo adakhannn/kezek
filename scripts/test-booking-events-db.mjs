@@ -6,6 +6,7 @@
 // scripts/sql/probe-close-day-later.sql (a day closed over bookings, «Нужно решить»),
 // scripts/sql/probe-booking-author.sql (who made a booking),
 // scripts/sql/probe-client-phone.sql (a client books with a number the business can call),
+// scripts/sql/probe-booking-client-note.sql (what the client asks for: who reads it, how it leaves),
 // scripts/sql/probe-correct-booking-status.sql (the owner corrects a finished visit and the money of its shift),
 // scripts/sql/probe-queue-and-slots.sql (the live queue next to bookings by time),
 // scripts/sql/probe-login-code-delivery.sql (whether a WhatsApp sign-in code was delivered),
@@ -40,7 +41,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
     ['sql/probe-reception-desk.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
-    ['sql/probe-client-phone.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-queue-and-slots.sql', true],
+    ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-queue-and-slots.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     const result = spawnSync(command, [...prefix, '-X', '-qAt', '--no-password', '-v', 'ON_ERROR_STOP=1'], {

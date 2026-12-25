@@ -11,13 +11,17 @@ import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE, parseAudienceParam } f
 import {
     AVAILABILITY_CACHE_CONTROL,
     AVAILABILITY_DAYS_CACHE_CONTROL,
+    AVAILABILITY_MESSAGES,
     loadPublicAvailability,
     loadPublicAvailabilityDays,
     parseAvailabilityDaysQuery,
     parseAvailabilityQuery,
+    SLUG_RE,
     type AvailabilityFailure,
 } from '@/lib/publicAvailability';
+import { loadPublicSalonHours } from '@/lib/publicBranchHours';
 import { listPublicSpecialties, PUBLIC_SPECIALTIES_CACHE_CONTROL } from '@/lib/publicSpecialties';
+import { getRouteParam } from '@/lib/routeParams';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
@@ -65,6 +69,17 @@ export async function runPublicAvailabilityDaysHttp(
     const result = await loadPublicAvailabilityDays({ db, query: parsed.query, now });
     if (!result.ok) return failureResponse(result);
     return cached(createSuccessResponse(result.data), AVAILABILITY_DAYS_CACHE_CONTROL);
+}
+
+/** Hours change rarely; an answer without any (a failed read looks the same) is not kept. */
+const SALON_HOURS_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=600';
+
+export async function runPublicSalonHoursHttp(context: unknown): Promise<NextResponse> {
+    const slug = await getRouteParam(context, 'slug');
+    const hours = slug && SLUG_RE.test(slug) ? await loadPublicSalonHours(slug) : null;
+    if (!hours) return createErrorResponse('not_found', AVAILABILITY_MESSAGES.notFound, undefined, 404);
+    const known = hours.branches.some((branch) => Object.keys(branch.week).length > 0);
+    return cached(createSuccessResponse(hours), known ? SALON_HOURS_CACHE_CONTROL : 'no-store');
 }
 
 export async function runPublicSpecialtiesHttp(

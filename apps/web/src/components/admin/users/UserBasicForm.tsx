@@ -6,6 +6,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import {Button} from '@/components/ui/Button';
 import {Input} from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { validateEmail, validatePhone } from '@/lib/validation';
 
 type ApiOk = { ok: true };
@@ -82,6 +83,7 @@ export function UserBasicForm({
             }
 
             setMsg(t('admin.userBasic.saved', 'Сохранено'));
+            pagesChanged();
         } catch (e: unknown) {
             setErr(extractError(e));
         } finally {

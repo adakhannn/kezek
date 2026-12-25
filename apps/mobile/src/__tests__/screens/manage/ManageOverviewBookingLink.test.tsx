@@ -19,6 +19,7 @@ const mockNavigate = jest.fn();
 const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useFocusEffect: (effect: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
     useRoute: () => ({ params: mockParams }),
 }));
 const mockShowToast = jest.fn();
@@ -66,7 +67,13 @@ describe('owner home: «Ваша ссылка для клиентов» (the web
         expect(await screen.findByTestId('overview-booking-link', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText(t('ops.home.bookingLink.title'))).toBeTruthy();
         expect(screen.getByTestId('overview-booking-link-url').props.children).toBe(LINK);
-        expect(screen.getByText(t('ops.home.bookingLink.notReady'))).toBeTruthy();
+        expect(screen.getByText(t('ops.home.bookingLink.notBookable'))).toBeTruthy();
+    });
+
+    test('a business that takes bookings with a step left: only a part cannot be booked', async () => {
+        serve(overview({ launchChecklist: launchChecklistFixture(['branch', 'services', 'staff', 'serviceStaff'], { staffSchedule: 1 }, true) }));
+        renderScreen();
+        expect(await screen.findByText(t('ops.home.bookingLink.notReady'), {}, { timeout: 5000 })).toBeTruthy();
     });
 
     test('a ready business gets the sharing text instead', async () => {

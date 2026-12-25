@@ -147,7 +147,7 @@ test('an inactive branch is read-only; history links to the branch', async () =>
 test('forbidden and hidden states', async () => {
     fetcher.replies.push(failReply(403, 'forbidden'));
     const { unmount } = render(<ManageSuppliesClient />);
-    expect(await screen.findByText('Закупки видят владелец и руководители бизнеса')).toBeTruthy();
+    expect(await screen.findByText('Закупки видит владелец бизнеса')).toBeTruthy();
     unmount();
     fetcher.replies.push(failReply(404, 'internal'));
     render(<ManageSuppliesClient />);

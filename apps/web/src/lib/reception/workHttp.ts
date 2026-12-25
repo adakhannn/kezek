@@ -46,7 +46,10 @@ function inWindow(desk: Desk, day: string): boolean {
 /** GET /api/reception/bookings?day= */
 export const runDeskBookings = (req: Request) => deskRoute(req, 'ReceptionBookings', bookings, async (desk) => {
     const day = new URL(req.url).searchParams.get('day') ?? '';
-    return inWindow(desk, day) ? createSuccessResponse({ day, bookings: await readDeskDay(desk.db, desk.branch, day) }) : badDay();
+    if (!inWindow(desk, day)) return badDay();
+    // Whoever stands at the counter sees the list: the clients' wishes are only on the booking itself.
+    const list = (await readDeskDay(desk.db, desk.branch, day)).map((booking) => ({ ...booking, client_note: null }));
+    return createSuccessResponse({ day, bookings: list });
 });
 
 /** GET /api/reception/bookings/[id]. The master's requests and unconfirmed bookings are decided under an account, not here. */

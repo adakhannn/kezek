@@ -334,7 +334,11 @@ export default function QuickDeskTab({
                     <Field label={t('ops.desk.service')}>
                         {serviceStaff.isLoading || locations.isLoading ? chipsLoading : serviceStaff.error ? (
                             <LoadError compact title={t('ops.desk.errors.servicesLoad')} onRetry={() => void serviceStaff.refetch()} />
-                        ) : services.length === 0 ? <Text style={ui.muted}>{t('ops.desk.noServices')}</Text> : (
+                        ) : services.length === 0 ? (
+                            <Text style={ui.muted}>
+                                {t(options.services.some((item) => item.branch_id === branchId) ? 'ops.desk.noMasterServices' : 'ops.desk.noServices')}
+                            </Text>
+                        ) : (
                             <ChipGroup
                                 options={services.map((item) => ({
                                     key: item.id,

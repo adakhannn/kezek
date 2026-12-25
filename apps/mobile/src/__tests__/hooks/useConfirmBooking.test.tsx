@@ -62,6 +62,19 @@ describe('useConfirmBooking', () => {
         expect(keyOf(1)).not.toBe(keyOf(0));
     });
 
+    test('a wish typed after a lost answer goes with the same request', async () => {
+        mockApiRequest.mockRejectedValueOnce(new Error('Network response lost'));
+        mockApiRequest.mockResolvedValueOnce({ data: { booking_id: 'b-1', confirmed: true } });
+        const { result } = renderHook(() => useConfirmBooking(), { wrapper: createWrapper() });
+        await act(async () => {
+            await expect(result.current.createBookingAsync(params)).rejects.toThrow('Network response lost');
+            await result.current.createBookingAsync({ ...params, client_note: 'Длинные волосы' });
+        });
+        const [first, second] = mockApiRequest.mock.calls.map(([, init]) => init);
+        expect((second?.headers as Record<string, string>)['Idempotency-Key']).toBe((first?.headers as Record<string, string>)['Idempotency-Key']);
+        expect(JSON.parse(String(second?.body))).toEqual({ ...params, client_note: 'Длинные волосы' });
+    });
+
     test('without a signed-in user nothing is sent', async () => {
         signInAs(null);
         const { result } = renderHook(() => useConfirmBooking(), { wrapper: createWrapper() });

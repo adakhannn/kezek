@@ -2,6 +2,7 @@
  * Zod схемы для валидации данных бронирования
  */
 
+import { CLIENT_NOTE_MAX } from '@core-domain/booking';
 import { z } from 'zod';
 
 import { uuidSchema, nameSchema, phoneSchema, emailSchema, isoDateTimeSchema } from './schemas';
@@ -35,6 +36,8 @@ export const quickHoldSchema = z
         visitor_name: z.string().trim().min(1).max(60).regex(/^\p{L}[\p{L}\p{M}' \u2019-]*$/u).optional(),
         /** The client's own number when the account has none (20261231670000); kept in an empty profile. */
         client_phone: phoneSchema.optional(),
+        /** What the client asks for with this visit (bookings.client_note, 20261231760000). */
+        client_note: z.string().max(CLIENT_NOTE_MAX).optional(),
     })
     .refine(
         (data) =>
@@ -66,6 +69,8 @@ export const quickBookGuestSchema = z
         client_name: nameSchema,
         client_phone: phoneSchema,
         client_email: emailSchema.optional().nullable(),
+        /** As in quickHoldSchema. */
+        client_note: z.string().max(CLIENT_NOTE_MAX).optional(),
     })
     .refine(
         (data) =>

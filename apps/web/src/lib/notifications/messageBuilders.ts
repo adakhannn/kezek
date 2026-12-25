@@ -45,6 +45,10 @@ export const extraParts = (details: BookingDetails, notifyType: BookingMessageTy
             ? moveParts(details.move, details.timezone, locale, audience === 'client' ? 'client' : details.moveFor ?? 'manager')
             : cancellationParts(notifyType === 'cancel' ? details.cancellation : null, details.origin, locale, audience);
 
+/** «Пожелание клиента» for the team, while the visit is ahead: not with a cancellation or a master's request. */
+const clientNote = (details: BookingDetails, notifyType: BookingMessageType, audience: MessageAudience): string | null =>
+    audience === 'team' && (notifyType === 'hold' || notifyType === 'confirm') ? details.booking.client_note?.trim() || null : null;
+
 /** The values every message shows, in the recipient's language (FE-10). */
 function commonParts(details: BookingDetails, notifyType: BookingMessageType, locale: NotificationLocale, audience: MessageAudience) {
     const { booking, service, staff, biz, origin, timezone } = details;
@@ -52,6 +56,7 @@ function commonParts(details: BookingDetails, notifyType: BookingMessageType, lo
     return {
         title: cancel.title ?? notificationTitle(notifyType, locale),
         cancel,
+        note: clientNote(details, notifyType, audience),
         when: formatNotificationDateTime(booking.start_at, timezone, locale),
         svcName: notificationServiceName(service, locale),
         master: staff?.full_name ?? notificationText(locale, 'server.notifications.master'),
@@ -110,7 +115,7 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingMessa
     const e = escapeHtml;
     const {
         title, when, whenEnd, created, svcName, svcDuration, durationText, priceText, master, masterPhone,
-        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel,
+        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel, note,
     } = emailParts(details, notifyType, locale, audience);
     const statusColor = booking.status === 'confirmed' || booking.status === 'paid' ? '#059669' : booking.status === 'cancelled' ? '#dc2626' : '#f59e0b';
 
@@ -134,6 +139,7 @@ export function buildEmailHtml(details: BookingDetails, notifyType: BookingMessa
         <div style="background:#eff6ff;padding:16px;border-radius:8px;margin-bottom:16px;">
           <h3 style="margin:0 0 12px 0;font-size:16px;color:#111827;">${e(label('server.notifications.clientHeading'))}</h3>
           <p style="margin:0 0 0 0;">${e(clientInfoText)}</p>
+          ${note ? `<p style="margin:8px 0 0 0;"><b>${e(label('server.notifications.clientNote'))}:</b> ${e(note)}</p>` : ''}
         </div>
 
         ${bizPhones.length > 0 ? `
@@ -165,7 +171,7 @@ export function buildEmailText(details: BookingDetails, notifyType: BookingMessa
     const { booking, timezone } = details;
     const {
         title, when, whenEnd, created, svcName, svcDuration, durationText, priceText, master, masterPhone,
-        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel,
+        bizName, bizAddress, bizPhones, branchName, branchAddress, link, statusText, clientInfoText, label, cancel, note,
     } = emailParts(details, notifyType, locale, audience);
 
     return `${title}: ${bizName}\n\n` +
@@ -180,7 +186,7 @@ export function buildEmailText(details: BookingDetails, notifyType: BookingMessa
         `${!branchName && bizAddress ? `${label('server.notifications.address')}: ${bizAddress}\n` : ''}` +
         `${label('server.notifications.created')}: ${created}\n\n` +
         `${label('server.notifications.clientHeading')}:\n` +
-        `${clientInfoText}\n\n` +
+        `${clientInfoText}\n${note ? `${label('server.notifications.clientNote')}: ${note}\n` : ''}\n` +
         `${bizPhones.length > 0 ? `${label('server.notifications.contacts')}: ${bizPhones.join(', ')}\n\n` : ''}` +
         `${label('server.notifications.link')}: ${link}` +
         (cancel.bookAgainUrl ? `\n${label('server.notifications.bookAgain')}: ${cancel.bookAgainUrl}` : '');
@@ -222,13 +228,14 @@ export function buildTelegramText(details: BookingDetails, notifyType: BookingMe
     // Sent with parse_mode HTML: unescaped <, > or & in a business or service name would make
     // Telegram reject the message, and tags would format or link it (API-07).
     const e = escapeHtml;
-    const { title, when, svcName, master, bizName, link, statusText, label, cancel } = commonParts(details, notifyType, locale, audience);
+    const { title, when, svcName, master, bizName, link, statusText, label, cancel, note } = commonParts(details, notifyType, locale, audience);
 
     return `${e(title)}: <b>${e(bizName)}</b>\n\n` +
         `<b>${e(label('server.notifications.service'))}:</b> ${e(svcName)}\n` +
         `<b>${e(label('server.notifications.master'))}:</b> ${e(master)}\n` +
         `<b>${e(label('server.notifications.time'))}:</b> ${e(when)} (${e(timezone)})\n` +
         `<b>${e(label('server.notifications.status'))}:</b> ${e(statusText)}\n` +
+        (note ? `<b>${e(label('server.notifications.clientNote'))}:</b> ${e(note)}\n` : '') +
         `${cancel.lines.map((line) => `${line.label ? `<b>${e(line.label)}:</b> ` : ''}${e(line.text)}\n`).join('')}\n` +
         `<a href="${e(link)}">${e(label('server.notifications.openBooking'))}</a>` +
         (cancel.bookAgainUrl ? `\n<a href="${e(cancel.bookAgainUrl)}">${e(label('server.notifications.bookAgain'))}</a>` : '');

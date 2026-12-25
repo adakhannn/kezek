@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 
+import { ClientAddDialog } from './ClientAddDialog';
 import { ClientCardDialog } from './ClientCardDialog';
 import { ClientsImportDialog } from './ClientsImportDialog';
 import { fetchClientsPage, type ClientCardFetchError } from './clientCardApi';
@@ -42,6 +43,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
     const [openKey, setOpenKey] = useState<string | null>(null);
     const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
     const [importing, setImporting] = useState(false);
+    const [adding, setAdding] = useState(false);
     const request = JSON.stringify([bizId, query, sort, page, attempt]);
 
     useEffect(() => {
@@ -69,6 +71,10 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
 
     const pages = Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE));
     const sortLabel = (value: ClientSort) => t(`clients.sort.${value}`, value);
+    const reload = () => {
+        setPage(1);
+        setAttempt((value) => value + 1);
+    };
 
     // «Скачать CSV» (audit P14): the whole list of the current search and sort, not just this page.
     async function exportClients() {
@@ -111,6 +117,9 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                         {CLIENT_SORTS.map((value) => <option key={value} value={value}>{sortLabel(value)}</option>)}
                     </select>
                 </div>
+                <Button type="button" onClick={() => setAdding(true)} disabled={!bizId} data-testid="clients-add">
+                    {t('clients.add.button')}
+                </Button>
                 <Button type="button" variant="outline" onClick={() => setImporting(true)} disabled={!bizId} data-testid="clients-import">
                     {t('clients.import.button')}
                 </Button>
@@ -167,8 +176,11 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                                     <span className="type-caption text-[var(--text-secondary)]">
                                         {item.lastVisitAt ? formatClientDay(item.lastVisitAt, locale, tz) : t('clients.lastVisit.none', 'Визитов пока не было')}
                                     </span>
-                                    <span className="type-caption text-[var(--text-secondary)]">{formatVisitCount(item.visits, locale, t)}</span>
-                                    <span className="type-label text-[var(--text-primary)] sm:text-right">{formatClientMoney(item.spent, locale, t)}</span>
+                                    {/* «Визитов пока не было» says it all: no «0 визитов · 0 сом» after it. */}
+                                    {item.visits > 0 ? <span className="type-caption text-[var(--text-secondary)]">{formatVisitCount(item.visits, locale, t)}</span> : null}
+                                    {item.visits > 0 || item.spent > 0 ? (
+                                        <span className="type-label text-[var(--text-primary)] sm:col-start-4 sm:text-right">{formatClientMoney(item.spent, locale, t)}</span>
+                                    ) : null}
                                 </button>
                             </li>
                         );
@@ -195,7 +207,15 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
                 </div>
             ) : null}
 
-            {bizId && importing ? <ClientsImportDialog bizId={bizId} onClose={() => setImporting(false)} onImported={() => { setPage(1); setAttempt((value) => value + 1); }} /> : null}
+            {bizId && importing ? <ClientsImportDialog bizId={bizId} onClose={() => setImporting(false)} onImported={reload} /> : null}
+            {bizId && adding ? (
+                <ClientAddDialog
+                    bizId={bizId}
+                    onClose={() => setAdding(false)}
+                    onAdded={(key) => { setAdding(false); reload(); setOpenKey(key); }}
+                    onOpenCard={(key) => { setAdding(false); setOpenKey(key); }}
+                />
+            ) : null}
             {bizId && openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} onClose={() => setOpenKey(null)} /> : null}
         </div>
     );

@@ -90,6 +90,8 @@ type BookingData = {
     keepServiceIds: string[];
     /** «Записаться снова» in progress; null otherwise, and again after another branch is chosen. */
     rebook: RebookState | null;
+    /** «Пожелание» as typed on «Проверка»; null = the field is closed. */
+    clientNote: string | null;
 };
 
 export type RebookState = {
@@ -123,6 +125,7 @@ type BookingContextType = {
     applyRebookPreset: (preset: RebookPreset) => void;
     /** The nearest free day was found (it becomes the selected date) or not (null). */
     setRebookNearestDay: (day: string | null) => void;
+    setClientNote: (note: string | null) => void;
     reset: () => void;
 };
 
@@ -140,6 +143,7 @@ const initialState: BookingData = {
     selectedSlot: null,
     keepServiceIds: [],
     rebook: null,
+    clientNote: null,
 };
 
 const BookingContext = createContext<BookingContextType | undefined>(undefined);
@@ -261,6 +265,10 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
         });
     }, []);
 
+    const setClientNote = useCallback((note: string | null) => {
+        setBookingData((prev) => ({ ...prev, clientNote: note }));
+    }, []);
+
     const reset = useCallback(() => {
         setBookingData(initialState);
     }, []);
@@ -283,6 +291,7 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
                 setSelectedSlot,
                 applyRebookPreset,
                 setRebookNearestDay,
+                setClientNote,
                 reset,
             }}
         >

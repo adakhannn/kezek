@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
+import { dayToRepeat, repeatDay } from '@shared-client/weekHours';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -21,6 +22,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import ScheduleConflictList, { scheduleConflictsOf } from '../../manageStaff/ScheduleConflictList';
 import {
     isTime,
+    isValidScheduleDay,
     isValidWeek,
     MAX_RANGES,
     padTime,
@@ -42,8 +44,8 @@ export default function BranchScheduleScreen({ route }: Props) {
         queryFn: () => catalogApi.branch(bizId, branchId),
     });
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} skeleton="form">
-            {() => <ScheduleEditor bizId={bizId} branchId={branchId} initial={scheduleWeek(query.data!.schedule)} />}
+        <QueryState query={query} skeleton="form">
+            {(branch) => <ScheduleEditor bizId={bizId} branchId={branchId} initial={scheduleWeek(branch.schedule)} />}
         </QueryState>
     );
 }
@@ -56,19 +58,24 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
     const [error, setError] = useState('');
     const [conflicts, setConflicts] = useState(NO_SCHEDULE_CONFLICTS);
     const [success, setSuccess] = useState(false);
+    /** The day whose hours were just given to the others. */
+    const [repeated, setRepeated] = useState<number | null>(null);
 
-    const change = (index: number, day: BranchScheduleRow) => {
-        setDays((current) => current.map((item, i) => (i === index ? day : item)));
+    const week = padWeek(days);
+    const repeatable = dayToRepeat(week);
+    const change = (index: number, day: BranchScheduleRow) => edit((current) => current.map((item, i) => (i === index ? day : item)));
+    const edit = (next: (current: BranchScheduleRow[]) => BranchScheduleRow[]) => {
+        setDays(next);
         setError('');
         setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
+        setRepeated(null);
     };
 
     const save = async () => {
         setError('');
         setConflicts(NO_SCHEDULE_CONFLICTS);
         setSuccess(false);
-        const week = padWeek(days);
         setDays(week);
         if (!isValidWeek(week)) {
             setError(t('catalog.scheduling.invalid'));
@@ -132,6 +139,24 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
                                 onChange={(breaks) => change(index, { ...day, breaks })}
                                 testID={`schedule-${day.day_of_week}-breaks`}
                             />
+                        ) : null}
+                        {index === repeatable && isValidScheduleDay(week[index]) ? (
+                            <Button
+                                title={t('catalog.scheduling.repeatEveryDay')}
+                                onPress={() => {
+                                    edit((current) => repeatDay(current, index));
+                                    setRepeated(index);
+                                }}
+                                variant="outline"
+                                size="sm"
+                                disabled={saving}
+                                leadingIcon={<Ionicons name="copy-outline" size={16} color={colors.text.primary} />}
+                                style={styles.repeat}
+                                testID="schedule-repeat"
+                            />
+                        ) : null}
+                        {index === repeated && !success ? (
+                            <FeedbackBanner variant="info" message={t('catalog.scheduling.repeatedEveryDay')} compact />
                         ) : null}
                     </Card>
                 );
@@ -231,4 +256,5 @@ const styles = StyleSheet.create({
     error: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: space.xs },
     add: { alignSelf: 'flex-start', paddingHorizontal: space.sm },
     addText: { color: colors.tone.accent.fg },
+    repeat: { alignSelf: 'flex-start' },
 });

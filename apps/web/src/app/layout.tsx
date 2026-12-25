@@ -15,6 +15,7 @@ import { getServerLocale } from './_components/i18n/server';
 import { rootMetadata } from './rootMetadata';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { FreshPages } from '@/components/FreshPages';
 import { PerformanceTracking } from '@/components/PerformanceTracking';
 import { favoritesEnabled } from '@/lib/favorites/favoritesConfig';
 import { readOpenRankingCities } from '@/lib/rankings/rankingsOpen';
@@ -65,6 +66,7 @@ export default async function RootLayout({
                 <script dangerouslySetInnerHTML={{ __html: EARLY_LANGUAGE_TAP_SCRIPT }} />
                 <ErrorBoundary>
                     <PerformanceTracking />
+                    <FreshPages />
                     <ReactQueryProvider>
                         <LanguageProvider initialLocale={locale} initialDictionary={pageDictionary(locale)}>
                             <div className="relative flex min-h-screen flex-col bg-[var(--surface-canvas)]">

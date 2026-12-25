@@ -213,7 +213,7 @@ export default function BusinessInfo({
                         {/* The heart (favorites CONTRACT §5A): hidden while the feature is off. */}
                         <div className="flex items-start gap-2">
                             <div className="min-w-0 flex-1">
-                                <SalonIdentity biz={biz} reviews={reviews} opening={openingLine} t={t} />
+                                <SalonIdentity biz={biz} reviews={reviews} opening={openingLine} onHours={hasActiveBranches ? () => scrollToSection('branches') : undefined} t={t} />
                             </div>
                             <BusinessFavoriteButton branches={branches} formatName={formatName} />
                         </div>
@@ -320,7 +320,7 @@ export default function BusinessInfo({
                             <h2 id="salon-branches-title" className="kz-type-headline text-[var(--text-primary)]">
                                 {t('business.info.branches', 'Филиалы')}
                             </h2>
-                            <BranchList branches={branches} biz={biz} formatName={formatName} t={t} />
+                            <BranchList branches={branches} biz={biz} hours={branchHours} closures={closures} today={salonDay} locale={visitLocale} formatName={formatName} t={t} />
                         </section>
                     ) : null}
 

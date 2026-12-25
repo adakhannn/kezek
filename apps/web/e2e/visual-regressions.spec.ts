@@ -36,6 +36,8 @@ function dynamicContent(page: Page): Locator[] {
         // The salon page's free time and opening line follow the clock (direction C §5.2).
         page.getByTestId('availability-panel-body'),
         page.getByTestId('salon-opening'),
+        // Opening hours by day: today's row stands out, so the picture would change with the weekday.
+        page.getByTestId('branch-hours'),
         page.locator('input[type="date"], input[type="month"]'),
         page.getByText(/\d{1,2}\.\d{2}\.\d{4}/),
         page.getByText(/\d{4}-\d{2}-\d{2}/),

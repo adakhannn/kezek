@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@shared-client/api';
 
 import { apiRequest } from '../../lib/api';
@@ -65,6 +65,16 @@ test('the masters of a service are switched through the route, on the business o
     fireEvent.press(screen.getByTestId('service-master-m1'));
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(JSON.parse(puts()[1][1].body)).toEqual({ staff_id: 'm1', enabled: false });
+});
+
+test('without a connection the list is not «no masters»', async () => {
+    onlineManager.setOnline(false);
+    try {
+        show(<ServiceMastersSection bizId="biz-1" serviceId="s1" branchId="b1" />);
+        expect((await screen.findAllByText('Не удалось загрузить данные')).length).toBeGreaterThan(0);
+    } finally {
+        onlineManager.setOnline(true);
+    }
 });
 
 test('STAFF_NOT_IN_BRANCH: the server says why, the box stays off and the list is read again', async () => {

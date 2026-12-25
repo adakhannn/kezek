@@ -34,7 +34,7 @@ export const commonRu = {
     'common.map.nearbyFetchError': 'Ошибка при поиске ближайших филиалов. Попробуйте позже.',
     'common.map.nearbyEmpty': 'В радиусе 20 км филиалов не найдено. Выберите филиал из списка слева.',
     'common.daysAgo': 'дн. назад',
-    'common.editShort': 'Редакт.',
+    'common.editShort': 'Изменить',
     'common.loading': 'Загрузка...',
     'common.never': 'никогда',
     'common.noData': 'нет данных',

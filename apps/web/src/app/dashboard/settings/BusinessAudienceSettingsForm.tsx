@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /**
@@ -37,6 +38,7 @@ export function BusinessAudienceSettingsForm({ bizId, initial }: { bizId: string
                 return;
             }
             setMessage({ variant: 'success', text: t('business.audience.saved') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {

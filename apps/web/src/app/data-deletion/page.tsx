@@ -1,7 +1,7 @@
 // apps/web/src/app/data-deletion/page.tsx
 import type { Metadata } from 'next';
 
-import { formatLegalUpdatedAt, getLegalT, type LegalKey } from '@/app/_components/i18n/legal';
+import { DATA_DELETION_UPDATED_AT, formatLegalUpdatedAt, getLegalT, type LegalKey } from '@/app/_components/i18n/legal';
 import Link from '@/components/ui/IntentLink';
 import { getPublicSiteHost, getPublicSiteOrigin } from '@/lib/siteOrigin';
 
@@ -31,7 +31,7 @@ const PARTIAL_OPTIONS: readonly LegalKey[] = ['legal.dataDeletion.s5.i1', 'legal
 
 export default async function DataDeletionPage() {
     const { locale, t } = await getLegalT();
-    const updated = formatLegalUpdatedAt(locale);
+    const updated = formatLegalUpdatedAt(locale, DATA_DELETION_UPDATED_AT);
     return (
         <div>
             <div className="mx-auto max-w-[48rem] px-4 py-6 sm:px-6 sm:py-10">

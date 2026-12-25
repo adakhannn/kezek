@@ -344,10 +344,11 @@ begin
 
     old := pg_temp.book();
     perform pg_temp.cancel_by(old, pg_temp.i('coowner'), 'other', 'Старый текст');
-    update public.bookings set client_name = null, client_phone = null where id = old;
+    update public.bookings set client_name = null, client_phone = null, client_note = 'Старое пожелание' where id = old;
     perform pg_temp.same('text before retention', pg_temp.ev(old), 'cancelled/owner/cabinet/other/Старый текст');
     perform public.anonymize_old_bookings_pii(-400);
     perform pg_temp.same('retention', pg_temp.ev(old), 'cancelled/owner/cabinet/other/-');
+    perform pg_temp.same('retention of the wish', (select coalesce(client_note, '-') from public.bookings where id = old), '-');
 
     perform pg_temp.same('author named', (select count(*)::text from public.booking_events where booking_id = old and actor_id is not null), '1');
     update public.booking_events set actor_id = pg_temp.i('stranger') where booking_id = old;

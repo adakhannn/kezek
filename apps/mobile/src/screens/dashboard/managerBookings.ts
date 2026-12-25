@@ -21,6 +21,20 @@ export async function fetchManagerBookingsPage(bizId: string, scope: ManagerBook
     return { items: response.data, nextOffset: response.page?.next_offset ?? null, timezone: response.timezone ?? null };
 }
 
+/** How many visits the Business tab shows before «Показать все». */
+export const FEED_PREVIEW = 3;
+
+/**
+ * What the Business tab shows of the day before «Показать все»: `limit` visits in a row starting with the first one that is not over yet;
+ * near the end of the day the last ones, so the list never gets shorter than it has to.
+ */
+export function feedPreview<T extends Pick<ManagerBooking, 'end_at'>>(bookings: readonly T[], now: Date, limit: number): T[] {
+    const next = bookings.findIndex((booking) => new Date(booking.end_at).getTime() > now.getTime());
+    const last = Math.max(0, bookings.length - limit);
+    const from = next === -1 ? last : Math.min(next, last);
+    return bookings.slice(from, from + limit);
+}
+
 /**
  * What the manager may do with a booking in the app (O1), the server's rules: confirm a pending
  * booking; cancel a pending or confirmed one; mark attendance (paid / no-show) once it has started.

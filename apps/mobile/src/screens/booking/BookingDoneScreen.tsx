@@ -25,7 +25,7 @@ import { shortAddress } from '../../utils/address';
 import { getStatusText } from '../../utils/i18n';
 import { loadBookingDetails } from '../bookingDetails/bookingDetailsLoad';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
-import { formatBookingPrice } from './bookingFormat';
+import { formatBookingPrice, visitPrice } from './bookingFormat';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -55,7 +55,7 @@ export default function BookingDoneScreen() {
     const status = booking.data?.booking.status ?? null;
     const visitor = booking.data?.booking.visitor_name;
     const address = shortAddress(booking.data?.booking.branch?.address);
-    const price = formatBookingPrice(booking.data?.booking.service, t);
+    const price = formatBookingPrice(visitPrice(booking.data?.booking), t);
     const addToCalendar = () => {
         Linking.openURL(bookingCalendarUrl(params.id)).catch(() => showToast(t('booking.keep.calendarFailed'), 'error'));
     };

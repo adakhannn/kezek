@@ -188,7 +188,7 @@ describe('billing state and money', () => {
             .toEqual(['ИИ-помощник: 21 вопрос в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 3 сообщения в месяц']);
         expect(aiPlanLines({ assistant_monthly_quota: 1, client_assistant_monthly_quota: 0 }, tEn))
             .toEqual(['AI assistant: 1 question per month', 'Chat booking for clients (site and WhatsApp): not included']);
-        expect(aiPlanLines(studio, tKy)).toEqual(['ИИ-жардамчы: айына 100 суроо', 'Кардарлар үчүн чатта жазылуу (сайт жана WhatsApp): айына 200 билдирүү']);
+        expect(aiPlanLines(studio, tKy)).toEqual(['ЖИ-жардамчы: айына 100 суроо', 'Кардарлар үчүн чатта жазылуу (сайт жана WhatsApp): айына 200 билдирүү']);
         expect(aiPlanLines(plan('salon', 2490, 12), tRu)).toEqual([]);
     });
 

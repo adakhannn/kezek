@@ -64,6 +64,9 @@ jobs:
           pnpm check:openapi
           node --test scripts/openapi-tools.test.mjs
 
+      - name: Commits Vercel does not build the site for
+        run: node --test scripts/vercel-ignore-build.test.mjs
+
       - name: Shared client types and unit tests
         run: |
           pnpm -C packages/shared-client typecheck

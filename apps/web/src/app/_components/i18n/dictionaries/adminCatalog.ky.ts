@@ -99,7 +99,7 @@ export const adminCatalogKy = {
     'admin.branchForm.coordinates': 'Координаттар: {lat}, {lon}',
     'admin.branchForm.mapHint': 'Белги коюу үчүн картаны басыңыз. Дарек автоматтык түрдө толтурулат.',
     'admin.branchForm.address': 'Дарек',
-    'admin.branchForm.addressPlaceholder': 'Картадан тандаганда дарек автоматтык түрдө толтурулат',
+    'admin.branchForm.addressPlaceholder': 'Мисалы: Ленин көчөсү, 205',
     'admin.branchForm.addressHelper': 'Даректи картадан тандап же кол менен жазса болот',
     'admin.branchForm.linksTitle': 'Филиалдын шилтемелери',
     'admin.branchForm.linksHint': 'Бул шилтемелерди кардарлар бизнестин ачык барагында көрүшөт.',

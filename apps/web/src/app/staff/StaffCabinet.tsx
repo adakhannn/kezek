@@ -6,6 +6,7 @@ import { StaffOnboarding } from './components/StaffOnboarding';
 import { StaffQueueBlock } from './components/StaffQueueBlock';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { durationLabel, priceLabel } from '@/app/b/[slug]/flow/bookingFormat';
 import { StaffRankingCard } from '@/components/rankings/RankingCards';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -136,18 +137,9 @@ export default function StaffCabinet({
                                     {services.map((service) => (
                                         <div key={service.id} className="bg-[var(--surface-raised)] rounded-lg p-2 sm:p-3">
                                             <p className="font-medium text-sm sm:text-base text-[var(--text-primary)]">{getServiceName(service)}</p>
-                                            <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-1 text-xs text-[var(--text-secondary)]">
-                                                <span>⏱ {service.duration_min} {t('staff.cabinet.services.duration', 'мин')}</span>
-                                                {(service.price_from || service.price_to) && (
-                                                    <span>
-                                                        💰 {service.price_from && service.price_to
-                                                            ? t('staff.cabinet.services.priceBetween', '{from} - {to} сом').replace('{from}', String(service.price_from)).replace('{to}', String(service.price_to))
-                                                            : service.price_from
-                                                            ? t('staff.cabinet.services.priceFromValue', 'от {price} сом').replace('{price}', String(service.price_from))
-                                                            : t('staff.cabinet.services.priceToValue', 'до {price} сом').replace('{price}', String(service.price_to))}
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <p className="kz-tabular mt-1 text-xs text-[var(--text-secondary)]">
+                                                {[durationLabel(service.duration_min, t), priceLabel(service.price_from, service.price_to, t)].filter(Boolean).join(' · ')}
+                                            </p>
                                         </div>
                                     ))}
                                 </div>

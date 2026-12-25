@@ -474,7 +474,7 @@ export function saleBranches<T extends { id: string }>(branches: T[], plan: Pick
 
 /**
  * After a sale, a cancel or a reverted use: the sold list, the finance packages section, the finance
- * totals, the cash report and the plan list (MOBILE M8) — a stale Sold list invited a second sale.
+ * totals, the cash report, the plan list and the client's card with the list it opens from (MOBILE M8) — a stale Sold list invited a second sale.
  */
 export const PACKAGE_QUERY_KEYS = [
     ['manage-visit-sold'],
@@ -482,6 +482,8 @@ export const PACKAGE_QUERY_KEYS = [
     ['manage-packages-finance'],
     ['manage-finance-all'],
     ['manage-cash-report'],
+    ['manage-client-card'],
+    ['manage-clients'],
 ] as const;
 
 export function invalidatePackageQueries(queryClient: { invalidateQueries: (filters: { queryKey: readonly unknown[] }) => unknown }): void {

@@ -34,6 +34,16 @@ type UseBookingCreationParams = {
     feedback: BookingFeedbackApi;
 };
 
+/** What the client adds on the last step. */
+type BookingExtras = {
+    /** Someone else comes: their name. */
+    visitorName?: string;
+    /** The client's number when the account has none. */
+    clientPhone?: string;
+    /** What the client asks for with this visit. */
+    clientNote?: string;
+};
+
 export function useBookingCreation(params: UseBookingCreationParams) {
     const {
         bizId,
@@ -53,7 +63,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
     const [loading, setLoading] = useState(false);
     const inFlight = useRef(false);
 
-    async function createBooking(slotTime: Date, slotStaffId?: string, visitorName?: string, clientPhone?: string) {
+    async function createBooking(slotTime: Date, slotStaffId?: string, { visitorName, clientPhone, clientNote }: BookingExtras = {}) {
         if (inFlight.current) return;
         if (!services.length) {
             feedback.showError(
@@ -121,6 +131,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 ...(staffId === 'any' ? { any_staff: true } : {}),
                 ...(visitorName ? { visitor_name: visitorName } : {}),
                 ...(clientPhone ? { client_phone: clientPhone } : {}),
+                ...(clientNote ? { client_note: clientNote } : {}),
             };
             const requestBody =
                 services.length === 1

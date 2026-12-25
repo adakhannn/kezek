@@ -235,9 +235,9 @@ export const parityRu = {
     'parity.staffBooking.selectBranchFirst': 'Сначала выберите филиал',
     'parity.staffBooking.noServicesInBranch': 'В этом филиале нет активных услуг',
     'parity.staffBooking.time': 'Время',
-    'parity.staffBooking.loadingSlots': 'Загрузка слотов…',
+    'parity.staffBooking.loadingSlots': 'Ищем свободное время…',
     'parity.staffBooking.slotsLoadError': 'Не удалось загрузить свободное время',
-    'parity.staffBooking.noSlots': 'Нет свободных слотов',
+    'parity.staffBooking.noSlots': 'Нет свободного времени',
     'parity.staffBooking.client': 'Данные клиента',
     'parity.staffBooking.clientDescription': 'Введите данные клиента, который звонит или приходит лично',
     'parity.staffBooking.clientName': 'Имя',
@@ -248,7 +248,7 @@ export const parityRu = {
     'parity.staffBooking.success': 'Создана запись #{id}',
     'parity.staffBooking.errors.generic': 'Не удалось создать запись',
     'parity.staffBooking.errors.selectService': 'Выберите хотя бы одну услугу',
-    'parity.staffBooking.errors.noSlots': 'Нет свободных слотов',
+    'parity.staffBooking.errors.noSlots': 'Нет свободного времени',
     'parity.staffBooking.loadError': 'Не удалось загрузить филиалы и услуги',
 
     // Staff: own services (web staff cabinet "Мои услуги")
@@ -256,6 +256,7 @@ export const parityRu = {
     'parity.staffServices.empty': 'Нет назначенных услуг',
     'parity.staffServices.duration': '{minutes} мин',
     'parity.staffServices.priceBetween': '{from}–{to} сом',
+    'parity.staffServices.priceValue': '{price} сом',
     'parity.staffServices.priceFromValue': 'от {price} сом',
     'parity.staffServices.priceToValue': 'до {price} сом',
 

@@ -56,6 +56,12 @@ it('exposes all scheduling inputs and only creates from a real available slot', 
     expect(createButton().disabled).toBe(true);
 });
 
+it('the only branch is chosen already, so its masters are offered at once', () => {
+    render(<QuickDesk {...props} branches={[props.branches[0]]} />);
+    expect((screen.getByLabelText('Филиал') as HTMLSelectElement).value).toBe('branch1');
+    expect(screen.getByRole('option', {name: 'Staff One'})).toBeTruthy();
+});
+
 it('never enables creation while loading or when the selected service has no free time', async () => {
     let resolveSlots!: (slots: typeof slot[]) => void;
     jest.mocked(getFreeSlotsForServiceDay).mockReturnValue(new Promise(resolve => {resolveSlots = resolve;}));
@@ -128,7 +134,7 @@ it('renders booking failures rather than silently resetting the form', async () 
 it('a new client without a name or a phone: the button works, says what is missing and books nothing', async () => {
     render(<QuickDesk {...props} />); chooseVisit();
     await waitFor(() => expect(createButton().disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', {name: 'Новый клиент Звонок/лично'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Новый клиент По телефону или на месте'}));
     fireEvent.click(createButton());
     expect(await screen.findByText('Введите имя клиента')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Имя'), {target: {value: 'L'}});

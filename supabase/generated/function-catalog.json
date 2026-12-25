@@ -655,6 +655,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_client_note(jsonb)": {
+      "arguments": "p_value jsonb",
+      "body": "674755f81e161de37c4d6486ba92a9c1",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.booking_client_note_forget()": {
+      "arguments": "",
+      "body": "c5f08f2f083f042d9b53abf494bc92cf",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.booking_correctable_until(public.bookings)": {
       "arguments": "p_booking public.bookings",
       "body": "b0ebe0eef48057334629286b4c05edcd",
@@ -5740,7 +5780,7 @@
     },
     "public.anonymize_old_bookings_pii(integer)": {
       "arguments": "p_older_than_days integer DEFAULT 2555",
-      "body": "46e5f1c9651564429bbe8185579d63d0",
+      "body": "b6334492e26ba24ae4a70aa05f22e193",
       "config": [
         "search_path=public"
       ],
@@ -8701,7 +8741,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "c02c91c1f959b19d43a7d95e52549388",
+      "body": "1d480482e09bf47016a60142483e4ec8",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -8846,7 +8886,7 @@
     },
     "public.dashboard_bookings_page(uuid,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,integer,integer)": {
       "arguments": "p_biz_id uuid, p_status text DEFAULT 'notCancelled'::text, p_branch_id uuid DEFAULT NULL::uuid, p_staff_id uuid DEFAULT NULL::uuid, p_start_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_start_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0",
-      "body": "9ee25743566054fbf9366541e39ba63b",
+      "body": "2ebbfb55e911e5743d7c3d9ae1f25ffb",
       "config": [
         "search_path=pg_catalog, public"
       ],

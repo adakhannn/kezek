@@ -174,6 +174,9 @@ export type ClientBookingServiceDto = {
     name_ky?: string | null;
     name_en?: string | null;
     duration_min: number | null;
+    /** The price list as it is now; only in the booking's details, absent from lists and older servers. */
+    price_from?: number | null;
+    price_to?: number | null;
 };
 
 /** A promotion applied to the booking (bookings.promotion_applied, written by booking commands). */
@@ -502,6 +505,8 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     client_name?: string | null;
     /** The client's own booking for someone else: the person who comes. */
     visitor_name?: string;
+    /** What the client asked for with this visit: for the client and for the team. Absent without one and from older servers. */
+    client_note?: string;
     /** Only for a cancelled booking; null when cancelled before the history existed. Absent from older servers. */
     cancellation?: BookingCancellationDto | null;
     /** Set while the booking is where the business moved it; the client only. Absent from older servers. */

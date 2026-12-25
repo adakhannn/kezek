@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { type PublicContactFields } from '@/lib/businessContacts';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Props = {
@@ -49,6 +50,7 @@ export function BusinessContactSettingsForm({ bizId, initial }: Props) {
                 website_url: payload.data?.website_url ?? '',
             });
             setMessage({ variant: 'success', text: t('business.contactSettings.saved') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {
@@ -57,7 +59,7 @@ export function BusinessContactSettingsForm({ bizId, initial }: Props) {
     }
 
     return (
-        <form onSubmit={onSubmit} className="space-y-5">
+        <form id="contacts" onSubmit={onSubmit} className="scroll-mt-20 space-y-5">
             {message ? <AlertBanner variant={message.variant} message={message.text} /> : null}
 
             <Card variant="elevated" padding="lg">

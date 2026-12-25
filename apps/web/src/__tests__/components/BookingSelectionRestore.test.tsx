@@ -48,12 +48,21 @@ test('the chosen services keep the order they were picked in', () => {
 test('restores the selection and the chosen time saved before sign-in, once', () => {
     window.localStorage.setItem('booking_state_biz-1', JSON.stringify({
         branchId: 'branch-1', day: '2026-10-12', staffId: 'staff-1', serviceIds: ['service-1'],
-        slotStartAt: '2026-10-12T04:00:00.000Z', slotStaffId: 'staff-1',
+        slotStartAt: '2026-10-12T04:00:00.000Z', slotStaffId: 'staff-1', note: 'Длинные волосы', noteAt: Date.now() - 5 * 60_000,
     }));
     const { result } = renderHook(() => useRestoredBooking(new URLSearchParams() as ReadonlyURLSearchParams));
     expect(result.current.serviceIds).toEqual(['service-1']);
     expect(result.current.selectedServices).toEqual([services[0]]);
     expect(result.current.restoredSlot).toEqual({ startAt: '2026-10-12T04:00:00.000Z', staffId: 'staff-1' });
+    expect(result.current.restoredNote).toBe('Длинные волосы');
+    expect(window.localStorage.getItem('booking_state_biz-1')).toBeNull();
+});
+
+test.each([['two hours old', Date.now() - 2 * 60 * 60_000], ['without a time', undefined]])('a wish %s is not shown to whoever opens the salon now', (_name, noteAt) => {
+    window.localStorage.setItem('booking_state_biz-1', JSON.stringify({ branchId: 'branch-1', serviceIds: ['service-1'], note: 'Длинные волосы', noteAt }));
+    const { result } = renderHook(() => useRestoredBooking(new URLSearchParams() as ReadonlyURLSearchParams));
+    expect(result.current.serviceIds).toEqual(['service-1']);
+    expect(result.current.restoredNote).toBeNull();
     expect(window.localStorage.getItem('booking_state_biz-1')).toBeNull();
 });
 
@@ -63,6 +72,7 @@ test('a saved time of an unknown master is not restored', () => {
     }));
     const { result } = renderHook(() => useRestoredBooking(new URLSearchParams() as ReadonlyURLSearchParams));
     expect(result.current.restoredSlot).toBeNull();
+    expect(result.current.restoredNote).toBeNull();
 });
 
 test('a day change keeps the master and the services (the day is chosen last)', () => {

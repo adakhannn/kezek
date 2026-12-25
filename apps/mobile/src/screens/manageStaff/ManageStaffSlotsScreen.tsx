@@ -256,7 +256,7 @@ export default function ManageStaffSlotsScreen() {
                 />
             ) : undefined}
         >
-            {/* The header says "Свободные слоты": one muted line names the person. */}
+            {/* The header says "Свободное время": one muted line names the person. */}
             {params.staffName ? <ScreenIntro>{params.staffName}</ScreenIntro> : null}
 
             {setup.data.services.length === 0 ? (

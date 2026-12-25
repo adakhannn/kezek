@@ -9,7 +9,7 @@ export const dashboardDaysOffEn = {
     'manageDaysOff.groupTitleSingle': 'Branch {branch}',
     'manageDaysOff.groupVia': 'through {names}',
     'manageDaysOff.and': 'and',
-    'manageDaysOff.publishHint': 'If a master works at another branch next week, mark it in «Schedule» before Monday 10:00. After that masters start picking their days off.',
+    'manageDaysOff.publishHint': 'If a master works at another branch next week, mark it in “Schedule” before Monday 10:00. After that masters start picking their days off.',
     'manageDaysOff.frozenWeek': 'The week is closed: changes are logged and the staff member is notified',
     'manageDaysOff.pastWeek': 'Past week: view only',
     'manageDaysOff.week.prev': 'Last',

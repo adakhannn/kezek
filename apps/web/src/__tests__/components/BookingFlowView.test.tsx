@@ -289,7 +289,7 @@ describe('the number the salon calls', () => {
         await toReview();
         expect(field()).toBeNull();
         book();
-        expect(mockCreateBooking.mock.calls[0][3]).toBeUndefined();
+        expect(mockCreateBooking.mock.calls[0][2]).toEqual({ visitorName: undefined, clientPhone: undefined, clientNote: undefined });
     });
 
     test('a client without one gives it before the booking', async () => {
@@ -307,7 +307,7 @@ describe('the number the salon calls', () => {
         fireEvent.change(field()!, { target: { value: '555 123 456' } });
         book();
         expect(mockCreateBooking).toHaveBeenCalledTimes(1);
-        expect(mockCreateBooking.mock.calls[0][3]).toBe('+996555123456');
+        expect(mockCreateBooking.mock.calls[0][2]).toMatchObject({ clientPhone: '+996555123456' });
     });
 
     test('a confirmed WhatsApp number is already there: one press books', async () => {
@@ -315,7 +315,25 @@ describe('the number the salon calls', () => {
         await toReview();
         expect(field()?.value).toBe('700 000 002');
         book();
-        expect(mockCreateBooking.mock.calls[0][3]).toBe('+996700000002');
+        expect(mockCreateBooking.mock.calls[0][2]).toMatchObject({ clientPhone: '+996700000002' });
+    });
+
+    test('the wish: opened by the client, goes with the booking, stays when they look back at the time, and can be taken out', async () => {
+        await toReview();
+        expect(screen.getByTestId('review-note').textContent).toContain(bookingRu['booking.review.noteNone']);
+        fireEvent.click(screen.getByRole('button', { name: bookingRu['booking.review.noteAddLabel'] }));
+        fireEvent.change(screen.getByTestId('booking-client-note'), { target: { value: '  Длинные волосы ' } });
+        fireEvent.click(within(screen.getByTestId('review-when')).getByRole('button'));
+        await waitFor(() => expect(title()).not.toBe('Проверка'));
+        fireEvent.click(screen.getByTestId('booking-next'));
+        await waitFor(() => expect(title()).toBe('Проверка'));
+        expect((screen.getByTestId('booking-client-note') as HTMLTextAreaElement).value).toBe('  Длинные волосы ');
+        book();
+        expect(mockCreateBooking.mock.calls[0][2]).toMatchObject({ clientNote: 'Длинные волосы' });
+        fireEvent.click(screen.getByRole('button', { name: bookingRu['booking.review.noteRemoveLabel'] }));
+        expect(screen.queryByTestId('booking-client-note')).toBeNull();
+        book();
+        expect(mockCreateBooking.mock.calls[1][2].clientNote).toBeUndefined();
     });
 
     test('a failed read stops nobody; the refusal of the server opens the field', async () => {

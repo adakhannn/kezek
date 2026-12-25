@@ -118,5 +118,8 @@ describe('booking formatters', () => {
         expect(formatBookingPrice({ price_from: 500, price_to: null }, ru, { compact: true })).toBe('500 сом');
         expect(formatBookingPrice({ price_from: 500, price_to: 800 }, ru)).toBe('500–800 сом');
         expect(formatBookingPrice({ price_from: null, price_to: 800 }, ru, { compact: true })).toBe('до 800 сом');
+        // 0 is a price that was not filled in.
+        expect(formatBookingPrice({ price_from: 0, price_to: 0 }, ru)).toBeNull();
+        expect(formatBookingPrice({ price_from: 0, price_to: 800 }, ru)).toBe('до 800 сом');
     });
 });

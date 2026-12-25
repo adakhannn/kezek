@@ -69,9 +69,8 @@ export default function ServicesScreen({ navigation, route }: Props) {
         navigation.navigate('ManageServiceEdit', { bizId, bizName, tz, serviceId });
 
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-            {() => {
-                const data = query.data!;
+        <QueryState query={query}>
+            {(data) => {
                 const branchName = (id: string) => data.branches.find((b) => b.id === id)?.name;
                 const intro = [data.bizName || bizName || t('catalog.finance.biz.defaultName'), data.bizCity].filter(Boolean).join(' · ');
                 return (
@@ -127,9 +126,9 @@ export default function ServicesScreen({ navigation, route }: Props) {
                                         const name = getServiceName(service, locale);
                                         const names = service.branch_ids.map(branchName).filter(Boolean).join(', ');
                                         const deleting = deletingId === service.first_id;
-                                        const price = service.price_from === service.price_to
-                                            ? `${formatPriceNumber(service.price_from)} ${t('catalog.booking.currency')}`
-                                            : `${formatPriceNumber(service.price_from)}–${formatPriceNumber(service.price_to)} ${t('catalog.booking.currency')}`;
+                                        // A service without a price has no sum to show.
+                                        const sums = [...new Set([service.price_from, service.price_to])].filter((sum) => sum > 0);
+                                        const price = sums.length > 0 ? `${sums.map(formatPriceNumber).join('–')} ${t('catalog.booking.currency')}` : null;
                                         return (
                                             <ItemCard
                                                 key={service.first_id}
@@ -152,7 +151,7 @@ export default function ServicesScreen({ navigation, route }: Props) {
                                                 <ListRow
                                                     icon="cut-outline"
                                                     title={name}
-                                                    subtitle={`${service.duration_min} ${t('catalog.services.unit.minutes')} · ${price}`}
+                                                    subtitle={[`${service.duration_min} ${t('catalog.services.unit.minutes')}`, price].filter(Boolean).join(' · ')}
                                                     numberOfLines={2}
                                                     trailing={(
                                                         <StatusPill

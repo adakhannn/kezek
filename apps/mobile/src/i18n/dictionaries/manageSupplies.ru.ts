@@ -4,7 +4,7 @@
  */
 export const manageSuppliesRu = {
     'manageSupplies.title': 'Закупки',
-    'manageSupplies.forbidden': 'Закупки видят владелец и руководители бизнеса',
+    'manageSupplies.forbidden': 'Закупки видит владелец бизнеса',
     'manageSupplies.branchClosed': '{name} (закрыт)',
     'manageSupplies.status.open': 'Собираем список',
     'manageSupplies.status.shopping': 'Идёт закупка',
@@ -13,7 +13,7 @@ export const manageSuppliesRu = {
     'manageSupplies.editRound': 'Дата и заметка',
     'manageSupplies.roundTitle': 'Дата и заметка',
     'manageSupplies.plannedDate': 'Дата закупки',
-    'manageSupplies.plannedDateHint': 'Накануне в 18:00 мастерам и руководителям придёт напоминание.',
+    'manageSupplies.plannedDateHint': 'Накануне в 18:00 мастерам и владельцу придёт напоминание.',
     'manageSupplies.note': 'Заметка',
     'manageSupplies.notePlaceholder': 'Например, заехать на рынок «Келечек»',
     'manageSupplies.save': 'Сохранить',

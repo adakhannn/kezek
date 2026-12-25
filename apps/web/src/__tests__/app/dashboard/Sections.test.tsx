@@ -223,7 +223,7 @@ describe('SectionOff', () => {
 
     it('others read whom to ask', () => {
         render(<SectionOff section="supplies" />);
-        expect(screen.getByText('Данные сохранены. Попросите владельца включить раздел в «Настройки → Разделы».')).toBeTruthy();
+        expect(screen.getByText('Попросите владельца включить раздел в «Настройки → Разделы». Если он уже работал раньше, все данные на месте.')).toBeTruthy();
         expect(screen.queryByTestId('section-turn-on')).toBeNull();
     });
 });

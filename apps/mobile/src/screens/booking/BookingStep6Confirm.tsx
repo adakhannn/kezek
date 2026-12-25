@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
-import { PERSON_NAME_MAX } from '@core-domain/booking';
+import { CLIENT_NOTE_MAX, PERSON_NAME_MAX } from '@core-domain/booking';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import Avatar from '../../components/ui/Avatar';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
@@ -28,7 +28,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 /**
  * «Проверка» (direction C §5.4): the summary is the confirmation — when, services, master, where,
  * each with «Изменить» (§4.3): Когда → «Время»; Услуга → the salon page with the services ticked;
- * Мастер / Где → «Время» with the master / branch sheet open. Then the price and how it is paid.
+ * Мастер / Где → «Время» with the master / branch sheet open. The client may add a wish. Then the price and how it is paid.
  * «Записаться» creates the booking; «Вы записаны» follows (BookingDoneScreen). Times are in the
  * business's own zone (businesses.tz, ARCH-11).
  */
@@ -47,6 +47,8 @@ export default function BookingStep6Confirm() {
         changeVisitor,
         phone,
         phoneInput,
+        note,
+        changeNote,
         handleCreateBooking,
         isOffline,
         isPending,
@@ -183,6 +185,32 @@ export default function BookingStep6Confirm() {
                         testID="booking-client-phone"
                     />
                 ) : null}
+                <ReviewRow
+                    icon="chatbubble-ellipses-outline"
+                    label={t('booking.review.note')}
+                    onChange={() => changeNote(note === null ? '' : null)}
+                    changeText={note === null ? t('booking.review.noteAdd') : t('booking.review.noteRemove')}
+                    changeLabel={note === null ? t('booking.review.noteAddLabel') : t('booking.review.noteRemoveLabel')}
+                    dividerAbove
+                    last
+                    testID="booking-review-note"
+                >
+                    <Text style={styles.hint}>{note === null ? t('booking.review.noteNone') : t('booking.review.noteHint')}</Text>
+                </ReviewRow>
+                {note === null ? null : (
+                    <Input
+                        accessibilityLabel={t('booking.review.note')}
+                        accessibilityHint={t('booking.review.noteHint')}
+                        value={note}
+                        onChangeText={changeNote}
+                        placeholder={t('booking.review.notePlaceholder')}
+                        maxLength={CLIENT_NOTE_MAX}
+                        multiline
+                        autoFocus={note === ''}
+                        containerStyle={styles.note}
+                        testID="booking-client-note"
+                    />
+                )}
             </View>
 
             <View style={styles.price}>
@@ -225,20 +253,22 @@ export default function BookingStep6Confirm() {
     );
 }
 
-function ReviewRow({ icon, label, onChange, changeText, changeLabel, last = false, children, testID }: {
+function ReviewRow({ icon, label, onChange, changeText, changeLabel, dividerAbove = false, last = false, children, testID }: {
     icon: keyof typeof Ionicons.glyphMap;
     label: string;
     onChange?: () => void;
     /** Another action than «Изменить», with its spoken name. */
     changeText?: string;
     changeLabel?: string;
+    /** What stands above has no line of its own under it (a field, a last row). */
+    dividerAbove?: boolean;
     last?: boolean;
     children: ReactNode;
     testID?: string;
 }) {
     const { t } = useLanguage();
     return (
-        <View style={[styles.row, last ? null : styles.rowDivider]} testID={testID}>
+        <View style={[styles.row, dividerAbove ? styles.rowDividerAbove : null, last ? null : styles.rowDivider]} testID={testID}>
             <Ionicons name={icon} size={20} color={colors.text.secondary} style={styles.icon} accessible={false} importantForAccessibility="no" />
             <View style={styles.body}>
                 <Text style={styles.label}>{label}</Text>
@@ -268,6 +298,7 @@ const styles = StyleSheet.create({
     },
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border.subtle },
+    rowDividerAbove: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border.subtle },
     icon: { marginTop: 2 },
     body: { flex: 1, minWidth: 0, gap: space.xxs },
     label: { ...typeScale.caption, color: colors.text.secondary },
@@ -288,6 +319,7 @@ const styles = StyleSheet.create({
     changeText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
     visitor: { paddingBottom: space.md },
     phone: { marginBottom: 0, paddingBottom: space.lg },
+    note: { marginBottom: 0, paddingBottom: space.lg },
     price: { gap: space.xs },
     priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
     priceLabel: { ...typeScale.body, color: colors.text.secondary },

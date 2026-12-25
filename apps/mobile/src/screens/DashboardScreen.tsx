@@ -20,6 +20,9 @@ import { useAssistantEntry } from './manage/assistant/useAssistantEntry';
 import { ensureCurrentBusiness } from './manage/currentBusiness';
 import { MANAGE_MENU, type ManageRoute, type ManageRouteParams } from './manage/manageMenu';
 import { useMessagesEntry } from './manage/messages/useMessagesEntry';
+import { openLaunchTarget } from './manage/overview/launchNav';
+import type { LaunchStepTarget } from './manage/overview/overviewData';
+import { useOverview } from './manage/overview/useOverview';
 import { useBusinessSections } from './manage/sections/useBusinessSections';
 import type { ManagerBooking, ManagerBookingAction } from './dashboard/types';
 import { useDashboardScreenData } from './dashboard/useDashboardScreenData';
@@ -44,6 +47,10 @@ export default function DashboardScreen() {
     const assistant = useAssistantEntry(data.business && data.isOwner ? data.business.id : null);
     const clientMessages = useMessagesEntry(data.business && data.isOwner ? data.business.id : null);
     const sections = useBusinessSections(data.business && data.isOwner ? { bizId: data.business.id } : null);
+    // Whether anybody can be booked yet. Asked only while today is empty: a business with visits today is set up.
+    const quietDay = !data.bookingsLoading && !data.bookingsError && data.bookings.length === 0;
+    const overview = useOverview(data.business && data.isOwner ? data.business.id : null, { enabled: quietDay, rereadUntil: 'bookable', choose: false });
+    const setup = data.bookings.length === 0 && overview.data && !overview.data.launchChecklist.bookable ? overview.data.launchChecklist : null;
     // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, and the
     // sections the owner switched off (docs/BUSINESS_SECTIONS.md).
     const hiddenMenuKeys = [
@@ -115,6 +122,17 @@ export default function DashboardScreen() {
         }
     };
 
+    const openSetupStep = async (target: LaunchStepTarget) => {
+        const business = data.business;
+        if (!business) return;
+        try {
+            await ensureCurrentBusiness(business.id);
+            openLaunchTarget(navigation, { bizId: business.id, bizName: business.name, tz: business.tz ?? null }, target);
+        } catch (error) {
+            showToast(getErrorMessage(error, t('manager.manage.selectError'), t), 'error');
+        }
+    };
+
     // Cancelling and marking attendance cannot be undone in the app: both ask first, a cancellation also why.
     const handleAction = async (booking: ManagerBooking, action: ManagerBookingAction) => {
         let reason: CancelReason | undefined;
@@ -170,8 +188,11 @@ export default function DashboardScreen() {
                         bizId: business.id, bizName: business.name, tz: data.timezone ?? business.tz ?? null, bookingId: id,
                     });
                 }}
+                onCreateBooking={() => void openManage('ManageNewBooking')}
+                setup={setup}
+                onOpenSetupStep={(target) => void openSetupStep(target)}
                 refreshing={data.refreshing}
-                onRefresh={async () => { await Promise.all([data.onRefresh(), sections.refetch()]); }}
+                onRefresh={async () => { await Promise.all([data.onRefresh(), sections.refetch(), ...(setup || overview.isError ? [overview.refetch()] : [])]); }}
                 onOpenWeb={() => void openWebDashboard()}
                 onOpenManage={(item) => void openManage(item.route)}
                 hiddenMenuKeys={hiddenMenuKeys}

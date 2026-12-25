@@ -15,6 +15,8 @@ import {
 } from './clientCardFormat';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { SellVisitPackageModal } from '@/app/dashboard/bookings/components/SellVisitPackageModal';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -47,6 +49,9 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
     const [loadingMore, setLoadingMore] = useState(false);
     const [moreFailed, setMoreFailed] = useState(false);
     const [view, setView] = useState<'card' | 'audit'>('card');
+    const [selling, setSelling] = useState(false);
+    // The sale works in the business the cabinet is on: a card opened from another page (the master's, a booking's) has no button.
+    const inCabinet = useDashboardBizId() === bizId;
     // Step 3: after a merge or an unmerge the dialog shows the root card; a new key from the parent wins again.
     const [switched, setSwitched] = useState<{ from: string; key: string } | null>(null);
     const clientKey = openedKey !== null && switched?.from === openedKey ? switched.key : openedKey;
@@ -105,6 +110,14 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
         setCard((current) => (current ? { ...current, notes: result.data.notes, viewer: result.data.viewer } : current));
     };
 
+    // After a sale: the packages as they are now, the rest of the card (loaded pages, a typed note) stays.
+    const refreshPackages = async () => {
+        if (!clientKey) return;
+        const result = await fetchClientCard({ bizId, key: clientKey, historyLimit: CLIENT_CARD_HISTORY_PAGE, historyOffset: 0 });
+        if (!result.ok) return;
+        setCard((current) => (current ? { ...current, packages: result.data.packages, packageSale: result.data.packageSale } : current));
+    };
+
     const visitRow = (visit: CardBooking) => (
         <li key={visit.bookingId} data-testid="client-card-visit" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -148,10 +161,13 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
         setView('card');
         setAttempt((value) => value + 1);
     };
+    const accountId = shown?.client.kind === 'account' && shown.client.key.startsWith('a:') ? shown.client.key.slice(2) : null;
+    const canSell = inCabinet && isManager && accountId !== null && shown?.packageSale === 'ready';
+    const needsAccount = inCabinet && isManager && shown?.packageSale === 'account_needed';
     const phoneHref = shown?.client.phone ? `tel:${shown.client.phone.replace(/[^\d+]/g, '')}` : null;
     const waHref = whatsAppHref(shown?.client.phone);
 
-    return (
+    const sheet = (
         <Dialog
             open={clientKey !== null}
             onClose={onClose}
@@ -236,9 +252,21 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
                         {shown.summary.favoriteServiceName ? tile(t('clients.card.summary.favoriteService', 'Любимая услуга'), shown.summary.favoriteServiceName) : null}
                     </section>
 
-                    {shown.packages.length > 0 ? (
+                    {shown.packages.length > 0 || canSell || needsAccount ? (
                         <section>
-                            <h3 className="type-label mb-2 text-[var(--text-primary)]">{t('clients.card.packages.title', 'Активные пакеты')}</h3>
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="type-label text-[var(--text-primary)]">{t('clients.card.packages.title', 'Активные пакеты')}</h3>
+                                {canSell ? (
+                                    <Button type="button" variant="outline" size="sm" data-testid="client-card-sell-package" onClick={() => setSelling(true)}>
+                                        {t('dashboard.visitPackages.sell.button', 'Продать пакет')}
+                                    </Button>
+                                ) : null}
+                            </div>
+                            {shown.packages.length === 0 ? (
+                                <p className="type-caption text-[var(--text-secondary)]" data-testid="client-card-no-packages">
+                                    {needsAccount ? t('clients.card.packages.accountNeeded') : t('clients.card.packages.none')}
+                                </p>
+                            ) : null}
                             <ul className="space-y-2">
                                 {shown.packages.map((pkg) => (
                                     <li key={pkg.id} data-testid="client-card-package" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2 text-sm">
@@ -311,5 +339,22 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
                 </div>
             ) : null}
         </Dialog>
+    );
+
+    return (
+        <>
+            {sheet}
+            {canSell && accountId ? (
+                <SellVisitPackageModal
+                    isOpen={selling}
+                    onClose={() => setSelling(false)}
+                    clientId={accountId}
+                    clientName={name}
+                    clientPhone={shown?.client.phone ?? null}
+                    clientEmail={shown?.client.email ?? null}
+                    onSuccess={() => { void refreshPackages(); }}
+                />
+            ) : null}
+        </>
     );
 }

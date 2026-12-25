@@ -112,7 +112,7 @@ describe('staff cabinet create-booking form', () => {
         fireEvent.click(screen.getByRole('checkbox'));
 
         expect(await screen.findByText('Не удалось загрузить свободное время')).toBeTruthy();
-        expect(screen.queryByText('Нет свободных слотов')).toBeNull();
+        expect(screen.queryByText('Нет свободного времени')).toBeNull();
         retry();
         expect(await screen.findByRole('button', { name: formatInTimeZone(new Date(slot.start_at), TZ, 'HH:mm') })).toBeTruthy();
         expect(screen.queryByText('Не удалось загрузить свободное время')).toBeNull();

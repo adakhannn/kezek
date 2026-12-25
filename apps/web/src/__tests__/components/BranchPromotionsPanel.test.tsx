@@ -45,7 +45,7 @@ test('a legacy type is shown as not applied and can only be switched off or dele
     mockFetch(planOk, list([{ ...promotion, id: 'old', promotion_type: 'birthday_discount', params: { discount_percent: 10 }, is_active: true }]));
     render(<BranchPromotionsPanel branchId="branch" />);
     expect(await screen.findByText('Этот тип акции больше не применяется к визитам. Её можно выключить или удалить.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Редактировать', exact: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Изменить', exact: true })).toBeNull();
     expect(screen.getByRole('button', { name: 'Деактивировать', exact: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Удалить', exact: true })).toBeTruthy();
 });
@@ -108,7 +108,7 @@ test('edit warns that only future visits change and keeps a rejected value with 
     });
     render(<BranchPromotionsPanel branchId="branch" />);
     await screen.findByText(promotion.title_ru);
-    fireEvent.click(screen.getByRole('button', { name: 'Редактировать', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить', exact: true }));
     expect(screen.getByText('Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Название акции (русский) *'), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить', exact: true }));
@@ -122,7 +122,7 @@ test('promotion activity label has its own input identity beside the branch form
     render(<><label htmlFor="is_active">Branch activity</label><input id="is_active" type="checkbox" defaultChecked />
         <BranchPromotionsPanel branchId="branch" /></>);
     await screen.findByText(promotion.title_ru);
-    fireEvent.click(screen.getByRole('button', { name: 'Редактировать', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить', exact: true }));
     const promotionInput = screen.getByLabelText('Активна (отображается клиентам)') as HTMLInputElement;
     expect(promotionInput.id).not.toBe('is_active');
     fireEvent.click(screen.getByText('Активна (отображается клиентам)', { exact: true }));

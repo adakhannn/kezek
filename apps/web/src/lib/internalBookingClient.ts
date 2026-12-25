@@ -1,5 +1,6 @@
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from '@/lib/bookingRequestClient';
 import type { InternalBookingInput } from '@/lib/internalBookingSchema';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { supabase } from '@/lib/supabaseClient';
 
 type Translate = (key: string, fallback: string) => string;
@@ -21,5 +22,6 @@ export async function postInternalBooking(input: InternalBookingInput, t: Transl
         throw new Error(typeof body?.message === 'string' ? body.message : t('bookings.internal.unconfirmed', 'Результат записи не подтверждён. Повторите ту же запись.'));
     }
     try { await acknowledgeBookingRequest(identityInput, false, identity); } catch { /* A retained key safely replays the receipt. */ }
+    pagesChanged();
     return body.data.booking_id;
 }

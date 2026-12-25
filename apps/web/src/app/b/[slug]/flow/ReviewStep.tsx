@@ -1,7 +1,7 @@
 'use client';
 
-import { PERSON_NAME_MAX } from '@core-domain/booking';
-import type { ReactNode, RefObject } from 'react';
+import { CLIENT_NOTE_MAX, PERSON_NAME_MAX } from '@core-domain/booking';
+import { useId, type ReactNode, type RefObject } from 'react';
 
 import type { ClientPhoneField } from '../hooks/useClientPhone';
 import type { Promotion, Service, Staff } from '../types';
@@ -39,6 +39,9 @@ type ReviewStepProps = {
     /** Asked only of a client with an account and without a number: the salon would have nobody to call. */
     phone?: ClientPhoneField | null;
     phoneInput?: RefObject<HTMLInputElement | null>;
+    /** «Пожелание», for a client and for a guest: the text as typed; null = the field is closed. */
+    clientNote?: string | null;
+    onClientNoteChange?: (note: string | null) => void;
     promotions: Promotion[];
     /** A guest is told to sign in: promotions apply only to clients with an account (R9). */
     signedIn?: boolean;
@@ -89,12 +92,15 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
 /**
  * Step «Проверка» (direction C §5.4), the only confirmation: one card Когда / Услуга / Мастер / Где
  * with «Изменить» on each row (Когда, Мастер and Где open «Время», Услуга the salon page), the price with «Оплата в салоне после визита», the branch promotions
- * and, for a guest, what comes after «Записаться». A client without a number gives one here. No dialog follows it.
+ * and, for a guest, what comes after «Записаться». A client without a number gives one here, and whoever books may add a wish.
+ * No dialog follows it.
  */
 export function ReviewStep({
     when, services, totalDuration, priceFrom, priceTo, master, salonName, branchName, branchAddress, canChangeBranch,
-    onChange, visitor = null, onVisitorChange, phone = null, phoneInput, promotions, signedIn = true, guestNote, locale, t,
+    onChange, visitor = null, onVisitorChange, phone = null, phoneInput, clientNote = null, onClientNoteChange, promotions, signedIn = true,
+    guestNote, locale, t,
 }: ReviewStepProps) {
+    const noteId = useId();
     const promotionLines = promotions
         .map((promotion) => ({ id: promotion.id, text: promotionText(promotion, t, locale) }))
         .filter((line): line is { id: string; text: string } => Boolean(line.text));
@@ -193,6 +199,36 @@ export function ReviewStep({
                             error={phone.error ?? undefined}
                             helperText={t('booking.review.phoneHint')}
                             data-testid="booking-client-phone"
+                        />
+                    </div>
+                ) : null}
+                {onClientNoteChange ? (
+                    <Row
+                        testId="review-note"
+                        label={t('booking.review.note', 'Пожелание')}
+                        change={clientNote === null ? t('booking.review.noteAddLabel', 'Добавить пожелание') : t('booking.review.noteRemoveLabel', 'Убрать пожелание')}
+                        changeWord={clientNote === null ? t('booking.review.noteAdd', 'Добавить') : t('booking.review.noteRemove', 'Убрать')}
+                        onChange={() => onClientNoteChange(clientNote === null ? '' : null)}
+                        icon={<path strokeLinecap="round" strokeLinejoin="round" d="M8 9h8m-8 4h5m8-1a8 8 0 01-8 8H4l1.8-3.2A8 8 0 1121 12z" />}
+                    >
+                        <span id={`${noteId}-hint`} className="block text-sm text-[var(--text-secondary)]">
+                            {clientNote === null ? t('booking.review.noteNone', 'Без пожеланий') : t('booking.review.noteHint')}
+                        </span>
+                    </Row>
+                ) : null}
+                {onClientNoteChange && clientNote !== null ? (
+                    <div className="px-4 py-3">
+                        <textarea
+                            value={clientNote}
+                            onChange={(event) => onClientNoteChange(event.target.value)}
+                            rows={3}
+                            maxLength={CLIENT_NOTE_MAX}
+                            placeholder={t('booking.review.notePlaceholder')}
+                            aria-label={t('booking.review.note', 'Пожелание')}
+                            aria-describedby={`${noteId}-hint`}
+                            autoFocus={clientNote === ''}
+                            className="motion-interactive block w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-0 sm:text-sm"
+                            data-testid="booking-client-note"
                         />
                     </div>
                 ) : null}

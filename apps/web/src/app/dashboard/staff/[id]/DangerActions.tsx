@@ -7,6 +7,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { pagesChanged } from '@/lib/pagesChanged';
 
 /** Dismissal keeps the history (bookings, shifts, published schedules); a card is never erased from here. */
 export default function DangerActions({ staffId, staffName }: { staffId: string; staffName: string }) {
@@ -27,6 +28,7 @@ export default function DangerActions({ staffId, staffName }: { staffId: string;
                 return;
             }
             r.push('/dashboard/staff?dismissed=1');
+            pagesChanged();
             setConfirming(false);
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));

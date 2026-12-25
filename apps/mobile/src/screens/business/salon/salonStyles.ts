@@ -22,6 +22,7 @@ export const salonStyles = StyleSheet.create({
     identityText: { flex: 1, minWidth: 0, gap: space.xs },
     title: { ...typeScale.title, color: colors.text.primary },
     meta: { ...typeScale.caption, ...tabular, color: colors.text.secondary },
+    metaLink: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
 
     // Branch switch: the segmented look of the day switch, or a chip row with 4+ branches.
     branchSwitch: { gap: space.sm },
@@ -103,6 +104,12 @@ export const salonStyles = StyleSheet.create({
     branchRow: { padding: space.md, borderRadius: radii.card, backgroundColor: colors.surface.card, gap: space.sm },
     branchTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     branchName: { ...typeScale.bodyStrong, color: colors.text.primary },
+    hours: { gap: space.xs },
+    hoursLine: { flexDirection: 'row', gap: space.md },
+    hoursDays: { ...typeScale.caption, ...tabular, color: colors.text.secondary, minWidth: 56 },
+    hoursText: { ...typeScale.caption, ...tabular, color: colors.text.secondary, flex: 1 },
+    hoursToday: { color: colors.text.primary, fontWeight: '500' },
+    hoursClosed: { ...typeScale.caption, color: colors.text.primary },
     iconAction: {
         width: MIN_TOUCH_TARGET,
         height: MIN_TOUCH_TARGET,

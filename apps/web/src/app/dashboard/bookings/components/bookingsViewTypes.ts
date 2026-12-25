@@ -36,6 +36,9 @@ export type BookingItem = {
     correctable_until?: string | null;
     /** A visit of the live queue. */
     walk_in?: boolean;
+    client_note?: string | null;
+    price_from?: number | null;
+    price_to?: number | null;
 };
 
 export type TabKey = 'calendar' | 'list' | 'desk' | 'queue';

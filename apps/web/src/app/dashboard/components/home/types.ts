@@ -59,7 +59,6 @@ export type DashboardQuickAction = {
     href: string;
     title: string;
     hint: string;
-    emphasis: string;
     className: string;
     hintClassName: string;
 };

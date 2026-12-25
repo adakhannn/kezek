@@ -1,13 +1,14 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 
 import { launchChecklistFixture } from '../../launchChecklistFixture';
 import { createTestQueryClient } from '../../testQueryClient';
 import { apiRequest } from '../../../lib/api';
 import ManageStaffListScreen from '../../../screens/manageStaff/ManageStaffListScreen';
 import ManageStaffNewScreen from '../../../screens/manageStaff/ManageStaffNewScreen';
+import { staffQueryKeys } from '../../../screens/manageStaff/queryKeys';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn() }));
@@ -24,8 +25,11 @@ jest.mock('../../../lib/supabase', () => {
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 let mockParams: Record<string, unknown> = {};
+/** Coming back to the screen. */
+let mockFocus: () => void = () => undefined;
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
+    useFocusEffect: (effect: () => void) => { mockFocus = effect; jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]); },
     useRoute: () => ({ params: mockParams }),
 }));
 const mockShowToast = jest.fn();
@@ -75,8 +79,8 @@ function serve(answers: Record<string, unknown> = {}) {
     });
 }
 
-const renderWithClient = (node: React.ReactElement) => render(
-    <QueryClientProvider client={createTestQueryClient()}>{node}</QueryClientProvider>,
+const renderWithClient = (node: React.ReactElement, client = createTestQueryClient()) => render(
+    <QueryClientProvider client={client}>{node}</QueryClientProvider>,
 );
 
 jest.setTimeout(20000);
@@ -122,6 +126,76 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
         expect(screen.getByText('Точный телефон или e-mail')).toBeTruthy();
         expect(screen.queryByText(/ФИО/)).toBeNull();
         expect(screen.getByTestId('manage-staff-new-create')).toBeTruthy();
+        // One line says what happens; the branch is asked when somebody is found.
+        expect(screen.getByText(/В команде он появится, когда примет его в личном кабинете/)).toBeTruthy();
+        expect(screen.queryByTestId('manage-staff-new-branch-b1')).toBeNull();
+    });
+
+    test('by account: the only one found is chosen, another search forgets the former person', async () => {
+        const person = (id: string) => ({ id, full_name: `Person ${id}`, email: `${id}@example.test`, phone: null });
+        serve({ '/api/users/search': { ok: true, items: [person('first')] }, '/api/staff/create-from-user': { ok: true, data: { status: 'pending' } } });
+        renderWithClient(<ManageStaffNewScreen />);
+        fireEvent.press(await screen.findByTestId('manage-staff-new-mode-byAccount', {}, { timeout: 5000 }));
+        const find = (q: string) => {
+            fireEvent.changeText(screen.getByTestId('manage-staff-new-query'), q);
+            fireEvent(screen.getByTestId('manage-staff-new-query'), 'submitEditing');
+        };
+        find('first@example.test');
+        expect(await screen.findByText('Person first')).toBeTruthy();
+
+        serve({ '/api/users/search': { ok: true, items: [] } });
+        find('nobody@example.test');
+        expect(await screen.findByText(/Никого не нашли/)).toBeTruthy();
+        fireEvent.press(screen.getByTestId('manage-staff-new-create'));
+        expect(mockShowToast).toHaveBeenCalledWith('Выберите пользователя', 'error');
+        expect(posted.map((p) => p.endpoint)).not.toContain('/api/staff/create-from-user');
+
+        serve({ '/api/users/search': { ok: true, items: [person('second')] }, '/api/staff/create-from-user': { ok: true, data: { status: 'pending' } } });
+        find('second@example.test');
+        expect(await screen.findByText('Person second')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('manage-staff-new-create'));
+        expect(await screen.findByText('Приглашение отправлено. Сотрудник появится в команде после подтверждения.')).toBeTruthy();
+        expect(posted.at(-1)).toEqual({ endpoint: '/api/staff/create-from-user', body: { user_id: 'second', branch_id: 'b1', is_active: true } });
+        expect(screen.queryByText('Person second')).toBeNull();
+    });
+
+    test('without a branch the screen offers the branch, and coming back with one shows the form', async () => {
+        mockBranches = [];
+        renderWithClient(<ManageStaffNewScreen />);
+        fireEvent.press(await screen.findByTestId('add-branch-first', {}, { timeout: 5000 }));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBranchEdit', route);
+        expect(screen.queryByTestId('manage-staff-new-by-name-submit')).toBeNull();
+
+        mockBranches = [{ id: 'b1', name: 'Центр' }];
+        act(() => mockFocus());
+        expect(await screen.findByTestId('manage-staff-new-by-name-submit', {}, { timeout: 5000 })).toBeTruthy();
+    });
+
+    test('opened again after a branch was added: the old empty list is read again before anything is said', async () => {
+        const client = createTestQueryClient();
+        // As in the app: what was read is fresh for five minutes.
+        client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, staleTime: 5 * 60 * 1000 } });
+        client.setQueryData([...staffQueryKeys.business('biz-1'), 'branches'], []);
+        renderWithClient(<ManageStaffNewScreen />, client);
+        expect(screen.queryByTestId('add-branch-first')).toBeNull();
+        expect(await screen.findByTestId('manage-staff-new-by-name-submit', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('add-branch-first')).toBeNull();
+    });
+
+    test('opened without a connection: that is said, not «no branch»; a card is linked without the list', async () => {
+        onlineManager.setOnline(false);
+        try {
+            const view = renderWithClient(<ManageStaffNewScreen />);
+            expect(await screen.findByText('Не удалось загрузить данные', {}, { timeout: 5000 })).toBeTruthy();
+            expect(screen.queryByTestId('add-branch-first')).toBeNull();
+            view.unmount();
+
+            mockParams = { ...route, staffId: 'st-name', staffName: 'Айгуль' };
+            renderWithClient(<ManageStaffNewScreen />);
+            expect(await screen.findByTestId('manage-staff-new-query', {}, { timeout: 5000 })).toBeTruthy();
+        } finally {
+            onlineManager.setOnline(true);
+        }
     });
 
     test('«Я сам работаю мастером» only while the owner has no card; one tap posts /api/staff/self', async () => {
@@ -138,7 +212,7 @@ describe('ManageStaffNewScreen (/dashboard/staff/new)', () => {
     test('without the offer the self action is hidden', async () => {
         renderWithClient(<ManageStaffNewScreen />);
         expect(await screen.findByTestId('manage-staff-new-by-name-submit', {}, { timeout: 5000 })).toBeTruthy();
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/overview'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/overview', { headers: { 'X-Kezek-Biz-Id': expect.any(String) } }));
         expect(screen.queryByTestId('manage-staff-new-self')).toBeNull();
     });
 

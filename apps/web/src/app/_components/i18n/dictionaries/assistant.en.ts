@@ -7,7 +7,7 @@ export const assistantEn: Record<keyof typeof assistantRu, string> = {
     'assistant.description': 'Ask about bookings, money, clients and load — the assistant answers from your business data.',
     'assistant.remaining': '{left} of {quota} left this month',
     'assistant.privacy': 'Questions are processed by an AI model of Anthropic. Do not put phone numbers or personal data of clients in your questions. The assistant can make mistakes — check important numbers in Reports.',
-    'assistant.readOnly': 'The assistant reads your data and can prepare a booking draft. A booking is made only when you press «Book» on the card.',
+    'assistant.readOnly': 'The assistant reads your data and can prepare a booking draft. A booking is made only when you press “Book” on the card.',
     'assistant.suggestions.title': 'You can ask',
     'assistant.suggestion.1': 'How did last month go compared with the month before?',
     'assistant.suggestion.2': 'Which services brought the most money in the last 30 days?',
@@ -68,5 +68,5 @@ export const assistantEn: Record<keyof typeof assistantRu, string> = {
     'assistant.draft.expired': 'The draft is out of date — more than 30 minutes have passed. Ask to prepare the booking again.',
     'assistant.draft.cancelled': 'The draft is cancelled. Write what to change.',
     'assistant.draft.error': 'Could not book. Please try again.',
-    'assistant.draft.notice': 'The booking appears only after you press «Book».',
+    'assistant.draft.notice': 'The booking appears only after you press “Book”.',
 };

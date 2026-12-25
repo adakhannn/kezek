@@ -1,5 +1,7 @@
 import { readScheduleConflicts, type ScheduleConflicts } from '@shared-client/scheduleConflicts';
 
+import { pagesChanged } from '@/lib/pagesChanged';
+
 /** A refused schedule write: the server's (localized) message and the bookings in the way. */
 export class ScheduleWriteError extends Error {
     constructor(message: string, readonly code: string | null, readonly conflicts: ScheduleConflicts) {
@@ -13,8 +15,8 @@ export async function postSchedule(endpoint: string, body: unknown, fallbackMess
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const payload = await response.json().catch(() => ({}));
-    if (response.ok && payload.ok) return;
-    throw refusal(payload, fallbackMessage);
+    if (!response.ok || !payload.ok) throw refusal(payload, fallbackMessage);
+    pagesChanged();
 }
 
 function refusal(payload: { message?: string; error?: unknown }, fallbackMessage: string) {
@@ -38,6 +40,7 @@ export async function postTimeOff(endpoint: string, body: { from: string; to: st
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.ok) throw refusal(payload, fallbackMessage);
+    pagesChanged();
     return Number(payload.data?.openBookings) || 0;
 }
 
@@ -46,4 +49,5 @@ export async function patchTimeOff(endpoint: string, body: { id: string; endEarl
     const response = await fetch(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.ok) throw refusal(payload, fallbackMessage);
+    pagesChanged();
 }

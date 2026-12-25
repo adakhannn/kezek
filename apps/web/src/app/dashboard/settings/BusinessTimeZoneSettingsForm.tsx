@@ -8,6 +8,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 /** The business's own time zone (businesses.tz, ARCH-11); `initial` is the resolved current zone. */
@@ -49,6 +50,7 @@ export function BusinessTimeZoneSettingsForm({ bizId, initial }: { bizId: string
             setTz(next);
             setSaved(next);
             setMessage({ variant: 'success', text: t('business.timeZoneSettings.saved') });
+            pagesChanged();
         } catch {
             setMessage({ variant: 'danger', text: t('business.contactSettings.networkError') });
         } finally {

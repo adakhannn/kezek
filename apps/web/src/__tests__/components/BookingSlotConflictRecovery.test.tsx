@@ -32,8 +32,9 @@ test('no number of the client: the page asks for it without an error message, an
     expect(onPhoneRequired).toHaveBeenCalledTimes(1);
     expect(showError).not.toHaveBeenCalled();
     expect(jest.mocked(createQuickHoldBooking).mock.calls[0][0]).not.toHaveProperty('client_phone');
-    await act(async () => { await result.current.createBooking(new Date('2026-10-12T03:00:00Z'), undefined, undefined, '+996555123456'); });
-    expect(jest.mocked(createQuickHoldBooking).mock.calls[1][0]).toMatchObject({ client_phone: '+996555123456', services: [{ service_id: 'service' }, { service_id: 'second' }] });
+    expect(jest.mocked(createQuickHoldBooking).mock.calls[0][0]).not.toHaveProperty('client_note');
+    await act(async () => { await result.current.createBooking(new Date('2026-10-12T03:00:00Z'), undefined, { clientPhone: '+996555123456', clientNote: 'Длинные волосы' }); });
+    expect(jest.mocked(createQuickHoldBooking).mock.calls[1][0]).toMatchObject({ client_phone: '+996555123456', client_note: 'Длинные волосы', services: [{ service_id: 'service' }, { service_id: 'second' }] });
     expect(booked).toHaveBeenCalledTimes(1);
 });
 

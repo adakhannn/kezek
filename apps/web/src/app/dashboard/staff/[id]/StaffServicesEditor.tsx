@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { durationLabel } from '@/app/b/[slug]/flow/bookingFormat';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
@@ -169,7 +170,7 @@ export default function StaffServicesEditor({
                                         {getServiceName(s)}
                                     </span>
                                     <span className="ml-2 text-xs text-[var(--text-muted)]">
-                                        {s.duration_min} {t('staff.cabinet.services.duration', 'мин')}
+                                        {durationLabel(s.duration_min, t)}
                                     </span>
                                 </div>
                                 {isChecked && (

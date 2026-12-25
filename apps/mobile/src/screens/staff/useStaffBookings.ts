@@ -17,6 +17,7 @@ function toBooking(booking: BookingRow): UpcomingBooking {
         client_name: booking.client_name,
         client_phone: booking.client_phone,
         service: Array.isArray(booking.service) ? (booking.service[0] ?? null) : booking.service,
+        ...(booking.client_note ? { clientNote: booking.client_note } : {}),
         ...(booking.source === 'walk_in' ? { walkIn: true } : {}),
     };
 }
@@ -38,6 +39,7 @@ export async function fetchStaffBookingsPage(staffId: string, tab: StaffBookings
             end_at,
             client_name,
             client_phone,
+            client_note,
             service:services(name_ru, name_ky, name_en)
         `)
         .eq('staff_id', staffId);

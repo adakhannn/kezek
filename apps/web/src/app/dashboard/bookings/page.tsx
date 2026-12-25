@@ -13,7 +13,9 @@ import { queueInUse } from '@/lib/walkInQueue/queueInUse';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export default async function Page() {
+/** ?new=1 opens «Новая запись» at once: the button on the cabinet's home page. */
+export default async function Page({ searchParams }: { searchParams?: Promise<{ new?: string | string[] }> }) {
+    const startNew = (await searchParams)?.new === '1';
     try {
         const { supabase, bizId, business } = await getBizContextForManagers();
 
@@ -64,6 +66,7 @@ export default async function Page() {
                 staff={staff || []}
                 branches={branches || []}
                 queueEnabled={queueEnabled}
+                startNew={startNew}
             />
         );
     } catch (e: unknown) {

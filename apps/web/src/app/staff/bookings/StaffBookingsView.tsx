@@ -31,6 +31,8 @@ type Booking = {
     client_id?: string | null;
     client_name: string | null;
     client_phone: string | null;
+    /** What the client asked for with this visit. */
+    client_note?: string | null;
     /** 'walk_in': a visit of the live queue. */
     source?: string | null;
     services: { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number } | null | { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number }[];
@@ -289,6 +291,12 @@ export default function StaffBookingsView({
                                                     <div className="font-medium text-[var(--text-primary)]">{businessName}</div>
                                                 </div>
                                             </div>
+                                            {booking.client_note ? (
+                                                <div className="text-sm" data-testid="staff-booking-note">
+                                                    <div className="mb-1 text-[var(--text-muted)]">{t('booking.note.team')}</div>
+                                                    <div className="break-words font-medium text-[var(--text-primary)]">{booking.client_note}</div>
+                                                </div>
+                                            ) : null}
                                         </div>
 
                                         <div className="flex gap-2 sm:flex-col">

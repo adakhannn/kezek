@@ -15,6 +15,8 @@ export type DeskService = { name_ru: string; name_ky: string | null; name_en: st
 export type DeskBooking = {
     id: string; status: string; start_at: string; end_at: string; staff_id: string | null; staff_name: string | null;
     client_name: string | null; client_phone_masked: string | null; services: DeskService[];
+    /** What the client asked for with this visit. */
+    client_note: string | null;
     /** A ticket of the live queue: the queue's own buttons serve it, not «Пришёл». */
     walk_in: boolean;
 };
@@ -28,7 +30,7 @@ export type DeskOptions = { services: Array<DeskService & { id: string; duration
 
 const DAY_LIMIT = 500;
 const SERVICE = 'name_ru, name_ky, name_en';
-const COLUMNS = `id, status, start_at, end_at, staff_id, client_id, client_name, client_phone, source,
+const COLUMNS = `id, status, start_at, end_at, staff_id, client_id, client_name, client_phone, client_note, source,
     services:services!bookings_service_id_fkey(${SERVICE}), staff:staff!bookings_staff_id_fkey(full_name, user_id),
     booking_services(order_index, service:services(${SERVICE}))`;
 
@@ -36,7 +38,7 @@ type Named = { name_ru: string | null; name_ky: string | null; name_en: string |
 type Master = { full_name: string | null; user_id: string | null };
 type Row = {
     id: string; status: string; start_at: string; end_at: string; staff_id: string | null; client_id: string | null;
-    client_name: string | null; client_phone: string | null; source: string | null;
+    client_name: string | null; client_phone: string | null; client_note: string | null; source: string | null;
     services: Named | Named[] | null; staff: Master | Master[] | null;
     booking_services: Array<{ order_index: number | null; service: Named | Named[] | null }> | null;
 };
@@ -63,6 +65,7 @@ function toDeskBooking(row: Row, profiles: Map<string, Profile>): DeskBooking {
         client_name: row.client_name?.trim() || profile?.full_name?.trim() || null,
         client_phone_masked: maskClientPhone(row.client_phone?.trim() || profile?.phone),
         services: several.length ? several : service(one(row.services)),
+        client_note: row.client_note?.trim() || null,
         walk_in: row.source === 'walk_in',
     };
 }

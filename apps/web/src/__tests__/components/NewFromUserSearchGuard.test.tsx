@@ -22,14 +22,15 @@ const fetchMock = jest.fn();
 beforeEach(() => {jest.clearAllMocks();global.fetch=fetchMock;});
 afterEach(cleanup);
 
-test.each(['ru','en','ky'] as const)('manual-override guidance and identifier hint use the %s dictionary once', (locale) => {
+test.each(['ru','en','ky'] as const)('one line says what happens, and nothing else is asked before a search, in %s', (locale) => {
     mockLocale=locale;
     const {container}=render(<NewFromUser branches={[{id:'branch',name:'LIVE TEST Branch'}]} />);
     const dictionary: Record<string,string> = dictionaries[locale];
-    expect(dictionary['staff.new.manualOverride.title']).toEqual(expect.any(String));
-    expect(dictionary['staff.new.manualOverride.message']).toEqual(expect.any(String));
-    expect(screen.getByRole('status').textContent).toContain(dictionary['staff.new.manualOverride.title']);
-    expect(screen.getByRole('status').textContent).toContain(dictionary['staff.new.manualOverride.message']);
+    expect(screen.getByText(dictionary['staff.new.byAccount.hint'])).toBeTruthy();
+    // The words above the field are its name.
+    expect(screen.getByLabelText(dictionary['staff.new.search.label'],{exact:false})).toBe(screen.getByRole('textbox'));
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button',{name:dictionary['staff.new.link.submit']})).toBeNull();
     const hint=container.querySelector('label span');
     expect(hint?.textContent?.trim()).toBe(dictionary['staff.new.search.hint']);
     expect(hint?.textContent).not.toContain('((');
@@ -57,8 +58,30 @@ test('whitespace lookup removes prior rows and cannot silently reuse a previousl
     fireEvent.click(screen.getByRole('button',{name:'Найти'}));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('LIVE TEST Known')).toBeNull();
-    fireEvent.click(screen.getByRole('button',{name:'Добавить сотрудника'}));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Nobody is found, so there is nobody to invite.
+    expect(screen.queryByRole('button',{name:'Отправить приглашение'})).toBeNull();
+});
+
+test('another search never keeps the person of the former one: the invitation goes to who is shown', async () => {
+    mockLocale='ru';
+    const answer=(items:unknown[])=>({json:async()=>({ok:true,items})});
+    const person=(id:string)=>({id,full_name:`LIVE TEST ${id}`,email:`${id}@example.test`,phone:null});
+    fetchMock.mockResolvedValueOnce(answer([person('first')])).mockResolvedValueOnce(answer([])).mockResolvedValueOnce(answer([person('second')]))
+        .mockResolvedValueOnce({json:async()=>({ok:true,data:{status:'pending'}})});
+    render(<NewFromUser branches={[{id:'branch',name:'LIVE TEST Branch'}]} />);
+    const find=(q:string)=>{fireEvent.change(screen.getByRole('textbox'),{target:{value:q}});fireEvent.click(screen.getByRole('button',{name:'Найти'}));};
+    find('first@example.test');
+    // The only one found is already chosen.
+    expect((await screen.findByRole('radio') as HTMLInputElement).checked).toBe(true);
+    find('nobody@example.test');
+    expect(await screen.findByText(staffRu['staff.new.table.empty.noResults'])).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'Отправить приглашение'})).toBeNull();
+    find('second@example.test');
+    await screen.findByText('LIVE TEST second');
+    fireEvent.click(screen.getByRole('button',{name:'Отправить приглашение'}));
+    expect(await screen.findByText(staffRu['staff.new.invitation.sent'])).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({user_id:'second',branch_id:'branch',is_active:true});
+    expect(screen.queryByText('LIVE TEST second')).toBeNull();
 });
 
 test('local empty-query validation follows a locale switch without repeating the search', () => {
@@ -82,7 +105,7 @@ test.each(['ru','en','ky'] as const)('creating from an account shows the pending
     fireEvent.change(screen.getByRole('textbox'),{target:{value:'known@example.test'}});
     fireEvent.click(screen.getByRole('button',{name:dictionary['staff.new.search.button']}));
     fireEvent.click(await screen.findByRole('radio'));
-    fireEvent.click(screen.getByRole('button',{name:dictionary['staff.new.create.button']}));
+    fireEvent.click(screen.getByRole('button',{name:dictionary['staff.new.link.submit']}));
     expect(await screen.findByText(dictionary['staff.new.invitation.sent'])).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({user_id:'known',branch_id:'branch',is_active:true});
     expect(screen.getByRole('button',{name:dictionary['staff.new.invitation.toList']})).toBeTruthy();

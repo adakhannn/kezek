@@ -203,6 +203,15 @@ describe('StaffScreen', () => {
         expect(String(bookings.select.mock.calls[0][0])).toMatch(/\bsource\b/);
     });
 
+    test('the master reads what the client asked for', async () => {
+        const bookings = mockBookingsQuery([{ ...booking('b-note', 'Стрижка'), client_note: 'Длинные волосы' }, booking('b-plain', 'Борода')]);
+        mockedSupabase.from.mockImplementation((table: string) => (table === 'staff' ? staffCardsQuery([staffCard({ id: 'staff-1', full_name: 'Adakhan' })]) : bookings));
+        renderWithProviders(<StaffScreen />);
+        expect(await screen.findByText('Пожелание клиента: Длинные волосы')).toBeTruthy();
+        expect(screen.queryByTestId('staff-booking-note-b-plain')).toBeNull();
+        expect(String(bookings.select.mock.calls[0][0])).toMatch(/\bclient_note\b/);
+    });
+
     test('navigates to key staff actions', async () => {
         mockedSupabase.from.mockImplementation((table: string) => {
             if (table === 'staff') {

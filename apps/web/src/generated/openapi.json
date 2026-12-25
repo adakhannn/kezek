@@ -11,7 +11,7 @@
       "description": "Same origin. Clients configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "886921266751de99f0e47fe830170f53f82cd2c695098ad1449cbe26013ceb52",
+  "x-reviewed-source-sha256": "e9d6f388f2188ff70a0d76c9d059f6fd7bc344f22542781f743263771927461e",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -146,6 +146,11 @@
             "type": "string",
             "pattern": "^\\+[1-9]\\d{7,14}$",
             "description": "The number of a client whose account has none (400 client_phone_required). Kept in an empty profile."
+          },
+          "client_note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "What the client asks for with this visit. Kept as one line; a blank one is not kept. Not a part of the request identity."
           }
         },
         "required": [
@@ -217,6 +222,11 @@
             "format": "email",
             "maxLength": 255,
             "nullable": true
+          },
+          "client_note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "What the client asks for with this visit. Kept as one line; a blank one is not kept. Not a part of the request identity."
           }
         },
         "required": [
@@ -587,7 +597,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 455,
+  "x-explicit-operation-count": 456,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -8463,6 +8473,35 @@
         },
         "x-next-route": "/api/public/salons/[slug]/assistant/staff/messages",
         "x-source-file": "apps/web/src/app/api/public/salons/[slug]/assistant/staff/messages/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/public/salons/{slug}/hours": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/public/salons/[slug]/hours",
+        "x-source-file": "apps/web/src/app/api/public/salons/[slug]/hours/route.ts",
         "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },

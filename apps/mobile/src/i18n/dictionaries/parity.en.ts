@@ -230,9 +230,9 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.selectBranchFirst': 'Choose a branch first',
     'parity.staffBooking.noServicesInBranch': 'This branch has no active services',
     'parity.staffBooking.time': 'Time',
-    'parity.staffBooking.loadingSlots': 'Loading slots…',
+    'parity.staffBooking.loadingSlots': 'Looking for free times…',
     'parity.staffBooking.slotsLoadError': 'Could not load free times',
-    'parity.staffBooking.noSlots': 'No free slots',
+    'parity.staffBooking.noSlots': 'No free times',
     'parity.staffBooking.client': 'Client details',
     'parity.staffBooking.clientDescription': 'Enter the details of a client who calls or comes in person',
     'parity.staffBooking.clientName': 'Name',
@@ -243,7 +243,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.success': 'Booking #{id} created',
     'parity.staffBooking.errors.generic': 'Could not create the booking',
     'parity.staffBooking.errors.selectService': 'Choose at least one service',
-    'parity.staffBooking.errors.noSlots': 'No free slots',
+    'parity.staffBooking.errors.noSlots': 'No free times',
     'parity.staffBooking.loadError': 'Could not load the branches and services',
 
     // Staff: own services (web staff cabinet "Мои услуги")
@@ -253,6 +253,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffServices.empty': 'No assigned services',
     'parity.staffServices.duration': '{minutes} min',
     'parity.staffServices.priceBetween': '{from}–{to} som',
+    'parity.staffServices.priceValue': '{price} som',
     'parity.staffServices.priceFromValue': 'from {price} som',
     'parity.staffServices.priceToValue': 'up to {price} som',
 

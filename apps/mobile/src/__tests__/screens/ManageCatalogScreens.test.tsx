@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -33,8 +33,8 @@ const overview = {
     bizCity: null,
 };
 
-function renderWith(node: React.ReactElement) {
-    return render(<QueryClientProvider client={createTestQueryClient()}>{node}</QueryClientProvider>);
+function renderWith(node: React.ReactElement, client = createTestQueryClient()) {
+    return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 
 // The screens get navigation/route from the stack; the tests pass the parts they use.
@@ -45,7 +45,50 @@ beforeEach(() => {
     mockConfirm.mockResolvedValue(true);
 });
 
+describe('a read that cannot start or fails', () => {
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('opened without a connection the lists and the forms say so instead of crashing; the connection brings them', async () => {
+        onlineManager.setOnline(false);
+        api.mockResolvedValue({ ok: true, data: overview });
+        const list = renderWith(<ServicesScreen {...props(params)} />);
+        expect(await screen.findByText('Не удалось загрузить данные')).toBeTruthy();
+        act(() => onlineManager.setOnline(true));
+        expect(await screen.findByText('Стрижка')).toBeTruthy();
+        list.unmount();
+
+        onlineManager.setOnline(false);
+        for (const node of [<ServiceEditScreen {...props(params)} />, <BranchesScreen {...props(params)} />, <BusinessSettingsScreen {...props(params)} />]) {
+            const view = renderWith(node);
+            expect(await screen.findByText('Не удалось загрузить данные')).toBeTruthy();
+            view.unmount();
+        }
+    });
+
+    test('a form that is being filled in stays when a later read of it fails; a list says so', async () => {
+        const client = createTestQueryClient();
+        api.mockResolvedValue({ ok: true, data: overview });
+        const form = renderWith(<ServiceEditScreen {...props(params)} />, client);
+        fireEvent.changeText(await screen.findByTestId('service-name-ru'), 'Укладка');
+        api.mockRejectedValue(new Error('synthetic'));
+        await act(async () => { await client.refetchQueries(); });
+        expect(screen.getByDisplayValue('Укладка')).toBeTruthy();
+        form.unmount();
+
+        renderWith(<ServicesScreen {...props(params)} />, client);
+        expect(await screen.findByText('Не удалось загрузить данные')).toBeTruthy();
+    });
+});
+
 describe('ServicesScreen (/dashboard/services)', () => {
+    test('one filled price is the price, none is no sum', async () => {
+        const [cut, beard] = overview.services;
+        api.mockResolvedValue({ ok: true, data: { ...overview, services: [{ ...cut, price_from: 0, price_to: 700 }, { ...beard, price_from: 0, price_to: 0 }] } });
+        renderWith(<ServicesScreen {...props(params)} />);
+        expect(await screen.findByText('45 мин · 700 сом')).toBeTruthy();
+        expect(screen.getByText('30 мин')).toBeTruthy();
+    });
+
     test('lists the grouped services with branches, status and price; filters by branch', async () => {
         api.mockResolvedValue({ ok: true, data: overview });
         renderWith(<ServicesScreen {...props(params)} />);

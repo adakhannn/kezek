@@ -5,7 +5,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { DeskEmptyDay } from './DeskEmptyDay';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { priceLabel } from '@/app/b/[slug]/flow/bookingFormat';
+import { durationLabel, priceLabel } from '@/app/b/[slug]/flow/bookingFormat';
 import { freeCountText } from '@/app/b/[slug]/flow/timeStepModel';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +21,10 @@ type Props = {
         id: string; name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number;
         price_from?: number | null; price_to?: number | null;
     }[];
+    /** The branch has services: with none in `services` it is the chosen master who does not have any ticked. */
+    branchHasServices: boolean;
+    /** What the reader can do about it: only the owner opens the master's page. */
+    noMasterServicesHint?: string;
     branchId: string; date: string; staffId: string; serviceId: string; slotStartISO: string;
     today: string; tomorrow: string; timezone: string;
     slots: DashboardSlot[]; slotsLoading: boolean; disabled: boolean;
@@ -42,6 +46,7 @@ export function QuickDeskBookingFields(props: Props) {
         slotsError = false, staffError = false, servicesError = false, dayHints = true } = props;
     const { t, locale } = useLanguage();
     const ready = !!(branchId && date && staffId && serviceId);
+    const noServices = Boolean(staffId) && !services.length && !servicesError;
     return (
         <div className="space-y-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
             <Select label={t('bookings.desk.branch', 'Филиал')} value={branchId}
@@ -69,12 +74,13 @@ export function QuickDeskBookingFields(props: Props) {
                     onRetry={props.onRetryStaff} />
             ) : null}
             <Select label={t('bookings.desk.service', 'Услуга')} value={serviceId}
+                helperText={noServices && props.branchHasServices ? props.noMasterServicesHint : undefined}
                 onChange={event => props.setServiceId(event.target.value)} disabled={disabled || !staffId || servicesError}>
-                <option value="">{t(staffId && !services.length && !servicesError ? 'bookings.desk.noServices' : 'bookings.desk.selectService', 'Выбери услугу')}</option>
+                <option value="">{t(!noServices ? 'bookings.desk.selectService' : props.branchHasServices ? 'bookings.desk.noMasterServices' : 'bookings.desk.noServices')}</option>
                 {services.map(service => <option key={service.id} value={service.id}>
                     {[
                         (locale === 'ky' ? service.name_ky : locale === 'en' ? service.name_en : service.name_ru) || service.name_ru,
-                        `${service.duration_min} ${t('staff.cabinet.services.duration')}`,
+                        durationLabel(service.duration_min, t),
                         priceLabel(service.price_from, service.price_to, t),
                     ].filter(Boolean).join(' · ')}
                 </option>)}

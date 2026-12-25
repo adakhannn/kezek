@@ -172,7 +172,7 @@ export default function Client({
                         <svg className="h-5 w-5 text-[var(--accent-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                         </svg>
-                        {t('staff.slots.filters.title', 'Фильтры свободных слотов')}
+                        {t('staff.slots.filters.title', 'Филиал, услуга и день')}
                     </h2>
                     <div className="grid gap-4 sm:grid-cols-3">
                         <div>
@@ -270,7 +270,7 @@ export default function Client({
                                 {t('booking.noSlots', 'На этот день нет свободного времени. Выберите другой день или мастера.')}
                             </p>
                             <p className="text-xs text-[var(--text-muted)]">
-                                {t('staff.slots.noSlotsHint', 'Нет свободных слотов на выбранные параметры. Попробуйте выбрать другой день или услугу.')}
+                                {t('staff.slots.noSlotsHint', 'Попробуйте другой день или другую услугу.')}
                             </p>
                         </div>
                     )}
@@ -279,7 +279,7 @@ export default function Client({
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
                                 <p className="text-sm text-[var(--text-secondary)]">
-                                    {t('staff.slots.found', 'Найдено свободных слотов:')}{' '}
+                                    {t('staff.slots.found', 'Вариантов времени:')}{' '}
                                     <span className="font-semibold text-[var(--text-primary)]">
                                         {uniq.length}
                                     </span>

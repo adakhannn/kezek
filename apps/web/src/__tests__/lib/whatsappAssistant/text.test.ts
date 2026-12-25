@@ -43,9 +43,9 @@ describe('salon code', () => {
 
 describe('commands and language', () => {
     test('STOP / START / another salon / cancel in three languages', () => {
-        for (const stop of ['STOP', 'стоп', 'Стоп!', 'токто', 'unsubscribe']) expect(isStopText(stop)).toBe(true);
+        for (const stop of ['STOP', 'стоп', 'Стоп!', 'токто', 'unsubscribe', '«стоп»', '“stop”.']) expect(isStopText(stop)).toBe(true);
         expect(isStopText('стоп-кран')).toBe(false);
-        for (const start of ['START', 'старт', 'баштоо']) expect(isStartText(start)).toBe(true);
+        for (const start of ['START', 'старт', 'баштоо', '«старт»']) expect(isStartText(start)).toBe(true);
         for (const another of ['Другой салон', 'сменить салон', 'another salon', 'башка салон', 'салонду алмаштыруу']) expect(isSwitchSalonText(another)).toBe(true);
         for (const cancel of ['отмена', 'Нет', 'cancel', 'жок']) expect(isCancelText(cancel)).toBe(true);
     });

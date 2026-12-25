@@ -67,7 +67,7 @@ export function ServiceMastersSection({ bizId, serviceId, branchId }: { bizId: s
         <Section title={t('catalog.services.masters.title')} gap={0}>
             {query.isLoading ? (
                 <SkeletonList rows={2} />
-            ) : query.error ? (
+            ) : query.error || !query.data ? (
                 <ErrorState
                     compact
                     title={t('catalog.app.loadError')}
@@ -75,14 +75,14 @@ export function ServiceMastersSection({ bizId, serviceId, branchId }: { bizId: s
                     retryLabel={t('catalog.app.retry')}
                     onRetry={() => void query.refetch()}
                 />
-            ) : (query.data?.staff.length ?? 0) === 0 ? (
+            ) : query.data.staff.length === 0 ? (
                 <Card variant="plain" padding="md">
                     <Text style={ui.muted}>{t('catalog.services.masters.empty')}</Text>
                 </Card>
             ) : (
                 <Card variant="plain" padding="md" style={styles.group}>
-                    {query.data!.staff.map((member) => {
-                        const checked = query.data!.allowed.includes(member.id);
+                    {query.data.staff.map((member) => {
+                        const checked = query.data.allowed.includes(member.id);
                         return (
                             <CheckboxRow
                                 key={member.id}

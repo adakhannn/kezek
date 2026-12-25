@@ -16,6 +16,7 @@ export const managerRu = {
     'manager.manage.selectError': 'Не удалось открыть раздел этого бизнеса. Проверьте соединение и попробуйте ещё раз.',
     'manager.manage.sectionTitle': 'Управление',
     'manager.feed.allBookings': 'Все записи',
+    'manager.feed.showAll': 'Показать все',
     'manager.role.owner': 'Владелец',
     'manager.role.admin': 'Администратор',
     'manager.action.confirm': 'Подтвердить',

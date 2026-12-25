@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 import type { PublicContactFields } from '@/lib/businessContacts';
+import { pagesChanged } from '@/lib/pagesChanged';
 import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 type Initial = {
@@ -92,6 +93,7 @@ export default function BranchForm({
             }
             // A new branch: the list shows the next launch step (LaunchNextStepNotice).
             r.push(form.id ? '/dashboard/branches' : '/dashboard/branches?saved=1');
+            pagesChanged();
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {
@@ -139,9 +141,11 @@ export default function BranchForm({
                         }
                     }}
                 />
-                <div className="text-xs text-[var(--text-muted)]">
-                    {t('branches.form.coordinates', 'Координаты:')} {lat ? lat.toFixed(6) : '—'}, {lon ? lon.toFixed(6) : '—'}
-                </div>
+                {lat && lon ? (
+                    <div className="text-xs text-[var(--text-muted)]">
+                        {t('branches.form.coordinates', 'Координаты:')} {lat.toFixed(6)}, {lon.toFixed(6)}
+                    </div>
+                ) : null}
             </div>
 
             {form.id ? (
@@ -166,7 +170,7 @@ export default function BranchForm({
                 label={t('branches.form.address', 'Адрес')}
                 value={form.address ?? ''}
                 onChange={(e)=>setForm(f=>({...f, address: e.target.value || null }))}
-                placeholder={t('branches.form.addressPlaceholder', 'Адрес будет определен автоматически при выборе на карте')}
+                placeholder={t('branches.form.addressPlaceholder', 'Например: ул. Ленина, 205')}
                 helperText={t('branches.form.addressManualHint', 'Адрес можно выбрать на карте или ввести вручную')}
             />
 
@@ -176,7 +180,7 @@ export default function BranchForm({
                         {t('branches.form.contacts.title', 'Контакты филиала')}
                     </h2>
                     <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                        {t('branches.form.contacts.description', 'Укажите публичные контакты этой локации. Пустые поля могут наследоваться от бизнеса.')}
+                        {t('branches.form.contacts.description', 'Эти контакты клиенты видят у филиала.')}
                     </p>
                 </div>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-[var(--surface-emphasis)] p-3">

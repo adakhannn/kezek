@@ -50,6 +50,9 @@ export { BOOKING_HORIZON_DAYS, BOOKING_LIMIT_ERROR_KEYS, bookingLimitErrorKey } 
 // The person a booking is made for
 export { PERSON_NAME_MAX, normalizePersonName } from './visitor';
 
+// What the client asks for with the visit
+export { CLIENT_NOTE_MAX, normalizeClientNote } from './clientNote';
+
 // The reason of a cancellation by the business
 export type { CancelReason, CancelReasonCode, CancelledBy } from './cancellation';
 export {

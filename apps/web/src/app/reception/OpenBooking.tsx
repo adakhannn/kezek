@@ -80,6 +80,7 @@ export function OpenBooking({ id, request, timeZone, onBack }: { id: string; req
                 </div>
                 <div className={row}><dt className={term}>{t('administrator.service')}</dt><dd className={value}>{deskServices(booking.services, locale)}</dd></div>
                 <div className={row}><dt className={term}>{t('administrator.master')}</dt><dd className={value}>{booking.staff_name || t('administrator.noMaster')}</dd></div>
+                {booking.client_note ? <div className={row}><dt className={term}>{t('booking.note.team')}</dt><dd className={value}>{booking.client_note}</dd></div> : null}
             </dl>
             {error ? <AlertBanner variant="danger" message={error} /> : null}
             <div className="flex flex-col gap-2">

@@ -99,7 +99,7 @@ export const adminCatalogRu = {
     'admin.branchForm.coordinates': 'Координаты: {lat}, {lon}',
     'admin.branchForm.mapHint': 'Кликните на карте, чтобы установить метку. Адрес заполнится автоматически.',
     'admin.branchForm.address': 'Адрес',
-    'admin.branchForm.addressPlaceholder': 'Адрес будет заполнен автоматически при выборе на карте',
+    'admin.branchForm.addressPlaceholder': 'Например: ул. Ленина, 205',
     'admin.branchForm.addressHelper': 'Адрес можно выбрать на карте или ввести вручную',
     'admin.branchForm.linksTitle': 'Ссылки филиала',
     'admin.branchForm.linksHint': 'Эти ссылки будут видны клиентам на публичной странице бизнеса.',

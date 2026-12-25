@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { pagesChanged } from '@/lib/pagesChanged';
 
 export default function DeleteBranchButton({ id }: { id: string }) {
     const r = useRouter();
@@ -58,6 +59,7 @@ export default function DeleteBranchButton({ id }: { id: string }) {
             toast.showSuccess(t('branches.delete.success', 'Филиал удален'));
             setConfirmOpen(false);
             r.push('/dashboard/branches');
+            pagesChanged();
         } finally {
             setLoading(false);
         }

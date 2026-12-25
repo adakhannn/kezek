@@ -166,7 +166,7 @@ function UsageRow({ label, used, limit, testId, state, resetsAt }: {
         <div data-testid={testId} data-state={state}>
             <div className="flex items-baseline justify-between gap-2">
                 <span className="type-body text-[var(--text-primary)]">{label}</span>
-                <span className={clsx('type-caption', over || exhausted ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
+                <span className={clsx('type-caption shrink-0 whitespace-nowrap', over || exhausted ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
                     {value}
                 </span>
             </div>

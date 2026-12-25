@@ -75,6 +75,19 @@ describe('QuickDesk load failures', () => {
         expect(mockServiceStaffState.retry).toHaveBeenCalledTimes(1);
     });
 
+    test('no services to choose: the master has none ticked, or the branch has none', () => {
+        // Only a colleague does the service.
+        Object.assign(mockServiceStaffState, { serviceToStaffMap: new Map([['service1', new Set(['staff2'])]]) });
+        const { rerender } = render(<QuickDesk {...props} />);
+        choose('Филиал', 'branch1'); choose('Мастер', 'staff1');
+        expect(screen.getByRole('option', { name: 'У мастера не отмечены услуги' })).toBeTruthy();
+        expect(screen.getByText('Отметьте услуги на странице мастера.')).toBeTruthy();
+
+        rerender(<QuickDesk {...props} services={[{ ...props.services[0], branch_id: 'branch2' }]} />);
+        expect(screen.getByRole('option', { name: bookingsRu['bookings.desk.noServices'] })).toBeTruthy();
+        expect(screen.queryByText('Отметьте услуги на странице мастера.')).toBeNull();
+    });
+
     test('failed transfers offer no masters and show a retry', () => {
         mockTransfersState.error = 'synthetic';
         render(<QuickDesk {...props} />);

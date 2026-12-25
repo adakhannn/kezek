@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { closuresAheadNotices, weekHoursLines } from '@shared-client/branchHours';
+import { closureSentences } from '@shared-client/branchClosures';
 import type { RankingBadge } from '@shared-client/rankings';
 import { sameText } from '@shared-client/sameText';
 import { useState } from 'react';
@@ -30,6 +32,7 @@ import {
     type DirectoryLinkKey,
     type PublicContacts,
 } from '../businessPageModel';
+import type { BranchHoursInfo } from './salonHours';
 import type { ServiceGroup } from './salonModel';
 import { salonStyles as styles } from './salonStyles';
 
@@ -183,7 +186,15 @@ const DIRECTORY_LINK_LABELS: Record<DirectoryLinkKey, MobileI18nKey> = {
  * salon's directory links under it. The route opens the branch's own map link (2ГИС, Google, Яндекс)
  * or, without one, the app's map.
  */
-export function BranchRow({ business, branch, onOpenMap }: { business: BusinessPageBusiness; branch: BusinessPageBranch; onOpenMap: () => void }) {
+export function BranchRow({ business, branch, hours = null, today, onOpenMap }: {
+    business: BusinessPageBusiness;
+    branch: BusinessPageBranch;
+    /** The hours by weekday and the closed dates; null while they load or when they could not be read. */
+    hours?: BranchHoursInfo | null;
+    /** The salon's own calendar day. */
+    today: string;
+    onOpenMap: () => void;
+}) {
     const { t, locale } = useLanguage();
     const links = sanitizeDirectoryLinks(branch.directory_links);
     const linkKeys = DIRECTORY_LINK_KEYS.filter((key) => links[key]);
@@ -217,6 +228,7 @@ export function BranchRow({ business, branch, onOpenMap }: { business: BusinessP
                     />
                 ) : null}
             </View>
+            {hours ? <BranchHours hours={hours} today={today} /> : null}
             {linkKeys.length > 0 ? (
                 <View style={styles.chips}>
                     {linkKeys.map((key) => (
@@ -224,6 +236,30 @@ export function BranchRow({ business, branch, onOpenMap }: { business: BusinessP
                     ))}
                 </View>
             ) : null}
+        </View>
+    );
+}
+
+/** «Пн–Пт 09:00–20:00», «Сб 10:00–18:00», «Вс выходной» with today in ink, and the dates the branch is closed for in the next two weeks. */
+function BranchHours({ hours, today }: { hours: BranchHoursInfo; today: string }) {
+    const { t, locale } = useLanguage();
+    const lines = weekHoursLines(hours.week, locale, today);
+    const closed = closuresAheadNotices(hours.closures, today, locale, t);
+    if (!lines.length && !closed.length) return null;
+    const said = lines.map((line) => ({ ...line, label: line.daily ? t('discovery.salon.hoursDaily') : line.days, text: line.allDay ? t('discovery.salon.hoursAllDay') : line.hours ?? t('discovery.salon.hoursDayOff') }));
+    return (
+        <View style={styles.hours} testID="business-branch-hours">
+            {said.length > 0 ? (
+                <View accessible accessibilityLabel={`${t('discovery.salon.hours')}: ${said.map((line) => `${line.label} ${line.text}`).join('; ')}`}>
+                    {said.map((line) => (
+                        <View key={line.days} style={styles.hoursLine}>
+                            <Text style={[styles.hoursDays, line.today ? styles.hoursToday : null]}>{line.label}</Text>
+                            <Text style={[styles.hoursText, line.today ? styles.hoursToday : null]}>{line.text}</Text>
+                        </View>
+                    ))}
+                </View>
+            ) : null}
+            {closed.map((notice) => <Text key={notice.text} style={styles.hoursClosed}>{closureSentences(notice.text, notice.note)}</Text>)}
         </View>
     );
 }

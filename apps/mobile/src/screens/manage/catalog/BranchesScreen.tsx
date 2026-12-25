@@ -61,9 +61,8 @@ export default function BranchesScreen({ navigation, route }: Props) {
     const add = () => navigation.navigate('ManageBranchEdit', { bizId, bizName, tz });
 
     return (
-        <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-            {() => {
-                const data = query.data!;
+        <QueryState query={query}>
+            {(data) => {
                 const limitReached = !data.canCreateBranch && data.branches.length >= data.branchLimit;
                 // After the tariffs launch the plan sets the limit: the notice leads to «Тариф», as in the staff list.
                 const planLimitText = branchPlanLimitText(data.planLimits, data.branchLimit, t);

@@ -3,11 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getT } from '@/app/_components/i18n/server';
 import { BusinessContactSettingsForm } from '@/app/dashboard/settings/BusinessContactSettingsForm';
+import { PAGES_CHANGED_EVENT } from '@/lib/pagesChanged';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 beforeEach(() => {
     jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t: getT('ru') } as ReturnType<typeof useLanguage>);
 });
+
+// The other pages, kept for Back, show the contacts too.
+const heard = jest.fn();
+beforeEach(() => { heard.mockReset(); window.addEventListener(PAGES_CHANGED_EVENT, heard); });
+afterEach(() => window.removeEventListener(PAGES_CHANGED_EVENT, heard));
 
 const initial = {contact_phone:'+996500574029',contact_whatsapp:'',contact_email:'',website_url:''};
 test.each([
@@ -31,9 +37,11 @@ it('allows correction after an error and displays the saved server values', asyn
     fireEvent.change(screen.getByLabelText('Сайт'),{target:{value:'http://example.invalid'}});
     fireEvent.click(screen.getByRole('button',{name:'Сохранить контакты'}));
     await screen.findByText('HTTPS required');
+    expect(heard).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Сайт'),{target:{value:''}});
     fireEvent.click(screen.getByRole('button',{name:'Сохранить контакты'}));
     await screen.findByText('Публичные контакты сохранены');
+    expect(heard).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('HTTPS required')).toBeNull();
     expect((screen.getByLabelText('Сайт') as HTMLInputElement).value).toBe('');
 });

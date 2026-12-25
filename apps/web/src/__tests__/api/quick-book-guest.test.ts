@@ -51,6 +51,16 @@ test('«Любой мастер» goes on as such; the answer names the one who 
     expect(supabase.rpc.mock.calls[0][1].p_payload).toMatchObject({ staff_id: payload.staff_id, any_staff: true });
 });
 
+test('«Пожелание» goes on as one line, an empty one is not sent, a longer one than the field allows is refused', async () => {
+    await expectSuccessResponse(await POST(request({ ...payload, client_note: '  Длинные волосы,\n\tбез разговоров ' })));
+    expect(supabase.rpc.mock.calls[0][1].p_payload.client_note).toBe('Длинные волосы, без разговоров');
+    await expectSuccessResponse(await POST(request({ ...payload, client_note: ' \n ' })));
+    expect(supabase.rpc.mock.calls[1][1].p_payload).not.toHaveProperty('client_note');
+    await expectErrorResponse(await POST(request({ ...payload, client_note: 'я'.repeat(301) })), 400, 'validation');
+    await expectErrorResponse(await POST(request({ ...payload, client_note: { text: 'Длинные волосы' } })), 400, 'validation');
+    expect(supabase.rpc).toHaveBeenCalledTimes(2);
+});
+
 test('normalizes a complex request to one atomic payload', async () => {
     const { service_id, ...base } = payload;
     const services = [{ service_id, duration_min: 30, order_index: 0 }, { service_id, duration_min: 15, order_index: 1 }];

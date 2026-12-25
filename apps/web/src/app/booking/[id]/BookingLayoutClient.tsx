@@ -57,6 +57,8 @@ type BookingLayoutProps = {
     masterAvatarUrl?: string | null;
     /** The client's own booking for someone else: the person who comes. */
     visitorName?: string | null;
+    /** What the client asked for with this visit; a guest's page, open to whoever has the link, does not get it. */
+    clientNote?: string | null;
     startAt: Date;
     endAt?: Date | null;
     status: string;
@@ -128,6 +130,9 @@ function Icon({ children }: { children: ReactNode }) {
 const tileClass =
     'flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-card)] bg-[var(--surface-raised)] px-2 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-emphasis)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
 
+/** A link inside a row: the row's own padding is part of it, so a finger does not have to hit one line of text. */
+const ROW_LINK = '-mb-3 block py-3 text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
+
 function DetailRow({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
     return (
         <div className="flex items-start justify-between gap-4 px-4 py-3" data-testid={testId}>
@@ -148,6 +153,7 @@ export default function BookingLayoutClient({
     services,
     masterName,
     visitorName = null,
+    clientNote = null,
     masterAvatarUrl = null,
     startAt,
     endAt,
@@ -200,6 +206,9 @@ export default function BookingLayoutClient({
     const directions = place ? directionsUrl(place) : null;
     const branchMap = place ? mapUrl(place) : null;
     const callHref = phone ? phoneHref(phone.replace(/[^\d+]/g, '')) : null;
+    // Whom the team expects, as in the app: the name and the phone the salon already has in its own lists.
+    const expected = viewer === 'staff' ? { name: clientCard?.clientName?.trim() || null, phone: clientCard?.clientPhone?.trim() || null } : null;
+    const teamClient = expected?.name || expected?.phone ? expected : null;
     const whatsappHref = whatsapp?.replace(/\D/g, '') ? whatsAppHref(whatsapp) : null;
     const newTab = t('booking.visit.newTab', 'откроется в новой вкладке');
     const directionsLabel = t('booking.visit.quick.directions', 'Маршрут');
@@ -476,10 +485,18 @@ export default function BookingLayoutClient({
                     {greeted && visitorName ? (
                         <DetailRow label={t('booking.review.visitor', 'Кто придёт')} testId="booking-details-visitor">{visitorName}</DetailRow>
                     ) : null}
+                    {teamClient ? (
+                        <DetailRow label={t('booking.toDecide.client')} testId="booking-details-client">
+                            {teamClient.name ? <span className="block break-words">{teamClient.name}</span> : null}
+                            {teamClient.phone ? (
+                                <a href={phoneHref(teamClient.phone)} className={`kz-tabular text-sm ${ROW_LINK} ${teamClient.name ? '-mt-2' : '-mt-3'}`}>{teamClient.phone}</a>
+                            ) : null}
+                        </DetailRow>
+                    ) : null}
                     {salonName ? (
                         <DetailRow label={t('booking.visit.salon', 'Где')}>
                             {salonSlug ? (
-                                <Link href={`/b/${salonSlug}`} className="font-medium text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+                                <Link href={`/b/${salonSlug}`} className={`-mt-3 font-medium ${ROW_LINK}`}>
                                     {salonName}
                                 </Link>
                             ) : salonName}
@@ -498,13 +515,20 @@ export default function BookingLayoutClient({
                             {branch.name ? <span className="block">{branch.name}</span> : null}
                             {branch.address ? (
                                 branchMap ? (
-                                    <a href={branchMap} target="_blank" rel="noopener noreferrer" className="block text-sm text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+                                    <a href={branchMap} target="_blank" rel="noopener noreferrer" className={`text-sm ${ROW_LINK} ${branch.name ? '-mt-2' : '-mt-3'}`}>
                                         {branch.address}
                                         <span className="sr-only"> ({newTab})</span>
                                     </a>
                                 ) : <span className="block text-sm text-[var(--text-secondary)]">{branch.address}</span>
                             ) : null}
                         </DetailRow>
+                    ) : null}
+                    {clientNote ? (
+                        // Up to 300 characters of the client's own text: under its label, not beside it.
+                        <div className="px-4 py-3" data-testid="booking-details-note">
+                            <dt className="text-[15px] text-[var(--text-secondary)]">{isClient ? t('booking.note.mine') : t('booking.note.team')}</dt>
+                            <dd className="mt-0.5 break-words text-[15px] text-[var(--text-primary)]">{clientNote}</dd>
+                        </div>
                     ) : null}
                     {promotionTitle ? (
                         <div className="flex items-start gap-3 px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-promotion">

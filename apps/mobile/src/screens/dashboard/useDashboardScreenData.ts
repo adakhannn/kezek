@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CancelReason } from '@core-domain/booking';
 
@@ -6,7 +6,7 @@ import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../lib/api';
 import { ensureCurrentBusiness, resetCurrentBusiness } from '../manage/currentBusiness';
-import { fetchManagerBookingsPage, runManagerBookingAction, type ManagerBookingsPage } from './managerBookings';
+import { FEED_PREVIEW, fetchManagerBookingsPage, runManagerBookingAction, type ManagerBookingsPage } from './managerBookings';
 import type { Business, ManagerBookingAction, ManagerBookingsScope } from './types';
 import { bookingKeys, invalidateBookingEverywhere } from '../../lib/bookingQueryKeys';
 
@@ -68,6 +68,14 @@ export function useDashboardScreenData() {
         seen.add(booking.id);
         return true;
     });
+    // Thirty visits a page in the order of the day: by the afternoon a busy salon has the whole first page behind it, while the tab shows
+    // the nearest visits. The next pages are read until enough of them are still ahead.
+    const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = bookingsQuery;
+    const ahead = bookings.filter((booking) => new Date(booking.end_at).getTime() > Date.now()).length;
+    const needsNextPage = scope === 'today' && ahead < FEED_PREVIEW && !!hasNextPage && !isFetching && !isFetchNextPageError;
+    useEffect(() => {
+        if (needsNextPage) void fetchNextPage();
+    }, [needsNextPage, fetchNextPage]);
 
     const actionMutation = useMutation({
         mutationFn: ({ bookingId, action, reason }: { bookingId: string; action: ManagerBookingAction; reason?: CancelReason }) =>

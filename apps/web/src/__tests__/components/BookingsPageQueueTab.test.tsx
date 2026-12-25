@@ -27,12 +27,20 @@ function query(result: Settled) {
 async function queueEnabled(settings: Settled, tickets: Settled): Promise<boolean | undefined> {
     jest.requireMock('@/lib/authBiz').getBizContextForManagers.mockResolvedValue({ supabase: { from: () => query({ data: [] }) }, bizId: 'b1', business: { tz: null } });
     jest.requireMock('@/lib/supabaseService').getServiceClient.mockReturnValue({ from: (table: string) => query(table === 'businesses' ? settings : tickets) });
-    const element = await BookingsPage() as ReactElement<{ queueEnabled?: boolean }>;
+    const element = await BookingsPage({}) as ReactElement<{ queueEnabled?: boolean }>;
     expect(element.type).toBe(BookingsClientWrapper);
     return element.props.queueEnabled;
 }
 
 beforeEach(() => logError.mockClear());
+
+test('?new=1 opens the page on «Новая запись»', async () => {
+    await queueEnabled({ data: { walk_in_queue_mode: 'off' } }, { count: 0 });
+    const opened = async (search?: { new?: string | string[] }) =>
+        (await BookingsPage({ searchParams: search && Promise.resolve(search) }) as ReactElement<{ startNew?: boolean }>).props.startNew;
+    expect(await opened({ new: '1' })).toBe(true);
+    for (const search of [undefined, {}, { new: '0' }, { new: ['1', '1'] }]) expect(await opened(search)).toBe(false);
+});
 
 test('off and nobody waiting: no tab', async () => {
     expect(await queueEnabled({ data: { walk_in_queue_mode: 'off' } }, { count: 0 })).toBe(false);

@@ -1,9 +1,9 @@
 // Server messages of tariffs in Kyrgyz (see serverBilling.ru.ts).
 export const serverBillingKy = {
-    'server.billing.staffLimitStart': '«Старт» тарифинде {limit} чейин активдүү устат болот. «Студияга» өтүңүз же устатты өчүрүңүз.',
-    'server.billing.staffLimitStudio': '«Студия» тарифинде {limit} чейин активдүү устат болот. «Салонго» өтүңүз же устатты өчүрүңүз.',
-    'server.billing.staffLimitSalon': '«Команда» тарифинде {limit} чейин активдүү устат болот. «Тармакка» өтүңүз же устатты өчүрүңүз.',
-    'server.billing.staffLimitOther': 'Тарифтин активдүү устаттар чеги толду: {limit}. Тарифти алмаштырыңыз же устатты өчүрүңүз.',
+    'server.billing.staffLimitStart': '«Старт» тарифинде {limit} чейин активдүү чебер болот. «Студияга» өтүңүз же чеберди өчүрүңүз.',
+    'server.billing.staffLimitStudio': '«Студия» тарифинде {limit} чейин активдүү чебер болот. «Салонго» өтүңүз же чеберди өчүрүңүз.',
+    'server.billing.staffLimitSalon': '«Команда» тарифинде {limit} чейин активдүү чебер болот. «Тармакка» өтүңүз же чеберди өчүрүңүз.',
+    'server.billing.staffLimitOther': 'Тарифтин активдүү чеберлер чеги толду: {limit}. Тарифти алмаштырыңыз же чеберди өчүрүңүз.',
     'server.billing.featurePromotions': 'Акция түзүү «Студия» жана андан жогорку тарифтерде жеткиликтүү.',
     'server.billing.featureVisitPackages': 'Визит пакеттери «Команда» жана андан жогорку тарифтерде жеткиликтүү.',
     'server.billing.featureFinance': 'Каржыны өзгөртүү жана айлык эсептөө «Студия» жана андан жогорку тарифтерде жеткиликтүү.',

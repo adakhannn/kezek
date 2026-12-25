@@ -70,7 +70,7 @@ export default async function BusinessSettingsPage() {
         <main key={bizId} className="mx-auto max-w-4xl space-y-6 p-6 lg:p-8">
             <PageHeader
                 title={t('business.contactSettings.title')}
-                description={`${t('business.contactSettings.publicContacts')} ${business?.name || t('business.contactSettings.selectedBusiness')}`}
+                description={business?.name || t('business.contactSettings.selectedBusiness')}
             />
             <SectionsSettingsCard />
             <BusinessProfileSettingsForm
@@ -78,15 +78,6 @@ export default async function BusinessSettingsPage() {
                 initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />
             <BusinessCoverSettingsForm bizId={bizId} initial={data?.cover_url ?? null} />
-            <BusinessAudienceSettingsForm bizId={bizId} initial={toBusinessAudience(data?.audience)} />
-            <RankingOptOutSettingsForm bizId={bizId} initial={data?.ranking_opt_out === true} />
-            <ReviewRequestSettingsForm bizId={bizId} initial={data?.review_requests_enabled !== false} />
-            {/* Only with RETURN_REMINDERS_ENABLED on; reads its own route and still hides on a 503. */}
-            {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm bizId={bizId} /> : null}
-            <BookingCancelSettingsForm bizId={bizId} />
-            <WalkInQueueSettingsForm bizId={bizId} initial={walkInQueue} />
-            <ClientAssistantSettingsForm bizId={bizId} />
-            <WeeklyDigestSettingsForm bizId={bizId} />
             <BusinessContactSettingsForm
                 bizId={bizId}
                 initial={{
@@ -96,6 +87,15 @@ export default async function BusinessSettingsPage() {
                     website_url: data?.website_url ?? '',
                 }}
             />
+            <BusinessAudienceSettingsForm bizId={bizId} initial={toBusinessAudience(data?.audience)} />
+            <RankingOptOutSettingsForm bizId={bizId} initial={data?.ranking_opt_out === true} />
+            <ReviewRequestSettingsForm bizId={bizId} initial={data?.review_requests_enabled !== false} />
+            {/* Only with RETURN_REMINDERS_ENABLED on; reads its own route and still hides on a 503. */}
+            {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm bizId={bizId} /> : null}
+            <BookingCancelSettingsForm bizId={bizId} />
+            <WalkInQueueSettingsForm bizId={bizId} initial={walkInQueue} />
+            <ClientAssistantSettingsForm bizId={bizId} />
+            <WeeklyDigestSettingsForm bizId={bizId} />
             <BusinessTimeZoneSettingsForm bizId={bizId} initial={getBusinessTimezone(data?.tz)} />
             <ShiftLocationSettingsForm bizId={bizId} initial={data ? data.shift_open_radius_m ?? null : 300} />
         </main>

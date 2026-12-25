@@ -27,7 +27,7 @@ export const adminAnalyticsRu = {
     'admin.funnelAnalytics.step.branch_select': 'Выбор филиала',
     'admin.funnelAnalytics.step.service_select': 'Выбор услуги',
     'admin.funnelAnalytics.step.staff_select': 'Выбор мастера',
-    'admin.funnelAnalytics.step.slot_select': 'Выбор слота',
+    'admin.funnelAnalytics.step.slot_select': 'Выбор времени',
     'admin.funnelAnalytics.step.booking_success': 'Успешная бронь',
     'admin.analytics.tabs.launch': 'Запуск',
     'admin.analytics.tabs.funnel': 'Воронка',

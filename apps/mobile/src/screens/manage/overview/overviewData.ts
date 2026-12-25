@@ -1,5 +1,6 @@
 import type { MobileI18nKey } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
+import { bizHeaders } from '../assistant/assistantApi';
 
 /*
  * The business dashboard home of the website (/dashboard): GET /api/dashboard/overview gives the
@@ -34,6 +35,8 @@ export type LaunchChecklist = {
     steps: LaunchStep[];
     /** Steps 1–5 are done: a client can really book. */
     ready: boolean;
+    /** Somebody can be booked already, though a new master or a second branch may still have steps left. */
+    bookable: boolean;
     next: LaunchStepKey | null;
 };
 
@@ -80,19 +83,19 @@ export type DashboardSection =
     | 'branchesNew'
     | 'roleApplications';
 
-export async function fetchOverview(): Promise<DashboardOverview> {
-    const response = await apiRequest<{ ok?: boolean; data?: DashboardOverview }>('/api/dashboard/overview');
+/** The call names the business on screen: with another one current on the server the answer is 409 business_mismatch, not its numbers. */
+export async function fetchOverview(bizId: string): Promise<DashboardOverview> {
+    const response = await apiRequest<{ ok?: boolean; data?: DashboardOverview }>('/api/dashboard/overview', { headers: bizHeaders(bizId) });
     if (!response?.ok || !response.data || typeof response.data.bookingsToday !== 'number') {
         throw new Error('Unexpected overview response');
     }
+    const { launchChecklist, needOnboarding } = response.data;
     // A server from before the launch checklist: no steps are shown, the focus keeps its general text.
-    if (!Array.isArray(response.data.launchChecklist?.steps)) {
-        return {
-            ...response.data,
-            launchChecklist: { steps: [], ready: !response.data.needOnboarding, next: null },
-        };
+    if (!Array.isArray(launchChecklist?.steps)) {
+        return { ...response.data, launchChecklist: { steps: [], ready: !needOnboarding, bookable: !needOnboarding, next: null } };
     }
-    return response.data;
+    // A server from before `bookable`: only a finished setup counts.
+    return { ...response.data, launchChecklist: { ...launchChecklist, bookable: launchChecklist.bookable ?? launchChecklist.ready } };
 }
 
 export const LAUNCH_STEP_TITLE: Record<LaunchStepKey, MobileI18nKey> = {
@@ -184,17 +187,20 @@ export function homeFocus(data: DashboardOverview): HomeFocus {
 
 export type QuickAction = { key: string; title: MobileI18nKey; hint: MobileI18nKey; section: DashboardSection; icon: string };
 
-/** The website's quick actions in its order: «Добавить филиал» first while there is no branch. */
-export function quickActions(data: Pick<DashboardOverview, 'branchesCount'>): QuickAction[] {
-    return [
-        ...(data.branchesCount === 0
-            ? [{ key: 'addBranch', title: 'ops.home.quick.addBranch', hint: 'ops.home.quick.addBranchHint', section: 'branchesNew', icon: 'storefront-outline' } as QuickAction]
-            : []),
-        { key: 'openCalendar', title: 'ops.home.quick.openCalendar', hint: 'ops.home.quick.openCalendarHint', section: 'bookings', icon: 'calendar-outline' },
-        { key: 'addStaff', title: 'ops.home.quick.addStaff', hint: 'ops.home.quick.addStaffHint', section: 'staffNew', icon: 'person-add-outline' },
-        { key: 'addService', title: 'ops.home.quick.addService', hint: 'ops.home.quick.addServiceHint', section: 'servicesNew', icon: 'add-circle-outline' },
-        { key: 'assignServices', title: 'ops.home.quick.assignServices', hint: 'ops.home.quick.assignServicesHint', section: 'staff', icon: 'git-network-outline' },
-    ];
+/** The website's quick actions in its order. */
+export const QUICK_ACTIONS: QuickAction[] = [
+    { key: 'openCalendar', title: 'ops.home.quick.openCalendar', hint: 'ops.home.quick.openCalendarHint', section: 'bookings', icon: 'calendar-outline' },
+    { key: 'addStaff', title: 'ops.home.quick.addStaff', hint: 'ops.home.quick.addStaffHint', section: 'staffNew', icon: 'person-add-outline' },
+    { key: 'addService', title: 'ops.home.quick.addService', hint: 'ops.home.quick.addServiceHint', section: 'servicesNew', icon: 'add-circle-outline' },
+    { key: 'assignServices', title: 'ops.home.quick.assignServices', hint: 'ops.home.quick.assignServicesHint', section: 'staff', icon: 'git-network-outline' },
+];
+
+/**
+ * Nobody can be booked yet: the launch steps stand first and replace the shortcuts to the same screens, as on
+ * the website. An older server sends no steps; the page then keeps its usual order.
+ */
+export function launchStepsFirst(checklist: LaunchChecklist): boolean {
+    return !checklist.bookable && checklist.steps.length > 0;
 }
 
 /** The website path of a section, for the sections the app has no screen of yet. */

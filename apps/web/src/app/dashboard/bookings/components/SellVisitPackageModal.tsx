@@ -243,7 +243,7 @@ export function SellVisitPackageModal({
             <div className="space-y-4">
                 {loading ? (
                     <p className="type-body text-[var(--text-secondary)]">
-                        {t('dashboard.integrations.loading', 'Загрузка...')}
+                        {t('common.loading', 'Загрузка...')}
                     </p>
                 ) : null}
 

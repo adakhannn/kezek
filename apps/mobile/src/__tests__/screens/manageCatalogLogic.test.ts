@@ -35,6 +35,7 @@ import {
 import {
     buildServicePayload,
     NEW_SERVICE_FORM,
+    newServiceForm,
     normalizeDurationInput,
     serviceFormFrom,
     toggleAllIds,
@@ -65,6 +66,9 @@ describe('service form (ServiceForm.tsx)', () => {
 
     test('a new service starts at 60 minutes, active, without branches', () => {
         expect(NEW_SERVICE_FORM).toMatchObject({ duration_min: '60', active: true, branch_ids: [] });
+        // One branch is not a choice; with two the owner chooses.
+        expect(newServiceForm([{ id: 'b1' }])).toEqual({ ...NEW_SERVICE_FORM, branch_ids: ['b1'] });
+        expect(newServiceForm([{ id: 'b1' }, { id: 'b2' }]).branch_ids).toEqual([]);
     });
 
     test('the website checks with its texts', () => {
@@ -95,6 +99,12 @@ describe('service form (ServiceForm.tsx)', () => {
             active: true, branch_ids: ['b1'], specialty: null,
         });
         expect(buildServicePayload(form, 's1')).toMatchObject({ service_id: 's1' });
+    });
+
+    test('one filled price goes as both ends: the server refuses «500 – 0»', () => {
+        expect(buildServicePayload({ ...valid, price_from: '500', price_to: '' })).toMatchObject({ price_from: 500, price_to: 500 });
+        expect(buildServicePayload({ ...valid, price_from: '', price_to: '700' })).toMatchObject({ price_from: 700, price_to: 700 });
+        expect(buildServicePayload({ ...valid, price_from: '', price_to: '' })).toMatchObject({ price_from: 0, price_to: 0 });
     });
 
     test('edit form from the API; zero prices show empty', () => {

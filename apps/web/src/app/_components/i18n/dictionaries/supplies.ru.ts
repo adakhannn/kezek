@@ -43,7 +43,7 @@ export const suppliesRu = {
     'supplies.unavailableTitle': 'Закупки пока недоступны',
     'supplies.unavailableMessage': 'Скоро здесь появится общий список того, что нужно купить для работы.',
     'supplies.forbiddenTitle': 'Список закупок недоступен',
-    'supplies.forbiddenMessage': 'Список видят мастера филиала и руководители бизнеса.',
+    'supplies.forbiddenMessage': 'Список видят мастера филиала и владелец бизнеса.',
     'supplies.actions.more': 'Действия: {name}',
     'supplies.actions.bought': 'Купил',
     'supplies.actions.unmark': 'Снять отметку',

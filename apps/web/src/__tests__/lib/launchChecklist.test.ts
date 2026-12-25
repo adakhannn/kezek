@@ -52,7 +52,7 @@ describe('buildLaunchChecklist', () => {
         expect(stepOf(checklist, 'branch')).toMatchObject({ href: '/dashboard/branches/new', target: { screen: 'branchNew' } });
         expect(stepOf(checklist, 'services')).toMatchObject({ href: '/dashboard/services/new' });
         expect(stepOf(checklist, 'staff')).toMatchObject({ href: '/dashboard/staff/new' });
-        expect(stepOf(checklist, 'contacts')).toMatchObject({ href: '/dashboard/settings' });
+        expect(stepOf(checklist, 'contacts')).toMatchObject({ href: '/dashboard/settings#contacts' });
         expect(stepOf(checklist, 'notifications')).toMatchObject({ href: '/cabinet/profile' });
     });
 
@@ -68,6 +68,22 @@ describe('buildLaunchChecklist', () => {
         });
         expect(checklist.ready).toBe(false);
         expect(checklist.next).toBe('branch');
+    });
+
+    test('bookable: somebody can be booked while a step is open for a new master, branch or service', () => {
+        const bookable = (overrides: Partial<Input>) => {
+            const checklist = buildLaunchChecklist(complete(overrides));
+            return [checklist.ready, checklist.bookable];
+        };
+        expect(bookable({})).toEqual([true, true]);
+        expect(bookable({ staff: [{ id: 'st1', name: 'Айгуль' }, { id: 'st2', name: 'Бекзат' }] })).toEqual([false, true]);
+        expect(bookable({ branches: [{ id: 'b1', name: 'Центр', hasHours: true, contactPhone: null }, { id: 'b2', name: 'Юг', hasHours: false, contactPhone: null }] })).toEqual([false, true]);
+        expect(bookable({ services: [{ id: 's1', name: 'Стрижка' }, { id: 's2', name: 'Маникюр' }] })).toEqual([false, true]);
+        // Nobody at all: no hours, no schedule, or the only performer is not active.
+        expect(bookable({ branches: [{ id: 'b1', name: 'Центр', hasHours: false, contactPhone: null }] })).toEqual([false, false]);
+        expect(bookable({ scheduledStaff: new Set() })).toEqual([false, false]);
+        expect(bookable({ serviceStaff: new Map([['s1', new Set(['gone'])]]), scheduledStaff: new Set(['st1', 'gone']) })).toEqual([false, false]);
+        expect(bookable({ services: [] })).toEqual([false, false]);
     });
 
     test('2 and 3: no active service or staff member', () => {

@@ -190,7 +190,7 @@ export default function BranchesListClient({
                                                 className="inline-flex flex-1 items-center justify-center px-3 py-1.5 text-xs font-medium sm:flex-none bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-lg hover:bg-[var(--surface-raised)] hover:border-[var(--accent-primary)] hover:text-[var(--text-secondary)] transition-all duration-200"
                                             >
                                                 {/* используем общий короткий ключ, чтобы не плодить новые */}
-                                                {t('common.editShort', 'Редакт.')}
+                                                {t('common.editShort', 'Изменить')}
                                             </Link>
                                             {businessSlug && (
                                                 <button

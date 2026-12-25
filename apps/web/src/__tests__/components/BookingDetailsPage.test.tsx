@@ -70,6 +70,31 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+test('the wish: «Ваше пожелание» for the client, «Пожелание клиента» for the team, no row without one', () => {
+    const client = renderDetails({ clientNote: 'Длинные волосы' });
+    expect(screen.getByTestId('booking-details-note').textContent).toBe('Ваше пожеланиеДлинные волосы');
+    client.unmount();
+    const team = renderDetails({ clientNote: 'Длинные волосы', viewer: 'staff' });
+    expect(screen.getByTestId('booking-details-note').textContent).toBe('Пожелание клиентаДлинные волосы');
+    team.unmount();
+    renderDetails();
+    expect(screen.queryByTestId('booking-details-note')).toBeNull();
+});
+
+test('the team reads who comes, with the phone; the client and the guest have no such row', () => {
+    const clientCard = { bizId: 'biz-1', clientId: null, clientPhone: '+996555000001', clientName: 'Айда' };
+    const team = renderDetails({ viewer: 'staff', clientCard });
+    expect(screen.getByTestId('booking-details-client').textContent).toBe('КлиентАйда+996555000001');
+    expect(screen.getByRole('link', { name: '+996555000001' }).getAttribute('href')).toBe('tel:+996555000001');
+    expect(screen.getByRole('button', { name: 'Открыть карточку клиента: Айда' })).toBeTruthy();
+    team.unmount();
+    const unnamed = renderDetails({ viewer: 'staff', clientCard: { ...clientCard, clientName: ' ', clientPhone: null } });
+    expect(screen.queryByTestId('booking-details-client')).toBeNull();
+    unnamed.unmount();
+    renderDetails({ viewer: 'client', clientCard });
+    expect(screen.queryByTestId('booking-details-client')).toBeNull();
+});
+
 describe('a cancelled booking (docs/BOOKING_CANCELLATION.md)', () => {
     const byBusiness = { by: 'business', reason_code: 'master_unavailable', reason_text: null } as const;
 
@@ -376,7 +401,7 @@ describe('booking details page (client design §4.5)', () => {
     });
 
     test.each([
-        ['ky', 'Жм, 27-ноябрь', 'Менин жазылыштарым', 'Маршрут'],
+        ['ky', 'Жм, 27-ноябрь', 'Менин жазылууларым', 'Маршрут'],
         ['en', 'Fri, 27 November', 'My bookings', 'Directions'],
     ] as const)('%s: the same page in the visitor language', (locale, date, back, directions) => {
         setLanguage(locale);
