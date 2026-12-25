@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStaffName } from '@shared-client/i18n';
 import type { DeskOverview } from '@shared-client/reception';
 import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 import { useRouter } from 'next/navigation';
@@ -27,7 +28,7 @@ export function DeskSettings({ bizId, view, timeZone }: { bizId: string; view: D
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [asking, setAsking] = useState<Asking | null>(null);
-    const nameOf = (name: string | null) => name || t('administrators.noName');
+    const nameOf = (name: string | null) => formatStaffName(name, locale) || t('administrators.noName');
     const when = (iso: string) => formatVisitWhen(iso, null, locale, timeZone);
 
     /** One command; a refusal is shown, and the page shows the server's state after it either way. */
@@ -100,7 +101,7 @@ export function DeskSettings({ bizId, view, timeZone }: { bizId: string; view: D
             }))} />
             <History title={t('administrators.log')} rows={view.log.map((item) => ({
                 key: `${item.at}:${item.action}:${item.target_name ?? ''}`, title: t(`receptionOwner.log.${item.action}`),
-                text: [formatVisitDate(item.at, locale, timeZone), item.device_name, ...new Set([item.actor_name, item.target_name])],
+                text: [formatVisitDate(item.at, locale, timeZone), item.device_name, ...new Set([item.actor_name, item.target_name].map((name) => formatStaffName(name, locale)))],
             }))} />
             <ConfirmDialog
                 open={asking !== null}
@@ -225,7 +226,7 @@ function ConnectForm({ first, branches, busy, send, when }: { first: boolean; br
 }
 
 function AddPeople({ branch, team, busy, send }: { branch: DeskOverview['branches'][number]; team: DeskOverview['team']; busy: string | null; send: Send }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const [chosen, setChosen] = useState('');
     const there = new Set(branch.people.map(({ user_id }) => user_id));
     const others = team.filter(({ user_id }) => !there.has(user_id));
@@ -236,7 +237,7 @@ function AddPeople({ branch, team, busy, send }: { branch: DeskOverview['branche
         <div className="flex flex-wrap items-end gap-2">
             <Select label={t('receptionOwner.add')} containerClassName="min-w-0 flex-1 sm:max-w-xs" value={chosen} disabled={busy !== null} onChange={(event) => setChosen(event.target.value)}>
                 <option value="">{t('receptionOwner.pickPerson')}</option>
-                {others.map((person) => <option key={person.user_id} value={person.user_id}>{person.name || t('administrators.noName')}{person.owner ? ` · ${t('receptionOwner.you')}` : ''}</option>)}
+                {others.map((person) => <option key={person.user_id} value={person.user_id}>{formatStaffName(person.name, locale) || t('administrators.noName')}{person.owner ? ` · ${t('receptionOwner.you')}` : ''}</option>)}
             </Select>
             <Button type="button" variant="outline" disabled={busy !== null || !chosen} onClick={() => void add([chosen])}>{t('receptionOwner.addButton')}</Button>
             {masters.length > 1 ? <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void add(masters.map(({ user_id }) => user_id))}>{t('receptionOwner.addAll')}</Button> : null}

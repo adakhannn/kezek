@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { formatStaffName } from '@shared-client/i18n';
 import type { DeskOverview } from '@shared-client/reception';
 import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 
@@ -40,7 +41,7 @@ export default function ManageReceptionTabletsScreen() {
     if (overview.data === null) return <Screen testID="reception-tablets-off"><EmptyState icon="tablet-portrait-outline" title={t('receptionOwner.log.disabled')} /></Screen>;
 
     const view = overview.data;
-    const nameOf = (name: string | null) => name || t('clientCard.noName');
+    const nameOf = (name: string | null) => formatStaffName(name, locale) || t('clientCard.noName');
     const reread = async () => {
         setPulled(true);
         await overview.refetch();
@@ -65,7 +66,7 @@ export default function ManageReceptionTabletsScreen() {
             }))} />
             <History title={t('receptionOwner.log')} testID="reception-log" rows={view.log.map((item) => ({
                 // A server newer than the app may name what this app has no words for.
-                title: t(`receptionOwner.log.${item.action}` as MobileI18nKey, t('receptionOwner.title')), text: [formatVisitDate(item.at, locale, view.time_zone), item.device_name, ...new Set([item.actor_name, item.target_name])],
+                title: t(`receptionOwner.log.${item.action}` as MobileI18nKey, t('receptionOwner.title')), text: [formatVisitDate(item.at, locale, view.time_zone), item.device_name, ...new Set([item.actor_name, item.target_name].map((name) => formatStaffName(name, locale)))],
             }))} />
         </Screen>
     );
@@ -129,7 +130,7 @@ function BranchPeople({ bizId, branch, view, commands }: { bizId: string; branch
     const { busy, refused, send } = commands;
     const [adding, setAdding] = useState(false);
     const key = `people:${branch.id}`;
-    const nameOf = (name: string | null) => name || t('clientCard.noName');
+    const nameOf = (name: string | null) => formatStaffName(name, locale) || t('clientCard.noName');
     const there = new Set(branch.people.map(({ user_id }) => user_id));
     const others = view.team.filter(({ user_id }) => !there.has(user_id));
     const masters = others.filter(({ branch_id, owner }) => !owner && branch_id === branch.id);
