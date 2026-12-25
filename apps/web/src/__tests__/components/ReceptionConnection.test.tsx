@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
-/** The shared laptop without a connection: no request without a limit, old data said aloud, commands of unknown outcome (docs/RECEPTION_DESK.md). */
+/** The shared tablet without a connection: no request without a limit, old data said aloud, commands of unknown outcome (docs/RECEPTION_DESK.md). */
 jest.mock('server-only', () => ({}), { virtual: true });
-jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn(), adoptLocale: jest.fn() }));
 jest.mock('@/app/_components/i18n/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }));
 jest.mock('@/lib/supabaseClient', () => ({ supabase: { auth: {
     getSession: jest.fn(async () => ({ data: { session: null }, error: null })), signOut: jest.fn(),
@@ -21,25 +21,26 @@ const reply = (body: object, status = 200) => {
     return Promise.resolve(response);
 };
 const ok = (data: unknown) => reply({ ok: true, data });
-/** A request that never answers, like one sent just before a laptop fell asleep. */
+/** A request that never answers, like one sent just before a tablet fell asleep. */
 const hang = () => new Promise(() => undefined);
-const PERSON = { user_id: 'u1', name: 'Айгуль', pin: 'ready' };
-const session = { status: 'ready', device_name: 'Ноутбук', business_name: 'Салон', branch_name: 'Центр', time_zone: 'Asia/Bishkek', today: '2026-12-17', queue: true, people: [PERSON] };
+const session = { status: 'ready', device_name: 'Планшет', business_name: 'Салон', branch_name: 'Центр', time_zone: 'Asia/Bishkek', today: '2026-12-17', queue: true };
 const visit = { id: 'b1', status: 'confirmed', start_at: '2026-12-17T02:00:00Z', end_at: '2026-12-17T03:00:00Z', staff_id: 's1', staff_name: 'Айгуль', client_name: 'Нурия', client_phone_masked: null, services: [], walk_in: false };
 const card = { ...visit, time_zone: 'Asia/Bishkek', can_attend: true, can_no_show: true, in_shift: false, history: { created_at: '2026-12-16T04:00:00Z', created_by: null, events: [], actions: null } };
 const worker = (hours: Array<{ start: string; end: string }>) => ({ name: 'Айгуль', hours, breaks: [], busy: [], waiting: 0 });
-const lockedDay = (day: string, staff = [worker([{ start: '09:00', end: '18:00' }])]) => ok({ day, closed: null, staff });
+const today = () => ok({ day: '2026-12-17', closed: null, staff: [worker([{ start: '09:00', end: '18:00' }])] });
+/** The screen somebody has opened from their phone, as the server knows it. */
+let open: { as: 'work'; id: string; name: string; locale: 'ru' } | null;
 const board = { queue_day: '2026-12-17', settings: { mode: 'staff', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: false },
     staff: [{ staff_id: 's1', name: 'Азамат', working_today: true, shift: 'open', entries: [{
         id: 'e1', status: 'waiting', booking_id: 'b9', staff_id: 's1', start_at: '2026-12-17T05:00:00Z', end_at: '2026-12-17T05:30:00Z', eta_start: null, position: 1,
         joined_at: '2026-12-17T03:55:00Z', called_at: null, serving_at: null, services: [], origin: 'reception', client_id: null, client_name: 'Бакыт', client_phone_masked: null,
     }] }] };
-let answers: Record<string, (url: string) => unknown>;
+let answers: Record<string, (url: string, init: { body: string }) => unknown>;
 const fetchMock = jest.fn();
 const sent = (path: string) => fetchMock.mock.calls.filter(([url]) => String(url).startsWith(`/api/reception${path}`));
 const flush = async (ms = 0) => { for (const step of [ms, 1, 1, 1]) await act(async () => { await jest.advanceTimersByTimeAsync(step); }); };
 const connection = () => screen.queryByTestId('reception-connection')?.textContent ?? '';
-/** The laptop slept: the clock went on, the timers did not. */
+/** The tablet slept: the clock went on, the timers did not. */
 const sleep = (ms: number) => jest.setSystemTime(Date.now() + ms);
 const wake = async () => { fireEvent(window, new Event('focus')); await flush(); };
 
@@ -49,32 +50,38 @@ beforeEach(() => {
     fetchMock.mockReset();
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
     answers = {
-        '/session': () => ok(session), '/day': (url) => lockedDay(new URL(url, 'http://x').searchParams.get('day') ?? ''),
-        '/unlock': () => ok({ unlock: 'screen-1', name: 'Айгуль', missed: 0 }), '/bookings': () => ok({ day: '2026-12-17', bookings: [visit] }), '/bookings/b1': () => ok(card),
-        '/options': () => ok({ services: [], staff: [] }), '/lock': () => ok({ locked: true }), '/activity': () => ok({ open: true }), '/queue': () => ok(board),
+        '/session': () => ok(session), '/day': today,
+        '/door': (_url, init) => {
+            const { code, showing } = JSON.parse(init.body) as { code: boolean; showing: string | null };
+            return ok({
+                moved: false, opened: open && open.id !== showing ? open : null, over: showing !== null && open?.id !== showing, renew: false, seen: null,
+                code: code ? { code: 'ACDEFGHJK3', number: 47 } : null,
+            });
+        },
+        '/bookings': () => ok({ day: '2026-12-17', bookings: [visit] }), '/bookings/b1': () => ok(card),
+        '/options': () => ok({ services: [], staff: [] }), '/lock': () => { open = null; return ok({ locked: true }); }, '/activity': () => ok({ open: true }), '/queue': () => ok(board),
     };
-    fetchMock.mockImplementation((url: string) => {
+    open = null;
+    fetchMock.mockImplementation((url: string, init: { body: string }) => {
         const path = Object.keys(answers).filter((item) => url.startsWith(`/api/reception${item}`)).sort((a, b) => b.length - a.length)[0];
-        return path ? answers[path](url) : reply({ ok: false }, 500);
+        return path ? answers[path](url, init) : reply({ ok: false }, 500);
     });
     global.fetch = fetchMock as unknown as typeof fetch;
     jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t } as ReturnType<typeof useLanguage>);
 });
 afterEach(() => { jest.useRealTimers(); });
 
-async function locked() {
-    render(<ReceptionClient />);
+async function free() {
+    render(<ReceptionClient build={null} />);
     await flush(10);
-    expect(screen.getByTestId('reception-locked')).toBeTruthy();
+    expect(screen.getByTestId('reception-door')).toBeTruthy();
 }
-async function pin(target = 'reception.openDay') {
-    fireEvent.click(screen.getByRole('button', { name: t(target) }));
-    fireEvent.click(screen.getByRole('button', { name: 'Айгуль' }));
-    for (const digit of '7294') { fireEvent.keyDown(window, { key: digit }); await flush(); }
-}
-async function opened(target = 'reception.openDay') {
-    await locked();
-    await pin(target);
+/** The work screen, one second old: opened exactly at 10:01 of the salon. */
+async function opened() {
+    await free();
+    open = { as: 'work', id: 'screen-1', name: 'Айгуль', locale: 'ru' };
+    sleep(60_000 - (Date.now() % 60_000));
+    fireEvent(window, new Event('focus'));
     await flush(10);
     expect(screen.getByTestId('reception-open')).toBeTruthy();
 }
@@ -87,7 +94,7 @@ describe('reads', () => {
         await flush(20_000);
         expect(connection()).toBe('');
         await flush(10_000);
-        expect(connection()).toContain('Нет связи, данные на 10:00');
+        expect(connection()).toContain('Нет связи, данные на 10:01');
         expect(screen.getByTestId('reception-open').textContent).toContain('Нурия');
         // A minute more: one read per poll, each given up before the next one starts.
         const aborted = fetchMock.mock.calls.slice(-1)[0][1].signal as AbortSignal;
@@ -96,20 +103,22 @@ describe('reads', () => {
         expect(sent('/bookings?').length - before).toBeLessThanOrEqual(5);
     });
 
-    it('right after a sleep old data says so at once, before any answer, on the open and on the locked screen', async () => {
+    it('right after a sleep old data says so at once, before any answer, on the work screen and beside the QR', async () => {
         await opened();
         answers['/bookings'] = hang;
         sleep(40 * 60_000);
         await wake();
-        expect(connection()).toContain('Связи пока нет, данные на 10:00');
+        expect(connection()).toContain('Связи пока нет, данные на 10:01');
         fireEvent.keyDown(window, { key: 'F9' });
         await flush();
         answers['/day'] = hang;
         answers['/session'] = hang;
         await flush(5_000);
+        expect(screen.getByTestId('reception-today').textContent).not.toContain('Данные на');
         sleep(40 * 60_000);
         await wake();
-        expect(screen.getByTestId('reception-locked').textContent).toMatch(/Связи пока нет, данные на \d\d:\d\d/);
+        await flush(1_000);
+        expect(screen.getByTestId('reception-today').textContent).toMatch(/Данные на \d\d:\d\d/);
     });
 
     it('a burst of wake-ups asks once, not once per event', async () => {
@@ -150,8 +159,8 @@ describe('reads', () => {
         expect(screen.getByTestId('reception-open').textContent).not.toContain('Нурия');
     });
 
-    it('a failed check of the laptop is seen on the locked screen and goes away by itself when the network is back', async () => {
-        await locked();
+    it('a failed check of the tablet is seen above the QR and goes away by itself when the network is back', async () => {
+        await free();
         answers['/session'] = () => Promise.reject(new TypeError('Failed to fetch'));
         sleep(61_000);
         await wake();
@@ -163,7 +172,7 @@ describe('reads', () => {
     });
 
     it('a session that hangs is given up and asked again every 20 seconds', async () => {
-        await locked();
+        await free();
         answers['/session'] = hang;
         sleep(61_000);
         await wake();
@@ -176,24 +185,6 @@ describe('reads', () => {
 });
 
 describe('commands', () => {
-    it('a PIN without an answer may have been counted, and the dialog says so', async () => {
-        await locked();
-        answers['/unlock'] = hang;
-        await pin();
-        expect(screen.getByText(t('reception.pin.checking'))).toBeTruthy();
-        await flush(15_000);
-        expect(screen.getByRole('alert').textContent).toBe(t('reception.pin.unknown'));
-        expect(screen.getByRole('status', { name: 'Введено цифр: 0 из 4' })).toBeTruthy();
-    });
-
-    it('a PIN typed without any network is not sent and not counted', async () => {
-        await locked();
-        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
-        await pin();
-        expect(screen.getByRole('alert').textContent).toBe(t('reception.pin.offline'));
-        expect(sent('/unlock')).toHaveLength(0);
-    });
-
     it('a mark without an answer is not called failed; the card is read again', async () => {
         await opened();
         fireEvent.click(screen.getByTestId('reception-booking'));
@@ -207,7 +198,8 @@ describe('commands', () => {
     });
 
     it('a call of the queue without an answer waits for the board before the buttons come back', async () => {
-        await opened('reception.openQueue');
+        await opened();
+        fireEvent.click(screen.getByRole('button', { name: t('administrator.tab.queue') }));
         await flush(10);
         answers['/queue/staff'] = hang;
         fireEvent.click(screen.getByRole('button', { name: 'Позвать следующего' }));
@@ -223,18 +215,13 @@ describe('commands', () => {
 
 it('only an answer of the server itself is a refusal; none, or a gateway\'s page, leaves the outcome unknown', () => {
     const refused = (status: number, code: string | null) => ({ ok: false as const, status, code, message: null, details: null });
-    expect([refused(0, null), refused(504, null), refused(500, 'internal'), refused(409, 'desk_busy'), refused(403, 'desk_pin_wrong')].map(isUnknown)).toEqual([true, true, false, false, false]);
+    expect([refused(0, null), refused(504, null), refused(500, 'internal'), refused(409, 'desk_busy'), refused(423, 'desk_visit_over')].map(isUnknown)).toEqual([true, true, false, false, false]);
 });
 
-it('an empty locked day offers the next day on which somebody works', async () => {
-    answers['/day'] = (url) => {
-        const day = new URL(url, 'http://x').searchParams.get('day');
-        return day === '2026-12-20' ? lockedDay(day) : lockedDay(day ?? '', []);
-    };
-    await locked();
+it('a day on which nobody works says so, and the QR stays: the team needs it as well', async () => {
+    answers['/day'] = () => ok({ day: '2026-12-17', closed: null, staff: [worker([])] });
+    await free();
     expect(screen.getByText(t('reception.nobodyWorks'))).toBeTruthy();
-    fireEvent.click(screen.getByTestId('reception-next-day'));
-    await flush(10);
-    expect(screen.getAllByTestId('reception-master')).toHaveLength(1);
-    expect(sent('/day?day=2026-12-2').length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId('reception-master')).toHaveLength(0);
+    expect(screen.getByTestId('reception-qr')).toBeTruthy();
 });

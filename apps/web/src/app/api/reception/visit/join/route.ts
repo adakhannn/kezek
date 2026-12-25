@@ -1,8 +1,8 @@
-import { runDeskUnlock } from '@/lib/reception/screenHttp';
+import { runDeskVisitJoin } from '@/lib/reception/visitHttp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-    return runDeskUnlock(req);
+    return runDeskVisitJoin(req);
 }

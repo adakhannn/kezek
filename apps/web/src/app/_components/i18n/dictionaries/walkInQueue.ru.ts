@@ -37,6 +37,7 @@ export const walkInQueueRu = {
     'queue.laterBookingAnyone': 'Есть запись на {time}',
     'queue.recent': 'Не подошли',
     'queue.returnUntil': 'Можно вернуть до {time}',
+    'queue.hereSaid': 'В {time} клиент сообщил, что он у мастера',
     'queue.byTime.now': 'Сейчас по записи: {client}, {time}',
     'queue.byTime.next': 'Дальше по записи: {client}, {time}',
     'queue.byTime.client': 'клиент',

@@ -861,7 +861,10 @@ begin
         -- What the page shows has been closed: from the phone, by the next person, by its term.
         'over', p_showing is not null and not exists (select 1 from public.desk_visits v where v.id = p_showing and v.device_id = v_device.id and private.desk_visit_open(v))
                 and not exists (select 1 from public.desk_unlocks u where u.id = p_showing and u.device_id = v_device.id and private.desk_unlock_open(u)),
-        'soon', coalesce(v_device.door_seen_at > now() - interval '20 minutes', false));
+        -- The code on the tablet is no good for the team any more (another number was chosen), or there is none: the page asks for a new one at once.
+        'renew', coalesce((select c.refused_at is not null from public.desk_codes c where c.device_id = v_device.id order by c.created_at desc limit 1), true),
+        -- How many seconds ago a phone looked at the code: the page asks more often after that, and does not change the code while somebody is pressing.
+        'seen', extract(epoch from now() - v_device.door_seen_at)::integer);
 end;
 $$;
 
@@ -1217,7 +1220,9 @@ begin
     end if;
     v_tz := public.finance_business_timezone(p_biz);
     v_today := (now() at time zone v_tz)::date;
-    if p_day is null or p_day not between v_today - 92 and v_today then raise exception using errcode = '22023', message = 'DESK_DAY'; end if;
+    -- Without a day it is today, as the salon has it.
+    p_day := coalesce(p_day, v_today);
+    if p_day not between v_today - 92 and v_today then raise exception using errcode = '22023', message = 'DESK_DAY'; end if;
     v_from := p_day::timestamp at time zone v_tz;
     v_to := (p_day + 1)::timestamp at time zone v_tz;
 

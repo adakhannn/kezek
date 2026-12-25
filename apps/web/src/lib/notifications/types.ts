@@ -25,7 +25,7 @@ export type ReviewRequestType = 'review_request' | 'review_reminder';
  * Walk-in queue messages (docs/WALK_IN_QUEUE.md §7, migration 20261213090100): queued by the queue
  * commands, planned by queueEventPlanner (one channel: push, else Telegram).
  */
-export type QueueEventType = 'queue_joined' | 'queue_next' | 'queue_called' | 'queue_closed';
+export type QueueEventType = 'queue_joined' | 'queue_next' | 'queue_called' | 'queue_closed' | 'queue_here';
 
 /**
  * Return reminders («Пора вернуться», docs/RETURN_REMINDERS.md): queued by enqueue_return_reminders() (migration
@@ -55,7 +55,7 @@ export function isReturnReminderType(type: OutboxEventType): type is ReturnRemin
 }
 
 export function isQueueEventType(type: OutboxEventType): type is QueueEventType {
-    return type === 'queue_joined' || type === 'queue_next' || type === 'queue_called' || type === 'queue_closed';
+    return type === 'queue_joined' || type === 'queue_next' || type === 'queue_called' || type === 'queue_closed' || type === 'queue_here';
 }
 
 export function isReviewRequestType(type: OutboxEventType): type is ReviewRequestType {

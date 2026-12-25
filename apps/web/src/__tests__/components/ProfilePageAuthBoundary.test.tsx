@@ -38,7 +38,7 @@ beforeEach(() => {
 it('returns the existing client shell for a server-authenticated identity without reading profile data', async () => {
     const page = await ProfilePage();
     expect(page.type).toBe(ProfilePageClient);
-    expect(page.props).toEqual({ deskPinPlaces: [] });
+    expect(page.props).toEqual({});
     expect(getUser).toHaveBeenCalledTimes(1);
     expect(from).not.toHaveBeenCalled();
     expect(ProfilePageClient).not.toHaveBeenCalled();

@@ -116,6 +116,7 @@ export function WalkInQueueColumn({
                             />
                         ) : null}
                         <p className={caption}>{timing}</p>
+                        {entry.here_at ? <p className="type-caption text-[var(--status-warning)]" data-testid="walk-in-here">{fill('queue.hereSaid', { time: clockTime(entry.here_at, timezone) })}</p> : null}
                         {entry.status === 'waiting' && entry.fits_today === false ? <p className="type-caption text-[var(--status-warning)]">{t('queue.notToday')}</p> : null}
                         {entry.status === 'called' && entry.gets_messages === false ? (
                             <p className="type-caption text-[var(--status-warning)]" data-testid="walk-in-call-aloud">{t(phone ? 'queue.callAloudOrPhone' : 'queue.callAloud')}</p>

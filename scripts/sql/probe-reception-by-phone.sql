@@ -71,12 +71,12 @@ begin
     -- ------------------------------------------------ the door
     if pg_temp.said(format('select public.desk_door_code(%L, %L, %L, 47)::text', v_hash[9], v_page, v_code)) is distinct from 'DESK_DEVICE'
        or not public.desk_door_code(v_key, v_page, v_code, 47)
-       or public.desk_door(v_key, v_page, null, false) is distinct from '{"moved": false, "opened": null, "over": false, "soon": false}'::jsonb
+       or public.desk_door(v_key, v_page, null, false) is distinct from '{"moved": false, "opened": null, "over": false, "renew": false, "seen": null}'::jsonb
        or public.desk_door(v_key, v_hash[9], null, false) is distinct from '{"moved": true}'::jsonb then raise exception 'PROBE: the door of the tablet differs: %', public.desk_door(v_key, v_page, null, false); end if;
     v_json := public.desk_code_state(v_code, null);
     if v_json is distinct from jsonb_build_object('status', 'ready', 'business_name', 'Probe tablet', 'business_slug', 'probe-' || left(v_biz::text, 13), 'branch_name', 'Probe', 'device_name', 'Probe tablet',
             'time_zone', v_tz, 'queue', true, 'masters', 2, 'busy', false, 'asleep', false, 'person', null)
-       or public.desk_code_state(v_hash[9], v_client) is distinct from '{"status": "old"}'::jsonb or public.desk_door(v_key, v_page, null, false) ->> 'soon' is distinct from 'true' then
+       or public.desk_code_state(v_hash[9], v_client) is distinct from '{"status": "old"}'::jsonb or public.desk_door(v_key, v_page, null, false) ->> 'seen' is distinct from '0' then
         raise exception 'PROBE: a phone that has read the code is told %', v_json; end if;
 
     -- ------------------------------------------------ somebody who has just signed up
@@ -98,12 +98,12 @@ begin
     -- The tablet learns of it, the first word of the name only, and again until it says that it shows the screen.
     v_json := public.desk_door(v_key, v_page, null, false);
     v_visit := (v_json #>> '{opened,id}')::uuid;
-    if v_json is distinct from jsonb_build_object('moved', false, 'opened', jsonb_build_object('as', 'client', 'id', v_visit, 'name', 'Нурлан', 'locale', 'ky'), 'over', false, 'soon', true)
+    if v_json is distinct from jsonb_build_object('moved', false, 'opened', jsonb_build_object('as', 'client', 'id', v_visit, 'name', 'Нурлан', 'locale', 'ky'), 'over', false, 'renew', false, 'seen', 0)
        or v_visit is null or public.desk_door(v_key, v_page, null, false) is distinct from v_json then raise exception 'PROBE: the tablet is offered %', v_json; end if;
     if public.desk_code_state(v_code, v_new) #> '{person,opened}' is distinct from '{"as": "client", "shown": false}'::jsonb or public.desk_code_state(v_code, v_new) ->> 'busy' is distinct from 'false'
        or public.desk_code_state(v_code, v_client) ->> 'busy' is distinct from 'true' or public.desk_code_state(v_code, v_client) #>> '{person,opened}' is not null
        or pg_temp.pressed(v_code, v_client, 'client') is distinct from 'DESK_TAKEN' then raise exception 'PROBE: a taken tablet is free, or its person is not told: %', public.desk_code_state(v_code, v_new); end if;
-    if public.desk_door(v_key, v_page, v_visit, false) is distinct from '{"moved": false, "opened": null, "over": false, "soon": true}'::jsonb
+    if public.desk_door(v_key, v_page, v_visit, false) is distinct from '{"moved": false, "opened": null, "over": false, "renew": false, "seen": 0}'::jsonb
        or public.desk_code_state(v_code, v_new) #>> '{person,opened,shown}' is distinct from 'true' then raise exception 'PROBE: a shown screen is not known as shown'; end if;
     -- Pressed again: the same screen. A page that shows it stays as it is, one that has lost it gets it back.
     if pg_temp.pressed(v_code, v_new, 'client', null, 'Другое имя', '+996700999999') is distinct from v_ok or public.desk_door(v_key, v_page, null, false) #>> '{opened,id}' is distinct from v_visit::text
@@ -232,13 +232,14 @@ begin
        or pg_temp.pressed(v_code2, v_client, 'work', 52) is distinct from 'DESK_NOT_TEAM' or pg_temp.pressed(v_code2, v_master, 'work', 53) is distinct from 'ok {"status": "wrong_number"}'
        or pg_temp.pressed(v_code2, v_master, 'work', 52) is distinct from 'DESK_QR_OLD' or public.desk_code_state(v_code2, v_master) #> '{person,numbers}' is distinct from 'null'::jsonb
        or pg_temp.pressed(v_code2, v_client, 'client') is distinct from v_ok or not public.desk_close_mine(v_client) or public.desk_close_mine(v_client) then raise exception 'PROBE: the number of the tablet is not asked'; end if;
+    if public.desk_door(v_key, v_page, null, false) ->> 'renew' is distinct from 'true' then raise exception 'PROBE: the tablet keeps a code that was refused'; end if;
     perform public.desk_door_code(v_key, v_page, v_code3, 88);
     v_text := pg_temp.pressed(v_code3, v_master, 'work', 88, null, null, 'ky');
     v_json := public.desk_door(v_key, v_page, null, false);
     v_unlock := (v_json #>> '{opened,id}')::uuid;
     if v_text is distinct from v_ok or v_unlock is null or v_json #>> '{opened,as}' is distinct from 'work' or v_json #>> '{opened,locale}' is distinct from 'ky' or v_json #>> '{opened,name}' is null
        or public.desk_code_state(v_code3, v_master) #> '{person,opened}' is distinct from '{"as": "work", "shown": false}'::jsonb then raise exception 'PROBE: the work screen was answered % and offered as %', v_text, v_json; end if;
-    if public.desk_door(v_key, v_page, v_unlock, false) is distinct from '{"moved": false, "opened": null, "over": false, "soon": true}'::jsonb or public.desk_code_state(v_code3, v_master) #>> '{person,opened,shown}' is distinct from 'true'
+    if public.desk_door(v_key, v_page, v_unlock, false) is distinct from '{"moved": false, "opened": null, "over": false, "renew": false, "seen": 0}'::jsonb or public.desk_code_state(v_code3, v_master) #>> '{person,opened,shown}' is distinct from 'true'
        or pg_temp.said(format('select public.desk_command(%L, %L, %L, %L)::text', v_key, v_unlock, 'walk_in_staff_queue', '{}')) not like 'ok {%' or pg_temp.pressed(v_code3, v_client, 'client') is distinct from 'DESK_TAKEN' then
         raise exception 'PROBE: the work screen does not work'; end if;
     -- Offered and never shown: it does not keep the tablet from the next person.
@@ -265,7 +266,8 @@ begin
     foreach v_user in array array[v_master, v_outsider, v_client, v_platform, null::uuid] loop
         if pg_temp.said(format('select public.desk_day(%L, %L, %L, %L)::text', v_biz, v_branch, v_today, v_user)) is distinct from 'DESK_FORBIDDEN' then raise exception 'PROBE: the day of the branch is open to a stranger'; end if;
     end loop;
-    v_json := public.desk_day(v_biz, v_branch, v_today, v_admin);
+    v_json := public.desk_day(v_biz, v_branch, null, v_admin);
+    if v_json ->> 'day' is distinct from v_today::text then raise exception 'PROBE: without a day the page shows %', v_json ->> 'day'; end if;
     select s into v_row from jsonb_array_elements(v_json -> 'staff') s where s ->> 'id' = v_b::text;
     if v_row #>> '{now,state}' is distinct from 'queue' or v_row #>> '{now,client_name}' is distinct from 'Нурлан Secret' or v_row -> 'shift' is distinct from 'null'::jsonb
        or not (v_row -> 'counts') @> '{"served": 1, "waiting": 0, "no_show": 0, "ahead": 0, "unmarked": 0, "ways": {"tablet": 1, "phone": 0, "online": 0, "master": 0, "team": 0}}'::jsonb then raise exception 'PROBE: the day of a master with a client is %', v_row; end if;

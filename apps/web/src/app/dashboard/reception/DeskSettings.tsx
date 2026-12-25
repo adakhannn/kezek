@@ -1,5 +1,6 @@
 'use client';
 
+import type { DeskOverview } from '@shared-client/reception';
 import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -9,9 +10,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
-import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
-import type { DeskOverview } from '@/lib/reception/ownerHttp';
 
 const CARD = 'rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]';
 const NOTE = 'break-words text-sm text-[var(--text-secondary)]';
@@ -20,8 +19,8 @@ const TEXT = 'break-words text-[15px] font-medium text-[var(--text-primary)]';
 type Send = <T>(key: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: object) => Promise<T | null>;
 type Asking = { title: string; text: string; confirm: string; run: () => Promise<unknown> };
 
-/** «Ресепшен» of «Сотрудники», for the owner only (docs/RECEPTION_DESK.md): the shared laptops, who works at them, and their PINs, which nobody sees. */
-export function ReceptionSection({ view, timeZone }: { view: DeskOverview | 'failed'; timeZone: string }) {
+/** The tablets of the business and who opens the work screen on them; for the owner only (docs/RECEPTION_DESK.md). */
+export function DeskSettings({ view, timeZone }: { view: DeskOverview; timeZone: string }) {
     const { t, locale } = useLanguage();
     const router = useRouter();
     const [busy, setBusy] = useState<string | null>(null);
@@ -49,77 +48,59 @@ export function ReceptionSection({ view, timeZone }: { view: DeskOverview | 'fai
     };
 
     return (
-        <section className="space-y-4" aria-labelledby="reception-title" data-testid="reception-owner">
+        <section className="space-y-4" aria-labelledby="reception-settings" data-testid="reception-owner">
             <div className="space-y-1">
-                <h2 id="reception-title" className="type-section-title text-[var(--text-primary)]">{t('receptionOwner.title')}</h2>
+                <h2 id="reception-settings" className="type-section-title text-[var(--text-primary)]">{t('receptionOwner.settings')}</h2>
                 <p className={NOTE}>{t('receptionOwner.hint')}</p>
                 <p className={NOTE}>{t('receptionOwner.limits')}</p>
             </div>
             {error ? <AlertBanner variant="danger" message={error} /> : null}
-            {view === 'failed' ? <AlertBanner variant="warning" message={t('receptionOwner.loadError')} /> : (
-                <>
-                    <h3 className={TEXT}>{t('receptionOwner.devices')}</h3>
-                    {view.devices.length === 0 ? <p className={NOTE}>{t('receptionOwner.noDevices')}</p> : (
-                        <ul className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
-                            {view.devices.map((device) => (
-                                <DeviceRow key={device.id} device={device} branch={view.branches.find(({ id }) => id === device.branch_id)?.name ?? ''} when={when} busy={busy} send={send} ask={setAsking} />
+            <h3 className={TEXT}>{t('receptionOwner.devices')}</h3>
+            {view.devices.length === 0 ? <p className={NOTE}>{t('receptionOwner.noDevices')}</p> : (
+                <ul className={`${CARD} divide-y divide-[var(--border-subtle)]`}>
+                    {view.devices.map((device) => (
+                        <DeviceRow key={device.id} device={device} branch={view.branches.find(({ id }) => id === device.branch_id)?.name ?? ''} when={when} busy={busy} send={send} ask={setAsking} />
+                    ))}
+                </ul>
+            )}
+            <ConnectForm branches={view.branches} busy={busy} send={send} when={when} />
+
+            <h3 className={TEXT}>{t('receptionOwner.people')}</h3>
+            <p className={NOTE}>{t('receptionOwner.peopleHint')}</p>
+            {view.branches.map((branch) => (
+                <div key={branch.id} className={`${CARD} space-y-3 p-4`} data-testid="reception-branch">
+                    <h4 className={TEXT}>{branch.name}</h4>
+                    {branch.people.length === 0 ? <p className={NOTE}>{t('receptionOwner.nobody')}</p> : (
+                        <ul className="divide-y divide-[var(--border-subtle)]">
+                            {branch.people.map((person) => (
+                                <li key={person.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                                    <div className="min-w-0">
+                                        <p className={TEXT}>{nameOf(person.name)}</p>
+                                        <p className={NOTE}>{[person.automatic ? t('receptionOwner.automatic') : null,
+                                            person.last_open_at ? t('receptionOwner.lastOpen').replace('{date}', when(person.last_open_at)) : null].filter(Boolean).join(' · ')}</p>
+                                    </div>
+                                    {person.automatic ? null : (
+                                        <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setAsking({
+                                            title: t('receptionOwner.removeTitle'), text: t('receptionOwner.removeText').replace('{name}', () => nameOf(person.name)), confirm: t('receptionOwner.remove'),
+                                            run: () => send(`person:${person.user_id}`, 'PUT', '/people', { branch_id: branch.id, user_ids: [person.user_id], on: false }),
+                                        })}>{t('receptionOwner.remove')}</Button>
+                                    )}
+                                </li>
                             ))}
                         </ul>
                     )}
-                    <ConnectForm branches={view.branches} busy={busy} send={send} when={when} />
+                    <AddPeople branch={branch} team={view.team} busy={busy} send={send} />
+                </div>
+            ))}
+            {view.without_account > 0 ? <p className={NOTE}>{t('receptionOwner.withoutAccount').replace('{count}', String(view.without_account))}</p> : null}
 
-                    <h3 className={TEXT}>{t('receptionOwner.people')}</h3>
-                    <p className={NOTE}>{t('receptionOwner.peopleHint')} <Link className="underline" href="/cabinet/profile#desk-pin">{t('receptionOwner.ownPin')}</Link></p>
-                    {view.branches.map((branch) => (
-                        <div key={branch.id} className={`${CARD} space-y-3 p-4`} data-testid="reception-branch">
-                            <h4 className={TEXT}>{branch.name}</h4>
-                            {branch.people.length === 0 ? <p className={NOTE}>{t('receptionOwner.nobody')}</p> : (
-                                <ul className="divide-y divide-[var(--border-subtle)]">
-                                    {branch.people.map((person) => (
-                                        <li key={person.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                                            <div className="min-w-0">
-                                                <p className={TEXT}>{nameOf(person.name)}</p>
-                                                <p className={NOTE}>{[person.automatic ? t('receptionOwner.automatic') : null, t(`receptionOwner.pin.${person.pin}`),
-                                                    person.last_open_at ? t('receptionOwner.lastOpen').replace('{date}', when(person.last_open_at)) : null].filter(Boolean).join(' · ')}</p>
-                                            </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                {person.pin === 'none' ? null : (
-                                                    <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setAsking({
-                                                        title: t('receptionOwner.resetTitle'), text: t('receptionOwner.resetText').replace('{name}', () => nameOf(person.name)), confirm: t('receptionOwner.reset'),
-                                                        run: () => send(`pin:${person.user_id}`, 'DELETE', `/pins/${person.user_id}`),
-                                                    })}>{t('receptionOwner.reset')}</Button>
-                                                )}
-                                                {person.automatic ? null : (
-                                                    <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setAsking({
-                                                        title: t('receptionOwner.removeTitle'), text: t('receptionOwner.removeText').replace('{name}', () => nameOf(person.name)), confirm: t('receptionOwner.remove'),
-                                                        run: () => send(`person:${person.user_id}`, 'PUT', '/people', { branch_id: branch.id, user_ids: [person.user_id], on: false }),
-                                                    })}>{t('receptionOwner.remove')}</Button>
-                                                )}
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                            <AddPeople branch={branch} team={view.team} busy={busy} send={send} />
-                        </div>
-                    ))}
-                    {view.without_account > 0 ? <p className={NOTE}>{t('receptionOwner.withoutAccount').replace('{count}', String(view.without_account))}</p> : null}
-
-                    {view.log.length > 0 ? (
-                        <details className={CARD}>
-                            <summary className="flex min-h-11 cursor-pointer items-center px-4 text-[15px] font-medium text-[var(--text-primary)]">{t('administrators.log')}</summary>
-                            <ul className="divide-y divide-[var(--border-subtle)]">
-                                {view.log.map((item) => (
-                                    <li key={`${item.at}:${item.action}:${item.target_name ?? ''}`} className="px-4 py-3">
-                                        <p className="text-[15px] text-[var(--text-primary)]">{t(`receptionOwner.log.${item.action}`)}</p>
-                                        <p className={NOTE}>{[formatVisitDate(item.at, locale, timeZone), item.device_name, ...new Set([item.actor_name, item.target_name])].filter(Boolean).join(' · ')}</p>
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    ) : null}
-                </>
-            )}
+            <History title={t('receptionOwner.openings')} rows={view.openings.map((item) => ({
+                key: `${item.opened_at}:${item.name ?? ''}`, title: nameOf(item.name), text: [formatVisitWhen(item.opened_at, item.until, locale, timeZone), item.device_name],
+            }))} />
+            <History title={t('administrators.log')} rows={view.log.map((item) => ({
+                key: `${item.at}:${item.action}:${item.target_name ?? ''}`, title: t(`receptionOwner.log.${item.action}`),
+                text: [formatVisitDate(item.at, locale, timeZone), item.device_name, ...new Set([item.actor_name, item.target_name])],
+            }))} />
             <ConfirmDialog
                 open={asking !== null}
                 onClose={() => setAsking(null)}
@@ -132,6 +113,23 @@ export function ReceptionSection({ view, timeZone }: { view: DeskOverview | 'fai
                 isLoading={busy !== null}
             />
         </section>
+    );
+}
+
+function History({ title, rows }: { title: string; rows: Array<{ key: string; title: string; text: Array<string | null> }> }) {
+    if (rows.length === 0) return null;
+    return (
+        <details className={CARD}>
+            <summary className="flex min-h-11 cursor-pointer items-center px-4 text-[15px] font-medium text-[var(--text-primary)]">{title}</summary>
+            <ul className="divide-y divide-[var(--border-subtle)]">
+                {rows.map((row) => (
+                    <li key={row.key} className="px-4 py-3">
+                        <p className="text-[15px] text-[var(--text-primary)]">{row.title}</p>
+                        <p className={NOTE}>{row.text.filter(Boolean).join(' · ')}</p>
+                    </li>
+                ))}
+            </ul>
+        </details>
     );
 }
 
@@ -170,7 +168,7 @@ function DeviceRow({ device, branch, when, busy, send, ask }: {
     );
 }
 
-/** The code from the new laptop, then what it is and where it goes: the owner agrees to a named computer of a named branch. */
+/** The code from the new tablet, then what it is and where it goes: the owner agrees to a named tablet of a named branch. */
 function ConnectForm({ branches, busy, send, when }: { branches: DeskOverview['branches']; busy: string | null; send: Send; when: (iso: string) => string }) {
     const { t } = useLanguage();
     const router = useRouter();
@@ -180,7 +178,7 @@ function ConnectForm({ branches, busy, send, when }: { branches: DeskOverview['b
     const [name, setName] = useState('');
     const [since, setSince] = useState<string | null>(null);
     const [done, setDone] = useState(false);
-    // The laptop asks for its key a few seconds after the owner agrees, and only then is it in the list.
+    // The tablet asks for its key a few seconds after the owner agrees, and only then is it in the list.
     useEffect(() => {
         if (!done) return undefined;
         const timers = [3_000, 6_000, 12_000].map((wait) => setTimeout(() => router.refresh(), wait));

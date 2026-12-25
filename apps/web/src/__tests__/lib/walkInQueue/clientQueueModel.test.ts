@@ -37,6 +37,19 @@ test('a master free within a minute is «Свободен сейчас»; otherw
     expect(optionLine({ ...free, eta_start: '2026-12-04T08:40:00Z', position: 3 }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Примерно в 14:40 · перед вами 2 человека');
 });
 
+test('at the tablet a master may be chosen before the shift is open, and the line says so', () => {
+    const early = { staff_id: 's', available: true, reason: null, eta_start: '2026-12-04T08:00:30Z', position: 1, waiting_count: 0, booked_ahead: 0, delay_min: 0, shift_open: false } as Parameters<typeof isFreeNow>[0];
+    expect(optionLine(early, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Смена ещё не открыта');
+    expect(optionLine({ ...early, eta_start: '2026-12-04T08:40:00Z', position: 2 }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Примерно в 14:40 · перед вами 1 человек · смена ещё не открыта');
+    expect(optionLine({ ...early, shift_open: true }, t, 'ru', 'Asia/Bishkek', NOW)).toBe('Свободен сейчас');
+    expect(optionLine({ ...early, available: false, reason: 'full' }, t, 'ru', 'Asia/Bishkek', NOW)).toBe(clientQueueRu['queue.client.reason.full']);
+});
+
+test('«Я у мастера»: when it was said and until when it can be; an older server says neither', () => {
+    expect(entry({ here_at: '2026-12-04T09:10:00Z', here_until: null })).toMatchObject({ here_at: '2026-12-04T09:10:00Z', here_until: null });
+    expect(entry({})).toMatchObject({ here_at: null, here_until: null });
+});
+
 test('the join form names the reason of a wait: people ahead, bookings ahead, or the master who is not free yet', () => {
     const later = { staff_id: 's', available: true, reason: null, eta_start: '2026-12-04T08:40:00Z', position: 1, waiting_count: 0, booked_ahead: 0 } as Parameters<typeof confirmationLine>[0];
     const line = (over: Record<string, unknown>) => confirmationLine({ ...later, ...over }, 'Азамат', t, 'ru', 'Asia/Bishkek', NOW);

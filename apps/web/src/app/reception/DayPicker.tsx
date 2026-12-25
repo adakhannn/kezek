@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { shiftDay } from '@/lib/administrator/deskDay';
 
-/** A week back and 60 days ahead: what the laptop may show. */
+/** A week back and 60 days ahead: what the tablet may show. */
 export function DayPicker({ day, today, onDay }: { day: string; today: string; onDay: (day: string) => void }) {
     const { t } = useLanguage();
     const [first, last] = [shiftDay(today, -7), shiftDay(today, 60)];

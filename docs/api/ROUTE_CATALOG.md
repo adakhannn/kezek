@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **397 route-файлов, 479 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **402 route-файлов, 486 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 998 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `63f9ed5ce5cf9322d2ef07f688956da927cf82c174bfce1cf1a669ad211b7826`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1004 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `265506d246eda95d3d07261be7d702ae57fcb6ce7df65e12b9f80fd9bb206403`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -235,11 +235,11 @@
 | `/api/dashboard/queue/staff/[staffId]/call-next` | POST | [route](../../apps/web/src/app/api/dashboard/queue/staff/[staffId]/call-next/route.ts) | [runReceptionQueueCallNextHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/staff/[staffId]` | GET | [route](../../apps/web/src/app/api/dashboard/queue/staff/[staffId]/route.ts) | [runStaffDayAheadHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/rankings` | GET | [route](../../apps/web/src/app/api/dashboard/rankings/route.ts) | [runOwnerRankingsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/reception/day` | GET | [route](../../apps/web/src/app/api/dashboard/reception/day/route.ts) | [runDeskDayHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/devices/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/reception/devices/[id]/route.ts) | [runDeskDeviceHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/pairing/approve` | POST | [route](../../apps/web/src/app/api/dashboard/reception/pairing/approve/route.ts) | [runDeskPairApproveHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/pairing/preview` | POST | [route](../../apps/web/src/app/api/dashboard/reception/pairing/preview/route.ts) | [runDeskPairPreviewHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/people` | PUT | [route](../../apps/web/src/app/api/dashboard/reception/people/route.ts) | [runDeskPeopleHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
-| `/api/dashboard/reception/pins/[userId]` | DELETE | [route](../../apps/web/src/app/api/dashboard/reception/pins/[userId]/route.ts) | [runDeskPinResetHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reports` | GET | [route](../../apps/web/src/app/api/dashboard/reports/route.ts) | [runReportsHttp](../../apps/web/src/lib/reports/reportsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/return-reminders` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/return-reminders/route.ts) | [runDashboardReturnRemindersHttp](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/schedule/time-off-requests/[id]` | POST | [route](../../apps/web/src/app/api/dashboard/schedule/time-off-requests/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -285,7 +285,6 @@
 | `/api/me/business-sections` | GET | [route](../../apps/web/src/app/api/me/business-sections/route.ts) | [runMemberSectionsHttp](../../apps/web/src/lib/sections/sectionsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
-| `/api/me/desk-pin` | PUT | [route](../../apps/web/src/app/api/me/desk-pin/route.ts) | [runSetDeskPinHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/favorites/[branchId]` | PUT, DELETE | [route](../../apps/web/src/app/api/me/favorites/[branchId]/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/favorites/ids` | GET | [route](../../apps/web/src/app/api/me/favorites/ids/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/me/favorites` | GET | [route](../../apps/web/src/app/api/me/favorites/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
@@ -324,8 +323,10 @@
 | `/api/public/salons/[slug]/hours` | GET | [route](../../apps/web/src/app/api/public/salons/[slug]/hours/route.ts) | [runPublicSalonHoursHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/specialties` | GET | [route](../../apps/web/src/app/api/public/specialties/route.ts) | [runPublicSpecialtiesHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/work-locations` | GET | [route](../../apps/web/src/app/api/public/work-locations/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/queue/[id]/here` | POST | [route](../../apps/web/src/app/api/queue/[id]/here/route.ts) | [runQueueHereHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/[id]/leave` | POST | [route](../../apps/web/src/app/api/queue/[id]/leave/route.ts) | [runQueueLeaveHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/availability` | GET | [route](../../apps/web/src/app/api/queue/availability/route.ts) | [runQueueAvailabilityHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/queue/desk` | GET, POST, DELETE | [route](../../apps/web/src/app/api/queue/desk/route.ts) | [runDeskPhoneCloseHttp, runDeskPhoneHttp, runDeskPhoneOpenHttp](../../apps/web/src/lib/reception/phoneHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/join` | POST | [route](../../apps/web/src/app/api/queue/join/route.ts) | [runQueueJoinHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/my` | GET | [route](../../apps/web/src/app/api/queue/my/route.ts) | [runQueueMyHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/preview` | GET | [route](../../apps/web/src/app/api/queue/preview/route.ts) | [runQueuePreviewHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
@@ -341,6 +342,7 @@
 | `/api/reception/bookings/[id]` | GET | [route](../../apps/web/src/app/api/reception/bookings/[id]/route.ts) | [runDeskBooking](../../apps/web/src/lib/reception/workHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/bookings` | GET, POST | [route](../../apps/web/src/app/api/reception/bookings/route.ts) | [runDeskBookings, runDeskNewBooking](../../apps/web/src/lib/reception/workHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/day` | GET | [route](../../apps/web/src/app/api/reception/day/route.ts) | [runDeskLockedDay](../../apps/web/src/lib/reception/screenHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/reception/door` | POST | [route](../../apps/web/src/app/api/reception/door/route.ts) | [runDeskDoor](../../apps/web/src/lib/reception/doorHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/lock` | POST | [route](../../apps/web/src/app/api/reception/lock/route.ts) | [runDeskLock](../../apps/web/src/lib/reception/screenHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/options` | GET | [route](../../apps/web/src/app/api/reception/options/route.ts) | [runDeskOptions](../../apps/web/src/lib/reception/workHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/pair/claim` | POST | [route](../../apps/web/src/app/api/reception/pair/claim/route.ts) | [runDeskClaim](../../apps/web/src/lib/reception/screenHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -350,7 +352,10 @@
 | `/api/reception/queue/staff/[staffId]/call-next` | POST | [route](../../apps/web/src/app/api/reception/queue/staff/[staffId]/call-next/route.ts) | [runDeskQueueCallNext](../../apps/web/src/lib/reception/workHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/session` | POST | [route](../../apps/web/src/app/api/reception/session/route.ts) | [runDeskSession](../../apps/web/src/lib/reception/screenHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/reception/slots` | GET | [route](../../apps/web/src/app/api/reception/slots/route.ts) | [runDeskSlots](../../apps/web/src/lib/reception/workHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
-| `/api/reception/unlock` | POST | [route](../../apps/web/src/app/api/reception/unlock/route.ts) | [runDeskUnlock](../../apps/web/src/lib/reception/screenHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/reception/visit/close` | POST | [route](../../apps/web/src/app/api/reception/visit/close/route.ts) | [runDeskVisitClose](../../apps/web/src/lib/reception/visitHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/reception/visit/join` | POST | [route](../../apps/web/src/app/api/reception/visit/join/route.ts) | [runDeskVisitJoin](../../apps/web/src/lib/reception/visitHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/reception/visit/preview` | GET | [route](../../apps/web/src/app/api/reception/visit/preview/route.ts) | [runDeskVisitPreview](../../apps/web/src/lib/reception/visitHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/reception/visit` | GET | [route](../../apps/web/src/app/api/reception/visit/route.ts) | [runDeskVisit](../../apps/web/src/lib/reception/visitHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/return-reminders/opt-out` | POST | [route](../../apps/web/src/app/api/return-reminders/opt-out/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/return-reminders/view` | POST | [route](../../apps/web/src/app/api/return-reminders/view/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/review-requests/opt-out` | POST | [route](../../apps/web/src/app/api/review-requests/opt-out/route.ts) | [runReviewRequestOptOutHttp](../../apps/web/src/lib/reviewRequests/reviewRequestHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

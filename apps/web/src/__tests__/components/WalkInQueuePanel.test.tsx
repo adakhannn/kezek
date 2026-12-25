@@ -216,6 +216,13 @@ test('«Не подошёл» can be put back within its hour, and a visit past 
     expect(await screen.findByText(walkInQueueRu['queue.overHours'])).toBeTruthy();
 });
 
+test('whoever marked «Не подошёл» sees that the client says they are with the master', async () => {
+    const said = entry('e8', 'skipped', { client_name: 'Айбек', return_until: inMin(25), here_at: inMin(-1) });
+    answers(board('staff', [], { recent: [said, entry('e9', 'skipped', { client_name: 'Нурлан', return_until: inMin(25), here_at: null })] }), () => ok({}));
+    renderPanel();
+    expect((await screen.findAllByTestId('walk-in-here')).map((line) => line.textContent)).toEqual([`В ${hhmm(said.here_at)} клиент сообщил, что он у мастера`]);
+});
+
 test('the queue client still in the chair is not to be marked «Не пришёл»', async () => {
     fetchMock.mockImplementation((url: string) => (String(url).startsWith('/api/dashboard/queue?') ? ok(board())
         : ok({ entry: entry('e1', 'called'), changed: true, moved: false, released: false,

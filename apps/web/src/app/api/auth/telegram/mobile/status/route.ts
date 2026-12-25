@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
         );
     }
 
-    return withRateLimit(request, telegramMobileStatusRateLimit, async () =>
+    // Counted per sign-in attempt, not per address: several people sign in at once behind the Wi-Fi of a salon.
+    const limit = { ...telegramMobileStatusRateLimit, credential: request.nextUrl.searchParams.get('nonce')?.trim() || undefined };
+    return withRateLimit(request, limit, async () =>
         withErrorHandler('TelegramMobileStatus', () =>
             runTelegramMobileStatusHttp(request),
         ),

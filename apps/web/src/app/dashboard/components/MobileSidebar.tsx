@@ -18,7 +18,9 @@ const SECTIONS_SETTINGS_HREF = '/dashboard/settings/sections';
  * sections: what this deployment has and the owner keeps on (docs/BUSINESS_SECTIONS.md). canEditSections: the owner; while
  * something is off the last item says how much is hidden and opens «Разделы».
  */
-export function MobileSidebar({ bizId, sections, canEditSections = false, messages = false }: { bizId: string; sections: SectionStates; canEditSections?: boolean; messages?: boolean }) {
+export function MobileSidebar({ bizId, sections, canEditSections = false, messages = false, reception = false }: {
+    bizId: string; sections: SectionStates; canEditSections?: boolean; messages?: boolean; reception?: boolean;
+}) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const [isOpen, setIsOpen] = useState(false);
@@ -96,6 +98,16 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
                     </svg>
                 ),
             },
+            ...(reception ? [{
+                // The tablet of the salon and the day of every master (docs/RECEPTION_DESK.md): for the owner of a business that has it.
+                href: '/dashboard/reception',
+                label: t('receptionOwner.title'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                ),
+            }] : []),
             {
                 href: '/dashboard/finance',
                 section: 'finance',
@@ -205,7 +217,7 @@ export function MobileSidebar({ bizId, sections, canEditSections = false, messag
             }] : []),
         ];
         return items.filter((item) => !item.section || sectionVisible(sections, item.section));
-    }, [t, sections, canEditSections, messages]);
+    }, [t, sections, canEditSections, messages, reception]);
 
     return (
         <WorkspaceSidebarShell

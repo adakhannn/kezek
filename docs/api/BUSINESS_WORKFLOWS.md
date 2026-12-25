@@ -1506,15 +1506,17 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `data: { removed }`: доступ снят во всех филиалах бизнеса, карточка мастера и записи не меняются; `false` — уже был снят |
 | Ошибки | 401/403 |
 
-## Ресепшен: общий ноутбук
+## Ресепшен: планшет в салоне
 
 Правила — [RECEPTION_DESK](../RECEPTION_DESK.md). Общее для раздела:
 
-- **Доступ.** `/api/reception/**` — [access.ts](../../apps/web/src/lib/reception/access.ts). Сессия аккаунта и Bearer здесь ничего не значат: компьютер узнают по cookie `__Secure-kezek-desk`, человека — по номеру открытого экрана в заголовке `x-desk-unlock`. Ни то ни другое не принимает ни один маршрут вне этого раздела.
-- **Общие отказы.** 503 `desk_unavailable` — нет `DESK_PIN_SECRET`; 403 `forbidden` — чужой или пустой `Origin` (у GET — `Sec-Fetch-Site` не `same-origin`); 401 `desk_disconnected` — компьютер не подключён, отключён или ключ старый; 403 `desk_off`, `desk_blocked`; 429 — лимит.
-- **Открытый экран.** Ещё 423 `desk_locked`: экран закрыт, срок вышел или человек больше не отмечен. Проверяется до работы и ещё раз внутри каждой команды (`desk_command`). 409 `desk_busy` — не выполнено, можно повторить.
+- **Доступ.** `/api/reception/**` — [access.ts](../../apps/web/src/lib/reception/access.ts). Сессия аккаунта и Bearer здесь ничего не значат: планшет узнают по cookie `__Secure-kezek-desk`, человека — по номеру экрана, который он открыл со своего телефона: `x-desk-unlock` — рабочий экран, `x-desk-visit` — экран клиента. Один номер вместо другого не подходит. Ни то ни другое не принимает ни один маршрут вне этого раздела.
+- **Общие отказы.** 503 `desk_unavailable` — нет `DESK_PIN_SECRET`; 403 `forbidden` — чужой или пустой `Origin` (у GET — `Sec-Fetch-Site` не `same-origin`); 401 `desk_disconnected` — планшет не подключён, отключён или ключ старый; 403 `desk_off`, `desk_blocked`; 429 — лимит.
+- **Рабочий экран.** Ещё 423 `desk_locked`: экран закрыт, срок вышел или человек больше не отмечен. Проверяется до работы и ещё раз внутри каждой команды (`desk_command`). 409 `desk_busy` — не выполнено, можно повторить.
+- **Экран клиента.** 423 `desk_visit_over`: экран закрыт, срок вышел (90 секунд без ответа планшета, 10 минут всего) или его заменил другой.
 - **Бизнес, филиал и автор** берутся из базы. Поле `biz_id`, `branch_id` или автор в теле — 400.
-- **Ответы** — как у [администратора](#администратор-салона): без цен, `client_id`, e-mail и полного номера. `Cache-Control: no-store`.
+- **Ответы** рабочего экрана — как у [администратора](#администратор-салона): без цен, `client_id`, e-mail и полного номера. `Cache-Control: no-store`.
+- **Телефон** того, кто стоит у планшета, — [`/api/queue/desk`](CLIENT_AND_AUTH_FLOWS.md#живая-очередь-записаться-следующим).
 
 ### POST `/api/reception/session`
 
@@ -1522,9 +1524,9 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Чем является этот компьютер. Раз в сутки ответ меняет ему ключ |
+| Что | Чем является этот планшет и какая версия страницы сейчас на сервере. Раз в сутки ответ меняет ему ключ |
 | Вход | тело не читается |
-| Успех | `data.status`: `none`; `disconnected` + `reason` (`owner`, `expired`, `key_copied`); `blocked`, `off` + `device_name`; `ready` + `device_name, business_name, branch_name, time_zone, today, queue, people[]{user_id,name,pin}` (`pin`: `none`, `renew` — сделан с другим секретом сервера, `ready`, `paused`, `closed`) |
+| Успех | `data.status`: `none`; `disconnected` + `reason` (`owner`, `expired`, `key_copied`); `blocked`, `off` + `device_name`; `ready` + `device_name, business_name, branch_name, time_zone, today, queue`. Всегда `build`: версия сайта или `null`; по ней свободный планшет перезагружается |
 | Ошибки | общие, кроме 401 |
 
 ### POST `/api/reception/pair`
@@ -1533,7 +1535,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Код для владельца. Компьютер получает cookie со своим секретом: один код ничего не подключает |
+| Что | Код для владельца. Планшет получает cookie со своим секретом: один код ничего не подключает |
 | Вход | тело не читается |
 | Успех | `data: { code, expires_at }`: 8 знаков, 10 минут |
 | Ошибки | общие, кроме 401; 429 — больше 10 за минуту с адреса. Общего отказа из-за чужих кодов нет: ушедшим считается код, о котором дольше всех не спрашивали |
@@ -1549,27 +1551,73 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `data.status`: `waiting`, `connected`, `expired` |
 | Ошибки | общие, кроме 401 |
 
+### POST `/api/reception/door`
+
+<!-- api-contract: POST /api/reception/door -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Что открыли с телефона?» и новый код для QR. Планшет зовёт раз в 2–15 секунд. Кто попросил код, тот и дверь: другое окно узнаёт `moved` |
+| Вход | заголовок `x-desk-page` — секрет этой страницы (43 знака, только в её памяти); JSON strict `{ code: boolean, showing: uuid \| null, active: boolean }`: нужен ли новый код, что сейчас на экране, трогали ли его |
+| Успех | `data: { moved: true }` или `{ moved: false, opened: { as: "client" \| "work", id, name, locale } \| null, over, renew, seen, code: { code, number } \| null }`. `name` клиента — первое слово; `over` — показанное закрыли; `renew` — нужен новый код сразу; `seen` — сколько секунд назад телефон открыл код |
+| Limiter | только счётчик в памяти сервера: 120 в минуту на ключ планшета, 600 на адрес |
+| Ошибки | 400 `validation`; общие |
+
+### GET `/api/reception/visit`
+
+<!-- api-contract: GET /api/reception/visit -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Из чего выбирает клиент |
+| Вход | заголовок `x-desk-visit` |
+| Успех | `data: { name, services[]{id,name_ru,name_ky,name_en,duration_min,price_from,price_to}, masters[]{id,name,service_ids[]}, last_service_ids[] }`: только услуги, которые здесь кто-то делает, с ценами публичной страницы; `last_service_ids` — что этот человек брал здесь в прошлый раз |
+| Ошибки | 423 `desk_visit_over` — экран клиента закрыт, вышел срок или нет заголовка; ошибки планшета (общие) |
+
+### GET `/api/reception/visit/preview`
+
+<!-- api-contract: GET /api/reception/visit/preview -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Сколько ждать у «Любого мастера» и у каждого, кто работает сегодня |
+| Вход | заголовок `x-desk-visit`; query `service_id` 1–5 раз |
+| Успех | как `GET /api/queue/preview`, у каждого варианта ещё `shift_open` |
+| Ошибки | 400; ошибки очереди; 423 `desk_visit_over` — экран клиента закрыт, вышел срок или нет заголовка; ошибки планшета (общие) |
+
+### POST `/api/reception/visit/join`
+
+<!-- api-contract: POST /api/reception/visit/join -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Место в очереди. Экран клиента закрывается; мастеру уходит уведомление |
+| Вход | заголовок `x-desk-visit`; `Idempotency-Key`; JSON strict `{ staff_id: uuid \| null, service_ids (1–5) }` |
+| Успех | `data: { staff_name, status, eta_start, people_ahead, booked_ahead, told_by }` — о самом человеке ничего. Повтор того же запроса отвечает тем же местом |
+| Ошибки | 400; ошибки очереди; 423 `desk_visit_over` — экран клиента закрыт, вышел срок или нет заголовка; ошибки планшета (общие) |
+
+### POST `/api/reception/visit/close`
+
+<!-- api-contract: POST /api/reception/visit/close -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Закрыть экран клиента. Повтор и опоздавший вызов отвечают тем же |
+| Вход | заголовок `x-desk-visit`; тело не читается |
+| Успех | `data: { closed: true }` |
+| Ошибки | 423 `desk_visit_over` — экран клиента закрыт, вышел срок или нет заголовка; ошибки планшета (общие) |
+
 ### GET `/api/reception/day`
 
 <!-- api-contract: GET /api/reception/day -->
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Закрытый экран |
+| Что | Мастера рядом с QR |
 | Вход | query `day` (`YYYY-MM-DD`), от недели назад до 60 дней вперёд |
 | Успех | `data: { day, closed: null \| {from,to,note}, staff[]{name, hours[]{start,end}, breaks[], busy[]{start_at,end_at}, waiting} }` — без клиентов, услуг, номеров и id |
+| Limiter | как у `door` |
 | Ошибки | 400; общие |
-
-### POST `/api/reception/unlock`
-
-<!-- api-contract: POST /api/reception/unlock -->
-
-| Часть | Контракт |
-| --- | --- |
-| Что | Открыть экран по PIN. Попытка считается и сохраняется до сравнения |
-| Вход | JSON strict `{ user_id, pin }`, `pin` — 4 цифры |
-| Успех | `data: { unlock, name, missed }`; `missed` — неверных PIN этого человека с его прошлого входа |
-| Ошибки | 400 без повторения введённого; 403 `desk_pin_wrong` (`details.left`), `desk_pin_paused` (`details.until`), `desk_pin_closed`, `desk_pin_none`, `desk_pin_renew` (секрет сервера сменился: PIN ставят заново, попытка не считается), `desk_person`, `desk_blocked`; общие |
 
 ### POST `/api/reception/lock`
 
@@ -1577,7 +1625,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Закрыть экран. Повтор и опоздавший вызов отвечают тем же |
+| Что | Закрыть рабочий экран. Повтор и опоздавший вызов отвечают тем же |
 | Вход | тело не читается |
 | Успех | `data: { locked: true }` |
 | Ошибки | общие |
@@ -1738,7 +1786,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Показывает ли код новый компьютер. Ничего не меняет |
+| Что | Показывает ли код новый планшет. Ничего не меняет |
 | Вход | JSON strict `{ code }`; регистр, пробелы и дефисы не важны |
 | Успех | `data: { created_at, expires_at }` |
 | Ошибки | 401; 403 — не владелец (роли admin тоже); 404 `desk_code`; 429; 503 |
@@ -1749,7 +1797,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Согласие владельца. Ключ компьютер забирает сам. Владельцу уходит письмо или Telegram |
+| Что | Согласие владельца. Ключ планшет забирает сам. Владельцу уходит письмо или Telegram |
 | Вход | JSON strict `{ code, branch_id, name }`, имя 1–60 знаков |
 | Успех | `data: { approved: true }` |
 | Ошибки | как у `preview`; 400; 409 `desk_devices_limit` — в филиале уже 2 |
@@ -1770,31 +1818,21 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Отметить или убрать людей филиала. Администраторы филиала отмечены сами и не убираются |
+| Что | Кто открывает рабочий экран в филиале. Администраторы филиала отмечены сами и не убираются |
 | Вход | JSON strict `{ branch_id, user_ids (1–100), on }` |
 | Успех | `data: { changed }` |
 | Ошибки | 400 — в том числе человек без работающей карточки; 401/403; 503 |
 
-### DELETE `/api/dashboard/reception/pins/[userId]`
+### GET `/api/dashboard/reception/day`
 
-<!-- api-contract: DELETE /api/dashboard/reception/pins/[userId] -->
-
-| Часть | Контракт |
-| --- | --- |
-| Что | Сбросить PIN. Узнать его нельзя никому |
-| Успех | `data: { reset }`; `false` — PIN не было |
-| Ошибки | 401/403; 503 |
-
-### PUT `/api/me/desk-pin`
-
-<!-- api-contract: PUT /api/me/desk-pin -->
+<!-- api-contract: GET /api/dashboard/reception/day -->
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Свой PIN для одного бизнеса |
-| Вход | сессия; JSON strict `{ biz_id, pin }` |
-| Успех | `data: { saved: true }` |
-| Ошибки | 400 без повторения введённого, `desk_pin_weak`; 401; 403 — человек не отмечен; 429; 503 |
+| Что | Кто сейчас у какого мастера и день филиала по мастерам: как пришли клиенты, кто не подошёл, сколько времени смены прошло без клиентов. Планшет для этого не нужен |
+| Вход | cookie сайта или Bearer приложения; query strict `branch_id`, `day?` (`YYYY-MM-DD`; без него — сегодня по времени салона; не дальше трёх месяцев назад и не позже сегодня) |
+| Успех | `data: { day, today, time_zone, at, shifts, queue, staff[], claims[] }`; `staff[]`: `{ id, name, shift, shift_opened_at, shift_closed_at, work[], visits[]{start_at,end_at,queue}, gaps[], work_min, free_min, now, counts }`; `now.state`: `queue, called, booking, over, off, before, break, free` (только сегодня); `counts`: `served, unmarked, ahead, waiting, no_show, left, removed, expired, ways{online,phone,tablet,master,team}`; `claims[]` — «Я у мастера» против «не подошёл». Денег нет |
+| Ошибки | 400 — такого дня нет; 401/403; 404 — чужой филиал; 500 |
 
 
 ## Выходные мастеров

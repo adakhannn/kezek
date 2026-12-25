@@ -5,21 +5,23 @@ import type { NextResponse } from 'next/server';
 
 import { deskSecret } from './config';
 import { hashKey, isOwnOrigin, readDeviceKey } from './device';
+import { VISIT_HEADER } from './doorTypes';
 import { deskRefusal, notConfigured, refusal, type SqlError } from './refusals';
 import { UNLOCK_HEADER } from './screenTypes';
 
 import { serverReceptionRu } from '@/app/_components/i18n/dictionaries/serverReception.ru';
 import type { AdministratorBranch } from '@/lib/administrator/access';
 import { createErrorResponse, withErrorHandler } from '@/lib/apiErrorHandler';
-import { checkVerifiedPrincipalRateLimit, RateLimitConfigs, rateLimitDeniedResponse, withRateLimit, type RateLimitConfig } from '@/lib/rateLimit';
+import { checkMemoryRateLimits, checkVerifiedPrincipalRateLimit, RateLimitConfigs, rateLimitDeniedResponse, withRateLimit, type RateLimitConfig } from '@/lib/rateLimit';
 import { getServiceClient } from '@/lib/supabaseService';
 import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
 import { isUuid } from '@/lib/validation';
 
 /**
- * The doors of /api/reception (docs/RECEPTION_DESK.md). An account of Kezek means nothing here: the laptop is known by its cookie and the person by
- * the number of the open screen, which the page keeps in memory only. What they may do is decided in SQL: every command goes through desk_command,
- * which takes the business, the branch and the author from its own tables and checks everything again before it commits.
+ * The doors of /api/reception (docs/RECEPTION_DESK.md). An account of Kezek means nothing here: the tablet is known by its cookie and the person by
+ * the number of the screen they have opened from their phone, which the page keeps in memory only. What they may do is decided in SQL: every command of the
+ * team goes through desk_command, which takes the business, the branch and the author from its own tables and checks everything again before it commits;
+ * a client's screen has functions of its own (desk_visit_*) and gets nothing of the team's rights.
  */
 export type DeskDevice = { admin: DbClient; secret: string; keyHash: string };
 /** `db` reads tables and runs the commands of the desk as the person who opened it; it runs nothing else. */
@@ -31,18 +33,33 @@ const POLLED: RateLimitConfig = RateLimitConfigs.authenticatedIngress;
 
 const foreign = () => createErrorResponse('forbidden', serverReceptionRu['server.reception.origin'], undefined, 403);
 
-/** Every route of the desk: configured, from our own page, within the address budget, never stored by a cache. */
-export async function receptionRoute(req: Request, scope: string, route: string, run: (secret: string) => Promise<NextResponse>, limit: RateLimitConfig = POLLED): Promise<Response> {
-    const handler: Handler = async () => {
-        const secret = deskSecret();
-        if (!secret) return notConfigured();
-        if (!isOwnOrigin(req)) return foreign();
-        return run(secret);
-    };
-    const response = await withRateLimit(req, limit, () => withErrorHandler(scope, handler), route);
+/** Configured, and asked by our own page. */
+const ownPage = (req: Request, run: (secret: string) => Promise<NextResponse>): Handler => async () => {
+    const secret = deskSecret();
+    if (!secret) return notConfigured();
+    if (!isOwnOrigin(req)) return foreign();
+    return run(secret);
+};
+function unstored(response: Response): Response {
     response.headers.set('Cache-Control', 'no-store');
     return response;
 }
+
+/** Every route of the desk: configured, from our own page, within the address budget, never stored by a cache. */
+export const receptionRoute = async (req: Request, scope: string, route: string, run: (secret: string) => Promise<NextResponse>, limit: RateLimitConfig = POLLED): Promise<Response> =>
+    unstored(await withRateLimit(req, limit, () => withErrorHandler(scope, ownPage(req, run)), route));
+
+/** The door is asked every two to ten seconds as long as the tablet is on: its budget is kept in memory, not in the shared limiter. */
+const DOOR_LIMIT: RateLimitConfig = { maxRequests: 120, windowMs: 60_000 };
+/** The question of the tablet «has anybody opened me?». */
+export const doorRoute = async (req: Request, scope: string, route: string, run: (device: DeskDevice) => Promise<NextResponse>): Promise<Response> =>
+    unstored(await withErrorHandler(scope, ownPage(req, async (secret) => {
+        const key = readDeviceKey(req);
+        if (!key) return refusal({ message: 'DESK_DEVICE' });
+        const keyHash = hashKey(key);
+        const budget = checkMemoryRateLimits(req, route, POLLED, [{ ...DOOR_LIMIT, identifier: keyHash }]);
+        return budget.success ? run({ admin: getServiceClient(), secret, keyHash }) : rateLimitDeniedResponse(budget);
+    })));
 
 /** The same for a laptop that has been connected. Its key is checked by the SQL command that follows. */
 export function deviceRoute(req: Request, scope: string, route: string, run: (device: DeskDevice) => Promise<NextResponse>, limit?: RateLimitConfig): Promise<Response> {
@@ -50,6 +67,14 @@ export function deviceRoute(req: Request, scope: string, route: string, run: (de
         const key = readDeviceKey(req);
         return key ? run({ admin: getServiceClient(), secret, keyHash: hashKey(key) }) : refusal({ message: 'DESK_DEVICE' });
     }, limit);
+}
+
+/** A step of the client at the tablet. Whether their screen is still open is decided by every SQL function again. */
+export function visitRoute(req: Request, scope: string, route: string, run: (device: DeskDevice, visit: string) => Promise<NextResponse>): Promise<Response> {
+    return deviceRoute(req, scope, route, async (device) => {
+        const visit = req.headers.get(VISIT_HEADER);
+        return visit && isUuid(visit) ? run(device, visit) : refusal({ message: 'DESK_VISIT_OVER' });
+    });
 }
 
 export function readUnlock(req: Request): string | null {

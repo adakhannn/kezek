@@ -1,12 +1,11 @@
 import 'server-only';
 
-import type { NextResponse } from 'next/server';
+import type { DeskDay } from '@shared-client/reception';
+import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { deskSecret } from './config';
 import { hashCode, readCode } from './device';
-import { hashPin, secretLabel } from './pin';
-import { isWeakPin, PIN_PATTERN } from './pinRules';
 import { notConfigured, refusal } from './refusals';
 
 import { serverReceptionRu } from '@/app/_components/i18n/dictionaries/serverReception.ru';
@@ -14,30 +13,17 @@ import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
-import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
-import type { DbClient } from '@/lib/supabaseTypes';
-import { validateRequest } from '@/lib/validation/apiValidation';
+import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
+import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
 import { uuidSchema } from '@/lib/validation/schemas';
+import { receptionActor } from '@/lib/walkInQueue/walkInQueueHttp';
 
 /**
- * The reception desk from the side of accounts (docs/RECEPTION_DESK.md): the owner's laptops and people, a person's own PIN, the switch of the
- * platform. The SQL commands of 20261231320000 decide who may; the cabinet's business only says which salon it is about.
+ * The reception from the side of accounts (docs/RECEPTION_DESK.md): the owner's tablets and people, the day of every master, the switch of the
+ * platform. The SQL commands of 20261231320000 and 20261231790000 decide who may; the cabinet's business only says which salon it is about.
  */
-/** `renew`: made with another DESK_PIN_SECRET, to be set again. */
-export type PinState = 'none' | 'renew' | 'ready' | 'paused' | 'closed';
-export type DeskOverview = {
-    enabled: true;
-    devices: Array<{ id: string; name: string; branch_id: string; connected_at: string; last_seen_at: string; expires_at: string; blocked: boolean; copied_at: string | null }>;
-    branches: Array<{ id: string; name: string; people: Array<{ user_id: string; name: string | null; automatic: boolean; pin: PinState; last_open_at: string | null }> }>;
-    team: Array<{ user_id: string; name: string | null; branch_id: string | null; owner: boolean }>;
-    /** Masters without an account cannot be marked: the history would not name them. */
-    without_account: number;
-    log: Array<{ action: string; at: string; actor_name: string | null; target_name: string | null; device_name: string | null }>;
-};
-export type DeskPinPlace = { biz_id: string; business_name: string; branches: string[]; pin: PinState };
-
 type Owner = { bizId: string; userId: string; admin: DbClient; secret: string };
 
 async function owner(run: (owner: Owner) => Promise<NextResponse>): Promise<NextResponse> {
@@ -54,7 +40,7 @@ async function codeBudget(req: Request, userId: string): Promise<NextResponse | 
     return budget.success ? null : rateLimitDeniedResponse(budget);
 }
 
-/** POST /api/dashboard/reception/pairing/preview: whether a new computer is showing this code. Changes nothing. */
+/** POST /api/dashboard/reception/pairing/preview: whether a new tablet is showing this code. Changes nothing. */
 export const runDeskPairPreviewHttp = (req: Request) => owner(async ({ bizId, userId, admin, secret }) => {
     const denied = await codeBudget(req, userId);
     if (denied) return denied;
@@ -66,7 +52,7 @@ export const runDeskPairPreviewHttp = (req: Request) => owner(async ({ bizId, us
     return error ? refusal(error) : createSuccessResponse(data as unknown as { created_at: string; expires_at: string });
 });
 
-/** POST /api/dashboard/reception/pairing/approve: the owner's consent; the laptop takes its key by itself. */
+/** POST /api/dashboard/reception/pairing/approve: the owner's consent; the tablet takes its key by itself. */
 export const runDeskPairApproveHttp = (req: Request) => owner(async ({ bizId, userId, admin, secret }) => {
     const denied = await codeBudget(req, userId);
     if (denied) return denied;
@@ -85,7 +71,7 @@ const deviceSchema = z.discriminatedUnion('action', [
     z.object({ action: z.literal('rename'), name: z.string().trim().min(1).max(60) }).strict(),
 ]);
 
-/** PATCH /api/dashboard/reception/devices/[id]. It works without the server's secret too: a laptop can always be disconnected. */
+/** PATCH /api/dashboard/reception/devices/[id]. It works without the server's secret too: a tablet can always be disconnected. */
 export async function runDeskDeviceHttp(req: Request, context: unknown): Promise<NextResponse> {
     const device = await getRouteParamUuid(context, 'id');
     const { bizId, userId } = await getBizContextForManagers();
@@ -107,42 +93,23 @@ export const runDeskPeopleHttp = (req: Request) => owner(async ({ bizId, userId,
     return error ? refusal(error) : createSuccessResponse({ changed: data ?? 0 });
 });
 
-/** DELETE /api/dashboard/reception/pins/[userId]: the owner resets a PIN and never sees one. */
-export const runDeskPinResetHttp = (context: unknown) => owner(async ({ bizId, userId, admin }) => {
-    const { data, error } = await admin.rpc('reset_desk_pin', { p_biz: bizId, p_actor: userId, p_user: await getRouteParamUuid(context, 'userId') });
-    return error ? refusal(error) : createSuccessResponse({ reset: data === true });
-});
+const dayQuerySchema = z.object({ branch_id: uuidSchema, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict();
+const noSuchDay = () => createErrorResponse('validation', serverReceptionRu['server.reception.ownerDay'], undefined, 400);
 
-// ---------------------------------------------------------------- the person's own PIN
-
-export async function readPinPlaces(admin: DbClient, userId: string, secret: string): Promise<DeskPinPlace[]> {
-    const { data, error } = await admin.rpc('desk_pin_places', { p_actor: userId, p_label: secretLabel(secret) });
-    if (error) throw error;
-    return (data ?? []) as unknown as DeskPinPlace[];
-}
-
-const pinSchema = z.object({ biz_id: uuidSchema, pin: z.string().regex(PIN_PATTERN) }).strict();
-
-/** PUT /api/me/desk-pin: the person sets their own PIN, for one business. */
-export async function runSetDeskPinHttp(req: Request): Promise<NextResponse> {
-    const auth = await resolveRequestAuthContext(req, 'DeskPin');
-    if (auth instanceof Response) return auth as NextResponse;
-    const secret = deskSecret();
-    if (!secret) return notConfigured();
-    const budget = await checkRateLimit(req, { maxRequests: 10, windowMs: 60_000, identifier: auth.user.id }, '/api/me/desk-pin');
-    if (!budget.success) return rateLimitDeniedResponse(budget);
-    // Not validateRequest: its answer names the field that was wrong, and here that is a PIN.
-    const body = pinSchema.safeParse(await req.json().catch(() => null));
-    if (!body.success) return createErrorResponse('validation', serverReceptionRu['server.reception.pinFormat'], undefined, 400);
-    if (isWeakPin(body.data.pin)) return createErrorResponse('desk_pin_weak', serverReceptionRu['server.reception.pinWeak'], undefined, 400);
+/**
+ * GET /api/dashboard/reception/day?branch_id=&day=: who is with whom now, and the day of every master: how the clients have come, who was marked «не подошёл», when
+ * nobody was there. The website and the app of the owner. It does not need the tablet, so it works where there is none.
+ */
+export async function runDeskDayHttp(req: Request): Promise<NextResponse> {
+    const query = validateQuery(new URL(req.url), dayQuerySchema);
+    if (!query.success) return query.response;
     const admin = getServiceClient();
-    // The slow hash is for people of a desk only; the command asks again.
-    const places = await readPinPlaces(admin, auth.user.id, secret);
-    if (!places.some(({ biz_id }) => biz_id === body.data.biz_id)) return refusal({ message: 'DESK_PIN_NOT_YOURS' });
-    const { error } = await admin.rpc('set_desk_pin', {
-        p_biz: body.data.biz_id, p_actor: auth.user.id, p_pin_hash: await hashPin(body.data.pin, { bizId: body.data.biz_id, userId: auth.user.id }, secret), p_label: secretLabel(secret),
-    });
-    return error ? refusal(error) : createSuccessResponse({ saved: true });
+    const actor = await receptionActor(req, 'ReceptionOwnerDay', admin, { table: 'branches', id: query.data.branch_id });
+    if (actor instanceof NextResponse) return actor;
+    const { data, error } = await admin.rpc('desk_day', { p_biz: actor.bizId, p_branch: query.data.branch_id, p_day: nullableArg(query.data.day ?? null), p_actor: actor.userId });
+    // 22xxx: a day outside the window, or one that is not in the calendar.
+    if (error) return error.code?.startsWith('22') ? noSuchDay() : refusal(error);
+    return createSuccessResponse(data as unknown as DeskDay);
 }
 
 // ---------------------------------------------------------------- the platform

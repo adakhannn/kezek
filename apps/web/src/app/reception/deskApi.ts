@@ -1,8 +1,9 @@
+import { PAGE_HEADER, VISIT_HEADER, type DeskScreen, type DoorAnswer } from '@/lib/reception/doorTypes';
 import { UNLOCK_HEADER } from '@/lib/reception/screenTypes';
 
 /**
  * How long the page waits. A read: 10 seconds, half of the 20 between two polls, so that reads never pile up and a dead one is known before the next.
- * A command: 15 seconds; the server itself waits 5 for a lock, and a cold start and the slow check of a PIN need a few more.
+ * A command: 15 seconds; the server itself waits 5 for a lock, and a cold start needs a few more.
  */
 export const READ_LIMIT_MS = 10_000;
 export const COMMAND_LIMIT_MS = 15_000;
@@ -24,7 +25,7 @@ export const plainFetch: typeof fetch = (input, init) => {
     return Promise.race([fetch(input, { ...init, signal: stop.signal }), gone]);
 };
 
-/** How the page of the shared laptop talks to /api/reception. The key is in a cookie the page cannot read; the open screen is a number in memory. */
+/** How the page of the shared tablet talks to /api/reception. The key is in a cookie the page cannot read; the open screen is a number in memory. */
 export type DeskAnswer<T> = { ok: true; data: T } | { ok: false; status: number; code: string | null; message: string | null; details: { until?: string; left?: number } | null };
 
 /** Never throws: no connection is an answer with status 0. */
@@ -82,19 +83,26 @@ export function onComeback(run: () => void): () => void {
     };
 }
 
-/** The codes after which this screen is over: the person's time is up, or the laptop itself is no longer let in. */
-const GONE: ReadonlySet<string> = new Set(['desk_locked', 'desk_disconnected', 'desk_blocked', 'desk_off', 'desk_unavailable']);
+/** «Has anybody opened me?», asked by the page that shows the QR (door.ts). */
+export const askDoor = (page: string, question: object, signal: AbortSignal) =>
+    deskPost<DoorAnswer>((input, init) => plainFetch(input, { ...init, signal }), '/door', question, { [PAGE_HEADER]: page });
 
-export type OpenDesk = { request: typeof fetch; lock: () => void };
+/** The codes after which this screen is over: the person's time is up, or the tablet itself is no longer let in. */
+const GONE: ReadonlySet<string> = new Set(['desk_locked', 'desk_visit_over', 'desk_disconnected', 'desk_blocked', 'desk_off', 'desk_unavailable']);
+/** The number of the screen goes in a header of its own, so that a client's screen can never pass for the one of the team. */
+const SCREENS: Readonly<Record<DeskScreen, { header: string; close: string }>> = { work: { header: UNLOCK_HEADER, close: '/lock' }, client: { header: VISIT_HEADER, close: '/visit/close' } };
+
+export type OpenedScreen = { request: typeof fetch; lock: () => void };
+const LOCK_AGAIN_MS = 5_000;
 
 /**
  * The requests of one open screen. They say who opened it, and tell the page once when the server has closed it. After `lock` a late answer says
- * nothing: by then the next person may have opened the desk.
+ * nothing: by then the next person may have opened the tablet.
  */
-export function openDesk(unlock: string, onGone: (code: string) => void): OpenDesk {
+export function openScreen(as: DeskScreen, id: string, onGone: (code: string) => void): OpenedScreen {
     let over = false;
     const request: typeof fetch = async (input, init) => {
-        const response = await plainFetch(input, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), [UNLOCK_HEADER]: unlock } });
+        const response = await plainFetch(input, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), [SCREENS[as].header]: id } });
         if ([401, 403, 423, 503].includes(response.status)) {
             const body = await response.clone().json().catch(() => null) as { error?: string } | null;
             if (!over && body?.error && GONE.has(body.error)) { over = true; onGone(body.error); }
@@ -104,13 +112,16 @@ export function openDesk(unlock: string, onGone: (code: string) => void): OpenDe
     const lock = () => {
         if (over) return;
         over = true;
-        // The page does not wait for the answer: the screen is empty at once, with or without a connection.
-        void deskPost((input, init) => request(input, { ...init, keepalive: true }), '/lock');
+        // The page does not wait for the answer: the screen is empty at once, with or without a connection. Said again after a lost answer, else the next
+        // person hears for a while that the tablet is busy.
+        const say = (again: number) => void deskPost((input, init) => request(input, { ...init, keepalive: true }), SCREENS[as].close)
+            .then((answer) => { if (again > 0 && isUnknown(answer)) setTimeout(() => say(again - 1), LOCK_AGAIN_MS); });
+        say(3);
     };
     return { request, lock };
 }
 
-/** A number for a command that must not run twice: the same form sent again keeps it. In memory only, so nothing of a client stays on the laptop. */
+/** A number for a command that must not run twice: the same form sent again keeps it. In memory only, so nothing of a client stays on the tablet. */
 export function requestIds() {
     let last: { form: string; id: string } | null = null;
     return (form: object): string => {

@@ -188,7 +188,18 @@ export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: 
     }
     const data = result.data;
     if (!isRecord(data) || !isEntry(data.entry) || typeof data.replayed !== 'boolean') return unexpected(scope, name);
-    return { ok: true as const, data: { entry: data.entry, replayed: data.replayed } };
+    // The master's «Новый клиент»: whoever answers the request sends it at once (scheduleQueueNotification).
+    return { ok: true as const, data: { entry: data.entry, replayed: data.replayed }, notifyEventId: typeof data.notify_event_id === 'string' ? data.notify_event_id : null };
+}
+
+/** walk_in_client_here: the client marked «не подошёл» says that they are at the master's place. Said twice, it is told once. */
+export async function sayClientIsHere(db: QueueRpcPort, entryId: string, clientId: string, scope: string) {
+    const name = 'walk_in_client_here';
+    const result = await call(db, name, { p_entry_id: entryId, p_client: clientId }, scope);
+    if (!result.ok) return result;
+    const data = result.data;
+    if (!isRecord(data) || !isEntry(data.entry)) return unexpected(scope, name);
+    return { ok: true as const, entry: data.entry, notifyEventId: typeof data.notify_event_id === 'string' ? data.notify_event_id : null };
 }
 
 export type QueueCommandResult = {

@@ -21,6 +21,11 @@ export type RateLimitConfig = {
      * signed-in user: many people behind one mobile-operator address (CGNAT) no longer share one budget.
      */
     perSession?: boolean;
+    /**
+     * The same two budgets for a request without a session that carries a long random secret of its own: the sign-in attempt a phone asks about every few
+     * seconds. Several people signing in behind one address (the Wi-Fi of a salon) do not stop each other. Like a session it is not a verified identity.
+     */
+    credential?: string;
 };
 export type RateLimitResult = {
     success: boolean;
@@ -32,7 +37,7 @@ export type RateLimitResult = {
 };
 export const RATE_LIMIT_TIMEOUT_MS = 1000;
 export const RATE_LIMIT_MEMORY_CAP = 10000;
-/** The per-address backstop of a perSession route, as a multiple of its per-session budget. */
+/** The per-address backstop of a `perSession` or `credential` budget, as a multiple of it. */
 export const SESSION_INGRESS_MULTIPLIER = 20;
 
 const SESSION_COOKIE = /^sb-.+-auth-token(?:\.\d+)?$/;
@@ -229,7 +234,7 @@ export async function checkRateLimit(req: Request, config: RateLimitConfig, rout
             logWarn('RateLimit', 'Trusted client address unavailable; request denied');
             return unavailable(config);
         }
-        const session = config.perSession && !config.identifier ? getSessionRateLimitKey(req) : undefined;
+        const session = config.identifier ? undefined : config.credential || (config.perSession ? getSessionRateLimitKey(req) : undefined);
         if (session) {
             // Per session first (its numbers go to the headers), then the shared-address backstop.
             return combine(await consumeRateLimitBudgets([
@@ -274,6 +279,24 @@ export async function checkVerifiedUserRateLimits(req: Request, routeId: `/${str
         try { logError('RateLimit', 'Limiter check failed', error); } catch { /* stay closed */ }
         return unavailable(configs[0]);
     }
+}
+
+/**
+ * Limits counted by this server alone, for a question that is asked every few seconds all day (the tablet of a reception, docs/RECEPTION_DESK.md): a command to
+ * the shared limiter for each would cost more than the question itself. Several servers count apart, so this holds back a page that went wrong and is no lock:
+ * the route itself has to know its caller by a secret. `address` is counted per trusted address, every other one per the caller it names: a device's key, a session
+ * (a made-up one only gets a bucket of its own inside the address).
+ */
+export function checkMemoryRateLimits(req: Request, routeId: string, address: RateLimitConfig, callers: Array<RateLimitConfig & { identifier: string }>): RateLimitResult {
+    const identifier = getTrustedRateLimitIdentifier(req);
+    if (!identifier) {
+        logWarn('RateLimit', 'Trusted client address unavailable; request denied');
+        return unavailable(address);
+    }
+    return combine(memoryBudgets([
+        budgetFor(req, routeId, address, identifier, 'memory-ingress'),
+        ...callers.map((config, index) => budgetFor(req, routeId, config, config.identifier, `memory:${index}`)),
+    ]));
 }
 
 export function rateLimitDeniedResponse(result: RateLimitResult): NextResponse {

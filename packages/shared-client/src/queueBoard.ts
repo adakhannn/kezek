@@ -29,6 +29,8 @@ export type QueueEntryPlan = {
     delay_min?: number | null;
     /** Until when «Вернуть в очередь» works after «Не подошёл». */
     return_until?: string | null;
+    /** The client has answered «Не подошёл» with «Я у мастера». */
+    here_at?: string | null;
     later_booking?: QueueLaterBooking | null;
 };
 

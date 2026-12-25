@@ -30,34 +30,33 @@ import {
  * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters, the expected time in the salon's zone, the bookings by time that
  * come before, how late the master is, that today may not be enough, and how the client will hear that it is their turn
  * (with nothing to reach them: this page, or Telegram connected); the master, the branch and the services; «Мастер готов — подходите» on an accent background; a ticket closed
- * in the last 30 minutes says why; «Выйти из очереди». Reloads every 15 s while the tab is visible.
+ * in the last hour says why, and whoever is with the master all the same presses «Я у мастера»; «Выйти из очереди». Reloads every 15 s while the tab is visible.
  */
 export function MyQueueClient({ entryId }: { entryId?: string | null }) {
     const { t, locale } = useLanguage();
     const { items, error, reload } = useMyQueue({ poll: true });
-    const [leaving, setLeaving] = useState(false);
+    const [sending, setSending] = useState<'leave' | 'here' | null>(null);
     const [confirmLeave, setConfirmLeave] = useState(false);
     const [notice, setNotice] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
     const entry = items ? pickEntry(items, entryId) : null;
 
-    async function leave() {
-        if (!entry) return;
-        setLeaving(true);
+    /** What it led to is read from the ticket itself: «Вы вышли из очереди», «Мы сообщили мастеру и владельцу…». */
+    async function send(command: 'leave' | 'here') {
+        if (!entry || sending) return;
+        setSending(command);
         setNotice(null);
+        let refused: string | null = null;
         try {
-            const response = await fetch(`/api/queue/${encodeURIComponent(entry.id)}/leave`, { method: 'POST' });
+            const response = await fetch(`/api/queue/${encodeURIComponent(entry.id)}/${command}`, { method: 'POST' });
             const payload = await response.json().catch(() => null) as { ok?: boolean; message?: string } | null;
-            // After leaving, the closed ticket itself reads «Вы вышли из очереди».
-            if (!response.ok || !payload?.ok) {
-                setNotice({ variant: 'danger', text: typeof payload?.message === 'string' ? payload.message : t('queue.client.leave.error') });
-            }
+            if (!response.ok || !payload?.ok) refused = typeof payload?.message === 'string' ? payload.message : t(`queue.client.${command}.error`);
         } catch {
-            setNotice({ variant: 'danger', text: t('queue.client.leave.error') });
-        } finally {
-            setLeaving(false);
-            setConfirmLeave(false);
-            void reload();
+            refused = t(`queue.client.${command}.error`);
         }
+        await reload();
+        if (refused) setNotice({ variant: 'danger', text: refused });
+        setSending(null);
+        setConfirmLeave(false);
     }
 
     const header = <PageHeader title={t('queue.client.ticket.title')} />;
@@ -135,7 +134,12 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                             ) : null}
                         </>
                     ) : (
-                        <p className="type-section-title text-[var(--text-primary)]" data-testid="my-queue-closed">{closedText(entry, t)}</p>
+                        <>
+                            <p className="type-section-title text-[var(--text-primary)]" data-testid="my-queue-closed">{closedText(entry, t)}</p>
+                            {entry.here_at || entry.here_until ? (
+                                <p className="type-body mt-2 text-[var(--text-secondary)]" data-testid="my-queue-here-text">{t(entry.here_at ? 'queue.client.here.done' : 'queue.client.here.hint')}</p>
+                            ) : null}
+                        </>
                     )}
                 </div>
                 <dl className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -164,23 +168,26 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                 </dl>
                 <div className="mt-6 flex flex-wrap gap-2">
                     {canLeave ? (
-                        <Button type="button" variant="outline" isLoading={leaving} onClick={() => setConfirmLeave(true)} data-testid="my-queue-leave">
+                        <Button type="button" variant="outline" isLoading={sending === 'leave'} onClick={() => setConfirmLeave(true)} data-testid="my-queue-leave">
                             {t('queue.client.leave.button')}
                         </Button>
                     ) : null}
-                    {salonHref ? <Link href={salonHref} className={buttonStyles({ variant: active ? 'ghost' : 'primary' })}>{t('queue.client.ticket.openSalon')}</Link> : null}
+                    {entry.here_until ? (
+                        <Button type="button" isLoading={sending === 'here'} onClick={() => void send('here')} data-testid="my-queue-here">{t('queue.client.here.button')}</Button>
+                    ) : null}
+                    {salonHref ? <Link href={salonHref} className={buttonStyles({ variant: active || entry.here_until ? 'ghost' : 'primary' })}>{t('queue.client.ticket.openSalon')}</Link> : null}
                 </div>
             </Card>
             <ConfirmDialog
                 open={confirmLeave}
                 onClose={() => setConfirmLeave(false)}
-                onConfirm={() => void leave()}
+                onConfirm={() => void send('leave')}
                 title={t('queue.client.leave.title')}
                 message={t('queue.client.leave.message')}
                 confirmLabel={t('queue.client.leave.confirm')}
                 cancelLabel={t('queue.add.cancel', 'Отмена')}
                 confirmVariant="danger"
-                isLoading={leaving}
+                isLoading={sending === 'leave'}
             />
         </div>
     );

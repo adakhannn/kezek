@@ -14,14 +14,13 @@ import { getServiceClient } from '@/lib/supabaseService';
 import type { DbClient } from '@/lib/supabaseTypes';
 
 /**
- * Letters to the owner about the desk: a laptop was connected, its key was copied, it was closed after too many wrong PINs. Each is a row of desk_log,
- * written in the transaction of what happened (tell_at). It is sent right after the answer; what did not leave is taken again by the next request of
- * a laptop of the salon and by the booking-notifications cron, eight times at most.
+ * Letters to the owner about the reception: a tablet was connected, or its key was used somewhere else. Each is a row of desk_log, written in the
+ * transaction of what happened (tell_at). It is sent right after the answer; what did not leave is taken again by the next request of a tablet of
+ * the salon and by the booking-notifications cron, eight times at most.
  */
 const TEXT = {
     connected: ['server.notifications.deskConnectedSubject', 'server.notifications.deskConnectedText'],
     key_copied: ['server.notifications.deskCopiedSubject', 'server.notifications.deskCopiedText'],
-    blocked: ['server.notifications.deskBlockedSubject', 'server.notifications.deskBlockedText'],
 } as const;
 const LAST_ATTEMPT = 8;
 type Notice = { id: string; biz_id: string; action: string; attempts: number };

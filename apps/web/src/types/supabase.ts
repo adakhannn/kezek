@@ -4344,6 +4344,43 @@ export type Database = {
                     }
                 ];
             };
+            "desk_codes": {
+                Row: {
+                    "code_hash": string;
+                    "created_at": string;
+                    "device_id": string;
+                    "number": number;
+                    "refused_at": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "code_hash": string;
+                    "created_at"?: string;
+                    "device_id": string;
+                    "number": number;
+                    "refused_at"?: string | null;
+                };
+                Update: {
+                    "code_hash"?: string;
+                    "created_at"?: string;
+                    "device_id"?: string;
+                    "number"?: number;
+                    "refused_at"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_codes_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "desk_device_keys": {
                 Row: {
                     "device_id": string;
@@ -4388,6 +4425,8 @@ export type Database = {
                     "branch_id": string;
                     "connected_at": string;
                     "connected_by": string | null;
+                    "door_page": string | null;
+                    "door_seen_at": string | null;
                     "id": string;
                     "last_seen_at": string;
                     "name": string;
@@ -4404,6 +4443,8 @@ export type Database = {
                     "branch_id": string;
                     "connected_at"?: string;
                     "connected_by"?: string | null;
+                    "door_page"?: string | null;
+                    "door_seen_at"?: string | null;
                     "id"?: string;
                     "last_seen_at"?: string;
                     "name": string;
@@ -4419,6 +4460,8 @@ export type Database = {
                     "branch_id"?: string;
                     "connected_at"?: string;
                     "connected_by"?: string | null;
+                    "door_page"?: string | null;
+                    "door_seen_at"?: string | null;
                     "id"?: string;
                     "last_seen_at"?: string;
                     "name"?: string;
@@ -4767,8 +4810,10 @@ export type Database = {
                     "ended_at": string | null;
                     "id": string;
                     "last_action_at": string | null;
+                    "locale": string | null;
+                    "offered_at": string | null;
                     "opened_at": string | null;
-                    "pin_set_at": string;
+                    "pin_set_at": string | null;
                     "requested_at": string;
                     "user_id": string;
                 };
@@ -4781,8 +4826,10 @@ export type Database = {
                     "ended_at"?: string | null;
                     "id"?: string;
                     "last_action_at"?: string | null;
+                    "locale"?: string | null;
+                    "offered_at"?: string | null;
                     "opened_at"?: string | null;
-                    "pin_set_at": string;
+                    "pin_set_at"?: string | null;
                     "requested_at"?: string;
                     "user_id": string;
                 };
@@ -4794,8 +4841,10 @@ export type Database = {
                     "ended_at"?: string | null;
                     "id"?: string;
                     "last_action_at"?: string | null;
+                    "locale"?: string | null;
+                    "offered_at"?: string | null;
                     "opened_at"?: string | null;
-                    "pin_set_at"?: string;
+                    "pin_set_at"?: string | null;
                     "requested_at"?: string;
                     "user_id"?: string;
                 };
@@ -4835,6 +4884,66 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "desk_unlocks_user_id_fkey";
+                        columns: [
+                            "user_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "desk_visits": {
+                Row: {
+                    "device_id": string;
+                    "end_reason": string | null;
+                    "ended_at": string | null;
+                    "id": string;
+                    "last_action_at": string;
+                    "locale": string;
+                    "offered_at": string | null;
+                    "opened_at": string;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "device_id": string;
+                    "end_reason"?: string | null;
+                    "ended_at"?: string | null;
+                    "id"?: string;
+                    "last_action_at"?: string;
+                    "locale": string;
+                    "offered_at"?: string | null;
+                    "opened_at"?: string;
+                    "user_id": string;
+                };
+                Update: {
+                    "device_id"?: string;
+                    "end_reason"?: string | null;
+                    "ended_at"?: string | null;
+                    "id"?: string;
+                    "last_action_at"?: string;
+                    "locale"?: string;
+                    "offered_at"?: string | null;
+                    "opened_at"?: string;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "desk_visits_device_id_fkey";
+                        columns: [
+                            "device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "desk_visits_user_id_fkey";
                         columns: [
                             "user_id"
                         ];
@@ -8661,11 +8770,13 @@ export type Database = {
                     "branch_id": string;
                     "call_count": number;
                     "called_at": string | null;
+                    "client_here_at": string | null;
                     "client_id": string | null;
                     "client_phone_e164": string | null;
                     "close_reason": string | null;
                     "closed_at": string | null;
                     "created_by": string;
+                    "desk_device_id": string | null;
                     "duration_min": number | null;
                     "fits_today": boolean;
                     "id": string;
@@ -8686,11 +8797,13 @@ export type Database = {
                     "branch_id": string;
                     "call_count"?: number;
                     "called_at"?: string | null;
+                    "client_here_at"?: string | null;
                     "client_id"?: string | null;
                     "client_phone_e164"?: string | null;
                     "close_reason"?: string | null;
                     "closed_at"?: string | null;
                     "created_by": string;
+                    "desk_device_id"?: string | null;
                     "duration_min"?: number | null;
                     "fits_today"?: boolean;
                     "id"?: string;
@@ -8710,11 +8823,13 @@ export type Database = {
                     "branch_id"?: string;
                     "call_count"?: number;
                     "called_at"?: string | null;
+                    "client_here_at"?: string | null;
                     "client_id"?: string | null;
                     "client_phone_e164"?: string | null;
                     "close_reason"?: string | null;
                     "closed_at"?: string | null;
                     "created_by"?: string;
+                    "desk_device_id"?: string | null;
                     "duration_min"?: number | null;
                     "fits_today"?: boolean;
                     "id"?: string;
@@ -8769,6 +8884,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "walk_in_queue_entries_desk_device_id_fkey";
+                        columns: [
+                            "desk_device_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "desk_devices";
                         referencedColumns: [
                             "id"
                         ];
@@ -11471,6 +11597,31 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "desk_close_mine": {
+                Args: {
+                    "p_user": string;
+                };
+                Returns: boolean;
+            };
+            "desk_code_state": {
+                Args: {
+                    "p_code_hash": string;
+                    "p_user": string;
+                };
+                Returns: Json;
+            };
+            "desk_code_use": {
+                Args: {
+                    "p_as": string;
+                    "p_code_hash": string;
+                    "p_locale": string;
+                    "p_name": string;
+                    "p_number": number;
+                    "p_phone": string;
+                    "p_user": string;
+                };
+                Returns: Json;
+            };
             "desk_command": {
                 Args: {
                     "p_args": Json;
@@ -11487,6 +11638,15 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "desk_day": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_day": string;
+                };
+                Returns: Json;
+            };
             "desk_device_change": {
                 Args: {
                     "p_action": string;
@@ -11494,6 +11654,24 @@ export type Database = {
                     "p_biz": string;
                     "p_device": string;
                     "p_name"?: string;
+                };
+                Returns: boolean;
+            };
+            "desk_door": {
+                Args: {
+                    "p_active": boolean;
+                    "p_key_hash": string;
+                    "p_page_hash": string;
+                    "p_showing": string;
+                };
+                Returns: Json;
+            };
+            "desk_door_code": {
+                Args: {
+                    "p_code_hash": string;
+                    "p_key_hash": string;
+                    "p_number": number;
+                    "p_page_hash": string;
                 };
                 Returns: boolean;
             };
@@ -11602,6 +11780,39 @@ export type Database = {
                     "p_key_hash": string;
                     "p_label": string;
                     "p_next_hash": string;
+                };
+                Returns: Json;
+            };
+            "desk_visit_close": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_visit": string;
+                };
+                Returns: boolean;
+            };
+            "desk_visit_context": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_visit": string;
+                };
+                Returns: Json;
+            };
+            "desk_visit_join": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_request_id": string;
+                    "p_service_ids": (string)[];
+                    "p_staff": string;
+                    "p_visit": string;
+                };
+                Returns: Json;
+            };
+            "desk_visit_preview": {
+                Args: {
+                    "p_key_hash": string;
+                    "p_service_ids": (string)[];
+                    "p_staff": string;
+                    "p_visit": string;
                 };
                 Returns: Json;
             };
@@ -15088,6 +15299,13 @@ export type Database = {
             "walk_in_client_entries": {
                 Args: {
                     "p_client": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_client_here": {
+                Args: {
+                    "p_client": string;
+                    "p_entry_id": string;
                 };
                 Returns: Json;
             };

@@ -13,10 +13,10 @@ export type ClientPhoneField = { value: string; error: string | null; onChange: 
 /**
  * A signed-in client whose profile and account have no number is asked for one before booking, so that the salon has somebody
  * to call; a confirmed WhatsApp number is already in the field. Anybody else sees no field. A failed read asks for nothing:
- * the server answers client_phone_required then, and `ask` opens the field.
+ * the server answers client_phone_required then, and `ask` opens the field. `missing`: the server has already said that there is no number.
  */
-export function useClientPhone(isAuthed: boolean, t: (key: string, fallback?: string) => string) {
-    const [asked, setAsked] = useState(false);
+export function useClientPhone(isAuthed: boolean, t: (key: string, fallback?: string) => string, missing = false) {
+    const [asked, setAsked] = useState(missing);
     const [value, setValue] = useState('');
     const [error, setError] = useState<string | null>(null);
     /** Counts the times the field must be shown to the client: it may not be on the page yet when it is asked for. */

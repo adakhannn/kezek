@@ -8,8 +8,7 @@ import { DeskBar } from './DeskBar';
 import { OpenBooking } from './OpenBooking';
 import { OpenNewBooking } from './OpenNewBooking';
 import { PollNotice } from './PollNotice';
-import type { DeskTarget } from './ReceptionClient';
-import { openDesk } from './deskApi';
+import { openScreen } from './deskApi';
 import { useAutoLock } from './useAutoLock';
 import { useDeskPoll } from './useDeskPoll';
 import { useNewBookingSound } from './useNewBookingSound';
@@ -24,19 +23,18 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import type { DeskBooking, DeskOptions } from '@/lib/administrator/desk';
 import type { DeskReady } from '@/lib/reception/screenTypes';
 
-/** The branch of the laptop, for the parts that were made for an account with several; the server is never told one. */
-const LAPTOP_BRANCH = 'laptop';
+/** The branch of the tablet, for the parts that were made for an account with several; the server is never told one. */
+const TABLET_BRANCH = 'tablet';
 const LOCK_KEY = 'F9';
+type DeskTab = 'day' | 'new' | 'queue';
 
-/** The desk of the person who entered the PIN. It is thrown away as a whole when it closes, with everything typed into it. */
-export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
-    unlock: string; name: string | null; missed: number; target: DeskTarget; desk: DeskReady; onClosed: (code: string | null) => void;
-}) {
+/** The work screen of whoever has opened it from their phone. It is thrown away as a whole when it closes, with everything typed into it. */
+export function OpenScreen({ unlock, name, desk, onClosed }: { unlock: string; name: string | null; desk: DeskReady; onClosed: (code: string | null) => void }) {
     const { t } = useLanguage();
-    const [tab, setTab] = useState<DeskTarget>(target);
+    const [tab, setTab] = useState<DeskTab>('day');
     const [booking, setBooking] = useState<string | null>(null);
     const [day, setDay] = useState(desk.today);
-    const { request, lock } = useMemo(() => openDesk(unlock, onClosed), [unlock, onClosed]);
+    const { request, lock } = useMemo(() => openScreen('work', unlock, onClosed), [unlock, onClosed]);
 
     const close = useCallback((code: string | null) => {
         lock();
@@ -54,16 +52,15 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
 
     const options = useDeskPoll<DeskOptions>(request, '/options');
     const optionsNotice = <PollNotice poll={options} timeZone={desk.time_zone} retry={() => void options.reload()} />;
-    const show = (next: DeskTarget) => { setBooking(null); setTab(next); };
-    const tabs: DeskTarget[] = desk.queue ? ['day', 'new', 'queue'] : ['day', 'new'];
+    const show = (next: DeskTab) => { setBooking(null); setTab(next); };
+    const tabs: DeskTab[] = desk.queue ? ['day', 'new', 'queue'] : ['day', 'new'];
     return (
         <div data-testid="reception-open">
             <DeskBar title={t('reception.openedBy').replace('{name}', () => name ?? t('administrators.noName'))} note={`${desk.business_name} · ${desk.branch_name}`} timeZone={desk.time_zone}>
-                <Button type="button" variant="outline" onClick={() => close(null)} data-testid="reception-close">{t('reception.close')} · {LOCK_KEY}</Button>
+                <Button type="button" variant="outline" onClick={() => close(null)} data-testid="reception-close">{t('reception.close')}<span className="hidden pointer-fine:inline"> · {LOCK_KEY}</span></Button>
             </DeskBar>
             <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-6">
                 {left !== null ? <div role="status"><AlertBanner variant="warning" compact message={t('reception.closing').replace('{seconds}', String(left))} /></div> : null}
-                {missed > 0 ? <div role="status" data-testid="reception-missed"><AlertBanner variant="warning" message={t('reception.missed').replace('{count}', String(missed))} /></div> : null}
                 <nav className="flex gap-2 overflow-x-auto" aria-label={t('reception.title')}>
                     {tabs.map((item) => (
                         <Button key={item} type="button" className="shrink-0" variant={tab === item && !booking ? 'primary' : 'outline'} aria-current={tab === item && !booking ? 'page' : undefined} onClick={() => show(item)}>
@@ -80,8 +77,8 @@ export function OpenScreen({ unlock, name, missed, target, desk, onClosed }: {
                                     <WalkInQueuePanel
                                         desk
                                         laptop={request}
-                                        branches={[{ id: LAPTOP_BRANCH, name: desk.branch_name }]}
-                                        services={options.data.services.map((service) => ({ ...service, branch_id: LAPTOP_BRANCH }))}
+                                        branches={[{ id: TABLET_BRANCH, name: desk.branch_name }]}
+                                        services={options.data.services.map((service) => ({ ...service, branch_id: TABLET_BRANCH }))}
                                         performers={options.data.staff}
                                         timezone={desk.time_zone}
                                     />

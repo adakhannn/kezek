@@ -7,7 +7,11 @@ const mockGenerate = jest.fn();
 const mockGetTarget = jest.fn();
 const mockVerify = jest.fn();
 jest.mock('@/lib/env', () => ({ getSupabaseUrl: () => 'https://example.supabase.co', getSupabaseAnonKey: () => 'anon' }));
-jest.mock('@/lib/rateLimit', () => ({ routeRateLimit: (_: string, c: object) => c, withRateLimit: (_: unknown, __: unknown, fn: () => unknown) => fn() }));
+const mockLimits: Record<string, unknown>[] = [];
+jest.mock('@/lib/rateLimit', () => ({
+    routeRateLimit: (keyPrefix: string, c: object) => ({ ...c, keyPrefix }),
+    withRateLimit: (_: unknown, limit: Record<string, unknown>, fn: () => unknown) => { mockLimits.push(limit); return fn(); },
+}));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: () => ({ auth: { getUser: mockGetUser } }) }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: () => ({ auth: { admin: { getUserById: mockGetTarget, generateLink: mockGenerate } } }) }));
 jest.mock('@supabase/ssr', () => ({ createServerClient: () => ({ auth: { verifyOtp: mockVerify } }) }));
@@ -42,6 +46,18 @@ describe('browser-bound Telegram login API', () => {
         expect((await runTelegramWebLoginHttp(request('create', false, 'https://evil.test'))).status).toBe(403);
         expect((await runTelegramWebLoginHttp(request('status', false))).status).toBe(401);
         expect(readWebLogin).not.toHaveBeenCalled();
+    });
+    test('several people behind one address do not stop each other: a new attempt per address, the rest per browser', async () => {
+        mockLimits.length = 0;
+        const browser = 's'.repeat(32);
+        await runTelegramWebLoginHttp(request('create', false));
+        await runTelegramWebLoginHttp(request('status'));
+        await runTelegramWebLoginHttp(request('finish', true, undefined, { telegramId: 123 }));
+        expect(mockLimits).toEqual([
+            { keyPrefix: 'telegram-web-login/create', maxRequests: 20, windowMs: 900_000 },
+            { keyPrefix: 'telegram-web-login/status', maxRequests: 40, windowMs: 60_000, credential: browser },
+            { keyPrefix: 'telegram-web-login/finish', maxRequests: 10, windowMs: 60_000, credential: browser },
+        ]);
     });
     test('creation sets a private browser secret, not included in the bot link or JSON', async () => {
         const res = await runTelegramWebLoginHttp(request('create', false));

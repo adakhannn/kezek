@@ -4,7 +4,7 @@ import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { loadOwnerAdministrators } from '@/lib/administrator/ownerBlock';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
-import { loadDeskOverview } from '@/lib/reception/pageData';
+import { loadDeskInMenu } from '@/lib/reception/pageData';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,7 @@ export default async function Page({
 
     // The same read serves GET /api/dashboard/staff (the mobile app).
     const [list, administrators, reception] = await Promise.all([
-        loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId), loadDeskOverview(bizId, userId),
+        loadDashboardStaffList({ supabase, bizId, userId }), loadOwnerAdministrators(bizId, userId), loadDeskInMenu(bizId, userId),
     ]);
     if (!list.ok) {
         return <LoadFailedNotice page />;
@@ -42,7 +42,7 @@ export default async function Page({
             bizName={bizName}
             bizCity={bizCity}
             administrators={administrators && { ...administrators, timeZone: business?.tz ?? 'Asia/Bishkek' }}
-            reception={reception && { view: reception, timeZone: business?.tz ?? 'Asia/Bishkek' }}
+            reception={reception}
         />
     );
 }

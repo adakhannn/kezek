@@ -107,7 +107,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Input | JSON `action`: `create`, `status`, `cancel`, `finish`. Для всех кроме create нужны `token` по `[A-Za-z0-9_-]{32}` и соответствующая browser-cookie `__Host-kezek-telegram-login`; finish требует положительный safe integer `telegramId` |
 | Success | `S(...)`: create `{ token, expiresAt: ISO string, code, botDeepLink }`; status `{ status, account: null или {id,name} }`; cancel `{status:"cancelled"}`; finish `{status:"signed_in"}` |
 | Errors | Нестандартный `{ok:false,message}`: 400 input; 401 browser/token; 403 Origin; 404 attempt недоступен браузеру; 409 уже вошёл/attempt closed/not linked/неподходящий профиль; 503 flag/config/storage/session. Limiter имеет собственный общий error envelope |
-| Limiter | Отдельный IP-prefix на action: create 5 / 15 минут; status 40 / минуту; cancel/finish 10 / минуту |
+| Limiter | Create — 20 / 15 минут на адрес; status 40 / минуту и cancel/finish 10 / минуту — на cookie этого браузера, плюс адресный backstop ×20: несколько человек за одним Wi-Fi не мешают друг другу |
 | Effects | Create сохраняет hashes token/browser и 5-минутную attempt, ставит Secure HttpOnly SameSite=Strict cookie. Finish вызывает transition RPC, затем generateLink/verifyOtp и устанавливает auth cookies, очищает attempt-cookie. `generateLink` сам не отправляет email. Ошибка session после consume требует новой attempt; успешный consume не откатывается. Ответы handler имеют `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
 
 <!-- api-contract: POST /api/auth/telegram/profile-link -->
@@ -153,7 +153,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Auth / input | Session не требуется; обязательный непустой query `nonce`, trim. Nonce позволяет читать статус; получение session дополнительно требует verifier инициатора при обмене grant |
 | Success | `S({status,expiresAt,exchangeCode?})`; status `pending/approved/expired/failed`, внутренний `consumed` показывается как pending; expiresAt число или null. Неизвестная attempt может дать 200 со status failed, не 404 |
 | Errors | 400 `validation` без nonce; 503 gate; 429 `rate_limit` от nonce-probe protection с `details.retryAfter`; общий mapper |
-| Limiter | Отдельный IP-prefix, 60 / минуту, плюс [probe protection](../../apps/web/src/lib/telegramMobileNonceProbeProtection.ts) |
+| Limiter | 60 / минуту на `nonce` плюс адресный backstop ×20 и [probe protection](../../apps/web/src/lib/telegramMobileNonceProbeProtection.ts); без `nonce` — 60 / минуту на адрес |
 | Effects | Проверка может пометить истёкшую attempt expired; failed status увеличивает счётчик invalid nonce probes. Approved возвращает exchangeCode; сам code без verifier недостаточен для session. Nonce/code всё равно не следует писать в журналы |
 
 Для confirm/callback применяется [telegramMobileBotRequestAuth.ts](../../apps/web/src/lib/telegramMobileBotRequestAuth.ts): заголовки `x-telegram-bot-secret`, `x-telegram-bot-timestamp` (10-значные epoch seconds), `x-telegram-bot-request-id` (8–128 букв/цифр/`_`/`-`), `x-telegram-bot-signature` (HMAC SHA-256 от `timestamp.requestId.rawBody`, допускается prefix `sha256=`). Проверяются shared secret, подпись, отклонение времени до 5 минут и повтор request ID; replay-cache хранится в памяти процесса на 10 минут. Это не гарантия единого replay-cache нескольких instances.
@@ -529,7 +529,53 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `data: { entry, changed, moved, conflict, over_hours, finished, released }`, `entry.status = left`; запись отменяется, остальные встают ближе |
 | Ошибки | 401; 404 одинаково для чужого и несуществующего талона; 409 `walk_in_invalid_transition`, если визит уже начался или талон закрыт |
 
-Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [availability](../../apps/web/src/lib/walkInQueue/walkInQueueAvailability.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261231690000_queue_real_time.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
+### POST `/api/queue/[id]/here`
+
+<!-- api-contract: POST /api/queue/[id]/here -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Я у мастера»: клиент спорит с «не подошёл» или «убрали из очереди». Очередь не меняется; владелец и мастер получают сообщение, владелец видит расхождение на странице «Ресепшен» |
+| Вход | `id` места в пути; тело не читается. Только место, на которое вызывали или которое сняли сегодня, не позже 60 минут (`here_until` в ответе `GET /api/queue/my`) |
+| Успех | `data: { entry }` с `here_at`. Повтор отвечает тем же и никого не уведомляет второй раз |
+| Ошибки | 401; 404 одинаково для чужого и несуществующего места; 409 `walk_in_invalid_transition` |
+
+### GET `/api/queue/desk`
+
+<!-- api-contract: GET /api/queue/desk -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Страница `/q/<код>` на телефоне того, кто стоит у планшета: какой это салон, свободен ли планшет, кто этот человек. Ничего не меняет, кроме отметки «код кто-то открыл» |
+| Вход | query `code`; вход не обязателен |
+| Успех | `data.status`: `old` — код старше 30 минут или это не код; `off` — планшетом не пользуются; `ready` + `business_name, business_slug, branch_name, device_name, time_zone, queue, masters, busy, asleep, person`. Без входа `person: null`, иначе `{ name, phone, team, numbers, opened, queued, booking }`: есть ли имя и номер, три числа для сотрудника (`null` — нужен следующий код), что он уже открыл, место в очереди, запись на сегодня |
+| Limiter | только в памяти сервера: 600 в минуту на адрес, 40 на сессию |
+| Ошибки | 429; 503 `desk_unavailable` |
+
+### POST `/api/queue/desk`
+
+<!-- api-contract: POST /api/queue/desk -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Продолжить на планшете» или рабочий экран для сотрудника. Планшет открывается сам в течение пары секунд. Повтор возвращает тот же экран |
+| Вход | JSON strict `{ code, as: "client", name?, phone? }` или `{ code, as: "work", number }`; `name` и `phone` сохраняются в профиле, только если их там не было |
+| Успех | `data: { opened: "client" \| "work" }` |
+| Limiter | route `normal`; затем 20 за 10 минут на человека |
+| Ошибки | 400 `validation`, `client_name_required`, `client_phone_required`, `invalid_client_phone`; 401; 403 `desk_number` — не то число (нужен следующий код), `desk_not_team`, `forbidden`, `desk_off`, `walk_in_disabled`; 409 `desk_taken`, `desk_asleep`, `walk_in_already_queued`; 410 `desk_qr_old`; 429; 503 |
+
+### DELETE `/api/queue/desk`
+
+<!-- api-contract: DELETE /api/queue/desk -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Закрыть» на телефоне: закрывает всё, что этот человек открыл на планшетах |
+| Вход | тело не читается |
+| Успех | `data: { closed }`; `false` — ничего не было открыто |
+| Ошибки | 401; 429 |
+
+Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [availability](../../apps/web/src/lib/walkInQueue/walkInQueueAvailability.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261231690000_queue_real_time.sql), [телефон у планшета](../../apps/web/src/lib/reception/phoneHttp.ts), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
 
 ## Публичное расписание, карта и поиск
 

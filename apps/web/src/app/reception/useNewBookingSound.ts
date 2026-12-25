@@ -21,7 +21,7 @@ function ring() {
             tone.start(at);
             tone.stop(at + 0.17);
         });
-    } catch { /* No sound on this computer. */ }
+    } catch { /* No sound on this tablet. */ }
 }
 
 /** Rings when a list that is read again has something it did not have. `scope` is what the list is of: another day is not news. */

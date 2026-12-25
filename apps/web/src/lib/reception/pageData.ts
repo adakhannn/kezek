@@ -1,13 +1,15 @@
 import 'server-only';
 
+import type { DeskDay, DeskOverview } from '@shared-client/reception';
+
 import { deskSecret, receptionConfigured } from './config';
-import { readPinPlaces, type DeskOverview, type DeskPinPlace } from './ownerHttp';
-import { secretLabel } from './pin';
+import { secretLabel } from './device';
 
 import { logError } from '@/lib/log';
 import { isMissingFunction } from '@/lib/scheduling/branchClosuresPublic';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
+import { nullableArg } from '@/lib/supabaseTypes';
 
 /**
  * What the pages show of the desk. Null: nothing to mention: the server has no secret, the business has no desk, the reader is not the one, or
@@ -30,14 +32,20 @@ export async function loadDeskOverview(bizId: string, userId: string): Promise<D
     }
 }
 
-export async function loadPinPlaces(userId: string): Promise<DeskPinPlace[]> {
-    const secret = deskSecret();
-    if (!secret) return [];
+/** The first day of the owner's page, so that it opens with it; null: it could not be read, and the page asks for it again. `day`: null is today. */
+export async function loadDeskDay(bizId: string, branchId: string, day: string | null, userId: string): Promise<DeskDay | null> {
+    const { data, error } = await getServiceClient().rpc('desk_day', { p_biz: bizId, p_branch: branchId, p_day: nullableArg(day), p_actor: userId });
+    if (error) logError('Reception', 'The day of the reception could not be loaded', { bizId, branchId, error });
+    return error ? null : data as unknown as DeskDay;
+}
+
+/** Whether the cabinet's menu has «Ресепшен»: the business has it, and the reader is its owner. */
+export async function loadDeskInMenu(bizId: string, userId: string): Promise<boolean> {
     try {
-        return await readPinPlaces(getServiceClient(), userId, secret);
+        return (await loadDeskEnabled(bizId)) === true && await isBusinessOwner({ admin: getServiceClient(), userId, bizId });
     } catch (error) {
-        if (!isMissingFunction(error)) logError('Reception', 'The places of a desk PIN could not be loaded', { error });
-        return [];
+        logError('Reception', 'The owner of the desk could not be checked', { bizId, error });
+        return false;
     }
 }
 

@@ -12,7 +12,7 @@ import { serverReceptionRu } from '@/app/_components/i18n/dictionaries/serverRec
 import { administratorBookingNotFound } from '@/lib/administrator/access';
 import { readDeskBooking, readDeskDay, readDeskOptions } from '@/lib/administrator/desk';
 import { shiftDay } from '@/lib/administrator/deskDay';
-import { attendanceSchema, deskEntry, deskQueueBoard, QUEUE_ACTIONS, queueCommandAnswer, queueNotFound } from '@/lib/administrator/deskHttp';
+import { attendanceSchema, deskQueueBoard, QUEUE_ACTIONS, queueAddAnswer, queueCommandAnswer, queueNotFound } from '@/lib/administrator/deskHttp';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { cancelReasonResponse, readCancelReason } from '@/lib/bookingCancelReason';
 import { cancelByBusiness } from '@/lib/bookingCancelRouteService';
@@ -31,7 +31,7 @@ import { administratorQueueAddSchema } from '@/lib/walkInQueue/walkInQueueSchema
 import { callNextInQueue, commandQueueEntry, joinQueue, readStaffQueue } from '@/lib/walkInQueue/walkInQueueService';
 
 /**
- * The work of the open desk (docs/RECEPTION_DESK.md): the administrator's reads and commands, with the branch of the laptop and the person of the PIN.
+ * The work of the open desk (docs/RECEPTION_DESK.md): the administrator's reads and commands, with the branch of the tablet and the person who has opened it from their phone.
  * `desk.db` sends every command through desk_command, which checks all of it again; a read shows the days of the desk and no sums.
  */
 const bookings = '/api/reception/bookings';
@@ -164,7 +164,7 @@ export const runDeskQueueAdd = (req: Request) => deskRoute(req, 'ReceptionQueueA
             client_id: null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
         },
     }, 'ReceptionQueueAdd');
-    return result.ok ? createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed }) : result.response;
+    return queueAddAnswer(result);
 });
 
 /** POST /api/reception/queue/[id]/[action] */

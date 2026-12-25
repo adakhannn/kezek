@@ -17,6 +17,7 @@ import { readContacts } from './teamDeliveries';
 import type { BookingRow, QueueEventType } from './types';
 import { first } from './utils';
 
+import { getSiteOrigin } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { listPushTokens } from '@/lib/pushTokens';
 
@@ -27,7 +28,7 @@ const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 export type QueuePushData = { type: 'queue'; event: QueueEventType; bookingId: string; entryId: string };
 
 /** The ticket of a walk-in booking, as the message needs it (walk_in_queue_entries, service role). */
-export type QueueTicket = { id: string; status: string; close_reason: string | null };
+export type QueueTicket = { id: string; status: string; close_reason: string | null; /** Taken at the tablet of the reception. */ desk_device_id?: string | null };
 
 const CLOSED_BODY: Record<string, NotificationTextKey> = {
     skipped: 'server.notifications.queueClosedNoShow',
@@ -35,13 +36,14 @@ const CLOSED_BODY: Record<string, NotificationTextKey> = {
     expired: 'server.notifications.queueClosedExpired',
 };
 
-/** The title and body of a queue message in `locale` (serverNotifications.queue*). */
+/** The title and body of a queue message in `locale` (serverNotifications.queue*). `clientName`: for the team's «Я у мастера». */
 export function queueMessageTexts(
     booking: BookingRow,
     type: QueueEventType,
     ticket: QueueTicket,
     locale: NotificationLocale,
     nowMs: number = Date.now(),
+    clientName: string | null = null,
 ) {
     const master = first(booking.staff)?.full_name?.trim() || notificationText(locale, 'server.notifications.master');
     const business = first(booking.biz)?.name?.trim() || notificationText(locale, 'server.notifications.business');
@@ -50,7 +52,7 @@ export function queueMessageTexts(
     // The planned start, never in the past: a waiting ticket whose time has come is «now».
     const start = Math.max(Date.parse(booking.start_at) || nowMs, nowMs);
     const time = formatNotificationTime(new Date(start).toISOString(), timezone);
-    const values = { master, business, service, time };
+    const values = { master, business, service, time, client: clientName?.trim() || notificationText(locale, 'server.notifications.queueClient') };
     switch (type) {
         case 'queue_joined':
             return { title: notificationText(locale, 'server.notifications.queueJoinedTitle'),
@@ -61,6 +63,9 @@ export function queueMessageTexts(
         case 'queue_called':
             return { title: notificationText(locale, 'server.notifications.queueCalledTitle'),
                 body: notificationText(locale, 'server.notifications.queueCalledBody', values) };
+        case 'queue_here':
+            return { title: notificationText(locale, 'server.notifications.queueHereTitle'),
+                body: notificationText(locale, ticket.status === 'skipped' ? 'server.notifications.queueHereSkipped' : 'server.notifications.queueHereRemoved', values) };
         default:
             return { title: notificationText(locale, 'server.notifications.queueClosedTitle'),
                 body: notificationText(locale, CLOSED_BODY[ticket.status] ?? 'server.notifications.queueClosedExpired', values) };
@@ -69,7 +74,7 @@ export function queueMessageTexts(
 
 async function readTicket(admin: SupabaseClient, bookingId: string): Promise<QueueTicket | null> {
     const { data, error } = await admin.from('walk_in_queue_entries')
-        .select('id, status, close_reason')
+        .select('id, status, close_reason, desk_device_id')
         .eq('booking_id', bookingId)
         .maybeSingle<QueueTicket>();
     if (error) throw new Error('QUEUE_TICKET_READ_FAILED');
@@ -112,12 +117,12 @@ async function pushDeliveries(
     return { deliveries, reached };
 }
 
-function telegramDelivery(chatId: number, text: { title: string; body: string }, recipient?: TeamRecipientAccess): PreparedDelivery {
+function telegramDelivery(chatId: number, text: { title: string; body: string }, recipient?: TeamRecipientAccess, link?: { url: string; text: string }): PreparedDelivery {
     return {
         ...(recipient ? { recipient } : {}), key: keyFor('telegram', String(chatId)), channel: 'telegram',
         payload: {
             chat_id: chatId, parse_mode: 'HTML', disable_web_page_preview: true,
-            text: `<b>${escapeHtml(text.title)}</b>\n${escapeHtml(text.body)}`,
+            text: `<b>${escapeHtml(text.title)}</b>\n${escapeHtml(text.body)}${link ? `\n\n<a href="${escapeHtml(link.url)}">${escapeHtml(link.text)}</a>` : ''}`,
         },
     };
 }
@@ -146,7 +151,9 @@ async function teamDeliveries(
 /**
  * The deliveries of one walk-in queue message (docs/WALK_IN_QUEUE.md §7). queue_joined (a client queued
  * themself) goes to the master's account and to the owner and managers of the business, each through one
- * channel. The others go to the client of the ticket. The channel is the first that reaches the person: push
+ * channel; a place taken at the tablet of the reception only to the master while something reaches them, because
+ * there every client joins by themself and the owner has «Ресепшен» to look at. queue_here («Я у мастера» against a
+ * closed place) goes to the master and to the owner and managers. The others go to the client of the ticket. The channel is the first that reaches the person: push
  * to the app (every install), else Telegram (linked, verified, not switched off). E-mail is too slow for «come in»;
  * WhatsApp is not used in v1 (owner decision of 4 December 2026). A ticket without an account (a name and
  * a phone from the desk) gets nothing: the salon calls the person aloud. Empty = nobody to tell (the worker
@@ -165,14 +172,19 @@ export async function planQueueEvent(
     const data: QueuePushData = { type: 'queue', event: type, bookingId: booking.id, entryId: ticket.id };
     const texts = (locale: NotificationLocale) => queueMessageTexts(booking, type, ticket, locale, nowMs);
 
-    if (type === 'queue_joined') {
+    if (type === 'queue_joined' || type === 'queue_here') {
         const biz = first(booking.biz);
         const masterUserId = first(booking.staff)?.user_id ?? null;
+        const master = masterUserId ? [{ userId: masterUserId, locale: await readLocale(admin, masterUserId), access: 'staff' as const }] : [];
+        if (type === 'queue_joined' && ticket.desk_device_id) {
+            const told = await teamDeliveries(admin, master, texts, data);
+            if (told.length > 0) return told;
+        }
         const managers = await listManagerPushRecipients(admin, biz?.id, biz?.owner_id);
-        return teamDeliveries(admin, [
-            ...(masterUserId ? [{ userId: masterUserId, locale: await readLocale(admin, masterUserId), access: 'staff' as const }] : []),
-            ...managers.map(manager => ({ ...manager, access: 'manager' as const })),
-        ], texts, data);
+        const client = type === 'queue_here' && booking.client_id && !booking.client_name
+            ? (await new ParticipantDataService(admin, admin, true).getClientData(booking)).name : booking.client_name;
+        return teamDeliveries(admin, [...master, ...managers.map(manager => ({ ...manager, access: 'manager' as const }))],
+            locale => queueMessageTexts(booking, type, ticket, locale, nowMs, client), data);
     }
 
     if (!booking.client_id) return [];
@@ -182,7 +194,10 @@ export async function planQueueEvent(
     if (pushed.deliveries.length > 0) return pushed.deliveries;
 
     if (client.telegramId && client.notifyTelegram && client.telegramVerified) {
-        return [telegramDelivery(client.telegramId, texts(locale))];
+        // «Я у мастера» is pressed on that page.
+        const link = type === 'queue_closed' && ['skipped', 'removed'].includes(ticket.status)
+            ? { url: `${getSiteOrigin()}/cabinet/queue?entry=${ticket.id}`, text: notificationText(locale, 'server.notifications.queueOpenTicket') } : undefined;
+        return [telegramDelivery(client.telegramId, texts(locale), undefined, link)];
     }
     return [];
 }

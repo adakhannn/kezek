@@ -18,6 +18,16 @@ export const queuePreviewQuerySchema = z.object({
     message: 'Up to five different services', path: ['service_id'],
 });
 
+/** GET /api/reception/visit/preview: the client at the tablet; the branch is the tablet's, and every master is asked at once. */
+export const visitPreviewQuerySchema = z.object({
+    service_id: z.union([uuidSchema, z.array(uuidSchema)]).transform(value => Array.isArray(value) ? value : [value]),
+}).strict().refine(query => query.service_id.length <= 5 && new Set(query.service_id).size === query.service_id.length, {
+    message: 'Up to five different services', path: ['service_id'],
+});
+
+/** POST /api/reception/visit/join: a master or null, «Любой мастер». */
+export const visitJoinSchema = z.object({ staff_id: uuidSchema.nullable(), service_ids: serviceIds }).strict();
+
 /** GET /api/queue/availability: whether a salon page shows «Живая очередь». */
 export const queueAvailabilityQuerySchema = z.object({ biz_id: uuidSchema }).strict();
 

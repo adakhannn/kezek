@@ -313,6 +313,31 @@ describe('«Моя очередь»', () => {
         expect(screen.queryByTestId('my-queue-leave')).toBeNull();
     });
 
+    test('«Я у мастера» against a place that was closed: said once, and the page says who knows it', async () => {
+        const skipped = { status: 'skipped', close_reason: 'no_show', closed_at: '2026-12-04T09:00:00Z' };
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ ...skipped, here_until: '2026-12-04T10:00:00Z' })] });
+        routes['/api/queue/e1/here'] = () => reply(500, { ok: false });
+        render(<MyQueueClient entryId="e1" />);
+        fireEvent.click(await screen.findByTestId('my-queue-here'));
+        expect(await screen.findByText(clientQueueRu['queue.client.here.error'])).toBeTruthy();
+        expect(screen.getByTestId('my-queue-here-text').textContent).toBe(clientQueueRu['queue.client.here.hint']);
+        routes['/api/queue/e1/here'] = () => ok({ entry: ticket(skipped) });
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ ...skipped, here_at: '2026-12-04T09:10:00Z' })] });
+        fireEvent.click(screen.getByTestId('my-queue-here'));
+        expect(await screen.findByText(clientQueueRu['queue.client.here.done'])).toBeTruthy();
+        expect(screen.queryByTestId('my-queue-here')).toBeNull();
+        expect(screen.queryByText(clientQueueRu['queue.client.here.error'])).toBeNull();
+        expect(fetchMock).toHaveBeenLastCalledWith('/api/queue/my', { cache: 'no-store' });
+        expect(fetchMock.mock.calls.filter(([url]) => url === '/api/queue/e1/here')).toHaveLength(2);
+    });
+
+    test('nothing to answer: the hour has passed, or the client left', async () => {
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'skipped', closed_at: '2026-12-04T09:00:00Z' })] });
+        render(<MyQueueClient />);
+        expect(await screen.findByTestId('my-queue-closed')).toBeTruthy();
+        expect([screen.queryByTestId('my-queue-here'), screen.queryByTestId('my-queue-here-text')]).toEqual([null, null]);
+    });
+
     test('«Выйти из очереди» asks in the site dialog first, then leaves and reloads', async () => {
         const confirm = jest.spyOn(window, 'confirm');
         render(<MyQueueClient />);

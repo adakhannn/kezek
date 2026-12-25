@@ -3,13 +3,11 @@
 
 import { AdministratorsSection } from './AdministratorsSection';
 import FlashBanner from './FlashBanner';
-import { ReceptionSection } from './ReceptionSection';
 import StaffListClient from './StaffListClient';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import type { AdministratorsView } from '@/lib/administrator/team';
-import type { DeskOverview } from '@/lib/reception/ownerHttp';
 
 type Row = {
     id: string;
@@ -27,7 +25,7 @@ export default function StaffPageClient({
     bizCity,
     staffApplications,
     administrators = null,
-    reception = null,
+    reception = false,
 }: {
     initialRows: Row[];
     pendingInvitationStaffIds?: string[];
@@ -37,8 +35,8 @@ export default function StaffPageClient({
     staffApplications?: import('@/lib/staffApplicationSummary').StaffApplicationSummary;
     /** For the owner only; null for everybody else. */
     administrators?: { view: AdministratorsView | null; branches: Array<{ id: string; name: string }>; timeZone: string } | null;
-    /** The shared laptop: for the owner of a business that has it. */
-    reception?: { view: DeskOverview | 'failed'; timeZone: string } | null;
+    /** The reader owns a business with the reception: who opens the work screen on its tablet is chosen on that page. */
+    reception?: boolean;
 }) {
     const { t } = useLanguage();
 
@@ -104,9 +102,18 @@ export default function StaffPageClient({
                 </div>
                 <span aria-hidden="true" className="shrink-0 font-semibold text-[var(--accent-text)]">→</span>
             </Link>
+            {reception ? (
+                <Link href="/dashboard/reception" data-testid="reception-entry"
+                    className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]">
+                    <div className="min-w-0">
+                        <h2 className="font-semibold text-[var(--text-primary)]">{t('receptionOwner.title')}</h2>
+                        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('receptionOwner.entryHint')}</p>
+                    </div>
+                    <span aria-hidden="true" className="shrink-0 font-semibold text-[var(--accent-text)]">→</span>
+                </Link>
+            ) : null}
             <StaffListClient initialRows={initialRows} pendingInvitationStaffIds={pendingInvitationStaffIds} />
             {administrators ? <AdministratorsSection {...administrators} /> : null}
-            {reception ? <ReceptionSection {...reception} /> : null}
         </main>
     );
 }

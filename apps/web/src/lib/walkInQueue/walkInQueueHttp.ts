@@ -19,6 +19,7 @@ import {
     previewQueue,
     readClientEntries,
     readStaffQueue,
+    sayClientIsHere,
     type QueueAction,
     type QueueCommandResult,
 } from './walkInQueueService';
@@ -67,6 +68,13 @@ async function activeBranchBiz(admin: Admin, branchId: string): Promise<string |
 function commandResponse(result: QueueCommandResult) {
     scheduleQueueNotification(result.notifyEventId);
     return createSuccessResponse(commandPayload(result));
+}
+
+/** The answer to a new place; the master's message goes out after it. */
+function joinResponse(result: Awaited<ReturnType<typeof joinQueue>>) {
+    if (!result.ok) return result.response;
+    scheduleQueueNotification(result.notifyEventId);
+    return createSuccessResponse(result.data);
 }
 
 // ---------------------------------------------------------------- client
@@ -135,8 +143,7 @@ export async function runQueueJoinHttp(req: Request): Promise<NextResponse> {
             ...(body.data.client_phone ? { client_phone: body.data.client_phone } : {}),
         },
     }, scope);
-    if (!result.ok) return result.response;
-    return createSuccessResponse(result.data);
+    return joinResponse(result);
 }
 
 /** GET /api/queue/my */
@@ -162,6 +169,18 @@ export async function runQueueLeaveHttp(req: Request, context: unknown): Promise
     return createSuccessResponse(commandPayload(result.data));
 }
 
+/** POST /api/queue/[id]/here: «Я у мастера» against «не подошёл». The owner and the master are told; the queue itself does not change. */
+export async function runQueueHereHttp(req: Request, context: unknown): Promise<NextResponse> {
+    const scope = 'QueueHere';
+    const entryId = await getRouteParamUuid(context, 'id');
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const result = await sayClientIsHere(getServiceClient(), entryId, auth.userId, scope);
+    if (!result.ok) return result.response;
+    scheduleQueueNotification(result.notifyEventId);
+    return createSuccessResponse({ entry: result.entry });
+}
+
 // ---------------------------------------------------------------- reception
 
 /** The desk client: an account (with the contact it was found by), or a name and phone, or nobody. */
@@ -185,7 +204,7 @@ async function targetBiz(admin: Admin, target: Target): Promise<string | null | 
  * target of another business is «not found». The app (Bearer) has no current business: the caller
  * must manage the target's business.
  */
-async function receptionActor(req: Request, scope: string, admin: Admin, target: Target): Promise<{ userId: string; bizId: string } | NextResponse> {
+export async function receptionActor(req: Request, scope: string, admin: Admin, target: Target): Promise<{ userId: string; bizId: string } | NextResponse> {
     if (hasBearerAuthorization(req)) {
         const auth = await resolveRequestAuthContext(req, scope);
         if (auth instanceof Response) return auth as NextResponse;
@@ -236,8 +255,7 @@ export async function runReceptionQueueAddHttp(req: Request): Promise<NextRespon
             ...deskClientPayload(body.data),
         },
     }, scope, () => loadBusinessTimeZone(actor.bizId, admin));
-    if (!result.ok) return result.response;
-    return createSuccessResponse(result.data);
+    return joinResponse(result);
 }
 
 /** POST /api/dashboard/queue/[id]/{call,start,done,skip,remove,return} */
@@ -321,8 +339,7 @@ export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> 
             ...deskClientPayload(body.data),
         },
     }, scope, () => loadBusinessTimeZone(staff.bizId, admin));
-    if (!result.ok) return result.response;
-    return createSuccessResponse(result.data);
+    return joinResponse(result);
 }
 
 /** POST /api/staff/queue/[id]/{call,start,done,skip,return} */

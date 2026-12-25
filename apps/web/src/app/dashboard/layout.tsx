@@ -13,6 +13,7 @@ import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz';
 import { readInbox } from '@/lib/clientChat/clientChatService';
+import { loadDeskInMenu } from '@/lib/reception/pageData';
 import { canEditSections, loadSectionStates } from '@/lib/sections/businessSections';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -34,12 +35,15 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
     let sections: SectionStates;
     let canEdit = false;
     let messages = false;
+    let reception = false;
     try {
         const context = await getBizContextForManagers();
         bizId = context.bizId;
         businessTz = context.business?.tz ?? null;
         let inbox;
-        [sections, inbox] = await Promise.all([loadSectionStates(bizId), readInbox(getServiceClient(), context.userId, bizId)]);
+        [sections, inbox, reception] = await Promise.all([
+            loadSectionStates(bizId), readInbox(getServiceClient(), context.userId, bizId), loadDeskInMenu(bizId, context.userId),
+        ]);
         // «Сообщения» (docs/assistant/ASSISTANT.md §v7): while clients may call a person, or somebody still waits for an answer.
         messages = inbox.ok && (inbox.data.enabled || inbox.data.waiting > 0);
         // Asked only when there is something to offer («Ещё разделы»).
@@ -86,7 +90,7 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
     return (
         <div data-cabinet="dashboard" className="min-h-screen bg-[var(--surface-canvas)]">
             <div className="flex items-start">
-                <MobileSidebar bizId={bizId} sections={sections} canEditSections={canEdit} messages={messages} />
+                <MobileSidebar bizId={bizId} sections={sections} canEditSections={canEdit} messages={messages} reception={reception} />
                 <section className="min-h-screen min-w-0 flex-1 pb-8 pt-4 md:pb-0 lg:pt-0">
                     {/* A business change must discard the previous business's data and drafts. */}
                     <ErrorBoundary key={bizId}>

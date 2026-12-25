@@ -36,6 +36,7 @@ withRateLimit(req, RateLimitConfigs.normal, handler, '/api/example/[id]');
 
 - **Запрос с сессией** на маршруте с `perSession` (пресеты `normal`, `critical` и явно помеченные маршруты) списывает два бюджета атомарно: на сессию — `maxRequests`, и адресный backstop — `maxRequests × 20` (`SESSION_INGRESS_MULTIPLIER`). Ключ сессии — SHA-256 Bearer-токена приложения или cookie `sb-…-auth-token` сайта ([getSessionRateLimitKey](apps/web/src/lib/rateLimit.ts)). Это не проверенная личность: обработчик проверяет сессию сам. Выдуманный токен получает отдельную корзину, но остаётся внутри адресного backstop; чужой бюджет потратить нельзя, потому что для этого нужен точный токен владельца (поэтому ключ — не `sub` из непроверенного JWT).
 - **Запрос без сессии** на тех же маршрутах — прежний бюджет на адрес (отдельный счётчик от backstop сессий).
+- **Попытка входа без сессии** (`credential`: секрет, который знает только этот телефон) — те же два бюджета: на попытку и адресный backstop ×20. В салоне несколько человек входят одновременно через один Wi-Fi, и опрос «подтвердили ли вход» у одного не должен останавливать остальных.
 - Пресет `auth` по умолчанию остаётся на адрес; маршруты, где обработчик требует вход, помечены `perSession` явно.
 - Проверенный principal (user + business) после контекста — у финансовых mutations смены и у загрузок фото ([staff avatar](apps/web/src/lib/staffAvatarUploadHttpService.ts), [логотип салона](apps/web/src/app/api/dashboard/business-logo/route.ts): 10 за 10 минут).
 - Чувствительные анонимные действия (коды, вход) дополнительно ограничены по телефону/аккаунту в общем хранилище (раздел ниже) или криптографически (подпись Telegram + однократность, PKCE), поэтому их адресный лимит поднят до 20 / 15 минут.
@@ -49,6 +50,8 @@ withRateLimit(req, RateLimitConfigs.normal, handler, '/api/example/[id]');
 | все `critical` | сессия + адрес | 5 / мин на сессию, 100 / мин на адрес |
 | `/api/auth/telegram/link`, `/api/user/update-phone`, `/api/auth/yandex/link/start`, `/api/whatsapp/send-otp`, `/api/whatsapp/verify-otp` | сессия + адрес | 5 / 15 мин на сессию, 100 / 15 мин на адрес; WhatsApp — плюс лимиты аккаунта/номера |
 | `/api/auth/telegram/login`, `/api/auth/yandex/start`, `/api/auth/mobile-exchange`, `/api/auth/telegram/mobile/start`, `/api/auth/whatsapp/mobile/start` | адрес | 20 / 15 мин (было 5, 5, 5, 8, 10) |
+| `/api/auth/telegram/web-login` | новая попытка — адрес; остальное — попытка + адрес | 20 / 15 мин (было 5); опрос 40 / мин, завершение и отмена 10 / мин на попытку, ×20 на адрес |
+| `/api/auth/telegram/mobile/status` | попытка + адрес | 60 / мин на попытку, 1200 / мин на адрес (было 60 / мин на адрес) |
 | `/api/auth/whatsapp/mobile/verify`, `/api/auth/telegram/mobile/confirm`, `/callback` | адрес | 20 / 15 мин (без изменений) |
 | `/api/staff/avatar/upload`, `/api/dashboard/business-logo` | адрес, затем principal | 600 / мин на адрес; 10 / 10 мин на пользователя в бизнесе |
 

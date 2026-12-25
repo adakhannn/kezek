@@ -25,7 +25,7 @@ const booking: BookingRow = {
 const now = Date.parse('2034-01-01T08:00:00Z');
 
 /** Service-role reads: the ticket of the booking and a profile locale. */
-function admin(ticket: { id: string; status: string; close_reason: string | null } | null, locale: string | null = 'ru') {
+function admin(ticket: { id: string; status: string; close_reason: string | null; desk_device_id?: string | null } | null, locale: string | null = 'ru') {
     return {
         from: jest.fn((table: string) => {
             const chain = {
@@ -58,7 +58,7 @@ test('the texts: the master, the time in the business zone, the salon; never a p
         .toBe('You are next for Азамат, at about 15:00. Barber <Osh>');
     expect(queueMessageTexts(booking, 'queue_called', waiting, 'ky', now).body).toBe('Азамат чебер даяр, келиңиз. Barber <Osh>');
     expect(queueMessageTexts(booking, 'queue_closed', { id: 'e', status: 'skipped', close_reason: 'no_show' }, 'ru', now).body)
-        .toBe('Вас позвали, но вы не подошли. Место в очереди к мастеру Азамат закрыто.');
+        .toBe('Вас позвали, но вы не подошли. Место в очереди к мастеру Азамат закрыто. Если вы сейчас у мастера, откройте «Моя очередь» и нажмите «Я у мастера».');
     expect(queueMessageTexts(booking, 'queue_closed', { id: 'e', status: 'expired', close_reason: 'shift_closed' }, 'ru', now).body)
         .toBe('Очередь к мастеру Азамат на сегодня закрыта. Barber <Osh>');
 });
@@ -70,8 +70,8 @@ test('every queue event and every way a ticket closes reads as a finished senten
             .map((reason) => ({ id: 'e', status: reason === 'no_show' ? 'skipped' : reason === 'removed' || reason === 'booking_cancelled' ? 'removed' : 'expired', close_reason: reason })),
     ];
     for (const locale of ['ru', 'ky', 'en'] as const) {
-        for (const type of ['queue_joined', 'queue_next', 'queue_called', 'queue_closed'] as const) {
-            for (const ticket of type === 'queue_closed' ? tickets.slice(1) : [waiting]) {
+        for (const type of ['queue_joined', 'queue_next', 'queue_called', 'queue_closed', 'queue_here'] as const) {
+            for (const ticket of type === 'queue_closed' || type === 'queue_here' ? tickets.slice(1) : [waiting]) {
                 const { title, body } = queueMessageTexts(booking, type, ticket, locale, now);
                 for (const text of [title, body]) {
                     expect(text).not.toMatch(/\{\w+\}|server\.notifications|undefined|null/);
@@ -104,6 +104,47 @@ test('the client without the app: Telegram when linked and verified, HTML-escape
     expect(plan[0].channel).toBe('telegram');
     expect(plan[0].payload).toMatchObject({ chat_id: 7, parse_mode: 'HTML' });
     expect(plan[0].payload.text).toBe('<b>You are next</b>\nYou are next for Азамат, at about 14:40. Barber &lt;Osh&gt;');
+});
+
+test('a place that was closed in Telegram: the link to the page with «Я у мастера», and only for a place that can be answered', async () => {
+    process.env.NEXT_PUBLIC_SITE_ORIGIN = 'https://kezek.example';
+    mockClient(participant({ telegramId: 7, telegramVerified: true }));
+    const text = async (status: string, close_reason: string) =>
+        (await planQueueEvent(admin({ id: 'entry-1', status, close_reason }) as never, booking, 'queue_closed', now))[0].payload.text;
+    expect(await text('skipped', 'no_show')).toMatch(/нажмите «Я у мастера»\.\n\n<a href="https:\/\/[^"]+\/cabinet\/queue\?entry=entry-1">Открыть «Моя очередь»<\/a>$/);
+    expect(await text('removed', 'removed')).toContain('/cabinet/queue?entry=entry-1');
+    expect(await text('expired', 'day_ended')).not.toMatch(/<a |Я у мастера/);
+});
+
+test('«Я у мастера»: the master and the owner hear who says it and what was marked', async () => {
+    mockClient(participant({ name: 'Айгуль', telegramId: 9, telegramVerified: true }));
+    jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'owner-1', locale: 'en' }]);
+    jest.mocked(listPushTokens).mockResolvedValue([
+        { user_id: 'master-1', token: 'ExponentPushToken[master000001]' }, { user_id: 'owner-1', token: 'ExponentPushToken[owner0000001]' }, { user_id: 'client-1', token: 'ExponentPushToken[client000001]' },
+    ]);
+    const skipped = { id: 'entry-1', status: 'skipped', close_reason: 'no_show' };
+    const plan = await planQueueEvent(admin(skipped) as never, booking, 'queue_here', now);
+    expect(plan.map(({ payload, recipient }) => [payload.to, recipient])).toEqual([
+        ['ExponentPushToken[master000001]', { userId: 'master-1', access: 'staff' }], ['ExponentPushToken[owner0000001]', { userId: 'owner-1', access: 'manager' }],
+    ]);
+    expect(plan[0].payload).toMatchObject({
+        title: 'Клиент сообщил: «Я у мастера»', data: { event: 'queue_here', bookingId: 'booking-1', entryId: 'entry-1' },
+        body: 'Айгуль, мастер Азамат: отметили «Не подошёл», а клиент сообщил, что он у мастера. Вернуть его в очередь можно в течение часа. Barber <Osh>',
+    });
+    // Without a name, and a place that was taken out: it cannot be put back.
+    expect(queueMessageTexts(booking, 'queue_here', { ...skipped, status: 'removed' }, 'ru', now).body)
+        .toBe('Клиент, мастер Азамат: место убрали из очереди, а клиент сообщил, что он у мастера. Barber <Osh>');
+});
+
+test('a place taken at the tablet is news for the master; the owner hears it only when nothing reaches the master', async () => {
+    const tablet = { ...waiting, desk_device_id: 'tablet-1' };
+    const owner = { user_id: 'owner-1', token: 'ExponentPushToken[owner0000001]' };
+    jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'owner-1', locale: 'ru' }]);
+    jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => [owner, { user_id: 'master-1', token: 'ExponentPushToken[master000001]' }].filter(({ user_id }) => ids.includes(user_id)));
+    expect((await planQueueEvent(admin(tablet) as never, booking, 'queue_joined', now)).map(({ payload }) => payload.to)).toEqual(['ExponentPushToken[master000001]']);
+    expect(listManagerPushRecipients).not.toHaveBeenCalled();
+    jest.mocked(listPushTokens).mockImplementation(async (_admin, ids) => [owner].filter(({ user_id }) => ids.includes(user_id)));
+    expect((await planQueueEvent(admin(tablet) as never, booking, 'queue_joined', now)).map(({ payload }) => payload.to)).toEqual([owner.token]);
 });
 
 test('nobody to reach: an unverified Telegram, a desk ticket without an account, a missing ticket', async () => {

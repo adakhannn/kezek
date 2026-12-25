@@ -145,6 +145,13 @@ export function queueCommandAnswer(result: QueueCommandResult) {
     return createSuccessResponse({ ...commandPayload(result), entry: deskEntry(result.entry), conflict: result.conflict ? pick(result.conflict, CONFLICT) : null });
 }
 
+/** The answer to a place taken at the desk; the master hears of it at once. */
+export function queueAddAnswer(result: Awaited<ReturnType<typeof joinQueue>>) {
+    if (!result.ok) return result.response;
+    scheduleQueueNotification(result.notifyEventId);
+    return createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed });
+}
+
 export const queueNotFound = () => createErrorResponse('not_found', serverQueueRu['server.queue.notFound'], undefined, 404);
 
 /** GET /api/administrator/queue?branch_id= */
@@ -176,7 +183,7 @@ export async function runAdministratorQueueAddHttp(req: Request): Promise<NextRe
             client_id: null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
         },
     }, scope, () => actor.branch.timeZone);
-    return result.ok ? createSuccessResponse({ entry: deskEntry(result.data.entry), replayed: result.data.replayed }) : result.response;
+    return queueAddAnswer(result);
 }
 
 export const QUEUE_ACTIONS = ['call', 'start', 'done', 'skip', 'remove', 'return'] as const satisfies readonly QueueAction[];

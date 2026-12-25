@@ -99,6 +99,23 @@ describe('perSession limits behind one address', () => {
         expect((await checkRateLimit(bearer(2), config, '/api/verified')).success).toBe(false);
     });
 
+    test('people signing in behind one address each ask about their own attempt', async () => {
+        const attempt = (n: number) => ({ maxRequests: 2, windowMs: 60000, credential: `attempt-${n}-secret` });
+        for (let person = 0; person < 5; person++) {
+            expect(await drain(() => req(), attempt(person), '/api/attempt', 3)).toEqual([true, true, false]);
+        }
+        // Made-up attempts stay inside the address: ten questions are spent above.
+        let accepted = 0;
+        for (let n = 100; n < 160; n++) if ((await checkRateLimit(req(), attempt(n), '/api/attempt')).success) accepted++;
+        expect(accepted).toBe(2 * SESSION_INGRESS_MULTIPLIER - 10);
+        expect((await checkRateLimit(req({}, '203.0.113.9'), attempt(1000), '/api/attempt')).success).toBe(true);
+    });
+
+    test('an attempt that carries no secret is counted per address', async () => {
+        const config = { maxRequests: 2, windowMs: 60000, credential: undefined };
+        expect(await drain(() => req(), config, '/api/no-attempt', 3)).toEqual([true, true, false]);
+    });
+
     test('catalogue reads allow a busy shared address', async () => {
         expect(RateLimitConfigs.publicRead).toEqual({ maxRequests: 300, windowMs: 60000 });
         const results = await drain(() => req(), RateLimitConfigs.publicRead, '/api/branches/map', 300);

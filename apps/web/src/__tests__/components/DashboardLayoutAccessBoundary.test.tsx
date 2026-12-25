@@ -16,6 +16,7 @@ jest.mock('@/lib/authBiz', () => ({
     ...jest.requireActual('@/lib/authDiagnostics'),
     getBizContextForManagers: jest.fn(),
 }));
+jest.mock('@/lib/reception/pageData', () => ({ loadDeskInMenu: jest.fn(async () => false) }));
 jest.mock('next/navigation', () => ({ redirect: jest.fn() }));
 jest.mock('@/app/dashboard/components/DashboardLayoutClient', () => ({
     DashboardLayoutClient: jest.fn(() => null),

@@ -35,6 +35,7 @@ export const walkInQueueEn = {
     'queue.laterBookingAnyone': 'Booked at {time}',
     'queue.recent': 'Did not come',
     'queue.returnUntil': 'Can be put back until {time}',
+    'queue.hereSaid': 'At {time} the client said they are with the master',
     'queue.byTime.now': 'Booked for now: {client}, {time}',
     'queue.byTime.next': 'Next booking: {client}, {time}',
     'queue.byTime.client': 'client',

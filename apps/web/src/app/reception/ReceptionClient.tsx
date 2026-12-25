@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ConnectScreen } from './ConnectScreen';
-import { LockedScreen } from './LockedScreen';
-import { OpenScreen } from './OpenScreen';
-import type { Opened } from './PinDialog';
-import { COMMAND_LIMIT_MS, deskPost, oneAtATime, onComeback, openDesk, plainFetch, type Why } from './deskApi';
+import { Tablet } from './Tablet';
+import { COMMAND_LIMIT_MS, deskPost, oneAtATime, onComeback, openScreen, plainFetch, type Why } from './deskApi';
 import { POLL_MS } from './useDeskPoll';
 import { usePersonalAccount } from './usePersonalAccount';
 
@@ -14,68 +12,54 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LanguageSwitcher } from '@/app/_components/i18n/LanguageSwitcher';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
+import type { DoorOpening } from '@/lib/reception/doorTypes';
 import type { DeskSession } from '@/lib/reception/screenTypes';
 import { supabase } from '@/lib/supabaseClient';
 
 const SESSION_MS = 5 * 60_000;
-/** Who looks at the laptop again after a minute gets the people and the day as they are now. */
+/** Who looks at the tablet again after a minute gets its state as it is now. */
 const COMEBACK_MS = 60_000;
-export type DeskTarget = 'day' | 'new' | 'queue';
-type Open = Opened & { target: DeskTarget };
 
-/**
- * The shared laptop of the reception (docs/RECEPTION_DESK.md): connecting, the closed screen, the open one. The number of the open screen is only
- * here, in memory: a reload closes the desk.
- */
-export function ReceptionClient() {
+/** The shared tablet of the reception (docs/RECEPTION_DESK.md): connecting it, then the QR and whatever a phone opens on it (Tablet.tsx). */
+export function ReceptionClient({ build }: { build: string | null }) {
     const { t } = useLanguage();
     const [session, setSession] = useState<DeskSession | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
-    const [open, setOpen] = useState<Open | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
-    const current = useRef<Open | null>(null);
-    useEffect(() => { current.current = open; }, [open]);
-    // Somebody's own account on a laptop that everybody uses is the one thing the desk is here to avoid: an open screen closes as well.
+    const shown = useRef<DoorOpening | null>(null);
+    // Somebody's own account on a tablet that everybody uses is the one thing the reception is here to avoid: what is open closes as well.
     const { account, check } = usePersonalAccount(useCallback(() => {
-        if (current.current) openDesk(current.current.unlock, () => undefined).lock();
-        setOpen(null);
+        if (shown.current) openScreen(shown.current.as, shown.current.id, () => undefined).lock();
+        shown.current = null;
     }, []));
 
     const [reads] = useState(() => oneAtATime(COMMAND_LIMIT_MS));
-    const read = useRef({ at: 0, failed: false });
+    const read = useRef({ asked: 0, at: 0, failed: false });
     const ask = useCallback(async (why: Why) => {
         const at = Date.now();
+        read.current.asked = at;
         const answer = await reads.ask((signal) => deskPost<DeskSession>((input, init) => plainFetch(input, { ...init, signal }), '/session'), why);
         if (!answer) return;
-        read.current = { at: answer.ok ? at : read.current.at, failed: !answer.ok };
+        read.current = { ...read.current, at: answer.ok ? at : read.current.at, failed: !answer.ok };
         if (answer.ok) {
             setSession(answer.data);
             setFailure(null);
-            if (answer.data.status !== 'ready') setOpen(null);
         } else setFailure(answer.message ?? '');
     }, [reads]);
     const load = useCallback(() => ask('now'), [ask]);
+    /** The door of the tablet was refused: the session says why. Not more often than it is read after a failure. */
+    const recheck = useCallback(() => { if (Date.now() - read.current.asked >= POLL_MS) void ask('now'); }, [ask]);
     useEffect(() => {
         if (account !== 'none') return undefined;
         const due = (age: number) => read.current.failed || Date.now() - read.current.at >= age;
         const first = setTimeout(() => void ask('now'), 0);
-        // A failed one is asked again every 20 seconds, and at once when the computer is back.
+        // A failed one is asked again every 20 seconds, and at once when the tablet is back.
         const timer = setInterval(() => { if (due(SESSION_MS)) void ask('tick'); }, POLL_MS);
         const forget = onComeback(() => { if (due(COMEBACK_MS)) void ask('wake'); });
         return () => { clearTimeout(first); clearInterval(timer); forget(); };
     }, [account, ask]);
 
-    const closed = useCallback((code: string | null) => {
-        setOpen(null);
-        setNotice(code === 'desk_locked' ? t('reception.lockedByTime') : null);
-        void load();
-    }, [load, t]);
-
-    if (account === 'none' && open && session?.status === 'ready') {
-        return <OpenScreen key={open.unlock} unlock={open.unlock} name={open.name} missed={open.missed} target={open.target} desk={session} onClosed={closed} />;
-    }
     if (account === 'none' && session?.status === 'ready') {
-        return <LockedScreen desk={session} failure={failure} notice={notice} reload={load} onOpen={(next) => { setNotice(null); setOpen(next); }} />;
+        return <Tablet desk={session} failure={failure} build={build} recheck={recheck} onShown={(opened) => { shown.current = opened; }} />;
     }
     return (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-6" data-testid="reception">

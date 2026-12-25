@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 
 const ASK_MS = 4_000;
 
-/** A new laptop: a code for the owner's phone, and the wait for the owner's consent. Nobody signs in here. */
+/** A new tablet: a code for the owner to type on their phone, and the wait for the owner's consent. Nobody signs in here. */
 export function ConnectScreen({ onConnected }: { onConnected: () => Promise<void> }) {
     const { t } = useLanguage();
     const [code, setCode] = useState<string | null>(null);

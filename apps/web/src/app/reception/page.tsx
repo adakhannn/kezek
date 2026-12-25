@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: t('reception.meta'), robots: { index: false, follow: false } };
 }
 
-/** The shared laptop of the reception (docs/RECEPTION_DESK.md). The page knows nothing by itself: everything is asked by /api/reception. */
+/** The shared tablet of the reception (docs/RECEPTION_DESK.md). The page knows nothing by itself: everything is asked by /api/reception. */
 export default function ReceptionPage() {
     if (!receptionConfigured()) notFound();
-    return <ReceptionClient />;
+    return <ReceptionClient build={process.env.VERCEL_GIT_COMMIT_SHA ?? null} />;
 }

@@ -4,7 +4,7 @@ import { serverReceptionRu } from '@/app/_components/i18n/dictionaries/serverRec
 import { createErrorResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import { isConflictSqlState } from '@/lib/sqlConflict';
 
-/** The refusals of the desk's SQL commands (20261231320000) as public answers. The codes are what the screen acts on. */
+/** The refusals of the desk's SQL commands (20261231320000, 20261231790000) as public answers. The codes are what the screens act on. */
 const m = serverReceptionRu;
 type Failure = readonly [code: string, message: string, status: number];
 const FAILURES: Readonly<Record<string, Failure>> = {
@@ -22,7 +22,14 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     DESK_NAME: ['validation', m['server.reception.name'], 400],
     DESK_PERSON: ['validation', m['server.reception.person'], 400],
     DESK_NOT_FOUND: ['not_found', m['server.reception.notFound'], 404],
-    DESK_PIN_NOT_YOURS: ['forbidden', m['server.reception.pinNotYours'], 403],
+    // The phone at the tablet, and the client's screen on it.
+    DESK_QR_OLD: ['desk_qr_old', m['server.reception.qrOld'], 410],
+    DESK_NOT_TEAM: ['desk_not_team', m['server.reception.notTeam'], 403],
+    DESK_TAKEN: ['desk_taken', m['server.reception.taken'], 409],
+    DESK_ASLEEP: ['desk_asleep', m['server.reception.asleep'], 409],
+    DESK_NAME_REQUIRED: ['client_name_required', m['server.reception.nameRequired'], 400],
+    DESK_VISIT_OVER: ['desk_visit_over', m['server.reception.visitOver'], 423],
+    DESK_COMMAND: ['validation', m['server.reception.command'], 400],
 };
 
 export type SqlError = { message: string; code?: string };

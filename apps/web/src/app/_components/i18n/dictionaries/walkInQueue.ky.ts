@@ -35,6 +35,7 @@ export const walkInQueueKy = {
     'queue.laterBookingAnyone': 'Бүгүн саат {time} жазылуусу бар',
     'queue.recent': 'Келбегендер',
     'queue.returnUntil': '{time} чейин кайтарууга болот',
+    'queue.hereSaid': 'Саат {time} кардар чебердин жанында экенин билдирди',
     'queue.byTime.now': 'Азыр жазылуу боюнча: {client}, {time}',
     'queue.byTime.next': 'Кийинки жазылуу: {client}, {time}',
     'queue.byTime.client': 'кардар',

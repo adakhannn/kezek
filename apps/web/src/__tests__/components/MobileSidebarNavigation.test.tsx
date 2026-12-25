@@ -73,6 +73,14 @@ describe('sections the owner switched off (docs/BUSINESS_SECTIONS.md)', () => {
         expect(hrefs(nothing.container)).toEqual(new Set(ALWAYS));
     });
 
+    it('«Ресепшен» is only for the owner of a business that has it', () => {
+        const { container, rerender } = render(<MobileSidebar bizId="business-one" sections={ALL_ON} />);
+        expect(hrefs(container).has('/dashboard/reception')).toBe(false);
+        rerender(<MobileSidebar bizId="business-one" sections={ALL_ON} reception />);
+        expect(hrefs(container).has('/dashboard/reception')).toBe(true);
+        expect(screen.getAllByText('Ресепшен').length).toBeGreaterThan(0);
+    });
+
     it('the owner sees how many are hidden and where to get them back', () => {
         const { container } = render(<MobileSidebar bizId="business-one" sections={off('supplies', 'reports')} canEditSections />);
         expect(hrefs(container).has('/dashboard/settings/sections')).toBe(true);

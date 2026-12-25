@@ -82,7 +82,7 @@ test('join answers the ticket and whether it was a replay', async () => {
         requestId: 'r', actorId: 'u', origin: 'reception',
         payload: { biz_id: 'b', branch_id: 'br', staff_id: null, service_ids: ['s1'] },
     }, 'T');
-    expect(result).toEqual({ ok: true, data: { entry, replayed: true } });
+    expect(result).toEqual({ ok: true, data: { entry, replayed: true }, notifyEventId: null });
     expect(port.rpc).toHaveBeenCalledWith('walk_in_join', {
         p_request_id: 'r', p_payload: { biz_id: 'b', branch_id: 'br', staff_id: null, service_ids: ['s1'] }, p_actor: 'u', p_origin: 'reception',
     });

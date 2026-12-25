@@ -28,6 +28,8 @@ export type QueueOption = {
     delay_min: number;
     /** The first time that can still be booked today for the same visit: with this master, or the earliest of all («Любой мастер»). */
     online_start: string | null;
+    /** Only at the tablet of the reception: false for a master who may be chosen before the shift is open. */
+    shift_open?: boolean;
 };
 export type QueueOwnBooking = { start_at: string; staff_name: string | null };
 export type QueuePreview = QueueOption & {
@@ -59,6 +61,9 @@ export type ClientQueueEntry = {
     called_at: string | null;
     serving_at: string | null;
     closed_at: string | null;
+    /** The client has said «Я у мастера» about this closed place, and until when it can be said. */
+    here_at: string | null;
+    here_until: string | null;
     services: ClientQueueService[];
     business: { name: string; slug: string | null; tz: string | null } | null;
     branch: { name: string; address: string | null } | null;
@@ -119,6 +124,7 @@ function parseOption(value: unknown): QueueOption | null {
         booked_ahead: int(value.booked_ahead) ?? 0,
         delay_min: int(value.delay_min) ?? 0,
         online_start: str(value.online_start),
+        ...(typeof value.shift_open === 'boolean' ? { shift_open: value.shift_open } : {}),
     };
 }
 
@@ -198,6 +204,10 @@ export function clockTime(iso: string | null | undefined, timezone: string | nul
 
 /** One master in the form: «Свободен сейчас», «Примерно в 14:40 · перед вами 2 человека · по записи: 1», or why not. */
 export function optionLine(option: QueueOption, t: Translate, locale: Locale, timezone: string | null | undefined, now: number): string {
+    if (option.available && option.shift_open === false) {
+        const closed = t('queue.client.option.shiftNotOpen');
+        return isFreeNow(option, now) ? closed.charAt(0).toUpperCase() + closed.slice(1) : `${optionLine({ ...option, shift_open: undefined }, t, locale, timezone, now)} · ${closed}`;
+    }
     if (!option.available) return refusalText(option.reason, t);
     if (isFreeNow(option, now)) return t('queue.client.option.freeNow');
     const time = clockTime(option.eta_start, timezone);
@@ -298,6 +308,8 @@ export function parseClientEntry(value: unknown): ClientQueueEntry | null {
         called_at: str(value.called_at),
         serving_at: str(value.serving_at),
         closed_at: str(value.closed_at),
+        here_at: str(value.here_at),
+        here_until: str(value.here_until),
         services: (Array.isArray(value.services) ? value.services : []).filter(isRecord)
             .filter((service) => typeof service.id === 'string') as unknown as ClientQueueService[],
         business: business ? { name: str(business.name) ?? '', slug: str(business.slug), tz: str(business.tz) } : null,
@@ -327,7 +339,7 @@ export function pickEntry(items: readonly ClientQueueEntry[], entryId?: string |
 }
 
 /** «Вы следующий», «Вы первый в очереди» (a booking by time comes before), «Перед вами 2 человека», «Мастер готов — подходите», «У мастера». */
-export function ticketHeadline(entry: ClientQueueEntry, t: Translate, locale: Locale): string {
+export function ticketHeadline(entry: Pick<ClientQueueEntry, 'status' | 'people_ahead' | 'booked_ahead'> & { position?: number | null }, t: Translate, locale: Locale): string {
     if (entry.status === 'called') return t('queue.client.ticket.called');
     if (entry.status === 'serving') return t('queue.client.ticket.serving');
     const ahead = entry.people_ahead ?? Math.max(0, (entry.position ?? 1) - 1);
