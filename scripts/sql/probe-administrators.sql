@@ -1,4 +1,4 @@
--- Probe of 20261231300000_business_administrators: for the live database after the migration, and in CI on the full chain
+-- Probe of 20261231300000_business_administrators and 20261231780000_administrator_adds_a_client: for the live database after the migration, and in CI on the full chain
 -- (scripts/test-booking-events-db.mjs). Safe to run any time: short timeouts, only rows it creates itself (two synthetic businesses, their people
 -- and visits), always rolled back at the end; it locks no existing row and sends nothing (the queued messages go with the rollback). It holds the
 -- lifecycle lock (184207) for its fraction of a second: a role given meanwhile waits for it.
@@ -41,7 +41,7 @@ begin
     end loop;
     foreach v_text in array array['business_administrators(uuid,uuid)', 'create_administrator_invitation(uuid,uuid,text,boolean,uuid[],uuid)', 'cancel_administrator_invitation(uuid,uuid,uuid)',
         'set_business_administrator(uuid,uuid,uuid,boolean,uuid[])', 'remove_business_administrator(uuid,uuid,uuid)', 'administrator_invitation(text,uuid)',
-        'accept_administrator_invitation(text,uuid)', 'administrator_client_phone(uuid,uuid)', 'mark_booking_attendance_command(uuid,uuid,uuid,boolean)'] loop
+        'accept_administrator_invitation(text,uuid)', 'administrator_client_phone(uuid,uuid)', 'administrator_add_client(uuid,uuid,text,text)', 'mark_booking_attendance_command(uuid,uuid,uuid,boolean)'] loop
         if has_function_privilege('anon', 'public.' || v_text, 'execute') or has_function_privilege('authenticated', 'public.' || v_text, 'execute')
            or not has_function_privilege('service_role', 'public.' || v_text, 'execute') then
             raise exception 'PROBE: grants of % differ', v_text;
@@ -161,15 +161,19 @@ begin
         foreach v_text in array array[format('select public.mark_booking_attendance_command(%L, %L, %L, true)::text', v_past, v_biz, v_case.actor),
             format('select public.mark_booking_attendance_command(%L, %L, %L, false)::text', v_past, v_biz, v_case.actor),
             format('select public.administrator_client_phone(%L, %L)', v_past, v_case.actor), format('select public.booking_history(%L, %L)::text', v_past, v_case.actor),
+            format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000150'')', v_branch, v_case.actor),
             format('select public.cancel_booking_by_business(%L, %L, %L, ''mistake'', null)::text', v_future, v_biz, v_case.actor),
             format('select public.booking_move_options(%L, %L, current_date + 2)::text', v_future, v_case.actor),
             format('select public.walk_in_staff_queue(%L, %L, null, %L, ''reception'')::text', v_biz, v_branch, v_case.actor)] loop
-            if pg_temp.said(v_text) not in ('BOOKING_FORBIDDEN', 'BOOKING_NOT_FOUND', 'WALK_IN_FORBIDDEN', 'INVALID_WALK_IN_REQUEST') then raise exception 'PROBE: % runs % : %', v_case.who, v_text, pg_temp.said(v_text); end if;
+            if pg_temp.said(v_text) not in ('BOOKING_FORBIDDEN', 'BOOKING_NOT_FOUND', 'WALK_IN_FORBIDDEN', 'INVALID_WALK_IN_REQUEST', 'ADMINISTRATOR_FORBIDDEN') then raise exception 'PROBE: % runs % : %', v_case.who, v_text, pg_temp.said(v_text); end if;
         end loop;
     end loop;
-    -- The owner, a co-owner and a master do not open numbers here: they have their own screens.
+    -- The owner, a co-owner and a master do not open numbers or add clients here: they have their own screens.
     foreach v_user in array array[v_owner, v_coowner, v_master] loop
-        if pg_temp.said(format('select public.administrator_client_phone(%L, %L)', v_past, v_user)) <> 'BOOKING_NOT_FOUND' then raise exception 'PROBE: the phone of an administrator is open to others'; end if;
+        if pg_temp.said(format('select public.administrator_client_phone(%L, %L)', v_past, v_user)) <> 'BOOKING_NOT_FOUND'
+           or pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000150'')', v_branch, v_user)) <> 'ADMINISTRATOR_FORBIDDEN' then
+            raise exception 'PROBE: the commands of an administrator are open to others';
+        end if;
     end loop;
 
     -- The administrator of this branch works, and hears nothing about sums. The site calls with the service role's claims.
@@ -199,6 +203,40 @@ begin
         select gen_random_uuid(), v_biz, v_branch, v_cut, v_staff, v_start - n * interval '1 day', v_start - n * interval '1 day' + interval '15 minutes', 'cancelled', 'Probe limit', '+996555000143' from generate_series(1, 50) n;
     select count(*) filter (where pg_temp.said(format('select public.administrator_client_phone(%L, %L)', b.id, v_here)) = 'ADMINISTRATOR_PHONE_LIMIT') into v_count from public.bookings b where b.biz_id = v_biz and b.client_name = 'Probe limit';
     if v_count <> 1 or public.administrator_client_phone(v_past, v_here) is null then raise exception 'PROBE: the daily limit of numbers let % through', 50 - v_count; end if;
+
+    -- A client added by name and phone: the business of the branch gets the card, the answer names nobody.
+    update public.staff set phone = '0555 000 152' where id = v_staff;
+    for v_case in select * from (values ('a new number', '  Айпери   Т. ', '0555 000 151', 'ok added'), ('the same number', 'Другое имя', '+996 555 000 151', 'ok existing'), ('a guest of a visit', 'Probe', '+996555000142', 'ok existing'),
+        ('the number of a master', 'Probe', '+996555000152', 'ok team'), ('no name', '  ', '+996555000153', 'ADMINISTRATOR_CLIENT_INVALID'), ('an unfinished number', 'Probe', '0555 00', 'ADMINISTRATOR_CLIENT_INVALID'),
+        ('no number', 'Probe', null, 'ADMINISTRATOR_CLIENT_INVALID')) c(what, name, phone, answer) loop
+        v_text := pg_temp.said(format('select public.administrator_add_client(%L, %L, %L, %L)', v_branch, v_here, v_case.name, v_case.phone));
+        if v_text is distinct from v_case.answer then raise exception 'PROBE: % was answered %', v_case.what, v_text; end if;
+    end loop;
+    if (select array_agg(c.phone_e164 || ' ' || c.imported_name || ' ' || (c.created_by = v_here)) from public.business_clients c where c.biz_id = v_biz and c.imported_at is not null)
+           is distinct from array['+996555000151 Айпери Т. true']
+       or exists (select 1 from public.business_clients c where c.biz_id = v_other_biz) then
+        raise exception 'PROBE: the added client is kept otherwise';
+    end if;
+    -- Every answer is written down without a number; the owner is told how many were added, and the list of changes stays about administrators.
+    if (select array_agg(l.action || ' ' || (l.booking_id is null and l.target_user_id is null and l.biz_id = v_biz) order by l.action) from public.business_admin_log l where l.actor_id = v_here and l.action like 'client%')
+           is distinct from array['client_added true', 'client_known true', 'client_known true', 'client_known true'] then
+        raise exception 'PROBE: an added client is written down otherwise';
+    end if;
+    v_json := public.business_administrators(v_biz, v_owner);
+    if not v_json -> 'administrators' @> jsonb_build_array(jsonb_build_object('user_id', v_here, 'clients_30d', 1)) or not v_json -> 'administrators' @> jsonb_build_array(jsonb_build_object('user_id', v_there, 'clients_30d', 0))
+       or v_json -> 'log' @> '[{"action":"client_added"}]' or v_json -> 'log' @> '[{"action":"client_known"}]' or v_json -> 'log' @> '[{"action":"phone"}]' or jsonb_array_length(v_json -> 'log') = 0 then
+        raise exception 'PROBE: the owner sees the added clients as %', v_json;
+    end if;
+    -- 200 attempts a day of one person, known numbers too; yesterday's do not count, and a colleague has their own.
+    insert into public.business_admin_log(biz_id, action, actor_id, created_at)
+        select v_biz, 'client_known', v_here, case when n > 195 then now() - interval '25 hours' else now() end from generate_series(1, 300) n;
+    if pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000154'')', v_branch, v_here)) <> 'ok added'
+       or pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000155'')', v_branch, v_here)) <> 'ADMINISTRATOR_CLIENT_LIMIT'
+       or pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000151'')', v_branch, v_here)) <> 'ADMINISTRATOR_CLIENT_LIMIT'
+       or pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000156'')', v_branch2, v_there)) <> 'ok added'
+       or exists (select 1 from public.business_clients c where c.biz_id = v_biz and c.phone_e164 = '+996555000155') then
+        raise exception 'PROBE: the daily limit of added clients differs';
+    end if;
 
     -- An administrator who is also a master: card, hours and branch like the other master's.
     insert into public.staff(id, biz_id, branch_id, full_name, user_id, is_active) values (v_own, v_biz, v_branch, 'Probe Both', v_both, true);
@@ -258,9 +296,10 @@ begin
     update public.branches set is_active = false where id = v_branch;
     foreach v_text in array array[format('select public.mark_booking_attendance_command(%L, %L, %L, false)::text', v_past2, v_biz, v_here), format('select public.administrator_client_phone(%L, %L)', v_past, v_here),
         format('select public.booking_history(%L, %L)::text', v_future, v_here), format('select public.cancel_booking_by_business(%L, %L, %L, ''mistake'', null)::text', v_future, v_biz, v_here),
+        format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000157'')', v_branch, v_here),
         format('select public.booking_move_options(%L, %L, current_date + 2)::text', v_future, v_here), format('select public.walk_in_staff_queue(%L, %L, null, %L, ''reception'')::text', v_biz, v_branch, v_here),
         format('select public.create_internal_booking_request(%L, %L, %L)::text', gen_random_uuid(), v_payload || jsonb_build_object('staff_id', v_staff, 'start_at', v_start + interval '106 hours'), v_here)] loop
-        if pg_temp.said(v_text) not in ('BOOKING_FORBIDDEN', 'BOOKING_NOT_FOUND', 'WALK_IN_FORBIDDEN') then raise exception 'PROBE: a closed branch answers % : %', v_text, pg_temp.said(v_text); end if;
+        if pg_temp.said(v_text) not in ('BOOKING_FORBIDDEN', 'BOOKING_NOT_FOUND', 'WALK_IN_FORBIDDEN', 'ADMINISTRATOR_FORBIDDEN') then raise exception 'PROBE: a closed branch answers % : %', v_text, pg_temp.said(v_text); end if;
     end loop;
     update public.branches set is_active = true where id = v_branch;
     if pg_temp.said(format('select public.booking_history(%L, %L)::text', v_future, v_here)) not like 'ok %' then raise exception 'PROBE: an opened branch stays closed'; end if;
@@ -273,6 +312,7 @@ begin
     if not public.remove_business_administrator(v_biz, v_owner, v_here) or public.remove_business_administrator(v_biz, v_owner, v_here) then raise exception 'PROBE: a removal is not answered once'; end if;
     if exists (select 1 from public.branch_admins where user_id = v_here)
        or pg_temp.said(format('select public.booking_history(%L, %L)::text', v_future, v_here)) <> 'BOOKING_FORBIDDEN'
+       or pg_temp.said(format('select public.administrator_add_client(%L, %L, ''Probe'', ''+996555000158'')', v_branch, v_here)) <> 'ADMINISTRATOR_FORBIDDEN'
        or pg_temp.said(format('select public.accept_administrator_invitation(%L, %L)::text', v_hash[1], v_here)) <> 'ADMINISTRATOR_LINK_USED'
        or pg_temp.said(format('select public.set_business_administrator(%L, %L, %L, true, null)::text', v_biz, v_owner, v_here)) <> 'ADMINISTRATOR_NOT_FOUND' then
         raise exception 'PROBE: a removed administrator keeps or takes back something';
@@ -282,7 +322,7 @@ begin
         raise exception 'PROBE: leaving differs';
     end if;
 
-    raise notice 'PROBE OK: only the owner invites, nothing before the acceptance, one branch means one branch, a removal works at once, no sums and one number at a time';
+    raise notice 'PROBE OK: only the owner invites, nothing before the acceptance, one branch means one branch, a removal works at once, no sums, one number at a time, a client is added blindly';
     -- A lock of this session (no table, no row): it outlives the rollback and tells the last line that every check passed.
     perform pg_advisory_lock(20261231, pg_backend_pid());
 end;

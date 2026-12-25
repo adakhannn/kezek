@@ -426,7 +426,7 @@ describe('«Добавить клиента»', () => {
         expect(await screen.findByText('Это номер владельца или сотрудника. В «Клиенты» его не добавляют.')).toBeTruthy();
         serve(() => { throw httpError(403); });
         fireEvent.press(screen.getByTestId('client-add-submit'));
-        expect(await screen.findByText('Добавлять клиентов может только владелец.')).toBeTruthy();
+        expect(await screen.findByText('Нет доступа к клиентам этого бизнеса.')).toBeTruthy();
     });
 });
 
@@ -482,7 +482,7 @@ describe('«Загрузить из файла»', () => {
 
         withFile(csv);
         fireEvent.press(screen.getByTestId('clients-import-choose'));
-        expect(await screen.findByText('Добавлять клиентов может только владелец.')).toBeTruthy();
+        expect(await screen.findByText('Нет доступа к клиентам этого бизнеса.')).toBeTruthy();
         expect(screen.queryByTestId('clients-import-apply')).toBeNull();
     });
 });

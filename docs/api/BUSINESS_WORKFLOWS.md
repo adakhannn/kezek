@@ -1375,6 +1375,19 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `data: { phone }` |
 | Ошибки | 401/403/404 (`not_found` и тогда, когда номера нет); 429 `phone_limit` — больше 50 разных записей за день |
 
+### POST `/api/administrator/clients`
+
+<!-- api-contract: POST /api/administrator/clients -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Добавить клиента» в кабинете администратора (25.12.2026): один клиент в базу бизнеса этого филиала. Та же загрузка, что [у владельца](#post-apidashboardclientsimport), одной строкой; правила — [ADMINISTRATOR](../ADMINISTRATOR.md#новые-клиенты) |
+| Вход | JSON strict `{ branch_id, name (1–120), phone (1–60, любое написание) }` |
+| Успех | `data: { result }`: `added`; `existing` — номер уже есть, карточка не изменилась; `team` — номер сотрудника, не добавлен. Имени, ключа карточки и самого номера в ответе нет |
+| Ошибки | 400 `validation` (нет имени, номер неполный); 401/403; 409 `clients_full` — у бизнеса уже 20 000 добавленных; 429 `client_limit` — 200 попыток за сутки, считая `existing` и `team`; 429 normal. Имена и телефоны не логируются |
+
+Источники: [route](../../apps/web/src/app/api/administrator/clients/route.ts), [HTTP](../../apps/web/src/lib/administrator/deskHttp.ts), [SQL](../../supabase/migrations/20261231780000_administrator_adds_a_client.sql).
+
 ### GET `/api/administrator/queue`
 
 <!-- api-contract: GET /api/administrator/queue -->
@@ -1452,7 +1465,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Успех | `data: { administrators[]{user_id,name,contact,all_branches,branch_ids,since,is_master,phones_30d}, invitations[], team[]{user_id,name,dismissed}, log[] }` — действующие, приглашения без ответа, кого из команды можно позвать (`dismissed` — карточка закрыта), последние изменения |
+| Успех | `data: { administrators[]{user_id,name,contact,all_branches,branch_ids,since,is_master,phones_30d,clients_30d}, invitations[], team[]{user_id,name,dismissed}, log[] }` — действующие, приглашения без ответа, кого из команды можно позвать (`dismissed` — карточка закрыта), последние изменения. `phones_30d` и `clients_30d` — сколько номеров открыл и клиентов добавил за 30 дней |
 | Ошибки | 401/403 |
 
 ### POST `/api/dashboard/administrators/invitations`

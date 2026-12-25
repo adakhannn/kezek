@@ -2,6 +2,7 @@
  * E2E: администратор салона (docs/ADMINISTRATOR.md).
  * - владелец создаёт ссылку на один филиал, человек принимает её и открывает свой кабинет;
  * - администратор записывает, подтверждает, переносит, отменяет с причиной, отмечает «Пришёл» и открывает один номер;
+ * - добавляет клиента в базу салона, но саму базу не видит;
  * - чужой филиал, деньги, отчёты, клиенты, выгрузка и настройки закрыты: страницы, API и прямое чтение через REST;
  * - владелец снимает администратора, и следующий же запрос получает отказ.
  *
@@ -94,7 +95,8 @@ async function open(page: Page, path: string) {
     return response;
 }
 
-async function shots(browser: Browser, admin: SupabaseClient, user: { id: string; email: string }, pages: [name: string, path: string, ready: string][]) {
+/** `opens`: what appears after a press on `ready`, for a window behind a button. */
+async function shots(browser: Browser, admin: SupabaseClient, user: { id: string; email: string }, pages: [name: string, path: string, ready: string, opens?: string][]) {
     const dir = process.env.E2E_SHOTS_DIR;
     if (!dir) return;
     for (const locale of ['ky', 'ru']) {
@@ -106,11 +108,15 @@ async function shots(browser: Browser, admin: SupabaseClient, user: { id: string
             await context.addCookies([{ name: 'kezek_lang', value: locale, url: getBaseUrl() }]);
             const page = await context.newPage();
             await page.emulateMedia({ colorScheme: theme });
-            for (const [name, path, ready] of pages) {
+            for (const [name, path, ready, opens] of pages) {
                 await open(page, path);
                 await expect(page.getByTestId(ready).first()).toBeVisible({ timeout: 60_000 });
+                if (opens) {
+                    await page.getByTestId(ready).click();
+                    await expect(page.getByTestId(opens)).toBeVisible({ timeout: 30_000 });
+                }
                 await expect(page.locator('html')).toHaveAttribute('lang', locale);
-                await page.screenshot({ path: `${dir}/${name}-${locale}-${theme}.png`, fullPage: true });
+                await page.screenshot({ path: `${dir}/${name}-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });
                 const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                 expect(wide, `${name} ${locale} ${theme}: шире экрана`).toBeLessThanOrEqual(0);
             }
@@ -215,6 +221,29 @@ test('администратор: приглашение, работа с зап
         await expect.poll(async () => (await status(created)).status).toBe('cancelled');
     });
 
+    await test.step('добавляет клиента, а базу не видит', async () => {
+        await open(desk, '/administrator');
+        const form = desk.getByRole('dialog');
+        const add = async (name: string, phone: string) => {
+            await desk.getByTestId('desk-client-add').click({ timeout: 60_000 });
+            await form.getByLabel('Имя').fill(name);
+            await form.getByLabel('Телефон').fill(phone);
+            await form.getByTestId('client-add-submit').click();
+        };
+        await add('E2E Добавленная', '555 333 555');
+        await expect(desk.getByText('Клиент добавлен: E2E Добавленная')).toBeVisible({ timeout: 30_000 });
+        await expect(form).toHaveCount(0);
+        // A known number: neither the name behind it nor a card to open.
+        await add('E2E Другое имя', '555 333 555');
+        await expect(form).toContainText('Этот номер уже есть в базе салона.', { timeout: 30_000 });
+        await expect(form).not.toContainText('E2E Добавленная');
+        await expect(form.getByTestId('client-add-open')).toHaveCount(0);
+
+        await open(owner, '/dashboard/clients');
+        await expect(owner.getByText('E2E Добавленная').first()).toBeVisible({ timeout: 60_000 });
+        await expect(owner.getByText('E2E Другое имя')).toHaveCount(0);
+    });
+
     await test.step('подтверждает ждущую, отмечает «Пришёл» и открывает один номер', async () => {
         await open(desk, `/administrator/booking/${salon.hold}`);
         await desk.getByRole('button', { name: 'Подтвердить запись' }).click({ timeout: 60_000 });
@@ -233,11 +262,13 @@ test('администратор: приглашение, работа с зап
         const row = owner.getByTestId('administrator-row');
         await expect(row).toContainText('E2E Админ', { timeout: 60_000 });
         await expect(row).toContainText('Номеров клиентов открыто за 30 дней: 1');
+        await expect(row).toContainText('Клиентов добавлено за 30 дней: 1');
     });
 
     await shots(browser, salon.admin, salon.desk, [
         ['day', `/administrator?day=${businessDate(-1)}`, 'desk-booking'], ['booking', `/administrator/booking/${salon.hold}`, 'desk-booking-card'],
         ['new', '/administrator/new', 'administrator-cabinet'], ['queue', '/administrator/queue', 'administrator-cabinet'],
+        ['add-client', '/administrator', 'desk-client-add', 'client-add-submit'],
     ]);
     await shots(browser, salon.admin, salon.owner, [['owner-staff', '/dashboard/staff', 'administrators']]);
 
@@ -253,6 +284,7 @@ test('администратор: приглашение, работа с зап
         const history = await desk.request.get(`/api/bookings/${salon.foreign}/history`);
         expect([403, 404], `history ${history.status()}`).toContain(history.status());
         expect((await desk.request.get(`/api/administrator/queue?branch_id=${salon.other}`)).ok()).toBe(false);
+        expect((await desk.request.post('/api/administrator/clients', { data: { branch_id: salon.other, name: 'E2E Чужой филиал', phone: '+996555333556' } })).status()).toBe(403);
         await open(desk, `/administrator/booking/${salon.foreign}`);
         await expect(desk.getByTestId('desk-booking-card')).toHaveCount(0);
         await expect(desk.getByText('E2E Чужой')).toHaveCount(0);
@@ -276,7 +308,8 @@ test('администратор: приглашение, работа с зап
         ]) expect((await desk.request.get(`/api/dashboard/${path}`)).status(), path).toBe(403);
         expect((await desk.request.get(`/api/mobile/manager/bookings?bizId=${salon.biz}&scope=today`)).status()).toBe(403);
         const key = `p:${PHONE}`;
-        for (const [path, data] of [['clients', {}], ['clients/card', { key }], ['clients/audit', { key }], ['clients/lookup', { q: 'E2E' }], ['clients/pinned', { bookingIds: [salon.past] }]] as const) {
+        for (const [path, data] of [['clients', {}], ['clients/card', { key }], ['clients/audit', { key }], ['clients/lookup', { q: 'E2E' }], ['clients/pinned', { bookingIds: [salon.past] }],
+            ['clients/import', { rows: [{ name: 'E2E Списком', phone: '+996555333557' }], apply: true }]] as const) {
             expect((await desk.request.post(`/api/dashboard/${path}`, { data: { bizId: salon.biz, ...data } })).status(), path).toBe(403);
         }
         for (const [method, path, data] of [
@@ -305,6 +338,7 @@ test('администратор: приглашение, работа с зап
         expect(rights.data).toEqual([{ branch_id: salon.centre, user_id: salon.desk.id }]);
         expect((await own.from('branch_admins').insert({ branch_id: salon.other, user_id: salon.desk.id })).error).not.toBeNull();
         expect((await own.rpc('administrator_client_phone', { p_booking: salon.hold, p_actor: salon.desk.id })).error).not.toBeNull();
+        expect((await own.rpc('administrator_add_client', { p_branch: salon.centre, p_actor: salon.desk.id, p_name: 'E2E', p_phone: '+996555333558' })).error).not.toBeNull();
     });
 
     await test.step('снятие действует со следующего запроса', async () => {
@@ -320,6 +354,7 @@ test('администратор: приглашение, работа с зап
         const cancel = await desk.request.post(`/api/bookings/${salon.hold}/cancel`, { data: { reason_code: 'mistake' } });
         expect([403, 404]).toContain(cancel.status());
         expect((await status(salon.hold)).status).toBe('confirmed');
+        expect((await desk.request.post('/api/administrator/clients', { data: { branch_id: salon.centre, name: 'E2E После снятия', phone: '+996555333559' } })).status()).toBe(403);
         // The used link gives nothing back.
         const again = await desk.request.post('/api/administrator/invitation/accept', { data: { token: new URL(link).hash.slice(1) } });
         expect(again.ok()).toBe(false);

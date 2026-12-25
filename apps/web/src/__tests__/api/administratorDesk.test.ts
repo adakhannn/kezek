@@ -20,6 +20,7 @@ import { NextResponse } from 'next/server';
 import { POST as attendance } from '@/app/api/administrator/bookings/[id]/attendance/route';
 import { POST as confirm } from '@/app/api/administrator/bookings/[id]/confirm/route';
 import { POST as phone } from '@/app/api/administrator/bookings/[id]/phone/route';
+import { POST as addClient } from '@/app/api/administrator/clients/route';
 import { POST as queueAction } from '@/app/api/administrator/queue/[id]/[action]/route';
 import { GET as queue, POST as queueAdd } from '@/app/api/administrator/queue/route';
 import { POST as callNext } from '@/app/api/administrator/queue/staff/[staffId]/call-next/route';
@@ -51,7 +52,7 @@ const entry = {
     services: [{ id: SERVICE, name_ru: 'Стрижка', duration_min: 30, price_from: 1000 }], price: 1000,
 };
 const ANSWERS: Record<string, unknown> = {
-    confirm_booking: null, enqueue_booking_notification: 'event', administrator_client_phone: PHONE,
+    confirm_booking: null, enqueue_booking_notification: 'event', administrator_client_phone: PHONE, administrator_add_client: 'added',
     mark_booking_attendance_command: { ok: true, status: 'paid', promotion_applied: true, subscription_applied: false, promotion_info: { final_amount: 900 } },
     walk_in_staff_queue: { queue_day: '2026-12-17', settings: { mode: 'staff' }, staff: [{ staff_id: STAFF, name: 'Айгуль', working_today: true, shift: 'open', cash: 5000, entries: [entry] }], revenue: 5000 },
     walk_in_join: { entry, replayed: false },
@@ -93,6 +94,7 @@ const ROUTES: Array<[name: string, command: string, run: () => Promise<Response>
     ['confirm', 'confirm_booking', () => confirm(post(), params({ id: BOOKING })), 404],
     ['attendance', 'mark_booking_attendance_command', () => attendance(post({ attended: true }), params({ id: BOOKING })), 404],
     ['phone', 'administrator_client_phone', () => phone(post(), params({ id: BOOKING })), 404],
+    ['client add', 'administrator_add_client', () => addClient(post({ branch_id: HERE, name: 'Нурия', phone: PHONE })), 403],
     ['queue', 'walk_in_staff_queue', () => queue(new Request(`http://localhost/api?branch_id=${HERE}`)), 403],
     ['queue add', 'walk_in_join', () => queueAdd(post({ branch_id: HERE, staff_id: null, service_ids: [SERVICE], client_name: 'Нурия', client_phone: PHONE })), 403],
     ['queue action', 'walk_in_command_recorded', () => queueAction(post(), params({ id: ENTRY, action: 'start' })), 404],
@@ -157,6 +159,29 @@ test('the daily limit of numbers is told, and an unknown failure is not', async 
     const response = await phone(post(), params({ id: BOOKING }));
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain('relation');
+});
+
+test('a client is added for the person of the session, and the answer is one word', async () => {
+    const add = (body: object) => addClient(post(body));
+    const client = { branch_id: HERE, name: ' Нурия ', phone: '0555 123 456' };
+    for (const result of ['added', 'existing', 'team']) {
+        rpc.mockResolvedValueOnce({ data: result, error: null });
+        expect(await (await add(client)).json()).toEqual({ ok: true, data: { result } });
+    }
+    expect(rpc).toHaveBeenLastCalledWith('administrator_add_client', { p_branch: HERE, p_actor: 'here', p_name: 'Нурия', p_phone: '0555 123 456' });
+    rpc.mockClear();
+    // No list in one request, no other person as the author, no client without a name or a number.
+    for (const body of [{ ...client, actor_id: 'owner' }, { ...client, rows: [] }, { ...client, name: ' ' }, { ...client, phone: '' }, { branch_id: HERE, phone: PHONE }, { ...client, name: 'Н'.repeat(121) }, { ...client, branch_id: 'x' }]) {
+        expect([(await add(body)).status, body]).toEqual([400, body]);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    for (const [message, status, error] of [['ADMINISTRATOR_CLIENT_INVALID', 400, 'validation'], ['ADMINISTRATOR_CLIENT_LIMIT', 429, 'client_limit'], ['CLIENT_IMPORT_LIMIT', 409, 'clients_full'], ['ADMINISTRATOR_FORBIDDEN', 403, 'forbidden'], ['deadlock detected', 500, 'internal']] as const) {
+        rpc.mockResolvedValueOnce({ data: null, error: { message, code: 'P0001', details: null, hint: null } });
+        const response = await add(client);
+        const answer = await response.json();
+        expect([response.status, answer.error]).toEqual([status, error]);
+        expect(answer.message).not.toContain(message);
+    }
 });
 
 test('the queue: no client account, a reason to take somebody out, and only known actions', async () => {

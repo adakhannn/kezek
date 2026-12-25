@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 
+import { DeskAddClient } from './DeskAddClient';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import Link from '@/components/ui/IntentLink';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -18,7 +20,10 @@ export function deskPath(tab: Tab, branchId: string, day?: string): string {
     return `${PATHS[tab]}?${new URLSearchParams({ branch: branchId, ...(day ? { day } : {}) })}`;
 }
 
-/** The title, the branch and the sections of the cabinet; «Сообщения» only where clients may call a person. Two businesses are told apart by their names. */
+/**
+ * The title, the branch and the sections of the cabinet; «Сообщения» only where clients may call a person. Two businesses are told apart
+ * by their names. «Добавить клиента» stands on the first section: the queue and a new booking keep a client by themselves.
+ */
 export function DeskHeader({ tab, branches, branchId, day }: { tab: Tab; branches: AdministratorBranch[]; branchId: string; day?: string }) {
     const { t } = useLanguage();
     const router = useRouter();
@@ -27,7 +32,11 @@ export function DeskHeader({ tab, branches, branchId, day }: { tab: Tab; branche
     const labels: Record<Tab, string> = { day: t('administrator.tab.day'), queue: t('administrator.tab.queue'), new: t('administrator.tab.new'), messages: t('clientChat.staff.title') };
     return (
         <div className="space-y-4">
-            <PageHeader title={t('administrator.title')} description={chosen ? `${chosen.bizName} · ${chosen.name}` : undefined} />
+            <PageHeader
+                title={t('administrator.title')}
+                description={chosen ? `${chosen.bizName} · ${chosen.name}` : undefined}
+                actions={tab === 'day' ? <DeskAddClient branchId={branchId} /> : undefined}
+            />
             {branches.length > 1 ? (
                 <Select containerClassName="max-w-sm" label={t('administrator.branch')} value={branchId} onChange={(event) => router.push(deskPath(tab, event.target.value, withDay(tab) ? day : undefined))}>
                     {branches.map((branch) => <option key={branch.id} value={branch.id}>{severalBusinesses ? `${branch.bizName} · ${branch.name}` : branch.name}</option>)}

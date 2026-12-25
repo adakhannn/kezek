@@ -65,7 +65,7 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.import.error.tooMany': 'Up to {count} clients can be loaded at once. Split the file into parts.',
     'clientCard.import.error.read': 'Could not read the file. Try choosing it again.',
     'clientCard.import.error.limit': 'You have already added 20,000 clients, which is the limit.',
-    'clientCard.import.error.forbidden': 'Only the owner can add clients.',
+    'clientCard.import.error.forbidden': 'You have no access to this business’s clients.',
     'clientCard.import.error.network': 'That did not work. Check the connection and try again.',
     'clientCard.import.close': 'Close',
     'clientCard.loadError': 'Could not load the card',

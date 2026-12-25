@@ -1,7 +1,8 @@
+import { CLIENT_IMPORT_NAME_MAX } from '@shared-client/clientImport';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { administratorBookingNotFound, requireAdministrator, requireAdministratorOfBooking, requireAdministratorOfBranch } from './access';
+import { administratorBookingNotFound, administratorForbidden, requireAdministrator, requireAdministratorOfBooking, requireAdministratorOfBranch } from './access';
 import { maskClientPhone } from './phoneMask';
 
 import { serverAdministratorsRu } from '@/app/_components/i18n/dictionaries/serverAdministrators.ru';
@@ -15,6 +16,7 @@ import { enqueueStoredBookingNotification } from '@/lib/notifyBookingService';
 import { checkRateLimit, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
+import { uuidSchema } from '@/lib/validation/schemas';
 import { readCallNextBody } from '@/lib/walkInQueue/callNextBody';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 import { administratorQueueAddSchema, receptionQueueQuerySchema } from '@/lib/walkInQueue/walkInQueueSchemas';
@@ -68,6 +70,32 @@ export async function runAdministratorPhoneHttp(req: Request, context: unknown):
     }
     if (!data) return createErrorResponse('not_found', m['server.administrators.phoneMissing'], undefined, 404);
     return createSuccessResponse({ phone: data });
+}
+
+const clientAddSchema = z.object({
+    branch_id: uuidSchema, name: z.string().trim().min(1).max(CLIENT_IMPORT_NAME_MAX), phone: z.string().trim().min(1).max(60),
+}).strict();
+
+/**
+ * POST /api/administrator/clients: one client into the salon's list, by name and phone. The answer is what came of it (added, existing, team):
+ * a known client is neither named nor opened. 200 attempts a day (administrator_add_client). Names and phones are never logged.
+ */
+export async function runAdministratorClientAddHttp(req: Request): Promise<NextResponse> {
+    const body = await validateRequest(req, clientAddSchema);
+    if (!body.success) return body.response;
+    const actor = await requireAdministratorOfBranch(req, 'AdministratorClientAdd', body.data.branch_id);
+    if (actor instanceof NextResponse) return actor;
+    const { data, error } = await actor.admin.rpc('administrator_add_client', {
+        p_branch: actor.branch.id, p_actor: actor.userId, p_name: body.data.name, p_phone: body.data.phone,
+    });
+    if (!error) return createSuccessResponse({ result: data });
+    switch (error.message) {
+        case 'ADMINISTRATOR_FORBIDDEN': return administratorForbidden();
+        case 'ADMINISTRATOR_CLIENT_INVALID': return createErrorResponse('validation', m['server.administrators.clientInvalid'], undefined, 400);
+        case 'ADMINISTRATOR_CLIENT_LIMIT': return createErrorResponse('client_limit', m['server.administrators.clientLimit'], undefined, 429);
+        case 'CLIENT_IMPORT_LIMIT': return createErrorResponse('clients_full', m['server.administrators.clientsFull'], undefined, 409);
+        default: throw error;
+    }
 }
 
 // ---------------------------------------------------------------- the live queue

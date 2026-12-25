@@ -52,7 +52,7 @@ export const clientsRu = {
     'clients.import.error.tooMany': 'За один раз можно загрузить до {count} клиентов. Разделите файл на части.',
     'clients.import.error.read': 'Не удалось прочитать файл. Попробуйте выбрать его ещё раз.',
     'clients.import.error.limit': 'Вы уже добавили 20 000 клиентов — это предел.',
-    'clients.import.error.forbidden': 'Добавлять клиентов может только владелец.',
+    'clients.import.error.forbidden': 'Нет доступа к клиентам этого бизнеса.',
     'clients.import.error.network': 'Не получилось. Проверьте соединение и попробуйте ещё раз.',
     'clients.subtitle': 'Все, кто записывался в ваш бизнес, и те, кого вы добавили сами: визиты, неявки и сколько потрачено.',
     'clients.search.label': 'Поиск клиента',

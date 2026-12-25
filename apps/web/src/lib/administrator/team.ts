@@ -23,7 +23,7 @@ import { uuidSchema } from '@/lib/validation/schemas';
  */
 export type AdministratorPerson = {
     user_id: string; name: string | null; contact: string | null; all_branches: boolean; since: string | null;
-    branch_ids: string[]; is_master: boolean; phones_30d: number;
+    branch_ids: string[]; is_master: boolean; phones_30d: number; clients_30d: number;
 };
 export type AdministratorInvitation = { id: string; all_branches: boolean; branch_ids: string[] | null; expires_at: string; for_team: boolean; target_name: string | null };
 export type AdministratorLogItem = { action: string; at: string; actor_name: string | null; target_name: string | null };

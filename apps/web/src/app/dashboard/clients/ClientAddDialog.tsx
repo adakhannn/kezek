@@ -1,10 +1,8 @@
 'use client';
 
-import { CLIENT_IMPORT_NAME_MAX, clientAddOutcome } from '@shared-client/clientImport';
+import { CLIENT_IMPORT_NAME_MAX, type ClientAddOutcome, type ClientImportRow } from '@shared-client/clientImport';
 import { normalizePhoneE164 } from '@shared-client/validation';
 import { useId, useState, type FormEvent } from 'react';
-
-import { importClients } from './clientCardApi';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
@@ -12,15 +10,21 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 
+/** What came of the client on the server; `text` is a refusal as the person reads it. */
+export type ClientAddAnswer = { ok: true; outcome: ClientAddOutcome } | { ok: false; text: string };
+
 /**
- * «Добавить клиента» (outside review, 25 Dec 2026): a name and a phone before the first booking. It is a load of one
- * row, so the server tells a new number from a known one, the team's own and the limit. `onAdded` gets the card's key.
+ * «Добавить клиента» (outside review, 25 Dec 2026): a name and a phone before the first booking. The server tells a new
+ * number from a known one and from the team's own. The owner opens the card of a known client; an administrator
+ * (docs/ADMINISTRATOR.md) has no cards, so there is no `onOpenCard`, and `hint` and `known` are said in other words.
  */
-export function ClientAddDialog({ bizId, onClose, onAdded, onOpenCard }: {
-    bizId: string;
+export function ClientAddDialog({ add, hint, known, onClose, onAdded, onOpenCard }: {
+    add: (client: ClientImportRow) => Promise<ClientAddAnswer>;
+    hint: string;
+    known: string;
     onClose: () => void;
-    onAdded: (key: string) => void;
-    onOpenCard: (key: string) => void;
+    onAdded: (client: ClientImportRow) => void;
+    onOpenCard?: (client: ClientImportRow) => void;
 }) {
     const { t } = useLanguage();
     const formId = useId();
@@ -28,13 +32,13 @@ export function ClientAddDialog({ bizId, onClose, onAdded, onOpenCard }: {
     const [phone, setPhone] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<{ field: 'name' | 'phone' | null; text: string } | null>(null);
-    const [knownKey, setKnownKey] = useState<string | null>(null);
+    const [knownClient, setKnownClient] = useState<ClientImportRow | null>(null);
 
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
         const number = normalizePhoneE164(phone);
-        setKnownKey(null);
+        setKnownClient(null);
         if (!name.trim()) {
             setError({ field: 'name', text: t('clients.add.error.name') });
             return;
@@ -45,16 +49,13 @@ export function ClientAddDialog({ bizId, onClose, onAdded, onOpenCard }: {
         }
         setBusy(true);
         setError(null);
-        const result = await importClients({ bizId, rows: [{ name: name.trim(), phone: number }], apply: true });
+        const client = { name: name.trim(), phone: number };
+        const answer = await add(client);
         setBusy(false);
-        if (!result.ok) {
-            setError({ field: null, text: t(`clients.import.error.${result.error}`) });
-            return;
-        }
-        const outcome = clientAddOutcome(result.data);
-        if (outcome === 'added') onAdded(`p:${number}`);
-        else if (outcome === 'existing') setKnownKey(`p:${number}`);
-        else setError({ field: 'phone', text: t(outcome === 'team' ? 'clients.add.error.team' : 'clients.add.error.phone') });
+        if (!answer.ok) setError({ field: null, text: answer.text });
+        else if (answer.outcome === 'added') onAdded(client);
+        else if (answer.outcome === 'existing') setKnownClient(client);
+        else setError({ field: 'phone', text: t(answer.outcome === 'team' ? 'clients.add.error.team' : 'clients.add.error.phone') });
     }
 
     return (
@@ -66,10 +67,10 @@ export function ClientAddDialog({ bizId, onClose, onAdded, onOpenCard }: {
             title={t('clients.add.title')}
             footer={(
                 <div className="flex flex-wrap gap-2">
-                    {knownKey ? (
-                        <Button type="button" onClick={() => onOpenCard(knownKey)} data-testid="client-add-open">{t('clients.add.openCard')}</Button>
+                    {knownClient && onOpenCard ? (
+                        <Button type="button" onClick={() => onOpenCard(knownClient)} data-testid="client-add-open">{t('clients.add.openCard')}</Button>
                     ) : null}
-                    <Button type="submit" form={formId} variant={knownKey ? 'outline' : 'primary'} isLoading={busy} disabled={busy} data-testid="client-add-submit">
+                    <Button type="submit" form={formId} variant={knownClient && onOpenCard ? 'outline' : 'primary'} isLoading={busy} disabled={busy} data-testid="client-add-submit">
                         {t('clients.add.submit')}
                     </Button>
                 </div>
@@ -88,13 +89,13 @@ export function ClientAddDialog({ bizId, onClose, onAdded, onOpenCard }: {
                     label={t('clients.add.phone')}
                     value={phone}
                     autoComplete="off"
-                    onChange={(value) => { setPhone(value); setKnownKey(null); if (error?.field === 'phone') setError(null); }}
+                    onChange={(value) => { setPhone(value); setKnownClient(null); if (error?.field === 'phone') setError(null); }}
                     error={error?.field === 'phone' ? error.text : undefined}
                 />
                 {error && error.field === null ? <p role="alert" className="type-body text-[var(--status-danger)]">{error.text}</p> : null}
-                {knownKey
-                    ? <p role="status" className="type-body text-[var(--text-primary)]">{t('clients.add.known')}</p>
-                    : <p className="type-caption text-[var(--text-muted)]">{t('clients.add.hint')}</p>}
+                {knownClient
+                    ? <p role="status" className="type-body text-[var(--text-primary)]">{known}</p>
+                    : <p className="type-caption text-[var(--text-muted)]">{hint}</p>}
             </form>
         </Dialog>
     );

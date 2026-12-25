@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **396 route-файлов, 478 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **397 route-файлов, 479 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 995 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `62c6b806bf747e336f72a1acec1a1e29a2d2e3f2b00b464ad3a6871bcd7e7c94`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 998 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `e0a8a979bb794d0800367530aefa4a362f5eaf72c5089327649a25c979a5d26a`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -98,6 +98,7 @@
 | `/api/administrator/bookings/[id]/attendance` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/attendance/route.ts) | [runAdministratorAttendanceHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/administrator/bookings/[id]/confirm` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/confirm/route.ts) | [runAdministratorConfirmHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/administrator/bookings/[id]/phone` | POST | [route](../../apps/web/src/app/api/administrator/bookings/[id]/phone/route.ts) | [runAdministratorPhoneHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/administrator/clients` | POST | [route](../../apps/web/src/app/api/administrator/clients/route.ts) | [runAdministratorClientAddHttp](../../apps/web/src/lib/administrator/deskHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/administrator/invitation/accept` | POST | [route](../../apps/web/src/app/api/administrator/invitation/accept/route.ts) | [runInvitationAcceptHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/administrator/invitation/preview` | POST | [route](../../apps/web/src/app/api/administrator/invitation/preview/route.ts) | [runInvitationPreviewHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/administrator/leave` | POST | [route](../../apps/web/src/app/api/administrator/leave/route.ts) | [runAdministratorLeaveHttp](../../apps/web/src/lib/administrator/team.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

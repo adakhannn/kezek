@@ -10092,6 +10092,15 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "administrator_add_client": {
+                Args: {
+                    "p_actor": string;
+                    "p_branch": string;
+                    "p_name": string;
+                    "p_phone": string;
+                };
+                Returns: string;
+            };
             "administrator_client_phone": {
                 Args: {
                     "p_actor": string;

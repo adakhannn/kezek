@@ -5738,6 +5738,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.administrator_add_client(uuid,uuid,text,text)": {
+      "arguments": "p_branch uuid, p_actor uuid, p_name text, p_phone text",
+      "body": "c238131cbd3b450ad98d058f9c46ca83",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.administrator_client_phone(uuid,uuid)": {
       "arguments": "p_booking uuid, p_actor uuid",
       "body": "e54aa159c12101296abcf48ff6c398d3",
@@ -6641,7 +6661,7 @@
     },
     "public.business_administrators(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
-      "body": "fe7d7ee4938910fb5ff5ed3c73ae04fa",
+      "body": "a9be960cef5dc6c5619b3960243bdb29",
       "config": [
         "search_path=pg_catalog, public"
       ],

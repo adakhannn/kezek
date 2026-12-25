@@ -53,7 +53,7 @@ export const clientsEn: Record<keyof typeof clientsRu, string> = {
     'clients.import.error.tooMany': 'Up to {count} clients can be loaded at once. Split the file into parts.',
     'clients.import.error.read': 'Could not read the file. Try choosing it again.',
     'clients.import.error.limit': 'You have already added 20,000 clients, which is the limit.',
-    'clients.import.error.forbidden': 'Only the owner can add clients.',
+    'clients.import.error.forbidden': 'You have no access to this business’s clients.',
     'clients.import.error.network': 'That did not work. Check the connection and try again.',
     'clients.subtitle': 'Everyone who booked with your business and those you added yourself: visits, no-shows and how much they spent.',
     'clients.search.label': 'Find a client',

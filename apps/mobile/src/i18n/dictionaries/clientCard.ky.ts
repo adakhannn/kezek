@@ -65,7 +65,7 @@ export const clientCardKy: Record<keyof typeof clientCardRu, string> = {
     'clientCard.import.error.tooMany': 'Бир жолу {count} кардарга чейин жүктөөгө болот. Файлды бөлүктөргө бөлүңүз.',
     'clientCard.import.error.read': 'Файлды окуу болбой калды. Аны кайра тандап көрүңүз.',
     'clientCard.import.error.limit': 'Сиз 20 000 кардар коштуңуз — мындан көп болбойт.',
-    'clientCard.import.error.forbidden': 'Кардарларды ээси гана кошо алат.',
+    'clientCard.import.error.forbidden': 'Бул бизнестин кардарларына уруксатыңыз жок.',
     'clientCard.import.error.network': 'Болбой калды. Байланышты текшерип, кайра аракет кылыңыз.',
     'clientCard.import.close': 'Жабуу',
     'clientCard.loadError': 'Картаны жүктөө мүмкүн болбоду',

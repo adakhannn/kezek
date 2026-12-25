@@ -140,6 +140,7 @@ export function AdministratorsSection({ view, branches, timeZone }: { view: Admi
                                         <p className={NOTE}>{[person.contact, person.since ? t('administrators.since').replace('{date}', date(person.since)) : null, person.is_master ? t('administrators.isMaster') : null].filter(Boolean).join(' · ')}</p>
                                         <p className={NOTE}>{where(person.all_branches, person.branch_ids)}</p>
                                         {person.phones_30d > 0 ? <p className={NOTE}>{t('administrators.phones').replace('{count}', String(person.phones_30d))}</p> : null}
+                                        {person.clients_30d > 0 ? <p className={NOTE}>{t('administrators.clients').replace('{count}', String(person.clients_30d))}</p> : null}
                                     </div>
                                     {editing?.userId === person.user_id ? (
                                         <div className="space-y-3">

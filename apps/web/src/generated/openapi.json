@@ -597,7 +597,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 456,
+  "x-explicit-operation-count": 457,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -2819,6 +2819,25 @@
         },
         "x-next-route": "/api/administrator/bookings/[id]/phone",
         "x-source-file": "apps/web/src/app/api/administrator/bookings/[id]/phone/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/administrator/clients": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/administrator/clients",
+        "x-source-file": "apps/web/src/app/api/administrator/clients/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },

@@ -68,7 +68,7 @@ export const clientCardRu = {
     'clientCard.import.error.tooMany': 'За один раз можно загрузить до {count} клиентов. Разделите файл на части.',
     'clientCard.import.error.read': 'Не удалось прочитать файл. Попробуйте выбрать его ещё раз.',
     'clientCard.import.error.limit': 'Вы уже добавили 20 000 клиентов — это предел.',
-    'clientCard.import.error.forbidden': 'Добавлять клиентов может только владелец.',
+    'clientCard.import.error.forbidden': 'Нет доступа к клиентам этого бизнеса.',
     'clientCard.import.error.network': 'Не получилось. Проверьте соединение и попробуйте ещё раз.',
     'clientCard.import.close': 'Закрыть',
     // Card

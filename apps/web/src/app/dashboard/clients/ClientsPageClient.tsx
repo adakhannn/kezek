@@ -1,11 +1,12 @@
 'use client';
 
+import { clientAddOutcome, type ClientImportRow } from '@shared-client/clientImport';
 import { useEffect, useId, useState } from 'react';
 
-import { ClientAddDialog } from './ClientAddDialog';
+import { ClientAddDialog, type ClientAddAnswer } from './ClientAddDialog';
 import { ClientCardDialog } from './ClientCardDialog';
 import { ClientsImportDialog } from './ClientsImportDialog';
-import { fetchClientsPage, type ClientCardFetchError } from './clientCardApi';
+import { fetchClientsPage, importClients, type ClientCardFetchError } from './clientCardApi';
 import { formatClientDay, formatClientMoney, formatVisitCount } from './clientCardFormat';
 import { clientsCsvRows, exportDay, loadClientsForExport } from './clientsExport';
 
@@ -74,6 +75,12 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
     const reload = () => {
         setPage(1);
         setAttempt((value) => value + 1);
+    };
+
+    /** One client added by hand is a load of one row. */
+    const addClient = async (biz: string, client: ClientImportRow): Promise<ClientAddAnswer> => {
+        const result = await importClients({ bizId: biz, rows: [client], apply: true });
+        return result.ok ? { ok: true, outcome: clientAddOutcome(result.data) } : { ok: false, text: t(`clients.import.error.${result.error}`) };
     };
 
     // «Скачать CSV» (audit P14): the whole list of the current search and sort, not just this page.
@@ -210,10 +217,12 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
             {bizId && importing ? <ClientsImportDialog bizId={bizId} onClose={() => setImporting(false)} onImported={reload} /> : null}
             {bizId && adding ? (
                 <ClientAddDialog
-                    bizId={bizId}
+                    add={(client) => addClient(bizId, client)}
+                    hint={t('clients.add.hint')}
+                    known={t('clients.add.known')}
                     onClose={() => setAdding(false)}
-                    onAdded={(key) => { setAdding(false); reload(); setOpenKey(key); }}
-                    onOpenCard={(key) => { setAdding(false); setOpenKey(key); }}
+                    onAdded={({ phone }) => { setAdding(false); reload(); setOpenKey(`p:${phone}`); }}
+                    onOpenCard={({ phone }) => { setAdding(false); setOpenKey(`p:${phone}`); }}
                 />
             ) : null}
             {bizId && openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} onClose={() => setOpenKey(null)} /> : null}

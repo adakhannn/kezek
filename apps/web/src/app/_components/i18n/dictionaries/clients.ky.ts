@@ -53,7 +53,7 @@ export const clientsKy: Record<keyof typeof clientsRu, string> = {
     'clients.import.error.tooMany': 'Бир жолу {count} кардарга чейин жүктөөгө болот. Файлды бөлүктөргө бөлүңүз.',
     'clients.import.error.read': 'Файлды окуу болбой калды. Аны кайра тандап көрүңүз.',
     'clients.import.error.limit': 'Сиз 20 000 кардар коштуңуз — мындан көп болбойт.',
-    'clients.import.error.forbidden': 'Кардарларды ээси гана кошо алат.',
+    'clients.import.error.forbidden': 'Бул бизнестин кардарларына уруксатыңыз жок.',
     'clients.import.error.network': 'Болбой калды. Байланышты текшерип, кайра аракет кылыңыз.',
     'clients.subtitle': 'Бизнесиңизге жазылгандардын жана өзүңүз кошкондордун баары: келүүлөр, келбей калгандар жана канча сарпташканы.',
     'clients.search.label': 'Кардарды издөө',

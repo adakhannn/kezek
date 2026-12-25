@@ -10,6 +10,7 @@ import { ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { DeskBookingClient } from '@/app/administrator/booking/[id]/DeskBookingClient';
 import { DeskDayClient } from '@/app/administrator/DeskDayClient';
+import { DeskHeader } from '@/app/administrator/DeskHeader';
 import { InviteClient } from '@/app/administrator/invite/InviteClient';
 import { AdministratorsSection } from '@/app/dashboard/staff/AdministratorsSection';
 import type { DeskBookingCard } from '@/lib/administrator/desk';
@@ -34,7 +35,7 @@ beforeEach(() => {
 describe('the owner', () => {
     const branches = [{ id: 'b1', name: 'Центр' }, { id: 'b2', name: 'Юг' }];
     const view: AdministratorsView = {
-        administrators: [{ user_id: 'u1', name: 'Эля', contact: null, all_branches: false, branch_ids: ['b1'], since: '2026-12-01T05:00:00Z', is_master: false, phones_30d: 4 }],
+        administrators: [{ user_id: 'u1', name: 'Эля', contact: null, all_branches: false, branch_ids: ['b1'], since: '2026-12-01T05:00:00Z', is_master: false, phones_30d: 4, clients_30d: 0 }],
         invitations: [{ id: 'i1', for_team: false, target_name: null, all_branches: true, branch_ids: [], created_at: '2026-12-16T05:00:00Z', expires_at: '2026-12-23T05:00:00Z' }],
         team: [{ user_id: 'u2', name: 'Айгуль', dismissed: false }, { user_id: 'u3', name: 'Бермет', dismissed: true }],
         log: [],
@@ -87,6 +88,17 @@ describe('the owner', () => {
             ['/api/dashboard/administrators/u1', 'DELETE', null],
         ]);
         expect(mockRouter.refresh).toHaveBeenCalledTimes(3);
+    });
+
+    test('how many numbers one opened and clients one added; nothing to say is not said', () => {
+        const [person] = view.administrators;
+        const { unmount } = show();
+        expect(screen.getByTestId('administrator-row').textContent).toContain('Номеров клиентов открыто за 30 дней: 4');
+        expect(screen.getByTestId('administrator-row').textContent).not.toContain('Клиентов добавлено');
+        unmount();
+        show({ ...view, administrators: [{ ...person, phones_30d: 0, clients_30d: 12 }] });
+        expect(screen.getByTestId('administrator-row').textContent).toContain('Клиентов добавлено за 30 дней: 12');
+        expect(screen.getByTestId('administrator-row').textContent).not.toContain('Номеров клиентов');
     });
 
     test('a failed read is told, not shown as «no administrators»', () => {
@@ -166,6 +178,39 @@ describe('the cabinet', () => {
         expect(screen.getByTestId('desk-booking-note').textContent).toBe('Пожелание клиентаДлинные волосы');
         page.rerender(<DeskBookingClient booking={card} />);
         expect(screen.queryByTestId('desk-booking-note')).toBeNull();
+    });
+
+    test('«Добавить клиента»: sent for this branch, then said to be done; a known number and a refusal stay in the window', async () => {
+        const branch = { id: 'b1', name: 'Центр', bizId: 'z1', bizName: 'Салон', timeZone: 'Asia/Bishkek' };
+        const { rerender } = render(<DeskHeader tab="day" branches={[branch]} branchId="b1" />);
+        const press = (name: string) => {
+            fireEvent.change(screen.getByLabelText(t('clients.add.name')), { target: { value: name } });
+            fireEvent.change(screen.getByLabelText(t('clients.add.phone')), { target: { value: '555 123 456' } });
+            fireEvent.click(screen.getByTestId('client-add-submit'));
+        };
+        fireEvent.click(button('clients.add.button'));
+        expect(screen.getByText(t('administrator.addClient.hint'))).toBeTruthy();
+        fetchMock.mockImplementation(() => reply({ ok: true, data: { result: 'existing' } }));
+        press('Айпери');
+        expect((await screen.findByRole('status')).textContent).toBe(t('administrator.addClient.known'));
+        // There is no card to open here.
+        expect(screen.queryByTestId('client-add-open')).toBeNull();
+        fetchMock.mockImplementation(() => reply({ ok: false, message: 'За сутки можно добавить не больше 200 клиентов.' }, 429));
+        press('Айпери');
+        expect(await screen.findByText('За сутки можно добавить не больше 200 клиентов.')).toBeTruthy();
+        fetchMock.mockImplementation(() => Promise.reject(new Error('offline')));
+        press('Айпери');
+        expect(await screen.findByText(t('clients.import.error.network'))).toBeTruthy();
+        fetchMock.mockImplementation(() => reply({ ok: true, data: { result: 'added' } }));
+        press('Айпери $& Т.');
+        expect(await screen.findByText('Клиент добавлен: Айпери $& Т.')).toBeTruthy();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(calls().at(-1)).toEqual(['/api/administrator/clients', 'POST', { branch_id: 'b1', name: 'Айпери $& Т.', phone: '+996555123456' }]);
+        // A new booking and the queue keep the client by themselves.
+        for (const tab of ['new', 'queue', 'messages'] as const) {
+            rerender(<DeskHeader tab={tab} branches={[branch]} branchId="b1" />);
+            expect(screen.queryByTestId('desk-client-add')).toBeNull();
+        }
     });
 
     test('«Не пришёл» is missing on the administrator\'s own visit as a master', () => {
