@@ -138,4 +138,5 @@ export const bookingHistoryRu = {
     'bookingHistory.via.whatsapp': 'через WhatsApp',
     'bookingHistory.via.queue': 'живая очередь',
     'bookingHistory.via.shift': 'через смену',
+    'bookingHistory.via.desk': 'на ресепшене',
 };

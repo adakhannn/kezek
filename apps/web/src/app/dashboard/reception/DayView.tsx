@@ -115,10 +115,10 @@ function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; s
     return (
         <div aria-hidden="true" data-testid="reception-ribbon">
             <div className="relative h-3">
-                {work.map((part) => <span key={`w${part.left}`} className="absolute inset-y-1 rounded-full bg-[var(--border-strong)]" style={place(part)} />)}
+                {work.map((part, index) => <span key={`w${index}`} className="absolute inset-y-1 rounded-full bg-[var(--border-strong)]" style={place(part)} />)}
                 {/* The border in the colour of the card keeps two visits in a row apart. */}
-                {visits.map((part) => (
-                    <span key={`v${part.left}`} title={part.text} className="absolute inset-y-0 min-w-[4px] rounded border-x border-[var(--surface-card)] bg-[var(--ink-fill)]" style={place(part)} />
+                {visits.map((part, index) => (
+                    <span key={`v${index}`} title={part.text} className="absolute inset-y-0 min-w-[4px] rounded border-x border-[var(--surface-card)] bg-[var(--ink-fill)]" style={place(part)} />
                 ))}
             </div>
             <div className="mt-0.5 flex justify-between text-[11px] tabular-nums text-[var(--text-secondary)]">

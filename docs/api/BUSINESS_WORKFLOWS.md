@@ -1648,7 +1648,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Вход | query `day` |
-| Успех | `data: { day, bookings[]{id,status,start_at,end_at,staff_id,staff_name,client_name,client_phone_masked,services[],walk_in,client_note} }`; `client_note` в списке всегда `null`: экран у стойки видят все, пожелание — в открытой записи |
+| Успех | `data: { day, bookings[]{id,status,start_at,end_at,staff_id,staff_name,client_name,client_phone_masked,services[],walk_in,client_note} }`; `client_note` в списке всегда `null`: экран планшета видят все, пожелание — в открытой записи |
 | Ошибки | 400; общие отказы открытого экрана |
 
 ### POST `/api/reception/bookings`
@@ -1717,7 +1717,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | Полный номер одной записи, в том же журнале и лимите, что у администратора; для владельца у стойки тоже |
+| Что | Полный номер одной записи, в том же журнале и лимите, что у администратора; для владельца на этом экране тоже |
 | Успех | `data: { phone }` |
 | Ошибки | 404; 429 `phone_limit`; общие отказы открытого экрана |
 

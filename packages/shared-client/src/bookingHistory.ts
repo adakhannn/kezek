@@ -50,8 +50,8 @@ export function moveReason(move: { reason_code: BookingCancelReasonCode | null; 
 }
 
 /** The channel worth telling; the cabinet and the client's own screens go without saying. */
-export function bookingEventVia(event: Pick<BookingHistoryEventDto, 'via'>): 'whatsapp' | 'queue' | 'shift' | null {
-    return event.via === 'whatsapp' || event.via === 'queue' || event.via === 'shift' ? event.via : null;
+export function bookingEventVia(event: Pick<BookingHistoryEventDto, 'via'>): 'whatsapp' | 'queue' | 'shift' | 'desk' | null {
+    return event.via === 'whatsapp' || event.via === 'queue' || event.via === 'shift' || event.via === 'desk' ? event.via : null;
 }
 
 /** The server's CLIENT_NOTICE of 20261231220000: closer than this a changed time is told by the salon itself. */

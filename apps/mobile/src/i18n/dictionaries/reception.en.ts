@@ -108,7 +108,7 @@ export const receptionEn: Record<keyof typeof receptionRu, string> = {
     'receptionDay.now': 'Now',
     'receptionDay.at': 'Data as of {time}',
     'receptionDay.late': 'No connection, data as of {time}. We keep trying.',
-    'receptionDay.failed': 'Could not load the day. Check the internet and try again.',
+    'receptionDay.failed': 'Could not load the day',
     'receptionDay.queueOff': 'The live queue is off: nobody can join it on the tablet.',
     'receptionDay.queueOffAction': 'Turn it on in the settings',
     'receptionDay.claims': 'The client said: “I am with the master”',

@@ -106,7 +106,7 @@ export const ISOLATION_CASES: IsolationCase[] = [
 /** `route` or, with a trailing `/`, every route below the folder. */
 export const NOT_IN_MATRIX: Array<{ route: string; why: string }> = [
     { route: 'administrator/', why: 'The caller is an administrator, not an owner: the database checks the branches (administratorDesk.test.ts, administrator.spec.ts).' },
-    { route: 'reception/', why: 'Works from an open reception desk; the desk belongs to one business (test-reception-desk-isolated).' },
+    { route: 'reception/', why: 'Works on a connected tablet from a screen opened by a phone; the tablet belongs to one branch (test-reception-desk-isolated, probe-reception-by-phone).' },
     { route: 'staff/me/', why: 'The master\'s own records, found by the card of the caller.' },
     { route: 'staff/queue/', why: 'The master\'s own queue: walk_in_queue commands check the card of the caller.' },
     { route: 'staff-invitations/', why: 'The invited person\'s own invitation.' },
@@ -123,6 +123,7 @@ export const NOT_IN_MATRIX: Array<{ route: string; why: string }> = [
     { route: 'business-role-applications/[id]', why: 'The applicant\'s own application.' },
     { route: 'me/favorites/[branchId]', why: 'The client\'s own list of public branches.' },
     { route: 'queue/[id]/leave', why: 'The client\'s own place in the queue.' },
+    { route: 'queue/[id]/here', why: 'The same: walk_in_client_here takes the caller as the client of the place.' },
     { route: 'public/salons/', why: 'Public: the salon is named by its address, a draft belongs to the caller.' },
     { route: 'weekly-digest/unsubscribe/[token]', why: 'A signed link, not an id.' },
     { route: '[...path]', why: 'Answers 404 for unknown addresses.' },

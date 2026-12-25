@@ -268,7 +268,7 @@ export const bookingEn = {
     'booking.history.via.whatsapp': 'via WhatsApp',
     'booking.history.via.queue': 'live queue',
     'booking.history.via.shift': 'via the shift',
-    'booking.history.via.desk': 'at the desk',
+    'booking.history.via.desk': 'at the reception',
     'booking.visit.review': 'Leave a review',
     'booking.visit.reviewEdit': 'Edit review',
     'booking.visit.bookAgain': 'Book again',

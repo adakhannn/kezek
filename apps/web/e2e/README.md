@@ -41,7 +41,7 @@ Specs меняют данные (брони, смены, пакеты); на о�
 | `pnpm -C apps/web test:e2e:smoke` | `smoke-public.spec.ts`: business apply, sign-in, terms, privacy (без БД) |
 | `pnpm -C apps/web test:e2e:http` | `whatsapp-webhook.spec.ts`: request-level сценарий |
 | `pnpm -C apps/web test:e2e:visual` | `visual-regressions.spec.ts` |
-| `playwright test e2e/reception.spec.ts` | Общий ноутбук ресепшена. Нужен `DESK_PIN_SECRET` у сервера и у запуска: одноразовое значение от 32 знаков, например из `openssl rand -base64 48`. Без него спека пропускается (так и в CI) |
+| `playwright test e2e/reception.spec.ts` | Планшет ресепшена и телефоны у него: очередь с планшета, рабочий экран, день владельца, без связи; около 10 минут. Нужен `DESK_PIN_SECRET` у сервера и у запуска: одноразовое значение от 32 знаков, например из `openssl rand -base64 48`. Без него спека пропускается (так и в CI) |
 | `playwright test e2e/for-business-shots.spec.ts` | Не проверка: снимает четыре экрана на трёх языках для страницы `/business` (`public/for-business/`). Нужен `FOR_BUSINESS_SHOTS=1`, без него пропускается. Запускать, когда один из этих экранов изменился |
 | `pnpm -C apps/web test:e2e:auth-required` | QuickDesk, ratings-admin, role-switching, shift-management |
 | `pnpm -C apps/web test:e2e:seed-required` | Booking, branch, recovery, finance, guest language, hours, live queue, promotions, packages, visual |

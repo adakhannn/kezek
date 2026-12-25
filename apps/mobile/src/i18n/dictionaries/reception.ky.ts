@@ -108,7 +108,7 @@ export const receptionKy: Record<keyof typeof receptionRu, string> = {
     'receptionDay.now': 'Азыр',
     'receptionDay.at': 'Маалымат {time} абалына',
     'receptionDay.late': 'Байланыш жок, маалымат {time} абалына. Өзүбүз кайра аракет кылабыз.',
-    'receptionDay.failed': 'Күндү жүктөө мүмкүн болгон жок. Интернетти текшерип, кайра аракет кылыңыз.',
+    'receptionDay.failed': 'Күндү жүктөө мүмкүн болгон жок',
     'receptionDay.queueOff': 'Тирүү кезек өчүк: планшетте кезекке турууга болбойт.',
     'receptionDay.queueOffAction': 'Жөндөөлөрдөн күйгүзүү',
     'receptionDay.claims': 'Кардар билдирди: «Чебердин жанындамын»',

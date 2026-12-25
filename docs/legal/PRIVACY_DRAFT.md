@@ -67,7 +67,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 **Местоположение.** Только если вы разрешите. Приложение и страница карты на сайте берут координаты устройства, чтобы показать ближайшие филиалы. Координаты уходят на наш сервер в запросе поиска и нужны только для расчёта расстояния. Так же мы проверяем, что вы рядом с филиалом: клиент — когда встаёт в живую очередь, мастер — когда открывает смену, если бизнес это требует. Мы их не сохраняем. Владелец бизнеса может отметить точку филиала на карте — это адрес филиала, а не ваши данные.
 
-**Мастера и сотрудники.** Имя, телефон, e-mail, фото, расписание, смены, услуги, выручка и выплаты по сменам. Эти данные вносит бизнес или сам мастер. Фото мастера видно всем на странице салона. При действиях со сменой и кассой мы записываем IP-адрес и тип браузера или приложения — для защиты от ошибок и злоупотреблений.
+**Мастера и сотрудники.** Имя, телефон, e-mail, фото, расписание, смены, услуги, выручка и выплаты по сменам. Эти данные вносит бизнес или сам мастер. Владелец видит по каждому дню, сколько человек принял мастер и сколько времени смены прошло без клиентов, а также кто и когда открывал рабочий экран на планшете салона. Фото мастера видно всем на странице салона. При действиях со сменой и кассой мы записываем IP-адрес и тип браузера или приложения — для защиты от ошибок и злоупотреблений.
 
 **Заявка на подключение бизнеса.** Имя, название бизнеса, телефон, e-mail, категория, комментарий, ссылки на страницы бизнеса.
 
@@ -83,7 +83,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Cookie | Зачем | Срок |
 | --- | --- | --- |
 | Cookies входа Supabase (`sb-…`) | Держать вас в аккаунте | Пока действует сессия |
-| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (только общий компьютер салона) | Узнать компьютер ресепшена, не человека | 90 дней; 20 минут |
+| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (только планшет салона) | Узнать планшет ресепшена, не человека | 90 дней; 20 минут |
 | `kezek_lang` | Запомнить язык | 1 год |
 | `kezek_preferred_cabinet` | Какой кабинет открывать | 1 год |
 | `kezek_staff_id` | Какую карточку мастера показывать, если их несколько | До выхода |
@@ -108,7 +108,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 ### 6. Кому мы передаём данные
 
-**Салону, в который вы записались.** Владелец и ваш мастер видят запись: ваше имя, телефон, e-mail, услуги, время, статус, ваше пожелание, отзыв к визиту. Администраторы филиала видят имя, услуги, время, статус, пожелание и последние цифры телефона; полный номер они открывают по одному, и салон видит, сколько номеров открыто. То же видит сотрудник, открывший общий компьютер салона своим PIN. Салон сам отвечает за то, как использует эти данные. Историю записи видят те же сотрудники; вы видите, что запись отменил или перенёс салон, и причину.
+**Салону, в который вы записались.** Владелец и ваш мастер видят запись: ваше имя, телефон, e-mail, услуги, время, статус, ваше пожелание, отзыв к визиту. Администраторы филиала видят имя, услуги, время, статус, пожелание и последние цифры телефона; полный номер они открывают по одному, и салон видит, сколько номеров открыто. То же видит сотрудник, который открыл рабочий экран на планшете салона со своего телефона. Когда вы сами встаёте в очередь через этот планшет, на его экране видно только первое слово вашего имени. Салон сам отвечает за то, как использует эти данные. Историю записи видят те же сотрудники; вы видите, что запись отменил или перенёс салон, и причину.
 
 **Заметки салона о вас** видят только сотрудники этого салона: владелец и мастера — мастер только о клиентах, которые записывались к нему. Другие салоны заметок не видят, вы — тоже. Каждое создание, изменение и удаление заметки записывается в журнал: кто, когда, текст до и после. Журнал видит владелец салона. Заметки Kezek хранит по поручению салона: салон решает, что в них писать и когда удалять.
 
@@ -155,6 +155,8 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Пакеты визитов | Пока салон работает в Kezek: это учёт оплаченных салону визитов. После удаления аккаунта пакет остаётся у салона с вашим именем на момент покупки, но без связи с аккаунтом |
 | Коды входа через WhatsApp, попытки входа через Telegram | 24 часа |
 | Адрес, номер, push-токен и текст в очереди уведомлений | 30 дней |
+| Планшет салона: кто открыл на нём экран, чтобы встать в очередь | 1 день. Само место в очереди хранится как запись |
+| Планшет салона: кто из сотрудников и когда открывал рабочий экран | 180 дней |
 | Ваше имя и первая буква фамилии в еженедельной сводке «Итоги недели» владельцу салона (если вы давно не приходили) | 30 дней, затем остаётся только число таких клиентов. При запросе на удаление аккаунта убираются сразу |
 | Входящие сообщения WhatsApp | 30 дней, затем остаётся только служебная отметка без текста |
 | «Запись через WhatsApp»: разговор с чатом записи салона | 7 дней после последнего сообщения |
@@ -267,7 +269,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 **Жайгашкан жер.** Уруксат берсеңиз гана. Тиркеме жана сайттагы карта бети жакынкы филиалдарды көрсөтүү үчүн түзмөктүн координаттарын алат. Координаттар издөө суроосу менен серверге барат жана аралыкты эсептөө үчүн гана керек. Биз аларды сактабайбыз. Бизнес ээси филиалдын чекитин картада белгилей алат — бул филиалдын дареги, сиздин маалымат эмес.
 
-**Чеберлер жана кызматкерлер.** Аты, телефон, e-mail, сүрөт, иш графиги, сменалар, кызматтар, сменалар боюнча киреше жана төлөмдөр. Бул маалыматты бизнес же чебердин өзү киргизет. Чебердин сүрөтү салондун барагында баарына көрүнөт. Смена жана касса менен иштегенде IP-даректи жана браузердин же тиркеменин түрүн жазабыз — ката жана кыянаттыктан коргоо үчүн.
+**Чеберлер жана кызматкерлер.** Аты, телефон, e-mail, сүрөт, иш графиги, сменалар, кызматтар, сменалар боюнча киреше жана төлөмдөр. Бул маалыматты бизнес же чебердин өзү киргизет. Ээси ар бир күн боюнча чебер канча адамды кабыл алганын жана сменанын канча убактысы кардарсыз өткөнүн, ошондой эле салондун планшетинде жумуш экранын ким жана качан ачканын көрөт. Чебердин сүрөтү салондун барагында баарына көрүнөт. Смена жана касса менен иштегенде IP-даректи жана браузердин же тиркеменин түрүн жазабыз — ката жана кыянаттыктан коргоо үчүн.
 
 **Бизнести кошууга арыз.** Аты, бизнестин аталышы, телефон, e-mail, категория, комментарий, бизнестин барактарына шилтемелер.
 
@@ -283,7 +285,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 | Cookie | Эмне үчүн | Мөөнөтү |
 | --- | --- | --- |
 | Supabase кирүү cookie'лери (`sb-…`) | Аккаунтта калтыруу | Сеанс иштеп турганда |
-| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (салондун жалпы компьютери гана) | Ресепшендин компьютерин таануу, адамды эмес | 90 күн; 20 мүнөт |
+| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (салондун планшети гана) | Ресепшендин планшетин таануу, адамды эмес | 90 күн; 20 мүнөт |
 | `kezek_lang` | Тилди эстеп калуу | 1 жыл |
 | `kezek_preferred_cabinet` | Кайсы кабинетти ачуу | 1 жыл |
 | `kezek_staff_id` | Бир нече болсо, кайсы чебер карточкасын көрсөтүү | Чыкканга чейин |
@@ -308,7 +310,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 ### 6. Маалыматты кимге беребиз
 
-**Сиз жазылган салонго.** Ээси, филиал администраторлору жана чеберициз жазылууну көрөт: атыңыз, телефонуңуз, e-mail, кызматтар, убакыт, абалы, каалооңуз, барууга пикир. Бул маалыматты кантип колдонорун салон өзү жооп берет. Жазылуунун тарыхын ошол эле кызматкерлер көрөт; сиз жазылууну салон жокко чыгарганын жана себебин көрөсүз.
+**Сиз жазылган салонго.** Ээси, филиал администраторлору жана чеберициз жазылууну көрөт: атыңыз, телефонуңуз, e-mail, кызматтар, убакыт, абалы, каалооңуз, барууга пикир. Салондун планшетинде жумуш экранын өз телефону менен ачкан кызматкер да ушуну көрөт. Ошол планшет аркылуу өзүңүз кезекке турганыңызда анын экранында атыңыздын биринчи сөзү гана көрүнөт. Бул маалыматты кантип колдонорун салон өзү жооп берет. Жазылуунун тарыхын ошол эле кызматкерлер көрөт; сиз жазылууну салон жокко чыгарганын жана себебин көрөсүз.
 
 **Салондун сиз жөнүндө эскертүүлөрүн** ошол салондун кызматкерлери гана көрөт: ээси жана чеберлер — чебер өзүнө жазылган кардарлар жөнүндө гана. Башка салондор эскертүүлөрдү көрбөйт, сиз да көрбөйсүз. Эскертүүнү түзүү, өзгөртүү жана өчүрүү журналга жазылат: ким, качан, өзгөртүүгө чейинки жана кийинки текст. Журналды салондун ээси көрөт. Эскертүүлөрдү Kezek салондун тапшырмасы боюнча сактайт: аларга эмне жазууну жана качан өчүрүүнү салон чечет.
 
@@ -353,6 +355,8 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Баруу пакеттери | Салон Kezekте иштеп жатканда: бул салонго төлөнгөн баруулардын эсеби. Аккаунт өчүрүлгөндөн кийин пакет салондо сатып алган учурдагы атыңыз менен калат, бирок аккаунтка байланышпайт |
 | WhatsApp кирүү коддору, Telegram аркылуу кирүү аракеттери | 24 саат |
 | Билдирүүлөр кезегиндеги дарек, номер, push-токен жана текст | 30 күн |
+| Салондун планшети: кезекке туруу үчүн анда экранды ким ачты | 1 күн. Кезектеги орундун өзү жазылуу катары сакталат |
+| Салондун планшети: кызматкерлердин кимиси жана качан жумуш экранын ачты | 180 күн |
 | Салондун ээсине «Жуманын жыйынтыгы» жумалык сводкасындагы атыңыз жана фамилияңыздын биринчи тамгасы (көптөн бери келбесеңиз) | 30 күн, андан соң мындай кардарлардын саны гана калат. Аккаунтту өчүрүүгө суроо берилгенде дароо алынып салынат |
 | Кирген WhatsApp билдирүүлөрү | 30 күн, андан соң тексти жок кызматтык белги гана калат |
 | «WhatsApp аркылуу жазылуу»: салондун жазылуу чаты менен сүйлөшүү | Акыркы билдирүүдөн кийин 7 күн |
@@ -463,7 +467,7 @@ We process data under the laws of the Kyrgyz Republic, including the Law "On Per
 
 **Location.** Only if you allow it. The app and the map page on the website read the device location to show nearby branches. The coordinates go to our server with the search request and are used only to work out distances. We do not store them. A business owner can mark a branch on the map; that is the branch address, not your data.
 
-**Staff members.** Name, phone, e-mail, photo, schedule, shifts, services, shift revenue and pay. The business or the staff member enters this. A staff member's photo is public on the salon page. When shifts and cash records are changed, we record the IP address and browser or app type to protect against mistakes and abuse.
+**Staff members.** Name, phone, e-mail, photo, schedule, shifts, services, shift revenue and pay. The business or the staff member enters this. For every day the owner sees how many people a staff member served and how much of the shift passed without clients, and who opened the work screen on the salon’s tablet and when. A staff member's photo is public on the salon page. When shifts and cash records are changed, we record the IP address and browser or app type to protect against mistakes and abuse.
 
 **Business sign-up request.** Name, business name, phone, e-mail, category, comment, links to the business's pages.
 
@@ -479,7 +483,7 @@ We use only necessary cookies. There are no analytics or advertising cookies.
 | Cookie | Purpose | Lifetime |
 | --- | --- | --- |
 | Supabase sign-in cookies (`sb-…`) | Keep you signed in | While the session lasts |
-| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (a salon’s shared computer only) | Recognise the reception computer, not a person | 90 days; 20 minutes |
+| `__Secure-kezek-desk`, `__Secure-kezek-desk-claim` (a salon’s tablet only) | Recognise the reception tablet, not a person | 90 days; 20 minutes |
 | `kezek_lang` | Remember your language | 1 year |
 | `kezek_preferred_cabinet` | Which workspace to open | 1 year |
 | `kezek_staff_id` | Which staff profile to show if you have several | Until you sign out |
@@ -504,7 +508,7 @@ Legal grounds: your consent and providing the service you ask for. [GROUNDS — 
 
 ### 6. Who we share data with
 
-**The salon you book with.** The owner, branch admins and your staff member see the booking: your name, phone, e-mail, services, time, status and your review of the visit. The salon is responsible for how it uses this data. The same staff see the history of the booking; you see that the salon cancelled it and the reason.
+**The salon you book with.** The owner, branch admins and your staff member see the booking: your name, phone, e-mail, services, time, status and your review of the visit. A staff member who has opened the work screen on the salon’s tablet from their phone sees the same. When you join the queue at that tablet yourself, its screen shows only the first word of your name. The salon is responsible for how it uses this data. The same staff see the history of the booking; you see that the salon cancelled it and the reason.
 
 **Salon notes about you** are seen only by that salon's team: the owner and staff members — a staff member only about clients who booked with them. Other salons cannot see the notes, and neither can you. Every time a note is created, edited or deleted, it is logged: who, when, and the text before and after. The salon owner can see the log. Kezek keeps the notes on the salon's behalf: the salon decides what to write and when to delete.
 
@@ -549,6 +553,8 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Visit packages | While the salon uses Kezek: they record visits paid to the salon. After you delete your account, the package stays with the salon under your name at the time of purchase, no longer linked to the account |
 | WhatsApp sign-in codes, Telegram sign-in attempts | 24 hours |
 | Address, number, push token and text in the notification queue | 30 days |
+| The salon’s tablet: who opened a screen on it to join the queue | 1 day. The place in the queue itself is kept as a booking |
+| The salon’s tablet: which of the staff opened the work screen and when | 180 days |
 | Your first name and surname initial in the weekly «Weekly summary» to the salon owner (if you have not visited for a while) | 30 days, then only the count of such clients remains. Removed at once when you request account deletion |
 | Incoming WhatsApp messages | 30 days, then only a service marker without text remains |
 | «Book via WhatsApp»: the conversation with a salon's booking chat | 7 days after the last message |

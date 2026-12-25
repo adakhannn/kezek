@@ -95,7 +95,7 @@
 | [Рейтинги v2: отзывы для клиентов, индекс для владельца, рейтинг мастеров](RATINGS_V2.md) | `docs/RATINGS_V2.md` |
 | [Документация Kezek](README.md) | `docs/README.md` |
 | [«Записаться снова»](REBOOK.md) | `docs/REBOOK.md` |
-| [Ресепшен: общий ноутбук у стойки](RECEPTION_DESK.md) | `docs/RECEPTION_DESK.md` |
+| [Ресепшен: планшет в салоне](RECEPTION_DESK.md) | `docs/RECEPTION_DESK.md` |
 | [Пора вернуться: напоминание о повторном визите](RETURN_REMINDERS.md) | `docs/RETURN_REMINDERS.md` |
 | [Просьба об отзыве после визита](REVIEW_REQUESTS.md) | `docs/REVIEW_REQUESTS.md` |
 | [Руководства: выкатка, миграция, откат, сбой](RUNBOOKS.md) | `docs/RUNBOOKS.md` |

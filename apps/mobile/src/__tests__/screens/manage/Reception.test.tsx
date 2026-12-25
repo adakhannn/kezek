@@ -148,7 +148,7 @@ describe('the day', () => {
         expect(screen.getByText('Нет связи, данные на 12:00. Пробуем снова сами.')).toBeTruthy();
         expect(text('reception-now')).toContain('Азиз');
         await press('reception-date-prev');
-        expect(screen.getByText('Не удалось загрузить день. Проверьте интернет и попробуйте ещё раз.')).toBeTruthy();
+        expect(screen.getByText('Не удалось загрузить день')).toBeTruthy();
         expect(screen.queryByTestId('reception-masters')).toBeNull();
         day = { ...today, day: '2026-12-24', staff: [master({ now: null, shift: 'closed', shift_opened_at: '2026-12-24T03:05:00Z', shift_closed_at: '2026-12-24T12:10:00Z' })] };
         await press('reception-day-failed-retry');

@@ -1,4 +1,4 @@
-/** The shared laptop of the reception, its owner's controls and the PIN of a person (docs/RECEPTION_DESK.md). */
+/** The tablet of the reception and the page of the owner about it (docs/RECEPTION_DESK.md). */
 export const receptionRu = {
     'reception.meta': 'Kezek — ресепшен',
     'reception.title': 'Ресепшен',

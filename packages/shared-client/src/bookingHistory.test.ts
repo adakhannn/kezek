@@ -44,7 +44,7 @@ describe('booking history lines', () => {
     });
 
     test('only a channel worth telling is named', () => {
-        expect((['client', 'cabinet', 'job', 'whatsapp', 'queue', 'shift'] as const).map((via) => bookingEventVia({ via })))
-            .toEqual([null, null, null, 'whatsapp', 'queue', 'shift']);
+        expect((['client', 'cabinet', 'job', 'whatsapp', 'queue', 'shift', 'desk'] as const).map((via) => bookingEventVia({ via })))
+            .toEqual([null, null, null, 'whatsapp', 'queue', 'shift', 'desk']);
     });
 });

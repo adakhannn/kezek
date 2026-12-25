@@ -29,7 +29,7 @@
 | `BOOKING_NOTIFICATION_WORKER_ENABLED` | Активация отправки накопленного booking outbox | Только точное `true` включает worker. До этого cron возвращает `enabled:false`; события могут накапливаться. Миграции, провайдеры и получатели должны быть готовы до включения |
 | `WHATSAPP_INBOX_WORKER_ENABLED` | Обработка сохранённых входящих WhatsApp-команд | Только точное `true` включает worker. Подписанный webhook сохраняет события и при выключенном worker; это не подтверждение обработки или отправки ответа |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile на гостевой записи (`POST /api/quick-book-guest`, пакет безопасности 2) | Капча включена, только когда задан секрет (только сервер); без него поведение прежнее, лимиты БД действуют. Site key публичный, встраивается при сборке: задавать оба и делать новый деплой. При недоступности Cloudflare запись пропускается (fail-open): [OPERATIONS](docs/OPERATIONS.md#капча-turnstile-на-гостевой-записи) |
-| `DESK_PIN_SECRET` | Серверная часть PIN общего ноутбука «Ресепшен» | От 32 символов, только сервер. Пусто или короче — ресепшен выключен: маршруты 503, интерфейс о нём не упоминает. Не выводится из других ключей и не совпадает с ними. После смены все PIN ставят заново, коды подключения перестают действовать; подключённые компьютеры остаются. [Правила](docs/RECEPTION_DESK.md) |
+| `DESK_PIN_SECRET` | Серверная часть кодов ресепшена: QR на планшете, код подключения. Имя осталось от прежнего входа по PIN | От 32 символов, только сервер. Пусто или короче — ресепшен выключен: маршруты 503, интерфейс о нём не упоминает. Не выводится из других ключей и не совпадает с ними. После смены показанные коды перестают действовать, новый QR планшет покажет сам; подключённые планшеты и люди остаются. [Правила](docs/RECEPTION_DESK.md) |
 | `RECEPTION_LAUNCHED` | Обещать ресепшен на странице тарифов | Ровно `true`; иначе и без `DESK_PIN_SECRET` строки нет. Не секрет, на работу ресепшена не влияет. Включают последним, после пробы. [Правила](docs/RECEPTION_DESK.md#как-включить) |
 | `NEXT_PUBLIC_YANDEX_MAPS_API_KEY` | Карты | Клиентский ключ, ограничения провайдера задаются отдельно |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_OTP_HASH_SECRET` | WhatsApp integration и OTP | Приватные server settings; список templates зависит от сценария |
@@ -90,7 +90,7 @@
 | --- | --- | --- | --- |
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel | Supabase → API Keys | Проверить кроны и админку |
 | `CRON_SECRET`, `VERCEL_CRON_SECRET` | Vercel; то же значение `CRON_SECRET` — в Supabase Vault как `kezek_cron_secret` | Случайная строка | Сменить в обоих местах, иначе частые кроны получат 401 ([CRON_SETUP](CRON_SETUP.md)) |
-| `DESK_PIN_SECRET` | Vercel | Случайная строка от 32 символов | Прежние PIN ресепшена перестанут подходить |
+| `DESK_PIN_SECRET` | Vercel | Случайная строка от 32 символов | Показанные коды ресепшена погаснут, планшет сам покажет новый QR |
 | `UPSTASH_REDIS_REST_TOKEN` (или `KV_REST_API_TOKEN`) | Vercel | Upstash | Проверить, что нет массовых 503 |
 | `TURNSTILE_SECRET_KEY` | Vercel | Cloudflare Turnstile | Менять в паре с публичным ключом сайта |
 | `TELEGRAM_BOT_TOKEN` | Vercel | @BotFather | Заново зарегистрировать webhook |

@@ -138,4 +138,5 @@ export const bookingHistoryKy: Record<keyof typeof bookingHistoryRu, string> = {
     'bookingHistory.via.whatsapp': 'WhatsApp аркылуу',
     'bookingHistory.via.queue': 'тирүү кезек',
     'bookingHistory.via.shift': 'смена аркылуу',
+    'bookingHistory.via.desk': 'ресепшенде',
 };

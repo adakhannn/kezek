@@ -106,7 +106,7 @@ export const receptionRu = {
     'receptionDay.now': 'Сейчас',
     'receptionDay.at': 'Данные на {time}',
     'receptionDay.late': 'Нет связи, данные на {time}. Пробуем снова сами.',
-    'receptionDay.failed': 'Не удалось загрузить день. Проверьте интернет и попробуйте ещё раз.',
+    'receptionDay.failed': 'Не удалось загрузить день',
     'receptionDay.queueOff': 'Живая очередь выключена: встать в неё на планшете нельзя.',
     'receptionDay.queueOffAction': 'Включить в настройках',
     'receptionDay.claims': 'Клиент сообщил: «Я у мастера»',
