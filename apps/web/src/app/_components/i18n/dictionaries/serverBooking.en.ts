@@ -3,6 +3,9 @@
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverBookingEn = {
     'server.booking.bookingNotFound': 'Booking not found',
+    'server.booking.listLoadFailed': 'Could not load the bookings',
+    'server.booking.loadFailed': 'Could not load the booking',
+    'server.booking.cancelFailed': 'Could not cancel the booking',
     'server.booking.cancelForbidden': 'You are not allowed to cancel this booking',
     'server.booking.cancelRefundRequired': 'The booking is paid, counted in a shift or uses a redeemed benefit. Contact the business for a refund before cancelling.',
     'server.booking.cancelNotCancellable': 'A booking with this status cannot be cancelled',
@@ -61,7 +64,6 @@ export const serverBookingEn = {
     'server.booking.clientPhoneRequired': 'Add a phone number in your profile and book again: it is used to reach you if something changes.',
     'server.booking.captchaRequired': 'Confirm that you are not a robot and send the booking again.',
     'server.booking.captchaFailed': 'The "not a robot" check failed or expired. Complete it again and retry the booking.',
-    'server.booking.attendanceBookingNotFound': 'Booking not found',
     'server.booking.attendancePastOnly': 'Attendance can only be marked for past bookings',
     'server.booking.attendanceBookingChanged': 'The booking status or financial data has changed. A review is needed; nothing was corrected automatically.',
     'server.booking.attendanceUnconfirmedCheck': 'The attendance update was not confirmed. Check the booking before trying again.',

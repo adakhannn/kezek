@@ -28,7 +28,7 @@ test('passes the verified actor and request identity to the service-only command
 test.each([
     [{ message: 'BOOKING_ALREADY_STARTED', code: 'P0001' }, 409, 'booking_already_started', 'Запись уже началась. Перенести её может только организация.'],
     [{ message: 'BOOKING_FORBIDDEN', code: '42501' }, 403, 'forbidden', 'Перенести запись может только её клиент'],
-    [{ message: 'BOOKING_NOT_FOUND', code: 'P0002' }, 404, 'not_found', 'Бронирование не найдено'],
+    [{ message: 'BOOKING_NOT_FOUND', code: 'P0002' }, 404, 'not_found', 'Запись не найдена'],
     [{ message: 'BOOKING_STATUS_NOT_RESCHEDULABLE', code: 'P0001' }, 409, 'not_reschedulable', 'Перенести можно только подтверждённую запись'],
     [{ message: 'BOOKING_FINANCIAL_REVERSAL_REQUIRED', code: 'P0001' }, 409, 'financial_reversal_required', expect.stringContaining('обратитесь в организацию')],
     [{ message: 'BOOKING_REQUEST_CONFLICT', code: 'P0001' }, 409, 'booking_request_conflict', expect.any(String)],

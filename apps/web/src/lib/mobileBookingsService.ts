@@ -412,7 +412,7 @@ export async function listMobileBookings({
         return {
             ok: false,
             error: 'internal',
-            message: reportDatabaseError('MobileBookings', error, 'Не удалось загрузить бронирования'),
+            message: reportDatabaseError('MobileBookings', error, 'Не удалось загрузить записи'),
             status: 500,
         };
     }
@@ -559,7 +559,7 @@ export async function getMobileBookingDetails({
     const loadFailed = (cause: unknown): ServiceFailure => ({
         ok: false,
         error: 'internal',
-        message: reportDatabaseError('MobileBookings', cause, 'Не удалось загрузить бронирование'),
+        message: reportDatabaseError('MobileBookings', cause, 'Не удалось загрузить запись'),
         status: 500,
     });
 
@@ -570,7 +570,7 @@ export async function getMobileBookingDetails({
     const notFound: ServiceFailure = {
         ok: false,
         error: 'not_found',
-        message: 'Бронирование не найдено',
+        message: 'Запись не найдена',
         status: 404,
     };
 
@@ -698,7 +698,7 @@ export async function cancelMobileBooking({
         return {
             ok: false,
             error: 'internal',
-            message: reportDatabaseError('MobileBookings', readError, 'Не удалось загрузить бронирование'),
+            message: reportDatabaseError('MobileBookings', readError, 'Не удалось загрузить запись'),
             status: 500,
         };
     }
@@ -707,7 +707,7 @@ export async function cancelMobileBooking({
         return {
             ok: false,
             error: 'not_found',
-            message: 'Бронирование не найдено',
+            message: 'Запись не найдена',
             status: 404,
         };
     }
@@ -727,7 +727,7 @@ export async function cancelMobileBooking({
         return {
             ok: false,
             error: 'internal',
-            message: reportDatabaseError('MobileBookings', updateError, 'Не удалось отменить бронирование'),
+            message: reportDatabaseError('MobileBookings', updateError, 'Не удалось отменить запись'),
             status: 500,
         };
     }

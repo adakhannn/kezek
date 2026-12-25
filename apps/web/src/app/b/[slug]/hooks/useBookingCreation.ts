@@ -186,7 +186,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 fmtErr(e, t) ||
                 t(
                     'booking.error.technical',
-                    'Произошла техническая ошибка при создании бронирования. Пожалуйста, проверьте подключение к интернету и попробуйте ещё раз.',
+                    'Не удалось записаться из-за технической ошибки. Проверьте интернет и попробуйте ещё раз.',
                 );
             feedback.showError(message);
         } finally {

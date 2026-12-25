@@ -16,7 +16,7 @@ export async function runBookingCalendarHttp(_req: Request, context: unknown): P
     const { data, error } = await createSupabaseAnonClient().rpc('booking_receipt_public', { p_id: bookingId });
     if (error) return createErrorResponse('internal', reportDatabaseError('BookingCalendar', error, DATABASE_FAILURE_MESSAGES.load), undefined, 500);
     const row = data?.[0];
-    if (!row) return createErrorResponse('not_found', 'Бронирование не найдено', undefined, 404);
+    if (!row) return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
     const origin = getPublicSiteOrigin();
     // A person opened the file from a page that is out of date: the booking page says what happened to the visit.
     if (!fitsCalendar(row.status)) return NextResponse.redirect(`${origin}/booking/${bookingId}`, 303);

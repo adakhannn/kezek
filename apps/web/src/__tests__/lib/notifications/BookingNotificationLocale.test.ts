@@ -42,8 +42,8 @@ test('client, staff and owner each get their own language on every channel; null
     expect(emails.map(payload => [(payload.to as string[])[0], payload.subject])).toEqual([
         ['client@example.invalid', 'Kezek: Жазылуу ырасталды'],
         ['staff@example.invalid', 'Kezek: Booking confirmed'],
-        ['owner@example.invalid', 'Kezek: Бронь подтверждена'],
-        ['office@example.invalid', 'Kezek: Бронь подтверждена'],
+        ['owner@example.invalid', 'Kezek: Запись подтверждена'],
+        ['office@example.invalid', 'Kezek: Запись подтверждена'],
     ]);
     expect(emails[0].text).toContain('Кызмат: Чач кыркуу');
     expect(emails[1].text).toContain('Service: Haircut');
@@ -51,7 +51,7 @@ test('client, staff and owner each get their own language on every channel; null
 
     const telegram = plan.filter(value => value.channel === 'telegram').map(value => value.payload);
     expect(telegram.map(payload => [payload.chat_id, (payload.text as string).split(':')[0]])).toEqual([
-        [1, 'Жазылуу ырасталды'], [2, 'Booking confirmed'], [3, 'Бронь подтверждена'],
+        [1, 'Жазылуу ырасталды'], [2, 'Booking confirmed'], [3, 'Запись подтверждена'],
     ]);
 
     // WhatsApp is a template (R25-07): the translation by language code, the parameters in that language.

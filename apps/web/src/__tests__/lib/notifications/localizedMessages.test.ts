@@ -100,9 +100,9 @@ describe('unknown language', () => {
 
     test('the default is the Russian message', () => {
         expect(buildTelegramText(details, 'confirm')).toBe(buildTelegramText(details, 'confirm', 'ru'));
-        expect(buildTelegramText(details, 'confirm')).toContain('Бронь подтверждена: <b>Salon</b>');
+        expect(buildTelegramText(details, 'confirm')).toContain('Запись подтверждена: <b>Salon</b>');
         const payload = buildBookingEmailPayload({ email: 'a@unit.test', name: null, role: 'administrator' }, details, 'cancel', { from: 'f' });
-        expect(payload.subject).toBe('Kezek: Бронь отменена');
+        expect(payload.subject).toBe('Kezek: Запись отменена');
         expect(payload.html).toContain('Здравствуйте! <i>(Администратор)</i>');
     });
 });

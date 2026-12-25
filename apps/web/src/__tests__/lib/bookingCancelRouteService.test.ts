@@ -63,7 +63,7 @@ describe('bookingCancelRouteService', () => {
             ok: false,
             status: 404,
             error: 'not_found',
-            message: 'Бронирование не найдено',
+            message: 'Запись не найдена',
         });
     });
 

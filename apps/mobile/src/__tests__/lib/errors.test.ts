@@ -43,7 +43,7 @@ describe('user-facing error mapping', () => {
 
     test('a 409 shows the server reason when readable, the generic "refresh" text otherwise (MOBILE M7)', () => {
         // A PT409 business refusal: a review is required, nothing was changed; "try again" would be wrong.
-        const review = 'Статус или финансовые данные брони изменились. Требуется проверка; автоматическое исправление не выполнено.';
+        const review = 'Статус или финансовые данные записи изменились. Требуется проверка; автоматическое исправление не выполнено.';
         expect(getErrorMessage(Object.assign(new Error(review), { status: 409 }))).toBe(review);
         expect(getErrorMessage(Object.assign(new Error('Цена пакета изменилась'), { status: 409 }), undefined, createTranslate('en'))).toBe(
             translate('en', 'cabinet.error.conflict'),

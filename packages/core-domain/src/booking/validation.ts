@@ -172,7 +172,7 @@ export function validateCreateGuestBookingParams(params: unknown): {
 
     // Дополнительные проверки для гостевой брони
     if (typeof p.branch_id !== 'string' || !p.branch_id.trim()) {
-        return { valid: false, error: 'branch_id обязателен для гостевой брони' };
+        return { valid: false, error: 'branch_id обязателен для записи гостя' };
     }
 
     if (typeof p.client_name !== 'string' || !p.client_name.trim()) {

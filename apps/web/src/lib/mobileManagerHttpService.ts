@@ -65,7 +65,7 @@ export async function runConfirmBookingHttp(req: Request, context: unknown): Pro
     const admin = createSupabaseAdminClient();
     const { data: booking, error } = await admin.from('bookings').select('id, biz_id, status').eq('id', bookingId).maybeSingle();
     if (error) return createErrorResponse('internal', 'Внутренняя ошибка сервера', undefined, 500);
-    if (!booking?.biz_id) return createErrorResponse('not_found', 'Бронирование не найдено', undefined, 404);
+    if (!booking?.biz_id) return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
     if ((await managerAccessToBusiness(admin, authResult.user.id, String(booking.biz_id))) !== 'manager') {
         return createErrorResponse('forbidden', 'Нет доступа к подтверждению этой записи', undefined, 403);
     }

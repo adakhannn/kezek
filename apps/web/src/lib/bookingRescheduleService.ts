@@ -24,7 +24,7 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     BOOKING_REQUEST_CONFLICT: ['booking_request_conflict', 'Этот запрос уже использован для другого переноса. Обновите страницу и повторите.', 409],
     BOOKING_AUTH_REQUIRED: ['auth', 'Not signed in', 401],
     BOOKING_FORBIDDEN: ['forbidden', 'Перенести запись может только её клиент', 403],
-    BOOKING_NOT_FOUND: ['not_found', 'Бронирование не найдено', 404],
+    BOOKING_NOT_FOUND: ['not_found', 'Запись не найдена', 404],
     BOOKING_ALREADY_STARTED: ['booking_already_started', 'Запись уже началась. Перенести её может только организация.', 409],
     BOOKING_STATUS_NOT_RESCHEDULABLE: ['not_reschedulable', 'Перенести можно только подтверждённую запись', 409],
     BOOKING_FINANCIAL_REVERSAL_REQUIRED: ['financial_reversal_required', 'Запись оплачена, учтена в смене или использует льготу. Для переноса обратитесь в организацию.', 409],

@@ -111,7 +111,7 @@ export default function FunnelAnalyticsClient() {
         <div className="container mx-auto space-y-6 px-4 py-8">
             <PageHeader
                 title={t('admin.funnelAnalytics.title', 'Аналитика воронки')}
-                description={t('admin.funnelAnalytics.description', 'Конверсия между шагами процесса бронирования')}
+                description={t('admin.funnelAnalytics.description', 'Конверсия между шагами записи')}
                 actions={
                     <Button type="button" variant="secondary" onClick={loadAnalytics} isLoading={loading}>
                         {t('admin.funnelAnalytics.refresh', 'Обновить')}
@@ -195,7 +195,7 @@ export default function FunnelAnalyticsClient() {
                 <>
                     <section className="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <SummaryCard label={t('admin.funnelAnalytics.totalViews', 'Всего просмотров')} value={data.summary.totalViews} />
-                        <SummaryCard label={t('admin.funnelAnalytics.successfulBookings', 'Успешных броней')} value={data.summary.totalBookings} />
+                        <SummaryCard label={t('admin.funnelAnalytics.successfulBookings', 'Успешных записей')} value={data.summary.totalBookings} />
                         <SummaryCard
                             label={t('admin.funnelAnalytics.overallConversion', 'Общая конверсия')}
                             value={`${data.summary.overallConversionRate.toFixed(2)}%`}

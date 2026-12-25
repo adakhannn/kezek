@@ -145,7 +145,7 @@ export const adminOpsKy = {
     'admin.promotionsDebug.yes': 'Ооба',
     'admin.promotionsDebug.no': 'Жок',
     'admin.promotionsDebug.created': 'Түзүлгөн:',
-    'admin.promotionsDebug.bookings': 'Акция колдонулган броньдор',
+    'admin.promotionsDebug.bookings': 'Акция колдонулган жазылуулар',
     'admin.promotionsDebug.service': 'Кызмат:',
     'admin.promotionsDebug.date': 'Күнү:',
     'admin.promotionsDebug.status': 'Статус:',

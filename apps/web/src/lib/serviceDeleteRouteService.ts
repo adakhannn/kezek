@@ -72,7 +72,7 @@ export async function runServiceDeleteRoute({
             status: 409,
             error: 'conflict',
             message:
-                'Невозможно удалить услугу: к ней привязаны будущие брони. Сначала отмените или удалите все будущие брони.',
+                'Невозможно удалить услугу: к ней привязаны будущие записи. Сначала отмените или удалите все будущие записи.',
             details: {
                 total: futureBookingsCount ?? 0,
                 active: futureBookingsCount ?? 0,

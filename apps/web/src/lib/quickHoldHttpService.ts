@@ -39,7 +39,7 @@ function normalizeQuickHoldInput(raw: QuickHoldRequestBody) {
     if (!domainValidation.valid || !domainValidation.data) {
         return createErrorResponse(
             'validation',
-            domainValidation.error || 'Неверные параметры бронирования',
+            domainValidation.error || 'Неверные параметры записи',
             undefined,
             400,
         );

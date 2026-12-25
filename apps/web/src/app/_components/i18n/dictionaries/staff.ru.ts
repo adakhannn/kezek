@@ -315,7 +315,7 @@ export const staffRu = {
     'staff.transfer.target.label': 'Новый филиал *',
     'staff.transfer.target.select': '— выберите филиал —',
     'staff.transfer.title': 'Постоянный перевод сотрудника',
-    'staff.transfer.warning.bookings': 'Будущие бронирования останутся без изменений (при необходимости их нужно будет перенести отдельно)',
+    'staff.transfer.warning.bookings': 'Будущие записи останутся без изменений (при необходимости их нужно будет перенести отдельно)',
     'staff.transfer.warning.history': 'История переводов сохраняется в системе',
     'staff.transfer.warning.permanent': 'Это постоянный перевод — сотрудник будет прикреплен к новому филиалу на постоянной основе',
     'staff.transfer.warning.title': 'ВАЖНО:',

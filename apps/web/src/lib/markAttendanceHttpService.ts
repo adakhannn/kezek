@@ -22,7 +22,7 @@ async function resolveBearerActor(req: Request, bookingId: string, admin: Return
   if (auth instanceof NextResponse) return auth;
   const { data: booking, error } = await admin.from('bookings').select('biz_id').eq('id', bookingId).maybeSingle();
   if (error) return createErrorResponse('internal', 'Внутренняя ошибка сервера', undefined, 500);
-  if (!booking?.biz_id) return createErrorResponse('not_found', 'Бронь не найдена', undefined, 404);
+  if (!booking?.biz_id) return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
   const access = await managerAccessToBusiness(admin, auth.user.id, String(booking.biz_id));
   if (access !== 'manager') return createErrorResponse('forbidden', 'Доступ запрещен', undefined, 403);
   return { bizId: String(booking.biz_id), userId: auth.user.id };
@@ -39,7 +39,7 @@ export async function runMarkOwnVisitHttp(req: Request, context: unknown): Promi
   const admin = getServiceClient();
   const { data: booking, error } = await admin.from('bookings').select('biz_id').eq('id', bookingId).maybeSingle();
   if (error) return createErrorResponse('internal', 'Внутренняя ошибка сервера', undefined, 500);
-  if (!booking?.biz_id) return createErrorResponse('not_found', 'Бронь не найдена', undefined, 404);
+  if (!booking?.biz_id) return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
   const result = await runMarkAttendance({ admin, bookingId, bizId: String(booking.biz_id), actorId: auth.user.id, attended: true });
   if (!result.ok) return createErrorResponse(result.errorType, result.message, undefined, result.statusCode);
   return createSuccessResponse(undefined, result.payload);

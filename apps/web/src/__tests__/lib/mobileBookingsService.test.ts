@@ -185,7 +185,7 @@ describe('mobileBookingsService', () => {
         expect(result).toEqual({
             ok: false,
             error: 'not_found',
-            message: 'Бронирование не найдено',
+            message: 'Запись не найдена',
             status: 404,
         });
     });

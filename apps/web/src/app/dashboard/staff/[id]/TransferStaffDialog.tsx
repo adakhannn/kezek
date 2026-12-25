@@ -168,7 +168,7 @@ export default function TransferStaffDialog({
                         title={t('staff.transfer.warning.title', 'Важно:')}
                         message={[
                             t('staff.transfer.warning.permanent', 'Это постоянный перевод — сотрудник будет прикреплен к новому филиалу на постоянной основе'),
-                            t('staff.transfer.warning.bookings', 'Будущие бронирования останутся без изменений (при необходимости их нужно будет перенести отдельно)'),
+                            t('staff.transfer.warning.bookings', 'Будущие записи останутся без изменений (при необходимости их нужно будет перенести отдельно)'),
                             t('staff.transfer.warning.history', 'История переводов сохраняется в системе'),
                         ].join(' ')}
                     />

@@ -34,7 +34,7 @@ export type BookingMoveResult = { ok: true; startAt: string; endAt: string; staf
 
 const M = serverBookingRu;
 const fail = (status: number, error: string, message: string): BookingMoveFailure => ({ ok: false, status, error, message });
-const NOT_FOUND = fail(404, 'not_found', 'Бронирование не найдено');
+const NOT_FOUND = fail(404, 'not_found', 'Запись не найдена');
 const SLOT_TAKEN = fail(409, 'booking_slot_unavailable', M['server.booking.rescheduleSlotTaken']);
 const TIME_UNAVAILABLE = fail(400, 'validation', M['server.booking.rescheduleTimeUnavailable']);
 const UNAVAILABLE = fail(503, 'service_unavailable', M['server.booking.rescheduleUnavailable']);

@@ -58,7 +58,7 @@ const TITLE_KEYS: Record<BookingMessageType, NotificationTextKey> = {
     cancel_request_declined: 'server.notifications.titleCancelRequestDeclined',
 };
 
-/** The message title of a notification type ("Бронь подтверждена"). */
+/** The message title of a notification type ("Запись подтверждена"). */
 export function notificationTitle(type: BookingMessageType, locale: NotificationLocale): string {
     return notificationText(locale, TITLE_KEYS[type]);
 }

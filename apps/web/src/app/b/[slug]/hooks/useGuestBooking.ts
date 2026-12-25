@@ -137,7 +137,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
             feedback.showError(
                 t(
                     'booking.guest.missingData',
-                    'Данные для бронирования неполные. Пожалуйста, выберите филиал, мастера, услугу и время.',
+                    'Не хватает данных для записи. Выберите филиал, мастера, услугу и время.',
                 ) +
                     (missingFields.length > 0
                         ? `\n${missingLabel}: ${missingFields.join(', ')}`
@@ -209,7 +209,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 feedback.showError(
                     t(
                         'booking.guest.missingData',
-                        'Данные для бронирования неполные. Пожалуйста, выберите филиал, мастера, услугу и время.',
+                        'Не хватает данных для записи. Выберите филиал, мастера, услугу и время.',
                     ) + '\n' + t('booking.guest.missingIds', 'Отсутствуют: {fields}').replace('{fields}', missing.join(', ')),
                 );
                 return;
@@ -273,7 +273,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 fmtErr(e, t) ||
                 t(
                     'booking.guest.error.technical',
-                    'Произошла техническая ошибка при создании бронирования. Пожалуйста, проверьте подключение к интернету и попробуйте ещё раз.',
+                    'Не удалось записаться из-за технической ошибки. Проверьте интернет и попробуйте ещё раз.',
                 );
 
             feedback.showError(message);

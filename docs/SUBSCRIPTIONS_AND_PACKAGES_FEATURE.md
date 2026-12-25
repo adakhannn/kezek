@@ -111,7 +111,7 @@
 
 **RLS:**
 - `visit_package_plans`: владелец по biz_id (как у branch_promotions); публичное чтение активных — опционально.
-- `client_visit_packages`: клиент видит только свои (client_id = auth.uid()); дашборд — SELECT по biz через join с visit_package_plans; INSERT только дашборд (через API с проверкой прав).
+- `client_visit_packages`: клиент видит только свои (client_id = auth.uid()) и без служебных колонок: кто и почему отменил, кто продал, под каким именем клиента знает салон (`client_name`, с миграции 20261231770000); дашборд — SELECT по biz через join с visit_package_plans; INSERT только дашборд (через API с проверкой прав).
 - `client_visit_package_uses`: клиент — SELECT по своим пакетам; дашборд — SELECT по biz через пакет и план.
 
 ---

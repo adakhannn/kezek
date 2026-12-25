@@ -35,6 +35,26 @@
     "public.rule_branch_is_not_home"
   ],
   "functions": {
+    "private.account_name_in_business(uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_account uuid",
+      "body": "bd2b7d5877008603167408bedc5d3033",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.administrator_branches(uuid,boolean,uuid[])": {
       "arguments": "p_biz uuid, p_all boolean, p_branches uuid[]",
       "body": "1fdb8e78608d5b76ffec6944608fcb7c",
@@ -12966,7 +12986,7 @@
     },
     "public.sell_visit_package(uuid,uuid,uuid,uuid,text,uuid,uuid,boolean,numeric,text,text)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_client_id uuid, p_plan_id uuid, p_payment_method text DEFAULT NULL::text, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid, p_check_price boolean DEFAULT false, p_expected_price numeric DEFAULT NULL::numeric, p_client_email text DEFAULT NULL::text, p_client_phone text DEFAULT NULL::text",
-      "body": "5d7dc2df50f1e707eb3fb26098dec436",
+      "body": "08c8b60a793989c77e36f2d3ceb8d541",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

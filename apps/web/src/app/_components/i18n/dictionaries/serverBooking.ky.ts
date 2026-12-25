@@ -3,6 +3,9 @@
 // src/lib/serverMessages.ts imports these, to answer in the language of the request.
 export const serverBookingKy = {
     'server.booking.bookingNotFound': 'Жазылуу табылган жок',
+    'server.booking.listLoadFailed': 'Жазылууларды жүктөө мүмкүн болгон жок',
+    'server.booking.loadFailed': 'Жазылууну жүктөө мүмкүн болгон жок',
+    'server.booking.cancelFailed': 'Жазылууну жокко чыгаруу мүмкүн болгон жок',
     'server.booking.cancelForbidden': 'Бул жазылууну жокко чыгарууга укугуңуз жок',
     'server.booking.cancelRefundRequired': 'Жазылуу төлөнгөн, сменада эсепке алынган же эсептен чыгарылган жеңилдикти колдонот. Жокко чыгаруудан мурун каржылык кайтаруу үчүн уюмга кайрылыңыз.',
     'server.booking.cancelNotCancellable': 'Бул статустагы жазылууну жокко чыгарууга болбойт',
@@ -61,7 +64,6 @@ export const serverBookingKy = {
     'server.booking.clientPhoneRequired': 'Профилиңизге телефон номериңизди кошуп, кайра жазылыңыз: бир нерсе өзгөрсө, сиз менен ушул номер аркылуу байланышат.',
     'server.booking.captchaRequired': 'Робот эмес экениңизди ырастап, жазылууну кайра жөнөтүңүз.',
     'server.booking.captchaFailed': '«Робот эмесмин» текшерүүсү өтпөй калды же эскирди. Аны кайра өтүп, жазылууну кайталаңыз.',
-    'server.booking.attendanceBookingNotFound': 'Бронь табылган жок',
     'server.booking.attendancePastOnly': 'Келүүнү өткөн жазылуулар үчүн гана белгилөөгө болот',
     'server.booking.attendanceBookingChanged': 'Жазылуунун статусу же каржылык маалыматтары өзгөрдү. Текшерүү талап кылынат; автоматтык оңдоо аткарылган жок.',
     'server.booking.attendanceUnconfirmedCheck': 'Келүүнү белгилөө ырасталган жок. Кайталоодон мурун жазылуунун абалын текшериңиз.',

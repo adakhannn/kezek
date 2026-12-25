@@ -14,7 +14,7 @@ export async function runReviewLinkHttp(req: Request, context: unknown): Promise
     const result = await createReviewLinkOnSite(getServiceClient(), bookingId, auth.user.id);
     if (result.ok) return createSuccessResponse({ url: result.url, expiresAt: result.expiresAt });
     switch (result.reason) {
-        case 'not_found': return createErrorResponse('not_found', 'Бронирование не найдено', undefined, 404);
+        case 'not_found': return createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
         case 'forbidden': return createErrorResponse('forbidden', 'Доступ запрещен', undefined, 403);
         case 'not_paid': return createErrorResponse('conflict', 'Попросить отзыв можно после того, как визит отмечен выполненным', undefined, 409);
         case 'reviewed': return createErrorResponse('conflict', 'Клиент уже оставил отзыв об этом визите', undefined, 409);

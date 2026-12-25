@@ -22,10 +22,10 @@ export async function runMarkAttendance({ admin, bookingId, bizId, actorId, atte
             return { ok: false, statusCode: 409, errorType: 'conflict', message: serverSectionsRu['server.sections.attendanceBeforeFinanceOff'] };
         }
         if (error.code === '42501') return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };
-        if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Бронь не найдена' };
-        if (error.code === '22023') return { ok: false, statusCode: 400, errorType: 'validation', message: 'Можно отмечать посещение только для прошедших броней' };
-        if (isConflictSqlState(error.code)) return { ok: false, statusCode: 409, errorType: 'validation', message: 'Статус или финансовые данные брони изменились. Требуется проверка; автоматическое исправление не выполнено.' };
-        return { ok: false, statusCode: 500, errorType: 'internal', message: 'Отметка посещения не подтверждена. Проверьте состояние брони перед повтором.' };
+        if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Запись не найдена' };
+        if (error.code === '22023') return { ok: false, statusCode: 400, errorType: 'validation', message: 'Отметить посещение можно только для прошедших записей' };
+        if (isConflictSqlState(error.code)) return { ok: false, statusCode: 409, errorType: 'validation', message: 'Статус или финансовые данные записи изменились. Требуется проверка; автоматическое исправление не выполнено.' };
+        return { ok: false, statusCode: 500, errorType: 'internal', message: 'Отметка посещения не подтверждена. Проверьте запись перед повтором.' };
     }
     const receipt = data as Record<string, unknown> | null;
     if (!receipt || receipt.ok !== true || receipt.status !== (attended ? 'paid' : 'no_show') ||

@@ -63,10 +63,10 @@ describe('notification HTML escaping (API-07)', () => {
     test('Telegram HTML escapes business, service and master names', () => {
         const text = buildTelegramText(details(), 'cancel');
 
-        expect(text).toContain('Бронь отменена: <b>A &amp; B &lt;b&gt;Salon&lt;/b&gt;</b>');
+        expect(text).toContain('Запись отменена: <b>A &amp; B &lt;b&gt;Salon&lt;/b&gt;</b>');
         expect(text).toContain('<b>Услуга:</b> Стрижка &lt;i&gt;VIP&lt;/i&gt;');
         expect(text).toContain('<b>Мастер:</b> &lt;img src=x onerror=alert(1)&gt;');
-        expect(text).toContain('<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555">Открыть бронь</a>');
+        expect(text).toContain('<a href="https://kezek.vercel.app/booking/11111111-2222-3333-4444-555555555555">Открыть запись</a>');
     });
 
     test('the personal greeting escapes the recipient name', () => {

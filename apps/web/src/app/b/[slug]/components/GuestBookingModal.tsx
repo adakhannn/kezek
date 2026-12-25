@@ -60,7 +60,7 @@ export function GuestBookingModal({
                         {t('booking.guest.cancel', 'Отмена')}
                     </Button>
                     <Button type="button" size="sm" onClick={onSubmit} isLoading={loading} disabled={waitingForCaptcha}>
-                        {loading ? t('booking.guest.booking', 'Бронируем...') : t('booking.guest.book', 'Подтвердить запись')}
+                        {loading ? t('booking.guest.booking', 'Записываем…') : t('booking.guest.book', 'Подтвердить запись')}
                     </Button>
                 </div>
             }

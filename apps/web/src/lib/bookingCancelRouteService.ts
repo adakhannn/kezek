@@ -136,7 +136,7 @@ export async function cancelByBusiness({ bookingId, bizId, actorId, reason, reas
 }
 
 function notFound(): CancelFailure {
-    return { ok: false, status: 404, error: 'not_found', message: 'Бронирование не найдено' };
+    return { ok: false, status: 404, error: 'not_found', message: 'Запись не найдена' };
 }
 
 function forbidden(): CancelFailure {

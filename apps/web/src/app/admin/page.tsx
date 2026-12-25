@@ -62,7 +62,7 @@ export default async function AdminHomePage() {
             branches: t('admin.home.stats.branches', 'Филиалы'),
             staff: t('admin.home.stats.staff', 'Сотрудники'),
             services: t('admin.home.stats.services', 'Услуги'),
-            bookings: t('admin.home.stats.bookings', 'Брони (всего)'),
+            bookings: t('admin.home.stats.bookings', 'Записи (всего)'),
             categories: t('admin.home.stats.categories', 'Категории'),
         };
         try {
@@ -84,7 +84,7 @@ export default async function AdminHomePage() {
                     });
                 } else if (failure.source === 'todayBookings') {
                     warnings.push({
-                        title: t('admin.home.warnings.todayBookings.title', 'Не удалось загрузить брони за сегодня'),
+                        title: t('admin.home.warnings.todayBookings.title', 'Не удалось загрузить записи за сегодня'),
                         description: failure.message,
                     });
                 } else {
@@ -213,7 +213,7 @@ export default async function AdminHomePage() {
                             gradient="from-orange-500 to-red-500"
                         />
                         <MetricCard
-                            title={t('admin.home.stats.bookings', 'Брони (всего)')}
+                            title={t('admin.home.stats.bookings', 'Записи (всего)')}
                             value={bookingCount ?? 0}
                             icon={
                                 <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -238,7 +238,7 @@ export default async function AdminHomePage() {
 
                 <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-800 dark:bg-gray-900">
                     <SectionHeader
-                        title={t('admin.home.bookingsToday.title', 'Брони сегодня')}
+                        title={t('admin.home.bookingsToday.title', 'Записи сегодня')}
                         description={`${label} (Asia/Bishkek)`}
                         action={
                             <div className="flex flex-wrap gap-2">
@@ -310,7 +310,7 @@ export default async function AdminHomePage() {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                             }
-                            title={t('admin.home.bookingsToday.empty', 'На сегодня броней нет')}
+                            title={t('admin.home.bookingsToday.empty', 'На сегодня записей нет')}
                         />
                     )}
                 </section>

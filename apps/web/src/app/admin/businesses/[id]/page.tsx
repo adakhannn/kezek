@@ -226,7 +226,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                     accent="emerald"
                 />
                 <StatCard
-                    label={t('admin.businessDetail.stats.bookings', 'Бронирования')}
+                    label={t('admin.businessDetail.stats.bookings', 'Записи')}
                     value={bookingsCount}
                     icon={<CalendarIcon />}
                     accent="sky"

@@ -15,7 +15,7 @@ export function bookingCancellationError(error: unknown): {
         ? String(error.message) : '';
     switch (code) {
         case 'BOOKING_NOT_FOUND':
-            return { ok: false, error: 'not_found', status: 404, message: 'Бронирование не найдено' };
+            return { ok: false, error: 'not_found', status: 404, message: 'Запись не найдена' };
         case 'BOOKING_FORBIDDEN':
             return { ok: false, error: 'forbidden', status: 403, message: 'Нет доступа к отмене этой записи' };
         case 'BOOKING_FINANCIAL_REVERSAL_REQUIRED':

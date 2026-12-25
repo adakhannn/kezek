@@ -11,7 +11,7 @@ export async function runGuestTelegramRemindersHttp(_req: Request, context: unkn
     const result = await createGuestTelegramLink(getServiceClient(), bookingId);
     if (!result.ok) {
         return result.reason === 'not_found'
-            ? createErrorResponse('not_found', 'Бронирование не найдено', undefined, 404)
+            ? createErrorResponse('not_found', 'Запись не найдена', undefined, 404)
             : createErrorResponse('conflict', 'Напоминания в Telegram для этой записи недоступны', undefined, 409);
     }
     return createSuccessResponse({ url: result.url, linked: result.linked });

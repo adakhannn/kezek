@@ -253,7 +253,7 @@ export function PromotionsDebugClient() {
                                                 {t('admin.promotionsDebug.col.type', 'Тип')}
                                             </th>
                                             <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                                                {t('admin.promotionsDebug.col.booking', 'Бронирование')}
+                                                {t('admin.promotionsDebug.col.booking', 'Запись')}
                                             </th>
                                             <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                                                 {t('admin.promotionsDebug.col.data', 'Данные')}
@@ -344,7 +344,7 @@ export function PromotionsDebugClient() {
                     {data.bookings.length > 0 && (
                         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                             <h2 className="mb-3 text-lg font-semibold text-gray-900 dark:text-gray-100">
-                                {t('admin.promotionsDebug.bookings', 'Бронирования с применёнными акциями')} ({data.bookings.length})
+                                {t('admin.promotionsDebug.bookings', 'Записи с применёнными акциями')} ({data.bookings.length})
                             </h2>
                             <div className="space-y-2">
                                 {data.bookings.map((booking) => (

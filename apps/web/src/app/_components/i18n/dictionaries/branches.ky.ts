@@ -8,7 +8,7 @@ export const branchesKy = {
     'branches.delete.confirm': 'Филиалды өчүрөсүзбү? Филиалда кызматкерлер же жазылуулар болсо, өчүрүлбөйт.',
     'branches.delete.deleting': 'Жок кылууда…',
     'branches.delete.error.activeBookings': 'Активдүү:',
-    'branches.delete.error.bookingExample': 'Бронь #',
+    'branches.delete.error.bookingExample': 'Жазылуу №',
     'branches.delete.error.cancelledBookings': 'Жокко чыгарылган:',
     'branches.delete.error.examples': 'Жазылуулардын мисалдары:',
     'branches.delete.error.firstCancel': 'Алгач бул филиалга байланышкан бардык жазылууларды жок кылуу же жокко чыгаруу керек.',

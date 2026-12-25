@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
+import { setupFinanceFixture, ids, day, asActor, migration, installPackageSale } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
 import { applyMigrationFunctionsWhereExist, applyOldScheduleRemoval, applyStatusCorrection, assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
@@ -491,8 +491,9 @@ ${await migration('20261227090000_visit_package_terms.sql')}`);
 ${await migration('20261227090100_visit_package_cancel_and_reports.sql')}`);
  await sql(`set check_function_bodies=off;
 ${await migration('20261227090200_visit_package_review_fixes.sql')}`);
- // 20261231660000 redefined the package lookup and the guard of a shift's lines last (the owner corrects a status).
+ // 20261231660000 redefined the package lookup and the guard of a shift's lines last (the owner corrects a status), 20261231770000 the sale.
  await applyStatusCorrection(sql);
+ await installPackageSale(sql);
  // The one money formula (20261231560000) after them: those migrations put the earlier bodies back.
  await sql(`set check_function_bodies=off;\n${await migration('20261231560000_shift_money_one_formula.sql')}`);
  // 20261231200000 redefined it last (the booking history names who closed the shift).

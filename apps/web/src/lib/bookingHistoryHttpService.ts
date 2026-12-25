@@ -16,7 +16,7 @@ export async function runBookingHistoryHttp(req: Request, context: unknown): Pro
         const history = await readBookingHistory(getServiceClient(), bookingId, auth.user.id);
         return history
             ? createSuccessResponse(history)
-            : createErrorResponse('not_found', 'Бронирование не найдено', undefined, 404);
+            : createErrorResponse('not_found', 'Запись не найдена', undefined, 404);
     } catch (error) {
         return createErrorResponse('internal', reportDatabaseError('BookingHistory', error, serverCommonRu['server.common.loadFailed']), undefined, 500);
     }

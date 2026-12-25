@@ -55,7 +55,7 @@ const RUSSIAN_TEXTS: BookingTexts = {
     guest: 'Запись без регистрации',
     name: 'Ваше имя',
     phone: 'Телефон',
-    book: 'Забронировать',
+    book: 'Записаться',
     created: 'Вы записаны',
 };
 

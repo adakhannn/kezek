@@ -48,6 +48,9 @@ export async function dropRetiredFunctions(sql) {
  for(const name of ['20261117190000_drop_dead_functions.sql','20261119020000_dead_functions_and_cleanup_jobs.sql']) drops.push(...(await migration(name)).match(/^drop function if exists [^;\n]+;$/gm));
  await sql(drops.join('\n'));
 }
+// 20261231770000: a package is sold under the name of the client's card (test-visit-packages-db.mjs has the tables it asks). A suite that
+// runs the visit packages fix pack again puts this body back after it.
+export const installPackageSale=sql=>installLiveFunction(sql,'public.sell_visit_package(uuid,uuid,uuid,uuid,text,uuid,uuid,boolean,numeric,text,text)');
 export async function setupFinanceFixture(sql) {
  // The prod-baseline function defaults: the migrations below ran under them in production.
  await sql(`
@@ -176,6 +179,7 @@ export async function setupFinanceFixture(sql) {
  await applyOldScheduleRemoval(sql);
  // 20261231660000: the owner corrects the status of a finished visit; the package lookup and the guard of a shift's lines know it.
  await applyStatusCorrection(sql);
+ await installPackageSale(sql);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

@@ -135,7 +135,7 @@ function appendPromotionUsageAnomalies(result: PromotionsDebugResult) {
         if (count > 1) {
             result.anomalies.push({
                 type: 'duplicate_usage',
-                message: `Дубликат использования акции: акция ${promotionId} применена ${count} раз к бронированию ${bookingId}`,
+                message: `Дубликат использования акции: акция ${promotionId} применена ${count} раз к записи ${bookingId}`,
                 severity: 'error',
                 data: { bookingId, promotionId, count },
             });
@@ -146,7 +146,7 @@ function appendPromotionUsageAnomalies(result: PromotionsDebugResult) {
         if (usage.booking && usage.booking.status !== 'paid') {
             result.anomalies.push({
                 type: 'invalid_booking_status',
-                message: `Акция применена к бронированию ${usage.booking_id}, которое не в статусе 'paid' (текущий статус: ${usage.booking.status})`,
+                message: `Акция применена к записи ${usage.booking_id}, которая не в статусе 'paid' (текущий статус: ${usage.booking.status})`,
                 severity: 'warning',
                 data: { bookingId: usage.booking_id, status: usage.booking.status },
             });

@@ -76,7 +76,7 @@ export async function createOrUpdateReview(params: {
     return {
       ok: false,
       error: 'not_found',
-      message: 'Бронирование не найдено',
+      message: 'Запись не найдена',
       status: 404,
     };
   }

@@ -143,7 +143,7 @@ test('a new master with nothing but a phone gets the approved WhatsApp template'
 
 test('not a move: the ordinary confirmation; a failed read is a failed preparation', async () => {
     notice = null;
-    expect((await sent()).find(({ to }) => to.includes('[client]'))?.title).toBe('Бронь подтверждена');
+    expect((await sent()).find(({ to }) => to.includes('[client]'))?.title).toBe('Запись подтверждена');
     const failure = { message: 'offline' };
     rpc.mockResolvedValueOnce({ data: null, error: failure } as never);
     await expect(planBookingNotifications(admin, booking, 'confirm')).rejects.toBe(failure);

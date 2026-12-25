@@ -19,13 +19,14 @@
 // revert, only from the package chosen on the line; S7 clients do not read the audit columns; S8 a legacy card plan
 // can be renamed and switched off; N5 one visit covers one line; N6 a promotion on the uncovered services; N8 an
 // expired package refunds 0; S4 a use of a cancelled package is marked in the report.
+// A sold package keeps the name of the client's card (20261231770000); every way to a name: scripts/sql/probe-sold-package-name.sql.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { setupFinanceFixture, ids, asActor } from './lib/finance-transaction-fixture.mjs';
+import { setupFinanceFixture, ids, asActor, migrationPart } from './lib/finance-transaction-fixture.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { assertLiveFunctions, installLiveFunction } from './lib/live-schema.cjs';
 
 const container = `kezek-visit-packages-test-${randomUUID()}`;
 function docker(args, input = '', { both = false } = {}) {
@@ -103,6 +104,15 @@ try {
     }
     assert.ok(ready, 'PostgreSQL failed to start');
     await setupFinanceFixture(sql);
+    // What the client's card is made of: the sale asks it for the name (20261231770000).
+    await sql(`alter table auth.users add column phone text, add column phone_confirmed_at timestamptz, add column deleted_at timestamptz;
+        alter table profiles add column phone text; alter table staff add column phone text;
+        alter table bookings add column client_name text, add column client_phone text;
+        create table business_clients(id uuid primary key default gen_random_uuid(), biz_id uuid not null references businesses, client_id uuid references auth.users,
+            phone_e164 text, created_at timestamptz not null default now(), anonymized_at timestamptz, merged_into_id uuid, imported_name text, imported_at timestamptz);`);
+    for (const name of ['public.normalize_booking_phone(text)', 'private.client_card_rows(uuid,uuid,text)', 'private.account_name_in_business(uuid,uuid)']) {
+        await installLiveFunction(sql, name);
+    }
     const COLOR = next(), RANGE = next(), FREE = next(), BRANCH2 = next(), FOREIGN_BRANCH = ids.otherBranch;
     await sql(`insert into services values('${COLOR}','${ids.biz}',5000,5000),('${RANGE}','${ids.biz}',1000,3000),('${FREE}','${ids.biz}',0,0);
         insert into branches(id,biz_id,name) values('${BRANCH2}','${ids.biz}','A2');
@@ -389,13 +399,39 @@ try {
         // Replay of the same request; the same key for something else is refused.
         assert.equal((await sell({ c, p, branch: ids.branch, method: 'card', key })).replayed, true);
         await assert.rejects(sell({ c, p, branch: ids.branch, method: 'cash', key }), /PT409: PACKAGE_SALE_REQUEST_REUSED/);
+        // The name on the sale is the one of the client's card, and the money reports show it.
+        const named = async (name, phone = null, visited = true) => {
+            const id = await client();
+            await sql(`insert into profiles(id,full_name) values('${id}',${q(name)}); update auth.users set phone=${q(phone)},phone_confirmed_at=${phone ? 'now()' : 'null'} where id='${id}';`);
+            if (visited) await sql(`update bookings set client_name=' ' where id='${await booking({ client: id, start: '2026-09-02 10:00+06', status: 'paid' })}'`);
+            return id;
+        };
+        const visit = async (c, name, start, phone = null) => sql(`update bookings set client_name='${name}',client_phone=${q(phone)} where id='${await booking({ client: c, start, status: 'paid' })}'`);
+        const soldAs = async (c) => (await sell({ c, p, branch: ids.branch, key: randomUUID() })).package.client_name;
+        const [profile, visits, guest, listed, nobody] = [await named(' Из профиля '), await named(null), await named(null, '996700000011'), await named(null, '996700000012'), await named(null)];
+        await visit(profile, 'Из записи', '2026-09-03 10:00+06');
+        await visit(visits, 'Раньше', '2026-09-03 11:00+06');
+        await visit(visits, ' Из последней записи ', '2026-09-04 11:00+06');
+        await visit(null, 'Гость', '2026-08-01 11:00+06', '0700 00-00-11');
+        await sql(`insert into business_clients(biz_id,phone_e164,imported_name,imported_at) values('${ids.biz}','+996700000012','Из списка',now()),('${ids.otherBiz}','+996700000011','У соседей',now())`);
+        const known = { [profile]: 'Из профиля', [visits]: 'Из последней записи', [guest]: 'Гость', [listed]: 'Из списка', [nobody]: null };
+        for (const [id, name] of Object.entries(known)) assert.equal(await soldAs(id), name);
+        const byPhone = await named(null, '996700000013', false);
+        await sql(`insert into public.test_contacts values('${byPhone}','996700000013'); insert into business_clients(biz_id,phone_e164,imported_name,imported_at) values('${ids.biz}','+996700000013','По номеру',now());`);
+        assert.equal((await sell({ c: byPhone, p, branch: ids.branch, phone: '+996 700 000 013', key: randomUUID() })).package.client_name, 'По номеру');
+        const report = JSON.parse(await sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${today}','${today}',null);`));
+        for (const [id, name] of Object.entries(known)) assert.ok(JSON.stringify(report).includes(JSON.stringify(name)), `${name} is in the report (${id})`);
+        // The sales made before the migration get the name the same way; a name that is there and a client nobody can name stay as they are.
+        await sql(`update client_visit_packages set client_name=case client_id when '${listed}' then 'Как продали' end where client_id in ('${Object.keys(known).join("','")}');`);
+        await sql(await migrationPart('20261231770000_sold_package_keeps_the_known_name.sql', 'update public.client_visit_packages cvp', 'commit;'));
+        for (const [id, name] of Object.entries({ ...known, [listed]: 'Как продали' })) assert.equal(await sql(`select coalesce(client_name,'-') from client_visit_packages where client_id='${id}'`), name ?? '-');
         // A switched-off plan is not for sale.
         await sql(`update visit_package_plans set is_active=false where id='${p}'`);
         await assert.rejects(sell({ c, p, branch: ids.branch }), /P0001: PACKAGE_PLAN_INACTIVE/);
         await assert.rejects(sell({ c, p: randomUUID(), branch: ids.branch }), /P0002: PACKAGE_PLAN_NOT_FOUND/);
         await sql(`drop function public.find_accounts_by_contact(text,text); drop table public.test_contacts;`);
     }
-    console.log('PASS sale: client of the business only, branch required and checked, expected price, idempotent, N days');
+    console.log('PASS sale: client of the business only, branch required and checked, expected price, idempotent, N days, the name of the card');
 
     // ---------------------------------------------------------------- D2 cancel / refund
     {
@@ -599,16 +635,18 @@ try {
             const text = (await fs.readFile(new URL('../supabase/migrations/20261227090200_visit_package_review_fixes.sql', import.meta.url), 'utf8')).replace(/\r/g, '');
             const grants = text.slice(text.indexOf('revoke select on table public.client_visit_packages'), text.indexOf('-- ---------------------------------------------------------------- S6'));
             await sql(grants);
+            // 20261231770000: the name the salon knows the client by is not for the client's own session either.
+            await sql(await migrationPart('20261231770000_sold_package_keeps_the_known_name.sql', 'revoke select (client_name)', 'update public.client_visit_packages cvp'));
             const asClient = (q2) => sql(`${asActor(ids.client, 'authenticated')} ${q2}`);
             await asClient(`select count(*) from (select id, client_id, plan_id, remaining_visits, visits_total, valid_until, kind, plan_name_ru, cancelled_at, refund_amount, sale_price from client_visit_packages) x;`);
-            for (const column of ['cancel_reason', 'cancelled_by', 'cancel_request_id', 'request_id', 'sold_by']) {
+            for (const column of ['cancel_reason', 'cancelled_by', 'cancel_request_id', 'request_id', 'sold_by', 'client_name']) {
                 await assert.rejects(asClient(`select ${column} from client_visit_packages;`), /permission denied/, column);
             }
             await assert.rejects(asClient('select * from client_visit_packages;'), /permission denied/);
             await assert.rejects(sql(`${asActor(ids.client, 'anon')} select id from client_visit_packages;`), /permission denied/);
             await sql('grant select on public.client_visit_packages to authenticated');
         }
-        console.log('PASS S7 clients read their packages without cancel_reason, cancelled_by, sold_by and request ids');
+        console.log('PASS S7 clients read their packages without cancel_reason, cancelled_by, sold_by, request ids and the name the salon knows them by');
     }
 
     // ---------------------------------------------------------------- «Разделы»: the owner switches «Пакеты визитов» off (20261231210000)

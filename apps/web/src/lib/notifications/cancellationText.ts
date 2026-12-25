@@ -10,7 +10,7 @@ export const retiredRoleAsAdmin = <Role extends string>(role: Role): Exclude<Rol
 /** Who reads the message: the client learns the reason and where to book again, the team also who cancelled. */
 export type MessageAudience = 'client' | 'team';
 
-/** `title`: instead of «Бронь отменена». Lines are plain text: each channel escapes them itself. */
+/** `title`: instead of «Запись отменена». Lines are plain text: each channel escapes them itself. */
 export type CancellationParts = { title: string | null; lines: { label: string | null; text: string }[]; bookAgainUrl: string | null };
 
 const NOTHING: CancellationParts = { title: null, lines: [], bookAgainUrl: null };
