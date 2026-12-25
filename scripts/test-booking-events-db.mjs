@@ -223,7 +223,10 @@ try {
         administrators('1 1');
         accept = link();
         once(accept(id.client));
-        expect('a press and the removal', await race(accept(id.client), `select public.remove_business_administrator('${id.biz}', '${id.owner}', '${id.client}');`), 2, /./);
+        const removal = `select public.remove_business_administrator('${id.biz}', '${id.owner}', '${id.client}');`;
+        const [pressed, taken] = await race(accept(id.client), removal);
+        // The removal was first: the link is used up, and a removed person does not come back by it.
+        if (taken !== 'ok' || (pressed !== 'ok' && !/ADMINISTRATOR_LINK_USED/.test(pressed))) throw new Error(`a press and the removal: ${JSON.stringify([pressed, taken])}`);
         administrators('0 0');
         // A removal against a command the administrator is running: both end, a command is done whole or refused, and the next one is refused.
         const desk = {
@@ -232,7 +235,6 @@ try {
             attendance: [() => `select set_config('request.jwt.claims', '{"role":"service_role"}', true); select public.mark_booking_attendance_command('${id.a}', '${id.biz}', '${id.client}', true);`, / paid /],
             phone: [() => `select public.administrator_client_phone('${id.a}', '${id.client}');`, / confirmed /],
         };
-        const removal = `select public.remove_business_administrator('${id.biz}', '${id.owner}', '${id.client}');`;
         for (const [what, [command, done]] of Object.entries(desk)) {
             for (const first of ['command', 'removal']) {
                 reset();

@@ -13,7 +13,7 @@ jest.mock('@/lib/supabaseClient', () => ({
 
 beforeEach(() => { mockPathname = '/catalog'; });
 
-test.each(['/cabinet', '/cabinet/profile'])('stays hidden inside the cabinet (%s), where the name is filled in', (path) => {
+test.each(['/cabinet', '/cabinet/profile', '/q/K7M4P9X4QA'])('stays hidden on %s, where the name is filled in', (path) => {
     mockPathname = path;
     render(<NameReminderBanner />);
     expect(screen.queryByText('Указать имя')).toBeNull();

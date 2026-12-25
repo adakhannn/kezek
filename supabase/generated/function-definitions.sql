@@ -2682,6 +2682,19 @@ end;
 $function$
 ;
 
+-- signature: private.desk_account_works(uuid)
+CREATE OR REPLACE FUNCTION private.desk_account_works(p_user uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from auth.users u where u.id = p_user and (u.banned_until is null or u.banned_until <= now()))
+       and not exists (select 1 from public.user_suspensions x where x.user_id = p_user)
+       and not exists (select 1 from public.user_lifecycle_commands c where c.user_id = p_user and not c.completed);
+$function$
+;
+
 -- signature: private.desk_actor(uuid,uuid)
 CREATE OR REPLACE FUNCTION private.desk_actor(p_actor uuid, p_branch uuid)
  RETURNS boolean
@@ -2734,6 +2747,34 @@ begin
     update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'device' where device_id = p_device and ended_at is null;
     insert into public.desk_log(biz_id, action, device_id, tell_at) values (p_biz, 'blocked', p_device, now());
 end;
+$function$
+;
+
+-- signature: private.desk_code_numbers(public.desk_codes)
+CREATE OR REPLACE FUNCTION private.desk_code_numbers(p_code public.desk_codes)
+ RETURNS integer[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select array_agg(case when (p_code.number - 10) / 30 = t then p_code.number
+                          else 10 + 30 * t + ('x' || substr(p_code.code_hash, 1 + 6 * t, 6))::bit(24)::integer % 30 end order by t)
+      from generate_series(0, 2) t;
+$function$
+;
+
+-- signature: private.desk_device_refusal(public.desk_devices)
+CREATE OR REPLACE FUNCTION private.desk_device_refusal(p_device public.desk_devices)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case
+        when p_device.id is null or p_device.revoked_at is not null or p_device.last_seen_at < now() - interval '14 days' or p_device.connected_at < now() - interval '90 days' then 'DESK_DEVICE'
+        when p_device.blocked_at is not null then 'DESK_BLOCKED'
+        when not exists (select 1 from public.desk_businesses f where f.biz_id = p_device.biz_id)
+          or not exists (select 1 from public.branches b where b.id = p_device.branch_id and b.biz_id = p_device.biz_id and b.is_active) then 'DESK_OFF' end;
 $function$
 ;
 
@@ -2797,14 +2838,31 @@ AS $function$
 declare
     v_device uuid;
 begin
-    if new.actor_id is null or nullif(current_setting('kezek.desk_unlock', true), '') is null then return new; end if;
-    select u.device_id into v_device from public.desk_unlocks u where u.id = current_setting('kezek.desk_unlock', true)::uuid and u.user_id = new.actor_id and u.biz_id = new.biz_id;
-    if found then
+    if new.actor_id is null then return new; end if;
+    if nullif(current_setting('kezek.desk_unlock', true), '') is not null then
+        select u.device_id into v_device from public.desk_unlocks u where u.id = current_setting('kezek.desk_unlock', true)::uuid and u.user_id = new.actor_id and u.biz_id = new.biz_id;
+    elsif nullif(current_setting('kezek.desk_visit', true), '') is not null then
+        v_device := private.desk_visit_device(new.biz_id, new.actor_id);
+    end if;
+    if v_device is not null then
         new.via := 'desk';
         new.desk_device_id := v_device;
     end if;
     return new;
 end;
+$function$
+;
+
+-- signature: private.desk_first_name(uuid)
+CREATE OR REPLACE FUNCTION private.desk_first_name(p_user uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case when w.word <> '' and w.word !~ '[@0-9]' and w.word <> 'Пользователь' then left(w.word, 40) end
+      from (select split_part(btrim(regexp_replace(coalesce(p.full_name, ''), '[[:cntrl:][:space:]]+', ' ', 'g')), ' ', 1) as word
+              from public.profiles p where p.id = p_user) w;
 $function$
 ;
 
@@ -2846,12 +2904,10 @@ AS $function$
     select p_user is not null
        and exists (select 1 from public.branches b where b.id = p_branch and b.is_active
                 and (exists (select 1 from public.branch_admins a where a.branch_id = b.id and a.user_id = p_user)
+                     or private.business_owner(p_user, b.biz_id)
                      or exists (select 1 from public.desk_people d where d.branch_id = b.id and d.user_id = p_user)
-                        and (exists (select 1 from public.staff s where s.biz_id = b.biz_id and s.user_id = p_user and s.is_active)
-                             or private.business_owner(p_user, b.biz_id))))
-       and exists (select 1 from auth.users u where u.id = p_user and (u.banned_until is null or u.banned_until <= now()))
-       and not exists (select 1 from public.user_suspensions x where x.user_id = p_user)
-       and not exists (select 1 from public.user_lifecycle_commands c where c.user_id = p_user and not c.completed);
+                        and exists (select 1 from public.staff s where s.biz_id = b.biz_id and s.user_id = p_user and s.is_active)))
+       and private.desk_account_works(p_user);
 $function$
 ;
 
@@ -2878,7 +2934,7 @@ declare
     v_biz uuid;
 begin
     select b.biz_id into v_biz from public.branches b where b.id = old.branch_id;
-    if v_biz is null then return null; end if;
+    if v_biz is null or private.business_owner(old.user_id, v_biz) then return null; end if;
     if not exists (select 1 from public.branches b where b.biz_id = v_biz and (exists (select 1 from public.branch_admins a where a.branch_id = b.id and a.user_id = old.user_id)
             or exists (select 1 from public.desk_people d where d.branch_id = b.id and d.user_id = old.user_id))) then
         delete from public.desk_pins where biz_id = v_biz and user_id = old.user_id;
@@ -2892,6 +2948,17 @@ end;
 $function$
 ;
 
+-- signature: private.desk_unlock_busy(public.desk_unlocks)
+CREATE OR REPLACE FUNCTION private.desk_unlock_busy(p_unlock public.desk_unlocks)
+ RETURNS boolean
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.desk_unlock_open(p_unlock)
+       and (p_unlock.offered_at is null or p_unlock.last_action_at > p_unlock.offered_at or clock_timestamp() < p_unlock.offered_at + interval '30 seconds');
+$function$
+;
+
 -- signature: private.desk_unlock_open(public.desk_unlocks)
 CREATE OR REPLACE FUNCTION private.desk_unlock_open(p_unlock public.desk_unlocks)
  RETURNS boolean
@@ -2901,6 +2968,55 @@ AS $function$
     select p_unlock.opened_at is not null and p_unlock.ended_at is null
        and clock_timestamp() < p_unlock.last_action_at + interval '3 minutes'
        and clock_timestamp() < p_unlock.opened_at + interval '60 minutes';
+$function$
+;
+
+-- signature: private.desk_visit_begin(text,uuid)
+CREATE OR REPLACE FUNCTION private.desk_visit_begin(p_key_hash text, p_visit uuid)
+ RETURNS public.desk_visits
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_device public.desk_devices;
+    v_visit public.desk_visits;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'DESK_FORBIDDEN';
+    end if;
+    v_device := private.desk_device(p_key_hash);
+    update public.desk_visits v set offered_at = null, last_action_at = clock_timestamp()
+     where v.id = p_visit and v.device_id = v_device.id and private.desk_visit_open(v) and private.desk_account_works(v.user_id)
+    returning v.* into v_visit;
+    if not found then raise exception using errcode = 'PT423', message = 'DESK_VISIT_OVER'; end if;
+    perform set_config('kezek.desk_visit', v_visit.id::text, true);
+    return v_visit;
+end;
+$function$
+;
+
+-- signature: private.desk_visit_device(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.desk_visit_device(p_biz uuid, p_user uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select d.id from public.desk_visits v join public.desk_devices d on d.id = v.device_id
+     where p_user is not null and v.id = nullif(current_setting('kezek.desk_visit', true), '')::uuid and v.user_id = p_user and d.biz_id = p_biz
+       and v.offered_at is null and d.revoked_at is null and private.desk_visit_open(v);
+$function$
+;
+
+-- signature: private.desk_visit_open(public.desk_visits)
+CREATE OR REPLACE FUNCTION private.desk_visit_open(p_visit public.desk_visits)
+ RETURNS boolean
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_visit.id is not null and p_visit.ended_at is null
+       and clock_timestamp() < least(p_visit.last_action_at + interval '90 seconds', p_visit.opened_at + interval '10 minutes', p_visit.offered_at + interval '30 seconds');
 $function$
 ;
 
@@ -3583,6 +3699,18 @@ begin
 exception when others then
     return null;
 end;
+$function$
+;
+
+-- signature: private.range_minutes(tstzmultirange)
+CREATE OR REPLACE FUNCTION private.range_minutes(p_ranges tstzmultirange)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    -- Whole minutes that have passed, as the page counts them from the hours next to it.
+    select coalesce(floor(sum(extract(epoch from upper(r) - lower(r))) / 60), 0)::integer from unnest(p_ranges) r;
 $function$
 ;
 
@@ -5537,6 +5665,32 @@ AS $function$
 $function$
 ;
 
+-- signature: private.walk_in_can_say_here(public.walk_in_queue_entries)
+CREATE OR REPLACE FUNCTION private.walk_in_can_say_here(p_entry public.walk_in_queue_entries)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_entry.status in ('skipped', 'removed') and p_entry.closed_at > now() - interval '60 minutes'
+       and p_entry.queue_day = private.walk_in_business_day(p_entry.biz_id)
+       and (p_entry.client_here_at is null or p_entry.client_here_at < p_entry.closed_at);
+$function$
+;
+
+-- signature: private.walk_in_client_queued(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.walk_in_client_queued(p_biz uuid, p_client uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from public.walk_in_queue_entries e
+                    where e.client_id = p_client and e.status in ('waiting', 'called', 'serving')
+                      and (e.origin in ('client_app', 'client_web') or e.biz_id = p_biz));
+$function$
+;
+
 -- signature: private.walk_in_client_refusal(uuid,uuid,date)
 CREATE OR REPLACE FUNCTION private.walk_in_client_refusal(p_biz uuid, p_client uuid, p_day date)
  RETURNS text
@@ -5545,21 +5699,20 @@ CREATE OR REPLACE FUNCTION private.walk_in_client_refusal(p_biz uuid, p_client u
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 begin
-    if exists (select 1 from public.walk_in_queue_entries e
-                where e.client_id = p_client and e.status in ('waiting', 'called', 'serving')
-                  and (e.origin in ('client_app', 'client_web') or e.biz_id = p_biz)) then
-        return 'already_queued';
-    end if;
+    if private.walk_in_client_queued(p_biz, p_client) then return 'already_queued'; end if;
+    -- 20261231790000: the limits below are for joining from afar. Whoever stands at the tablet of the salon is taken, and a place taken there is not
+    -- counted; nor is one closed as «не подошёл» while its client says that they are here.
+    if private.desk_visit_device(p_biz, p_client) is not null then return null; end if;
     if (select count(*) from public.walk_in_queue_entries e
-         where e.client_id = p_client and e.origin in ('client_app', 'client_web')
+         where e.client_id = p_client and e.origin in ('client_app', 'client_web') and e.desk_device_id is null and e.client_here_at is null
            and e.status = 'skipped' and e.closed_at > now() - interval '30 days') >= 2
        and exists (select 1 from public.walk_in_queue_entries e
-                    where e.client_id = p_client and e.origin in ('client_app', 'client_web')
+                    where e.client_id = p_client and e.origin in ('client_app', 'client_web') and e.desk_device_id is null and e.client_here_at is null
                       and e.status = 'skipped' and e.closed_at > now() - interval '7 days') then
         return 'blocked';
     end if;
     if (select count(*) from public.walk_in_queue_entries e
-         where e.client_id = p_client and e.origin in ('client_app', 'client_web') and e.queue_day = p_day) >= 3 then
+         where e.client_id = p_client and e.origin in ('client_app', 'client_web') and e.desk_device_id is null and e.queue_day = p_day) >= 3 then
         return 'daily_limit';
     end if;
     return null;
@@ -5766,10 +5919,13 @@ begin
         'fits_today', v_entry.fits_today,
         'delay_min', case when v_entry.status = 'waiting' then private.walk_in_delay(v_entry.staff_id, v_entry.queue_day) end,
         'return_until', case when v_entry.status = 'skipped' and v_booking.status = 'no_show' and v_entry.closed_at > now() - interval '60 minutes'
-                                  and v_entry.queue_day = private.walk_in_business_day(v_entry.biz_id) then v_entry.closed_at + interval '60 minutes' end);
+                                  and v_entry.queue_day = private.walk_in_business_day(v_entry.biz_id) then v_entry.closed_at + interval '60 minutes' end,
+        -- 20261231790000: «Я у мастера», said after this closing.
+        'here_at', case when v_entry.client_here_at >= v_entry.closed_at then v_entry.client_here_at end);
     if p_client then
         return v_view || jsonb_build_object(
             'told_by', v_told_by,
+            'here_until', case when private.walk_in_can_say_here(v_entry) then v_entry.closed_at + interval '60 minutes' end,
             'business', (select jsonb_build_object('name', z.name, 'slug', z.slug, 'tz', private.walk_in_business_tz(z.id)) from public.businesses z where z.id = v_entry.biz_id),
             'branch', (select jsonb_build_object('name', br.name, 'address', br.address) from public.branches br where br.id = v_entry.branch_id),
             'staff', (select jsonb_build_object('id', st.id, 'name', st.full_name) from public.staff st where st.id = v_entry.staff_id));
@@ -5843,7 +5999,10 @@ begin
     end if;
     return jsonb_build_object('staff_id', p_staff, 'available', v_reason is null, 'reason', v_reason,
         'eta_start', v_start, 'position', coalesce(v_ahead, 0) + 1, 'waiting_count', coalesce(v_waiting, 0),
-        'booked_ahead', coalesce(v_booked, 0), 'delay_min', private.walk_in_delay(p_staff, p_day));
+        'booked_ahead', coalesce(v_booked, 0), 'delay_min', private.walk_in_delay(p_staff, p_day))
+        -- 20261231790000: at the tablet a master may be chosen whose shift is not open yet; the screen says so.
+        || case when p_as = 'tablet' then jsonb_build_object('shift_open',
+               private.walk_in_master_refusal(p_biz, p_branch, p_staff, 'client', p_day) is distinct from 'shift_not_open') else '{}'::jsonb end;
 end;
 $function$
 ;
@@ -5948,18 +6107,20 @@ CREATE OR REPLACE FUNCTION private.walk_in_master_refusal(p_biz uuid, p_branch u
 AS $function$
 begin
     if not exists (select 1 from public.staff s where s.id = p_staff and s.biz_id = p_biz and s.is_active and s.walk_in_enabled)
-        or (p_as = 'client' and p_staff = any(private.online_hidden_staff(p_biz, null))) then
+        or (p_as in ('client', 'tablet') and p_staff = any(private.online_hidden_staff(p_biz, null))) then
         return 'staff_unavailable';
     end if;
     if not exists (select 1 from public.resolve_staff_day(p_staff, p_day) d
                     where d.branch_id = p_branch and jsonb_array_length(coalesce(d.intervals, '[]'::jsonb)) > 0) then
         return 'not_working_today';
     end if;
-    if p_as <> 'client' then return null; end if;
+    -- 20261231790000: 'tablet' is a client who stands in the salon.
+    if p_as not in ('client', 'tablet') then return null; end if;
     -- A closed shift ends the day for clients, whether the salon asks for an open one or not.
     if private.online_day_over(p_biz, p_staff, p_day, null) then return 'shift_closed'; end if;
     -- 20261231250000: while «Финансы» are off there are no shifts, so the rule is not asked; the setting itself stays.
-    if (select b.walk_in_requires_shift from public.businesses b where b.id = p_biz) and private.business_section_on(p_biz, 'finance')
+    -- Somebody at the tablet is taken before the shift is opened: a master who forgets it would keep clients out of the system.
+    if p_as = 'client' and (select b.walk_in_requires_shift from public.businesses b where b.id = p_biz) and private.business_section_on(p_biz, 'finance')
         and not exists (select 1 from public.staff_shifts sh where sh.staff_id = p_staff and sh.shift_date = p_day and sh.status = 'open') then
         return 'shift_not_open';
     end if;
@@ -6002,7 +6163,8 @@ AS $function$
           cross join (select (now() at time zone private.walk_in_business_tz(p_biz))::date as day) today
           where (o->>'available')::boolean
           -- A master whose visit should have ended already is not free yet, whatever the plan says.
-          order by (o->>'eta_start')::timestamptz, (o->>'delay_min')::integer, (o->>'waiting_count')::integer,
+          -- 20261231790000: at the tablet, first of all one who is already at work.
+          order by coalesce((o->>'shift_open')::boolean, true) desc, (o->>'eta_start')::timestamptz, (o->>'delay_min')::integer, (o->>'waiting_count')::integer,
                    private.staff_day_minutes(st.id, today.day), md5(st.id::text || today.day::text)
           limit 1),
         (select jsonb_build_object('staff_id', null, 'available', false, 'reason', r.reason, 'eta_start', null, 'position', null, 'waiting_count', null)
@@ -12421,7 +12583,7 @@ begin
            lease_until = now() + make_interval(secs => p_lease_seconds)
      where o.id = (select c.id from public.booking_notification_outbox c
                     where c.id = p_event_id
-                      and (c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed',
+                      and (c.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed', 'queue_here',
                                             'cancel_request', 'cancel_request_declined')
                            -- 20261231220000: a booking the business moved is told at once; other confirmations wait for the cron.
                            or (c.event_type = 'confirm' and exists (select 1 from public.booking_events e
@@ -16149,6 +16311,186 @@ end;
 $function$
 ;
 
+-- signature: public.desk_close_mine(uuid)
+CREATE OR REPLACE FUNCTION public.desk_close_mine(p_user uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_visits integer;
+    v_unlocks integer;
+begin
+    update public.desk_visits set ended_at = clock_timestamp(), end_reason = 'closed' where user_id = p_user and ended_at is null;
+    get diagnostics v_visits = row_count;
+    update public.desk_unlocks set ended_at = clock_timestamp(), end_reason = 'closed' where user_id = p_user and opened_at is not null and ended_at is null;
+    get diagnostics v_unlocks = row_count;
+    return v_visits + v_unlocks > 0;
+end;
+$function$
+;
+
+-- signature: public.desk_code_state(text,uuid)
+CREATE OR REPLACE FUNCTION public.desk_code_state(p_code_hash text, p_user uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_code public.desk_codes;
+    v_device public.desk_devices;
+    v_biz public.businesses;
+    v_branch public.branches;
+    v_visit public.desk_visits;
+    v_unlock public.desk_unlocks;
+    v_day date;
+    v_busy uuid;
+begin
+    select c.* into v_code from public.desk_codes c where c.code_hash = p_code_hash and c.created_at > clock_timestamp() - interval '30 minutes';
+    if not found then return jsonb_build_object('status', 'old'); end if;
+    select d.* into v_device from public.desk_devices d where d.id = v_code.device_id;
+    if private.desk_device_refusal(v_device) is not null then return jsonb_build_object('status', 'off'); end if;
+    if coalesce(v_device.door_seen_at, '-infinity') < now() - interval '1 minute' then
+        update public.desk_devices set door_seen_at = now() where id = v_device.id;
+    end if;
+    select z.* into v_biz from public.businesses z where z.id = v_device.biz_id;
+    select b.* into v_branch from public.branches b where b.id = v_device.branch_id;
+    select v.* into v_visit from public.desk_visits v where v.device_id = v_device.id and v.ended_at is null;
+    select u.* into v_unlock from public.desk_unlocks u where u.device_id = v_device.id and u.opened_at is not null and u.ended_at is null;
+    v_busy := case when private.desk_visit_open(v_visit) then v_visit.user_id when private.desk_unlock_busy(v_unlock) then v_unlock.user_id end;
+    v_day := private.walk_in_business_day(v_biz.id);
+    return jsonb_build_object('status', 'ready', 'business_name', v_biz.name, 'business_slug', v_biz.slug, 'branch_name', v_branch.name,
+        'device_name', v_device.name, 'time_zone', private.walk_in_business_tz(v_biz.id),
+        -- Whether clients may join here now, and how many masters still take somebody today.
+        'queue', v_biz.is_approved is true and v_biz.walk_in_queue_mode <> 'off',
+        'masters', (select count(*) from public.staff s where s.biz_id = v_biz.id and s.is_active and private.walk_in_day_end(s.id, v_day) > now()
+                       and private.walk_in_master_refusal(v_biz.id, v_branch.id, s.id, 'tablet', v_day) is null),
+        'busy', v_busy is not null and v_busy is distinct from p_user,
+        -- The work screen does not ask the door: silent and busy is not asleep.
+        'asleep', v_busy is null and v_device.last_seen_at < clock_timestamp() - interval '75 seconds',
+        'person', case when p_user is not null then jsonb_build_object(
+            'name', private.desk_first_name(p_user), 'phone', private.client_contact_phone(p_user) is not null,
+            -- The team chooses the number that stands on the tablet, so only the code it shows now is good for them.
+            'team', private.desk_person(v_branch.id, p_user),
+            'numbers', case when private.desk_person(v_branch.id, p_user) and v_code.refused_at is null and v_code.created_at > clock_timestamp() - interval '10 minutes'
+                                 and not exists (select 1 from public.desk_codes n where n.device_id = v_device.id and n.created_at > v_code.created_at)
+                            then to_jsonb(private.desk_code_numbers(v_code)) end,
+            -- The screen this person has opened, and whether the tablet shows it already.
+            'opened', case when v_busy = p_user then case when private.desk_visit_open(v_visit) then jsonb_build_object('as', 'client', 'shown', v_visit.offered_at is null)
+                                                          else jsonb_build_object('as', 'work', 'shown', v_unlock.offered_at is null) end end,
+            'queued', (select jsonb_build_object('entry_id', e.id, 'status', e.status, 'business_name', z.name, 'staff_name', s.full_name, 'here', e.branch_id = v_branch.id)
+                         from public.walk_in_queue_entries e join public.businesses z on z.id = e.biz_id join public.staff s on s.id = e.staff_id
+                        where e.client_id = p_user and e.status in ('waiting', 'called', 'serving') and (e.origin in ('client_app', 'client_web') or e.biz_id = v_biz.id)
+                        order by e.biz_id = v_biz.id desc, e.joined_at limit 1),
+            -- Booked for today, also when the time has just come: there is nothing to do at the tablet.
+            'booking', (select jsonb_build_object('start_at', b.start_at, 'staff_name', s.full_name)
+                          from public.bookings b left join public.staff s on s.id = b.staff_id
+                         where b.client_id = p_user and b.biz_id = v_biz.id and b.source is distinct from 'walk_in' and b.status = 'confirmed' and b.for_other is not true
+                           and b.end_at > now() and (b.start_at at time zone private.walk_in_business_tz(v_biz.id))::date = v_day
+                         order by b.start_at limit 1)) end);
+end;
+$function$
+;
+
+-- signature: public.desk_code_use(text,uuid,text,integer,text,text,text)
+CREATE OR REPLACE FUNCTION public.desk_code_use(p_code_hash text, p_user uuid, p_as text, p_number integer, p_name text, p_phone text, p_locale text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_code public.desk_codes;
+    v_device public.desk_devices;
+    v_visit public.desk_visits;
+    v_unlock public.desk_unlocks;
+    v_now timestamptz := clock_timestamp();
+    v_locale text := case when p_locale in ('ru', 'ky', 'en') then p_locale else 'ru' end;
+    v_name text := nullif(btrim(left(btrim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:][:space:]]+', ' ', 'g')), 100)), '');
+    v_phone text;
+    v_id uuid;
+begin
+    if p_user is null or p_as is null or p_as not in ('client', 'work') then raise exception using errcode = '22023', message = 'DESK_COMMAND'; end if;
+    -- One opening at a time: the tablet, then its screens.
+    select d.* into v_device from public.desk_codes c join public.desk_devices d on d.id = c.device_id where c.code_hash = p_code_hash for no key update of d;
+    select c.* into v_code from public.desk_codes c where c.code_hash = p_code_hash and c.created_at > v_now - interval '30 minutes';
+    if not found or p_as = 'work' and (v_code.refused_at is not null or v_code.created_at < v_now - interval '10 minutes'
+            or exists (select 1 from public.desk_codes n where n.device_id = v_code.device_id and n.created_at > v_code.created_at)) then
+        raise exception using errcode = 'P0002', message = 'DESK_QR_OLD';
+    end if;
+    if private.desk_device_refusal(v_device) is not null then raise exception using errcode = 'PT403', message = 'DESK_OFF'; end if;
+
+    if p_as = 'work' then
+        if not private.desk_person(v_device.branch_id, p_user) then raise exception using errcode = '42501', message = 'DESK_NOT_TEAM'; end if;
+        if v_code.number is distinct from p_number then
+            -- An answer, not an error: the refusal has to stay. The code is no good for the team any more, for clients it is.
+            update public.desk_codes set refused_at = v_now where code_hash = p_code_hash;
+            return jsonb_build_object('status', 'wrong_number');
+        end if;
+    else
+        if not private.desk_account_works(p_user) then raise exception using errcode = '42501', message = 'DESK_FORBIDDEN'; end if;
+        if not exists (select 1 from public.businesses z where z.id = v_device.biz_id and z.is_approved is true and z.walk_in_queue_mode <> 'off') then
+            raise exception using errcode = 'P0001', message = 'WALK_IN_DISABLED';
+        end if;
+        if private.walk_in_client_queued(v_device.biz_id, p_user) then raise exception using errcode = 'P0001', message = 'WALK_IN_ALREADY_QUEUED'; end if;
+        if nullif(btrim(p_phone), '') is not null then
+            v_phone := public.normalize_booking_phone(left(p_phone, 40));
+            if v_phone is null then raise exception using errcode = 'P0001', message = 'WALK_IN_PHONE_INVALID'; end if;
+        elsif private.client_contact_phone(p_user) is null then
+            raise exception using errcode = 'P0001', message = 'WALK_IN_PHONE_REQUIRED';
+        end if;
+        if private.desk_first_name(p_user) is null and (v_name is null or split_part(v_name, ' ', 1) ~ '[@0-9]') then
+            raise exception using errcode = 'P0001', message = 'DESK_NAME_REQUIRED';
+        end if;
+    end if;
+
+    -- Somebody else is at the tablet. One's own screen, of either kind, gives way.
+    select v.* into v_visit from public.desk_visits v where v.device_id = v_device.id and v.ended_at is null for update;
+    select u.* into v_unlock from public.desk_unlocks u where u.device_id = v_device.id and u.opened_at is not null and u.ended_at is null for update;
+    if v_visit.user_id <> p_user and private.desk_visit_open(v_visit) or v_unlock.user_id <> p_user and private.desk_unlock_busy(v_unlock) then
+        raise exception using errcode = 'P0001', message = 'DESK_TAKEN';
+    end if;
+    if v_device.last_seen_at < v_now - interval '75 seconds' and not coalesce(private.desk_unlock_busy(v_unlock), false) then
+        raise exception using errcode = 'P0001', message = 'DESK_ASLEEP';
+    end if;
+
+    if p_as = 'client' then
+        if v_name is not null or v_phone is not null then
+            insert into public.profiles as p (id, full_name, phone)
+                select u.id, coalesce(v_name, u.raw_user_meta_data->>'full_name', u.email, 'Пользователь'), v_phone from auth.users u where u.id = p_user
+                on conflict (id) do update set
+                    full_name = case when v_name is not null and private.desk_first_name(p.id) is null then excluded.full_name else p.full_name end,
+                    phone = case when v_phone is not null and public.normalize_booking_phone(p.phone) is null then excluded.phone else p.phone end;
+        end if;
+        update public.desk_unlocks set ended_at = v_now, end_reason = 'replaced' where id = v_unlock.id;
+        -- Pressed again: the same screen, with what is chosen on it. A page that has lost it gets it back.
+        update public.desk_visits set offered_at = v_now, last_action_at = v_now, locale = v_locale
+         where id = v_visit.id and user_id = p_user and private.desk_visit_open(v_visit) returning id into v_id;
+        if v_id is null then
+            update public.desk_visits set ended_at = v_now, end_reason = 'replaced' where id = v_visit.id;
+            insert into public.desk_visits(device_id, user_id, locale, opened_at, offered_at, last_action_at) values (v_device.id, p_user, v_locale, v_now, v_now, v_now);
+        end if;
+    else
+        update public.desk_visits set ended_at = v_now, end_reason = 'replaced' where id = v_visit.id;
+        update public.desk_unlocks set offered_at = v_now, locale = v_locale
+         where id = v_unlock.id and user_id = p_user and pin_set_at is null and private.desk_unlock_open(v_unlock) returning id into v_id;
+        if v_id is null then
+            update public.desk_unlocks set ended_at = v_now, end_reason = 'replaced' where id = v_unlock.id;
+            delete from public.desk_unlocks u where u.biz_id = v_device.biz_id and u.requested_at < now() - interval '180 days';
+            insert into public.desk_unlocks(device_id, biz_id, branch_id, user_id, requested_at, opened_at, last_action_at, offered_at, locale)
+                values (v_device.id, v_device.biz_id, v_device.branch_id, p_user, v_now, v_now, v_now, v_now, v_locale);
+        end if;
+    end if;
+    -- The tablet asks every two seconds from now on, if it did not yet.
+    update public.desk_devices set door_seen_at = now() where id = v_device.id;
+    return jsonb_build_object('status', 'open');
+end;
+$function$
+;
+
 -- signature: public.desk_command(text,uuid,text,jsonb)
 CREATE OR REPLACE FUNCTION public.desk_command(p_key_hash text, p_unlock uuid, p_command text, p_args jsonb)
  RETURNS jsonb
@@ -16266,6 +16608,144 @@ end;
 $function$
 ;
 
+-- signature: public.desk_day(uuid,uuid,date,uuid)
+CREATE OR REPLACE FUNCTION public.desk_day(p_biz uuid, p_branch uuid, p_day date, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text;
+    v_today date;
+    v_from timestamptz;
+    v_to timestamptz;
+    v_master record;
+    v_work tstzmultirange;
+    v_passed tstzmultirange;
+    v_free tstzmultirange;
+    v_visits jsonb;
+    v_counts jsonb;
+    v_now jsonb;
+    v_staff jsonb := '[]'::jsonb;
+begin
+    if p_actor is null or not exists (select 1 from public.branches b where b.id = p_branch and b.biz_id = p_biz) or not private.booking_team_access(p_actor, p_biz, p_branch) then
+        raise exception using errcode = '42501', message = 'DESK_FORBIDDEN';
+    end if;
+    v_tz := public.finance_business_timezone(p_biz);
+    v_today := (now() at time zone v_tz)::date;
+    -- Without a day it is today, as the salon has it.
+    p_day := coalesce(p_day, v_today);
+    if p_day not between v_today - 92 and v_today then raise exception using errcode = '22023', message = 'DESK_DAY'; end if;
+    v_from := p_day::timestamp at time zone v_tz;
+    v_to := (p_day + 1)::timestamp at time zone v_tz;
+
+    for v_master in
+        select s.id, s.full_name, coalesce(d.intervals, '[]'::jsonb) as intervals, coalesce(d.breaks, '[]'::jsonb) as breaks, coalesce(nullif(btrim(d.tz), ''), v_tz) as tz,
+               sh.status as shift, sh.opened_at, case when sh.status = 'closed' then sh.closed_at end as closed_at
+          from public.staff s
+          left join lateral (select x.intervals, x.breaks, x.tz from public.resolve_staff_day(s.id, p_day) x where x.branch_id = p_branch limit 1) d on true
+          left join public.staff_shifts sh on sh.staff_id = s.id and sh.shift_date = p_day and sh.branch_id = p_branch
+         where s.biz_id = p_biz and (s.is_active and jsonb_array_length(coalesce(d.intervals, '[]'::jsonb)) > 0 or sh.id is not null
+                or exists (select 1 from public.bookings b where b.staff_id = s.id and b.branch_id = p_branch and b.start_at >= v_from and b.start_at < v_to and b.status in ('confirmed', 'paid', 'no_show'))
+                or exists (select 1 from public.walk_in_queue_entries e where e.staff_id = s.id and e.branch_id = p_branch and e.queue_day = p_day))
+         order by s.full_name, s.id
+    loop
+        select coalesce(range_agg(tstzrange(w.a, w.z, '[)')) filter (where not w.pause and w.z > w.a), '{}'::tstzmultirange)
+             - coalesce(range_agg(tstzrange(w.a, w.z, '[)')) filter (where w.pause and w.z > w.a), '{}'::tstzmultirange) into v_work
+          from (select (p_day + (i.item->>'start')::time) at time zone v_master.tz as a, (p_day + (i.item->>'end')::time) at time zone v_master.tz as z, i.pause
+                  from (select x as item, false as pause from jsonb_array_elements(v_master.intervals) x union all select x, true from jsonb_array_elements(v_master.breaks) x) i) w;
+        if isempty(v_work) and v_master.opened_at is not null then v_work := tstzmultirange(tstzrange(v_master.opened_at, greatest(v_master.opened_at, coalesce(v_master.closed_at, v_to)), '[)')); end if;
+        v_passed := case when v_master.opened_at > least(now(), v_master.closed_at) then '{}'::tstzmultirange
+                         else v_work * tstzmultirange(tstzrange(v_master.opened_at, least(now(), v_master.closed_at), '[)')) end;
+
+        select v_passed - coalesce(range_agg(tstzrange(v.a, v.z, '[)')), '{}'::tstzmultirange),
+               coalesce(jsonb_agg(jsonb_build_object('start_at', v.a, 'end_at', v.z, 'queue', v.queue) order by v.a), '[]'::jsonb)
+          into v_free, v_visits
+          from (select case when e.id is null then b.start_at else coalesce(e.serving_at, e.called_at, b.start_at) end as a, e.id is not null as queue,
+                       case when e.id is null then b.end_at when e.status = 'serving' then now()
+                            -- «Готово» was not pressed: the queue closed it later, so the visit is taken as it was planned.
+                            when e.close_reason in ('stale', 'day_ended') then b.end_at else e.closed_at end as z
+                  from public.bookings b left join public.walk_in_queue_entries e on e.booking_id = b.id
+                 where b.staff_id = v_master.id and b.start_at >= v_from - interval '1 day' and b.start_at < v_to and b.end_at > v_from
+                   and b.status in ('confirmed', 'paid') and (e.id is null or e.status in ('serving', 'done') and e.queue_day = p_day)) v
+         where v.z > v.a;
+
+        select jsonb_build_object(
+                   'served', count(*) filter (where v.place is null and v.status = 'paid' or v.place in ('serving', 'done')),
+                   'unmarked', count(*) filter (where v.place is null and v.status = 'confirmed' and v.end_at <= now()),
+                   'ahead', count(*) filter (where v.place is null and v.status = 'confirmed' and v.end_at > now()),
+                   'waiting', count(*) filter (where v.place in ('waiting', 'called')),
+                   'no_show', count(*) filter (where v.place is null and v.status = 'no_show' or v.place = 'skipped'),
+                   'left', count(*) filter (where v.place = 'left'),
+                   'removed', count(*) filter (where v.place = 'removed'),
+                   'expired', count(*) filter (where v.place = 'expired'),
+                   -- How those who were received, are booked or wait have come: together they make the first four.
+                   'ways', jsonb_build_object(
+                       'online', count(*) filter (where v.counted and v.way = 'online'), 'phone', count(*) filter (where v.counted and v.way = 'phone'),
+                       'tablet', count(*) filter (where v.counted and v.way = 'tablet'), 'master', count(*) filter (where v.counted and v.way = 'master'),
+                       'team', count(*) filter (where v.counted and v.way = 'team')))
+          into v_counts
+          from (select b.status::text as status, b.end_at, e.status as place, coalesce(e.status in ('waiting', 'called', 'serving', 'done'), b.status in ('confirmed', 'paid')) as counted,
+                       -- Who made it: the history says since 20261231290000, before that the booking itself.
+                       case when c.actor_role = 'client' or c.actor_role is null and (e.origin in ('client_app', 'client_web') or e.id is null and b.created_via = 'online')
+                                then case when e.id is null then 'online' when e.desk_device_id is not null then 'tablet' else 'phone' end
+                            when c.actor_role = 'master' or c.actor_role is null and e.origin = 'staff' then 'master'
+                            else 'team' end as way
+                  from public.bookings b left join public.walk_in_queue_entries e on e.booking_id = b.id
+                  left join lateral (select x.actor_role from public.booking_events x where x.booking_id = b.id and x.kind = 'created' limit 1) c on true
+                 where b.staff_id = v_master.id and b.branch_id = p_branch
+                   and (e.queue_day = p_day or e.id is null and b.start_at >= v_from and b.start_at < v_to and b.status in ('confirmed', 'paid', 'no_show'))
+                   and b.start_at >= v_from - interval '1 day' and b.start_at < v_to + interval '1 day') v;
+
+        v_now := null;
+        if p_day = v_today then
+            select jsonb_build_object('state', case e.status when 'serving' then 'queue' else 'called' end, 'since', case e.status when 'serving' then e.serving_at else e.called_at end,
+                       'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), '')))
+              into v_now
+              from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id left join public.profiles p on p.id = e.client_id
+             where e.staff_id = v_master.id and e.queue_day = p_day and e.status in ('serving', 'called') order by e.status = 'serving' desc, e.called_at, e.id limit 1;
+            if v_now is null and v_master.shift is distinct from 'closed' then
+                select jsonb_build_object('state', 'booking', 'since', b.start_at, 'until', b.end_at, 'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), '')))
+                  into v_now
+                  from public.bookings b left join public.profiles p on p.id = b.client_id
+                 where b.staff_id = v_master.id and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid') and b.start_at <= now() and b.end_at > now()
+                   and b.start_at > now() - interval '1 day' order by b.start_at, b.id limit 1;
+            end if;
+            v_now := coalesce(v_now, case
+                when v_master.shift = 'closed' then jsonb_build_object('state', 'over', 'since', v_master.closed_at)
+                when isempty(v_work) then jsonb_build_object('state', 'off')
+                when now() < lower(v_work) then jsonb_build_object('state', 'before', 'until', lower(v_work))
+                when now() >= upper(v_work) then jsonb_build_object('state', 'over', 'since', upper(v_work))
+                when not v_work @> now() then jsonb_build_object('state', 'break', 'until', (select min(lower(r)) from unnest(v_work) r where lower(r) > now()))
+                else jsonb_build_object('state', 'free', 'since', (select max(lower(r)) from unnest(v_free) r), 'until', (
+                    select min(b.start_at) from public.bookings b where b.staff_id = v_master.id and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid')
+                       and b.start_at > now() and b.start_at < v_to)) end);
+        end if;
+
+        v_staff := v_staff || jsonb_build_array(jsonb_build_object('id', v_master.id, 'name', v_master.full_name,
+            'shift', v_master.shift, 'shift_opened_at', v_master.opened_at, 'shift_closed_at', v_master.closed_at,
+            'work', (select coalesce(jsonb_agg(jsonb_build_object('start_at', lower(r), 'end_at', upper(r)) order by lower(r)), '[]'::jsonb) from unnest(v_work) r),
+            'visits', v_visits,
+            'gaps', (select coalesce(jsonb_agg(jsonb_build_object('start_at', lower(r), 'end_at', upper(r)) order by lower(r)), '[]'::jsonb) from unnest(v_free) r where upper(r) - lower(r) >= interval '15 minutes'),
+            'work_min', private.range_minutes(v_passed), 'free_min', private.range_minutes(v_free), 'now', v_now, 'counts', v_counts));
+    end loop;
+
+    return jsonb_build_object('day', p_day, 'today', v_today, 'time_zone', v_tz, 'at', now(),
+        -- Whether this salon opens shifts at all: without «Финансы» there are none, and «смена не открыта» would be said to nobody.
+        'shifts', private.business_section_on(p_biz, 'finance'),
+        'queue', (select z.walk_in_queue_mode <> 'off' from public.businesses z where z.id = p_biz),
+        'staff', v_staff,
+        -- «Я у мастера» against a place that is still closed. One the master has brought back is not here.
+        'claims', coalesce((select jsonb_agg(jsonb_build_object('entry_id', e.id, 'status', e.status, 'closed_at', e.closed_at, 'said_at', e.client_here_at, 'staff_name', s.full_name,
+                       'tablet', e.desk_device_id is not null, 'called', e.call_count > 0,
+                       'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), ''))) order by e.client_here_at desc, e.id)
+              from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id join public.staff s on s.id = e.staff_id left join public.profiles p on p.id = e.client_id
+             where e.branch_id = p_branch and e.queue_day = p_day and e.status in ('skipped', 'removed') and e.client_here_at >= e.closed_at), '[]'::jsonb));
+end;
+$function$
+;
+
 -- signature: public.desk_device_change(uuid,uuid,uuid,text,text)
 CREATE OR REPLACE FUNCTION public.desk_device_change(p_biz uuid, p_actor uuid, p_device uuid, p_action text, p_name text DEFAULT NULL::text)
  RETURNS boolean
@@ -16297,6 +16777,65 @@ begin
     insert into public.desk_log(biz_id, action, actor_id, device_id)
         values (p_biz, case p_action when 'disconnect' then 'disconnected' when 'unblock' then 'unblocked' else 'renamed' end, p_actor, p_device);
     return true;
+end;
+$function$
+;
+
+-- signature: public.desk_door_code(text,text,text,integer)
+CREATE OR REPLACE FUNCTION public.desk_door_code(p_key_hash text, p_page_hash text, p_code_hash text, p_number integer)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_device public.desk_devices := private.desk_device(p_key_hash);
+begin
+    update public.desk_devices set door_page = p_page_hash where id = v_device.id;
+    update public.desk_visits v set ended_at = clock_timestamp(), end_reason = 'idle' where v.device_id = v_device.id and v.ended_at is null and not private.desk_visit_open(v);
+    delete from public.desk_visits where id in (select v.id from public.desk_visits v where v.opened_at < now() - interval '1 day' for update skip locked);
+    delete from public.desk_codes c where c.device_id = v_device.id and c.created_at < clock_timestamp() - interval '30 minutes';
+    insert into public.desk_codes(code_hash, device_id, number) values (p_code_hash, v_device.id, p_number);
+    return true;
+end;
+$function$
+;
+
+-- signature: public.desk_door(text,text,uuid,boolean)
+CREATE OR REPLACE FUNCTION public.desk_door(p_key_hash text, p_page_hash text, p_showing uuid, p_active boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_device public.desk_devices := private.desk_device(p_key_hash);
+    v_opened jsonb;
+begin
+    -- Another window of the same browser shows the QR now, or somebody has copied the key: this one stops and says so.
+    if v_device.door_page is distinct from p_page_hash then return jsonb_build_object('moved', true); end if;
+    -- «На связи» for the phone: written at most four times a minute.
+    if v_device.last_seen_at < now() - interval '15 seconds' then update public.desk_devices set last_seen_at = now() where id = v_device.id; end if;
+    if p_showing is not null then
+        update public.desk_visits v set offered_at = null, last_action_at = clock_timestamp()
+         where v.id = p_showing and v.device_id = v_device.id and (p_active or v.offered_at is not null) and private.desk_visit_open(v);
+        update public.desk_unlocks u set offered_at = null where u.id = p_showing and u.device_id = v_device.id and u.offered_at is not null;
+    end if;
+    select o.opened into v_opened from (
+        select jsonb_build_object('as', 'client', 'id', v.id, 'name', private.desk_first_name(v.user_id), 'locale', v.locale) as opened
+          from public.desk_visits v where v.device_id = v_device.id and v.ended_at is null and v.offered_at is not null and v.id is distinct from p_showing and private.desk_visit_open(v)
+        union all
+        select jsonb_build_object('as', 'work', 'id', u.id, 'name', private.booking_actor_name(u.user_id, u.biz_id), 'locale', u.locale)
+          from public.desk_unlocks u where u.device_id = v_device.id and u.opened_at is not null and u.ended_at is null
+           and u.offered_at > clock_timestamp() - interval '30 seconds' and u.id is distinct from p_showing and private.desk_unlock_open(u)) o limit 1;
+    return jsonb_build_object('moved', false, 'opened', v_opened,
+        -- What the page shows has been closed: from the phone, by the next person, by its term.
+        'over', p_showing is not null and not exists (select 1 from public.desk_visits v where v.id = p_showing and v.device_id = v_device.id and private.desk_visit_open(v))
+                and not exists (select 1 from public.desk_unlocks u where u.id = p_showing and u.device_id = v_device.id and private.desk_unlock_open(u)),
+        -- The code on the tablet is no good for the team any more (another number was chosen), or there is none: the page asks for a new one at once.
+        'renew', coalesce((select c.refused_at is not null from public.desk_codes c where c.device_id = v_device.id order by c.created_at desc limit 1), true),
+        -- How many seconds ago a phone looked at the code: the page asks more often after that, and does not change the code while somebody is pressing.
+        'seen', extract(epoch from now() - v_device.door_seen_at)::integer);
 end;
 $function$
 ;
@@ -16414,6 +16953,11 @@ begin
                       from (select s.user_id, s.branch_id from public.staff s where s.biz_id = p_biz and s.is_active and s.user_id is not null
                             union all select p_actor, null) x order by x.user_id, x.branch_id nulls last) t), '[]'::jsonb),
         'without_account', (select count(*) from public.staff s where s.biz_id = p_biz and s.is_active and s.user_id is null),
+        -- 20261231790000: who opened the work screen, on which tablet, until when.
+        'openings', coalesce((
+            select jsonb_agg(jsonb_build_object('name', private.booking_actor_name(o.user_id, p_biz), 'device_name', (select d.name from public.desk_devices d where d.id = o.device_id),
+                       'opened_at', o.opened_at, 'until', least(o.ended_at, o.last_action_at + interval '3 minutes', o.opened_at + interval '60 minutes')) order by o.opened_at desc, o.id)
+              from (select * from public.desk_unlocks x where x.biz_id = p_biz and x.opened_at is not null order by x.requested_at desc, x.id limit 20) o), '[]'::jsonb),
         'log', coalesce((
             select jsonb_agg(jsonb_build_object('action', l.action, 'at', l.created_at, 'actor_name', private.booking_actor_name(l.actor_id, p_biz),
                        'target_name', private.booking_actor_name(l.target_user_id, p_biz), 'device_name', (select d.name from public.desk_devices d where d.id = l.device_id)) order by l.created_at desc, l.id)
@@ -16679,6 +17223,94 @@ begin
                         from (select a.user_id from public.branch_admins a where a.branch_id = b.id union select d.user_id from public.desk_people d where d.branch_id = b.id) x
                        where private.desk_person(b.id, x.user_id)) p), '[]'::jsonb))
           from public.businesses z join public.branches b on b.id = v_device.branch_id where z.id = v_device.biz_id);
+end;
+$function$
+;
+
+-- signature: public.desk_visit_close(text,uuid)
+CREATE OR REPLACE FUNCTION public.desk_visit_close(p_key_hash text, p_visit uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.desk_visits v set ended_at = clock_timestamp(), end_reason = 'closed'
+      from public.desk_device_keys k where k.key_hash = p_key_hash and v.device_id = k.device_id and v.id = p_visit and v.ended_at is null;
+    return found;
+end;
+$function$
+;
+
+-- signature: public.desk_visit_context(text,uuid)
+CREATE OR REPLACE FUNCTION public.desk_visit_context(p_key_hash text, p_visit uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_visit public.desk_visits := private.desk_visit_begin(p_key_hash, p_visit);
+begin
+    perform set_config('kezek.desk_visit', '', true);
+    return (select jsonb_build_object('biz_id', z.id, 'branch_id', b.id, 'business_name', z.name, 'branch_name', b.name, 'time_zone', private.walk_in_business_tz(z.id),
+                'name', private.desk_first_name(v_visit.user_id), 'locale', v_visit.locale,
+                'last_service_ids', coalesce((select jsonb_agg(s.id order by i.ord) from (
+                        select l.id, l.service_id from public.bookings l where l.client_id = v_visit.user_id and l.biz_id = z.id and l.branch_id = b.id and l.status in ('confirmed', 'paid')
+                           and l.for_other is not true and l.start_at <= now() order by l.start_at desc limit 1) last
+                    cross join lateral (select x.service_id, x.order_index as ord from public.booking_services x where x.booking_id = last.id
+                                        union all select last.service_id, 0 where not exists (select 1 from public.booking_services x where x.booking_id = last.id)) i
+                    join public.services s on s.id = i.service_id and s.active is true and s.branch_id = b.id), '[]'::jsonb))
+              from public.desk_devices d join public.businesses z on z.id = d.biz_id join public.branches b on b.id = d.branch_id where d.id = v_visit.device_id);
+end;
+$function$
+;
+
+-- signature: public.desk_visit_join(text,uuid,uuid,uuid,uuid[])
+CREATE OR REPLACE FUNCTION public.desk_visit_join(p_key_hash text, p_visit uuid, p_request_id uuid, p_staff uuid, p_service_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_device public.desk_devices := private.desk_device(p_key_hash);
+    v_visit public.desk_visits;
+    v_result jsonb;
+begin
+    -- The row first: a repeat that comes while the first request still runs waits here and then finds the place.
+    perform 1 from public.desk_visits v where v.id = p_visit and v.device_id = v_device.id for update;
+    select jsonb_build_object('entry', private.walk_in_entry_view(e.id, true), 'replayed', true) into v_result
+      from public.desk_visits v join public.walk_in_queue_entries e on e.client_id = v.user_id and e.desk_device_id = v.device_id
+     where v.id = p_visit and v.device_id = v_device.id and v.end_reason = 'joined' and e.request_id = p_request_id;
+    if found then return v_result; end if;
+    v_visit := private.desk_visit_begin(p_key_hash, p_visit);
+    v_result := public.walk_in_join(p_request_id, jsonb_build_object('biz_id', v_device.biz_id, 'branch_id', v_device.branch_id, 'staff_id', p_staff, 'service_ids', to_jsonb(p_service_ids)),
+        v_visit.user_id, 'client_web');
+    update public.desk_visits set ended_at = clock_timestamp(), end_reason = 'joined' where id = p_visit;
+    perform set_config('kezek.desk_visit', '', true);
+    return v_result;
+end;
+$function$
+;
+
+-- signature: public.desk_visit_preview(text,uuid,uuid,uuid[])
+CREATE OR REPLACE FUNCTION public.desk_visit_preview(p_key_hash text, p_visit uuid, p_staff uuid, p_service_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_visit public.desk_visits := private.desk_visit_begin(p_key_hash, p_visit);
+    v_device public.desk_devices;
+    v_result jsonb;
+begin
+    select d.* into strict v_device from public.desk_devices d where d.id = v_visit.device_id;
+    v_result := public.walk_in_preview(v_device.biz_id, v_device.branch_id, p_staff, p_service_ids, v_visit.user_id, 'client_web');
+    perform set_config('kezek.desk_visit', '', true);
+    return v_result;
 end;
 $function$
 ;
@@ -26819,7 +27451,32 @@ AS $function$
     select coalesce(jsonb_agg(private.walk_in_entry_view(e.id, true) order by e.joined_at desc), '[]'::jsonb)
       from public.walk_in_queue_entries e
      where p_client is not null and e.client_id = p_client
-       and (e.status in ('waiting', 'called', 'serving') or e.closed_at > now() - interval '30 minutes');
+       and (e.status in ('waiting', 'called', 'serving') or e.closed_at > now() - interval '60 minutes');
+$function$
+;
+
+-- signature: public.walk_in_client_here(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.walk_in_client_here(p_entry_id uuid, p_client uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_entry public.walk_in_queue_entries;
+    v_event uuid;
+begin
+    select e.* into v_entry from public.walk_in_queue_entries e where e.id = p_entry_id and p_client is not null and e.client_id = p_client for no key update;
+    if not found then raise exception using errcode = 'P0002', message = 'WALK_IN_NOT_FOUND'; end if;
+    if private.walk_in_can_say_here(v_entry) then
+        update public.walk_in_queue_entries set client_here_at = now() where id = v_entry.id;
+        v_event := private.walk_in_enqueue(v_entry.booking_id, 'queue_here');
+    elsif coalesce(v_entry.client_here_at < v_entry.closed_at, true) then
+        raise exception using errcode = 'P0001', message = 'WALK_IN_INVALID_TRANSITION';
+    end if;
+    return jsonb_build_object('entry', private.walk_in_entry_view(v_entry.id, true), 'notify_event_id', v_event);
+end;
 $function$
 ;
 
@@ -27132,6 +27789,8 @@ declare
     v_branch_lon double precision;
     v_distance double precision;
     v_own_phone text;
+    v_desk uuid;
+    v_event uuid;
 begin
     if p_request_id is null or p_actor is null or p_payload is null or jsonb_typeof(p_payload) <> 'object'
         or octet_length(p_payload::text) > 8192 or p_origin is null or v_as not in ('client', 'reception', 'staff') then
@@ -27179,6 +27838,8 @@ begin
     end if;
     if v_as = 'client' then
         v_client := p_actor;
+        -- 20261231790000: the tablet of the salon at which the client stands, or null.
+        v_desk := private.desk_visit_device(v_biz_id, p_actor);
     else
         perform private.walk_in_assert_actor(v_biz_id, v_branch, v_staff, p_actor, v_as);
         v_phone_e164 := public.normalize_booking_phone(v_phone);
@@ -27195,7 +27856,7 @@ begin
         end if;
     end if;
     select * into v_biz from public.businesses where id = v_biz_id;
-    if v_biz.is_approved is not true or v_biz.walk_in_queue_mode = 'off' or (v_as = 'client' and v_biz.walk_in_queue_mode <> 'clients') then
+    if v_biz.is_approved is not true or v_biz.walk_in_queue_mode = 'off' or (v_as = 'client' and v_desk is null and v_biz.walk_in_queue_mode <> 'clients') then
         raise exception using errcode = 'P0001', message = 'WALK_IN_DISABLED';
     end if;
     v_services := private.walk_in_services(v_biz_id, v_branch, v_service_ids);
@@ -27204,7 +27865,7 @@ begin
     if v_as = 'client' then
         -- Near the branch (the formula and accuracy allowance of opening a shift, 20261208090000).
         select br.lat, br.lon into v_branch_lat, v_branch_lon from public.branches br where br.id = v_branch;
-        if v_biz.walk_in_join_radius_m is not null and v_branch_lat is not null and v_branch_lon is not null then
+        if v_desk is null and v_biz.walk_in_join_radius_m is not null and v_branch_lat is not null and v_branch_lon is not null then
             if v_lat is null or v_lon is null or v_lat not between -90 and 90 or v_lon not between -180 and 180 then
                 raise exception using errcode = 'P0001', message = 'WALK_IN_LOCATION_REQUIRED';
             end if;
@@ -27257,7 +27918,7 @@ begin
     perform 1 from public.staff st where st.id = any(v_candidates) order by st.id for update;
     -- The places as they are this minute, not as the last run of the cron left them.
     perform private.walk_in_replan(c, v_day) from unnest(v_candidates) c;
-    select coalesce(jsonb_agg(private.walk_in_evaluate(v_biz_id, v_branch, c, v_services, v_as, v_day) order by c), '[]'::jsonb)
+    select coalesce(jsonb_agg(private.walk_in_evaluate(v_biz_id, v_branch, c, v_services, case when v_desk is null then v_as else 'tablet' end, v_day) order by c), '[]'::jsonb)
       into v_options from unnest(v_candidates) c;
     if v_staff is not null then
         v_best := v_options->0;
@@ -27285,11 +27946,11 @@ begin
     end if;
     begin
         insert into public.walk_in_queue_entries(biz_id, branch_id, staff_id, booking_id, queue_day, client_id, client_phone_e164,
-                                                 origin, created_by, request_id, request_hash, duration_min)
+                                                 origin, created_by, request_id, request_hash, duration_min, desk_device_id)
         -- The number of a guest the desk added is one person in one queue. A client who joined is known by the account: a number somebody
         -- else typed must not keep them out, nor tell them who waits here.
         values (v_biz_id, v_branch, v_staff, v_booking, v_day, v_client, case when v_as <> 'client' then v_phone_e164 end,
-                p_origin, p_actor, p_request_id, v_hash, v_minutes)
+                p_origin, p_actor, p_request_id, v_hash, v_minutes, v_desk)
         returning id into v_entry;
     exception when unique_violation then
         raise exception using errcode = 'P0001', message = 'WALK_IN_ALREADY_QUEUED';
@@ -27304,9 +27965,9 @@ begin
     -- 20261231290000: who joined or was added, by whom.
     perform private.booking_created_event(v_booking, p_actor, 'queue', v_as = 'client');
     if v_as = 'client' then
-        perform private.walk_in_enqueue(v_booking, 'queue_joined');
+        v_event := private.walk_in_enqueue(v_booking, 'queue_joined');
     end if;
-    return jsonb_build_object('entry', private.walk_in_entry_view(v_entry, v_as = 'client'), 'replayed', false);
+    return jsonb_build_object('entry', private.walk_in_entry_view(v_entry, v_as = 'client'), 'replayed', false, 'notify_event_id', v_event);
 end;
 $function$
 ;
@@ -27354,6 +28015,7 @@ declare
     v_best jsonb;
     v_starts jsonb := '{}'::jsonb;
     v_more jsonb := '{}'::jsonb;
+    v_desk uuid;
 begin
     if p_biz is null or p_branch is null or p_actor is null or v_as not in ('client', 'reception', 'staff')
         or (v_as = 'staff' and p_staff is null) then
@@ -27367,8 +28029,10 @@ begin
     end if;
     v_services := private.walk_in_services(p_biz, p_branch, p_service_ids);
     select * into v_biz from public.businesses where id = p_biz;
+    -- 20261231790000: the tablet of the salon at which the client stands, or null.
+    if v_as = 'client' then v_desk := private.desk_visit_device(p_biz, p_actor); end if;
     v_day := private.walk_in_business_day(p_biz);
-    if v_biz.is_approved is not true or v_biz.walk_in_queue_mode = 'off' or (v_as = 'client' and v_biz.walk_in_queue_mode <> 'clients') then
+    if v_biz.is_approved is not true or v_biz.walk_in_queue_mode = 'off' or (v_as = 'client' and v_desk is null and v_biz.walk_in_queue_mode <> 'clients') then
         v_reason := 'disabled';
     elsif v_as = 'client' then
         v_reason := private.walk_in_client_refusal(p_biz, p_actor, v_day);
@@ -27377,7 +28041,7 @@ begin
         return jsonb_build_object('staff_id', p_staff, 'available', false, 'reason', v_reason, 'eta_start', null,
             'position', null, 'waiting_count', null, 'options', '[]'::jsonb);
     end if;
-    if v_as = 'client' then
+    if v_as = 'client' and v_desk is null then
         -- 20261231690000: what a client weighs before joining: the first time that can be booked today for the same visit (with each
         -- master, and the earliest of them), and their own booking here later today (the queue does not replace it).
         select coalesce(jsonb_object_agg(f.staff_id, f.first_start), '{}'::jsonb) into v_starts
@@ -27393,7 +28057,7 @@ begin
                                and (b.start_at at time zone private.walk_in_business_tz(p_biz))::date = v_day
                              order by b.start_at limit 1));
     end if;
-    select coalesce(jsonb_agg(private.walk_in_evaluate(p_biz, p_branch, st.id, v_services, v_as, v_day) order by st.id), '[]'::jsonb)
+    select coalesce(jsonb_agg(private.walk_in_evaluate(p_biz, p_branch, st.id, v_services, case when v_desk is null then v_as else 'tablet' end, v_day) order by st.id), '[]'::jsonb)
       into v_options
       from public.staff st
      where st.biz_id = p_biz and st.is_active is true
@@ -27405,7 +28069,7 @@ begin
         return v_best || v_more || jsonb_build_object('options', '[]'::jsonb);
     end if;
     -- Only masters who work in this branch today are options of «any master».
-    select coalesce(jsonb_agg(case when v_as = 'client' then o || jsonb_build_object('online_start', v_starts->(o->>'staff_id')) else o end), '[]'::jsonb)
+    select coalesce(jsonb_agg(case when v_as = 'client' and v_desk is null then o || jsonb_build_object('online_start', v_starts->(o->>'staff_id')) else o end), '[]'::jsonb)
       into v_options
       from jsonb_array_elements(v_options) o where o->>'reason' is distinct from 'not_working_today' and o->>'reason' is distinct from 'staff_unavailable';
     return private.walk_in_pick(p_biz, v_options) || v_more || jsonb_build_object('options', v_options);
@@ -27430,7 +28094,7 @@ begin
       left join public.walk_in_queue_entries e on e.booking_id = o.booking_id
      where o.id = p_event_id;
     if not found then return 'queue_entry_removed'; end if;
-    if v_type not in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed') then
+    if v_type not in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed', 'queue_here') then
         raise exception using errcode = '22023', message = 'INVALID_WALK_IN_EVENT';
     end if;
     if v_status is null then return 'queue_entry_removed'; end if;
@@ -27438,10 +28102,12 @@ begin
               when 'queue_joined' then v_status in ('waiting', 'called', 'serving')
               when 'queue_next' then v_status = 'waiting'
               when 'queue_called' then v_status = 'called'
+              -- 20261231790000: brought back meanwhile, there is nothing to tell.
+              when 'queue_here' then v_status in ('skipped', 'removed')
               else v_status in ('skipped', 'removed', 'expired') end) then
         return 'queue_state_changed';
     end if;
-    if v_type in ('queue_next', 'queue_called') and v_created < now() - interval '30 minutes' then
+    if v_type in ('queue_next', 'queue_called', 'queue_here') and v_created < now() - interval '30 minutes' then
         return 'queue_message_stale';
     end if;
     return null;

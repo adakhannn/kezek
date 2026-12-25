@@ -1188,7 +1188,8 @@ language sql
 immutable
 set search_path = pg_catalog
 as $$
-    select coalesce(round(sum(extract(epoch from upper(r) - lower(r))) / 60), 0)::integer from unnest(p_ranges) r;
+    -- Whole minutes that have passed, as the page counts them from the hours next to it.
+    select coalesce(floor(sum(extract(epoch from upper(r) - lower(r))) / 60), 0)::integer from unnest(p_ranges) r;
 $$;
 
 -- How long a master worked is said roughly: the schedule without the breaks, from the moment the shift was opened to the moment it was closed (or now); on a day

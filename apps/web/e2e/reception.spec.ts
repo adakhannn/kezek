@@ -302,7 +302,7 @@ test('ресепшен: планшет, телефоны клиентов, ра�
         expect(sent).toBeGreaterThan(1);
         await tablet.unroute('**/api/reception/visit/join');
         await newcomer.waitForURL(/\/cabinet\/queue\?entry=/, { timeout: 60_000 });
-        const places = await salon.admin.from('walk_in_queue_entries').select('id, client_name').eq('client_id', salon.newcomer.id);
+        const places = await salon.admin.from('walk_in_queue_entries').select('id').eq('client_id', salon.newcomer.id);
         expect(places.data, JSON.stringify(places.error)).toHaveLength(1);
         const profile = await salon.admin.from('profiles').select('full_name, phone').eq('id', salon.newcomer.id).single();
         expect(profile.data).toEqual({ full_name: 'Жаныл Асанова', phone: salon.newNumber });
@@ -476,26 +476,41 @@ test('ресепшен: планшет, телефоны клиентов, ра�
         await scan(master, tablet);
         const ask = '**/api/queue/desk?**';
         await master.route(ask, (route) => route.abort());
+        // A page that waits for nothing asks nothing: it finds out when the phone is taken out again.
+        await master.evaluate(() => window.dispatchEvent(new Event('online')));
         await expect(master.getByTestId('desk-phone-offline')).toBeVisible({ timeout: 60_000 });
         await master.unroute(ask);
         await expect(master.getByTestId('desk-phone-offline')).toHaveCount(0, { timeout: 60_000 });
     });
 
-    await test.step('по-киргизски и по-английски', async () => {
-        for (const [locale, name] of [['ky', 'Кыргызча'], ['en', 'English'], ['ru', 'Русский']] as const) {
+    await test.step('по-киргизски и по-английски: у входа — язык планшета, на рабочем экране — язык аккаунта сотрудника', async () => {
+        const masterSpeaks = async (locale: 'ru' | 'ky' | 'en') => {
+            const { error } = await salon.admin.from('profiles').update({ preferred_locale: locale }).eq('id', salon.master.id);
+            if (error) throw new Error(`E2E locale: ${error.message}`);
+            await speak(master.context(), locale);
+        };
+        const pick = async (name: string, title: string) => {
             await tablet.getByTestId('language-trigger').click();
             await tablet.getByRole('menuitemradio', { name }).click();
-            if (locale === 'ru') break;
+            await expect(door).toContainText(title, { timeout: 30_000 });
+        };
+        for (const [locale, name, title, tab, opened] of [
+            ['ky', 'Кыргызча', 'Кезекке туруу', 'Жазылуулар', 'Жумуш экраны ачылды'], ['en', 'English', 'Join the queue', 'Bookings', 'The work screen is open'],
+        ] as const) {
+            await pick(name, title);
             await shots(tablet, `door-${locale}`);
-            await speak(master.context(), locale);
+            await masterSpeaks(locale);
             await openWork(master, tablet);
+            await expect(tablet.getByTestId('reception-open')).toContainText(tab, { timeout: 30_000 });
+            await expect(master.getByTestId('desk-phone')).toContainText(opened, { timeout: 30_000 });
             await shots(tablet, `work-${locale}`);
             await shots(master, `phone-work-open-${locale}`, HAND);
             await master.getByTestId('desk-phone-close').click();
-            await expect(door).toBeVisible({ timeout: 60_000 });
+            // The work screen leaves its language behind it: the tablet is back to the one of the hall.
+            await expect(door).toContainText(title, { timeout: 60_000 });
         }
-        await speak(master.context(), 'ru');
-        await expect(door).toContainText('Встать в очередь', { timeout: 30_000 });
+        await masterSpeaks('ru');
+        await pick('Русский', 'Встать в очередь');
     });
 
     await test.step('личный аккаунт, открытый в этом браузере позже, закрывает ресепшен', async () => {

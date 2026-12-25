@@ -263,7 +263,8 @@ begin
     if jsonb_array_length(v_json) is distinct from 2 or v_json #>> '{0,device_name}' is distinct from 'Probe tablet' or v_json #>> '{0,until}' is null then raise exception 'PROBE: the openings are %', v_json; end if;
 
     -- ------------------------------------------------ the day of the branch
-    foreach v_user in array array[v_master, v_outsider, v_client, v_platform, null::uuid] loop
+    -- The support of the platform is not a stranger: it sees the day as it sees the bookings (private.booking_team_access).
+    foreach v_user in array array[v_master, v_outsider, v_client, null::uuid] loop
         if pg_temp.said(format('select public.desk_day(%L, %L, %L, %L)::text', v_biz, v_branch, v_today, v_user)) is distinct from 'DESK_FORBIDDEN' then raise exception 'PROBE: the day of the branch is open to a stranger'; end if;
     end loop;
     v_json := public.desk_day(v_biz, v_branch, null, v_admin);
