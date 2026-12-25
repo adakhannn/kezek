@@ -132,7 +132,7 @@
 | [Администратор бизнеса и общий ноутбук «Ресепшен»](design/ADMIN_AND_RECEPTION.md) | `docs/design/ADMIN_AND_RECEPTION.md` |
 | [Client design direction (app and website)](design/CLIENT_DESIGN_DIRECTION.md) | `docs/design/CLIENT_DESIGN_DIRECTION.md` |
 | [Client redesign plan — work packages](design/CLIENT_REDESIGN_PLAN.md) | `docs/design/CLIENT_REDESIGN_PLAN.md` |
-| [Ресепшен по QR](design/RECEPTION_BY_QR.md) | `docs/design/RECEPTION_BY_QR.md` |
+| [Ресепшен: планшет в салоне и телефон клиента](design/RECEPTION_BY_QR.md) | `docs/design/RECEPTION_BY_QR.md` |
 | [График работы в Kezek: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
 | [«Итоги недели» — еженедельная сводка владельцу (31 декабря 2026)](digest/WEEKLY_DIGEST.md) | `docs/digest/WEEKLY_DIGEST.md` |
 | [Публичная оферта для бизнесов (тарифы Kezek) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
