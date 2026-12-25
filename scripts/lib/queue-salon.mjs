@@ -141,6 +141,24 @@ export async function withQueueSalon({ masters, clients, noPhone = [] }, body) {
                        jsonb_build_object('day', jsonb_build_object('intervals', jsonb_build_array(jsonb_build_object('start', '00:00', 'end',
                            to_char((now() at time zone ${lit(tz)}) + interval '${minutes} minutes', 'HH24:MI'))), 'breaks', '[]'::jsonb)),
                        coalesce(max(revision), 0) + 1, private.day_off_system_actor() from public.staff_schedule_versions where staff_id = ${lit(id(master))};`),
+            /** A tablet of the reception in this branch. `code` shows a new QR and gives its hash, `door` asks what a phone has opened. */
+            tablet: () => {
+                const hash = () => randomUUID().replaceAll('-', '').repeat(2);
+                const [key, page, claim, pair] = Array.from({ length: 4 }, hash);
+                sql(`insert into public.desk_businesses(biz_id) values (${lit(B)}) on conflict do nothing;`);
+                service(`select public.desk_pair_start(${lit(claim)}, ${lit(pair)});
+                    select public.desk_pair_approve(${lit(B)}, ${lit(id('owner'))}, ${lit(pair)}, ${lit(A)}, 'Планшет');
+                    select public.desk_pair_claim(${lit(claim)}, ${lit(key)});`);
+                return {
+                    key,
+                    code: () => {
+                        const code = hash();
+                        service(`select public.desk_door_code(${lit(key)}, ${lit(page)}, ${lit(code)}, 47);`);
+                        return code;
+                    },
+                    door: (showing = null, active = false) => serviceJson(`select public.desk_door(${lit(key)}, ${lit(page)}, ${lit(showing)}, ${active});`),
+                };
+            },
             financeOff: off => sql(off
                 ? `insert into public.business_sections(biz_id, section, is_on) values (${lit(B)}, 'finance', false) on conflict (biz_id, section) do update set is_on = false;`
                 : `insert into public.business_sections(biz_id, section, is_on) values (${lit(B)}, 'finance', true) on conflict (biz_id, section) do update set is_on = true;`),
@@ -150,6 +168,9 @@ export async function withQueueSalon({ masters, clients, noPhone = [] }, body) {
         const inBiz = `(select id from public.bookings where biz_id = ${biz})`;
         const result = run(`set session_replication_role = replica;
             delete from public.walk_in_queue_entries where biz_id = ${biz};
+            ${['desk_codes', 'desk_visits', 'desk_device_keys'].map(table =>
+                `delete from public.${table} where device_id in (select id from public.desk_devices where biz_id = ${biz});`).join(' ')}
+            ${['desk_pairings', 'desk_unlocks', 'desk_log', 'desk_devices', 'desk_businesses'].map(table => `delete from public.${table} where biz_id = ${biz};`).join(' ')}
             delete from public.booking_events where biz_id = ${biz};
             delete from public.booking_notification_outbox where booking_id in ${inBiz};
             delete from public.booking_services where booking_id in ${inBiz};

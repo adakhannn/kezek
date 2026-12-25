@@ -1045,5 +1045,34 @@ await withQueueSalon({ masters: crowd, clients: ['c1'] }, async q => {
     });
 });
 
+// The tablet of the reception (docs/RECEPTION_DESK.md): what it does step by step is in scripts/sql/probe-reception-by-phone.sql, here are the same seconds.
+await withQueueSalon({ masters: ['a', 'b'], clients: ['c1', 'c2', 'c3', 'c4', 'c5'] }, async q => {
+    const { S, id } = q;
+    const tablet = q.tablet();
+    const said = one => (one.code === 0 ? 'ok' : /ERROR:\s+(\S+)/.exec(one.err)?.[1] ?? one.err);
+    const press = (code, client) => asyncSql(asService(`select public.desk_code_use(${lit(code)}, ${lit(id(client))}, 'client', null, null, null, 'ru');`));
+
+    await check('the tablet: five phones press at the same second, it opens for one of them', async () => {
+        const code = tablet.code();
+        const answers = await Promise.all(['c1', 'c2', 'c3', 'c4', 'c5'].map(client => press(code, client)));
+        assert.deepEqual(answers.map(said).sort(), ['DESK_TAKEN', 'DESK_TAKEN', 'DESK_TAKEN', 'DESK_TAKEN', 'ok']);
+    });
+
+    await check('the tablet asks twice and the phone of the same person joins at the same second: one place', async () => {
+        const visit = tablet.door().opened.id;
+        const person = sql(`select user_id from public.desk_visits where id = ${lit(visit)};`);
+        const join = asService(`select public.desk_visit_join(${lit(tablet.key)}, ${lit(visit)}, ${lit(randomUUID())}, ${lit(id('a'))}, ${lit(`{${S.s30}}`)}::uuid[]);`);
+        const afar = asService(`select public.walk_in_join(${lit(randomUUID())}, ${json({ biz_id: q.B, branch_id: q.A, staff_id: id('b'), service_ids: [S.s30] })}, ${lit(person)}, 'client_web');`);
+        const [first, second, phone] = await Promise.all([join, join, afar].map(asyncSql));
+        assert.equal(sql(`select count(*) from public.walk_in_queue_entries where client_id = ${lit(person)};`), '1');
+        assert.deepEqual([said(first), said(second), said(phone)], said(phone) === 'ok'
+            ? ['WALK_IN_ALREADY_QUEUED', 'WALK_IN_ALREADY_QUEUED', 'ok'] : ['ok', 'ok', 'WALK_IN_ALREADY_QUEUED']);
+        if (said(phone) === 'ok') return;
+        const [one, two] = [first, second].map(answer => JSON.parse(answer.out));
+        assert.equal(one.entry.id, two.entry.id, 'both say the same place');
+        assert.deepEqual([one.replayed, two.replayed].sort(), [false, true]);
+    });
+});
+
 if (failed.length) throw new Error(`queue and slots: ${failed.length} of ${failed.length + cases.length} cases failed`);
 console.log(`PASS queue and slots: ${cases.length} cases\n  ${cases.join('\n  ')}`);

@@ -12,7 +12,8 @@
 // scripts/sql/probe-queue-and-slots.sql (the live queue next to bookings by time),
 // scripts/sql/probe-login-code-delivery.sql (whether a WhatsApp sign-in code was delivered),
 // scripts/sql/probe-administrators.sql (who invites an administrator and what one may do),
-// scripts/sql/probe-branch-closures.sql (a branch closed for dates) scripts/sql/probe-reception-desk.sql (the laptop of a salon) and scripts/sql/probe-retire-admin-role.sql (the old role admin) and
+// scripts/sql/probe-branch-closures.sql (a branch closed for dates), scripts/sql/probe-reception-desk.sql (the laptop of a salon),
+// scripts/sql/probe-reception-by-phone.sql (the tablet opened from a phone), scripts/sql/probe-retire-admin-role.sql (the old role admin) and
 // scripts/sql/probe-a11-step2.sql (the rights of every role after the old keys left the policies), scripts/sql/probe-hidden-services.sql (who reads a switched-off service), each in a
 // transaction that is rolled back, then two people at once on rows it commits and deletes. Local stack only (the guard of
 // run-sql-tests.mjs); KEZEK_PSQL_DOCKER=<db container> runs psql inside that container. CI: db_bootstrap.
@@ -41,7 +42,7 @@ for (const [file, ownTransaction] of [
     ['sql/probe-schedule-conflict-lists.sql', true], ['sql/probe-guest-booking-language.sql', true],
     ['sql/probe-management-rights.sql', true], ['sql/probe-close-day-later.sql', true], ['sql/probe-booking-author.sql', true],
     ['sql/probe-administrators.sql', true], ['sql/probe-branch-closures.sql', true],
-    ['sql/probe-reception-desk.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
+    ['sql/probe-reception-desk.sql', true], ['sql/probe-reception-by-phone.sql', true], ['sql/probe-retire-manager-role.sql', true], ['sql/probe-retire-admin-role.sql', true], ['sql/probe-a11-step2.sql', true], ['sql/probe-hidden-services.sql', true], ['sql/probe-login-code-delivery.sql', true],
     ['sql/probe-client-phone.sql', true], ['sql/probe-booking-client-note.sql', true], ['sql/probe-correct-booking-status.sql', true], ['sql/probe-sold-package-name.sql', true], ['sql/probe-queue-and-slots.sql', true],
 ]) {
     const checks = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');

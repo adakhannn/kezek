@@ -12,11 +12,13 @@
 //   - the letters to the owner: one for each block, repeated until it is sent;
 //   - the screen: 3 minutes, 60 minutes, one person at a time, the clock of the moment and not of the transaction;
 //   - a disconnected laptop, a removed person and a new PIN against a command that is already running: whoever commits first wins, nothing after it.
+// The tablet opened from a phone (20261231790000) needs the queue: scripts/sql/probe-reception-by-phone.sql and scripts/test-queue-and-slots-db.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { assertLiveFunctions, installOnlineRules, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
+import { deskByPhoneSql } from './lib/reception-desk-access.cjs';
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const hash = (text) => createHash('sha256').update(text).digest('hex');
@@ -60,6 +62,10 @@ create table walk_in_queue_entries(id uuid primary key, branch_id uuid, staff_id
         await sql(`set check_function_bodies = off; ${liveFunctionSql(Object.keys(catalog).find((name) => name.replace(/^public\./, '') === signature))}`);
     }
     await sql(fs.readFileSync(new URL('../supabase/migrations/20261231320000_reception_desk.sql', import.meta.url), 'utf8').replace(/\r/g, ''));
+    // 20261231790000: the owner needs no mark for the work screen, and the history knows a client at the tablet.
+    await sql(deskByPhoneSql());
+    for (const signature of ['private.desk_visit_open(public.desk_visits)', 'private.desk_visit_device(uuid,uuid)', 'private.desk_event()', 'private.desk_rights_follow()',
+        'public.desk_overview(uuid,uuid,text)']) await sql(`set check_function_bodies = off; ${liveFunctionSql(signature)}`);
     // 20261231740000: a closed shift ends the day for clients, not for the desk.
     await installOnlineRules(sql);
     // 20261231690000: the laptop passes on the new commands of the live queue (the queue itself is tested on the full chain).
@@ -75,7 +81,7 @@ insert into user_global_roles select '${platform}', id from roles;`);
 
     // ---- Who may call what
     const tables = "pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname ~ '^desk_'";
-    assert.equal(await value(`select count(*) from ${tables}`), '8');
+    assert.equal(await value(`select count(*) from ${tables}`), '10');
     assert.equal(await value(`select count(*) from ${tables} and (not c.relrowsecurity or exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r
         where has_table_privilege(r, c.oid, 'select,insert,update,delete,truncate')))`), '0');
     for (const role of ['anon', 'authenticated']) await refused(`set role ${role}; select desk_session('${hash('x')}', null, '${LABEL}')`, /permission denied/);
