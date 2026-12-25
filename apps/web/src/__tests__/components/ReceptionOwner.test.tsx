@@ -42,7 +42,7 @@ const today: DeskDay = {
     ],
 };
 const page = (over: Partial<Parameters<typeof ReceptionPageClient>[0]> = {}) => (
-    <ReceptionPageClient overview={view} timeZone="Asia/Bishkek" today="2026-12-25" first={{ branch: 'b1', wanted: null, day: today }} {...over} />
+    <ReceptionPageClient bizId="biz" overview={view} timeZone="Asia/Bishkek" today="2026-12-25" first={{ branch: 'b1', wanted: null, day: today }} {...over} />
 );
 
 beforeAll(() => { AbortSignal.timeout ??= () => new AbortController().signal; });
@@ -158,20 +158,22 @@ describe('the tablets and the people', () => {
     beforeEach(() => { fetchMock.mockImplementation((url: string) => reply({ ok: true, data: url.endsWith('preview') ? { created_at: '2026-12-17T04:00:00Z', expires_at: '2026-12-17T04:10:00Z' } : { changed: true } })); });
 
     it('the owner sees the code checked before the tablet is connected to a named branch', async () => {
-        render(<DeskSettings view={view} timeZone="Asia/Bishkek" />);
+        render(<DeskSettings bizId="biz" view={view} timeZone="Asia/Bishkek" />);
         fireEvent.click(screen.getByRole('button', { name: 'Подключить планшет' }));
         fireEvent.change(screen.getByLabelText(t('receptionOwner.code')), { target: { value: 'nn4p ye9a' } });
         fireEvent.change(screen.getByLabelText(t('receptionOwner.deviceName')), { target: { value: 'У входа' } });
         fireEvent.click(screen.getByRole('button', { name: t('receptionOwner.check') }));
         expect(await screen.findByText(/Подключить его к филиалу «Центр»\?/)).toBeTruthy();
         expect(calls()).toEqual([['/api/dashboard/reception/pairing/preview', 'POST', { code: 'nn4p ye9a' }]]);
+        // Another tab may have opened another business: the server is told which one this page is about.
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({ headers: { 'x-kezek-biz-id': 'biz', 'content-type': 'application/json' } });
         fireEvent.click(screen.getByRole('button', { name: t('receptionOwner.approve') }));
         await screen.findByText(t('receptionOwner.connected'));
         expect(calls()[1]).toEqual(['/api/dashboard/reception/pairing/approve', 'POST', { code: 'nn4p ye9a', branch_id: 'b1', name: 'У входа' }]);
     });
 
     it('adds all masters of the branch and removes only whom the owner added', async () => {
-        render(<DeskSettings view={view} timeZone="Asia/Bishkek" />);
+        render(<DeskSettings bizId="biz" view={view} timeZone="Asia/Bishkek" />);
         fireEvent.click(screen.getByRole('button', { name: t('receptionOwner.addAll') }));
         await waitFor(() => expect(calls()).toEqual([['/api/dashboard/reception/people', 'PUT', { branch_id: 'b1', user_ids: ['u3', 'u4'], on: true }]]));
         // «Эля» is an administrator of the branch.
@@ -183,7 +185,7 @@ describe('the tablets and the people', () => {
     });
 
     it('allows a closed tablet again, and tells who opened the work screen', async () => {
-        render(<DeskSettings view={view} timeZone="Asia/Bishkek" />);
+        render(<DeskSettings bizId="biz" view={view} timeZone="Asia/Bishkek" />);
         fireEvent.click(screen.getByRole('button', { name: t('receptionOwner.unblock') }));
         await waitFor(() => expect(calls()).toEqual([['/api/dashboard/reception/devices/d1', 'PATCH', { action: 'unblock' }]]));
         expect(screen.getByText(t('receptionOwner.openings')).closest('details')?.textContent).toContain('Айгуль24 дек. • 11:00–11:12 · Планшет');

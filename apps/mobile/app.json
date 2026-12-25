@@ -89,6 +89,11 @@
               "scheme": "https",
               "host": "kezek.vercel.app",
               "pathPrefix": "/rr/"
+            },
+            {
+              "scheme": "https",
+              "host": "kezek.vercel.app",
+              "pathPrefix": "/q/"
             }
           ],
           "category": [

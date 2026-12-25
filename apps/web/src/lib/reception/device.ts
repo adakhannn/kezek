@@ -7,7 +7,7 @@ import type { NextResponse } from 'next/server';
 import { PAGE_HEADER } from './doorTypes';
 
 /**
- * The laptop's own secret (docs/RECEPTION_DESK.md). It is not a session of an account: a random key in a cookie that the browser sends to
+ * The tablet's own secret (docs/RECEPTION_DESK.md). It is not a session of an account: a random key in a cookie that the browser sends to
  * /api/reception only, and only its sha256 is in the database. Nothing but the files of this folder reads the cookie.
  */
 export const DEVICE_COOKIE = '__Secure-kezek-desk';
@@ -51,7 +51,7 @@ export function readPage(req: Request): string | null {
 /** Which secret something was made with, 48 bits of HMAC: whether two secrets are the same, and nothing else about them. The SQL of the desk asks for it. */
 export const secretLabel = (secret: string): string => createHmac('sha256', secret).update('desk-pin-secret-label').digest('hex').slice(0, 12);
 
-/** The key of the laptop follows from the secret it keeps while it waits, so a repeated request after a lost answer gets the same one. */
+/** The key of the tablet follows from the secret it keeps while it waits, so a repeated request after a lost answer gets the same one. */
 export const keyOfClaim = (claim: string, secret: string) => createHmac('sha256', secret).update(`desk-key:${claim}`).digest('base64url');
 
 function readCookie(req: Request, name: string): string | null {

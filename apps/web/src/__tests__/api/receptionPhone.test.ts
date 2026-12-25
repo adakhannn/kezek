@@ -6,6 +6,7 @@ jest.mock('server-only', () => ({}), { virtual: true });
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn(), resolveOptionalRequestUser: jest.fn(), hasBearerAuthorization: jest.fn(() => false) }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(async () => ({ bizId: mockBiz, userId: 'owner' })) }));
+jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn(async () => true) }));
 jest.mock('@/lib/businessManagerAccess', () => ({ managerAccessToBusiness: jest.fn() }));
 jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 jest.mock('@/lib/serverMessages', () => ({ ...jest.requireActual('@/lib/serverMessages'), requestLocale: jest.fn(async () => 'ky') }));
@@ -21,12 +22,14 @@ jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebu
 import { NextResponse } from 'next/server';
 
 import { GET as ownerDay } from '@/app/api/dashboard/reception/day/route';
+import { GET as overview } from '@/app/api/dashboard/reception/route';
 import { POST as here } from '@/app/api/queue/[id]/here/route';
 import { DELETE as closeMine, GET as look, POST as open } from '@/app/api/queue/desk/route';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { checkMemoryRateLimits, checkRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { hashDoorCode, newDoorCode } from '@/lib/reception/device';
 import { hasBearerAuthorization, resolveOptionalRequestUser, resolveRequestAuthContext } from '@/lib/requestAuthContext';
+import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
 import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 
@@ -44,8 +47,8 @@ const rpc = jest.fn((name: string, args: Record<string, unknown>) => {
     return Promise.resolve({ data: null, error: null, ...answers[name]?.(args) });
 });
 let branches: Array<{ id: string; biz_id: string }>;
-const from = () => {
-    let rows = branches;
+const from = (table: string) => {
+    let rows: Array<{ id: string }> = table === 'businesses' ? [{ id: mockBiz, tz: 'Asia/Almaty' } as { id: string }] : branches;
     const query = { select: () => query, eq: (name: 'id', value: string) => { rows = rows.filter((row) => row[name] === value); return query; }, maybeSingle: async () => ({ data: rows[0] ?? null, error: null }) };
     return query;
 };
@@ -167,8 +170,58 @@ describe('«Я у мастера»', () => {
     });
 });
 
+describe('the tablets and the people for the app of the owner', () => {
+    const read = async (query = `?biz_id=${mockBiz}`) => { const response = await overview(get(`/api/dashboard/reception${query}`)); return [response.status, await response.json()]; };
+    const DESK = { enabled: true, devices: [], branches: [{ id: BRANCH, name: 'Центр', people: [] }], team: [], without_account: 0, openings: [], log: [] };
+
+    it('come with the time zone of the business that is asked about, whatever business is the current one', async () => {
+        answers.desk_overview = () => ({ data: DESK });
+        expect(await read()).toEqual([200, { ok: true, data: { ...DESK, time_zone: 'Asia/Almaty' } }]);
+        expect(isBusinessOwner).toHaveBeenCalledWith(expect.objectContaining({ userId: 'person', bizId: mockBiz }));
+        expect(calls).toEqual([{ name: 'desk_overview', args: { p_biz: mockBiz, p_actor: 'person', p_label: expect.any(String) } }]);
+        expect((await read(''))[0]).toBe(400);
+    });
+
+    it('a command for another business than the one that is open now changes nothing', async () => {
+        const { PATCH } = await import('@/app/api/dashboard/reception/devices/[id]/route');
+        const { PUT } = await import('@/app/api/dashboard/reception/people/route');
+        const send = (method: string, body: unknown, biz: string) => new Request('http://localhost/api', { method, headers: { 'content-type': 'application/json', 'x-kezek-biz-id': biz }, body: JSON.stringify(body) });
+        const both = (biz: string) => Promise.all([
+            PATCH(send('PATCH', { action: 'disconnect' }, biz), { params: Promise.resolve({ id: ENTRY }) }), PUT(send('PUT', { branch_id: BRANCH, user_ids: [EVENT], on: true }, biz)),
+        ].map(async (response) => answer(await response)));
+        expect(await both(uuid(9))).toEqual([[409, 'business_mismatch'], [409, 'business_mismatch']]);
+        expect(calls).toEqual([]);
+        expect(await both(mockBiz)).toEqual([[200, undefined], [200, undefined]]);
+        expect(calls.map(({ name }) => name).sort()).toEqual(['desk_device_change', 'set_desk_people']);
+    });
+
+    it('whoever has no reception hears only that: a business without it, somebody who is not the owner, a server without the secret', async () => {
+        const nothing = [200, { ok: true, data: { enabled: false } }];
+        answers.desk_overview = () => ({ data: { enabled: false } });
+        expect(await read()).toEqual(nothing);
+        jest.mocked(isBusinessOwner).mockResolvedValueOnce(false);
+        expect(await read()).toEqual(nothing);
+        delete process.env.DESK_PIN_SECRET;
+        expect(await read()).toEqual(nothing);
+        expect(calls).toHaveLength(1);
+    });
+
+    it('a failure is not «no reception»', async () => {
+        answers.desk_overview = () => ({ error: { message: 'connection lost', code: '08006' } });
+        expect(await read()).toEqual([500, expect.objectContaining({ ok: false, error: 'internal' })]);
+    });
+});
+
 describe('the day of the reception for the owner', () => {
     const day = (query: string) => ownerDay(get(`/api/dashboard/reception/day${query}`));
+
+    it('is asked again every half a minute, so it is counted in memory only', async () => {
+        await day(`?branch_id=${BRANCH}`);
+        expect(withRateLimit).not.toHaveBeenCalled();
+        jest.mocked(checkMemoryRateLimits).mockReturnValueOnce({ success: false } as never);
+        expect((await day(`?branch_id=${BRANCH}`)).status).toBe(429);
+        expect(calls).toHaveLength(1);
+    });
 
     it('is read for a branch of the own business; without a day it is today', async () => {
         expect(await (await day(`?branch_id=${BRANCH}`)).json()).toEqual({ ok: true, data: { day: '2026-12-25' } });

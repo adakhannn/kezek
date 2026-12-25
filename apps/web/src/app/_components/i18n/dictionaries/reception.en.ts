@@ -162,7 +162,7 @@ export const receptionEn = {
     'receptionDay.state.closed': 'Shift closed at {time}',
     'receptionDay.state.off': 'Not working today',
     'receptionDay.day': 'The day',
-    'receptionDay.dayHint': 'Dark on the bar: time with a client. Light: working time with nobody in Kezek. If the master was seeing somebody then, that client is not in the system.',
+    'receptionDay.dayHint': 'Thick line: time with a client. Thin line: working time with nobody in Kezek. If the master was seeing somebody then, that client is not in the system.',
     'receptionDay.nobodyToday': 'Nobody works in this branch today.',
     'receptionDay.nobodyDay': 'Nobody worked here on this day.',
     'receptionDay.total.served': 'Received',

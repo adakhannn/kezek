@@ -27,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<{ 
     const wanted = day < today ? day : null;
     return (
         <ReceptionPageClient
+            bizId={bizId}
             overview={overview}
             timeZone={timeZone}
             today={today}

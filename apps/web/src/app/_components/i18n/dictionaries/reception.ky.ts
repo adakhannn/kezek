@@ -162,7 +162,7 @@ export const receptionKy = {
     'receptionDay.state.closed': 'Смена {time} жабылды',
     'receptionDay.state.off': 'Бүгүн иштебейт',
     'receptionDay.day': 'Күндүн жыйынтыгы',
-    'receptionDay.dayHint': 'Тилкедеги кочкул түс: кардар менен өткөн убакыт. Ачык түс: Kezekте эч ким болбогон жумуш убактысы. Эгер чебер ошондо кардар кабыл алса, ал кардар системада жок.',
+    'receptionDay.dayHint': 'Жоон сызык: кардар менен өткөн убакыт. Ичке сызык: Kezekте эч ким болбогон жумуш убактысы. Эгер чебер ошондо кардар кабыл алса, ал кардар системада жок.',
     'receptionDay.nobodyToday': 'Бүгүн бул филиалда эч ким иштебейт.',
     'receptionDay.nobodyDay': 'Бул күнү бул жерде эч ким иштеген эмес.',
     'receptionDay.total.served': 'Кабыл алынды',

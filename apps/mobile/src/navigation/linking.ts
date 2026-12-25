@@ -152,12 +152,19 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     stop: (stop: string) => stop,
                 },
             },
-            // A client queued themself (push { type: 'queue', event: 'queue_joined', bookingId }): the master's or
-            // the reception's live queue (docs/WALK_IN_QUEUE.md §7).
+            // A client queued themself, or says «Я у мастера» against «не подошёл» (push { type: 'queue', event:
+            // 'queue_joined' | 'queue_here', bookingId }): the master's or the salon's live queue (docs/WALK_IN_QUEUE.md §7).
             QueueLink: {
                 path: 'queue/:bookingId',
                 parse: {
                     bookingId: (bookingId: string) => bookingId,
+                },
+            },
+            // The QR on the tablet of a salon (docs/RECEPTION_DESK.md): whoever has come opens the tablet from their own phone.
+            DeskPhone: {
+                path: 'q/:code',
+                parse: {
+                    code: (code: string) => code,
                 },
             },
             // A client queue push (queue_next, queue_called, queue_closed) and links to the client's ticket.

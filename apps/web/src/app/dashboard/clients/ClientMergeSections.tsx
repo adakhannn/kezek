@@ -218,7 +218,7 @@ export function ClientMergeSections({ bizId, card, timezone, onOpenKey, onDelete
                 onClose={() => { setDeleted(null); onDeleted(); }}
                 onConfirm={() => { setDeleted(null); onDeleted(); }}
                 title={t('clients.delete.doneTitle', 'Данные клиента удалены')}
-                description={deleted ? t('clients.delete.done', 'Изменено записей: {bookings}, отзывов: {reviews}, билетов очереди: {queue}. Удалено заметок: {notes}.')
+                description={deleted ? t('clients.delete.done', 'Изменено записей: {bookings}, отзывов: {reviews}, мест в очереди: {queue}. Удалено заметок: {notes}.')
                     .replace('{bookings}', String(deleted.bookings)).replace('{reviews}', String(deleted.reviews))
                     .replace('{queue}', String(deleted.queue)).replace('{notes}', String(deleted.notes)) : undefined}
                 confirmLabel={t('clients.card.close', 'Закрыть')}

@@ -35,6 +35,7 @@ import {
     leaveQueue,
     myQueueKey,
     pickEntry,
+    sayHere,
     ticketEta,
     ticketHeadline,
     ticketTime,
@@ -70,8 +71,9 @@ export function useMyQueue({ onlyWhileActive = false }: { onlyWhileActive?: bool
  * the expected time in the salon's zone, the bookings by time that come before, how late the master is, that today
  * may not be enough, how the client will hear that it is their turn (with nothing to reach them: «Включить уведомления»),
  * the master, the branch with its address and the services; «Мастер готов — подходите» on the success tint;
- * «Выйти из очереди» after a confirmation. A ticket closed in the last 30 minutes says why. Opened from the join,
- * a client queue push (kezek://my-queue/<entryId>) and «Мои записи».
+ * «Выйти из очереди» after a confirmation. A ticket closed in the last hour says why; against «не подошёл» and a
+ * removal the client can answer «Я у мастера». Opened from the join, the tablet in the salon, a client queue push
+ * (kezek://my-queue/<entryId>) and «Мои записи».
  */
 export default function MyQueueScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'MyQueue'>>();
@@ -121,17 +123,17 @@ export default function MyQueueScreen() {
                     action={<Button title={t('cabinet.ui.retry')} onPress={() => void refetch()} size="sm" variant="outline" />}
                 />
             ) : null}
-            <QueueTicket entry={entry} onChanged={() => void refetch()} />
+            <QueueTicket entry={entry} onChanged={() => refetch()} />
         </Screen>
     );
 }
 
-export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onChanged: () => void }) {
+export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onChanged: () => unknown }) {
     const navigation = useNavigation<Navigation>();
     const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
     const { showToast } = useToast();
-    const [leaving, setLeaving] = useState(false);
+    const [sending, setSending] = useState<'leave' | 'here' | null>(null);
     const active = isActiveEntry(entry);
     const called = entry.status === 'called';
     const waiting = entry.status === 'waiting';
@@ -150,15 +152,28 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
             variant: 'danger',
         });
         if (!ok) return;
-        setLeaving(true);
+        setSending('leave');
         try {
             await leaveQueue(entry.id);
             showToast(t('queue.client.leave.done'), 'success');
         } catch (error) {
             showToast(queueErrorMessage(error, t('queue.client.leave.error'), t), 'error');
         } finally {
-            setLeaving(false);
-            onChanged();
+            await onChanged();
+            setSending(null);
+        }
+    };
+
+    /** What it led to is read from the ticket itself: «Мы сообщили мастеру и владельцу…» comes instead of the button. */
+    const here = async () => {
+        setSending('here');
+        try {
+            await sayHere(entry.id);
+        } catch (error) {
+            showToast(queueErrorMessage(error, t('queue.client.here.error'), t), 'error');
+        } finally {
+            await onChanged();
+            setSending(null);
         }
     };
 
@@ -175,6 +190,11 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                         {closedText(entry, t)}
                     </Text>
                 )}
+                {!active && (entry.here_at || entry.here_until) ? (
+                    <Text style={styles.fact} accessibilityLiveRegion="polite" testID="my-queue-here-text">
+                        {t(entry.here_at ? 'queue.client.here.done' : 'queue.client.here.hint')}
+                    </Text>
+                ) : null}
                 {active && time ? (
                     <View style={styles.timeRow}>
                         <Ionicons name="time-outline" size={18} color={colors.text.secondary} accessible={false} importantForAccessibility="no" />
@@ -183,6 +203,16 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                 ) : null}
                 {facts.map((text) => <Text key={text} style={styles.fact}>{text}</Text>)}
             </View>
+            {!active && entry.here_until ? (
+                <Button
+                    title={t('queue.client.here.button')}
+                    onPress={() => void here()}
+                    loading={sending === 'here'}
+                    disabled={sending !== null}
+                    fullWidth
+                    testID="my-queue-here"
+                />
+            ) : null}
             {waiting && !entry.fits_today ? (
                 <View testID="my-queue-not-today">
                     <FeedbackBanner variant="warning" message={t('queue.client.ticket.notToday')} />
@@ -208,8 +238,8 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                     title={t('queue.client.leave.button')}
                     onPress={() => void leave()}
                     variant="ghost"
-                    loading={leaving}
-                    disabled={leaving}
+                    loading={sending === 'leave'}
+                    disabled={sending !== null}
                     fullWidth
                     textStyle={styles.leaveText}
                     testID="my-queue-leave"
@@ -229,7 +259,7 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
 }
 
 /** How the client will hear «подходите». Whoever nothing reaches is asked to switch the notifications on: the salon calls once. */
-function ToldBy({ by, onEnabled }: { by: QueueToldBy; onEnabled: () => void }) {
+function ToldBy({ by, onEnabled }: { by: QueueToldBy; onEnabled: () => unknown }) {
     const { user } = useAuth();
     const { t } = useLanguage();
     const { enable, busy } = useEnablePush(user?.id);

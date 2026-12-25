@@ -15,8 +15,8 @@ export type QueueLinkTarget =
     | { kind: 'booking' };
 
 /**
- * Where a «queue_joined» push leads (a client queued themself, docs/WALK_IN_QUEUE.md §7): the master of the
- * ticket to their workspace with the «Очередь» block, a manager of the business to «Записи» on «Очередь».
+ * Where a «queue_joined» or «queue_here» push leads (a client queued themself, or says «Я у мастера» against «не
+ * подошёл», docs/WALK_IN_QUEUE.md §7): the master of the ticket to their workspace with the «Очередь» block, a manager of the business to «Записи» on «Очередь».
  * Anything unreadable falls back to the booking, the screen every build opened for a push before.
  */
 export async function resolveQueueLink(bookingId: string, userId: string | null | undefined): Promise<QueueLinkTarget> {

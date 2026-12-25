@@ -102,12 +102,14 @@ export type RootStackParamList = {
      * return reminders CONTRACT §5B); no sign-in needed. stop=1 (the «Больше не напоминать» link) opens the opt-out.
      */
     ReturnReminder: { token: string; stop?: string };
-    /** A «queue_joined» push (kezek://queue/<bookingId>): opens the master's queue or the reception's. */
+    /** A «queue_joined» or «queue_here» push (kezek://queue/<bookingId>): opens the master's queue or the salon's. */
     QueueLink: { bookingId: string };
     /** «Встать в очередь» of a salon (docs/WALK_IN_QUEUE.md §11); branchId: the branch chosen before, if one. */
     QueueJoin: { slug: string; branchId?: string | null };
     /** «Моя очередь»: the client's ticket (kezek://my-queue/<entryId> of a client queue push, «Мои записи»). */
     MyQueue: { entryId?: string } | undefined;
+    /** The QR of the tablet in the salon (docs/RECEPTION_DESK.md, the website's /q/<code>); opens signed out too. */
+    DeskPhone: { code: string };
     /** Connect a new business to Kezek (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */
@@ -126,6 +128,10 @@ export type RootStackParamList = {
     ManageClients: ManageRouteParams;
     /** «Сообщения» (docs/assistant/ASSISTANT.md §v7): clients who asked for a person; kezek://manage-messages/<bizId>/<threadId> of a push. */
     ManageMessages: ManageRouteParams;
+    /** «Ресепшен» (the website's /dashboard/reception): the day of every master, and the tablets with the people who work on them. */
+    ManageReception: ManageRouteParams;
+    /** connect: open the form for a new tablet at once. */
+    ManageReceptionTablets: ManageRouteParams & { connect?: boolean };
     ManageMessageThread: ManageRouteParams & { threadId: string };
     /**
      * One client's card. `clientRef` is an in-memory reference to the client key (clientsData.clientCardRef):

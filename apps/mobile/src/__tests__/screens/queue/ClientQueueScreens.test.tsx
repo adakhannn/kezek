@@ -459,6 +459,32 @@ describe('«Моя очередь»', () => {
         expect(api.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
     });
 
+    test('«не подошёл», but the client is with the master: «Я у мастера» tells the salon, and the ticket says so', async () => {
+        const skipped = (extra: object) => my([ticket({ status: 'skipped', close_reason: 'no_show', closed_at: '2026-12-04T08:45:00Z', here_at: null, here_until: soon(40), ...extra })]);
+        api.mockImplementation(async (path: string, init?: RequestInit) => (init?.method === 'POST' ? { ok: true, data: { entry: ticket({ status: 'skipped' }) } } : skipped({})) as never);
+        renderWith(<MyQueueScreen />);
+        expect((await screen.findByTestId('my-queue-here-text', undefined, WAIT)).props.children).toBe('Вы уже у мастера? Нажмите кнопку: мастер и владелец сразу узнают.');
+        api.mockImplementation(async (path: string, init?: RequestInit) => (init?.method === 'POST'
+            ? { ok: true, data: { entry: ticket({ status: 'skipped' }) } } : skipped({ here_at: '2026-12-04T08:50:00Z', here_until: null })) as never);
+        fireEvent.press(screen.getByTestId('my-queue-here'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/queue/${ENTRY}/here`, { method: 'POST' }));
+        expect(await screen.findByText('Мы сообщили мастеру и владельцу, что вы у мастера.', undefined, WAIT)).toBeTruthy();
+        expect(screen.queryByTestId('my-queue-here')).toBeNull();
+        // Nobody was asked to confirm: the button changes nothing in the queue.
+        expect(mockConfirm).not.toHaveBeenCalled();
+    });
+
+    test('«Я у мастера» is not offered once its hour is over, nor for a place the client left', async () => {
+        for (const extra of [{ status: 'skipped', close_reason: 'no_show' }, { status: 'left', close_reason: 'client_left' }]) {
+            api.mockResolvedValueOnce(my([ticket({ ...extra, closed_at: '2026-12-04T08:45:00Z', here_at: null, here_until: null })]) as never);
+            const view = renderWith(<MyQueueScreen />);
+            expect(await screen.findByTestId('my-queue-closed', undefined, WAIT)).toBeTruthy();
+            expect(screen.queryByTestId('my-queue-here')).toBeNull();
+            expect(screen.queryByTestId('my-queue-here-text')).toBeNull();
+            view.unmount();
+        }
+    });
+
     test('polls every 15 s while in front, not while covered', async () => {
         jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
         api.mockResolvedValue(my([ticket()]) as never);

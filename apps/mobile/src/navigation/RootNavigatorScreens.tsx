@@ -40,6 +40,7 @@ import MyQueueScreen from '../screens/queue/MyQueueScreen';
 import QueueJoinScreen from '../screens/queue/QueueJoinScreen';
 import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
 import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
+import DeskPhoneScreen from '../screens/reception/DeskPhoneScreen';
 import ReturnReminderScreen from '../screens/returnReminder/ReturnReminderScreen';
 import ManageReportsScreen from '../screens/manage/analytics/ManageReportsScreen';
 import ManageWeeklyDigestScreen from '../screens/manage/analytics/ManageWeeklyDigestScreen';
@@ -58,6 +59,8 @@ import ManageClientCardScreen from '../screens/manage/clients/ManageClientCardSc
 import ManageClientsScreen from '../screens/manage/clients/ManageClientsScreen';
 import ManageMessageThreadScreen from '../screens/manage/messages/ManageMessageThreadScreen';
 import ManageMessagesScreen from '../screens/manage/messages/ManageMessagesScreen';
+import ManageReceptionScreen from '../screens/manage/reception/ManageReceptionScreen';
+import ManageReceptionTabletsScreen from '../screens/manage/reception/ManageReceptionTabletsScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
 import ManageDaysOffLogScreen from '../screens/manageDaysOff/ManageDaysOffLogScreen';
@@ -178,6 +181,11 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 options={detail(t('queue.client.ticket.title'), t('nav.eyebrow.booking'))}
             />
             <Stack.Screen
+                name="DeskPhone"
+                component={DeskPhoneScreen}
+                options={clientDetail(t('queue.client.join'))}
+            />
+            <Stack.Screen
                 name="BusinessApply"
                 component={BusinessApplyScreen}
                 options={detail(t('parity.nav.businessApply'), t('parity.nav.eyebrowBusiness'))}
@@ -238,6 +246,9 @@ const MANAGE_OPS_SCREENS = [
     // «График» (schedule step 5): the server checks the role on every read and write; 503 while the model is off.
     { name: 'ManageSchedule', component: withSessionGate(ManageScheduleScreen, 'workspace'), title: 'teamSchedule.title' },
     { name: 'ManageScheduleDay', component: withSessionGate(ManageScheduleDayScreen, 'workspace'), title: 'teamSchedule.dayTitle' },
+    // «Ресепшен» (docs/RECEPTION_DESK.md): the server answers «off» to everybody but the owner of a business that has it.
+    { name: 'ManageReception', component: withSessionGate(ManageReceptionScreen, 'workspace'), title: 'receptionOwner.title' },
+    { name: 'ManageReceptionTablets', component: withSessionGate(ManageReceptionTabletsScreen, 'workspace'), title: 'receptionOwner.settings' },
     // «Закупки» (supplies CONTRACT §3): the server checks the manager role; every route answers 503 while the feature is off.
     { name: 'ManageSupplies', component: withSessionGate(withManageSection(ManageSuppliesScreen, 'supplies'), 'workspace'), title: 'manageSupplies.title' },
     { name: 'ManageSuppliesHistory', component: withSessionGate(withManageSection(ManageSuppliesHistoryScreen, 'supplies'), 'workspace'), title: 'manageSupplies.history' },

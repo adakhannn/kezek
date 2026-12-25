@@ -272,7 +272,7 @@ function suppliesUrl(bizId: string, branchId: unknown, staffId: unknown): string
 
 /**
  * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a schedule push «Мой график» or «График»; a review request ({ type: 'review_request', bookingId, token })
- * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
+ * opens its review screen, not the booking; a live queue push opens the queue (queue_joined, queue_here) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
  * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business, the weekly owner digest
  * ({ type: 'weekly_digest', bizId }) «Итоги недели» of that business; anything else (a malformed id too), nothing.
@@ -290,12 +290,13 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
         return UUID.test(bookingId) ? `kezek://booking/${bookingId}` : null;
     }
     // The live queue ({ type: 'queue', event, bookingId, entryId }, docs/WALK_IN_QUEUE.md §7): a client queued
-    // themself (queue_joined, to the master and managers) opens the master's or the reception's queue; the
-    // client's own events (queue_next, queue_called, queue_closed) open «Моя очередь» on that ticket. An event of
-    // a newer server opens the booking, as every build did before the ticket screen.
+    // themself (queue_joined) or says «Я у мастера» against «не подошёл» (queue_here), both to the master and
+    // managers, open the master's or the salon's queue; the client's own events (queue_next, queue_called,
+    // queue_closed) open «Моя очередь» on that ticket. An event of a newer server opens the booking, as every
+    // build did before the ticket screen.
     if (data?.type === 'queue') {
         if (!UUID.test(bookingId)) return null;
-        if (data.event === 'queue_joined') return `kezek://queue/${bookingId}`;
+        if (data.event === 'queue_joined' || data.event === 'queue_here') return `kezek://queue/${bookingId}`;
         if (typeof data.event === 'string' && CLIENT_QUEUE_EVENTS.has(data.event)) {
             const entryId = typeof data.entryId === 'string' && UUID.test(data.entryId) ? data.entryId : null;
             return entryId ? `kezek://my-queue/${entryId}` : 'kezek://my-queue';

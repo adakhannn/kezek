@@ -194,6 +194,6 @@ export const clientsEn: Record<keyof typeof clientsRu, string> = {
     'clients.delete.hasUpcoming': 'The client has upcoming bookings. Cancel them first.',
     'clients.delete.failed': 'Could not delete the data. Please try again.',
     'clients.delete.doneTitle': 'The client\'s data is deleted',
-    'clients.delete.done': 'Bookings changed: {bookings}, reviews: {reviews}, queue tickets: {queue}. Notes deleted: {notes}.',
+    'clients.delete.done': 'Bookings changed: {bookings}, reviews: {reviews}, places in the queue: {queue}. Notes deleted: {notes}.',
     'clients.lookup.notClient': 'Account, not a client yet',
 };

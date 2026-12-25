@@ -1,18 +1,22 @@
 import 'server-only';
 
-import type { DeskDay } from '@shared-client/reception';
+import type { DeskDay, DeskOverview } from '@shared-client/reception';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { deskSecret } from './config';
 import { hashCode, readCode } from './device';
+import { loadDeskOverview } from './pageData';
 import { notConfigured, refusal } from './refusals';
 
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { serverReceptionRu } from '@/app/_components/i18n/dictionaries/serverReception.ru';
 import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
-import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
+import { checkMemoryRateLimits, checkRateLimit, getSessionRateLimitKey, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
+import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { getServiceClient } from '@/lib/supabaseService';
 import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
@@ -26,10 +30,32 @@ import { receptionActor } from '@/lib/walkInQueue/walkInQueueHttp';
  */
 type Owner = { bizId: string; userId: string; admin: DbClient; secret: string };
 
-async function owner(run: (owner: Owner) => Promise<NextResponse>): Promise<NextResponse> {
+async function owner(req: Request, run: (owner: Owner) => Promise<NextResponse>): Promise<NextResponse> {
     const { bizId, userId } = await getBizContextForManagers();
+    // Another tab or device may have opened another business meanwhile: nothing is changed there by mistake.
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
     const secret = deskSecret();
     return secret ? run({ bizId, userId, admin: getServiceClient(), secret }) : notConfigured();
+}
+
+const overviewQuerySchema = z.object({ biz_id: uuidSchema }).strict();
+
+/**
+ * GET /api/dashboard/reception?biz_id=: the tablets, the people, who opened the work screen and the history, for the app; the website's page reads them by itself.
+ * It only reads, so the business is named and not switched to. `enabled: false` to everybody who has no «Ресепшен»: a business without it, whoever is not its owner,
+ * a server that is not set up.
+ */
+export async function runDeskOverviewHttp(req: Request): Promise<NextResponse> {
+    const query = validateQuery(new URL(req.url), overviewQuerySchema);
+    if (!query.success) return query.response;
+    const auth = await resolveRequestAuthContext(req, 'ReceptionOwner');
+    if (auth instanceof Response) return auth as NextResponse;
+    const [overview, business] = await Promise.all([
+        loadDeskOverview(query.data.biz_id, auth.user.id), getServiceClient().from('businesses').select('tz').eq('id', query.data.biz_id).maybeSingle(),
+    ]);
+    if (overview === 'failed') return createErrorResponse('internal', serverCommonRu['server.common.loadFailed'], undefined, 500);
+    return createSuccessResponse<(DeskOverview & { time_zone: string }) | { enabled: false }>(overview ? { ...overview, time_zone: business.data?.tz ?? 'Asia/Bishkek' } : { enabled: false });
 }
 
 const codeSchema = z.object({ code: z.string().max(40) }).strict();
@@ -41,7 +67,7 @@ async function codeBudget(req: Request, userId: string): Promise<NextResponse | 
 }
 
 /** POST /api/dashboard/reception/pairing/preview: whether a new tablet is showing this code. Changes nothing. */
-export const runDeskPairPreviewHttp = (req: Request) => owner(async ({ bizId, userId, admin, secret }) => {
+export const runDeskPairPreviewHttp = (req: Request) => owner(req, async ({ bizId, userId, admin, secret }) => {
     const denied = await codeBudget(req, userId);
     if (denied) return denied;
     const body = await validateRequest(req, codeSchema);
@@ -53,7 +79,7 @@ export const runDeskPairPreviewHttp = (req: Request) => owner(async ({ bizId, us
 });
 
 /** POST /api/dashboard/reception/pairing/approve: the owner's consent; the tablet takes its key by itself. */
-export const runDeskPairApproveHttp = (req: Request) => owner(async ({ bizId, userId, admin, secret }) => {
+export const runDeskPairApproveHttp = (req: Request) => owner(req, async ({ bizId, userId, admin, secret }) => {
     const denied = await codeBudget(req, userId);
     if (denied) return denied;
     const body = await validateRequest(req, approveSchema);
@@ -75,6 +101,8 @@ const deviceSchema = z.discriminatedUnion('action', [
 export async function runDeskDeviceHttp(req: Request, context: unknown): Promise<NextResponse> {
     const device = await getRouteParamUuid(context, 'id');
     const { bizId, userId } = await getBizContextForManagers();
+    const mismatch = businessMismatchResponse(req, bizId);
+    if (mismatch) return mismatch;
     const body = await validateRequest(req, deviceSchema);
     if (!body.success) return body.response;
     const { data, error } = await getServiceClient().rpc('desk_device_change', {
@@ -86,7 +114,7 @@ export async function runDeskDeviceHttp(req: Request, context: unknown): Promise
 const peopleSchema = z.object({ branch_id: uuidSchema, user_ids: z.array(uuidSchema).min(1).max(100), on: z.boolean() }).strict();
 
 /** PUT /api/dashboard/reception/people: marks or unmarks people for one branch. */
-export const runDeskPeopleHttp = (req: Request) => owner(async ({ bizId, userId, admin }) => {
+export const runDeskPeopleHttp = (req: Request) => owner(req, async ({ bizId, userId, admin }) => {
     const body = await validateRequest(req, peopleSchema);
     if (!body.success) return body.response;
     const { data, error } = await admin.rpc('set_desk_people', { p_biz: bizId, p_actor: userId, p_branch: body.data.branch_id, p_users: body.data.user_ids, p_on: body.data.on });
@@ -94,6 +122,10 @@ export const runDeskPeopleHttp = (req: Request) => owner(async ({ bizId, userId,
 });
 
 const dayQuerySchema = z.object({ branch_id: uuidSchema, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict();
+/** The page and the app ask for today every half a minute while they are open, so this is counted in memory, like the phone at the tablet. */
+const DAY_ROUTE = '/api/dashboard/reception/day';
+const DAY_LIMIT = { maxRequests: 60, windowMs: 60_000 };
+const ADDRESS_LIMIT = { maxRequests: 600, windowMs: 60_000 };
 const noSuchDay = () => createErrorResponse('validation', serverReceptionRu['server.reception.ownerDay'], undefined, 400);
 
 /**
@@ -101,6 +133,9 @@ const noSuchDay = () => createErrorResponse('validation', serverReceptionRu['ser
  * nobody was there. The website and the app of the owner. It does not need the tablet, so it works where there is none.
  */
 export async function runDeskDayHttp(req: Request): Promise<NextResponse> {
+    const session = getSessionRateLimitKey(req);
+    const budget = checkMemoryRateLimits(req, DAY_ROUTE, ADDRESS_LIMIT, session ? [{ ...DAY_LIMIT, identifier: session }] : []);
+    if (!budget.success) return rateLimitDeniedResponse(budget);
     const query = validateQuery(new URL(req.url), dayQuerySchema);
     if (!query.success) return query.response;
     const admin = getServiceClient();

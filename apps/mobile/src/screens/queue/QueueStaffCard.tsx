@@ -278,6 +278,9 @@ function QueueEntryRow({
                     <Text style={styles.entryName} numberOfLines={1}>{name}</Text>
                     {services ? <Text style={styles.meta} numberOfLines={2}>{services}</Text> : null}
                     <Text style={styles.meta} accessibilityLiveRegion="polite">{line}</Text>
+                    {skipped && entry.here_at ? (
+                        <Text style={[styles.meta, styles.warning]} testID={`queue-here-${entry.id}`}>{t('queue.hereSaid', { time: formatTime(entry.here_at, timezone) })}</Text>
+                    ) : null}
                     {entry.status === 'waiting' && entry.fits_today === false ? <Text style={[styles.meta, styles.warning]}>{t('queue.notToday')}</Text> : null}
                     {entry.status === 'called' && entry.gets_messages === false ? (
                         <Text style={[styles.meta, styles.warning]} testID={`queue-call-aloud-${entry.id}`}>

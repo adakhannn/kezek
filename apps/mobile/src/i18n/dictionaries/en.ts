@@ -35,6 +35,7 @@ import { bookingHistoryEn } from './bookingHistory.en';
 import { branchClosuresEn } from './branchClosures.en';
 import { teamScheduleEn } from './teamSchedule.en';
 import { timeOffRequestsEn } from './timeOffRequests.en';
+import { receptionEn } from './reception.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -74,5 +75,6 @@ export const en: Dictionary = {
     ...branchClosuresEn,
     ...teamScheduleEn,
     ...timeOffRequestsEn,
+    ...receptionEn,
     ...sectionsEn,
 };

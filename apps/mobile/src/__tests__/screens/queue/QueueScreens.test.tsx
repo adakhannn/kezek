@@ -198,13 +198,17 @@ describe('the master\'s queue block', () => {
     });
 
     test('whoever did not come can be put back within the hour', async () => {
-        const skipped = (id: string, name: string, until: string) => ticket(id, 'skipped', { client_name: name, return_until: until });
+        const skipped = (id: string, name: string, until: string, here: string | null = null) => ticket(id, 'skipped', { client_name: name, return_until: until, here_at: here });
+        const other = '99999999-9999-4999-8999-999999999999';
         api.mockImplementation(async (path: string) => (path === '/api/staff/queue'
-            ? board('staff', [], { recent: [skipped(ENTRY_CALLED, 'Нурбек', minutes(20)), skipped(ENTRY_WAITING, 'Поздно', minutes(-1))] })
+            ? board('staff', [], { recent: [skipped(ENTRY_CALLED, 'Нурбек', minutes(20), '2026-12-04T08:20:00Z'), skipped(ENTRY_WAITING, 'Поздно', minutes(-1)), skipped(other, 'Айгуль', minutes(30))] })
             : command('waiting')) as never);
         renderWith(<StaffQueueBlock staffInfo={staffInfo} services={[]} />);
         expect(await screen.findByText('Не подошли', undefined, WAIT)).toBeTruthy();
         expect(screen.queryByText('Поздно')).toBeNull();
+        // The client answered «Я у мастера»: the row says it, and only that row.
+        expect(screen.getByTestId(`queue-here-${ENTRY_CALLED}`).props.children).toBe('В 14:20 клиент сообщил, что он у мастера');
+        expect(screen.queryByTestId(`queue-here-${other}`)).toBeNull();
         fireEvent.press(screen.getByTestId(`queue-return-${ENTRY_CALLED}`));
         await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/staff/queue/${ENTRY_CALLED}/return`, { method: 'POST', headers: { 'x-kezek-staff-id': STAFF } }));
     });

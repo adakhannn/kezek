@@ -108,7 +108,7 @@ test('the guest\'s data deletion asks for the last 4 digits and shows the counts
     expect(await screen.findByText('Последние 4 цифры не совпадают.')).toBeTruthy();
     fireEvent.change(screen.getByTestId('client-delete-last4'), { target: { value: '3456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Удалить навсегда' }));
-    expect(await screen.findByText(/Изменено записей: 4, отзывов: 1, билетов очереди: 0\. Удалено заметок: 2\./)).toBeTruthy();
+    expect(await screen.findByText(/Изменено записей: 4, отзывов: 1, мест в очереди: 0\. Удалено заметок: 2\./)).toBeTruthy();
 });
 
 test('a master sees no merge or deletion blocks; a deleted client is labelled', async () => {

@@ -28,7 +28,7 @@ export type DeskDevice = { admin: DbClient; secret: string; keyHash: string };
 export type Desk = { db: DbClient; branch: AdministratorBranch; userId: string };
 
 type Handler = () => Promise<NextResponse>;
-/** The address budget for the screens that poll: several laptops of a mall may share one address. */
+/** The address budget for the screens that poll: several tablets of a mall may share one address. */
 const POLLED: RateLimitConfig = RateLimitConfigs.authenticatedIngress;
 
 const foreign = () => createErrorResponse('forbidden', serverReceptionRu['server.reception.origin'], undefined, 403);
@@ -61,7 +61,7 @@ export const doorRoute = async (req: Request, scope: string, route: string, run:
         return budget.success ? run({ admin: getServiceClient(), secret, keyHash }) : rateLimitDeniedResponse(budget);
     })));
 
-/** The same for a laptop that has been connected. Its key is checked by the SQL command that follows. */
+/** The same for a tablet that has been connected. Its key is checked by the SQL command that follows. */
 export function deviceRoute(req: Request, scope: string, route: string, run: (device: DeskDevice) => Promise<NextResponse>, limit?: RateLimitConfig): Promise<Response> {
     return receptionRoute(req, scope, route, async (secret) => {
         const key = readDeviceKey(req);

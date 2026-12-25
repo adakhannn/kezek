@@ -193,6 +193,6 @@ export const clientsRu = {
     'clients.delete.hasUpcoming': 'У клиента есть предстоящие записи. Сначала отмените их.',
     'clients.delete.failed': 'Не удалось удалить данные. Попробуйте ещё раз.',
     'clients.delete.doneTitle': 'Данные клиента удалены',
-    'clients.delete.done': 'Изменено записей: {bookings}, отзывов: {reviews}, билетов очереди: {queue}. Удалено заметок: {notes}.',
+    'clients.delete.done': 'Изменено записей: {bookings}, отзывов: {reviews}, мест в очереди: {queue}. Удалено заметок: {notes}.',
     'clients.lookup.notClient': 'Аккаунт, ещё не клиент',
 } as const;

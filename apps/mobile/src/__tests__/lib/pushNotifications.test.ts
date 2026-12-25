@@ -227,10 +227,12 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID }))).toBeNull();
     });
 
-    test('a live queue push: queue_joined opens the queue link, the client events the ticket, bad ids nothing', () => {
+    test('a live queue push: queue_joined and queue_here open the queue link, the client events the ticket, bad ids nothing', () => {
         const ENTRY_ID = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
         const queue = (event: unknown, bookingId: unknown = BOOKING_ID, entryId: unknown = ENTRY_ID) => response({ type: 'queue', event, bookingId, entryId });
         expect(bookingUrlFromNotification(queue('queue_joined'))).toBe(`kezek://queue/${BOOKING_ID}`);
+        // «Я у мастера» against «не подошёл» goes to the master and the owner, not back to the client.
+        expect(bookingUrlFromNotification(queue('queue_here'))).toBe(`kezek://queue/${BOOKING_ID}`);
         expect(bookingUrlFromNotification(queue('queue_called'))).toBe(`kezek://my-queue/${ENTRY_ID}`);
         expect(bookingUrlFromNotification(queue('queue_next'))).toBe(`kezek://my-queue/${ENTRY_ID}`);
         expect(bookingUrlFromNotification(queue('queue_closed'))).toBe(`kezek://my-queue/${ENTRY_ID}`);

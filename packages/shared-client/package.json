@@ -27,6 +27,7 @@
     "./slots": "./src/slots.ts",
     "./queueBoard": "./src/queueBoard.ts",
     "./reception": "./src/reception.ts",
+    "./receptionPhone": "./src/receptionPhone.ts",
     "./clientChat": "./src/clientChat.ts",
     "./dayCalendar": "./src/dayCalendar.ts",
     "./favorites": "./src/favorites.ts",

@@ -23,6 +23,7 @@ import { useMessagesEntry } from './manage/messages/useMessagesEntry';
 import { openLaunchTarget } from './manage/overview/launchNav';
 import type { LaunchStepTarget } from './manage/overview/overviewData';
 import { useOverview } from './manage/overview/useOverview';
+import { useReceptionEntry } from './manage/reception/useReception';
 import { useBusinessSections } from './manage/sections/useBusinessSections';
 import type { ManagerBooking, ManagerBookingAction } from './dashboard/types';
 import { useDashboardScreenData } from './dashboard/useDashboardScreenData';
@@ -46,17 +47,19 @@ export default function DashboardScreen() {
     const supplies = useSuppliesEntry(data.business && data.isOwner ? { kind: 'manager', bizId: data.business.id } : null);
     const assistant = useAssistantEntry(data.business && data.isOwner ? data.business.id : null);
     const clientMessages = useMessagesEntry(data.business && data.isOwner ? data.business.id : null);
+    const reception = useReceptionEntry(data.business && data.isOwner ? data.business.id : null);
     const sections = useBusinessSections(data.business && data.isOwner ? { bizId: data.business.id } : null);
     // Whether anybody can be booked yet. Asked only while today is empty: a business with visits today is set up.
     const quietDay = !data.bookingsLoading && !data.bookingsError && data.bookings.length === 0;
     const overview = useOverview(data.business && data.isOwner ? data.business.id : null, { enabled: quietDay, rereadUntil: 'bookable', choose: false });
     const setup = data.bookings.length === 0 && overview.data && !overview.data.launchChecklist.bookable ? overview.data.launchChecklist : null;
-    // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, and the
-    // sections the owner switched off (docs/BUSINESS_SECTIONS.md).
+    // Entries the server decides: «Закупки» while the feature is off, «Помощник» unless its quota says enabled, «Ресепшен»
+    // unless the business has it, and the sections the owner switched off (docs/BUSINESS_SECTIONS.md).
     const hiddenMenuKeys = [
         ...(supplies.visible ? [] : ['supplies']),
         ...(assistant.visible ? [] : ['assistant']),
         ...(clientMessages.visible ? [] : ['messages']),
+        ...(reception.visible ? [] : ['reception']),
         ...MANAGE_MENU.filter((item) => item.section && !sections.visible(item.section)).map((item) => item.key),
     ];
 

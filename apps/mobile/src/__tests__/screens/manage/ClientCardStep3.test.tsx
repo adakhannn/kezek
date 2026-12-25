@@ -226,7 +226,7 @@ describe('guest data deletion', () => {
         const result = await screen.findByTestId('client-delete-result');
         expect(within(result).getByText('Обезличено 4 записи')).toBeTruthy();
         expect(within(result).getByText('Обезличен 1 отзыв')).toBeTruthy();
-        expect(within(result).getByText('Обезличено 2 талона очереди')).toBeTruthy();
+        expect(within(result).getByText('Обезличено 2 места в очереди')).toBeTruthy();
         expect(within(result).getByText('Удалено 5 заметок')).toBeTruthy();
         fireEvent.press(screen.getByTestId('client-delete-close'));
         expect(mockGoBack).toHaveBeenCalled();

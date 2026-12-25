@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **402 route-файлов, 486 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **403 route-файлов, 487 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1004 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `265506d246eda95d3d07261be7d702ae57fcb6ce7df65e12b9f80fd9bb206403`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1005 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `5a54505857e0339d10091920acf339f04583de34d26eac2137a151428f5f8783`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -240,6 +240,7 @@
 | `/api/dashboard/reception/pairing/approve` | POST | [route](../../apps/web/src/app/api/dashboard/reception/pairing/approve/route.ts) | [runDeskPairApproveHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/pairing/preview` | POST | [route](../../apps/web/src/app/api/dashboard/reception/pairing/preview/route.ts) | [runDeskPairPreviewHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reception/people` | PUT | [route](../../apps/web/src/app/api/dashboard/reception/people/route.ts) | [runDeskPeopleHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/reception` | GET | [route](../../apps/web/src/app/api/dashboard/reception/route.ts) | [runDeskOverviewHttp](../../apps/web/src/lib/reception/ownerHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/reports` | GET | [route](../../apps/web/src/app/api/dashboard/reports/route.ts) | [runReportsHttp](../../apps/web/src/lib/reports/reportsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/return-reminders` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/return-reminders/route.ts) | [runDashboardReturnRemindersHttp](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/schedule/time-off-requests/[id]` | POST | [route](../../apps/web/src/app/api/dashboard/schedule/time-off-requests/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |

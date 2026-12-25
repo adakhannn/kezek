@@ -32,6 +32,8 @@ describe('linking config', () => {
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/r/' },
             // A return reminder link (return reminders CONTRACT §5B) opens the reminder screen.
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/rr/' },
+            // The QR of the tablet in a salon (docs/RECEPTION_DESK.md) opens the phone's side of the reception.
+            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/q/' },
         ]);
         // The web cabinet handoff, magic link and password reset stay in the browser.
         const config = linking.config?.screens as Record<string, any>;
@@ -40,6 +42,7 @@ describe('linking config', () => {
         expect(config.BookingDetails.path.startsWith('booking/')).toBe(true);
         expect(config.ReviewRequest.path.startsWith('r/')).toBe(true);
         expect(config.ReturnReminder.path.startsWith('rr/')).toBe(true);
+        expect(config.DeskPhone.path.startsWith('q/')).toBe(true);
     });
 });
 
@@ -55,6 +58,10 @@ describe('links resolve to the public screens (C1)', () => {
         expect(routesOf('my-queue')?.[1]?.name).toBe('MyQueue');
         // The staff link of queue_joined is unchanged.
         expect(routesOf('queue/abc')?.[1]).toEqual({ name: 'QueueLink', params: { bookingId: 'abc' } });
+    });
+
+    test('the QR of the tablet opens the phone side of the reception, over the home screen', () => {
+        expect(routesOf('q/AB2CD3EF4G')).toEqual([{ name: 'Main', params: undefined }, { name: 'DeskPhone', params: { code: 'AB2CD3EF4G' } }]);
     });
 
     test('day-off links open «Выходные» of a master and «Выходные команды» of a manager (day-off CONTRACT §5)', () => {

@@ -1777,8 +1777,21 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | --- | --- |
 | Что | «Позвать следующего» и «Готово, следующий» |
 | Вход | как `POST /api/administrator/queue/staff/[staffId]/call-next` |
-| Успех | как у действия с талоном |
+| Успех | как у действия с местом в очереди |
 | Ошибки | 400 `validation`; 404; 409 `walk_in_queue_empty`; общие отказы открытого экрана |
+
+### GET `/api/dashboard/reception`
+
+<!-- api-contract: GET /api/dashboard/reception -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | Планшеты, люди и история ресепшена для приложения. Страница сайта читает то же самое сама |
+| Вход | cookie сайта или Bearer приложения; query strict `biz_id`. Маршрут только читает, поэтому бизнес называют, а не делают текущим |
+| Успех | `data: { enabled: false }` — у бизнеса нет ресепшена, это не владелец или сервер не настроен. Иначе `data: { enabled: true, time_zone, devices[], branches[{id,name,people[]}], team[], without_account, openings[], log[] }` |
+| Ошибки | 400; 401/403; 429; 500 |
+
+Команды ниже действуют на текущий бизнес. Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch`, ничего не меняется.
 
 ### POST `/api/dashboard/reception/pairing/preview`
 
@@ -1832,7 +1845,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Что | Кто сейчас у какого мастера и день филиала по мастерам: как пришли клиенты, кто не подошёл, сколько времени смены прошло без клиентов. Планшет для этого не нужен |
 | Вход | cookie сайта или Bearer приложения; query strict `branch_id`, `day?` (`YYYY-MM-DD`; без него — сегодня по времени салона; не дальше трёх месяцев назад и не позже сегодня) |
 | Успех | `data: { day, today, time_zone, at, shifts, queue, staff[], claims[] }`; `staff[]`: `{ id, name, shift, shift_opened_at, shift_closed_at, work[], visits[]{start_at,end_at,queue}, gaps[], work_min, free_min, now, counts }`; `now.state`: `queue, called, booking, over, off, before, break, free` (только сегодня); `counts`: `served, unmarked, ahead, waiting, no_show, left, removed, expired, ways{online,phone,tablet,master,team}`; `claims[]` — «Я у мастера» против «не подошёл». Денег нет |
-| Ошибки | 400 — такого дня нет; 401/403; 404 — чужой филиал; 500 |
+| Ошибки | 400 — такого дня нет; 401/403; 404 — чужой филиал; 429 — счёт в памяти сервера, без общего лимитера: страница спрашивает раз в 30 секунд; 500 |
 
 
 ## Выходные мастеров

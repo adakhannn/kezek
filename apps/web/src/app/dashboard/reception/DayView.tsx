@@ -108,14 +108,14 @@ function MasterDay({ master, name, day, scale }: { master: DeskDayMaster; name: 
     );
 }
 
-/** The day as a line: dark with a client, light without. The same is said in words below it, so it is not read aloud. */
+/** The day as a line: thick with a client, thin without, so that it reads in both themes and without colours. The same is said in words below it, so it is not read aloud. */
 function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; scale: DayScale }) {
     const { work, visits } = masterRibbon(master, day, scale);
     const place = ({ left, width }: { left: number; width: number }) => ({ left: `${left}%`, width: `${width}%` });
     return (
         <div aria-hidden="true" data-testid="reception-ribbon">
             <div className="relative h-3">
-                {work.map((part) => <span key={`w${part.left}`} className="absolute inset-y-0.5 rounded-sm bg-[var(--border-strong)] opacity-60" style={place(part)} />)}
+                {work.map((part) => <span key={`w${part.left}`} className="absolute inset-y-1 rounded-full bg-[var(--border-strong)]" style={place(part)} />)}
                 {/* The border in the colour of the card keeps two visits in a row apart. */}
                 {visits.map((part) => (
                     <span key={`v${part.left}`} title={part.text} className="absolute inset-y-0 min-w-[4px] rounded border-x border-[var(--surface-card)] bg-[var(--ink-fill)]" style={place(part)} />

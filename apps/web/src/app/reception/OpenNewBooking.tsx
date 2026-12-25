@@ -28,7 +28,7 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [requestId] = useState(requestIds);
-    // The free times of the laptop's branch only: the server has already left out the others.
+    // The free times of the tablet's branch only: the server has already left out the others.
     const loadSlots = useCallback(async (asked: { serviceId: string; staffId: string; day: string }) => {
         const answer = await deskGet<{ slots: DashboardSlot[] }>(request, `/slots?${new URLSearchParams({ day: asked.day, service_id: asked.serviceId, staff_id: asked.staffId })}`);
         if (!answer.ok) throw new Error(answer.code ?? 'desk_slots');
@@ -75,7 +75,7 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
                 slotsError={slotsError}
                 onRetrySlots={retrySlots}
                 disabled={busy}
-                // The branch is the laptop's.
+                // The branch is the tablet's.
                 setBranchId={() => undefined}
                 setDate={setDate}
                 setStaffId={(value) => { setStaffId(value); setServiceId(''); }}

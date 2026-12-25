@@ -46,6 +46,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },
     // /dashboard/schedule «График» (schedule step 5): the same people as «Сотрудники»; the server answers 503 while the model is off.
     { key: 'schedule', icon: 'time', label: 'teamSchedule.menu', route: 'ManageSchedule' },
+    // /dashboard/reception «Ресепшен»: the owner of a business that has it (useReceptionEntry).
+    { key: 'reception', icon: 'tablet-portrait', label: 'receptionOwner.title', route: 'ManageReception', roles: ['owner'] },
     { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance', section: 'finance' },
     // /dashboard/supplies «Закупки»: every managing role; hidden while the server does not have it (useSuppliesEntry).
     { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies', section: 'supplies' },

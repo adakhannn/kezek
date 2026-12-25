@@ -27,9 +27,10 @@ export type ClientPhoneField = { value: string; error: string | null; onChange: 
 /**
  * A signed-in client whose profile and account have no number is asked for one before booking, so that the salon has somebody
  * to call; a confirmed WhatsApp number is already in the field (the website's useClientPhone). Anybody else sees no field. A
- * failed read asks for nothing: the server answers client_phone_required then, and `ask` opens the field.
+ * failed read asks for nothing: the server answers client_phone_required then, and `ask` opens the field. `missing`: the server
+ * has said already that there is no number, so the field does not wait for the read.
  */
-export function useClientPhone(userId: string | null) {
+export function useClientPhone(userId: string | null, missing = false) {
     const { t } = useLanguage();
     // Never from a cache: the number given with the last booking is in the profile now.
     const known = useQuery({
@@ -52,7 +53,7 @@ export function useClientPhone(userId: string | null) {
         setError(message);
         setShown((count) => count + 1);
     };
-    const field: ClientPhoneField | null = userId && (refused || known?.phone === null)
+    const field: ClientPhoneField | null = userId && (refused || missing || known?.phone === null)
         ? { value, error, onChange: (text) => { setTyped(text); setError(null); } }
         : null;
 

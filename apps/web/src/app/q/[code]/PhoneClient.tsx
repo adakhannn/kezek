@@ -2,10 +2,11 @@
 
 import { formatStaffName } from '@shared-client/i18n';
 import { phonePerson, phoneScreen, type PhonePerson, type PhoneState } from '@shared-client/reception';
+import { phoneInTheWay, phoneRefusalText, type PhonePress, type PhoneRefusal } from '@shared-client/receptionPhone';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { usePhone, type Press, type Refusal } from './usePhone';
+import { usePhone } from './usePhone';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useClientPhone } from '@/app/b/[slug]/hooks/useClientPhone';
@@ -21,15 +22,7 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 import { clockTime, fill, type Translate } from '@/lib/walkInQueue/clientQueueModel';
 
 type Ready = Extract<PhoneState, { status: 'ready' }>;
-type Opens = (body: Press) => Promise<Refusal | null>;
-
-/** The page itself shows these as soon as it has read the state again. */
-const SEEN_ON_THE_PAGE = new Set(['desk_qr_old', 'desk_taken', 'desk_asleep', 'desk_off', 'walk_in_already_queued', 'walk_in_disabled', 'auth']);
-/** What to say about a refusal; null: the page shows it by itself. */
-function refusalNotice(refusal: Refusal, t: Translate): string | null {
-    if (refusal.code && SEEN_ON_THE_PAGE.has(refusal.code)) return null;
-    return refusal.message ?? t(refusal.code ? 'queue.desk.failed' : 'queue.desk.offline');
-}
+type Opens = (body: PhonePress) => Promise<PhoneRefusal | null>;
 
 /**
  * The page behind the QR of the tablet (docs/RECEPTION_DESK.md): the phone says who has come, everything else is done on the tablet. A new person signs in here and
@@ -135,10 +128,9 @@ function Notice({ text }: { text: string | null }) {
     return text ? <div role="alert" data-testid="desk-phone-notice"><AlertBanner variant="warning" message={text} /></div> : null;
 }
 
-/** What stands in the way of the tablet right now; it goes away by itself, the page keeps asking. */
 function InTheWay({ state, missed }: { state: Ready; missed: boolean }) {
     const { t } = useLanguage();
-    const key = state.busy ? 'queue.desk.busy' : state.asleep ? 'queue.desk.asleep' : missed ? 'queue.desk.missed' : null;
+    const key = phoneInTheWay(state, missed);
     return key ? <div data-testid="desk-phone-wait" data-why={key}><AlertBanner variant="info" message={t(key)} /></div> : null;
 }
 
@@ -166,7 +158,7 @@ function Continue({ state, person, press, missed }: { state: Ready; person: Phon
         if (!refusal) return;
         if (refusal.code === 'client_name_required') refuseName(refusal.message ?? t('booking.guest.nameRequired'));
         else if (refusal.code === 'client_phone_required') ask();
-        else setNotice(refusalNotice(refusal, t as Translate));
+        else setNotice(phoneRefusalText(refusal, t as Translate));
     }
 
     return (
@@ -203,7 +195,7 @@ function Again({ press }: { press: Opens }) {
             <Button type="button" variant="outline" fullWidth isLoading={sending} data-testid="desk-phone-again" onClick={() => {
                 setSending(true);
                 setNotice(null);
-                void press({ as: 'client' }).then((refusal) => { setSending(false); setNotice(refusal ? refusalNotice(refusal, t as Translate) : null); });
+                void press({ as: 'client' }).then((refusal) => { setSending(false); setNotice(refusal ? phoneRefusalText(refusal, t as Translate) : null); });
             }}>{t('queue.desk.again')}</Button>
         </>
     );
@@ -222,7 +214,7 @@ function Work({ state, person, press, missed, onQueue }: { state: Ready; person:
         setNotice(null);
         const refusal = await press({ as: 'work', number });
         setSending(null);
-        setNotice(refusal ? refusalNotice(refusal, t as Translate) : null);
+        setNotice(refusal ? phoneRefusalText(refusal, t as Translate) : null);
     };
     return (
         <>
@@ -248,7 +240,7 @@ function Work({ state, person, press, missed, onQueue }: { state: Ready; person:
     );
 }
 
-function WorkOpen({ shown, close }: { shown: boolean; close: () => Promise<Refusal | null> }) {
+function WorkOpen({ shown, close }: { shown: boolean; close: () => Promise<PhoneRefusal | null> }) {
     const { t } = useLanguage();
     const [closing, setClosing] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
@@ -260,7 +252,7 @@ function WorkOpen({ shown, close }: { shown: boolean; close: () => Promise<Refus
             <Button type="button" variant="outline" fullWidth isLoading={closing} data-testid="desk-phone-close" onClick={() => {
                 setClosing(true);
                 setNotice(null);
-                void close().then((refusal) => { setClosing(false); setNotice(refusal ? refusalNotice(refusal, t as Translate) : null); });
+                void close().then((refusal) => { setClosing(false); setNotice(refusal ? phoneRefusalText(refusal, t as Translate) : null); });
             }}>{t('queue.desk.workClose')}</Button>
         </>
     );

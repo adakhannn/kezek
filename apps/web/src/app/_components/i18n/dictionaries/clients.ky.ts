@@ -194,6 +194,6 @@ export const clientsKy: Record<keyof typeof clientsRu, string> = {
     'clients.delete.hasUpcoming': 'Кардардын алдыдагы жазылуулары бар. Адегенде аларды жокко чыгарыңыз.',
     'clients.delete.failed': 'Маалыматтарды өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'clients.delete.doneTitle': 'Кардардын маалыматтары өчүрүлдү',
-    'clients.delete.done': 'Өзгөртүлгөн жазылуулар: {bookings}, пикирлер: {reviews}, кезек билеттери: {queue}. Өчүрүлгөн эскертмелер: {notes}.',
+    'clients.delete.done': 'Өзгөртүлгөн жазылуулар: {bookings}, пикирлер: {reviews}, кезектеги орундар: {queue}. Өчүрүлгөн эскертмелер: {notes}.',
     'clients.lookup.notClient': 'Аккаунт, азырынча кардар эмес',
 };

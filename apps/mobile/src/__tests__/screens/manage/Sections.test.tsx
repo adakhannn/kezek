@@ -87,7 +87,7 @@ beforeEach(() => {
 
 describe('the menu of the Business tab', () => {
     it('every item is either always there or belongs to a section', () => {
-        const always = ['bookings', 'clients', 'messages', 'staff', 'schedule', 'overview', 'roleApplications', 'services', 'branches', 'settings', 'billing'];
+        const always = ['bookings', 'clients', 'messages', 'staff', 'schedule', 'reception', 'overview', 'roleApplications', 'services', 'branches', 'settings', 'billing'];
         expect(MANAGE_MENU.filter((item) => !item.section).map((item) => item.key)).toEqual(always);
         expect(Object.fromEntries(MANAGE_MENU.filter((item) => item.section).map((item) => [item.key, item.section]))).toEqual({
             supplies: 'supplies', finance: 'finance', analytics: 'reports', assistant: 'assistant', visitPackages: 'visit_packages',
@@ -96,7 +96,7 @@ describe('the menu of the Business tab', () => {
 
     it('keeps the website menu order; what is set up once is a list under the tiles (audit U8)', () => {
         expect(MANAGE_MENU.filter((item) => !item.rare).map((item) => item.key)).toEqual(
-            ['bookings', 'clients', 'messages', 'staff', 'schedule', 'finance', 'supplies', 'analytics', 'assistant']);
+            ['bookings', 'clients', 'messages', 'staff', 'schedule', 'reception', 'finance', 'supplies', 'analytics', 'assistant']);
         expect(MANAGE_MENU.filter((item) => item.rare).map((item) => item.key)).toEqual(
             ['overview', 'roleApplications', 'services', 'branches', 'visitPackages', 'settings', 'billing']);
     });
@@ -110,6 +110,20 @@ describe('the menu of the Business tab', () => {
         expect(screen.queryByTestId('manage-assistant')).toBeNull();
         expect(screen.getByTestId('manage-finance')).toBeTruthy();
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageSections', expect.objectContaining({ bizId: 'biz-1' })));
+    });
+
+    it('«Ресепшен» is there only for a business that has it', async () => {
+        const desk = { enabled: true, time_zone: 'Asia/Bishkek', devices: [], branches: [], team: [], without_account: 0, openings: [], log: [] };
+        mockApi({ '/api/dashboard/reception?biz_id=biz-1': { ok: true, data: { enabled: false } } });
+        const { unmount } = show(<DashboardScreen />);
+        expect(await screen.findByTestId('manage-schedule', {}, { timeout: 5000 })).toBeTruthy();
+        await waitFor(() => expect(api.mock.calls.map(([path]) => path)).toContain('/api/dashboard/reception?biz_id=biz-1'));
+        expect(screen.queryByTestId('manage-reception')).toBeNull();
+        unmount();
+        mockApi({ '/api/dashboard/reception?biz_id=biz-1': { ok: true, data: desk } });
+        show(<DashboardScreen />);
+        fireEvent.press(await screen.findByTestId('manage-reception', {}, { timeout: 5000 }));
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageReception', expect.objectContaining({ bizId: 'biz-1' })));
     });
 
     it('does not flash a section before the answer, and shows all after a failure', async () => {

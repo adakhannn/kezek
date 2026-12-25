@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { bizHeaders } from '@/lib/requestedBusinessHeader';
 
 const CARD = 'rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]';
 const NOTE = 'break-words text-sm text-[var(--text-secondary)]';
@@ -20,7 +21,7 @@ type Send = <T>(key: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: 
 type Asking = { title: string; text: string; confirm: string; run: () => Promise<unknown> };
 
 /** The tablets of the business and who opens the work screen on them; for the owner only (docs/RECEPTION_DESK.md). */
-export function DeskSettings({ view, timeZone }: { view: DeskOverview; timeZone: string }) {
+export function DeskSettings({ bizId, view, timeZone }: { bizId: string; view: DeskOverview; timeZone: string }) {
     const { t, locale } = useLanguage();
     const router = useRouter();
     const [busy, setBusy] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function DeskSettings({ view, timeZone }: { view: DeskOverview; timeZone:
         setBusy(key);
         setError(null);
         try {
-            const response = await fetch(`/api/dashboard/reception${path}`, { method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+            const response = await fetch(`/api/dashboard/reception${path}`, { method, headers: { ...bizHeaders(bizId), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
             const json = await response.json().catch(() => null) as { ok?: boolean; message?: string; data?: T } | null;
             router.refresh();
             if (response.ok && json?.ok) return json.data ?? null;

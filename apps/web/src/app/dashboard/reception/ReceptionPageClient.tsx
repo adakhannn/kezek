@@ -16,11 +16,11 @@ import { shiftDay } from '@/lib/administrator/deskDay';
 
 type First = { branch: string | null; wanted: string | null; day: DeskDay | null };
 
-export function ReceptionPageClient({ overview, timeZone, today, first }: { overview: DeskOverview; timeZone: string; today: string; first: First }) {
+export function ReceptionPageClient({ bizId, overview, timeZone, today, first }: { bizId: string; overview: DeskOverview; timeZone: string; today: string; first: First }) {
     const { t } = useLanguage();
     // Without a tablet the page begins with how to connect one. It stays so until the page is opened again: the form must not jump away under the owner's finger.
     const [settingsFirst] = useState(overview.devices.length === 0);
-    const settings = <DeskSettings key="settings" view={overview} timeZone={timeZone} />;
+    const settings = <DeskSettings key="settings" bizId={bizId} view={overview} timeZone={timeZone} />;
     const day = first.branch ? <BranchDay key="day" branches={overview.branches} today={today} first={{ ...first, branch: first.branch }} /> : null;
     return (
         <main className="mx-auto max-w-5xl space-y-8 px-3 py-4 sm:px-4 sm:py-6 lg:px-8 lg:py-8" data-testid="reception-page">

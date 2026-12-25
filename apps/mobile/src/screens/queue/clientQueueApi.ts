@@ -67,6 +67,9 @@ export type ClientQueueEntry = {
     called_at?: string | null;
     serving_at?: string | null;
     closed_at?: string | null;
+    /** The client has said «Я у мастера» about this closed place, and until when it can be said. */
+    here_at: string | null;
+    here_until: string | null;
     services: QueueService[];
     business: { name: string; slug: string | null; tz: string | null } | null;
     branch: { name: string; address: string | null } | null;
@@ -355,6 +358,8 @@ export function parseClientEntry(value: unknown): ClientQueueEntry | null {
         called_at: str(value.called_at),
         serving_at: str(value.serving_at),
         closed_at: str(value.closed_at),
+        here_at: str(value.here_at),
+        here_until: str(value.here_until),
         services: (Array.isArray(value.services) ? value.services : []).filter(isRecord)
             .filter((service) => typeof service.id === 'string') as unknown as QueueService[],
         business: business ? { name: str(business.name) ?? '', slug: str(business.slug), tz: str(business.tz) } : null,
@@ -363,7 +368,7 @@ export function parseClientEntry(value: unknown): ClientQueueEntry | null {
     };
 }
 
-/** GET /api/queue/my: the active tickets and those closed in the last 30 minutes. */
+/** GET /api/queue/my: the active tickets and those closed in the last hour. */
 export async function fetchMyQueue(): Promise<ClientQueueEntry[]> {
     const response = await apiRequest<Envelope>('/api/queue/my');
     const data = unwrap(response);
@@ -390,6 +395,12 @@ export function pickEntry(items: readonly ClientQueueEntry[] | undefined, entryI
 /** POST /api/queue/[id]/leave. */
 export async function leaveQueue(entryId: string): Promise<void> {
     const response = await apiRequest<Envelope>(`/api/queue/${encodeURIComponent(entryId)}/leave`, { method: 'POST' });
+    unwrap(response);
+}
+
+/** «Я у мастера» against «не подошёл» or a removal: the master and the owner are told, the queue itself does not change. */
+export async function sayHere(entryId: string): Promise<void> {
+    const response = await apiRequest<Envelope>(`/api/queue/${encodeURIComponent(entryId)}/here`, { method: 'POST' });
     unwrap(response);
 }
 
