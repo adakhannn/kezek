@@ -54,7 +54,7 @@ export default function ManageReceptionTabletsScreen() {
                     <DeviceCard key={device.id} bizId={bizId} device={device} branch={view.branches.find(({ id }) => id === device.branch_id)?.name ?? ''} timeZone={view.time_zone} commands={commands} />
                 ))}
             </Section>
-            <ReceptionConnectForm bizId={bizId} branches={view.branches} timeZone={view.time_zone} startOpen={connect === true} commands={commands} />
+            <ReceptionConnectForm bizId={bizId} first={view.devices.length === 0} branches={view.branches} timeZone={view.time_zone} startOpen={connect === true} commands={commands} />
             <Section title={t('receptionOwner.people')} testID="reception-people">
                 <Text style={ui.muted}>{t('receptionOwner.peopleHint')}</Text>
                 {view.branches.map((branch) => <BranchPeople key={branch.id} bizId={bizId} branch={branch} view={view} commands={commands} />)}

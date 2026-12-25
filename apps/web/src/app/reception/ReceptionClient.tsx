@@ -62,7 +62,7 @@ export function ReceptionClient({ build }: { build: string | null }) {
         return <Tablet desk={session} failure={failure} build={build} recheck={recheck} onShown={(opened) => { shown.current = opened; }} />;
     }
     return (
-        <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-6" data-testid="reception">
+        <div className="mx-auto w-full max-w-[40rem] space-y-6 px-4 py-6" data-testid="reception">
             <div className="flex items-center justify-between gap-3">
                 <h1 className="type-page-title text-[var(--text-primary)]">{t('reception.title')}</h1>
                 <LanguageSwitcher />

@@ -218,14 +218,17 @@ export function dayScale(day: DeskDay): DayScale | null {
     return end > start ? { start, end } : null;
 }
 export type RibbonPart = { left: number; width: number; text: string };
-/** The working time and the time with clients of one master, in per cent of the scale. */
-export function masterRibbon(master: DeskDayMaster, day: DeskDay, scale: DayScale): { work: RibbonPart[]; visits: RibbonPart[] } {
+export type Ribbon = { work: RibbonPart[]; visits: RibbonPart[] };
+/** The working time and the time with clients of one master, in per cent of the scale. Null: nothing of it has passed yet, and an empty line would say nothing. */
+export function masterRibbon(master: DeskDayMaster, day: DeskDay, scale: DayScale | null): Ribbon | null {
+    if (!scale) return null;
     const share = (at: string) => Math.round(Math.min(1, Math.max(0, (Date.parse(at) - scale.start) / (scale.end - scale.start))) * 10_000) / 100;
     const parts = (spans: readonly DaySpan[]) => passed(spans, day).map((span) => {
         const left = share(span.start_at);
         return { left, width: Math.round(Math.max(0, share(span.end_at) - left) * 100) / 100, text: formatVisitRange(span.start_at, span.end_at, day.time_zone) };
     });
-    return { work: parts(master.work), visits: parts(master.visits) };
+    const ribbon = { work: parts(master.work), visits: parts(master.visits) };
+    return ribbon.work.length + ribbon.visits.length > 0 ? ribbon : null;
 }
 
 /** Whether there is anything to tell of the master's day: hours, a shift, or a client. */

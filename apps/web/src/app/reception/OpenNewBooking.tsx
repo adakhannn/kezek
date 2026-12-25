@@ -56,7 +56,7 @@ export function OpenNewBooking({ request, desk, options, day, onBooked }: { requ
     }
 
     return (
-        <div className="max-w-xl space-y-4" data-testid="reception-new">
+        <div className="max-w-[40rem] space-y-4" data-testid="reception-new">
             <QuickDeskBookingFields
                 branches={[{ id: 'laptop', name: desk.branch_name }]}
                 staff={options.staff.map((item) => ({ id: item.id, full_name: item.name }))}

@@ -64,7 +64,7 @@ export function DeskSettings({ bizId, view, timeZone }: { bizId: string; view: D
                     ))}
                 </ul>
             )}
-            <ConnectForm branches={view.branches} busy={busy} send={send} when={when} />
+            <ConnectForm first={view.devices.length === 0} branches={view.branches} busy={busy} send={send} when={when} />
 
             <h3 className={TEXT}>{t('receptionOwner.people')}</h3>
             <p className={NOTE}>{t('receptionOwner.peopleHint')}</p>
@@ -170,7 +170,7 @@ function DeviceRow({ device, branch, when, busy, send, ask }: {
 }
 
 /** The code from the new tablet, then what it is and where it goes: the owner agrees to a named tablet of a named branch. */
-function ConnectForm({ branches, busy, send, when }: { branches: DeskOverview['branches']; busy: string | null; send: Send; when: (iso: string) => string }) {
+function ConnectForm({ first, branches, busy, send, when }: { first: boolean; branches: DeskOverview['branches']; busy: string | null; send: Send; when: (iso: string) => string }) {
     const { t } = useLanguage();
     const router = useRouter();
     const [open, setOpen] = useState(false);
@@ -192,12 +192,12 @@ function ConnectForm({ branches, busy, send, when }: { branches: DeskOverview['b
         return (
             <div className="space-y-2">
                 {done ? <AlertBanner variant="success" message={t('receptionOwner.connected')} /> : null}
-                <Button type="button" variant="outline" onClick={() => { setDone(false); setOpen(true); }}>{t('receptionOwner.connect')}</Button>
+                <Button type="button" variant={first && !done ? 'primary' : 'outline'} onClick={() => { setDone(false); setOpen(true); }}>{t('receptionOwner.connect')}</Button>
             </div>
         );
     }
     return (
-        <div className={`${CARD} max-w-xl space-y-4 p-4`} data-testid="reception-connect-form">
+        <div className={`${CARD} max-w-[36rem] space-y-4 p-4`} data-testid="reception-connect-form">
             <h3 className={TEXT}>{t('receptionOwner.connect')}</h3>
             <p className={NOTE}>{t('receptionOwner.connectHow')}</p>
             <Input label={t('receptionOwner.code')} value={code} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => { setCode(event.target.value); setSince(null); }} />

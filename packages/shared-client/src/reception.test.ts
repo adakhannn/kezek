@@ -119,8 +119,10 @@ describe('the day of a master', () => {
         expect(masterRibbon(staff[0], now, scale)).toEqual({ work: [{ left: 0, width: 100, text: '09:00–12:00' }], visits: [{ left: 83.33, width: 16.67, text: '11:30–12:00' }] });
         const past = day({ staff, today: '2026-12-26' });
         expect(dayScale(past)).toEqual({ start: Date.parse(at('03:00')), end: Date.parse(at('12:00')) });
-        expect(masterRibbon(staff[0], past, dayScale(past)!).visits.map(({ text }) => text)).toEqual(['11:30–12:30', '14:00–15:00']);
+        expect(masterRibbon(staff[0], past, dayScale(past))?.visits.map(({ text }) => text)).toEqual(['11:30–12:30', '14:00–15:00']);
         expect([dayScale(day()), dayScale(day({ at: at('02:00'), staff }))]).toEqual([null, null]);
+        // Somebody who begins later has no line yet, and a day without a scale has none at all.
+        expect([masterRibbon(master({ work: [{ start_at: at('08:00'), end_at: at('12:00') }], visits: [] }), now, scale), masterRibbon(staff[0], now, null)]).toEqual([null, null]);
     });
 
     it('who has a card of the day, and the totals', () => {

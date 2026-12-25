@@ -51,7 +51,7 @@ export function OpenBooking({ id, request, timeZone, onBack }: { id: string; req
     const term = 'text-sm text-[var(--text-secondary)]';
     const value = 'break-words text-[15px] text-[var(--text-primary)]';
     return (
-        <div className="mx-auto max-w-xl space-y-5" data-testid="reception-booking-card">
+        <div className="mx-auto max-w-[40rem] space-y-5" data-testid="reception-booking-card">
             {back}
             {connection}
             <div className="flex flex-wrap items-center justify-between gap-2">

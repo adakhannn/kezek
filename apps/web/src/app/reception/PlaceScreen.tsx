@@ -21,7 +21,7 @@ export function PlaceScreen({ place, desk, onDone }: { place: VisitPlace; desk: 
     return (
         <div data-testid="reception-place">
             <DeskBar title={desk.business_name} note={desk.branch_name} timeZone={desk.time_zone}><></></DeskBar>
-            <div role="status" className="mx-auto flex w-full max-w-2xl flex-col items-center gap-5 px-4 py-12 text-center">
+            <div role="status" className="mx-auto flex w-full max-w-[42rem] flex-col items-center gap-5 px-4 py-12 text-center">
                 <SuccessCheck size={96} />
                 <h2 className="text-[32px] font-semibold leading-10 text-[var(--text-primary)]">
                     {place.staff_name ? fill(t('reception.visit.placeWith'), { name: formatStaffName(place.staff_name, locale) }) : t('reception.visit.place')}

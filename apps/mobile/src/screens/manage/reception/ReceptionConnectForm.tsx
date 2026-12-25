@@ -20,8 +20,8 @@ const LOOK_AGAIN_MS = [3_000, 6_000, 12_000];
 const KEY = 'connect';
 
 /** The code from the new tablet, then what it is and where it goes: the owner agrees to a named tablet of a named branch. */
-export default function ReceptionConnectForm({ bizId, branches, timeZone, startOpen, commands }: {
-    bizId: string; branches: DeskOverview['branches']; timeZone: string; startOpen: boolean; commands: ReturnType<typeof useReceptionCommands>;
+export default function ReceptionConnectForm({ bizId, first, branches, timeZone, startOpen, commands }: {
+    bizId: string; first: boolean; branches: DeskOverview['branches']; timeZone: string; startOpen: boolean; commands: ReturnType<typeof useReceptionCommands>;
 }) {
     const { t, locale } = useLanguage();
     const queryClient = useQueryClient();
@@ -52,7 +52,7 @@ export default function ReceptionConnectForm({ bizId, branches, timeZone, startO
         return (
             <>
                 {done ? <FeedbackBanner variant="success" message={t('receptionOwner.connected')} /> : null}
-                <Button title={t('receptionOwner.connect')} onPress={() => { setDone(false); setOpen(true); }} variant="outline" fullWidth testID="reception-connect-open" />
+                <Button title={t('receptionOwner.connect')} onPress={() => { setDone(false); setOpen(true); }} variant={first && !done ? 'primary' : 'outline'} fullWidth testID="reception-connect-open" />
             </>
         );
     }

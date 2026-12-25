@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatStaffName } from '@shared-client/i18n';
 import {
     claimLines, dayScale, dayTotals, hadDay, masterCounts, masterFree, masterNow, masterRibbon, masterShift, masterWays, receptionDuration,
-    type DayScale, type DeskDay, type DeskDayMaster, type MasterNow, type RibbonPart,
+    type DayScale, type DeskDay, type DeskDayMaster, type MasterNow, type Ribbon, type RibbonPart,
 } from '@shared-client/reception';
 import { formatVisitTime } from '@shared-client/visitFormat';
 
@@ -89,13 +89,14 @@ function MasterDay({ master, name, day, scale }: { master: DeskDayMaster; name: 
     const { t } = useLanguage();
     const words = receptionWords(t);
     const [shift, ways, free] = [masterShift(master, day, words), masterWays(master.counts, words), masterFree(master, day.time_zone, words)];
+    const ribbon = masterRibbon(master, day, scale);
     return (
         <Card variant="plain" padding="md" style={styles.master} testID={`reception-master-${master.id}`}>
             <View>
                 <Text style={ui.strong}>{name}</Text>
                 {shift ? <Text style={ui.muted}>{shift}</Text> : null}
             </View>
-            {scale ? <Ribbon master={master} day={day} scale={scale} /> : null}
+            {scale && ribbon ? <DayLine ribbon={ribbon} scale={scale} timeZone={day.time_zone} /> : null}
             <Text style={styles.counts}>{masterCounts(master.counts, words).map(({ text }) => text).join(' · ')}</Text>
             {ways ? <Text style={ui.muted}>{ways}</Text> : null}
             {free ? <Text style={ui.muted}>{free}</Text> : null}
@@ -106,8 +107,7 @@ function MasterDay({ master, name, day, scale }: { master: DeskDayMaster; name: 
 const place = ({ left, width }: RibbonPart) => ({ left: `${left}%`, width: `${width}%` }) as const;
 
 /** The day as a line: thick with a client, thin without, so that it reads without colours. The same is said in words below it, so it is not read aloud. */
-function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; scale: DayScale }) {
-    const { work, visits } = masterRibbon(master, day, scale);
+function DayLine({ ribbon: { work, visits }, scale, timeZone }: { ribbon: Ribbon; scale: DayScale; timeZone: string }) {
     return (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="reception-ribbon">
             <View style={styles.ribbon}>
@@ -115,8 +115,8 @@ function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; s
                 {visits.map((part, index) => <View key={`v${index}`} style={[styles.visit, place(part)]} />)}
             </View>
             <View style={ui.rowBetween}>
-                <Text style={ui.hint}>{formatVisitTime(new Date(scale.start), day.time_zone)}</Text>
-                <Text style={ui.hint}>{formatVisitTime(new Date(scale.end), day.time_zone)}</Text>
+                <Text style={ui.hint}>{formatVisitTime(new Date(scale.start), timeZone)}</Text>
+                <Text style={ui.hint}>{formatVisitTime(new Date(scale.end), timeZone)}</Text>
             </View>
         </View>
     );

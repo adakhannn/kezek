@@ -2,7 +2,8 @@
 
 import { formatStaffName } from '@shared-client/i18n';
 import {
-    claimLines, dayScale, dayTotals, hadDay, masterCounts, masterFree, masterNow, masterRibbon, masterShift, masterWays, receptionDuration, type DayScale, type DeskDay, type DeskDayMaster, type MasterNow,
+    claimLines, dayScale, dayTotals, hadDay, masterCounts, masterFree, masterNow, masterRibbon, masterShift, masterWays, receptionDuration,
+    type DayScale, type DeskDay, type DeskDayMaster, type MasterNow, type Ribbon,
 } from '@shared-client/reception';
 import { formatVisitTime } from '@shared-client/visitFormat';
 import { clsx } from 'clsx';
@@ -94,13 +95,14 @@ export function DayView({ day, late }: { day: DeskDay; late: boolean }) {
 function MasterDay({ master, name, day, scale }: { master: DeskDayMaster; name: string; day: DeskDay; scale: DayScale | null }) {
     const { t } = useLanguage();
     const [shift, ways, free] = [masterShift(master, day, t), masterWays(master.counts, t), masterFree(master, day.time_zone, t)];
+    const ribbon = masterRibbon(master, day, scale);
     return (
         <li className={`${CARD} space-y-2 p-4`} data-testid="reception-master">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h3 className={NAME}>{name}</h3>
                 {shift ? <p className={NOTE}>{shift}</p> : null}
             </div>
-            {scale ? <Ribbon master={master} day={day} scale={scale} /> : null}
+            {scale && ribbon ? <DayLine ribbon={ribbon} scale={scale} timeZone={day.time_zone} /> : null}
             <p className="break-words text-sm text-[var(--text-primary)]">{masterCounts(master.counts, t).map(({ text }) => text).join(' · ')}</p>
             {ways ? <p className={NOTE}>{ways}</p> : null}
             {free ? <p className={NOTE}>{free}</p> : null}
@@ -109,8 +111,7 @@ function MasterDay({ master, name, day, scale }: { master: DeskDayMaster; name: 
 }
 
 /** The day as a line: thick with a client, thin without, so that it reads in both themes and without colours. The same is said in words below it, so it is not read aloud. */
-function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; scale: DayScale }) {
-    const { work, visits } = masterRibbon(master, day, scale);
+function DayLine({ ribbon: { work, visits }, scale, timeZone }: { ribbon: Ribbon; scale: DayScale; timeZone: string }) {
     const place = ({ left, width }: { left: number; width: number }) => ({ left: `${left}%`, width: `${width}%` });
     return (
         <div aria-hidden="true" data-testid="reception-ribbon">
@@ -122,8 +123,8 @@ function Ribbon({ master, day, scale }: { master: DeskDayMaster; day: DeskDay; s
                 ))}
             </div>
             <div className="mt-0.5 flex justify-between text-[11px] tabular-nums text-[var(--text-secondary)]">
-                <span>{formatVisitTime(new Date(scale.start), day.time_zone)}</span>
-                <span>{formatVisitTime(new Date(scale.end), day.time_zone)}</span>
+                <span>{formatVisitTime(new Date(scale.start), timeZone)}</span>
+                <span>{formatVisitTime(new Date(scale.end), timeZone)}</span>
             </div>
         </div>
     );
