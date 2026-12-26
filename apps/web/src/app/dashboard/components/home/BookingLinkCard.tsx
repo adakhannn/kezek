@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type Props = {
     /** The public booking link (lib/bookingLink.ts), built on the server from the site origin. */
@@ -14,6 +15,8 @@ type Props = {
     ready: boolean;
     /** Somebody can be booked already, with a launch step left. */
     bookable: boolean;
+    /** Clients can book, but nobody has come yet: the card opens the home and says what is left to do. */
+    first?: boolean;
 };
 
 type Status = 'copied' | 'copyFailed' | null;
@@ -61,7 +64,7 @@ async function downloadQr(svg: SVGSVGElement, fileName: string) {
  * Instagram or WhatsApp, copy, share (Web Share API, copy when the browser has none) and a QR code
  * drawn in the browser, downloadable as an image. The app shows the same card (BookingLinkSection).
  */
-export function BookingLinkCard({ url, bizName, ready, bookable }: Props) {
+export function BookingLinkCard({ url, bizName, ready, bookable, first = false }: Props) {
     const { t } = useLanguage();
     const [status, setStatus] = useState<Status>(null);
     const [qrOpen, setQrOpen] = useState(false);
@@ -103,13 +106,17 @@ export function BookingLinkCard({ url, bizName, ready, bookable }: Props) {
         <section
             aria-labelledby="booking-link-title"
             data-testid="booking-link-card"
-            className="rounded-[26px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-4 shadow-sm"
+            className={first
+                ? 'rounded-[var(--radius-card)] border border-[var(--status-success-border)] bg-[var(--status-success-soft)] p-4 sm:p-5'
+                : 'rounded-[26px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-4 shadow-sm'}
         >
             <h2 id="booking-link-title" className="type-section-title [color:var(--text-primary)]">
-                {t('dashboard.bookingLink.title', 'Ваша ссылка для клиентов')}
+                {first ? t('dashboard.bookingLink.first.title') : t('dashboard.bookingLink.title', 'Ваша ссылка для клиентов')}
             </h2>
             <p className="type-body mt-1 [color:var(--text-secondary)]" data-testid="booking-link-hint">
-                {ready
+                {first
+                    ? t('dashboard.bookingLink.first.text')
+                    : ready
                     ? t('dashboard.bookingLink.description', 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.')
                     : t(bookable ? 'dashboard.bookingLink.notReady' : 'dashboard.bookingLink.notBookable')}
             </p>
@@ -128,6 +135,12 @@ export function BookingLinkCard({ url, bizName, ready, bookable }: Props) {
                 <Button type="button" size="sm" variant="outline" aria-expanded={qrOpen} onClick={() => setQrOpen((open) => !open)}>
                     {qrOpen ? t('dashboard.bookingLink.qrHide', 'Скрыть QR-код') : t('dashboard.bookingLink.qr', 'QR-код')}
                 </Button>
+                {/* What the clients will see: the first thing an owner wants to check. */}
+                {first ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
+                        {t('dashboard.bookingLink.open')}
+                    </a>
+                ) : null}
             </div>
 
             <p role="status" aria-live="polite" className="type-caption mt-2 min-h-[1.25rem] [color:var(--text-secondary)]">

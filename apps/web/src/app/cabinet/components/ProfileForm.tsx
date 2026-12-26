@@ -130,6 +130,12 @@ export default function ProfileForm() {
         return () => window.clearTimeout(timeoutId);
     }, [message]);
 
+    // A link to a section (#telegram-connection) comes before the section does: it is drawn only once the profile has been read.
+    useEffect(() => {
+        const section = loadStatus === 'ready' ? window.location.hash.slice(1) : '';
+        if (section) document.getElementById(section)?.scrollIntoView?.({ block: 'start' });
+    }, [loadStatus]);
+
     const normalizedPhone = (profile.phone ?? '').trim();
     const phoneValidationError =
         // A number saved before the rule does not stop the rest of the profile from being saved.
@@ -1028,35 +1034,27 @@ export default function ProfileForm() {
                 <AccountDeletionPanel />
             </div>
 
-            <Card tone="client" variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[var(--surface-card)]">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <p className="type-label text-[var(--text-primary)]">
-                            {isDirty
-                                ? t('cabinet.profile.saveBar.titleDirty', 'Профиль изменен')
-                                : t('cabinet.profile.saveBar.titleClean', 'Профиль актуален')}
-                        </p>
-                        <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                            {isDirty
-                                ? t('cabinet.profile.saveBar.descDirty', 'Сохраните изменения, когда будете готовы')
-                                : t('cabinet.profile.saveBar.descClean', 'Новых действий не требуется')}
-                        </p>
+            {/* Over the page only while there is something to save: on a phone it covers a third of it. */}
+            {isDirty || saving ? (
+                <Card tone="client" variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="type-label text-[var(--text-primary)]">{t('cabinet.profile.saveBar.titleDirty', 'Профиль изменён')}</p>
+                        <div className="flex gap-2">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={resetChanges}
+                                disabled={saving}
+                            >
+                                {t('common.reset', 'Сбросить')}
+                            </Button>
+                            <Button type="submit" isLoading={saving} disabled={!canSubmit} className="flex-1">
+                                {saving ? t('cabinet.profile.saving', 'Сохранение...') : t('cabinet.profile.save', 'Сохранить')}
+                            </Button>
+                        </div>
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={resetChanges}
-                            disabled={!isDirty || saving}
-                        >
-                            {t('common.reset', 'Сбросить')}
-                        </Button>
-                        <Button type="submit" isLoading={saving} disabled={!canSubmit}>
-                            {saving ? t('cabinet.profile.saving', 'Сохранение...') : t('cabinet.profile.save', 'Сохранить')}
-                        </Button>
-                    </div>
-                </div>
-            </Card>
+                </Card>
+            ) : null}
         </form>
     );
 }

@@ -199,12 +199,11 @@ export default function ServiceForm({
             }
             if (!isEdit && j.data?.masters_linked === null && j.data.ids?.[0]) {
                 setWithoutMasters(j.data.ids[0]);
-                pagesChanged();
+                pagesChanged({ added: 'service' });
                 return;
             }
-            // A new service: the list shows the next launch step (LaunchNextStepNotice).
-            r.push(isEdit ? '/dashboard/services' : '/dashboard/services?saved=1');
-            pagesChanged();
+            r.push('/dashboard/services');
+            pagesChanged(isEdit ? {} : { added: 'service' });
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {

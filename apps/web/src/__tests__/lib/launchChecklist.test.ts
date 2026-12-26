@@ -53,7 +53,7 @@ describe('buildLaunchChecklist', () => {
         expect(stepOf(checklist, 'services')).toMatchObject({ href: '/dashboard/services/new' });
         expect(stepOf(checklist, 'staff')).toMatchObject({ href: '/dashboard/staff/new' });
         expect(stepOf(checklist, 'contacts')).toMatchObject({ href: '/dashboard/settings#contacts' });
-        expect(stepOf(checklist, 'notifications')).toMatchObject({ href: '/cabinet/profile' });
+        expect(stepOf(checklist, 'notifications')).toMatchObject({ href: '/cabinet/profile#telegram-connection' });
     });
 
     test('1: a branch without hours is not done and links to that branch', () => {
@@ -64,7 +64,7 @@ describe('buildLaunchChecklist', () => {
             ],
         }));
         expect(stepOf(checklist, 'branch')).toMatchObject({
-            done: false, href: '/dashboard/branches/b2', target: { screen: 'branchHours', id: 'b2', name: 'Юг' },
+            done: false, href: '/dashboard/branches/b2#hours', target: { screen: 'branchHours', id: 'b2', name: 'Юг' },
         });
         expect(checklist.ready).toBe(false);
         expect(checklist.next).toBe('branch');
@@ -100,7 +100,7 @@ describe('buildLaunchChecklist', () => {
             serviceStaff: new Map([['s1', new Set(['st1'])], ['s3', new Set(['gone'])]]),
         }));
         expect(stepOf(checklist, 'serviceStaff')).toMatchObject({
-            done: false, missing: 2, href: '/dashboard/services/s2', target: { screen: 'service', id: 's2' },
+            done: false, missing: 2, href: '/dashboard/services/s2#performers', target: { screen: 'service', id: 's2' },
         });
         expect(checklist.ready).toBe(false);
         expect(checklist.next).toBe('serviceStaff');

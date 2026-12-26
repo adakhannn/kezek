@@ -3,6 +3,7 @@ import { dashboardKy } from '@/app/_components/i18n/dictionaries/dashboard.ky';
 import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
 
 import { getDashboardHomeViewModel } from '../home/dashboardHomeViewModel';
+import { launchStepText } from '../home/launchTexts';
 
 import { launchChecklist } from './launchFixture';
 
@@ -16,6 +17,9 @@ const props = {
     servicesActive: 0,
     branchesCount: 0,
     needOnboarding: true,
+    bizId: 'biz-1',
+    hadClients: true,
+    reportsVisible: false,
     launchChecklist: launchChecklist('empty'),
     ratingScore: null,
     ratingConfigScope: null,
@@ -26,8 +30,12 @@ const props = {
 const working = { ...props, branchesCount: 1, staffActive: 2, servicesActive: 1, launchChecklist: launchChecklist('newMaster') };
 
 function translator(dictionary: Record<string, string>) {
-    return (key: string, fallback: string) => dictionary[key] ?? fallback;
+    return (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key;
 }
+
+/** Every step in words, of an empty business and of one with something left. */
+const stepTexts = (dictionary: Record<string, string>) => [launchChecklist('empty'), launchChecklist('newMaster')]
+    .flatMap((checklist) => checklist.steps.map((step) => launchStepText(step, translator(dictionary))));
 
 describe('dashboard home localization', () => {
     test('English view model has no Russian fallback strings', () => {
@@ -37,15 +45,14 @@ describe('dashboard home localization', () => {
             viewModel.primaryFocus?.title,
             viewModel.primaryFocus?.description,
             viewModel.primaryFocus?.ctaLabel,
-            ...viewModel.launchItems.flatMap((item) => [item.title, item.hint]),
             ...viewModel.metricCards.flatMap((card) => [card.title, card.hint, card.actionLabel]),
             ...viewModel.quickActions.flatMap((action) => [action.title, action.hint]),
-        ]);
+        ]).concat(stepTexts(dashboardEn).flatMap(({ title, hint, action }) => [title, hint.replace('Бекзат', ''), action]));
 
         expect(visibleStrings.join(' ')).not.toMatch(/[А-Яа-яЁё]/);
         // An empty business has its launch steps instead of the card.
         expect(viewModels.map((viewModel) => viewModel.primaryFocus?.title)).toEqual([
-            undefined, 'Next launch step', 'No bookings today', 'You have bookings today',
+            undefined, 'No bookings today', 'No bookings today', 'You have bookings today',
         ]);
     });
 
@@ -53,16 +60,19 @@ describe('dashboard home localization', () => {
         const ky = getDashboardHomeViewModel(working, 'ky', translator(dashboardKy));
         const ru = getDashboardHomeViewModel(working, 'ru', translator(dashboardRu));
 
-        expect(ky.primaryFocus?.title).toBe('Ишке киргизүүнүн кийинки кадамы');
         expect(ky.quickActions.map((action) => action.title)).toEqual([
             'Календарды ачуу', 'Кызматкерди кошуу', 'Кызматты кошуу', 'Кызматтарды ыйгаруу',
         ]);
-        expect(ru.primaryFocus?.ctaLabel).toBe('Завершить настройку');
-        expect(ru.launchItems.map((item) => item.title)).toEqual([
+        expect(ru.primaryFocus?.ctaLabel).toBe('Проверить услуги');
+        expect(stepTexts(dashboardRu).slice(0, 7).map((step) => step.title)).toEqual([
             'Филиал и часы работы', 'Услуги', 'Мастера', 'Кто какие услуги делает', 'График мастеров',
             'Контакты бизнеса', 'Где получать новые записи',
         ]);
-        expect(ky.launchItems.map((item) => item.hint).join(' ')).not.toMatch(/[ЁёЩщЭэЪъ]/);
+        // Every step has its words: a missing key would show as the key.
+        for (const dictionary of [dashboardRu, dashboardKy, dashboardEn]) {
+            expect(stepTexts(dictionary).flatMap((step) => Object.values(step)).join(' ')).not.toMatch(/dashboard\.launch/);
+        }
+        expect(stepTexts(dashboardKy).map((step) => `${step.hint} ${step.action}`).join(' ')).not.toMatch(/[ЁёЩщЪъ]/);
     });
 
     test('Kyrgyz date is Kyrgyz without relying on browser ICU data', () => {

@@ -114,24 +114,22 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, bookable: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
     });
 
-    test('awaitingFirstClient: clients can book, and nobody has booked or stood in the queue yet', async () => {
+    test('hadClients: whether anybody has ever booked or stood in the queue', async () => {
         const load = (admin: ReturnType<typeof adminWith>) => loadDashboardHomeData(
             { supabase: supabaseWith({ bookings: 0 }) as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, admin as never);
         const fresh = adminWith();
-        expect((await load(fresh))?.awaitingFirstClient).toBe(true);
+        expect((await load(fresh))?.hadClients).toBe(false);
         for (const table of ['bookings', 'walk_in_queue_entries']) {
             expect(fresh.queries.find((q) => q.table === table)?.calls).toEqual(expect.arrayContaining([['eq', 'biz_id', 'biz-1'], ['limit', 1]]));
         }
 
         const booked = adminWith({ bookings: { data: [{ id: 'booking-1' }] } });
-        expect((await load(booked))?.awaitingFirstClient).toBe(false);
+        expect((await load(booked))?.hadClients).toBe(true);
         // One small read is enough for a business that works already.
         expect(booked.queries.map((q) => q.table)).not.toContain('walk_in_queue_entries');
-        expect((await load(adminWith({ walk_in_queue_entries: { data: [{ id: 'entry-1' }] } })))?.awaitingFirstClient).toBe(false);
+        expect((await load(adminWith({ walk_in_queue_entries: { data: [{ id: 'entry-1' }] } })))?.hadClients).toBe(true);
         // Not known: the home looks as it always does.
-        expect((await load(adminWith({ bookings: { error: { message: 'timeout' } } })))?.awaitingFirstClient).toBe(false);
-        // The setup is not finished: there is nothing to send yet.
-        expect((await load(adminWith({ service_staff: { data: [] } })))?.awaitingFirstClient).toBe(false);
+        expect((await load(adminWith({ bookings: { error: { message: 'timeout' } } })))?.hadClients).toBe(true);
     });
 
     test('a caller that shows another business gets 409, not the numbers of the current one', async () => {

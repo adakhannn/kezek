@@ -67,16 +67,17 @@ type Named = { id: string; name: string | null };
 /** One service of several branches is a row per branch; the owner sees and counts it once, by name, as /dashboard/services lists it. */
 const countByName = (rows: Named[]): number => new Set(rows.map((row) => row.name ?? row.id)).size;
 
+/** The pages are long: an anchor opens the block the step is about. */
 const hrefOf = (target: LaunchStepTarget): string => {
     switch (target.screen) {
         case 'branchNew': return '/dashboard/branches/new';
-        case 'branchHours': return `/dashboard/branches/${encodeURIComponent(target.id)}`;
+        case 'branchHours': return `/dashboard/branches/${encodeURIComponent(target.id)}#hours`;
         case 'serviceNew': return '/dashboard/services/new';
-        case 'service': return `/dashboard/services/${encodeURIComponent(target.id)}`;
+        case 'service': return `/dashboard/services/${encodeURIComponent(target.id)}#performers`;
         case 'staffNew': return '/dashboard/staff/new';
         case 'staffSchedule': return `/dashboard/staff/${encodeURIComponent(target.id)}/schedule`;
         case 'settings': return '/dashboard/settings#contacts';
-        case 'profile': return '/cabinet/profile';
+        case 'profile': return '/cabinet/profile#telegram-connection';
     }
 };
 

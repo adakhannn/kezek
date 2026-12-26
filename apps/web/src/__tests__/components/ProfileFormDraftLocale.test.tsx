@@ -52,7 +52,7 @@ async function mount() {
 it('loads a clean profile once without submitting', async () => {
     await mount();
     expect(mockProfileRead).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
     expect(global.fetch).toHaveBeenCalledWith('/api/profile/notification-emails');
     expect(global.fetch).toHaveBeenCalledTimes(1);
 });
@@ -65,7 +65,7 @@ it('blocks invalid phone and explicitly resets the local draft', async () => {
     expect(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }).getAttribute('aria-invalid')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: text('common.reset'), exact: true }));
     expect((screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }) as HTMLInputElement).value).toBe('');
-    expect((screen.getByRole('button', { name: text('common.reset'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: text('common.reset'), exact: true })).toBeNull();
     expect(mockProfileRead).toHaveBeenCalledTimes(1);
 });
 

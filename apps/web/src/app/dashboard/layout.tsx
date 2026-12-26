@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 
 import { DashboardBizProvider } from './components/DashboardBizContext';
 import { DashboardLayoutClient } from './components/DashboardLayoutClient';
+import { LaunchGuide } from './components/LaunchGuide';
 import { MobileSidebar } from './components/MobileSidebar';
 
 import { WorkTexts } from '@/app/_components/i18n/WorkTexts';
@@ -96,6 +97,7 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
                     <ErrorBoundary key={bizId}>
                         <DashboardBizProvider bizId={bizId} sections={sections}>
                             <BusinessTimeZoneProvider timeZone={businessTz}>{children}</BusinessTimeZoneProvider>
+                            <LaunchGuide bizId={bizId} />
                         </DashboardBizProvider>
                     </ErrorBoundary>
                 </section>

@@ -12,6 +12,8 @@ export type DashboardHomeClientProps = {
     branchesCount: number;
     needOnboarding: boolean;
     launchChecklist: import('@/lib/launchChecklist').LaunchChecklist;
+    /** Somebody has booked here or stood in the live queue; before that there are no numbers to show. */
+    hadClients: boolean;
     /** The public booking link to share («Ваша ссылка для клиентов»); null without a slug. */
     bookingLink?: string | null;
     /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
@@ -76,14 +78,4 @@ export type DashboardHomeFocus = {
     ctaLabel: string;
     href: string;
     tone: 'warning' | 'info' | 'success';
-};
-
-/** One step of the launch checklist, as the home shows it. */
-export type DashboardLaunchItem = {
-    key: import('@/lib/launchChecklist').LaunchStepKey;
-    title: string;
-    hint: string;
-    href: string;
-    done: boolean;
-    required: boolean;
 };

@@ -41,8 +41,11 @@ export type DashboardHomeData = {
     bookingLink: string | null;
     /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
-    /** Clients can book already, but nobody has come yet: the home opens with the link to send them. */
-    awaitingFirstClient: boolean;
+    /**
+     * Somebody has booked here or stood in the live queue, ever; true when it could not be read. Before the first client the home has no
+     * numbers to show: it opens with the launch steps, then with the link to send to clients.
+     */
+    hadClients: boolean;
     /** The caller owns the business and has no active staff card: «Я сам работаю мастером» is offered. */
     canAddSelfAsStaff: boolean;
     ratingScore: number | null;
@@ -164,7 +167,7 @@ export async function loadDashboardHomeData(
         // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
         // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
         needOnboarding: !launchChecklist.ready,
-        awaitingFirstClient: launchChecklist.bookable && !hadClients,
+        hadClients,
         canAddSelfAsStaff: Boolean(biz?.owner_id && biz.owner_id === userId && ownCard !== 'active'),
         ratingScore: biz?.rating_score ?? null,
         ratingConfigScope: effectiveRatingConfig ? (bizRatingConfig ? 'biz' : 'global') : null,

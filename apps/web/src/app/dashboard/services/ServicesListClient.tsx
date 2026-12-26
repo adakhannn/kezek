@@ -7,7 +7,6 @@ import DeleteServiceButton from './DeleteServiceButton';
 import { ServiceTemplatesCard } from './ServiceTemplatesCard';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import { buttonStyles } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
 
@@ -57,7 +56,6 @@ export default function ServicesListClient({
 
     return (
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
-            <LaunchNextStepNotice />
             <div className="bg-[var(--surface-card)] rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
                     <div>

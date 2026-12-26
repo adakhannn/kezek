@@ -84,8 +84,7 @@ describe('ServiceForm duration', () => {
         await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
         const [, request] = (global.fetch as jest.Mock).mock.calls[0];
         expect(JSON.parse(request.body)).toMatchObject({ duration_min: 30 });
-        // A new service: the list shows the next launch step.
-        expect(mockPush).toHaveBeenCalledWith('/dashboard/services?saved=1');
+        expect(mockPush).toHaveBeenCalledWith('/dashboard/services');
     });
 
     it.each([

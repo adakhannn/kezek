@@ -5,12 +5,10 @@ import { useState } from 'react';
 
 import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import Link from '@/components/ui/IntentLink';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
-import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { transliterate } from '@/lib/transliterate';
 
 type Branch = {
@@ -85,7 +83,6 @@ export default function BranchesListClient({
                 />
             )}
         <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-            <LaunchNextStepNotice />
             <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
@@ -99,6 +96,13 @@ export default function BranchesListClient({
                             {t('branches.usage', 'Использовано филиалов: {used} из {limit}')
                                 .replace('{used}', String(branches.length))
                                 .replace('{limit}', String(branchLimit))}
+                            {/* One branch of one is how most salons work, not a warning; the page behind the link says how to get more. */}
+                            {!canCreateBranch && branches.length >= branchLimit ? (
+                                <>
+                                    {' · '}
+                                    <Link href="/dashboard/branches/new" className="underline underline-offset-2">{t('branches.limit.more')}</Link>
+                                </>
+                            ) : null}
                         </p>
                     </div>
                     {canCreateBranch && (
@@ -122,15 +126,6 @@ export default function BranchesListClient({
                             {t('branches.addBranch', 'Добавить филиал')}
                         </Link>
                     )}
-                    {!canCreateBranch && branches.length >= branchLimit ? (
-                        <Link
-                            href={BILLING_PAGE_HREF}
-                            className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-2 text-sm text-[var(--status-warning-text)] hover:bg-[var(--status-warning-soft)]"
-                        >
-                            {t('branches.new.limit.title', 'Лимит филиалов достигнут')}
-                            <span className="block text-xs underline">{t('billing.upgrade.link', 'Тариф и оплата')}</span>
-                        </Link>
-                    ) : null}
                 </div>
             </div>
 

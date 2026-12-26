@@ -48,7 +48,7 @@ export default async function NewBranchPage() {
         return (
             <main className="mx-auto max-w-3xl p-6">
                 <AlertBanner
-                    variant="warning"
+                    variant="info"
                     title={t('branches.new.limit.title', 'Лимит филиалов достигнут')}
                     message={access?.launched
                         ? t('billing.upgrade.branchLimit', 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Команда» и «Сеть».').replace('{limit}', String(branchLimit))

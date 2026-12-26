@@ -6,6 +6,9 @@ export const PAGES_CHANGED_EVENT = 'kezek:pages-changed';
  * a settings form came back with the values of before, and saving it once more wrote them over the new ones.
  * With `router.push()` call it after the push, so that the page being opened is the one read again.
  */
-export function pagesChanged(): void {
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(PAGES_CHANGED_EVENT));
+export function pagesChanged(change: PagesChange = {}): void {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<PagesChange>(PAGES_CHANGED_EVENT, { detail: change }));
 }
+
+/** What was saved, for the guide of a new business (dashboard/components/LaunchGuide): it offers one more of the same. */
+export type PagesChange = { added?: 'service' };

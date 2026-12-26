@@ -85,7 +85,7 @@ it('does not reveal a partially loaded form before notification identities settl
     expectIdentityHidden();
     await act(async () => notification.resolve({ ok: true, json: async () => ({ ok: true, data: [] }) }));
     await screen.findByDisplayValue(fixtureName);
-    expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
     expect(global.fetch).toHaveBeenCalledTimes(1);
 });
 
@@ -96,7 +96,7 @@ it.each(['rejected', 'non-ok', 'malformed-json'] as const)('retains a loaded pro
     render(<ProfileForm />);
     await screen.findByDisplayValue(fixtureName);
     expect(screen.queryByText(text('cabinet.profile.loading'))).toBeNull();
-    expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
     expect(screen.getAllByText(text('cabinet.profile.connections.connected')).length).toBeGreaterThan(0);
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(logError).not.toHaveBeenCalled();
@@ -159,5 +159,5 @@ it.each(['ru', 'en', 'ky'] as const)('recovers from a %s profile read error only
     expect(screen.queryByRole('alert')).toBeNull();
     expect(profileRead).toHaveBeenCalledTimes(2);
     expect(global.fetch).toHaveBeenCalledTimes(2);
-    expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: text('cabinet.profile.save'), exact: true })).toBeNull();
 });
