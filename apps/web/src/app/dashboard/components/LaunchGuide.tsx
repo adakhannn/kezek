@@ -33,7 +33,7 @@ async function readChecklist(bizId: string): Promise<LaunchChecklist | null> {
 /**
  * «Готово. Следующий шаг: …» on every page of the cabinet while a new business is being set up: after each save it reads the checklist
  * of the home and leads on, and once somebody can be booked it says so and leads to the link for clients. The app does the same after a
- * save (announceNextLaunchStep).
+ * save (useLaunchGuide).
  */
 export function LaunchGuide({ bizId }: { bizId: string }) {
     const { t } = useLanguage();

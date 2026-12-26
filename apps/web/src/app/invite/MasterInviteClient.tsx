@@ -1,6 +1,7 @@
 'use client';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { SignedInAs } from '@/components/SignedInAs';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import Link from '@/components/ui/IntentLink';
@@ -9,12 +10,13 @@ import { useInvitationLink } from '@/hooks/useInvitationLink';
 import type { StaffLinkOffer } from '@/lib/staffInvitationLink';
 
 /** Which business invites, to which card, and the one button that takes it. */
-export function MasterInviteClient({ signedIn }: { signedIn: boolean }) {
+export function MasterInviteClient({ signedIn, account }: { signedIn: boolean; account: string | null }) {
     const { t } = useLanguage();
     const { token, offer, done, busy, error, accept } = useInvitationLink<StaffLinkOffer>({
         api: '/api/staff-invitations/link', stored: 'kezek.staffInvitation', signedIn, failed: t('cabinet.staffLink.failed'),
     });
     const text = 'text-[15px] text-[var(--text-primary)]';
+    const who = <SignedInAs account={account} back="/invite" />;
 
     function body() {
         if (done !== null) {
@@ -35,7 +37,7 @@ export function MasterInviteClient({ signedIn }: { signedIn: boolean }) {
                 </>
             );
         }
-        if (!offer) return error ? null : <p role="status" className={text}>{t('cabinet.staffLink.loading')}</p>;
+        if (!offer) return error ? who : <p role="status" className={text}>{t('cabinet.staffLink.loading')}</p>;
         return (
             <>
                 <p className={text}>{t('cabinet.staffLink.offer').replace('{business}', () => offer.business_name)}</p>
@@ -44,6 +46,7 @@ export function MasterInviteClient({ signedIn }: { signedIn: boolean }) {
                     <p className="mt-0.5 break-words font-medium text-[var(--text-primary)]">{[offer.staff_name, offer.branch_name].filter(Boolean).join(' · ')}</p>
                 </div>
                 <p className="text-sm text-[var(--text-secondary)]">{t('cabinet.staffLink.can')}</p>
+                {who}
                 <Button type="button" size="lg" fullWidth isLoading={busy} onClick={() => void accept()}>{t('cabinet.staffLink.accept')}</Button>
             </>
         );

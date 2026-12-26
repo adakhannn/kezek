@@ -225,6 +225,8 @@ export const cabinetKy = {
     'cabinet.staffLink.done': 'Даяр. Сиз «{business}» командасындасыз.',
     'cabinet.staffLink.open': 'Кабинетимди ачуу',
     'cabinet.staffLink.failed': 'Болбой калды. Интернетти текшерип, кайталаңыз.',
+    'cabinet.invite.signedInAs': 'Сиз {account} катары кирдиңиз.',
+    'cabinet.invite.otherAccount': 'Башка аккаунт менен кирүү',
     'cabinet.rebook.title': 'Кайра жазылуу',
     'cabinet.rebook.subtitle': 'Ошол эле кызматкер жана кызматтар — убакытты гана тандайсыз',
     'cabinet.rebook.action.slots': 'Убакыт тандоо',

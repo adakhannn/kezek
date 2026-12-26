@@ -112,7 +112,7 @@ describe('the one-time link', () => {
     const offer = { business_name: 'Салон', all_branches: false, branches: ['Центр'], accepted: false, expires_at: '2026-12-24T05:00:00Z' };
     const open = (signedIn = true, hash = '#tok') => {
         window.history.replaceState(null, '', `/administrator/invite${hash}`);
-        return render(<InviteClient signedIn={signedIn} />);
+        return render(<InviteClient signedIn={signedIn} account={signedIn ? 'Анара' : null} />);
     };
 
     test('signed out: the token leaves the address, waits in this tab and is not sent anywhere', async () => {
@@ -130,6 +130,9 @@ describe('the one-time link', () => {
     test('nothing is accepted before the button; after it the cabinet opens and the token is forgotten', async () => {
         fetchMock.mockImplementationOnce(() => reply({ ok: true, data: offer })).mockImplementationOnce(() => reply({ ok: true, data: { already: false, business_name: 'Салон' } }));
         open();
+        // Whose account will get the rights is said before the press, with the way to another one.
+        expect((await screen.findByTestId('signed-in-as')).textContent).toBe('Вы вошли как Анара. Войти под другим аккаунтом');
+        expect(screen.getByRole('link', { name: 'Войти под другим аккаунтом' }).getAttribute('href')).toBe('/auth/sign-in?switch=1&redirect=%2Fadministrator%2Finvite');
         fireEvent.click(await screen.findByRole('button', { name: t('administrator.invite.accept') }));
         expect((await screen.findByRole('link', { name: t('administrator.invite.open') })).getAttribute('href')).toBe('/administrator');
         expect(calls()).toHaveLength(2);

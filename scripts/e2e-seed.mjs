@@ -313,6 +313,7 @@ update public.bookings
    and status in ('hold', 'confirmed')
    and id not in ('${IDS.bookingHold}', '${IDS.bookingClientFuture}', '${IDS.bookingToCancel}');
 
+-- A shift that specs of the day before opened and left open is in the way of the closed one: it goes (local re-runs on one stack).
 -- Items can only be written to an open shift by a finance actor, so the shift is written open as
 -- the service role, gets its items and is then closed with the totals the close command computes
 -- (60% of 3500 to the master; 9 h x 100 guaranteed is below the share, so no top-up).
@@ -321,10 +322,12 @@ declare
     v_day date := (now() at time zone 'Asia/Bishkek')::date - 1;
     v_shift uuid;
 begin
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    delete from public.staff_shifts where staff_id = '${IDS.staff}' and shift_date = v_day and status = 'open';
     if exists (select 1 from public.staff_shifts where staff_id = '${IDS.staff}' and shift_date = v_day) then
+        perform set_config('request.jwt.claims', '', true);
         return;
     end if;
-    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     insert into public.staff_shifts (staff_id, biz_id, branch_id, shift_date, opened_at, status,
                                      percent_master, percent_salon, hourly_rate)
     values ('${IDS.staff}', '${IDS.business}', '${IDS.branch}', v_day,

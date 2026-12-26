@@ -225,6 +225,8 @@ export const cabinetRu = {
     'cabinet.staffLink.done': 'Готово. Вы в команде «{business}».',
     'cabinet.staffLink.open': 'Открыть мой кабинет',
     'cabinet.staffLink.failed': 'Не получилось. Проверьте интернет и повторите.',
+    'cabinet.invite.signedInAs': 'Вы вошли как {account}.',
+    'cabinet.invite.otherAccount': 'Войти под другим аккаунтом',
     'cabinet.rebook.title': 'Записаться снова',
     'cabinet.rebook.subtitle': 'Те же мастер и услуги — останется выбрать время',
     'cabinet.rebook.action.slots': 'Выбрать время',

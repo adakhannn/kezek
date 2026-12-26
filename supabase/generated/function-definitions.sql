@@ -16800,12 +16800,12 @@ begin
                        'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), '')))
               into v_now
               from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id left join public.profiles p on p.id = e.client_id
-             where e.staff_id = v_master.id and e.queue_day = p_day and e.status in ('serving', 'called') order by e.status = 'serving' desc, e.called_at, e.id limit 1;
+             where e.staff_id = v_master.id and e.branch_id = p_branch and e.queue_day = p_day and e.status in ('serving', 'called') order by e.status = 'serving' desc, e.called_at, e.id limit 1;
             if v_now is null and v_master.shift is distinct from 'closed' then
                 select jsonb_build_object('state', 'booking', 'since', b.start_at, 'until', b.end_at, 'client_name', coalesce(nullif(btrim(b.client_name), ''), nullif(btrim(p.full_name), '')))
                   into v_now
                   from public.bookings b left join public.profiles p on p.id = b.client_id
-                 where b.staff_id = v_master.id and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid') and b.start_at <= now() and b.end_at > now()
+                 where b.staff_id = v_master.id and b.branch_id = p_branch and b.source is distinct from 'walk_in' and b.status in ('confirmed', 'paid') and b.start_at <= now() and b.end_at > now()
                    and b.start_at > now() - interval '1 day' order by b.start_at, b.id limit 1;
             end if;
             v_now := coalesce(v_now, case

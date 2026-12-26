@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { MasterInviteClient } from './MasterInviteClient';
 
 import { getT } from '@/app/_components/i18n/server';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { getShellViewer } from '@/lib/shellViewer';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The one-time link by which a master takes the card the business made for them (docs/api/STAFF_AND_FINANCE.md). The token is after «#». */
 export default async function MasterInvitePage() {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    return <MasterInviteClient key={user?.id ?? ''} signedIn={Boolean(user)} />;
+    const viewer = await getShellViewer();
+    if (viewer.status !== 'signed-in') return <MasterInviteClient key="" signedIn={false} account={null} />;
+    return <MasterInviteClient key={viewer.userId} signedIn account={viewer.accountLabel} />;
 }

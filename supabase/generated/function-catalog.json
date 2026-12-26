@@ -9574,7 +9574,7 @@
     },
     "public.desk_day(uuid,uuid,date,uuid)": {
       "arguments": "p_biz uuid, p_branch uuid, p_day date, p_actor uuid",
-      "body": "6818513defcfa47803fdb39975ce10f2",
+      "body": "ea1d3bb9e4412fdfdb141c19b519cf99",
       "config": [
         "search_path=pg_catalog, public"
       ],

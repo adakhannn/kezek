@@ -225,6 +225,8 @@ export const cabinetEn = {
     'cabinet.staffLink.done': 'Done. You are on the team of “{business}”.',
     'cabinet.staffLink.open': 'Open my workspace',
     'cabinet.staffLink.failed': 'It did not work. Check your connection and try again.',
+    'cabinet.invite.signedInAs': 'You are signed in as {account}.',
+    'cabinet.invite.otherAccount': 'Sign in with another account',
     'cabinet.rebook.title': 'Book again',
     'cabinet.rebook.subtitle': 'The same master and services — just pick a time',
     'cabinet.rebook.action.slots': 'Pick a time',
