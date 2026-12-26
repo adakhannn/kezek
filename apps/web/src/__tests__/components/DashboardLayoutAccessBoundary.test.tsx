@@ -24,6 +24,7 @@ jest.mock('@/app/dashboard/components/DashboardLayoutClient', () => ({
 jest.mock('@/app/dashboard/components/MobileSidebar', () => ({
     MobileSidebar: jest.fn(() => null),
 }));
+jest.mock('@/app/dashboard/components/LaunchGuide', () => ({ LaunchGuide: () => null }));
 jest.mock('@/components/ErrorBoundary', () => ({
     ErrorBoundary: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));

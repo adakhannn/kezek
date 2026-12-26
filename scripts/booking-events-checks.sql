@@ -166,8 +166,8 @@ declare inbox uuid; v_text text; v_case record; v_profile uuid := pg_temp.i('cli
     function_missing text;
 begin
     for v_case in select * from (values ('ky', 'Алдыдагы активдүү'), ('en', 'No upcoming bookings'), ('ru', 'Активных предстоящих'), (null, 'Активных предстоящих')) c(locale, expected) loop
-        insert into public.profiles (id, phone, preferred_locale) values (v_profile, '+996555000888', v_case.locale)
-            on conflict (id) do update set phone = excluded.phone, preferred_locale = excluded.preferred_locale;
+        insert into public.profiles (id, whatsapp_phone, whatsapp_verified, preferred_locale) values (v_profile, '+996555000888', true, v_case.locale)
+            on conflict (id) do update set whatsapp_phone = excluded.whatsapp_phone, whatsapp_verified = true, preferred_locale = excluded.preferred_locale;
         update public.bookings set client_locale = null where client_id = v_profile;
         update public.bookings set status = 'cancelled' where client_id = v_profile and status::text in ('hold', 'confirmed', 'paid') and start_at >= now();
         insert into public.whatsapp_inbox (receiver, message_id, payload_hash, provider_timestamp, sender, message_type, message_text, command, status, lease_token, lease_until)

@@ -67,8 +67,8 @@ const expectFailure = (statement, pattern) => {
       ${SUPABASE_DEFAULT_PRIVILEGES}
       create schema auth;
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-      create table auth.users(id uuid primary key, email text, phone text, raw_user_meta_data jsonb default '{}');
-      create table profiles(id uuid primary key references auth.users, full_name text, phone text);
+      create table auth.users(id uuid primary key, email text, phone text, phone_confirmed_at timestamptz, deleted_at timestamptz, raw_user_meta_data jsonb default '{}');
+      create table profiles(id uuid primary key references auth.users, full_name text, phone text, whatsapp_phone text, whatsapp_verified boolean default false);
       create table businesses(id uuid primary key,owner_id uuid,is_approved boolean default true,tz text);
       create table branches(id uuid primary key, biz_id uuid references businesses, is_active boolean default true);
       create table staff(id uuid primary key, biz_id uuid references businesses, branch_id uuid references branches, is_active boolean default true,user_id uuid);
@@ -135,6 +135,8 @@ const expectFailure = (statement, pattern) => {
     applyTeamDeliveryRecipients(sql);
     // 20261231430000: the answers in the person's language.
     sql('create schema if not exists private;' + source('20261231430000_whatsapp_reply_language.sql'));
+    // 20261231810000: a person is known by a confirmed number only.
+    sql(source('20261231810000_whatsapp_commands_by_confirmed_number.sql'));
     const receiver='123456789';
     const incoming=(overrides={})=>({ receiver,message_id:'wamid.'+randomUUID(),sender:'+996555000000',
       provider_timestamp:new Date().toISOString(),message_type:'text',text:'подтвердить',command:'confirm',booking_number:null,payload_hash:'a'.repeat(64),...overrides });
@@ -184,13 +186,41 @@ const expectFailure = (statement, pattern) => {
     assert.equal(sql(`select status from whatsapp_inbox where id='${event.id}';`),'ambiguous','uncertain reply never resent');
     expectFailure(`set role service_role; select record_whatsapp_inbox_reply(${args(event)},'late');`,/INBOX_LEASE_LOST/);
 
-    reset();bookingId=booking(user,'+996999999999');
+    // Who the sender is: only the account that has confirmed the number.
+    const cancelFrom=(reason,outcome,status)=>{
+      reset();const own=booking(user,'+996999999999');sql(receive(incoming({command:'cancel',text:'отмена'})));
+      assert.equal(processEvent(claim()).outcome,outcome,reason);
+      assert.equal(sql(`select status from bookings where id='${own}';`),status,reason);
+      return own;
+    };
     sql(`update profiles set phone='+996555000000' where id='${user}';`);
-    sql(receive(incoming({command:'cancel',text:'отмена'})));event=claim();
-    assert.equal(processEvent(event).outcome,'cancelled','registered sender resolved from current profile, not stale booking phone');
-    assert.equal(sql(`select status from bookings where id='${bookingId}';`),'cancelled');
+    cancelFrom('a phone typed in a profile selects nobody','no_active_bookings','hold');
+    sql(`update profiles set phone=null, whatsapp_phone='+996555000000' where id='${user}';`);
+    cancelFrom('a WhatsApp number without the code selects nobody','no_active_bookings','hold');
+    sql(`update profiles set whatsapp_verified=true where id='${user}';`);
+    bookingId=cancelFrom('WhatsApp linked with a code, not the stale booking phone','cancelled','cancelled');
     assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${bookingId}' and event_type='cancel';`),'1');
-    sql('update profiles set phone=null;');
+    sql(`update auth.users set phone='996555000000' where id='${other}';`);
+    cancelFrom('an unconfirmed phone of a sign-in does not make it ambiguous','cancelled','cancelled');
+    sql(`update auth.users set phone_confirmed_at=now() where id='${other}';`);
+    cancelFrom('two accounts confirmed one number','identity_ambiguous','hold');
+    sql(`update auth.users set deleted_at=now() where id='${other}';`);
+    cancelFrom('a deleted account does not count','cancelled','cancelled');
+    sql(`update auth.users set phone=null,phone_confirmed_at=null,deleted_at=null; update profiles set whatsapp_phone=null,whatsapp_verified=false;
+      update auth.users set phone='996555000000' where id='${user}';`);
+    cancelFrom('a phone of the sign-in nobody confirmed','no_active_bookings','hold');
+    sql(`update auth.users set phone_confirmed_at=now() where id='${user}';`);
+    cancelFrom('the confirmed phone of the sign-in','cancelled','cancelled');
+    // The account's booking and one made without an account by the same number stand in one list; another account's never does.
+    reset();booking(user,null);const guestToo=booking();const foreign=booking(other);
+    sql(`update bookings set start_at=start_at+interval '1 day',end_at=end_at+interval '1 day' where id='${guestToo}';`);
+    sql(receive(incoming({command:'cancel',text:'отмена 2',booking_number:2})));
+    assert.equal(processEvent(claim()).outcome,'cancelled');
+    assert.equal(sql(`select status from bookings where id='${guestToo}';`),'cancelled','a guest booking belongs to its number');
+    sql(receive(incoming({command:'cancel',text:'отмена 2',booking_number:2})));
+    assert.equal(processEvent(claim()).outcome,'booking_choice_required');
+    assert.equal(sql(`select status from bookings where id='${foreign}';`),'hold');
+    sql('update auth.users set phone=null,phone_confirmed_at=null;');
 
     reset();bookingId=booking(other);sql(receive(incoming({command:'cancel',text:'отмена'})));event=claim();
     assert.equal(processEvent(event).outcome,'no_active_bookings','guest phone cannot take over registered row');

@@ -22,6 +22,7 @@ jest.mock('@/app/dashboard/components/MobileSidebar', () => ({
 jest.mock('@/app/dashboard/components/DashboardLayoutClient', () => ({
     DashboardLayoutClient: () => <div>Access error</div>,
 }));
+jest.mock('@/app/dashboard/components/LaunchGuide', () => ({ LaunchGuide: () => null }));
 jest.mock('@/lib/errorMonitoring', () => ({ reportErrorToMonitoring: jest.fn() }));
 
 function BusinessDraft() {

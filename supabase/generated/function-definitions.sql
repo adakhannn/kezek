@@ -21355,16 +21355,21 @@ begin
   if item.reply_payload is not null then return jsonb_build_object('outcome',item.command_receipt->>'outcome','payload',item.reply_payload); end if;
   if exists(select 1 from public.whatsapp_messages where whatsapp_message_id=item.message_id) then raise exception 'INBOX_LEGACY_OUTCOME_UNKNOWN'; end if;
   if item.provider_timestamp<clock_timestamp()-interval '24 hours' then raise exception 'INBOX_MESSAGE_EXPIRED'; end if;
-  -- Lock matching profiles while establishing ownership; ambiguous duplicate phone records cannot select an identity.
-  select count(*), (array_agg(p.id))[1] into profile_count,profile_id
-    from (select id from public.profiles where phone=item.sender for share) p;
+  -- WhatsApp has signed the number. Its account is the one that has confirmed it: linked to WhatsApp with a code, or the phone of the sign-in.
+  -- profiles.phone is only what somebody typed. Two accounts that confirmed one number cannot select an identity.
+  perform 1 from public.profiles p where p.whatsapp_phone=item.sender and p.whatsapp_verified is true for share;
+  select count(*), (array_agg(o.id))[1] into profile_count,profile_id from (
+    select p.id from public.profiles p where p.whatsapp_phone=item.sender and p.whatsapp_verified is true
+    union
+    select u.id from auth.users u where u.phone in (substr(item.sender,2),item.sender) and u.phone_confirmed_at is not null and u.deleted_at is null
+  ) o;
   -- The language of the person's account, else of their latest booking, else Russian.
   if profile_count=1 then
     select to_jsonb(p)->>'preferred_locale' into locale from public.profiles p where p.id=profile_id;
   end if;
   if locale is null and profile_count<=1 then
     select to_jsonb(b)->>'client_locale' into locale from public.bookings b
-      where ((profile_id is not null and b.client_id=profile_id) or (profile_id is null and b.client_id is null and b.client_phone=item.sender))
+      where (b.client_id=profile_id or (b.client_id is null and b.client_phone=item.sender))
         and to_jsonb(b)->>'client_locale' is not null
       order by b.created_at desc limit 1;
   end if;
@@ -21376,10 +21381,10 @@ begin
   elsif item.command='help' then
     outcome:='help'; reply:=private.whatsapp_inbox_text(locale,'help');
   else
-    -- Match the signed sender to the current profile phone; phone-only fallback is restricted to actual guest rows.
+    -- The bookings of that account, and those made without an account with this very number.
     select array_agg(b.id order by b.start_at,b.id) into booking_ids from (
       select b.id,b.start_at from public.bookings b
-      where ((profile_id is not null and b.client_id=profile_id) or (profile_id is null and b.client_id is null and b.client_phone=item.sender))
+      where (b.client_id=profile_id or (b.client_id is null and b.client_phone=item.sender))
         and b.status::text in ('hold','confirmed','paid') and b.start_at>=clock_timestamp()
       order by b.start_at,b.id limit 10
     ) b;
@@ -21407,8 +21412,7 @@ begin
       select * into target from public.bookings where id=booking_id for update;
       -- Recheck after acquiring the booking row lock: selection was a snapshot, not authorization.
       if not found or target.staff_id is distinct from target_staff or target.start_at<clock_timestamp() or target.status::text not in ('hold','confirmed','paid')
-        or not ((profile_id is not null and target.client_id=profile_id) or
-          (profile_id is null and target.client_id is null and target.client_phone=item.sender)) then
+        or not coalesce(target.client_id=profile_id or (target.client_id is null and target.client_phone=item.sender),false) then
         outcome:='booking_changed'; reply:=private.whatsapp_inbox_text(locale,'booking_changed');
       elsif item.command='confirm' and target.status::text in ('confirmed','paid') then
         outcome:='already_confirmed'; reply:=private.whatsapp_inbox_text(locale,'already_confirmed');

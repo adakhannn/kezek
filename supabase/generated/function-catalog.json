@@ -11757,7 +11757,7 @@
     },
     "public.process_whatsapp_inbox(uuid,uuid,text)": {
       "arguments": "p_id uuid, p_token uuid, p_receiver text",
-      "body": "d9d72eb2bdb193ac2eadc918fac5fb17",
+      "body": "bc259bc9052c23945730a916452aff7b",
       "config": [
         "lock_timeout=3s",
         "search_path=pg_catalog, public",
