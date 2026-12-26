@@ -113,7 +113,7 @@ describe('every refused change shows the list', () => {
         expect(link.textContent).toContain('Стрижка · Азиз');
         // Branch hours are not a day off: nothing to close here.
         expect(screen.queryByRole('button', { name: 'Закрыть и решить позже' })).toBeNull();
-        fireEvent.click(screen.getAllByRole('button', { name: 'scheduling.add' })[0]);
+        fireEvent.click(screen.getByRole('button', { name: 'понедельник' }));
         expect(screen.queryByRole('link')).toBeNull();
     });
 

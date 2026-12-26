@@ -82,7 +82,7 @@ const FORMS: Case[] = [
 
 const inCabinet = (node: ReactElement) => <DashboardBizProvider bizId={BIZ}>{node}</DashboardBizProvider>;
 const OTHER_FORMS: Case[] = [
-    ['new branch', inCabinet(<BranchForm initial={{ name: 'Центр', address: null, is_active: true }} apiBase="/api/branches" />), submit],
+    ['new branch', inCabinet(<BranchForm initial={{ name: 'Центр', address: 'Ош', is_active: true }} apiBase="/api/branches" />), submit],
     ['new visit package', inCabinet(<VisitPackagePlanForm branches={[]} services={[]} initial={{
         name_ru: 'Пакет', name_ky: null, name_en: null, visit_count: 5, validity_days: 30, discount_type: 'percent', discount_value: 10, service_id: null, branch_ids: null, price: null,
     }} />), submit],

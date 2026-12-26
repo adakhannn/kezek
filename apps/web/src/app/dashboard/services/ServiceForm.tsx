@@ -4,18 +4,23 @@
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 import { isSpecialtySlug, SPECIALTY_SLUGS, type SpecialtySlug } from '@shared-client/rankings';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import Link from '@/components/ui/IntentLink';
 import { Select } from '@/components/ui/Select';
+import { TickList } from '@/components/ui/TickList';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
+import { focusFirstProblem } from '@/lib/focusFirstProblem';
 import { pagesChanged } from '@/lib/pagesChanged';
 import { validateName } from '@/lib/validation';
 
 type Branch = { id: string; name: string };
+export type ServiceMaster = { id: string; name: string; branch_id: string };
 
 type Initial = {
     id?: string;             // если есть — режим редактирования
@@ -38,14 +43,21 @@ type ServiceFormState = Omit<Initial, 'duration_min'> & {
 
 type ServiceFieldErrors = Partial<Record<'nameRu' | 'nameKy' | 'nameEn' | 'duration' | 'priceFrom' | 'priceTo' | 'branches', string>>;
 
+/**
+ * A service. A new one is asked its name, time and price and who does it; the names in other languages, the audience and the
+ * specialty are folded, and it is open to clients at once.
+ */
 export default function ServiceForm({
                                         initial,
                                         branches,
+                                        masters = [],
                                         apiBase,
                                         businessAudience = 'all',
                                     }: {
     initial: Initial;
     branches: Branch[];
+    /** Working masters of the business, for a new service only: an existing one has its own list below the form. */
+    masters?: ServiceMaster[];
     apiBase: string; // '/api/services'
     /** The salon's side: «Для кого услуга» is asked only when the salon is for everyone. */
     businessAudience?: BusinessAudience;
@@ -70,32 +82,28 @@ export default function ServiceForm({
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<ServiceFieldErrors>({});
+    /** Every master of the chosen branches does a new service, except these. */
+    const [notDoing, setNotDoing] = useState<ReadonlySet<string>>(new Set());
+    /** The new service whose masters were not saved with it. */
+    const [withoutMasters, setWithoutMasters] = useState<string | null>(null);
 
-    const allSelected = useMemo(
-        () => (form.branch_ids ?? []).length === branches.length && branches.length > 0,
-        [form.branch_ids, branches.length]
-    );
+    const branchIds = form.branch_ids ?? [];
+    // The only branch is not a choice.
+    const asksBranches = !(branches.length === 1 && branchIds.length === 1 && branchIds[0] === branches[0].id);
+    const mastersHere = isEdit ? [] : masters.filter((master) => branchIds.includes(master.branch_id));
+    const extraOpen = Boolean(initial.name_ky || initial.name_en || initial.specialty || (initial.audience ?? 'all') !== 'all');
 
-    function toggleBranch(id: string) {
+    function changeBranches(ids: string[], on: boolean) {
         setFieldErrors((errors) => ({ ...errors, branches: undefined }));
         setForm((f) => {
-            const ids = new Set(f.branch_ids ?? []);
-            if (ids.has(id)) ids.delete(id);
-            else ids.add(id);
-            return { ...f, branch_ids: Array.from(ids) };
+            const kept = (f.branch_ids ?? []).filter((id) => !ids.includes(id));
+            return { ...f, branch_ids: on ? [...kept, ...ids] : kept };
         });
     }
 
-    function toggleAll() {
-        setFieldErrors((errors) => ({ ...errors, branches: undefined }));
-        setForm((f) => {
-            if (allSelected) return { ...f, branch_ids: [] };
-            return { ...f, branch_ids: branches.map((b) => b.id) };
-        });
-    }
-
-    async function onSubmit(e: React.FormEvent) {
+    async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        const element = e.currentTarget;
         setErr(null);
         setFieldErrors({});
 
@@ -147,6 +155,7 @@ export default function ServiceForm({
         if (Object.keys(validationErrors).length > 0) {
             setFieldErrors(validationErrors);
             setErr(t('services.form.error.fixFields', 'Проверьте выделенные поля'));
+            focusFirstProblem(element);
             return;
         }
 
@@ -173,7 +182,8 @@ export default function ServiceForm({
                 // The masters ranking counts the specialty; one value for the whole group.
                 specialty: form.specialty ?? null,
                 ...(isEdit ? { service_id: form.id } : {}),
-                branch_ids: form.branch_ids ?? [],
+                branch_ids: branchIds,
+                ...(mastersHere.length > 0 ? { staff_ids: mastersHere.map(({ id }) => id).filter((id) => !notDoing.has(id)) } : {}),
             };
 
             const res = await fetch(url, {
@@ -187,6 +197,11 @@ export default function ServiceForm({
                 setErr(j.message ?? j.error ?? `HTTP_${res.status}`);
                 return;
             }
+            if (!isEdit && j.data?.masters_linked === null && j.data.ids?.[0]) {
+                setWithoutMasters(j.data.ids[0]);
+                pagesChanged();
+                return;
+            }
             // A new service: the list shows the next launch step (LaunchNextStepNotice).
             r.push(isEdit ? '/dashboard/services' : '/dashboard/services?saved=1');
             pagesChanged();
@@ -197,49 +212,34 @@ export default function ServiceForm({
         }
     }
 
+    if (withoutMasters) {
+        return (
+            <AlertBanner
+                variant="warning"
+                message={t('services.form.mastersNotSaved')}
+                action={<Link href={`/dashboard/services/${withoutMasters}#performers`} className={buttonStyles({ size: 'sm' })}>{t('services.form.mastersOpen')}</Link>}
+            />
+        );
+    }
+
     return (
         <form noValidate onSubmit={onSubmit} className="space-y-6">
-            {err && (
-                <AlertBanner variant="danger" message={err} compact />
-            )}
+            <Input
+                label={t('services.form.nameRu', 'Название')}
+                value={form.name_ru}
+                onChange={(e) => {
+                    setForm((f) => ({ ...f, name_ru: e.target.value }));
+                    setFieldErrors((errors) => ({ ...errors, nameRu: undefined }));
+                }}
+                required
+                error={fieldErrors.nameRu}
+                placeholder={t('services.form.nameRuPlaceholder', 'Например: Стрижка')}
+            />
 
-            <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <Input
-                    label={t('services.form.nameRu', 'Название (русский) *')}
-                    value={form.name_ru}
-                    onChange={(e) => {
-                        setForm((f) => ({ ...f, name_ru: e.target.value }));
-                        setFieldErrors((errors) => ({ ...errors, nameRu: undefined }));
-                    }}
-                    required
-                    error={fieldErrors.nameRu}
-                    placeholder={t('services.form.nameRuPlaceholder', 'Взрослая стрижка')}
-                />
-                <Input
-                    label={t('services.form.nameKy', 'Название (кыргызский)')}
-                    value={form.name_ky || ''}
-                    onChange={(e) => {
-                        setForm((f) => ({ ...f, name_ky: e.target.value || null }));
-                        setFieldErrors((errors) => ({ ...errors, nameKy: undefined }));
-                    }}
-                    error={fieldErrors.nameKy}
-                    placeholder={t('services.form.nameKyPlaceholder', 'Чоңдордун чач кесуү')}
-                />
-                <Input
-                    label={t('services.form.nameEn', 'Название (английский)')}
-                    value={form.name_en || ''}
-                    onChange={(e) => {
-                        setForm((f) => ({ ...f, name_en: e.target.value || null }));
-                        setFieldErrors((errors) => ({ ...errors, nameEn: undefined }));
-                    }}
-                    error={fieldErrors.nameEn}
-                    placeholder={t('services.form.nameEnPlaceholder', 'Adult haircut')}
-                />
-            </div>
-
-            <div className="grid sm:grid-cols-3 gap-4">
-                <Input
-                    label={t('services.form.duration', 'Длительность (мин)')}
+                    label={t('services.form.duration', 'Длительность, мин')}
+                    containerClassName="col-span-2 sm:col-span-1"
                     type="number"
                     min={1}
                     step={1}
@@ -257,8 +257,9 @@ export default function ServiceForm({
                     error={fieldErrors.duration}
                 />
                 <Input
-                    label={t('services.form.priceFrom', 'Цена от')}
+                    label={t('services.form.priceFrom', 'Цена, сом')}
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={priceFromStr}
                     onChange={(e) => {
@@ -271,8 +272,10 @@ export default function ServiceForm({
                     error={fieldErrors.priceFrom}
                 />
                 <Input
-                    label={t('services.form.priceTo', 'Цена до')}
+                    label={t('services.form.priceTo', 'До, сом')}
+                    helperText={t('services.form.priceToHint')}
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={priceToStr}
                     onChange={(e) => {
@@ -286,106 +289,119 @@ export default function ServiceForm({
                 />
             </div>
 
-            {businessAudience === 'all' ? (
-                <Select
-                    label={t('services.form.audience')}
-                    value={form.audience ?? 'all'}
-                    onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as BusinessAudience }))}
-                    helperText={t('services.form.audienceHint')}
-                    data-testid="service-audience"
-                >
-                    {BUSINESS_AUDIENCES.map((value) => (
-                        <option key={value} value={value}>{t(AUDIENCE_OPTION_KEYS[value])}</option>
-                    ))}
-                </Select>
-            ) : (
-                <div className="space-y-1" data-testid="service-audience-inherited">
-                    <p className="text-sm font-medium text-[var(--text-secondary)]">{t('services.form.audience')}</p>
-                    <p className="type-body text-[var(--text-secondary)]">
-                        {t(businessAudience === 'women' ? 'services.form.audienceInherited.women' : 'services.form.audienceInherited.men')}
-                    </p>
-                </div>
-            )}
+            {asksBranches ? (
+                branches.length > 0 ? (
+                    <TickList
+                        label={t('services.form.branches', 'Филиалы')}
+                        items={branches.map(({ id, name }) => ({ id, title: name }))}
+                        ticked={new Set(branchIds)}
+                        change={changeBranches}
+                        error={fieldErrors.branches}
+                        disabled={saving}
+                    />
+                ) : <p className="text-sm text-[var(--text-muted)]">{t('services.form.noBranches', 'Нет активных филиалов')}</p>
+            ) : null}
 
-            <Select
-                label={t('ratings.service.specialty', 'Специальность для рейтинга мастеров')}
-                value={form.specialty ?? ''}
-                onChange={(e) => {
-                    const value = e.target.value;
-                    setForm((f) => ({ ...f, specialty: isSpecialtySlug(value) ? value : null }));
-                }}
-                helperText={t('ratings.service.specialtyHint', 'По ней мастер попадает в рейтинг лучших мастеров. Одно значение для всех филиалов услуги.')}
-                data-testid="service-specialty"
-            >
-                <option value="">{t('ratings.service.specialtyNone', 'Не указана')}</option>
-                {SPECIALTY_SLUGS.map((slug) => (
-                    <option key={slug} value={slug}>{t(`ratings.specialty.${slug}`, slug)}</option>
-                ))}
-            </Select>
+            {mastersHere.length > 0 ? (
+                <TickList
+                    label={t('services.masters.title', 'Кто делает эту услугу')}
+                    hint={t('services.form.mastersHint')}
+                    items={mastersHere.map((master) => ({
+                        id: master.id,
+                        title: master.name,
+                        note: branchIds.length > 1 ? branches.find(({ id }) => id === master.branch_id)?.name : null,
+                    }))}
+                    ticked={new Set(mastersHere.map(({ id }) => id).filter((id) => !notDoing.has(id)))}
+                    change={(ids, on) => setNotDoing((current) => new Set(on ? [...current].filter((id) => !ids.includes(id)) : [...current, ...ids]))}
+                    disabled={saving}
+                    testId="service-new-masters"
+                />
+            ) : null}
 
-            {/* Мультивыбор филиалов (для создания и редактирования) */}
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-[var(--text-secondary)]">
-                        {t('services.form.branches', 'Филиалы *')}
-                    </label>
-                    {branches.length > 1 ? (
-                        <button
-                            type="button"
-                            className="text-xs font-medium text-[var(--accent-text)] hover:underline"
-                            onClick={toggleAll}
+            <details open={extraOpen} className="group rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+                    <span>
+                        <span className="block font-semibold text-[var(--text-primary)]">{t('services.form.more')}</span>
+                        <span className="type-caption block text-[var(--text-secondary)]">{t('services.form.moreHint')}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--text-muted)] transition-transform group-open:rotate-90">›</span>
+                </summary>
+                <div className="space-y-4 border-t border-[var(--border-subtle)] p-4">
+                    <Input
+                        label={t('services.form.nameKy', 'Название (кыргызский)')}
+                        value={form.name_ky || ''}
+                        onChange={(e) => {
+                            setForm((f) => ({ ...f, name_ky: e.target.value || null }));
+                            setFieldErrors((errors) => ({ ...errors, nameKy: undefined }));
+                        }}
+                        error={fieldErrors.nameKy}
+                        placeholder={t('services.form.nameKyPlaceholder')}
+                    />
+                    <Input
+                        label={t('services.form.nameEn', 'Название (английский)')}
+                        value={form.name_en || ''}
+                        onChange={(e) => {
+                            setForm((f) => ({ ...f, name_en: e.target.value || null }));
+                            setFieldErrors((errors) => ({ ...errors, nameEn: undefined }));
+                        }}
+                        error={fieldErrors.nameEn}
+                        placeholder={t('services.form.nameEnPlaceholder')}
+                    />
+                    {businessAudience === 'all' ? (
+                        <Select
+                            label={t('services.form.audience')}
+                            value={form.audience ?? 'all'}
+                            onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as BusinessAudience }))}
+                            helperText={t('services.form.audienceHint')}
+                            data-testid="service-audience"
                         >
-                            {allSelected
-                                ? t('services.form.branchesClearAll', 'Снять все')
-                                : t('services.form.branchesSelectAll', 'Выбрать все')}
-                        </button>
-                    ) : null}
-                </div>
-
-                <div className="max-h-56 overflow-auto bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)] p-4 space-y-2">
-                    {branches.map((b) => {
-                        const checked = (form.branch_ids ?? []).includes(b.id);
-                        return (
-                            <label key={b.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--surface-raised)] cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() => toggleBranch(b.id)}
-                                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
-                                />
-                                <span className="text-sm text-[var(--text-secondary)]">{b.name}</span>
-                            </label>
-                        );
-                    })}
-                    {branches.length === 0 && (
-                        <div className="text-sm text-[var(--text-muted)] p-2">
-                            {t('services.form.noBranches', 'Нет активных филиалов')}
+                            {BUSINESS_AUDIENCES.map((value) => (
+                                <option key={value} value={value}>{t(AUDIENCE_OPTION_KEYS[value])}</option>
+                            ))}
+                        </Select>
+                    ) : (
+                        <div className="space-y-1" data-testid="service-audience-inherited">
+                            <p className="text-sm font-medium text-[var(--text-secondary)]">{t('services.form.audience')}</p>
+                            <p className="type-body text-[var(--text-secondary)]">
+                                {t(businessAudience === 'women' ? 'services.form.audienceInherited.women' : 'services.form.audienceInherited.men')}
+                            </p>
                         </div>
                     )}
+                    <Select
+                        label={t('ratings.service.specialty', 'Специальность для рейтинга мастеров')}
+                        value={form.specialty ?? ''}
+                        onChange={(e) => {
+                            const value = e.target.value;
+                            setForm((f) => ({ ...f, specialty: isSpecialtySlug(value) ? value : null }));
+                        }}
+                        helperText={t('ratings.service.specialtyHint', 'По ней мастер попадает в рейтинг лучших мастеров. Одно значение для всех филиалов услуги.')}
+                        data-testid="service-specialty"
+                    >
+                        <option value="">{t('ratings.service.specialtyNone', 'Не указана')}</option>
+                        {SPECIALTY_SLUGS.map((slug) => (
+                            <option key={slug} value={slug}>{t(`ratings.specialty.${slug}`, slug)}</option>
+                        ))}
+                    </Select>
                 </div>
-                {fieldErrors.branches && <p role="alert" className="type-caption text-[var(--status-danger)]">{fieldErrors.branches}</p>}
-            </div>
+            </details>
 
-            <div className="flex items-center gap-3 p-4 bg-[var(--surface-raised)] rounded-lg border border-[var(--border-subtle)]">
-                <input
-                    id="active"
-                    type="checkbox"
-                    checked={!!form.active}
-                    onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-                    className="w-5 h-5 text-[var(--accent-text)] focus:ring-[var(--focus-ring)] rounded border-[var(--border-default)]"
-                />
-                <label htmlFor="active" className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
+            {isEdit ? (
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-4 text-sm font-medium text-[var(--text-secondary)]">
+                    <input
+                        type="checkbox"
+                        checked={!!form.active}
+                        onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
+                        className="h-5 w-5 rounded border-[var(--border-default)]"
+                    />
                     {t('services.form.activeLabel', 'Активна (доступна для записи)')}
                 </label>
-            </div>
+            ) : null}
 
-            <div className="pt-2">
-                <Button type="submit" disabled={saving} isLoading={saving}>
-                    {saving
-                        ? t('services.form.saving', 'Сохраняем…')
-                        : t('services.form.save', 'Сохранить')}
-                </Button>
-            </div>
+            {/* Next to the button: on a phone the top of the form is off the screen when it is pressed. */}
+            {err ? <AlertBanner variant="danger" message={err} compact /> : null}
+            <Button type="submit" disabled={saving} isLoading={saving}>
+                {saving ? t('services.form.saving', 'Сохраняем…') : t('services.form.save', 'Сохранить')}
+            </Button>
         </form>
     );
 }

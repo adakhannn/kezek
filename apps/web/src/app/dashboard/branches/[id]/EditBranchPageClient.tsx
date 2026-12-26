@@ -62,8 +62,8 @@ export default function EditBranchPageClient({
     const sections = useDashboardSections();
 
     return (
-        <main className="mx-auto max-w-3xl p-6 space-y-6">
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+        <main className="mx-auto max-w-3xl p-4 sm:p-6 space-y-6">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <h1 className="text-2xl font-bold min-[360px]:text-3xl text-[var(--text-primary)] mb-2">
                     {t('branches.edit.title', 'Редактирование филиала')}
                 </h1>
@@ -75,7 +75,7 @@ export default function EditBranchPageClient({
                 </p>
             </div>
 
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <BranchForm
                     initial={{
                         id: String(branch.id),
@@ -97,8 +97,8 @@ export default function EditBranchPageClient({
                 />
             </div>
 
-            {/* Расписание филиала */}
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+            {/* The launch step «Укажите часы работы» opens the page here. */}
+            <div id="hours" className="scroll-mt-24 bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <BranchScheduleEditor 
                     bizId={bizId}
                     branchId={String(branch.id)}

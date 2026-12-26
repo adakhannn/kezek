@@ -64,7 +64,7 @@ export default async function NewBranchPage() {
     }
 
     return (
-        <main className="mx-auto max-w-3xl p-6 space-y-4">
+        <main className="mx-auto max-w-3xl p-4 sm:p-6 space-y-4">
             <h1 className="text-2xl font-semibold">{t('branches.new.title', 'Новый филиал')}</h1>
             <BranchForm
                 initial={{

@@ -1,129 +1,69 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { ToastContainer } from '@/components/ui/Toast';
-import { useToast } from '@/hooks/useToast';
+import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { TickList } from '@/components/ui/TickList';
 import { saveServiceMaster } from '@/lib/serviceMasterClient';
 import { supabase } from '@/lib/supabaseClient';
 
-type Staff = { id: string; full_name: string; branch_id: string; is_active: boolean | null };
+type Master = { id: string; full_name: string };
 
+/** The masters of the branch who do this service; every tick is saved at once. */
 export default function ServiceMastersEditor({
     serviceId,
     serviceBranchId,
+    branchName,
 }: {
     serviceId: string;
     serviceBranchId: string;
+    /** Of a service in several branches: whose masters these are. */
+    branchName?: string;
 }) {
     const { t } = useLanguage();
-    const toast = useToast();
-    const [staff, setStaff] = useState<Staff[]>([]);
-    const [allowed, setAllowed] = useState<Set<string>>(new Set());
-    const [loading, setLoading] = useState(true);
-    const [err, setErr] = useState<string | null>(null);
-
-    const activeStaff = useMemo(
-        () => (staff ?? []).filter((s) => s.is_active && s.branch_id === serviceBranchId),
-        [staff, serviceBranchId],
-    );
+    /** null while loading. */
+    const [masters, setMasters] = useState<Master[] | null>(null);
+    const [allowed, setAllowed] = useState<ReadonlySet<string>>(new Set());
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     useEffect(() => {
         let ignore = false;
-        (async () => {
-            setLoading(true);
-            setErr(null);
-
-            const { data: st, error: e1 } = await supabase
-                .from('staff')
-                .select('id,full_name,branch_id,is_active')
-                .eq('branch_id', serviceBranchId)
-                .order('full_name');
-
-            const { data: links, error: e2 } = await supabase
-                .from('service_staff')
-                .select('staff_id')
-                .eq('service_id', serviceId);
-
+        void Promise.all([
+            supabase.from('staff').select('id,full_name').eq('branch_id', serviceBranchId).eq('is_active', true).order('full_name'),
+            supabase.from('service_staff').select('staff_id').eq('service_id', serviceId),
+        ]).then(([team, links]) => {
             if (ignore) return;
-            if (e1) {
-                setErr(e1.message);
-                setStaff([]);
-                setAllowed(new Set());
-                setLoading(false);
-                return;
-            }
-            if (e2) {
-                setErr(e2.message);
-                setStaff(st ?? []);
-                setAllowed(new Set());
-                setLoading(false);
-                return;
-            }
-
-            setStaff(st ?? []);
-            setAllowed(new Set((links ?? []).map((r) => r.staff_id as string)));
-            setLoading(false);
-        })();
-
+            setLoadFailed(Boolean(team.error ?? links.error));
+            setMasters(team.data ?? []);
+            setAllowed(new Set((links.data ?? []).map((row) => row.staff_id as string)));
+        });
         return () => {
             ignore = true;
         };
-    }, [serviceId, serviceBranchId]);
+    }, [serviceId, serviceBranchId, attempt]);
 
-    async function toggle(staffId: string) {
-        const enabled = !allowed.has(staffId);
+    async function toggle(staffId: string, enabled: boolean) {
         const message = await saveServiceMaster(serviceId, staffId, enabled, t('audience.saveError', 'Не удалось сохранить выбор. Попробуйте ещё раз.'));
-        if (message) {
-            toast.showError(message);
-            return;
-        }
-        setAllowed((prev) => {
-            const next = new Set(prev);
-            if (enabled) next.add(staffId);
-            else next.delete(staffId);
-            return next;
-        });
+        setSaveError(message);
+        if (message) return;
+        setAllowed((current) => new Set(enabled ? [...current, staffId] : [...current].filter((id) => id !== staffId)));
     }
 
-    if (loading) {
-        return (
-            <div className="text-sm text-[var(--text-muted)]">
-                {t('services.masters.loading', 'Загрузка…')}
-            </div>
-        );
-    }
-    if (err) {
-        return (
-            <div className="text-sm text-[var(--status-danger-text)]">
-                {t('services.masters.error', 'Ошибка:')} {err}
-            </div>
-        );
-    }
-    if (activeStaff.length === 0) {
-        return (
-            <div className="text-sm text-[var(--text-muted)]">
-                {t('services.masters.empty', 'В этом филиале нет активных сотрудников.')}
-            </div>
-        );
-    }
-
+    if (loadFailed) return <LoadFailedNotice onRetry={() => { setLoadFailed(false); setMasters(null); setAttempt((count) => count + 1); }} />;
+    if (masters === null) return <p role="status" className="text-sm text-[var(--text-muted)]">{t('services.masters.loading', 'Загрузка…')}</p>;
+    if (masters.length === 0) return <p className="text-sm text-[var(--text-muted)]">{t('services.masters.empty', 'В этом филиале нет активных сотрудников.')}</p>;
     return (
-        <>
-            <div className="space-y-2">
-                {activeStaff.map((s) => (
-                    <label key={s.id} className="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            checked={allowed.has(s.id)}
-                            onChange={() => toggle(s.id)}
-                        />
-                        <span>{s.full_name}</span>
-                    </label>
-                ))}
-            </div>
-            <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
-        </>
+        <TickList
+            label={branchName ? t('services.masters.ofBranch').replace('{name}', () => branchName) : t('services.masters.label')}
+            hint={t('services.masters.hint')}
+            items={masters.map(({ id, full_name }) => ({ id, title: full_name }))}
+            ticked={allowed}
+            change={([id], on) => void toggle(id, on)}
+            all={false}
+            error={saveError ?? undefined}
+        />
     );
 }

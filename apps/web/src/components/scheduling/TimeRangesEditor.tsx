@@ -5,8 +5,10 @@ import { X } from 'lucide-react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import type { TimeRange } from '@/lib/scheduling/model';
 
-export function TimeRangesEditor({ label, ranges, change }: {
+export function TimeRangesEditor({ label, ranges, change, add, suggest }: {
     label: string; ranges: TimeRange[]; change: (ranges: TimeRange[]) => void;
+    /** The words of the button that adds a range, and the hours it starts with; empty times when nothing can be suggested. */
+    add: string; suggest?: TimeRange | null;
 }) {
     const { t } = useLanguage();
     return <fieldset className="min-w-0 space-y-2">
@@ -22,7 +24,7 @@ export function TimeRangesEditor({ label, ranges, change }: {
                 aria-label={`${label}: ${t('scheduling.remove')} ${index + 1}`} title={t('scheduling.remove')}
                 onClick={() => change(ranges.filter((_, i) => i !== index))}><X size={18} aria-hidden="true" /></button>
         </div>)}
-        {ranges.length < 8 && <button type="button" className="py-1 text-sm text-[var(--text-secondary)] underline"
-            onClick={() => change([...ranges, { start: '', end: '' }])}>{t('scheduling.add')}</button>}
+        {ranges.length < 8 && <button type="button" className="min-h-11 text-left text-sm font-medium text-[var(--accent-text)] underline"
+            onClick={() => change([...ranges, suggest ? { ...suggest } : { start: '', end: '' }])}>{add}</button>}
     </fieldset>;
 }

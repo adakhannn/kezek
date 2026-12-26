@@ -2,7 +2,7 @@ import { isUuid } from '@shared-client/validation';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { logError } from '@/lib/log';
-import { branchRowsToWeek, hasWorkingDays, type BranchHoursRow } from '@/lib/scheduling/model';
+import { branchRowsToWeek, hasWorkingDays, type BranchHoursRow, type WeekPlan } from '@/lib/scheduling/model';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
@@ -25,6 +25,31 @@ export type NewCardSetup = {
     schedule_days_created: number;
     schedule_error: 'branch_hours_missing' | 'failed' | null;
 };
+
+export type BranchService = { id: string; name_ru: string; name_ky: string | null; name_en: string | null; active: boolean };
+/** An active branch as the form of a new master needs it; `week` is null while the branch has no hours. */
+export type CardBranch = { id: string; name: string; services: BranchService[]; week: WeekPlan | null };
+
+/** The branches a new master can be added to, with what the card can take from them; null when a read failed. */
+export async function readCardBranches(db: DbQueryClient, bizId: string): Promise<CardBranch[] | null> {
+    const [branches, services, hours] = await Promise.all([
+        db.from('branches').select('id, name').eq('biz_id', bizId).eq('is_active', true).order('name'),
+        db.from('services').select('id, branch_id, name_ru, name_ky, name_en, active').eq('biz_id', bizId).order('name_ru'),
+        db.from('branch_working_hours').select('branch_id, day_of_week, intervals, breaks').eq('biz_id', bizId),
+    ]);
+    const error = branches.error ?? services.error ?? hours.error;
+    if (error) return failed('Failed to read the branches for a new card', { bizId, error });
+    return (branches.data ?? []).map(({ id, name }) => {
+        const week = branchRowsToWeek((hours.data ?? []).filter((row) => row.branch_id === id) as unknown as BranchHoursRow[]);
+        return {
+            id,
+            name,
+            services: (services.data ?? []).filter((row) => row.branch_id === id)
+                .map((row) => ({ id: row.id, name_ru: row.name_ru, name_ky: row.name_ky, name_en: row.name_en, active: Boolean(row.active) })),
+            week: hasWorkingDays(week) ? week : null,
+        };
+    });
+}
 
 export const NO_CARD_SETUP: NewCardSetup = { services_linked: 0, schedule_initialized: false, schedule_days_created: 0, schedule_error: null };
 

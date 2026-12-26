@@ -41,19 +41,12 @@ export default function EditServicePageClient({
     const { t } = useLanguage();
 
     return (
-        <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
-                <div>
-                    <h1 className="text-2xl font-bold min-[360px]:text-3xl text-[var(--text-primary)] mb-2">
-                        {t('services.edit.title', 'Редактирование услуги')}
-                    </h1>
-                    <p className="text-[var(--text-secondary)]">
-                        {t('services.edit.subtitle', 'Управление данными услуги')}
-                    </p>
-                </div>
-            </div>
+        <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+            <h1 className="text-2xl font-bold min-[360px]:text-3xl text-[var(--text-primary)]">
+                {t('services.edit.title', 'Редактирование услуги')}
+            </h1>
 
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+            <div className="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <ServiceForm
                     initial={{
                         id: svc.id,
@@ -75,13 +68,15 @@ export default function EditServicePageClient({
                 />
             </div>
 
-            <div className="bg-[var(--surface-card)] rounded-2xl p-6 shadow-lg border border-[var(--border-subtle)]">
+            {/* The launch steps and the staff pages open the page here. */}
+            <div id="performers" className="scroll-mt-24 bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 shadow-lg border border-[var(--border-subtle)]">
                 <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-3">
-                    {t('services.masters.title', 'Кто выполняет эту услугу')}
+                    {t('services.masters.title', 'Кто делает эту услугу')}
                 </h2>
                 <ServiceMastersEditor
                     serviceId={svc.id}
                     serviceBranchId={svc.branch_id}
+                    branchName={serviceBranchIds.length > 1 ? branches.find(({ id }) => id === svc.branch_id)?.name : undefined}
                 />
             </div>
 

@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import ServiceForm from '@/app/dashboard/services/ServiceForm';
+import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
 import { servicesEn } from '@/app/_components/i18n/dictionaries/services.en';
 import { servicesKy } from '@/app/_components/i18n/dictionaries/services.ky';
 import { servicesRu } from '@/app/_components/i18n/dictionaries/services.ru';
@@ -119,6 +120,79 @@ describe('ServiceForm duration', () => {
     });
 });
 
+describe('who does a new service', () => {
+    const branches = [{ id: 'b1', name: 'Центр' }, { id: 'b2', name: 'Юг' }];
+    const masters = [
+        { id: 'm1', name: 'Айгуль', branch_id: 'b1' },
+        { id: 'm2', name: 'Бермет', branch_id: 'b1' },
+        { id: 'm3', name: 'Чолпон', branch_id: 'b2' },
+    ];
+    const initial = { name_ru: 'Стрижка', duration_min: 60, price_from: 500, price_to: 0, active: true, branch_id: '', branch_ids: ['b1'] };
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const sent = () => JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+    const tick = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
+
+    beforeEach(() => {
+        mockPush.mockReset();
+        mockDictionary = { ...servicesRu, ...dashboardRu };
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, data: { count: 1, ids: ['s1'], masters_linked: 1 } }) });
+    });
+
+    it('every master of the branch is ticked; the cleared one is not sent; another branch brings its own masters', async () => {
+        render(<ServiceForm initial={initial} branches={branches} masters={masters} apiBase="/api/services" />);
+        expect(tick('Айгуль').checked).toBe(true);
+        expect(screen.queryByRole('checkbox', { name: /Чолпон/ })).toBeNull();
+        fireEvent.click(tick('Бермет'));
+        fireEvent.click(tick('Юг'));
+        // Two branches: the masters say which one they are from.
+        expect(tick('Чолпон Юг').checked).toBe(true);
+        expect(tick('Бермет Центр').checked).toBe(false);
+        save();
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        expect(sent()).toMatchObject({ active: true, branch_ids: ['b1', 'b2'], staff_ids: ['m1', 'm3'], price_from: 500, price_to: 500 });
+    });
+
+    it('without masters nothing is asked or sent, and the only branch is not a choice', async () => {
+        render(<ServiceForm initial={initial} branches={[branches[0]]} apiBase="/api/services" />);
+        expect(screen.queryByTestId('service-new-masters')).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        save();
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        expect(sent()).not.toHaveProperty('staff_ids');
+        expect(sent().branch_ids).toEqual(['b1']);
+    });
+
+    it('a service saved without its masters leads to them and cannot be created twice', async () => {
+        (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ ok: true, data: { count: 1, ids: ['s1'], masters_linked: null } }) });
+        render(<ServiceForm initial={initial} branches={[branches[0]]} masters={masters} apiBase="/api/services" />);
+        save();
+        expect((await screen.findByRole('link', { name: 'Отметить мастеров' })).getAttribute('href')).toBe('/dashboard/services/s1#performers');
+        expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
+        expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('a saved service has its switch, and its masters are not asked here', async () => {
+        render(<ServiceForm initial={{ ...initial, id: 's1' }} branches={[branches[0]]} masters={masters} apiBase="/api/services" />);
+        expect(screen.queryByTestId('service-new-masters')).toBeNull();
+        fireEvent.click(tick('Активна (доступна для записи)'));
+        save();
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard/services'));
+        expect(sent()).toMatchObject({ service_id: 's1', active: false });
+        expect(sent()).not.toHaveProperty('staff_ids');
+    });
+
+    it('the first wrong field gets the keyboard, out of the folded part too', async () => {
+        render(<ServiceForm initial={{ ...initial, name_en: null }} branches={[branches[0]]} apiBase="/api/services" />);
+        const folded = document.querySelector('details')!;
+        expect(folded.open).toBe(false);
+        fireEvent.change(screen.getByLabelText('Название (английский)'), { target: { value: 'X' } });
+        save();
+        await waitFor(() => expect(folded.open).toBe(true));
+        expect(document.activeElement).toBe(screen.getByLabelText('Название (английский)'));
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+});
+
 describe('ServiceForm localized name length feedback', () => {
     beforeEach(() => {
         mockPush.mockReset();
@@ -145,7 +219,7 @@ describe('ServiceForm localized name length feedback', () => {
                     />,
                 );
                 const labelKey = `services.form.${field}`;
-                const fallbackLabels: Record<string, string> = { nameRu: 'Название (русский) *', nameKy: 'Название (кыргызский)', nameEn: 'Название (английский)' };
+                const fallbackLabels: Record<string, string> = { nameRu: 'Название', nameKy: 'Название (кыргызский)', nameEn: 'Название (английский)' };
                 const input = screen.getByLabelText(mockDictionary[labelKey] ?? fallbackLabels[field]) as HTMLInputElement;
                 const draft = 'X'.repeat(length);
                 fireEvent.change(input, { target: { value: draft } });

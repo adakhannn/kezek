@@ -6,7 +6,9 @@ import { PAGES_CHANGED_EVENT } from '@/lib/pagesChanged';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => ({ locale: 'ru', t: (key: string) => key }) }));
 
-describe('branch day-by-day editor', () => {
+const save = () => screen.getByRole('button', { name: 'branches.schedule.saveButton' });
+
+describe('branch hours editor', () => {
     const originalFetch = global.fetch;
     beforeEach(() => { global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) }); });
     afterEach(() => { global.fetch = originalFetch; });
@@ -25,18 +27,61 @@ describe('branch day-by-day editor', () => {
         expect(sent[1]).toEqual(tuesday);
         expect(sent[6]).toEqual({ day_of_week: 0, intervals: [], breaks: [] });
     });
-    test('does not invent hours or write while opening the form', () => {
-        const { container } = render(<BranchScheduleEditor bizId="biz" branchId="branch" />);
-        expect(container.querySelector('input[type="time"]')).toBeNull();
+    test('a branch without hours: the usual ones are offered, called unsaved, and written only by the button', async () => {
+        render(<BranchScheduleEditor bizId="biz" branchId="branch" apiBase="/api/branches" />);
+        expect(screen.getByText('branches.schedule.notSet')).toBeTruthy();
+        expect((screen.getByLabelText('scheduling.start') as HTMLInputElement).value).toBe('09:00');
         expect(global.fetch).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText('scheduling.end'), { target: { value: '19:00' } });
+        fireEvent.click(screen.getByRole('button', { name: 'воскресенье' }));
+        expect(screen.getByRole('button', { name: 'воскресенье' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(save());
+        await screen.findByText('branches.schedule.success');
+        expect(screen.queryByText('branches.schedule.notSet')).toBeNull();
+        const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+        expect(url).toBe('/api/branches/branch/schedule');
+        const sent = JSON.parse(init.body).schedule;
+        expect(sent).toHaveLength(7);
+        expect(sent.slice(0, 6).every((day: { intervals: unknown }) => JSON.stringify(day.intervals) === JSON.stringify([{ start: '09:00', end: '19:00' }]))).toBe(true);
+        expect(sent[6]).toEqual({ day_of_week: 0, intervals: [], breaks: [] });
+    });
+    test('one time for the week is refused while it is wrong or for no day', async () => {
+        render(<BranchScheduleEditor bizId="biz" branchId="branch" initialSchedule={[{ day_of_week: 1, intervals: [{ start: '10:00', end: '18:00' }] }]} />);
+        expect(screen.queryByText('branches.schedule.notSet')).toBeNull();
+        fireEvent.change(screen.getByLabelText('scheduling.end'), { target: { value: '09:00' } });
+        fireEvent.click(save());
+        expect((await screen.findByRole('alert')).textContent).toBe('scheduling.simple.badTime');
+        fireEvent.change(screen.getByLabelText('scheduling.end'), { target: { value: '18:00' } });
+        expect(screen.queryByRole('alert')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'понедельник' }));
+        fireEvent.click(save());
+        expect((await screen.findByRole('alert')).textContent).toBe('scheduling.simple.noDays');
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+    test('days of their own start with the usual hours and a break with an hour at one; one time comes back while the days are alike', () => {
+        const week = [1, 2].map((day_of_week) => ({ day_of_week, intervals: [{ start: '10:00', end: '18:00' }], breaks: [] }));
+        render(<BranchScheduleEditor bizId="biz" branchId="branch" initialSchedule={week} />);
+        fireEvent.click(screen.getByRole('button', { name: 'scheduling.simple.perDay' }));
+        const wednesday = within(screen.getByRole('region', { name: 'среда' }));
+        fireEvent.click(wednesday.getByRole('button', { name: 'scheduling.setHours' }));
+        expect((wednesday.getByLabelText('scheduling.work: scheduling.start 1') as HTMLInputElement).value).toBe('10:00');
+        expect((wednesday.getByLabelText('scheduling.work: scheduling.end 1') as HTMLInputElement).value).toBe('18:00');
+        fireEvent.click(screen.getByRole('button', { name: 'scheduling.simple.same' }));
+        expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(3);
+        fireEvent.click(screen.getByRole('button', { name: 'scheduling.simple.perDay' }));
+        fireEvent.click(within(screen.getByRole('region', { name: 'среда' })).getByRole('button', { name: 'scheduleForm.addBreak' }));
+        expect((screen.getByLabelText('scheduling.breaks: scheduling.start 1') as HTMLInputElement).value).toBe('13:00');
+        expect(screen.queryByRole('button', { name: 'scheduling.simple.same' })).toBeNull();
     });
     test('one button gives every day the hours of the first open one, once they are filled', async () => {
         const saturday = { day_of_week: 6, intervals: [{ start: '10:00', end: '15:00' }], breaks: [] };
         render(<BranchScheduleEditor bizId="biz" branchId="branch" initialSchedule={[saturday]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'scheduling.simple.perDay' }));
         expect(within(screen.getByRole('region', { name: 'суббота' })).getByTestId('repeat-hours')).toBeTruthy();
-        // Monday is the first open day now, but its times are still empty: there is nothing to repeat yet.
+        // Monday is the first open day now, but one of its times is empty: there is nothing to repeat yet.
         const monday = within(screen.getByRole('region', { name: 'понедельник' }));
-        fireEvent.click(monday.getByRole('button', { name: 'scheduling.add' }));
+        fireEvent.click(monday.getByRole('button', { name: 'scheduling.setHours' }));
+        fireEvent.change(monday.getByLabelText('scheduling.work: scheduling.start 1'), { target: { value: '' } });
         expect(screen.queryByTestId('repeat-hours')).toBeNull();
         fireEvent.change(monday.getByLabelText('scheduling.work: scheduling.start 1'), { target: { value: '09:00' } });
         fireEvent.change(monday.getByLabelText('scheduling.work: scheduling.end 1'), { target: { value: '19:00' } });
@@ -55,8 +100,10 @@ describe('branch day-by-day editor', () => {
     });
     test('rejects incomplete interval before any request', async () => {
         render(<BranchScheduleEditor bizId="biz" branchId="branch" />);
-        fireEvent.click(within(screen.getByRole('region', { name: 'понедельник' })).getByRole('button', { name: 'scheduling.add' }));
-        fireEvent.click(screen.getByRole('button', { name: 'branches.schedule.saveButton' }));
+        fireEvent.click(screen.getByRole('button', { name: 'scheduling.simple.perDay' }));
+        // A second range has no time to suggest.
+        fireEvent.click(within(screen.getByRole('region', { name: 'понедельник' })).getByRole('button', { name: 'scheduleForm.addInterval' }));
+        fireEvent.click(save());
         await screen.findByText('scheduling.invalid');
         expect(global.fetch).not.toHaveBeenCalled();
     });

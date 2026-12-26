@@ -4,7 +4,7 @@ import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { readOwnStaffCard } from '@/lib/dashboardHomeData';
-import { logError } from '@/lib/log';
+import { readCardBranches, type CardBranch } from '@/lib/newCardSetup';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ type SearchParams = Promise<{ staff?: string | string[] }>;
  * мастером». With ?staff=<id> it invites an account to that existing card without an account.
  */
 export default async function NewStaffPage({ searchParams }: { searchParams?: SearchParams }) {
-    let branches: Array<{ id: string; name: string }> = [];
+    let branches: CardBranch[] = [];
     let errorMessage: string | null = null;
     let loadFailed = false;
     let canAddSelfAsStaff = false;
@@ -27,19 +27,10 @@ export default async function NewStaffPage({ searchParams }: { searchParams?: Se
     try {
         const { supabase, bizId, business, userId } = await getBizContextForManagers();
 
-        const { data, error } = await supabase
-            .from('branches')
-            .select('id,name')
-            .eq('biz_id', bizId)
-            .eq('is_active', true)
-            .order('name');
-
         // FE-08: a failed read is an error, not "no branches".
-        if (error) {
-            logError('NewStaffPage', 'Failed to load branches', { bizId, error });
-            loadFailed = true;
-        }
-        branches = data ?? [];
+        const read = await readCardBranches(supabase, bizId);
+        loadFailed = read === null;
+        branches = read ?? [];
 
         const admin = getServiceClient();
         if (linkId) {

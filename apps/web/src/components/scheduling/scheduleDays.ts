@@ -64,6 +64,12 @@ export function groupWeek(week: WeekPlan): { from: string; to: string; hours: st
     return groups;
 }
 
+/** The week in words, a line per group: «Пн–Пт 10:00–19:00», «Сб 10:00–15:00», «Вс выходной»; `off` is the word for a day off. */
+export function weekInWords(week: WeekPlan, locale: string, off: string): string[] {
+    return groupWeek(week).map(({ from, to, hours }) =>
+        `${formatIsoWeekdayShort(from, locale)}${from === to ? '' : `–${formatIsoWeekdayShort(to, locale)}`} ${hours || off}`);
+}
+
 /** Every weekday of a week that was read; null when the answer is not a whole week. */
 export function wholeWeek(value: unknown): WeekPlan | null {
     const week = value as WeekPlan | null | undefined;

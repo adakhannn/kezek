@@ -354,6 +354,13 @@ select {
   }
 }
 
+/* A field the page scrolls to (focus after a refused save) stops below the sticky header and above the bottom bar, not under them. */
+@layer base {
+  :where(input, select, textarea) {
+    scroll-margin-block: 6rem;
+  }
+}
+
 /*
  * The owner's and the master's workspace ([data-cabinet], app/dashboard and app/staff layouts) on a phone.
  * Scoped through body so that dialogs rendered outside the layout follow the same rules.

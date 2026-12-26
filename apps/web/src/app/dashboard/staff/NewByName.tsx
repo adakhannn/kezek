@@ -3,47 +3,42 @@
 import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { useState } from 'react';
 
+import { NewCardSetupFields, useNewCardSetup, type NewCard } from './NewCardSetup';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { focusFirstProblem } from '@/lib/focusFirstProblem';
+import type { CardBranch, NewCardSetup } from '@/lib/newCardSetup';
 import { pagesChanged } from '@/lib/pagesChanged';
 
-type Branch = { id: string; name: string };
-
 /**
- * «Добавить мастера по имени»: a card without a Kezek account (POST /api/staff/create). Name is
- * required, phone optional. An account that confirmed this phone gets the usual invitation; any
- * other account can be invited to the card later («Связать с аккаунтом» on the card).
+ * A master by name: a card without a Kezek account (POST /api/staff/create), with the services and the hours clients can book at
+ * once. An account that confirmed this phone gets the usual invitation; any other one is invited later from the card.
  */
-export default function NewByName({ branches }: { branches: Branch[] }) {
+export default function NewByName({ branches, onCreated }: { branches: CardBranch[]; onCreated: (card: NewCard) => void }) {
     const { t } = useLanguage();
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
-    const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
+    const setup = useNewCardSetup(branches);
+    const [problems, setProblems] = useState<{ name?: boolean; phone?: boolean }>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [created, setCreated] = useState<string | null>(null);
-    const [saves, setSaves] = useState(0);
     const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
-    async function submit(event: React.FormEvent) {
+    async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError(null);
         setUpgrade(null);
         const fullName = name.trim();
-        if (!fullName) {
-            setError(t('staff.new.byName.nameRequired', 'Укажите имя мастера.'));
-            return;
-        }
-        if (isPhoneIncomplete(phone)) {
-            setError(t('phoneField.invalid'));
-            return;
-        }
-        if (!branchId) {
-            setError(t('staff.new.byName.noBranch', 'Сначала добавьте филиал: мастер работает в филиале.'));
+        const found = { name: !fullName, phone: isPhoneIncomplete(phone) };
+        setProblems(found);
+        if (found.name || found.phone) {
+            focusFirstProblem(event.currentTarget);
             return;
         }
         setSaving(true);
@@ -51,23 +46,20 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
             const response = await fetch('/api/staff/create', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ full_name: fullName, phone: phone.trim() || null, branch_id: branchId, is_active: true }),
+                body: JSON.stringify({ full_name: fullName, phone: phone.trim() || null, is_active: true, ...setup.request }),
             });
-            const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+            const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; data?: { id: string } & NewCardSetup } | null;
             const upgradeNeeded = planUpgradeFromPayload(json);
             if (upgradeNeeded) {
                 setUpgrade(upgradeNeeded);
                 return;
             }
-            if (!json?.ok) {
+            if (!json?.ok || !json.data) {
                 setError(json?.message || t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'));
                 return;
             }
-            setCreated(fullName);
-            setSaves((count) => count + 1);
+            onCreated({ id: json.data.id, title: t('staff.new.byName.created', 'Мастер «{name}» добавлен.').replace('{name}', () => fullName), setup: json.data });
             pagesChanged();
-            setName('');
-            setPhone('');
         } catch {
             setError(t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'));
         } finally {
@@ -75,65 +67,30 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
         }
     }
 
-    const inputClass =
-        'w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--focus-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]';
-
     return (
-        <form onSubmit={submit} className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="staff-new-by-name">
-            <div>
-                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('staff.new.byName.title', 'Добавить мастера по имени')}</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                    {t('staff.new.byName.hint', 'Для мастера без аккаунта в Kezek. Позже карточку можно связать с его аккаунтом через приглашение.')}
-                </p>
-            </div>
-            {created ? (
-                <div className="space-y-2">
-                    <AlertBanner variant="success" message={t('staff.new.byName.created', 'Мастер «{name}» добавлен.').replace('{name}', created)} />
-                    <LaunchNextStepNotice key={saves} show />
-                </div>
-            ) : null}
-            {error ? <AlertBanner variant="danger" message={error} /> : null}
+        <form noValidate onSubmit={submit} className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="staff-new-by-name">
+            <Input
+                label={t('staff.new.byName.name', 'Имя')}
+                value={name}
+                onChange={(event) => { setName(event.target.value); setProblems((current) => ({ ...current, name: false })); }}
+                placeholder={t('staff.new.byName.namePlaceholder', 'Например: Айгуль')}
+                maxLength={100}
+                required
+                error={problems.name ? t('staff.new.byName.nameRequired', 'Укажите имя мастера.') : undefined}
+                name="full_name"
+            />
+            <PhoneField
+                label={t('staff.new.byName.phone', 'Телефон (необязательно)')}
+                autoComplete="off"
+                value={phone}
+                onChange={(value) => { setPhone(value); setProblems((current) => ({ ...current, phone: false })); }}
+                error={problems.phone ? t('phoneField.invalid') : undefined}
+                name="phone"
+            />
+            <NewCardSetupFields branches={branches} setup={setup} disabled={saving} />
+            {error ? <AlertBanner variant="danger" message={error} compact /> : null}
             {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
-            <div className="grid gap-3 sm:grid-cols-3">
-                <label className="block text-sm font-medium text-[var(--text-secondary)]">
-                    {t('staff.new.byName.name', 'Имя')}
-                    <input
-                        className={`${inputClass} mt-1`}
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        placeholder={t('staff.new.byName.namePlaceholder', 'Например: Айгуль')}
-                        maxLength={100}
-                        required
-                        name="full_name"
-                    />
-                </label>
-                <PhoneField
-                    label={t('staff.new.byName.phone', 'Телефон (необязательно)')}
-                    labelClassName="!mb-1 !text-sm !text-[var(--text-secondary)]"
-                    className="!rounded-lg sm:!py-2"
-                    autoComplete="off"
-                    value={phone}
-                    onChange={setPhone}
-                    name="phone"
-                />
-                <label className="block text-sm font-medium text-[var(--text-secondary)]">
-                    {t('staff.new.branch.label', 'Филиал')}
-                    <select className={`${inputClass} mt-1`} value={branchId} onChange={(event) => setBranchId(event.target.value)} name="branch_id">
-                        {branches.map((branch) => (
-                            <option key={branch.id} value={branch.id}>{branch.name}</option>
-                        ))}
-                    </select>
-                </label>
-            </div>
-            <div className="flex justify-end">
-                <button
-                    type="submit"
-                    disabled={saving}
-                    className="rounded-lg bg-[var(--ink-fill)] px-4 py-2 text-sm font-semibold text-[var(--on-ink)] shadow-sm transition hover:bg-[var(--ink-fill-pressed)] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                    {t('staff.new.byName.submit', 'Добавить мастера')}
-                </button>
-            </div>
+            <Button type="submit" disabled={saving} isLoading={saving}>{t('staff.new.byName.submit', 'Добавить мастера')}</Button>
         </form>
     );
 }

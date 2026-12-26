@@ -10,7 +10,7 @@ import { BranchHoursLink } from './DayEditDialog';
 import { DayHoursEditor } from './DayHoursEditor';
 import { ConflictList } from './ScheduleConflicts';
 import { postSchedule, ScheduleWriteError } from './scheduleApi';
-import { branchFit, branchHoursOn, branchRowsToWeek, cloneDay, dayTimesFilled, formatScheduleDate, formatScheduleDay, formatIsoWeekdayShort, groupWeek, hasWorkingDays, lostWorkDays, rangesLabel, wholeWeek, type BranchHoursRow } from './scheduleDays';
+import { branchFit, branchHoursOn, branchRowsToWeek, cloneDay, dayTimesFilled, formatScheduleDate, formatScheduleDay, hasWorkingDays, lostWorkDays, rangesLabel, weekInWords, wholeWeek, type BranchHoursRow } from './scheduleDays';
 import { useBranchHours } from './useBranchHours';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -269,8 +269,7 @@ export function WeekEditor({ endpoint, snapshot, branches, homeBranchId, onSaved
         ].filter(Boolean).join(' ');
     };
     const summary = (week: Base) => [
-        ...(week.cycle ? [cycleSummary(week.cycle)] : groupWeek(week.days).map(({ from: first, to: last, hours }) =>
-            `${formatIsoWeekdayShort(first, locale)}${first === last ? '' : `–${formatIsoWeekdayShort(last, locale)}`} ${hours || t('scheduling.off').toLowerCase()}`)),
+        ...(week.cycle ? [cycleSummary(week.cycle)] : weekInWords(week.days, locale, t('scheduling.off').toLowerCase())),
         ...(week.branchId === homeBranchId ? [] : [branches.find(b => b.id === week.branchId)?.name ?? '']),
     ].filter(Boolean).join(' · ');
 
