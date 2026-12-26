@@ -1,4 +1,4 @@
-import { bookingSearchTerm, clientContactPhone, editPhoneField, isPhoneIncomplete, phoneCaretFromEnd, phoneFieldView, phoneSearchDigits, phoneToSend } from './phoneInput';
+import { bookingSearchTerm, clientContactPhone, editPhoneField, isPhoneIncomplete, phoneCaretFromEnd, phoneFieldView, phoneSearchDigits, phoneToSend, readablePhone } from './phoneInput';
 
 /** Types a text one character at a time at the end of the field, as a person does. */
 function typed(text: string): string {
@@ -89,6 +89,13 @@ describe('phone field model', () => {
         for (const known of [{ whatsappPhone: '+996700000002', whatsappVerified: false }, { whatsappPhone: null, whatsappVerified: true }, {}]) {
             expect(clientContactPhone(known)).toEqual({ phone: null, suggested: '' });
         }
+    });
+
+    test('a saved number for reading: in groups, with the country; another text as it is', () => {
+        for (const saved of [KG, '996555123456', '0555 12-34-56']) expect(readablePhone(saved)).toBe('+996 555 123 456');
+        expect(readablePhone('+77011234567')).toBe('+7 701 123 45 67');
+        expect(readablePhone('уточнить')).toBe('уточнить');
+        for (const nothing of [null, undefined, '', '  ']) expect(readablePhone(nothing)).toBe('');
     });
 
     test('phoneToSend and phoneSearchDigits', () => {

@@ -212,6 +212,7 @@ export const adminKy = {
     'admin.home.systemChecks.supabaseKeys': 'Supabase жалпы ачкычтары берилген',
     'admin.home.systemChecks.title': 'Системалык текшерүүлөр',
     'admin.home.title': 'Администратор панели',
+    'admin.home.waiting.title': 'Жооп күтүп турат',
     'admin.nav.businesses': 'Бизнестер',
     'admin.nav.categories': 'Категориялар',
     'admin.nav.healthCheck': 'Health Check',

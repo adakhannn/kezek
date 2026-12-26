@@ -1,10 +1,12 @@
 /** @jest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { LanguageProvider } from '@/app/_components/i18n/LanguageProvider';
 import { BusinessApplicationFlow, type MyBusinessApplication } from '@/app/business/apply/BusinessApplicationStatus';
 
+const mockRouter = { refresh: jest.fn() };
+jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
 const fetchMock = jest.fn();
 
 function answer(application: MyBusinessApplication | null) {
@@ -21,13 +23,15 @@ const pending: MyBusinessApplication = {
     rejection_reason: null,
     business: null,
 };
+const approved: MyBusinessApplication = { ...pending, status: 'approved', business: { id: 'biz-1', slug: 'salon-osh' } };
 
-function renderFlow() {
+function renderFlow(props: Partial<React.ComponentProps<typeof BusinessApplicationFlow>> = {}) {
     return render(
         <LanguageProvider>
             <BusinessApplicationFlow
                 categories={[{ slug: 'barbershop', name: 'Барбершоп' }]}
                 initialValues={{ contact_name: 'Ада', phone: '+996555123456' }}
+                {...props}
             />
         </LanguageProvider>,
     );
@@ -36,88 +40,100 @@ function renderFlow() {
 describe('/business/apply application states', () => {
     beforeEach(() => {
         fetchMock.mockReset();
+        mockRouter.refresh.mockReset();
         global.fetch = fetchMock;
         window.localStorage.clear();
         document.cookie = 'kezek_lang=ru; path=/';
     });
 
-    it('shows the form when there is no application', async () => {
-        fetchMock.mockResolvedValueOnce(answer(null));
-        renderFlow();
+    it('opens on the form when the server found no application', () => {
+        renderFlow({ initialApplication: null });
 
-        expect(await screen.findByRole('button', { name: 'Отправить заявку' })).toBeTruthy();
-        expect(fetchMock).toHaveBeenCalledWith('/api/business-applications', expect.objectContaining({ cache: 'no-store' }));
+        expect(screen.getByRole('heading', { name: 'Подключить бизнес к Kezek' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Отправить заявку' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Запросите доступ владельца' }).getAttribute('href')).toBe('/business/owner-apply');
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('shows a pending application with its date and hides the form', async () => {
-        fetchMock.mockResolvedValueOnce(answer(pending));
-        renderFlow();
+    it('while waiting: the date, the way to hear the decision and what to prepare; no form', () => {
+        renderFlow({ initialApplication: pending });
 
-        expect(await screen.findByRole('heading', { name: 'Заявка на рассмотрении' })).toBeTruthy();
-        expect(screen.getByText('Отправлена 20 ноября 2026 г.')).toBeTruthy();
-        expect(screen.getByText(/свяжется с вами по телефону или в мессенджере/)).toBeTruthy();
-        expect(screen.getByText('Барбершоп')).toBeTruthy();
+        expect(screen.getAllByRole('heading', { level: 1 }).map((title) => title.textContent)).toEqual(['Заявка на рассмотрении']);
+        expect(screen.getByText('Салон Ош · Барбершоп · Отправлена 20 ноября 2026 г.')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Подключить Telegram' }).getAttribute('href')).toBe('/cabinet/profile#telegram-connection');
+        expect(screen.getByRole('heading', { name: 'Пока ждёте, подготовьте' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
     });
 
-    it('offers the business dashboard after approval', async () => {
-        fetchMock.mockResolvedValueOnce(answer({ ...pending, status: 'approved', business: { id: 'biz-1', slug: 'salon-osh' } }));
-        renderFlow();
+    it('does not offer Telegram to somebody who has it', () => {
+        renderFlow({ initialApplication: pending, telegramReady: true });
+        expect(screen.getByText('Решение придёт вам в Telegram.')).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Подключить Telegram' })).toBeNull();
+    });
 
-        expect(await screen.findByRole('heading', { name: 'Бизнес подключён' })).toBeTruthy();
+    it('shows the decision to whoever comes back to the page', async () => {
+        fetchMock.mockResolvedValueOnce(answer(pending)).mockResolvedValueOnce(answer(approved));
+        renderFlow({ initialApplication: pending });
+        const comeBack = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+
+        await comeBack();
+        expect(screen.getByRole('heading', { name: 'Заявка на рассмотрении' })).toBeTruthy();
+        expect(mockRouter.refresh).not.toHaveBeenCalled();
+
+        await comeBack();
+        expect(screen.getByRole('heading', { name: 'Бизнес подключён' })).toBeTruthy();
+        expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
+
+        await comeBack();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers the business dashboard after approval', () => {
+        renderFlow({ initialApplication: approved });
+
+        expect(screen.getByRole('heading', { name: 'Бизнес подключён' })).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Открыть кабинет' }).getAttribute('href')).toBe('/dashboard');
         expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
     });
 
-    it('shows the rejection reason and opens the form again on request', async () => {
-        fetchMock.mockResolvedValueOnce(answer({ ...pending, status: 'rejected', rejection_reason: 'Нет ссылки на салон' }));
-        renderFlow();
+    it('shows the reason of a refusal and keeps what was typed for the new application', () => {
+        renderFlow({ initialApplication: { ...pending, status: 'rejected', rejection_reason: 'Нет ссылки на салон' } });
 
-        expect(await screen.findByRole('heading', { name: 'Заявка отклонена' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Заявка отклонена' })).toBeTruthy();
         expect(screen.getByText('Причина: Нет ссылки на салон')).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Подать новую заявку' }));
         expect(screen.getByRole('button', { name: 'Отправить заявку' })).toBeTruthy();
+        expect((screen.getByLabelText('Название бизнеса') as HTMLInputElement).value).toBe('Салон Ош');
+        expect((screen.getByLabelText('Вид услуг') as HTMLSelectElement).value).toBe('barbershop');
     });
 
-    it('shows a load error with a retry', async () => {
+    it('reads the application itself when the server could not, with a retry', async () => {
         fetchMock
             .mockResolvedValueOnce({ ok: false, json: async () => ({ ok: false, error: 'internal' }) })
             .mockResolvedValueOnce(answer(pending));
         renderFlow();
 
         expect(await screen.findByText('Не удалось загрузить статус заявки')).toBeTruthy();
+        expect(fetchMock).toHaveBeenCalledWith('/api/business-applications', expect.objectContaining({ cache: 'no-store' }));
         fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
         expect(await screen.findByRole('heading', { name: 'Заявка на рассмотрении' })).toBeTruthy();
     });
 
-    it('after sending, shows the pending status instead of the form', async () => {
-        fetchMock
-            .mockResolvedValueOnce(answer(null))
-            .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, id: 'app-1' }) })
-            .mockResolvedValueOnce(answer(pending));
-        const { container } = renderFlow();
+    it('after sending, says so at the top without asking the server again', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, id: 'app-1' }) });
+        const { container } = renderFlow({ initialApplication: null });
 
-        await screen.findByRole('button', { name: 'Отправить заявку' });
         fireEvent.change(screen.getByLabelText('Название бизнеса'), { target: { value: 'Салон Ош' } });
-        fireEvent.change(screen.getByLabelText('Категория бизнеса'), { target: { value: 'barbershop' } });
-        fireEvent.change(screen.getByLabelText('Instagram'), { target: { value: '@salon_osh' } });
+        fireEvent.change(screen.getByLabelText('Вид услуг'), { target: { value: 'barbershop' } });
         fireEvent.submit(container.querySelector('form')!);
 
-        expect(await screen.findByRole('heading', { name: 'Заявка на рассмотрении' })).toBeTruthy();
-        expect(screen.getByText('Заявка отправлена')).toBeTruthy();
-        const body = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
-        expect(body).toMatchObject({ business_name: 'Салон Ош', instagram: '@salon_osh', email: '' });
-        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    });
-
-    it('accepts an Instagram handle: the field is not a URL input', async () => {
-        fetchMock.mockResolvedValueOnce(answer(null));
-        renderFlow();
-
-        const instagram = await screen.findByLabelText('Instagram');
-        expect(instagram.getAttribute('type')).not.toBe('url');
-        expect(screen.getByLabelText('2ГИС').getAttribute('type')).not.toBe('url');
+        const title = await screen.findByRole('heading', { name: 'Заявка отправлена' });
+        await waitFor(() => expect(document.activeElement).toBe(title));
+        expect(screen.getByText(/^Салон Ош · Барбершоп · Отправлена /)).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
     });
 });

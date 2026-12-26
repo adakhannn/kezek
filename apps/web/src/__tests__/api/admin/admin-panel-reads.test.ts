@@ -75,6 +75,19 @@ test('user stats come from admin_user_stats for the verified actor', async () =>
 });
 
 describe('readAdminHomeSummary', () => {
+    test('what waits for the administrator: new businesses and owners, never a master; a failed count is reported', async () => {
+        const waits = adminWith({ business_registration_applications: { count: 2, error: null }, business_role_applications: { count: 1, error: null } });
+        expect((await readAdminHomeSummary(waits as never)).waiting).toEqual({ businessApplications: 2, accessApplications: 1 });
+        const tables = waits.from.mock.calls.map(([table]) => table);
+        const chain = (table: string) => waits.from.mock.results[tables.indexOf(table)].value as Record<string, jest.Mock>;
+        expect(chain('business_registration_applications').in).toHaveBeenCalledWith('status', ['new', 'contacted']);
+        expect(chain('business_role_applications').neq).toHaveBeenCalledWith('requested_role', 'staff');
+
+        const failed = await readAdminHomeSummary(adminWith({ business_role_applications: { count: null, error: { message: 'down' } } }) as never);
+        expect(failed.waiting.accessApplications).toBe(0);
+        expect(failed.failures).toEqual([{ source: 'waiting', waiting: 'accessApplications', message: 'down' }]);
+    });
+
     test('counts, newest businesses and today\'s bookings; a failed count is reported and stays 0', async () => {
         const admin = adminWith({
             businesses: [{ count: 3, error: null }, { data: [{ id: BIZ, name: 'Low Fade', slug: 'low-fade', created_at: '2026-11-25' }], error: null }],
@@ -88,6 +101,7 @@ describe('readAdminHomeSummary', () => {
             }],
         });
         const summary = await readAdminHomeSummary(admin as never, new Date('2026-11-26T20:00:00Z'));
+        expect(summary.waiting).toEqual({ businessApplications: 0, accessApplications: 0 });
         expect(summary.day.label).toBe('2026-11-27');
         expect(summary.counts).toEqual(expect.objectContaining({ businesses: 3, branches: 0, bookings: 9 }));
         expect(summary.failures).toEqual([{ source: 'count', count: 'branches', message: 'timeout' }]);

@@ -43,6 +43,12 @@ export function phoneFieldView(value: string | null | undefined): PhoneFieldView
         : { local: false, text: groupForeign(digits) };
 }
 
+/** A saved number for reading: «+996 555 123 456»; a text that is not a number stays as it is. */
+export function readablePhone(value: string | null | undefined): string {
+    const { local, text } = phoneFieldView(value);
+    return local && text ? `${LOCAL_PHONE_PREFIX} ${text}` : text;
+}
+
 /** A national number typed or pasted without «+»: 555…, 0555…, 996555…, and 8701… / 7701… of Kazakhstan and Russia. */
 function localValue(digits: string, pasted: boolean): string {
     let rest = digits.replace(/^0+/, '');

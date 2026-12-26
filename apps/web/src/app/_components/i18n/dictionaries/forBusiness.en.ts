@@ -29,7 +29,7 @@ export const forBusinessEn = {
     'forBusiness.screens.shiftAlt': 'A master\'s shift: clients, amounts and the master\'s share',
     'forBusiness.steps.title': 'How to start',
     'forBusiness.steps.apply.title': 'Send an application',
-    'forBusiness.steps.apply.text': 'Name, address and phone: a couple of minutes. You only need to sign in to Kezek.',
+    'forBusiness.steps.apply.text': 'You need the name, the kind of services and a phone. And to sign in to Kezek.',
     'forBusiness.steps.answer.title': 'We answer within 24 hours',
     'forBusiness.steps.answer.text': 'We check the application, open your dashboard and get in touch.',
     'forBusiness.steps.fill.title': 'Fill in services and hours',

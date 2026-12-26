@@ -29,7 +29,7 @@ export const forBusinessKy = {
     'forBusiness.screens.shiftAlt': 'Чебердин сменасы: кардарлар, суммалар жана чебердин үлүшү',
     'forBusiness.steps.title': 'Кантип туташса болот',
     'forBusiness.steps.apply.title': 'Арыз жөнөтүңүз',
-    'forBusiness.steps.apply.text': 'Аталышы, дареги жана телефону — бир-эки мүнөт. Kezek\'ке кирүү гана керек.',
+    'forBusiness.steps.apply.text': 'Аталышы, кызмат түрү жана телефон керек. Анан Kezek\'ке кирүү.',
     'forBusiness.steps.answer.title': '24 сааттын ичинде жооп беребиз',
     'forBusiness.steps.answer.text': 'Арызды текшерип, кабинетти ачып, сиз менен байланышабыз.',
     'forBusiness.steps.fill.title': 'Кызматтарды жана графикти толтуруңуз',

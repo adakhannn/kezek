@@ -31,8 +31,12 @@ const COUNT_TABLES: Record<AdminHomeCountKey, 'businesses' | 'branches' | 'staff
     categories: 'categories',
 };
 
+/** Applications only the platform administrator can answer: a new business, and an owner's access to one. */
+export type AdminWaitingKey = 'businessApplications' | 'accessApplications';
+
 export type AdminHomeFailure =
     | { source: 'count'; count: AdminHomeCountKey; message: string }
+    | { source: 'waiting'; waiting: AdminWaitingKey; message: string }
     | { source: 'latestBusinesses' | 'todayBookings'; message: string }
     | { source: 'unexpected'; message: string | null };
 
@@ -111,17 +115,29 @@ function mapTodayBooking(r: BookingRel): AdminTodayBooking {
 }
 
 /**
- * The admin home: platform counts, the five newest businesses and today's bookings (first 20).
+ * The admin home: applications that wait for an answer, platform counts, the five newest businesses and today's
+ * bookings (first 20).
  * A failed part is reported in `failures`; its count stays 0, as the page always showed it.
  */
 export async function readAdminHomeSummary(admin: AdminClient, now = new Date()) {
     const day = bishkekDayRange(now);
     const failures: AdminHomeFailure[] = [];
     const counts = Object.fromEntries(ADMIN_HOME_COUNT_KEYS.map((key) => [key, 0])) as Record<AdminHomeCountKey, number>;
+    const waiting: Record<AdminWaitingKey, number> = { businessApplications: 0, accessApplications: 0 };
     let latestBusinesses: AdminHomeBusiness[] = [];
     let todayBookings: AdminTodayBooking[] = [];
 
     try {
+        const [businessApplications, accessApplications] = await Promise.all([
+            admin.from('business_registration_applications').select('id', { count: 'exact', head: true }).in('status', ['new', 'contacted']),
+            // A master's application is answered by the owner of the business.
+            admin.from('business_role_applications').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('requested_role', 'staff'),
+        ]);
+        for (const [key, result] of [['businessApplications', businessApplications], ['accessApplications', accessApplications]] as const) {
+            if (result.error) failures.push({ source: 'waiting', waiting: key, message: result.error.message });
+            else waiting[key] = result.count ?? 0;
+        }
+
         const countResults = await Promise.all(
             ADMIN_HOME_COUNT_KEYS.map((key) => admin.from(COUNT_TABLES[key]).select('*', { count: 'exact', head: true })),
         );
@@ -163,7 +179,7 @@ export async function readAdminHomeSummary(admin: AdminClient, now = new Date())
         failures.push({ source: 'unexpected', message: error instanceof Error ? error.message : null });
     }
 
-    return { day, counts, latestBusinesses, todayBookings, failures };
+    return { day, counts, waiting, latestBusinesses, todayBookings, failures };
 }
 
 /** Today's bookings by status, as the home's chips count them (cancelled and canceled together). */

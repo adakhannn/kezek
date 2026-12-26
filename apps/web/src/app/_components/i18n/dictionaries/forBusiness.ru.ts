@@ -30,7 +30,7 @@ export const forBusinessRu = {
     'forBusiness.screens.shiftAlt': 'Смена мастера: клиенты, суммы и доля мастера',
     'forBusiness.steps.title': 'Как подключиться',
     'forBusiness.steps.apply.title': 'Отправьте заявку',
-    'forBusiness.steps.apply.text': 'Название, адрес и телефон — это пара минут. Нужен только вход в Kezek.',
+    'forBusiness.steps.apply.text': 'Нужны название, вид услуг и телефон. И вход в Kezek.',
     'forBusiness.steps.answer.title': 'Ответим за 24 часа',
     'forBusiness.steps.answer.text': 'Проверим заявку, откроем кабинет и свяжемся с вами.',
     'forBusiness.steps.fill.title': 'Заполните услуги и график',

@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
 
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 
 import AdminHomePage from '@/app/admin/page';
 
 let mockStatuses: string[] = [];
+let mockWaiting: Record<string, number> = {};
 let mockLocale: 'ru' | 'ky' | 'en' = 'ru';
 
 // Server pages run under jsdom here; the real runtime has no window, so the
@@ -47,9 +48,12 @@ jest.mock('@supabase/supabase-js', () => ({
                 }),
             };
             return {
-                select: (_columns: string, options?: { head?: boolean }) => options?.head
-                    ? Promise.resolve({ count: 0, error: null })
-                    : query,
+                select: (_columns: string, options?: { head?: boolean }) => {
+                    if (!options?.head) return query;
+                    const count = Promise.resolve({ count: mockWaiting[table] ?? 0, error: null });
+                    const counted: object = Object.assign(count, { in: () => counted, eq: () => counted, neq: () => counted });
+                    return counted;
+                },
             };
         },
     })),
@@ -63,6 +67,18 @@ async function renderToday(statuses: string[], locale: 'ru' | 'ky' | 'en' = 'ru'
     if (!section) throw new Error('Today section missing');
     return within(section);
 }
+
+it('applications that wait for an answer come first and lead to their lists; nothing waits, nothing is shown', async () => {
+    mockWaiting = { business_registration_applications: 2 };
+    await renderToday(['cancelled']);
+    const links = within(screen.getByTestId('admin-waiting')).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Заявки бизнеса2', '/admin/business-applications']]);
+
+    cleanup();
+    mockWaiting = {};
+    await renderToday(['cancelled']);
+    expect(screen.queryByTestId('admin-waiting')).toBeNull();
+});
 
 it('counts the canonical cancelled booking and gives its row a Russian status label', async () => {
     const today = await renderToday(['cancelled']);

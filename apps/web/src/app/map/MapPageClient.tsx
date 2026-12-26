@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClientAudience } from '@shared-client/audience';
+import { categoryName } from '@shared-client/categoryNames';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
@@ -48,7 +49,7 @@ type Props = {
 };
 
 export default function MapPageClient({ yandexMapsApiKey, initialAudience = null, signedIn = false }: Props) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({ initial: initialAudience, signedIn });
     const mapRef = useRef<HTMLDivElement>(null);
     const ymapsMapRef = useRef<YMap | null>(null);
@@ -59,7 +60,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     const [nearbyList, setNearbyList] = useState<BranchItem[] | null>(null);
     const [userPosition, setUserPosition] = useState<{ lat: number; lon: number } | null>(null);
     const [categoryId, setCategoryId] = useState<string>('');
-    const [categories, setCategories] = useState<{ id: string; label: string }[]>([]);
+    const [categories, setCategories] = useState<{ id: string; name: string | null }[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [mapLoadFailed, setMapLoadFailed] = useState(false);
@@ -92,13 +93,11 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
             setSelectedId(null);
             setMapLoadFailed(false);
             if (!catId) {
-                const categoryLabels = new Map<string, string>();
+                const categoryNames = new Map<string, string | null>();
                 data.forEach((branch) => {
-                    if (branch.categoryId) {
-                        categoryLabels.set(branch.categoryId, branch.categoryName || branch.categoryId);
-                    }
+                    if (branch.categoryId) categoryNames.set(branch.categoryId, branch.categoryName);
                 });
-                setCategories(Array.from(categoryLabels, ([id, label]) => ({ id, label })));
+                setCategories(Array.from(categoryNames, ([id, name]) => ({ id, name })));
             }
         } catch (e) {
             logError('MapPage', 'Fetch map failed', e);
@@ -292,7 +291,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                         <option value="">{t('common.map.allCategories', 'Все категории')}</option>
                         {categories.map((category) => (
                             <option key={category.id} value={category.id}>
-                                {category.label}
+                                {categoryName(category.id, category.name, locale)}
                             </option>
                         ))}
                     </select>

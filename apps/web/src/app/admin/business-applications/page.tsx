@@ -2,6 +2,7 @@
 import { ApplicationStatusButton } from './ApplicationStatusButton';
 
 import { getServerLocale, getT, type I18nKey } from '@/app/_components/i18n/server';
+import { AdminPhoneLinks } from '@/components/admin/AdminPhoneLinks';
 import { ApplicationReviewHistory } from '@/components/admin/ApplicationReviewHistory';
 import { Card } from '@/components/ui/Card';
 import Link from '@/components/ui/IntentLink';
@@ -109,8 +110,8 @@ export default async function BusinessApplicationsPage() {
 
                         <div className="grid gap-2 text-sm sm:grid-cols-2">
                             <p><b>{t('admin.businessApplications.contact')}:</b> {application.contact_name}</p>
-                            <p><b>{t('admin.businessApplications.phone')}:</b> {application.phone}</p>
-                            <p><b>Email:</b> {application.email || '—'}</p>
+                            <p><b>{t('admin.businessApplications.phone')}:</b> <AdminPhoneLinks phone={application.phone} /></p>
+                            {application.email ? <p><b>Email:</b> {application.email}</p> : null}
                             <p>
                                 <b>{t('admin.businessApplications.account')}:</b>{' '}
                                 {application.applicant_user_id

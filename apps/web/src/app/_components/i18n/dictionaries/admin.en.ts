@@ -212,6 +212,7 @@ export const adminEn = {
     'admin.home.systemChecks.supabaseKeys': 'Supabase public keys set',
     'admin.home.systemChecks.title': 'System Checks',
     'admin.home.title': 'Admin Panel',
+    'admin.home.waiting.title': 'Waiting for an answer',
     'admin.nav.businesses': 'Businesses',
     'admin.nav.categories': 'Categories',
     'admin.nav.healthCheck': 'Health Check',

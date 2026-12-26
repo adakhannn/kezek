@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage, type I18nKey } from '@/app/_components/i18n/LanguageProvider';
+import { AdminPhoneLinks } from '@/components/admin/AdminPhoneLinks';
 import { ApplicationReviewHistory, ApplicationReviewStatus } from '@/components/admin/ApplicationReviewHistory';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -167,7 +168,9 @@ export function RoleApplicationsAdminClient() {
                                     {application.applicant_name || t('admin.roleApplications.userFallback')}
                                 </h2>
                                 <p className="text-sm text-[var(--text-muted)]">
-                                    {application.applicant_email || application.applicant_phone || application.applicant_user_id}
+                                    {application.applicant_phone
+                                        ? <AdminPhoneLinks phone={application.applicant_phone} />
+                                        : application.applicant_email || application.applicant_user_id}
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2">

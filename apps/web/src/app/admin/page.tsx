@@ -16,6 +16,7 @@ import {
     type AdminHomeBusiness,
     type AdminHomeCountKey,
     type AdminTodayBooking,
+    type AdminWaitingKey,
 } from '@/lib/adminPanelReadService';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
@@ -45,6 +46,11 @@ export default async function AdminHomePage() {
     let counts: Record<AdminHomeCountKey, number> = {
         businesses: 0, branches: 0, staff: 0, services: 0, bookings: 0, categories: 0,
     };
+    const waitingLabels: Record<AdminWaitingKey, string> = {
+        businessApplications: t('admin.nav.businessApplications'),
+        accessApplications: t('admin.nav.roleApplications'),
+    };
+    let waiting: Record<AdminWaitingKey, number> = { businessApplications: 0, accessApplications: 0 };
     let latestBiz: AdminHomeBusiness[] = [];
     let todayBookings: AdminTodayBooking[] = [];
 
@@ -69,6 +75,7 @@ export default async function AdminHomePage() {
             const summary = await readAdminHomeSummary(createSupabaseAdminClient());
             label = summary.day.label;
             counts = summary.counts;
+            waiting = summary.waiting;
             latestBiz = summary.latestBusinesses;
             todayBookings = summary.todayBookings;
             for (const failure of summary.failures) {
@@ -76,6 +83,11 @@ export default async function AdminHomePage() {
                     warnings.push({
                         title: t('admin.home.warnings.counts.title', 'Не удалось загрузить часть статистики'),
                         description: `${countLabels[failure.count]}: ${failure.message}`,
+                    });
+                } else if (failure.source === 'waiting') {
+                    warnings.push({
+                        title: t('admin.home.warnings.counts.title', 'Не удалось загрузить часть статистики'),
+                        description: `${waitingLabels[failure.waiting]}: ${failure.message}`,
                     });
                 } else if (failure.source === 'latestBusinesses') {
                     warnings.push({
@@ -112,6 +124,11 @@ export default async function AdminHomePage() {
     const bookingCount = counts.bookings;
     const catCount = counts.categories;
     const { hold: holdCount, confirmed: confirmedCount, cancelled: cancelledCount } = todayStatusCounts(todayBookings);
+
+    const waitingRows = ([
+        { key: 'businessApplications', href: '/admin/business-applications' },
+        { key: 'accessApplications', href: '/admin/role-applications' },
+    ] as const).filter((row) => waiting[row.key] > 0);
 
     const systemChecks = adminSystemChecks();
     const checks = [
@@ -162,6 +179,27 @@ export default async function AdminHomePage() {
                                 </div>
                             </div>
                         ))}
+                    </section>
+                ) : null}
+
+                {waitingRows.length > 0 ? (
+                    <section
+                        data-testid="admin-waiting"
+                        className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-800 dark:bg-gray-900"
+                    >
+                        <SectionHeader title={t('admin.home.waiting.title')} className="mb-4" />
+                        <div className="space-y-3">
+                            {waitingRows.map((row) => (
+                                <Link
+                                    key={row.key}
+                                    href={row.href}
+                                    className="flex min-h-[52px] items-center justify-between gap-3 rounded-lg border border-gray-200 px-4 py-3 font-medium text-gray-900 transition-colors hover:border-indigo-300 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-100 dark:hover:border-indigo-600 dark:hover:bg-gray-800"
+                                >
+                                    <span>{waitingLabels[row.key]}</span>
+                                    <span className="rounded-full bg-[var(--selected-ink)] px-2.5 py-1 text-sm font-semibold text-[var(--on-selected)]">{waiting[row.key]}</span>
+                                </Link>
+                            ))}
+                        </div>
                     </section>
                 ) : null}
 

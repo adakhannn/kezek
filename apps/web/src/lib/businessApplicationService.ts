@@ -2,6 +2,7 @@ import { DATABASE_FAILURE_MESSAGES, databaseFailure, reportDatabaseError } from 
 import { mapApplicationPolicyError } from '@/lib/applicationPolicy';
 import { normalizeBusinessNameForMatch } from '@/lib/businessName';
 import { slugifyBusinessName } from '@/lib/businessSlug';
+import { fillEmptyProfileContacts } from '@/lib/profileContactFill';
 import { initBusinessSections } from '@/lib/sections/businessSections';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
 import type { DbQueryClient, DbTableClient } from '@/lib/supabaseTypes';
@@ -452,5 +453,6 @@ export async function submitBusinessApplication(params: {
         }
         throw databaseFailure(error, 'Не удалось сохранить заявку');
     }
+    if (params.userId) await fillEmptyProfileContacts(params.admin, params.userId, { fullName: contactName, phone });
     return { ok: true as const, id: data?.id ?? null };
 }

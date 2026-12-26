@@ -212,6 +212,7 @@ export const adminRu = {
     'admin.home.systemChecks.supabaseKeys': 'Публичные ключи Supabase заданы',
     'admin.home.systemChecks.title': 'Системные проверки',
     'admin.home.title': 'Панель администратора',
+    'admin.home.waiting.title': 'Ждут ответа',
     'admin.nav.businesses': 'Бизнесы',
     'admin.nav.categories': 'Категории',
     'admin.nav.healthCheck': 'Health Check',

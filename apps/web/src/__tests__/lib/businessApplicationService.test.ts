@@ -22,16 +22,21 @@ function createAdmin(options?: { duplicate?: boolean; existingBusinessName?: str
     const insertQuery = {
         insert: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(), single: jest.fn().mockResolvedValue({ data: { id: 'application-id' }, error: null }),
     };
+    const profileQuery = {
+        select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+        insert: jest.fn().mockResolvedValue({ error: null }),
+    };
     const admin = {
         from: jest.fn((table: string) => {
             if (table === 'businesses') return businessLookupQuery;
+            if (table === 'profiles') return profileQuery;
             if (table === 'business_registration_applications') {
                 return duplicateQuery.maybeSingle.mock.calls.length === 0 ? duplicateQuery : insertQuery;
             }
             throw new Error(`Unexpected table: ${table}`);
         }),
     };
-    return { admin, insertQuery, businessLookupQuery };
+    return { admin, insertQuery, businessLookupQuery, profileQuery };
 }
 
 describe('businessApplicationService', () => {
@@ -56,8 +61,8 @@ describe('businessApplicationService', () => {
         }));
     });
 
-    test('links an authenticated application to the user', async () => {
-        const { admin, insertQuery } = createAdmin();
+    test('links an authenticated application to the user, whose empty profile takes the name and the phone', async () => {
+        const { admin, insertQuery, profileQuery } = createAdmin();
         await submitBusinessApplication({
             admin: admin as never,
             userId: 'user-id',
@@ -69,6 +74,7 @@ describe('businessApplicationService', () => {
             },
         });
         expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ applicant_user_id: 'user-id' }));
+        expect(profileQuery.insert).toHaveBeenCalledWith({ id: 'user-id', full_name: 'Ada', phone: '+996555123456' });
     });
 
     test('rejects a recent duplicate phone', async () => {

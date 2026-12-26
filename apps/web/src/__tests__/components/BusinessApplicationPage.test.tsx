@@ -1,94 +1,66 @@
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createTableMock } from '../api/testHelpers';
 
-import BusinessApplicationPage from '@/app/business/apply/page';
 import { BusinessApplicationPageContent } from '@/app/business/apply/BusinessApplicationPageContent';
+import BusinessApplicationPage from '@/app/business/apply/page';
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 jest.mock('@/lib/supabaseHelpers', () => ({
+    createSupabaseAdminClient: jest.fn(),
     createSupabaseServerClient: jest.fn(),
 }));
 
+const PROFILE = {
+    full_name: 'Тестовый владелец', phone: null, whatsapp_phone: '+996700000000', whatsapp_verified: true,
+    telegram_id: 7, telegram_verified: true, notify_telegram: true,
+};
+
+function signIn(profile: Record<string, unknown> | null = PROFILE, signedIn = true) {
+    const client = createTableMock({
+        categories: { data: [{ slug: 'barbershop', name_ru: 'Барбершоп' }] },
+        profiles: { data: profile },
+    });
+    client.auth.getUser.mockResolvedValue({
+        data: { user: signedIn ? { id: 'user-1', email: 'account@example.com', phone: null, user_metadata: {} } : null },
+    });
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue(client);
+    return client;
+}
+function applications(result: { data?: unknown; error?: unknown }) {
+    const admin = createTableMock({ business_registration_applications: result });
+    (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
+    return admin;
+}
+
 describe('BusinessApplicationPage data access', () => {
-    it('loads authenticated page data through the user-scoped SSR client', async () => {
-        const categoriesResult = {
-            data: [{ slug: 'barbershop', name_ru: 'Барбершоп' }],
-            error: null,
-        };
-        const profileResult = {
-            data: {
-                full_name: 'Тестовый владелец',
-                phone: null,
-                whatsapp_phone: '+996700000000',
-                whatsapp_verified: true,
-            },
-            error: null,
-        };
-        const notificationEmailsResult = {
-            data: [{ email: 'owner@example.com', verified: true, enabled: true }],
-            error: null,
-        };
-        const from = jest.fn((table: string) => {
-            if (table === 'categories') {
-                return {
-                    select: jest.fn(() => ({
-                        eq: jest.fn(() => ({
-                            order: jest.fn().mockResolvedValue(categoriesResult),
-                        })),
-                    })),
-                };
-            }
-            if (table === 'profiles') {
-                return {
-                    select: jest.fn(() => ({
-                        eq: jest.fn(() => ({
-                            maybeSingle: jest.fn().mockResolvedValue(profileResult),
-                        })),
-                    })),
-                };
-            }
-            if (table === 'user_notification_emails') {
-                return {
-                    select: jest.fn(() => ({
-                        eq: jest.fn(() => ({
-                            eq: jest.fn().mockResolvedValue(notificationEmailsResult),
-                        })),
-                    })),
-                };
-            }
-            throw new Error(`Unexpected table: ${table}`);
-        });
+    it('reads nothing for a guest', async () => {
+        const client = signIn(null, false);
+        const element = await BusinessApplicationPage();
+        expect(element.type).toBe(BusinessApplicationPageContent);
+        expect(element.props).toEqual({ isAuthenticated: false });
+        expect(client.from).not.toHaveBeenCalled();
+    });
 
-        (createSupabaseServerClient as jest.Mock).mockResolvedValue({
-            auth: {
-                getUser: jest.fn().mockResolvedValue({
-                    data: {
-                        user: {
-                            id: 'user-1',
-                            email: 'account@example.com',
-                            phone: null,
-                            user_metadata: {},
-                        },
-                    },
-                }),
-            },
-            from,
-        });
-
+    it('loads the person’s own data through their session and only their own application', async () => {
+        const client = signIn();
+        const admin = applications({ data: null });
         const element = await BusinessApplicationPage();
 
-        expect(element.type).toBe(BusinessApplicationPageContent);
-        expect(from.mock.calls.map(([table]) => table)).toEqual([
-            'categories',
-            'profiles',
-            'user_notification_emails',
-        ]);
-        expect(element.props).toMatchObject({
+        expect(client.queries.map(({ table }) => table)).toEqual(['categories', 'profiles']);
+        expect(client.queries[1].calls).toContainEqual(['eq', 'id', 'user-1']);
+        expect(admin.queries[0].calls).toContainEqual(['eq', 'applicant_user_id', 'user-1']);
+        expect(element.props).toEqual({
             isAuthenticated: true,
             categories: [{ slug: 'barbershop', name: 'Барбершоп' }],
-            initialValues: {
-                contact_name: 'Тестовый владелец',
-                phone: '+996700000000',
-                email: 'account@example.com',
-            },
+            initialValues: { contact_name: 'Тестовый владелец', phone: '+996700000000' },
+            application: null,
+            telegramReady: true,
         });
+    });
+
+    it('leaves the application to the page when it cannot be read here', async () => {
+        signIn({ ...PROFILE, notify_telegram: false });
+        applications({ error: { code: '57014', message: 'timeout' } });
+        const element = await BusinessApplicationPage();
+        expect(element.props).toMatchObject({ application: undefined, telegramReady: false });
     });
 });
