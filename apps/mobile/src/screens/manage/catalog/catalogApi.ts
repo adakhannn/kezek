@@ -189,7 +189,9 @@ export const catalogApi = {
     services: (bizId: string, branchFilter: string) =>
         read<ServicesOverview>(bizId, `/dashboard/services${branchFilter ? `?branch=${id(branchFilter)}` : ''}`),
     service: (bizId: string, serviceId: string) => read<ServiceForEdit>(bizId, `/dashboard/services/${id(serviceId)}`),
-    createService: (bizId: string, payload: unknown) => call(bizId, '/services/create', post(payload)),
+    /** The new service in every branch chosen; `masters_linked` null: its masters could not be saved with it. */
+    createService: async (bizId: string, payload: unknown) =>
+        (await call<{ ids?: string[]; masters_linked?: number | null }>(bizId, '/services/create', post(payload))).data ?? {},
     updateService: (bizId: string, serviceId: string, payload: unknown) =>
         call(bizId, `/services/${id(serviceId)}/update`, post(payload)),
     /** Whether the master performs the service (audit M19): the wanted state, so a repeat changes nothing. */
@@ -201,7 +203,9 @@ export const catalogApi = {
 
     branches: (bizId: string) => read<BranchesOverview>(bizId, '/dashboard/branches'),
     branch: (bizId: string, branchId: string) => read<BranchForEdit>(bizId, `/dashboard/branches/${id(branchId)}`),
-    createBranch: (bizId: string, payload: unknown) => call(bizId, '/branches/create', post(payload)),
+    /** `schedule_saved` false: the branch is there, its hours could not be saved with it. */
+    createBranch: async (bizId: string, payload: unknown) =>
+        (await call<{ id?: string; schedule_saved?: boolean }>(bizId, '/branches/create', post(payload))).data ?? {},
     updateBranch: (bizId: string, branchId: string, payload: unknown) =>
         call(bizId, `/branches/${id(branchId)}/update`, post(payload)),
     deleteBranch: (bizId: string, branchId: string) => call(bizId, `/branches/${id(branchId)}/delete`, { method: 'POST' }),

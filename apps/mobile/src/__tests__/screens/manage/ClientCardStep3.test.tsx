@@ -404,8 +404,7 @@ describe('reception «Из базы»: a master\'s free slots (ManageStaffSlotsS
         mockApi((endpoint) => (endpoint === '/api/dashboard/clients/lookup' ? LOOKUP : { ok: true }));
         wrap(<ManageStaffSlotsScreen />);
 
-        fireEvent.press(await screen.findByText('Центр', undefined, WAIT));
-        fireEvent.press(await screen.findByTestId('slots-service-svc-1', undefined, WAIT));
+        // The only branch and its only service are chosen already.
         fireEvent.press(await screen.findByText(/–/, undefined, WAIT));
         fireEvent.press(await screen.findByText('Существующий', undefined, WAIT));
         fireEvent.changeText(screen.getByPlaceholderText('Поиск: +996..., email, ФИО'), 'Айпери');

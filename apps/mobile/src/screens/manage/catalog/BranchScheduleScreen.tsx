@@ -20,6 +20,7 @@ import { radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import ScheduleConflictList, { scheduleConflictsOf } from '../../manageStaff/ScheduleConflictList';
+import { useLaunchGuide } from '../overview/launchNav';
 import {
     isTime,
     isValidScheduleDay,
@@ -37,20 +38,21 @@ import { QueryState } from './catalogUi';
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageBranchSchedule'>;
 
 /** The website's BranchScheduleEditor (/dashboard/branches/[id]): opening hours and breaks per weekday. */
-export default function BranchScheduleScreen({ route }: Props) {
-    const { bizId, branchId } = route.params;
+export default function BranchScheduleScreen({ route, navigation }: Props) {
+    const { bizId, bizName, branchId } = route.params;
+    const guide = useLaunchGuide(navigation, { bizId, bizName, tz: route.params.tz ?? null });
     const query = useQuery({
         queryKey: catalogKeys.branch(bizId, branchId),
         queryFn: () => catalogApi.branch(bizId, branchId),
     });
     return (
         <QueryState query={query} skeleton="form">
-            {(branch) => <ScheduleEditor bizId={bizId} branchId={branchId} initial={scheduleWeek(branch.schedule)} />}
+            {(branch) => <ScheduleEditor bizId={bizId} branchId={branchId} initial={scheduleWeek(branch.schedule)} onSaved={() => void guide()} />}
         </QueryState>
     );
 }
 
-function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId: string; initial: BranchScheduleRow[] }) {
+function ScheduleEditor({ bizId, branchId, initial, onSaved }: { bizId: string; branchId: string; initial: BranchScheduleRow[]; onSaved: () => void }) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [days, setDays] = useState(initial);
@@ -86,6 +88,7 @@ function ScheduleEditor({ bizId, branchId, initial }: { bizId: string; branchId:
             await catalogApi.saveSchedule(bizId, branchId, week);
             await queryClient.invalidateQueries({ queryKey: catalogKeys.branch(bizId, branchId) });
             setSuccess(true);
+            onSaved();
         } catch (cause) {
             setConflicts(scheduleConflictsOf(cause));
             setError(catalogErrorText(cause, t('catalog.branches.schedule.error.server'), t));

@@ -3,6 +3,9 @@
  * the message bridge with the Yandex map page in the WebView (branchMapHtml.ts) and what the
  * native card of a chosen branch offers. Pure functions only, so the contract is unit-tested.
  */
+import { categoryName } from '@shared-client/categoryNames';
+
+import type { Locale } from '../../i18n/locale';
 import { branchDirectionsUrl } from '../../lib/branchMap';
 import {
     isValidLatLon,
@@ -88,14 +91,14 @@ export const ALL_CATEGORIES = '__all__';
 
 export type BranchMapCategory = { id: string; label: string; count: number };
 
-/** The categories present in the data, as on the website (label = name, else the id), by label. */
-export function branchMapCategories(branches: readonly BranchMapItem[], locale = 'ru'): BranchMapCategory[] {
+/** The categories present in the data, as on the website (named in the language of the app), by label. */
+export function branchMapCategories(branches: readonly BranchMapItem[], locale: Locale = 'ru'): BranchMapCategory[] {
     const byId = new Map<string, BranchMapCategory>();
     for (const branch of branches) {
         if (!branch.categoryId) continue;
         const existing = byId.get(branch.categoryId);
         if (existing) existing.count += 1;
-        else byId.set(branch.categoryId, { id: branch.categoryId, label: branch.categoryName || branch.categoryId, count: 1 });
+        else byId.set(branch.categoryId, { id: branch.categoryId, label: categoryName(branch.categoryId, branch.categoryName, locale), count: 1 });
     }
     return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, locale));
 }

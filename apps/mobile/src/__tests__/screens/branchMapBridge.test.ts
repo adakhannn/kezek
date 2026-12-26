@@ -79,6 +79,8 @@ describe('branches of the map (GET /api/branches/map)', () => {
             { id: 'cat-hair', label: 'Парикмахерские', count: 2 },
             { id: 'cat-x', label: 'cat-x', count: 1 },
         ]);
+        // Kezek's own categories are named in the language of the app.
+        expect(branchMapCategories([row({ categoryId: 'massazh', categoryName: 'Массаж' })], 'en')).toEqual([{ id: 'massazh', label: 'Massage', count: 1 }]);
         expect(filterBranchesByCategory(branches, ALL_CATEGORIES)).toHaveLength(5);
         expect(filterBranchesByCategory(branches, 'cat-hair').map((b) => b.id)).toEqual(['br-1', 'br-3']);
         expect(filterBranchesByCategory(branches, 'gone')).toEqual([]);

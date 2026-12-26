@@ -10,7 +10,9 @@ import {
 import { csvCell, toCsv } from '../../../screens/manage/opsKit/csv';
 import { addDaysToDate, dayRangeInclusive, hourInTz, isValidDateString, todayInTz } from '../../../screens/manage/opsKit/dates';
 import { formatMoney, formatMoneyRounded, formatNumber, formatShare } from '../../../screens/manage/opsKit/money';
-import { fetchOverview, homeFocus, launchStepHint, launchStepsFirst, QUICK_ACTIONS, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
+import {
+    fetchOverview, homeFocus, isLaunching, launchStepText, launchTold, QUICK_ACTIONS, type DashboardOverview, type LaunchStep,
+} from '../../../screens/manage/overview/overviewData';
 import { decisionBody, historyNotice } from '../../../screens/manage/roleApplications/roleApplicationsData';
 import { parseFormNumber } from '../../../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
 import {
@@ -202,41 +204,54 @@ describe('dashboard home', () => {
         ratingScore: 70, ratingConfigScope: 'global', ratingWeights: null,
     };
 
-    test('pending applications come first, then setup, today and growth', () => {
+    test('the focus: applications first, then today and growth, and nothing before the first client can come or has come', () => {
         expect(homeFocus({ ...data, staffApplications: { pending: 2 } })).toMatchObject({ kind: 'applications', section: 'roleApplications', count: 2 });
-        // Setup follows the server checklist: its first unfinished step is explained and opened.
-        expect(homeFocus({ ...data, branchesCount: 0, needOnboarding: true, launchChecklist: launchChecklistFixture() })).toMatchObject({
-            kind: 'setup', step: { screen: 'branchNew' }, description: { key: 'ops.home.launch.step.branch.noBranch' },
-        });
-        const noSchedules = launchChecklistFixture(['branch', 'services', 'staff', 'serviceStaff'], { staffSchedule: 2 });
-        expect(homeFocus({ ...data, needOnboarding: true, launchChecklist: noSchedules })).toMatchObject({
-            kind: 'setup', step: { screen: 'staffSchedule', id: 'st1' }, description: { key: 'ops.home.launch.step.staffSchedule.todo', params: { count: 2 } },
-        });
         expect(homeFocus(data)).toMatchObject({ kind: 'today', section: 'bookings' });
         expect(homeFocus({ ...data, bookingsToday: 0 })).toMatchObject({ kind: 'growth', section: 'services' });
-        expect(homeFocus({ ...data, staffApplications: { pending: null } }).kind).toBe('today');
+        expect(homeFocus({ ...data, staffApplications: { pending: null } })).toMatchObject({ kind: 'today' });
+        // The launch steps say it all.
+        expect(homeFocus({ ...data, launchChecklist: launchChecklistFixture() })).toBeNull();
+        expect(homeFocus({ ...data, hadClients: false })).toBeNull();
+        expect(homeFocus({ ...data, hadClients: false, staffApplications: { pending: 1 } })).toMatchObject({ kind: 'applications' });
     });
 
-    test('step hints: counts, blocked steps and «Сделано»', () => {
-        const empty = launchChecklistFixture();
-        const hint = (key: string, checklist = empty) => launchStepHint(checklist.steps.find((s) => s.key === key)!, checklist);
-        expect(hint('serviceStaff')).toEqual({ key: 'ops.home.launch.step.serviceStaff.blocked' });
-        expect(hint('staffSchedule')).toEqual({ key: 'ops.home.launch.step.staffSchedule.blocked' });
-        const partly = launchChecklistFixture(['branch', 'services', 'staff'], { serviceStaff: 3 });
-        expect(hint('serviceStaff', partly)).toEqual({ key: 'ops.home.launch.step.serviceStaff.todo', params: { count: 3 } });
-        expect(hint('branch', partly)).toEqual({ key: 'ops.home.launch.stepDone' });
-        const t = createTranslate('ru');
-        expect(t('ops.home.launch.step.serviceStaff.todo', { count: 3 })).toBe('Услуг без мастера: 3. Откройте услугу и отметьте, кто её делает.');
+    test('a launch step in words: its name, what is left there and the button that opens the place', () => {
+        const step = (key: LaunchStep['key'], missing = 0) => launchChecklistFixture([], { [key]: missing }).steps.find((s) => s.key === key)!;
+        const words = (from: LaunchStep) => {
+            const { title, hint, action } = launchStepText(from);
+            return [ru(title), ru(hint.key, hint.params), ru(action)];
+        };
+        expect(words(step('branch'))).toEqual(['Филиал и часы работы', 'Добавьте филиал и укажите часы работы.', 'Добавить филиал']);
+        // The branch is there already: only its hours are missing.
+        expect(words({ ...step('branch'), target: { screen: 'branchHours', id: 'b1', name: 'Центр' } }))
+            .toEqual(['Филиал и часы работы', 'Укажите часы работы филиала «Центр».', 'Указать часы работы']);
+        expect(words(step('serviceStaff', 3)))
+            .toEqual(['Кто какие услуги делает', 'Услуг без мастера: 3. Откройте услугу и отметьте, кто её делает.', 'Отметить мастеров']);
     });
 
-    test('an older server without the checklist: no steps, the setup focus keeps its general text', async () => {
+    test('a business that cannot be booked is being launched until it is told that it can', async () => {
+        const answer = async (launchChecklist: DashboardOverview['launchChecklist']) => {
+            (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...data, launchChecklist } });
+            await fetchOverview('biz-launch');
+        };
+        await answer(launchChecklistFixture(ALL_LAUNCH_STEPS));
+        expect(isLaunching('biz-launch')).toBe(false);
+        await answer(launchChecklistFixture(['branch']));
+        expect(isLaunching('biz-launch')).toBe(true);
+        // The good news is read, not told yet.
+        await answer(launchChecklistFixture(ALL_LAUNCH_STEPS));
+        expect(isLaunching('biz-launch')).toBe(true);
+        launchTold('biz-launch');
+        expect(isLaunching('biz-launch')).toBe(false);
+    });
+
+    test('an older server without the checklist: no steps are shown', async () => {
         const { launchChecklist: _omitted, ...old } = data;
         (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...old, needOnboarding: true } });
         const read = await fetchOverview('biz-1');
         expect(apiRequest).toHaveBeenLastCalledWith('/api/dashboard/overview', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } });
-        expect(read.launchChecklist).toEqual({ steps: [], ready: false, bookable: false, next: null });
-        expect(homeFocus(read)).toMatchObject({ kind: 'setup', description: { key: 'ops.home.focus.setupDesc' }, step: undefined });
-        expect(launchStepsFirst(read.launchChecklist)).toBe(false);
+        expect(read.launchChecklist).toEqual({ steps: [], ready: false, bookable: false });
+        launchTold('biz-1');
     });
 
     test('a server that does not say whether anybody can be booked: only a finished setup counts', async () => {
@@ -253,11 +268,5 @@ describe('dashboard home', () => {
         expect(QUICK_ACTIONS.map((a) => [a.key, a.section])).toEqual([
             ['openCalendar', 'bookings'], ['addStaff', 'staffNew'], ['addService', 'servicesNew'], ['assignServices', 'staff'],
         ]);
-    });
-
-    test('the launch steps stand first only while nobody can be booked', () => {
-        expect(launchStepsFirst(launchChecklistFixture())).toBe(true);
-        expect(launchStepsFirst(launchChecklistFixture(['branch', 'services', 'staff', 'serviceStaff'], { staffSchedule: 1 }, true))).toBe(false);
-        expect(launchStepsFirst(launchChecklistFixture(ALL_LAUNCH_STEPS))).toBe(false);
     });
 });

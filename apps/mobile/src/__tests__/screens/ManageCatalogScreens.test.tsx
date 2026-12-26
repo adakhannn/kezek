@@ -12,7 +12,7 @@ import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../screens/manage/currentBusiness', () => ({ ensureCurrentBusiness: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('../../lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('../../lib/supabase', () => ({ supabase: { from: jest.fn(), auth: { getSession: jest.fn(async () => ({ data: { session: null } })) } } }));
 
 const mockConfirm = jest.fn();
 const mockShowToast = jest.fn();
@@ -40,9 +40,18 @@ function renderWith(node: React.ReactElement, client = createTestQueryClient()) 
 // The screens get navigation/route from the stack; the tests pass the parts they use.
 const props = (routeParams: Record<string, unknown>) => ({ navigation, route: { key: 'k', name: 'x', params: routeParams } }) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** Working masters of the business, as the form of a new service reads them. */
+function staffAnswers(result: { data: unknown; error: unknown }) {
+    const builder: Record<string, unknown> = {};
+    for (const method of ['select', 'eq']) builder[method] = jest.fn(() => builder);
+    builder.order = jest.fn(async () => result);
+    (supabase.from as jest.Mock).mockReturnValue(builder);
+}
+
 beforeEach(() => {
     jest.clearAllMocks();
     mockConfirm.mockResolvedValue(true);
+    staffAnswers({ data: [], error: null });
 });
 
 describe('a read that cannot start or fails', () => {
@@ -210,12 +219,14 @@ describe('ServiceEditScreen (/dashboard/services/new)', () => {
         renderWith(<ServiceEditScreen {...props(params)} />);
         fireEvent.press(await screen.findByText('Сохранить'));
         expect(await screen.findByText('Проверьте выделенные поля')).toBeTruthy();
-        expect(screen.getByText('Название обязательно')).toBeTruthy();
+        expect(screen.getByText('Впишите название услуги.')).toBeTruthy();
         expect(screen.getByText('Выберите хотя бы один филиал')).toBeTruthy();
 
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Укладка');
         fireEvent.press(screen.getByTestId('service-branch-b1'));
-        // The masters ranking's specialty (docs/RATINGS_V2.md §3), as the website's ServiceForm.
+        // The masters ranking's specialty (docs/RATINGS_V2.md §3) is under «Дополнительно», as in the website's ServiceForm.
+        expect(screen.queryByText('Барбер')).toBeNull();
+        fireEvent.press(screen.getByTestId('service-more'));
         fireEvent.press(screen.getByText('Барбер'));
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/services/create', expect.objectContaining({ method: 'POST' })));
@@ -266,6 +277,25 @@ describe('BusinessSettingsScreen (/dashboard/settings)', () => {
         fireEvent.press(screen.getByText('Повторить'));
         expect(await screen.findByTestId('settings-walk-in-queue')).toBeTruthy();
         expect(screen.queryByText('Не удалось загрузить настройки очереди')).toBeNull();
+    });
+
+    test('a business without a phone: the owner\'s own number and the same one for WhatsApp take a press each', async () => {
+        const settings = { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek' };
+        api.mockResolvedValue({ ok: true, data: settings });
+        const profile: Record<string, unknown> = { maybeSingle: jest.fn(async () => ({ data: { phone: '+996555000111' }, error: null })) };
+        for (const method of ['select', 'eq']) profile[method] = jest.fn(() => profile);
+        (supabase.from as jest.Mock).mockReturnValue(profile);
+        (supabase.auth.getSession as jest.Mock).mockResolvedValueOnce({ data: { session: { user: { id: 'owner' } } } });
+        renderWith(<BusinessSettingsScreen {...props(params)} />);
+        const mine = await screen.findByText('Указать мой номер: +996 555 000 111');
+        // Nothing to repeat yet.
+        expect(screen.queryByText('Тот же номер')).toBeNull();
+        fireEvent.press(mine);
+        expect(screen.getByTestId('settings-contact_phone').props.value).toBe('555 000 111');
+        expect(screen.queryByTestId('settings-contact_phone-offer')).toBeNull();
+        fireEvent.press(screen.getByText('Тот же номер'));
+        expect(screen.getByTestId('settings-contact_whatsapp').props.value).toBe('555 000 111');
+        expect(screen.queryByText('Тот же номер')).toBeNull();
     });
 
     test('the owner saves the contacts; the time zone save stays off until it changes', async () => {

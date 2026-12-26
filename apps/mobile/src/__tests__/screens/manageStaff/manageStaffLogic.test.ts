@@ -26,17 +26,8 @@ import {
 } from '../../../screens/manageStaff/financeView';
 import { nextAutoClientName } from '../../../screens/manageStaff/ManageStaffFinanceScreen';
 import { canSubmitSlotClient, internalBookingInput, slotClientPayload, uniqueSlots } from '../../../screens/manageStaff/slots';
-import {
-    filterStaffRows,
-    pageOf,
-    staffCounts,
-    staffFormFromCard,
-    staffInitials,
-    validateStaffForm,
-    withMasterPercent,
-    withSalonPercent,
-} from '../../../screens/manageStaff/staffForm';
-import type { StaffFinanceStatsPayload, StaffFinanceStatsShift, StaffRow } from '../../../screens/manageStaff/types';
+import { readShare, restOf, staffFormFromCard, validateStaffForm } from '../../../screens/manageStaff/staffForm';
+import type { StaffFinanceStatsPayload, StaffFinanceStatsShift } from '../../../screens/manageStaff/types';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn(), auth: { getSession: jest.fn() } } }));
@@ -65,52 +56,35 @@ describe('staff form (StaffForm of /dashboard/staff/[id])', () => {
         }
     });
 
-    test('typing one share sets the other to the rest of 100', () => {
+    test('one share is typed; the business gets the rest of 100', () => {
         const form = staffFormFromCard(STAFF);
-        expect(withMasterPercent(form, '70')).toMatchObject({ percent_master: '70', percent_salon: '30' });
-        expect(withSalonPercent(form, '25')).toMatchObject({ percent_master: '75', percent_salon: '25' });
+        expect(validateStaffForm({ ...form, percent_master: '66,7' })).toMatchObject({ ok: true, body: { percent_master: 66.7, percent_salon: 33.3 } });
+        expect([readShare('0'), readShare(' 62.5 '), readShare('100')]).toEqual([0, 62.5, 100]);
+        expect([readShare(''), readShare('много'), readShare('-1'), readShare('101')]).toEqual([null, null, null, null]);
+        expect(restOf(66.7)).toBe(33.3);
     });
 
-    test('the checks run in the website order with its messages', () => {
+    test('every wrong field says what is wrong with it, all at once', () => {
         const form = staffFormFromCard(STAFF);
-        expect(validateStaffForm({ ...form, full_name: ' ' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.nameRequired' });
-        expect(validateStaffForm({ ...form, full_name: 'А' })).toEqual({ ok: false, error: 'manageStaff.form.nameLength' });
-        expect(validateStaffForm({ ...form, email: 'not-mail' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.emailInvalid' });
-        expect(validateStaffForm({ ...form, phone: '0555' })).toEqual({ ok: false, error: 'ui.phone.invalid' });
+        expect(validateStaffForm({ ...form, full_name: ' ', email: 'not-mail', phone: '0555', percent_master: '120', hourly_rate: '-5' })).toEqual({
+            ok: false,
+            problems: {
+                name: 'manageStaff.staff.form.errors.nameRequired',
+                email: 'manageStaff.staff.form.errors.emailInvalid',
+                phone: 'ui.phone.invalid',
+                share: 'manageStaff.staff.form.errors.percentMasterInvalid',
+                rate: 'manageStaff.staff.form.errors.hourlyRateInvalid',
+            },
+        });
         // a phone saved before the rule does not block the rest of the card
-        expect(validateStaffForm({ ...form, phone: '0555' }, '0555')).toEqual(expect.objectContaining({ ok: true, body: expect.objectContaining({ phone: '0555' }) }));
-        expect(validateStaffForm({ ...form, percent_master: '120', percent_salon: '-20' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.percentMasterInvalid' });
-        expect(validateStaffForm({ ...form, percent_master: '50', percent_salon: '40' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.percentSumInvalid' });
-        expect(validateStaffForm({ ...form, hourly_rate: '-5' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.hourlyRateInvalid' });
+        expect(validateStaffForm({ ...form, phone: '0555' }, '0555')).toMatchObject({ ok: true, body: { phone: '0555' } });
     });
 
-    test('an hourly rate of 0 clears it, like `Number(value) || null` on the website', () => {
+    test('an empty rate means a share of the revenue only; zero is asked about', () => {
         const form = staffFormFromCard(STAFF);
-        expect(validateStaffForm({ ...form, hourly_rate: '0' })).toMatchObject({ ok: true, body: { hourly_rate: null } });
+        expect(validateStaffForm({ ...form, hourly_rate: ' ' })).toMatchObject({ ok: true, body: { hourly_rate: null } });
         expect(validateStaffForm({ ...form, hourly_rate: '150,5' })).toMatchObject({ ok: true, body: { hourly_rate: 150.5 } });
-    });
-});
-
-describe('staff list', () => {
-    const rows: StaffRow[] = [
-        { id: '1', full_name: 'Азамат', is_active: true, branch_id: 'b', branches: { name: 'Центр' } },
-        { id: '2', full_name: 'Бакыт Уулу', is_active: false, branch_id: 'b', branches: null },
-        { id: '3', full_name: 'азиза', is_active: null, branch_id: 'b', branches: null },
-    ];
-
-    test('search by name ignores case; the status filter treats null as inactive', () => {
-        expect(filterStaffRows(rows, 'АЗ', 'all').map((row) => row.id)).toEqual(['1', '3']);
-        expect(filterStaffRows(rows, '', 'active').map((row) => row.id)).toEqual(['1']);
-        expect(filterStaffRows(rows, '', 'inactive').map((row) => row.id)).toEqual(['2', '3']);
-        expect(staffCounts(rows)).toEqual({ active: 1, inactive: 2, total: 3 });
-    });
-
-    test('initials and pages of 30', () => {
-        expect(staffInitials('Бакыт Уулу')).toBe('БУ');
-        expect(staffInitials('')).toBe('??');
-        const page = pageOf(Array.from({ length: 65 }, (_, index) => index), 3);
-        expect(page).toMatchObject({ page: 3, totalPages: 3, from: 61, to: 65 });
-        expect(page.items).toEqual([60, 61, 62, 63, 64]);
+        expect(validateStaffForm({ ...form, hourly_rate: '0' })).toEqual({ ok: false, problems: { rate: 'manageStaff.staff.form.errors.hourlyRateInvalid' } });
     });
 });
 

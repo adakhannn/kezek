@@ -1,24 +1,27 @@
-import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Linking, StyleSheet, Text, View, type TextInput } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { RANKING_CITIES } from '@shared-client/rankings';
+import { isEmail } from '@shared-client/validation';
+import { DEFAULT_SIMPLE_HOURS, simpleHoursProblem, simpleWeek, type SimpleHours } from '@shared-client/weekHours';
 
 import ActionBar from '../../../components/ui/ActionBar';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
+import Fold from '../../../components/ui/Fold';
 import FormField, { FieldGroup, FieldRow } from '../../../components/ui/FormField';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import PhoneField from '../../../components/ui/PhoneField';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
 import Section from '../../../components/ui/Section';
-import { SwitchRow } from '../../../components/ui/SelectionRow';
+import { CheckboxRow, SwitchRow } from '../../../components/ui/SelectionRow';
 import { colors } from '../../../constants/colors';
 import { space } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
@@ -39,12 +42,13 @@ import {
     type ContactField,
 } from './branchForm';
 import { BranchRatingCard } from './BranchRatingCard';
-import { announceNextLaunchStep } from '../overview/launchNav';
+import { useLaunchGuide } from '../overview/launchNav';
 import { useBusinessSections } from '../sections/useBusinessSections';
 import { catalogApi, catalogKeys, type BranchForEdit, type ContactFields, type ServicesOverview } from './catalogApi';
 import { catalogErrorText, hasBookingsMessage } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
 import BranchMapPicker, { type MapPick } from './mapPicker/BranchMapPicker';
+import { SimpleHoursFields } from './SimpleHoursFields';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageBranchEdit'>;
 
@@ -52,6 +56,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ManageBranchEdit'>;
 export default function BranchEditScreen({ navigation, route }: Props) {
     const { bizId, branchId } = route.params;
     const { t } = useLanguage();
+    const guide = useLaunchGuide(navigation, route.params);
     const overview = useQuery({
         queryKey: catalogKeys.branches(bizId),
         queryFn: () => catalogApi.branches(bizId),
@@ -97,9 +102,10 @@ export default function BranchEditScreen({ navigation, route }: Props) {
                             businessContacts={data.businessContacts}
                             onDone={() => {
                                 navigation.goBack();
-                                // A new branch: «Готово. Следующий шаг: …» (the website's list notice).
-                                void announceNextLaunchStep(navigation, route.params, t);
+                                void guide();
                             }}
+                            // The branch is there: «Назад» from its hours leads to the list, not to a form that was sent.
+                            onSetHours={(id, name) => navigation.replace('ManageBranchSchedule', { ...route.params, branchId: id, branchName: name })}
                         />
                     );
                 }}
@@ -139,12 +145,18 @@ const CONTACT_INPUTS: { field: ContactField; label: 'catalog.branches.form.conta
 /** The «Не указан» chip of the ranking city. */
 const NO_CITY = 'none';
 
-function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpenSchedule, onOpenPromotions }: {
+/** The texts under the fields the last save refused. */
+type Problems = { name?: string; address?: string; coords?: string; contact_email?: string; website_url?: string; hours?: 'time' | 'days' | null };
+
+/** A branch. A new one is asked what a client needs: the name, the address and the hours; the rest is folded, and it is open to clients at once. */
+function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onSetHours, onOpenSchedule, onOpenPromotions }: {
     bizId: string;
     detail?: BranchForEdit;
     initial: BranchFormState;
     businessContacts: ContactFields;
     onDone: () => void;
+    /** A new branch whose hours were not saved with it. */
+    onSetHours?: (branchId: string, name: string) => void;
     onOpenSchedule?: () => void;
     onOpenPromotions?: () => void;
 }) {
@@ -154,15 +166,31 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
     const queryClient = useQueryClient();
     const promotionsShown = useBusinessSections({ bizId }).visible('promotions');
     const [form, setForm] = useState<BranchFormState>(initial);
-    const [nameError, setNameError] = useState<string | null>(null);
-    const [coordsError, setCoordsError] = useState<string | null>(null);
+    const nameInput = useRef<TextInput>(null);
+    const addressInput = useRef<TextInput>(null);
+    const [hours, setHours] = useState<SimpleHours>(DEFAULT_SIMPLE_HOURS);
+    const [problems, setProblems] = useState<Problems>({});
+    /** «Адреса нет»: offered when a new branch is saved without an address. */
+    const [noAddress, setNoAddress] = useState<boolean | null>(null);
+    const [withoutHours, setWithoutHours] = useState<string | null>(null);
+    const [locationError, setLocationError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [locating, setLocating] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [mapOpen, setMapOpen] = useState(false);
     const branchId = detail?.branch.id;
-    const update = (patch: Partial<BranchFormState>) => setForm((current) => ({ ...current, ...patch }));
+    const creating = !branchId;
+    const settled = (...fields: (keyof Problems)[]) => setProblems((current) => {
+        const next = { ...current };
+        for (const field of fields) delete next[field];
+        return next;
+    });
+    const update = (patch: Partial<BranchFormState>) => {
+        setForm((current) => ({ ...current, ...patch }));
+        setFormError(null);
+        settled(...(Object.keys(patch) as (keyof Problems)[]), ...('lat' in patch || 'lon' in patch ? ['coords' as const] : []));
+    };
 
     // The business city (from the services list, when it was opened) centres a map without a point.
     const businessCity = queryClient
@@ -172,17 +200,18 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
 
     const applyPick = (pick: MapPick) => {
         setForm((current) => applyMapPick(current, pick));
-        setCoordsError(null);
+        setLocationError(null);
+        settled('coords', ...(pick.address?.trim() ? ['address' as const] : []));
         setMapOpen(false);
     };
 
     const locate = async () => {
         setLocating(true);
-        setCoordsError(null);
+        setLocationError(null);
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
             if (permission.status !== 'granted') {
-                setCoordsError(t('catalog.app.locationDenied'));
+                setLocationError(t('catalog.app.locationDenied'));
                 return;
             }
             const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -195,7 +224,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                 ...(address ? { address } : {}),
             });
         } catch {
-            setCoordsError(t('catalog.app.locationFailed'));
+            setLocationError(t('catalog.app.locationFailed'));
         } finally {
             setLocating(false);
         }
@@ -207,24 +236,42 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
         void Linking.openURL(`https://yandex.ru/maps/?pt=${coords.lon},${coords.lat}&z=17&l=map`);
     };
 
+    const phoneUnfinished = (['contact_phone', 'contact_whatsapp'] as const)
+        .some((field) => form[field] !== initial[field] && isPhoneIncomplete(form[field]));
+
     const save = async () => {
         setFormError(null);
-        const unfinished = (['contact_phone', 'contact_whatsapp'] as const)
-            .some((field) => form[field] !== initial[field] && isPhoneIncomplete(form[field]));
-        if (unfinished) {
+        if (phoneUnfinished) {
             setFormError(t('ui.phone.invalid'));
             return;
         }
         const payload = buildBranchPayload(form, initial);
-        const missingName = !form.name.trim();
-        setNameError(missingName ? t('catalog.app.nameRequired') : null);
-        setCoordsError(payload ? null : t('catalog.app.coordsInvalid'));
-        if (!payload || missingName) return;
+        const changed = (field: 'contact_email' | 'website_url') => (form[field] !== initial[field] ? form[field].trim() : '');
+        const found: Problems = {
+            name: form.name.trim() ? undefined : t('catalog.branches.form.nameRequired'),
+            address: creating && !noAddress && !form.address.trim() ? t('catalog.branches.form.addressRequired') : undefined,
+            coords: payload ? undefined : t('catalog.app.coordsInvalid'),
+            contact_email: changed('contact_email') && !isEmail(changed('contact_email')) ? t('catalog.branches.form.contacts.emailInvalid') : undefined,
+            website_url: changed('website_url') && !/^https?:\/\/\S+$/i.test(changed('website_url')) ? t('catalog.branches.form.contacts.websiteInvalid') : undefined,
+            hours: creating ? simpleHoursProblem(hours) : null,
+        };
+        setProblems(found);
+        if (found.address) setNoAddress((shown) => shown ?? false);
+        if (!payload || Object.values(found).some(Boolean)) {
+            setFormError(t('catalog.services.form.error.fixFields'));
+            (found.name ? nameInput : found.address ? addressInput : null)?.current?.focus();
+            return;
+        }
         setSaving(true);
         try {
-            if (branchId) await catalogApi.updateBranch(bizId, branchId, payload);
-            else await catalogApi.createBranch(bizId, payload);
+            const made = branchId
+                ? (await catalogApi.updateBranch(bizId, branchId, payload), null)
+                : await catalogApi.createBranch(bizId, { ...payload, schedule: simpleWeek(hours) });
             await queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
+            if (made?.schedule_saved === false && made.id) {
+                setWithoutHours(made.id);
+                return;
+            }
             showToast(t('catalog.app.saved'), 'success');
             onDone();
         } catch (error) {
@@ -258,6 +305,17 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
     };
 
     const hasCoords = coords?.lat != null && coords.lon != null;
+    const contactsProblem = Boolean(phoneUnfinished || problems.contact_email || problems.website_url);
+    const fromBusiness = form.inherit_business_contacts && CONTACT_INPUTS.some(({ field }) => businessContacts[field]);
+
+    if (withoutHours) {
+        return (
+            <Screen testID="branch-without-hours">
+                <FeedbackBanner variant="warning" message={t('catalog.branches.form.hoursNotSaved')} />
+                <Button title={t('catalog.scheduling.setHours')} onPress={() => onSetHours?.(withoutHours, form.name.trim())} fullWidth testID="branch-set-hours" />
+            </Screen>
+        );
+    }
 
     return (
         <Screen
@@ -271,25 +329,46 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                         loading: saving,
                         testID: 'branch-save',
                     }}
-                />
+                >
+                    {formError ? <FeedbackBanner variant="danger" message={formError} compact /> : null}
+                </ActionBar>
             )}
         >
             {/* The header names the screen ("Новый филиал" / the branch): no second title here. */}
             {detail?.bizName ? <ScreenIntro>{detail.bizName}</ScreenIntro> : null}
-            {formError ? <FeedbackBanner variant="danger" message={formError} compact /> : null}
 
-            <FieldGroup title={t('catalog.app.group.main')}>
+            <FieldGroup>
                 <FormField
+                    ref={nameInput}
                     label={t('catalog.branches.form.name')}
                     required
                     value={form.name}
-                    onChangeText={(name) => { update({ name }); setNameError(null); }}
-                    error={nameError ?? undefined}
+                    onChangeText={(name) => update({ name })}
+                    placeholder={t('catalog.branches.form.namePlaceholder')}
+                    error={problems.name}
                     testID="branch-name"
                 />
-            </FieldGroup>
-
-            <FieldGroup title={t('catalog.branches.form.addressLabel')} caption={t('catalog.app.locationHintMap')}>
+                <FormField
+                    ref={addressInput}
+                    label={t('catalog.branches.form.address')}
+                    value={form.address}
+                    onChangeText={(address) => update({ address })}
+                    placeholder={t('catalog.branches.form.addressPlaceholder')}
+                    hint={t('catalog.branches.form.addressManualHint')}
+                    error={problems.address}
+                    multiline
+                    testID="branch-address"
+                />
+                {noAddress !== null ? (
+                    <View style={styles.noAddress}>
+                        <CheckboxRow
+                            label={t('catalog.branches.form.noAddress')}
+                            checked={noAddress}
+                            onChange={(on) => { setNoAddress(on); settled('address'); }}
+                            testID="branch-no-address"
+                        />
+                    </View>
+                ) : null}
                 <Button
                     title={t('catalog.app.pickOnMap')}
                     onPress={() => setMapOpen(true)}
@@ -308,25 +387,27 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                     fullWidth
                     style={styles.locate}
                 />
-                <FieldRow>
-                    <FormField
-                        label={t('catalog.app.latitude')}
-                        value={form.lat}
-                        onChangeText={(lat) => { update({ lat }); setCoordsError(null); }}
-                        keyboardType="numbers-and-punctuation"
-                        placeholder="40.528300"
-                        testID="branch-lat"
-                    />
-                    <FormField
-                        label={t('catalog.app.longitude')}
-                        value={form.lon}
-                        onChangeText={(lon) => { update({ lon }); setCoordsError(null); }}
-                        keyboardType="numbers-and-punctuation"
-                        placeholder="72.798500"
-                        testID="branch-lon"
-                    />
-                </FieldRow>
-                {coordsError ? <Text style={[ui.error, styles.coordsError]} accessibilityRole="alert">{coordsError}</Text> : null}
+                {creating ? (hasCoords ? <Text style={[ui.muted, styles.mapMarked]} testID="branch-map-marked">{t('catalog.branches.form.mapMarked')}</Text> : null) : (
+                    <FieldRow>
+                        <FormField
+                            label={t('catalog.app.latitude')}
+                            value={form.lat}
+                            onChangeText={(lat) => update({ lat })}
+                            keyboardType="numbers-and-punctuation"
+                            placeholder="40.528300"
+                            testID="branch-lat"
+                        />
+                        <FormField
+                            label={t('catalog.app.longitude')}
+                            value={form.lon}
+                            onChangeText={(lon) => update({ lon })}
+                            keyboardType="numbers-and-punctuation"
+                            placeholder="72.798500"
+                            testID="branch-lon"
+                        />
+                    </FieldRow>
+                )}
+                {locationError ?? problems.coords ? <Text style={[ui.error, styles.coordsError]} accessibilityRole="alert">{locationError ?? problems.coords}</Text> : null}
                 {hasCoords ? (
                     <View style={styles.coordsActions}>
                         <Button
@@ -345,13 +426,6 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                         />
                     </View>
                 ) : null}
-                <FormField
-                    label={t('catalog.branches.form.address')}
-                    value={form.address}
-                    onChangeText={(address) => update({ address })}
-                    multiline
-                    testID="branch-address"
-                />
                 <BranchMapPicker
                     visible={mapOpen}
                     initialPoint={mapPickerPointFrom(form)}
@@ -362,8 +436,22 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                 />
             </FieldGroup>
 
-            <FieldGroup title={t('catalog.branches.form.contacts.title')}>
-                <Card variant="plain" padding="md" style={[ui.group, styles.inherit]}>
+            {creating ? (
+                <Section title={t('catalog.branches.form.hours')} testID="branch-hours">
+                    <SimpleHoursFields value={hours} onChange={(value) => { setHours(value); settled('hours'); }} problem={problems.hours} disabled={saving} testID="branch-hours" />
+                    <Text style={ui.muted}>{t('catalog.branches.form.hoursHint')}</Text>
+                </Section>
+            ) : null}
+
+            {/* Folded while the branch shows the contacts of the business, as almost every branch does. */}
+            <Fold
+                title={t('catalog.branches.form.contacts.title')}
+                hint={t(fromBusiness ? 'catalog.branches.form.contacts.fromBusiness' : 'catalog.branches.form.contacts.description')}
+                startsOpen={!initial.inherit_business_contacts || CONTACT_INPUTS.some(({ field }) => Boolean(initial[field]))}
+                keepOpen={contactsProblem}
+                testID="branch-contacts"
+            >
+                <Card variant="plain" padding="md" style={ui.group}>
                     <SwitchRow
                         label={t('catalog.branches.form.contacts.inherit')}
                         hint={t('catalog.branches.form.contacts.inheritHint')}
@@ -372,37 +460,41 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                         testID="branch-inherit"
                     />
                 </Card>
-                {CONTACT_INPUTS.map(({ field, label, placeholder, keyboard }) => {
-                    const helper = contactHelperKey(form, field, businessContacts);
-                    if (keyboard === 'phone-pad') {
+                <FieldGroup>
+                    {CONTACT_INPUTS.map(({ field, label, placeholder, keyboard }) => {
+                        const helper = contactHelperKey(form, field, businessContacts);
+                        if (keyboard === 'phone-pad') {
+                            return (
+                                <PhoneField
+                                    key={field}
+                                    label={t(label)}
+                                    value={contactDisplayValue(form, field, businessContacts)}
+                                    onChangeText={(value) => update({ [field]: value } as Partial<BranchFormState>)}
+                                    hint={helper ? t(helper) : undefined}
+                                    foreignHint={field === 'contact_phone'}
+                                    autoComplete="off"
+                                    testID={`branch-${field}`}
+                                />
+                            );
+                        }
                         return (
-                            <PhoneField
+                            <FormField
                                 key={field}
                                 label={t(label)}
                                 value={contactDisplayValue(form, field, businessContacts)}
                                 onChangeText={(value) => update({ [field]: value } as Partial<BranchFormState>)}
+                                placeholder={placeholder}
                                 hint={helper ? t(helper) : undefined}
-                                foreignHint={field === 'contact_phone'}
-                                autoComplete="off"
+                                error={field === 'contact_email' || field === 'website_url' ? problems[field] : undefined}
+                                keyboardType={keyboard}
+                                autoCapitalize="none"
+                                autoCorrect={false}
                                 testID={`branch-${field}`}
                             />
                         );
-                    }
-                    return (
-                        <FormField
-                            key={field}
-                            label={t(label)}
-                            value={contactDisplayValue(form, field, businessContacts)}
-                            onChangeText={(value) => update({ [field]: value } as Partial<BranchFormState>)}
-                            placeholder={placeholder}
-                            hint={helper ? t(helper) : undefined}
-                            keyboardType={keyboard}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                        />
-                    );
-                })}
-            </FieldGroup>
+                    })}
+                </FieldGroup>
+            </Fold>
 
             {form.city !== undefined ? (
                 <Section title={t('ratings.branch.city')} caption={t('ratings.branch.cityHint')} testID="branch-city">
@@ -420,14 +512,16 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                 </Section>
             ) : null}
 
-            <Card variant="plain" padding="md" style={ui.group}>
-                <SwitchRow
-                    label={t('catalog.branches.form.active')}
-                    value={form.is_active}
-                    onChange={(is_active) => update({ is_active })}
-                    testID="branch-active"
-                />
-            </Card>
+            {creating ? null : (
+                <Card variant="plain" padding="md" style={ui.group}>
+                    <SwitchRow
+                        label={t('catalog.branches.form.active')}
+                        value={form.is_active}
+                        onChange={(is_active) => update({ is_active })}
+                        testID="branch-active"
+                    />
+                </Card>
+            )}
 
             {detail ? (
                 <>
@@ -483,5 +577,6 @@ const styles = StyleSheet.create({
     coordsError: { marginTop: -space.sm, marginBottom: space.md },
     coordsActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: -space.sm, marginBottom: space.sm },
     mutedAction: { color: colors.text.secondary },
-    inherit: { marginBottom: space.lg },
+    mapMarked: { marginTop: -space.sm, marginBottom: space.lg },
+    noAddress: { marginTop: -space.md, marginBottom: space.sm },
 });

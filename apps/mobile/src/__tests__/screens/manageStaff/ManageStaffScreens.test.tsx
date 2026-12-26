@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
@@ -84,6 +84,11 @@ describe('business tab menu', () => {
 });
 
 describe('ManageStaffListScreen (/dashboard/staff)', () => {
+    const serveList = (data: Record<string, unknown>) => api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff'
+        ? { ...LIST, data: { ...LIST.data, ...data } }
+        : { ok: true }));
+    const working = (id: string, full_name: string, more: Record<string, unknown> = {}) => ({ id, full_name, is_active: true, branch_id: 'b1', branches: { name: 'Центр' }, ...more });
+
     test('a failed list read names the list, not one employee', async () => {
         api.mockImplementation(async (endpoint: string) => {
             if (endpoint === '/api/dashboard/staff') {
@@ -96,104 +101,198 @@ describe('ManageStaffListScreen (/dashboard/staff)', () => {
         expect(screen.queryByText('Не удалось загрузить данные сотрудника')).toBeNull();
     });
 
-    test('lists the cards with status, branch and the pending invitation', async () => {
+    test('a line says what keeps clients or the master out; the card is one tap away', async () => {
+        serveList({
+            rows: [
+                working('ready', 'Азамат Касымов', { has_services: true, has_schedule: true, has_account: true }),
+                working('new', 'Айгуль', { has_services: false, has_schedule: false, has_account: false }),
+                working('asked', 'Нурбек', { has_services: true, has_schedule: true, has_account: false }),
+            ],
+            pendingInvitationStaffIds: ['asked'],
+        });
         renderWithClient(<ManageStaffListScreen />);
+        const marks = ['Нет услуг', 'Нет графика', 'Нет входа в Kezek', 'Приглашение отправлено'];
+        const marksOf = (id: string) => marks.filter((mark) => within(screen.getByTestId(`manage-staff-${id}`)).queryByText(mark));
+
         expect(await screen.findByText('Азамат Касымов')).toBeTruthy();
-        expect(screen.getByText('Центр')).toBeTruthy();
+        expect(marksOf('ready')).toEqual([]);
+        expect(marksOf('new')).toEqual(['Нет услуг', 'Нет графика', 'Нет входа в Kezek']);
+        expect(marksOf('asked')).toEqual(['Приглашение отправлено']);
+        // Everybody works in one branch: its name in every line would say nothing.
+        expect(screen.queryByText('Центр')).toBeNull();
+        // Three people are found without a search.
+        expect(screen.queryByTestId('manage-staff-search')).toBeNull();
+        fireEvent.press(screen.getByText('Айгуль'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffDetail', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', staffId: 'new', staffName: 'Айгуль' });
+    });
+
+    test('with several branches a line names its branch; two cards with one name are told apart by the contact', async () => {
+        serveList({
+            rows: [
+                working('one', 'Айгуль', { phone: '+996555000111' }),
+                working('two', 'Айгуль ', { email: 'aigul@example.com', branch_id: 'b2', branches: { name: 'Юг' } }),
+                working('three', 'Нурбек', { branches: null }),
+            ],
+            pendingInvitationStaffIds: [],
+        });
+        renderWithClient(<ManageStaffListScreen />);
+        expect(await screen.findByText('Центр · +996555000111')).toBeTruthy();
+        expect(screen.getByText('Юг · aigul@example.com')).toBeTruthy();
         expect(screen.getByText('Филиал не указан')).toBeTruthy();
-        expect(screen.getByText('Ожидает подтверждения')).toBeTruthy();
-        expect(screen.getByText('Отменить приглашение')).toBeTruthy();
     });
 
-    test('dismissing asks first and then posts the website command', async () => {
+    test('hidden people are folded; one is brought back from there', async () => {
         renderWithClient(<ManageStaffListScreen />);
-        fireEvent.press(await screen.findByText('Уволить'));
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/dismiss', { method: 'POST' }));
-        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-            variant: 'danger',
-            message: expect.stringMatching(/^Азамат Касымов потеряет доступ/),
-        }));
-        expect(mockShowToast).toHaveBeenCalledWith('Сотрудник уволен.', 'success');
-    });
-
-    test('a declined confirmation sends nothing', async () => {
-        mockConfirm.mockResolvedValue(false);
-        renderWithClient(<ManageStaffListScreen />);
-        fireEvent.press(await screen.findByText('Уволить'));
-        await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
-        expect(api).not.toHaveBeenCalledWith('/api/staff/staff-1/dismiss', expect.anything());
+        const fold = await screen.findByTestId('manage-staff-hidden');
+        expect(within(fold).getByText('Скрытые сотрудники: 1')).toBeTruthy();
+        expect(screen.queryByText('Бакыт Уулу')).toBeNull();
+        fireEvent.press(fold);
+        expect(screen.getByText('Бакыт Уулу')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('manage-staff-restore-staff-2'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-2/restore', { method: 'POST' }));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), 'success'));
     });
 
     test('«Заявки в команду» opens the app screen, not the website (audit U9)', async () => {
-        api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff'
-            ? { ...LIST, data: { ...LIST.data, staffApplications: { pending: 2 } } }
-            : { ok: true }));
+        serveList({ staffApplications: { pending: 2 } });
         renderWithClient(<ManageStaffListScreen />);
         fireEvent.press(await screen.findByText('Заявки в команду'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageRoleApplications', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
     });
 
-    test('the search filters by name', async () => {
+    test('a long list is searched by name, the hidden ones too', async () => {
+        serveList({ rows: [...Array.from({ length: 10 }, (_, index) => working(`m${index}`, `Мастер ${index}`)), ...LIST.data.rows], pendingInvitationStaffIds: [] });
         renderWithClient(<ManageStaffListScreen />);
-        await screen.findByText('Азамат Касымов');
-        fireEvent.changeText(screen.getByTestId('manage-staff-search'), 'бакыт');
+        fireEvent.changeText(await screen.findByTestId('manage-staff-search'), ' бакыт ');
         expect(screen.queryByText('Азамат Касымов')).toBeNull();
         expect(screen.getByText('Бакыт Уулу')).toBeTruthy();
-    });
-
-    test('a refused dismissal shows the server answer', async () => {
-        api.mockImplementation(async (endpoint: string) => {
-            if (endpoint === '/api/dashboard/staff') return LIST;
-            throw Object.assign(new Error('У сотрудника есть будущие записи'), { status: 409 });
-        });
-        renderWithClient(<ManageStaffListScreen />);
-        fireEvent.press(await screen.findByText('Уволить'));
-        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('У сотрудника есть будущие записи', 'error'));
+        fireEvent.changeText(screen.getByTestId('manage-staff-search'), 'никто');
+        expect(screen.getByText('Никого не нашли.')).toBeTruthy();
     });
 });
 
 describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
+    const NO_ACCESS = { has_account: false, own: false, invited: false, link: null };
+    const serveCard = (data: Record<string, unknown>, staff: Record<string, unknown> = {}) => api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff/staff-1'
+        ? { ...DETAIL, data: { ...DETAIL.data, ...data, staff: { ...DETAIL.data.staff, ...staff } } }
+        : { ok: true }));
+    const sent = () => JSON.parse(String(api.mock.calls.find(([endpoint]) => endpoint === '/api/staff/staff-1/update')?.[1]?.body));
+
     beforeEach(() => {
         mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', staffId: 'staff-1', staffName: 'Азамат Касымов' };
     });
 
-    test('opens the card pages with the staff params', async () => {
+    test('opens the card pages with the staff params; one branch offers no transfer', async () => {
         renderWithClient(<ManageStaffDetailScreen />);
         fireEvent.press(await screen.findByText('Финансы'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinance', expect.objectContaining({ staffId: 'staff-1', bizId: 'biz-1' }));
-        expect(screen.getByText('Перевод доступен при 2+ активных филиалах')).toBeTruthy();
+        expect(screen.queryByText(/Перевод/)).toBeNull();
     });
 
-    test('the split is shown as stored; an unknown percent reads «нет данных», not an invented 60/40 (audit M17)', async () => {
-        const view = renderWithClient(<ManageStaffDetailScreen />);
-        expect(await screen.findByText('60% / 40%')).toBeTruthy();
-        view.unmount();
-
-        api.mockImplementation(async (endpoint: string) => (endpoint === '/api/dashboard/staff/staff-1'
-            ? { ...DETAIL, data: { ...DETAIL.data, staff: { ...DETAIL.data.staff, percent_master: null, percent_salon: null } } }
-            : { ok: true }));
+    test('a master without a schedule: the card says so and leads to it', async () => {
+        serveCard({ hasSchedule: false, access: NO_ACCESS });
         renderWithClient(<ManageStaffDetailScreen />);
-        expect((await screen.findAllByText('нет данных')).length).toBeGreaterThanOrEqual(2);
-        expect(screen.queryByText('60% / 40%')).toBeNull();
-        expect(screen.queryByText('60%')).toBeNull();
+        expect(await screen.findByText('Нет графика работы')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('staff-set-schedule'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffSchedule', expect.objectContaining({ staffId: 'staff-1' }));
+        // How the master gets in, with the search of an account for this very card.
+        fireEvent.press(screen.getByTestId('staff-access-find'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffNew', expect.objectContaining({ staffId: 'staff-1', staffName: 'Азамат Касымов' }));
+    });
+
+    test('a hidden card is brought back from the top; it has neither a dismissal nor an invitation', async () => {
+        serveCard({ hasSchedule: false, access: NO_ACCESS }, { is_active: false });
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByText('Сотрудник скрыт')).toBeTruthy();
+        expect(screen.queryByText('Нет графика работы')).toBeNull();
+        expect(screen.queryByTestId('staff-access')).toBeNull();
+        expect(screen.queryByTestId('staff-dismiss')).toBeNull();
+        fireEvent.press(screen.getByTestId('manage-staff-restore-staff-1'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/restore', { method: 'POST' }));
+    });
+
+    test('the pay is folded under what it is now; one share is typed and the business gets the rest', async () => {
+        serveCard({}, { hourly_rate: 150 });
+        renderWithClient(<ManageStaffDetailScreen />);
+        const pay = await screen.findByTestId('staff-form-pay');
+        expect(within(pay).getByText('60% мастеру, 150 сом в час')).toBeTruthy();
+        expect(screen.queryByTestId('staff-form-master')).toBeNull();
+        fireEvent.press(pay);
+        fireEvent.changeText(screen.getByTestId('staff-form-master'), '70');
+        expect(screen.getByText(/^Бизнесу останется 30%/)).toBeTruthy();
+        fireEvent.press(screen.getByText('Сохранить изменения'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/update', expect.objectContaining({ method: 'POST' })));
+        expect(sent()).toMatchObject({ percent_master: 70, percent_salon: 30, hourly_rate: 150, branch_id: 'b1', is_active: true });
+    });
+
+    test('a wrong field says so under itself and nothing is sent', async () => {
+        renderWithClient(<ManageStaffDetailScreen />);
+        fireEvent.changeText(await screen.findByTestId('staff-form-name'), ' ');
+        fireEvent.changeText(screen.getByTestId('staff-form-email'), 'почта');
+        fireEvent.press(screen.getByTestId('staff-form-pay'));
+        fireEvent.changeText(screen.getByTestId('staff-form-master'), '120');
+        fireEvent.press(screen.getByTestId('staff-form-save'));
+        expect(screen.getByText('Укажите имя.')).toBeTruthy();
+        expect(screen.getByText('Проверьте адрес почты.')).toBeTruthy();
+        expect(screen.getByText('Доля мастера: число от 0 до 100.')).toBeTruthy();
+        expect(api).not.toHaveBeenCalledWith('/api/staff/staff-1/update', expect.anything());
+        fireEvent.changeText(screen.getByTestId('staff-form-name'), 'Азамат');
+        expect(screen.queryByText('Укажите имя.')).toBeNull();
+    });
+
+    test('a refused save is explained next to the button and keeps what was typed', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/staff/staff-1') return DETAIL;
+            throw Object.assign(new Error('Такой телефон уже есть у другого сотрудника'), { status: 409 });
+        });
+        renderWithClient(<ManageStaffDetailScreen />);
+        fireEvent.changeText(await screen.findByTestId('staff-form-name'), 'Азамат К.');
+        fireEvent.press(screen.getByTestId('staff-form-save'));
+        expect(await screen.findByText('Такой телефон уже есть у другого сотрудника')).toBeTruthy();
+        expect(screen.getByTestId('staff-form-name').props.value).toBe('Азамат К.');
+        expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    test('five reviews are shown, the rest open with a tap', async () => {
+        serveCard({ reviews: Array.from({ length: 7 }, (_, index) => ({
+            id: `r${index}`, rating: index === 0 ? 3 : 5, comment: `Отзыв ${index}`, client_name: 'Айжан', client_phone: null, service_name: 'Стрижка', start_at: '2026-12-01T05:00:00Z',
+        })) });
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByText('Отзыв 4')).toBeTruthy();
+        expect(screen.queryByText('Отзыв 5')).toBeNull();
+        expect(screen.getByText('4.7')).toBeTruthy();
+        fireEvent.press(screen.getByText('Показать все отзывы: 7'));
+        expect(screen.getByText('Отзыв 6')).toBeTruthy();
+        expect(screen.queryByTestId('staff-reviews-all')).toBeNull();
     });
 
     test('the card offers a dismissal, confirmed; there is no way to delete the history', async () => {
         renderWithClient(<ManageStaffDetailScreen />);
         fireEvent.press(await screen.findByText('Уволить сотрудника'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/dismiss', { method: 'POST' }));
-        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', message: expect.stringContaining('Азамат Касымов') }));
-        expect(mockGoBack).toHaveBeenCalled();
+        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', message: expect.stringMatching(/^Азамат Касымов потеряет доступ/) }));
+        await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
+        expect(mockShowToast).toHaveBeenCalledWith('Сотрудник уволен.', 'success');
         expect(screen.queryByText('Удалить навсегда')).toBeNull();
     });
 
-    test('saving the profile posts the website body', async () => {
+    test('a declined question sends nothing', async () => {
+        mockConfirm.mockResolvedValue(false);
         renderWithClient(<ManageStaffDetailScreen />);
-        fireEvent.changeText(await screen.findByTestId('staff-form-master'), '70');
-        fireEvent.press(screen.getByText('Сохранить изменения'));
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/update', expect.objectContaining({ method: 'POST' })));
-        const call = api.mock.calls.find(([endpoint]) => endpoint === '/api/staff/staff-1/update');
-        expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ percent_master: 70, percent_salon: 30, branch_id: 'b1', is_active: true });
+        fireEvent.press(await screen.findByTestId('staff-dismiss'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+        expect(api).not.toHaveBeenCalledWith('/api/staff/staff-1/dismiss', expect.anything());
+    });
+
+    test('a refused dismissal shows the server answer on the card', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/staff/staff-1') return DETAIL;
+            throw Object.assign(new Error('У сотрудника есть будущие записи'), { status: 409 });
+        });
+        renderWithClient(<ManageStaffDetailScreen />);
+        fireEvent.press(await screen.findByTestId('staff-dismiss'));
+        expect(await screen.findByText('У сотрудника есть будущие записи')).toBeTruthy();
+        expect(mockGoBack).not.toHaveBeenCalled();
     });
 });
 
@@ -216,7 +315,7 @@ describe('the live queue in the master\'s card (docs/WALK_IN_QUEUE.md §5)', () 
 
     test('a business without the queue is not asked', async () => {
         renderWithClient(<ManageStaffDetailScreen />);
-        expect(await screen.findByTestId('staff-form-master')).toBeTruthy();
+        expect(await screen.findByTestId('staff-form-name')).toBeTruthy();
         expect(screen.queryByTestId('staff-form-walk-in')).toBeNull();
     });
 });

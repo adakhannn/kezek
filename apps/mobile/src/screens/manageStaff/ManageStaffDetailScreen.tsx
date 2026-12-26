@@ -2,32 +2,35 @@ import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { readablePhone } from '@shared-client/phoneInput';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Avatar from '../../components/ui/Avatar';
-import Badge, { StatusPill } from '../../components/ui/Badge';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
-import ListRow, { KeyValueRow, ListGroup } from '../../components/ui/ListRow';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
+import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
-import KitStatTile, { StatGrid } from '../../components/ui/StatTile';
 import { colors } from '../../constants/colors';
-import { radii, space, typeScale } from '../../constants/theme';
+import { space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import type { ManageStaffRouteParams, RootStackParamList } from '../../navigation/types';
-import { formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
-import { fetchStaffDetail } from './api';
 import { useBusinessSections } from '../manage/sections/useBusinessSections';
+import { fetchStaffDetail } from './api';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
+import { RestoreStaffButton } from './RestoreStaffButton';
+import { StaffAccess } from './StaffAccess';
+import { StaffDismissal, StaffProfileForm, StaffServicesEditor, StaffTransferPanel } from './StaffDetailSections';
 import { staffFormFromCard } from './staffForm';
-import { StaffDangerZone, StaffProfileForm, StaffServicesEditor, StaffTransferPanel } from './StaffDetailSections';
+import type { RatingWeights, StaffReview } from './types';
 import { ui } from './ui';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffDetail'>;
@@ -40,19 +43,18 @@ export function ratingAdviceKey(score: number | null): MobileI18nKey {
     return 'manageStaff.staff.rating.advice.high';
 }
 
-const FACTORS: { key: 'reviews' | 'productivity' | 'loyalty' | 'discipline'; label: MobileI18nKey; color: string }[] = [
-    { key: 'reviews', label: 'manageStaff.dashboard.rating.factor.reviews', color: colors.tone.success.fg },
-    { key: 'productivity', label: 'manageStaff.dashboard.rating.factor.productivity', color: colors.tone.accent.fg },
-    { key: 'loyalty', label: 'manageStaff.dashboard.rating.factor.loyalty', color: colors.tone.info.fg },
-    { key: 'discipline', label: 'manageStaff.dashboard.rating.factor.discipline', color: colors.tone.danger.fg },
-];
+const FACTORS = ['reviews', 'productivity', 'loyalty', 'discipline'] as const;
 
-/** /dashboard/staff/[id]: the card, its pay terms, services, rating, reviews and dangerous actions. */
+/** So many reviews are on the screen at once; the rest open with a tap. */
+const REVIEWS_SHOWN = 5;
+
+/** /dashboard/staff/[id]: the card of a master in the order it is needed: can they be booked, how do they get in, the details, the work, the dismissal. */
 export default function ManageStaffDetailScreen() {
     const navigation = useNavigation<Navigation>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffDetail'>>();
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const { showToast } = useToast();
+    const queryClient = useQueryClient();
     const tz = resolveBusinessTimeZone(params.tz);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -60,8 +62,10 @@ export default function ManageStaffDetailScreen() {
         queryKey: staffQueryKeys.detail(params.bizId, params.staffId),
         queryFn: () => fetchStaffDetail(params.bizId, params.staffId),
     });
-    const formInitial = useMemo(() => (detail.data ? staffFormFromCard(detail.data.staff, detail.data.walkIn) : null), [detail.data]);
-
+    const card = detail.data?.staff;
+    const walkIn = detail.data?.walkIn;
+    // Only of the card's own fields: an invitation made below reads the card again, and what is typed in the form stays.
+    const formInitial = useMemo(() => (card ? staffFormFromCard(card, walkIn) : null), [card, walkIn]);
     const financeIsOff = useBusinessSections({ bizId: params.bizId }).isOff('finance');
 
     if (detail.isLoading) {
@@ -72,7 +76,7 @@ export default function ManageStaffDetailScreen() {
             </Screen>
         );
     }
-    if (!detail.data) {
+    if (!detail.data || !formInitial) {
         return (
             <Screen>
                 <ErrorState
@@ -84,20 +88,14 @@ export default function ManageStaffDetailScreen() {
         );
     }
 
-    const { staff, branches, reviews, ratingScore } = detail.data;
-    // Audit P2: the work index (badge and block) only where the city's ranking is open, as the website.
+    const { staff, branches, reviews, ratingScore, access, hasSchedule } = detail.data;
+    // Audit P2: the work index only where the city's ranking is open, as the website.
     const ratingWeights = detail.data.workIndexOpen === true ? detail.data.ratingWeights : null;
     const activeBranches = branches.filter((branch) => branch.is_active);
-    const currentBranch = branches.find((branch) => branch.id === staff.branch_id);
-    // An unknown percent shows «нет данных», never an invented 60/40 split (audit M17).
-    const percentsKnown = staff.percent_master != null && staff.percent_salon != null;
-    const masterPercent = Number(staff.percent_master);
-    const salonPercent = Number(staff.percent_salon);
-    const reviewAverage = reviews.length > 0 ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
-    const latestReviewDate = reviews[0]?.created_at ?? null;
-    const routeParams: ManageStaffRouteParams = {
-        bizId: params.bizId, bizName: params.bizName, tz: params.tz, staffId: staff.id, staffName: staff.full_name,
-    };
+    const branchName = branches.find((branch) => branch.id === staff.branch_id)?.name;
+    const business = { bizId: params.bizId, bizName: params.bizName, tz: params.tz };
+    const routeParams: ManageStaffRouteParams = { ...business, staffId: staff.id, staffName: staff.full_name };
+    const openSchedule = () => navigation.navigate('ManageStaffSchedule', routeParams);
 
     const refresh = async () => {
         setRefreshing(true);
@@ -106,49 +104,33 @@ export default function ManageStaffDetailScreen() {
 
     return (
         <Screen keyboard refreshing={refreshing} onRefresh={refresh} testID="manage-staff-detail">
-            {/* Hero: the person, the branch, the state and the contacts (the header says "Сотрудник"). */}
-            <Card variant="accent" padding="md" style={styles.hero}>
-                <View style={styles.heroTop}>
-                    <Avatar name={staff.full_name} uri={staff.avatar_url} size={56} />
-                    <View style={styles.heroText}>
-                        <Text style={styles.heroName} accessibilityRole="header" numberOfLines={2}>{staff.full_name}</Text>
-                        <Text style={styles.heroMeta} numberOfLines={1}>
-                            {currentBranch
-                                ? `${t('manageStaff.staff.detail.branch.current')} ${currentBranch.name}`
-                                : t('manageStaff.staff.detail.branch.missing')}
-                        </Text>
-                        <View style={styles.heroBadges}>
-                            <StatusPill
-                                label={t(staff.is_active ? 'manageStaff.staff.detail.status.active' : 'manageStaff.staff.detail.status.inactive')}
-                                tone={staff.is_active ? 'success' : 'neutral'}
-                            />
-                            {ratingWeights ? (
-                                <Badge
-                                    icon="star"
-                                    label={`${t('manageStaff.staff.rating.title.short')}: ${ratingScore !== null ? ratingScore.toFixed(1) : t('ratings.index.noData')}`}
-                                    tone="warning"
-                                />
-                            ) : null}
-                        </View>
-                    </View>
+            <View style={styles.head}>
+                <Avatar name={staff.full_name} uri={staff.avatar_url} size={56} />
+                <View style={styles.headWords}>
+                    <Text style={styles.name} accessibilityRole="header">{staff.full_name}</Text>
+                    <Text style={styles.note}>{[branchName ?? t('manageStaff.staff.card.branchNotSet'), readablePhone(staff.phone)].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <View style={styles.heroFacts}>
-                    <KeyValueRow label={t('manageStaff.staff.detail.contact.phone')} value={staff.phone || '—'} />
-                    <KeyValueRow label={t('manageStaff.staff.detail.contact.email')} value={staff.email || '—'} />
-                    <KeyValueRow
-                        label={t('manageStaff.staff.detail.finance.share')}
-                        value={`${percentsKnown ? `${masterPercent}% / ${salonPercent}%` : t('finance.noData')}${staff.hourly_rate ? ` · ${formatNumber(staff.hourly_rate, locale)} ${t('manageStaff.form.perHour')}` : ''}`}
-                    />
-                </View>
-            </Card>
+            </View>
+
+            {staff.is_active ? null : (
+                <FeedbackBanner
+                    variant="info"
+                    title={t('manageStaff.staff.detail.hidden.title')}
+                    message={t('manageStaff.staff.detail.hidden.text')}
+                    action={<RestoreStaffButton {...business} staffId={staff.id} name={staff.full_name} />}
+                />
+            )}
+            {staff.is_active && hasSchedule === false ? (
+                <FeedbackBanner
+                    variant="warning"
+                    title={t('manageStaff.staff.detail.noSchedule.title')}
+                    message={t('manageStaff.staff.detail.noSchedule.text')}
+                    action={<Button title={t('manageStaff.staff.detail.noSchedule.action')} onPress={openSchedule} variant="outline" size="sm" testID="staff-set-schedule" />}
+                />
+            ) : null}
 
             <ListGroup inset>
-                <ListRow
-                    icon="calendar-outline"
-                    title={t('manageStaff.staff.detail.nav.schedule')}
-                    subtitle={`${t('manageStaff.staff.detail.transfer.note')} ${t('manageStaff.staff.detail.transfer.scheduleLink')}`}
-                    onPress={() => navigation.navigate('ManageStaffSchedule', routeParams)}
-                />
+                <ListRow icon="calendar-outline" title={t('manageStaff.staff.detail.nav.schedule')} onPress={openSchedule} />
                 <ListRow
                     icon="time-outline"
                     iconTone="info"
@@ -165,112 +147,53 @@ export default function ManageStaffDetailScreen() {
                 )}
             </ListGroup>
 
-            <StatGrid>
-                <KitStatTile
-                    icon="chatbubble-ellipses-outline"
-                    label={t('manageStaff.staff.detail.overview.reviews')}
-                    value={String(reviews.length)}
-                    hint={reviewAverage !== null
-                        ? `${t('manageStaff.staff.detail.overview.avgRating')}: ${reviewAverage.toFixed(1)}`
-                        : t('manageStaff.staff.detail.reviews.empty')}
-                />
-                <KitStatTile
-                    icon="pie-chart-outline"
-                    label={t('manageStaff.staff.detail.overview.finance')}
-                    value={percentsKnown ? `${masterPercent}%` : t('finance.noData')}
-                    hint={percentsKnown
-                        ? `${t('manageStaff.staff.detail.overview.masterShare')} · ${salonPercent}% ${t('manageStaff.staff.detail.overview.salonShare')}`
-                        : undefined}
-                />
-                <KitStatTile
-                    icon="pulse-outline"
-                    label={t('manageStaff.staff.detail.overview.latestSignal')}
-                    value={latestReviewDate ? shortDateTime(latestReviewDate, tz) : t('manageStaff.staff.detail.overview.noSignals')}
-                />
-            </StatGrid>
-
-            {activeBranches.length > 1 ? (
-                <StaffTransferPanel
+            <Section title={t('manageStaff.staff.detail.services.title')} caption={t('manageStaff.staff.services.hint')}>
+                <StaffServicesEditor
                     bizId={params.bizId}
                     staffId={staff.id}
-                    currentBranchId={staff.branch_id}
-                    branches={activeBranches.map((branch) => ({ id: branch.id, name: branch.name }))}
+                    branchId={staff.branch_id}
+                    onAddService={() => navigation.navigate('ManageServiceEdit', business)}
                 />
-            ) : (
-                <Text style={[ui.muted, styles.singleBranch]}>{t('manageStaff.staff.detail.transfer.singleBranch')}</Text>
-            )}
-
-            <Section title={t('manageStaff.staff.detail.sections.mainInfo.title')}>
-                {formInitial ? <StaffProfileForm bizId={params.bizId} initial={formInitial} onSaved={() => navigation.goBack()} /> : null}
             </Section>
 
-            <Section title={t('manageStaff.staff.detail.sections.competencies.title')} caption={t('manageStaff.form.servicesHint')}>
-                <StaffServicesEditor bizId={params.bizId} staffId={staff.id} branchId={staff.branch_id} />
-            </Section>
-
-            {ratingWeights ? (
-                <Section
-                    title={t('manageStaff.staff.rating.title')}
-                    caption={t('manageStaff.staff.rating.subtitle', { period: translatePlural(t, 'common.days', ratingWeights.windowDays) })}
-                >
-                    <Card variant="plain" padding="md" style={styles.rating}>
-                        <View style={styles.score}>
-                            <Text style={styles.scoreLabel}>{t('manageStaff.staff.rating.scoreLabel')}</Text>
-                            {ratingScore !== null ? (
-                                <Text style={styles.scoreValue}>{ratingScore.toFixed(1)}</Text>
-                            ) : (
-                                <Text style={ui.muted}>{t('ratings.index.noData')}</Text>
-                            )}
-                            <Text style={ui.muted}>{t(ratingAdviceKey(ratingScore))}</Text>
-                            <Text style={ui.muted} testID="rating-index-caption">{t('ratings.index.caption')}</Text>
-                        </View>
-                        <View style={ui.hairline} />
-                        {FACTORS.map((factor) => {
-                            const value = ratingWeights[factor.key];
-                            return (
-                                <View key={factor.key} style={styles.factor} accessible accessibilityLabel={`${t(factor.label)}: ${value}%`}>
-                                    <View style={styles.factorRow}>
-                                        <Text style={styles.factorLabel}>{t(factor.label)}</Text>
-                                        <Text style={styles.factorValue}>{value}%</Text>
-                                    </View>
-                                    <View style={styles.track}>
-                                        <View style={[styles.bar, { width: `${Math.max(0, Math.min(100, value))}%`, backgroundColor: factor.color }]} />
-                                    </View>
-                                </View>
-                            );
-                        })}
+            {access && (staff.is_active || access.has_account) ? (
+                <Section title={t('manageStaff.staff.access.title')}>
+                    <Card variant="plain" padding="md">
+                        <StaffAccess
+                            bizId={params.bizId}
+                            bizName={params.bizName ?? null}
+                            tz={tz}
+                            staff={{ id: staff.id, name: staff.full_name }}
+                            access={access}
+                            onFind={() => navigation.navigate('ManageStaffNew', routeParams)}
+                            onChanged={() => void queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) })}
+                        />
                     </Card>
                 </Section>
             ) : null}
 
-            <Section
-                title={t('manageStaff.staff.detail.sections.reviews.title')}
-                right={<Badge label={t('manageStaff.staff.detail.reviews.count', { count: reviews.length })} />}
-            >
-                {reviews.length === 0 ? (
-                    <EmptyState icon="chatbubble-ellipses-outline" compact title={t('manageStaff.staff.detail.reviews.empty')} />
-                ) : (
-                    <Card variant="plain" padding="none" style={styles.reviews}>
-                        {reviews.map((review, index) => (
-                            <Fragment key={review.id}>
-                                {index > 0 ? <View style={ui.hairline} /> : null}
-                                <View style={styles.review}>
-                                    <View style={styles.reviewTop}>
-                                        <Badge icon="star" label={`${review.rating}/5`} tone="warning" />
-                                        <Text style={ui.muted}>{shortDateTime(review.start_at, tz)}</Text>
-                                    </View>
-                                    <Text style={ui.strong}>{review.service_name || t('manageStaff.staff.detail.reviews.serviceMissing')}</Text>
-                                    <Text style={ui.muted}>{review.client_name || review.client_phone || t('manageStaff.staff.detail.reviews.client')}</Text>
-                                    {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
-                                </View>
-                            </Fragment>
-                        ))}
-                    </Card>
-                )}
+            <Section title={t('manageStaff.staff.detail.sections.mainInfo.title')}>
+                <StaffProfileForm bizId={params.bizId} initial={formInitial} money={!financeIsOff} onSaved={() => navigation.goBack()} />
             </Section>
 
-            <Section title={t('manageStaff.staff.danger.title')}>
-                <StaffDangerZone
+            {ratingWeights ? <WorkIndex score={ratingScore} weights={ratingWeights} /> : null}
+
+            <Reviews reviews={reviews} tz={tz} />
+
+            {activeBranches.length > 1 ? (
+                <View style={ui.gap}>
+                    <StaffTransferPanel
+                        bizId={params.bizId}
+                        staffId={staff.id}
+                        currentBranchId={staff.branch_id}
+                        branches={activeBranches.map(({ id, name }) => ({ id, name }))}
+                    />
+                    <Text style={ui.muted}>{`${t('manageStaff.staff.detail.transfer.note')} ${t('manageStaff.staff.detail.transfer.scheduleLink')}.`}</Text>
+                </View>
+            ) : null}
+
+            {staff.is_active ? (
+                <StaffDismissal
                     bizId={params.bizId}
                     staffId={staff.id}
                     staffName={staff.full_name}
@@ -279,36 +202,70 @@ export default function ManageStaffDetailScreen() {
                         navigation.goBack();
                     }}
                 />
-            </Section>
+            ) : null}
         </Screen>
     );
 }
 
+/** «Индекс работы»: the score, what to do about it, what it is made of. */
+function WorkIndex({ score, weights }: { score: number | null; weights: RatingWeights }) {
+    const { t } = useLanguage();
+    return (
+        <Section
+            title={t('manageStaff.staff.rating.title')}
+            caption={t('manageStaff.staff.rating.subtitle', { period: translatePlural(t, 'common.days', weights.windowDays) })}
+            right={<Text style={styles.metric}>{score === null ? '—' : score.toFixed(1)}</Text>}
+            gap={space.xs}
+        >
+            <Text style={ui.muted} testID="rating-index-caption">{t('ratings.index.caption')}</Text>
+            <Text style={ui.text}>{t(ratingAdviceKey(score))}</Text>
+            <Text style={ui.muted}>{FACTORS.map((factor) => `${t(`manageStaff.dashboard.rating.factor.${factor}`)} ${weights[factor]}%`).join(' · ')}</Text>
+        </Section>
+    );
+}
+
+function Reviews({ reviews, tz }: { reviews: StaffReview[]; tz: string }) {
+    const { t } = useLanguage();
+    const [all, setAll] = useState(false);
+    const average = reviews.reduce((sum, { rating }) => sum + rating, 0) / (reviews.length || 1);
+    return (
+        <Section
+            title={t('manageStaff.staff.detail.sections.reviews.title')}
+            right={reviews.length > 0 ? <Text style={styles.metric}>{average.toFixed(1)}</Text> : undefined}
+        >
+            {reviews.length === 0 ? <Text style={ui.muted}>{t('manageStaff.staff.detail.reviews.empty')}</Text> : (
+                <Card variant="plain" padding="none" style={styles.reviews}>
+                    {(all ? reviews : reviews.slice(0, REVIEWS_SHOWN)).map((review, index) => (
+                        <Fragment key={review.id}>
+                            {index > 0 ? <View style={ui.hairline} /> : null}
+                            <View style={styles.review}>
+                                <View style={ui.row}>
+                                    <Badge label={`${review.rating}/5`} tone="warning" />
+                                    <Text style={[ui.text, styles.reviewer]}>{review.client_name || readablePhone(review.client_phone) || t('manageStaff.staff.detail.reviews.client')}</Text>
+                                </View>
+                                <Text style={ui.muted}>
+                                    {[review.service_name || t('manageStaff.staff.detail.reviews.serviceMissing'), shortDateTime(review.start_at, tz)].join(' · ')}
+                                </Text>
+                                {review.comment ? <Text style={ui.text}>{review.comment}</Text> : null}
+                            </View>
+                        </Fragment>
+                    ))}
+                </Card>
+            )}
+            {!all && reviews.length > REVIEWS_SHOWN ? (
+                <Button title={t('manageStaff.staff.detail.reviews.all', { count: reviews.length })} onPress={() => setAll(true)} variant="outline" size="sm" testID="staff-reviews-all" />
+            ) : null}
+        </Section>
+    );
+}
+
 const styles = StyleSheet.create({
-    hero: { gap: space.md },
-    heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-    heroText: { flex: 1, minWidth: 0, gap: space.xs },
-    heroName: { ...typeScale.title, color: colors.text.primary },
-    heroMeta: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
-    heroBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    heroFacts: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: colors.border.subtle,
-        paddingTop: space.xs,
-    },
-    singleBranch: { textAlign: 'center', marginTop: -space.sm },
-    rating: { gap: space.md },
-    score: { gap: space.xs },
-    scoreLabel: { ...typeScale.overline, color: colors.text.tertiary },
-    scoreValue: { ...typeScale.display, color: colors.text.primary },
-    factor: { gap: space.xs },
-    factorRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
-    factorLabel: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary, flex: 1 },
-    factorValue: { ...typeScale.callout, color: colors.text.primary },
-    track: { height: 6, borderRadius: 3, backgroundColor: colors.fill.track, overflow: 'hidden' },
-    bar: { height: 6, borderRadius: 3 },
+    head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    headWords: { flex: 1, minWidth: 0, gap: space.xxs },
+    name: { ...typeScale.title, color: colors.text.primary },
+    note: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
+    metric: { ...typeScale.title, color: colors.text.primary },
     reviews: { paddingHorizontal: space.lg },
     review: { paddingVertical: space.md, gap: space.xs },
-    reviewTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    reviewComment: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary, marginTop: space.xs, padding: space.md, borderRadius: radii.md, backgroundColor: colors.fill.input },
+    reviewer: { flex: 1 },
 });

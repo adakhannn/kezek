@@ -135,7 +135,7 @@ describe('DashboardScreen (O1)', () => {
 
         expect(await screen.findByTestId('dashboard-setup')).toBeTruthy();
         expect(screen.queryByTestId('dashboard-new-booking')).toBeNull();
-        expect(screen.getByText('Запуск онлайн-записи · Сделано 0 из 7')).toBeTruthy();
+        expect(screen.getByText('Запуск онлайн-записи · Сделано 0 из 3')).toBeTruthy();
         expect(screen.getByText('Филиал и часы работы')).toBeTruthy();
         fireEvent.press(screen.getByTestId('dashboard-setup-next'));
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageBranchEdit', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));

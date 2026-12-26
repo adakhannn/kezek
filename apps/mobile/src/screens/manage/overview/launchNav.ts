@@ -1,8 +1,11 @@
-import { Alert } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { launchPlan } from '@shared-client/launchSteps';
 
-import type { Translate } from '../../../i18n';
+import { useConfirm } from '../../../contexts/ConfirmContext';
+import { useLanguage } from '../../../i18n';
 import type { ManageRouteParams } from '../manageMenu';
-import { fetchOverview, LAUNCH_STEP_TITLE, nextLaunchStep, type LaunchStepTarget } from './overviewData';
+import { fetchOverview, isLaunching, launchStepText, launchTold, type DashboardOverview, type LaunchStepTarget } from './overviewData';
+import { useShareBookingLink } from './useShareBookingLink';
 
 /** The navigation calls the launch links need; screens pass their own navigation object. */
 type Navigate = { navigate: (...args: never[]) => void };
@@ -24,25 +27,50 @@ export function openLaunchTarget(navigation: Navigate, params: ManageRouteParams
 }
 
 /**
- * «Готово. Следующий шаг: …» after a branch, service or staff member is created while the launch
- * checklist is unfinished (the website's LaunchNextStepNotice): reads the same checklist and offers
- * the next step. Nothing is shown when every step is done or the checklist cannot be read.
+ * «Готово. Следующий шаг: …» after a save while a new business is being set up (the website's LaunchGuide): reads the checklist of the home
+ * and offers the next step, and once somebody can be booked says so and offers to send the link. A business that takes bookings already is
+ * left alone, and nothing is said when the checklist cannot be read.
  */
-export async function announceNextLaunchStep(navigation: Navigate, params: ManageRouteParams, t: Translate): Promise<void> {
-    let next;
-    try {
-        next = nextLaunchStep((await fetchOverview(params.bizId)).launchChecklist);
-    } catch {
-        return;
-    }
-    if (!next) return;
-    const target = next.target;
-    Alert.alert(
-        t('ops.home.launch.next.alertTitle'),
-        t('ops.home.launch.next.alertMessage', { step: t(LAUNCH_STEP_TITLE[next.key]) }),
-        [
-            { text: t('ops.home.launch.next.later'), style: 'cancel' },
-            { text: t('ops.home.launch.next.go'), onPress: () => openLaunchTarget(navigation, params, target) },
-        ],
-    );
+export function useLaunchGuide(navigation: Navigate, params: ManageRouteParams): () => Promise<void> {
+    const { t } = useLanguage();
+    const { confirm } = useConfirm();
+    const shareBookingLink = useShareBookingLink();
+    const queryClient = useQueryClient();
+
+    return async () => {
+        const { bizId } = params;
+        if (!isLaunching(bizId)) return;
+        let data: DashboardOverview;
+        try {
+            data = await fetchOverview(bizId);
+        } catch {
+            return;
+        }
+        queryClient.setQueryData(['manage-overview', bizId], data);
+        const cancelLabel = t('ops.home.launch.next.later');
+        const { launchChecklist, bookingLink, bizName } = data;
+
+        if (launchChecklist.bookable) {
+            launchTold(bizId);
+            if (!bookingLink) return;
+            const send = await confirm({
+                title: t('ops.home.bookingLink.first.title'),
+                message: t('ops.home.launch.next.linkText'),
+                confirmLabel: t('ops.home.launch.next.send'),
+                cancelLabel,
+            });
+            if (send) await shareBookingLink(bookingLink, bizName);
+            return;
+        }
+        const { next } = launchPlan(launchChecklist);
+        if (!next) return;
+        const { title, hint, action } = launchStepText(next);
+        const go = await confirm({
+            title: t('ops.home.launch.next.title', { step: t(title) }),
+            message: t(hint.key, hint.params),
+            confirmLabel: t(action),
+            cancelLabel,
+        });
+        if (go) openLaunchTarget(navigation, params, next.target);
+    };
 }

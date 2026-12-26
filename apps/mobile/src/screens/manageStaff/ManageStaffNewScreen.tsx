@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { isPhoneIncomplete } from '@shared-client/phoneInput';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,6 +13,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
+import FormField, { FieldGroup } from '../../components/ui/FormField';
 import Input from '../../components/ui/Input';
 import PhoneField from '../../components/ui/PhoneField';
 import Screen from '../../components/ui/Screen';
@@ -23,181 +25,78 @@ import { space } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useRereadOnReturn } from '../../hooks/useRereadOnReturn';
 import { useLanguage } from '../../i18n';
-import { supabase } from '../../lib/supabase';
 import type { RootStackParamList } from '../../navigation/types';
+import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { AddBranchFirst } from '../manage/catalog/AddBranchFirst';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
-import { announceNextLaunchStep } from '../manage/overview/launchNav';
+import { useLaunchGuide } from '../manage/overview/launchNav';
 import { fetchOverview } from '../manage/overview/overviewData';
 import { createSelfStaffCard, createStaffByName, createStaffFromUser, inviteToStaffCard, searchUsers } from './api';
-import { usePlanErrorPrompt } from '../manage/billing/planErrors';
+import { readCardBranches, type CardBranch } from './cardBranches';
 import { staffErrorMessage } from './errors';
+import { NewCardResult, NewCardSetupFields, useNewCardSetup, type NewCard } from './NewCardSetup';
 import { staffQueryKeys } from './queryKeys';
 import type { FoundUser } from './types';
-import { OptionList, ToggleRow, ui } from './ui';
+import { OptionList, ui } from './ui';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffNew'>;
-type Mode = 'byName' | 'byAccount';
+type Params = RouteProp<RootStackParamList, 'ManageStaffNew'>;
 
 /**
- * /dashboard/staff/new: «Я сам работаю мастером», a master by name (no Kezek account) or an
- * invitation of an existing account (API-06). With `staffId` the invitation is for that card
- * without an account («Связать с аккаунтом»); accepting it links the card.
+ * /dashboard/staff/new: «Я сам работаю мастером», a master by name (no Kezek account) or an invitation of an existing account (API-06),
+ * each with the services and the hours clients can book at once. With `staffId` the invitation is for that card without an account
+ * («Связать с аккаунтом»); accepting it links the card. A card that was added takes the place of the form.
  */
 export default function ManageStaffNewScreen() {
     const navigation = useNavigation<Navigation>();
-    const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffNew'>>();
+    const { params } = useRoute<Params>();
     const { t } = useLanguage();
-    const { showToast } = useToast();
     const queryClient = useQueryClient();
-    const linkStaffId = params.staffId ?? null;
+    const link = params.staffId ? { id: params.staffId, name: params.staffName ?? '' } : null;
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
-    // A master over the plan's limit (409 plan_limit): the dialog leads to «Тариф».
-    const showPlanError = usePlanErrorPrompt(routeParams);
-
-    const [mode, setMode] = useState<Mode>('byName');
-    const [q, setQ] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [results, setResults] = useState<FoundUser[]>([]);
-    const [selectedUserId, setSelectedUserId] = useState('');
-    const [branchId, setBranchId] = useState('');
-    const [isActive, setIsActive] = useState(true);
-    const [searchError, setSearchError] = useState<string | null>(null);
-    const [hasSearched, setHasSearched] = useState(false);
-    const [creating, setCreating] = useState(false);
-    const [invitation, setInvitation] = useState<'pending' | 'already_staff' | null>(null);
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
-    const [nameError, setNameError] = useState<string | null>(null);
-    const [created, setCreated] = useState<string | null>(null);
-    const [selfBusy, setSelfBusy] = useState(false);
-    const [selfDone, setSelfDone] = useState(false);
+    const guide = useLaunchGuide(navigation, routeParams);
+    const [card, setCard] = useState<NewCard | null>(null);
 
     const branches = useQuery({
-        queryKey: [...staffQueryKeys.business(params.bizId), 'branches'],
-        queryFn: async () => {
-            await ensureCurrentBusiness(params.bizId);
-            const { data, error } = await supabase.from('branches').select('id,name').eq('biz_id', params.bizId).eq('is_active', true).order('name');
-            // FE-08: a failed read is an error, not "no branches".
-            if (error) throw error;
-            return (data ?? []) as { id: string; name: string }[];
-        },
+        queryKey: [...staffQueryKeys.business(params.bizId), 'card-branches'],
+        queryFn: () => readCardBranches(params.bizId),
         // A card that is linked to an account has its branch already.
-        enabled: !linkStaffId,
-        // A branch added a minute ago is offered at once.
+        enabled: !link,
+        // A branch, a service or the hours added a minute ago are offered at once.
         staleTime: 0,
     });
     // The branch is added on another screen: coming back reads the list again.
     useRereadOnReturn(branches.data?.length === 0, branches.refetch);
-    // Whether «Я сам работаю мастером» is offered: the same answer as the owner home.
-    const overview = useQuery({
-        queryKey: ['manage-overview', params.bizId],
-        queryFn: async () => {
-            await ensureCurrentBusiness(params.bizId);
-            return fetchOverview(params.bizId);
-        },
-        enabled: !linkStaffId,
-    });
-    const canAddSelf = !linkStaffId && !selfDone && Boolean(overview.data?.canAddSelfAsStaff);
-
-    useEffect(() => {
-        if (!branchId && branches.data?.[0]) setBranchId(branches.data[0].id);
-    }, [branches.data, branchId]);
 
     const refreshLists = async () => {
         await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) });
         await queryClient.invalidateQueries({ queryKey: ['manage-overview', params.bizId] });
     };
-
-    const doSearch = async () => {
-        const normalized = q.trim();
-        // The person chosen in the former search is not in the new one.
-        setResults([]);
-        setSelectedUserId('');
-        setHasSearched(false);
-        setInvitation(null);
-        if (!normalized) {
-            setSearchError(t('manageStaff.staff.new.table.empty.enterQuery'));
-            return;
-        }
-        setLoading(true);
-        setSearchError(null);
-        try {
-            const found = await searchUsers(params.bizId, normalized);
-            setResults(found);
-            // An exact phone or e-mail finds one person: there is nobody to choose between.
-            if (found.length === 1) setSelectedUserId(found[0].id);
-            setHasSearched(true);
-        } catch (error) {
-            setSearchError(staffErrorMessage(error, t('manageStaff.searchFailed'), t));
-        } finally {
-            setLoading(false);
-        }
+    const added = async (next: NewCard) => {
+        setCard(next);
+        await refreshLists();
+        await guide();
     };
 
-    const invite = async () => {
-        if (!selectedUserId) { showToast(t('manageStaff.staff.new.errors.selectUser'), 'error'); return; }
-        if (!linkStaffId && !branchId) { showToast(t('manageStaff.staff.new.errors.selectBranch'), 'error'); return; }
-        setCreating(true);
-        try {
-            const result = linkStaffId
-                ? await inviteToStaffCard(params.bizId, { userId: selectedUserId, staffId: linkStaffId })
-                : await createStaffFromUser(params.bizId, { userId: selectedUserId, branchId, isActive });
-            setInvitation(result.status === 'already_staff' ? 'already_staff' : 'pending');
-            // Sent: the form is ready for the next person.
-            setQ('');
-            setResults([]);
-            setSelectedUserId('');
-            setHasSearched(false);
-            await refreshLists();
-        } catch (error) {
-            if (showPlanError(error)) return;
-            showToast(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t), 'error');
-        } finally {
-            setCreating(false);
-        }
-    };
-
-    const addByName = async () => {
-        const fullName = name.trim();
-        if (!fullName) { setNameError(t('manageStaff.staff.new.byName.nameRequired')); return; }
-        if (isPhoneIncomplete(phone)) { setNameError(t('ui.phone.invalid')); return; }
-        if (!branchId) { setNameError(t('manageStaff.staff.new.byName.noBranch')); return; }
-        setNameError(null);
-        setCreating(true);
-        try {
-            await createStaffByName(params.bizId, { fullName, phone: phone.trim() || null, branchId });
-            setCreated(fullName);
-            setName('');
-            setPhone('');
-            await refreshLists();
-            await announceNextLaunchStep(navigation, routeParams, t);
-        } catch (error) {
-            if (showPlanError(error)) return;
-            setNameError(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t));
-        } finally {
-            setCreating(false);
-        }
-    };
-
-    const addSelf = async () => {
-        setSelfBusy(true);
-        try {
-            await createSelfStaffCard(params.bizId);
-            setSelfDone(true);
-            showToast(t('ops.home.launch.selfStaff.created'), 'success');
-            await refreshLists();
-            await announceNextLaunchStep(navigation, routeParams, t);
-        } catch (error) {
-            if (showPlanError(error)) return;
-            showToast(staffErrorMessage(error, t('ops.home.launch.selfStaff.failed'), t), 'error');
-        } finally {
-            setSelfBusy(false);
-        }
-    };
-
-    const branchList = branches.data ?? [];
-    if (!linkStaffId && branchList.length === 0) {
+    if (card) {
+        const person = { staffId: card.id, staffName: card.master };
+        return (
+            <Screen testID="manage-staff-new-result">
+                <NewCardResult
+                    card={card}
+                    bizId={params.bizId}
+                    bizName={params.bizName ?? null}
+                    tz={resolveBusinessTimeZone(params.tz)}
+                    onMore={link ? null : () => setCard(null)}
+                    // The card takes this screen's place: «Назад» from it leads to the list, not to a form that was sent.
+                    onOpen={() => navigation.replace('ManageStaffDetail', { ...routeParams, ...person })}
+                    onFind={() => navigation.push('ManageStaffNew', { ...routeParams, ...person })}
+                    onChanged={() => void refreshLists()}
+                />
+            </Screen>
+        );
+    }
+    if (!link && !branches.data?.length) {
         if (branches.isFetching) {
             return (
                 <Screen>
@@ -224,46 +123,172 @@ export default function ManageStaffNewScreen() {
             </Screen>
         );
     }
-    const showByName = !linkStaffId && mode === 'byName';
-    const footer = showByName
-        ? { title: t('manageStaff.staff.new.byName.submit'), onPress: () => void addByName(), testID: 'manage-staff-new-by-name-submit' }
-        : {
-            title: t('manageStaff.staff.new.link.submit'),
-            onPress: () => void invite(),
-            testID: 'manage-staff-new-create',
-        };
+    return <NewStaffForm branches={branches.data ?? []} link={link} onAdded={added} />;
+}
 
-    const branchSection = linkStaffId ? null : (
-        <Section title={t('manageStaff.staff.new.branch.label')}>
-            <OptionList
-                card
-                options={branchList.map((branch) => ({ value: branch.id, label: branch.name }))}
-                value={branchId}
-                onChange={setBranchId}
-                testID="manage-staff-new-branch"
-            />
-        </Section>
-    );
+function NewStaffForm({ branches, link, onAdded }: { branches: CardBranch[]; link: { id: string; name: string } | null; onAdded: (card: NewCard) => Promise<void> }) {
+    const { params } = useRoute<Params>();
+    const { bizId } = params;
+    const { t } = useLanguage();
+    const { showToast } = useToast();
+    // A master over the plan's limit (409 plan_limit): the dialog leads to «Тариф».
+    const showPlanError = usePlanErrorPrompt({ bizId, bizName: params.bizName, tz: params.tz ?? null });
+    const setup = useNewCardSetup(branches);
+
+    const [mode, setMode] = useState<'byName' | 'byAccount'>('byName');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const nameInput = useRef<TextInput>(null);
+    const phoneInput = useRef<TextInput>(null);
+    const [name, setName] = useState('');
+    const [phone, setPhone] = useState('');
+    const [problems, setProblems] = useState<{ name?: boolean; phone?: boolean }>({});
+
+    const [q, setQ] = useState('');
+    const [searching, setSearching] = useState(false);
+    const [results, setResults] = useState<FoundUser[]>([]);
+    const [selectedUserId, setSelectedUserId] = useState('');
+    const [searchError, setSearchError] = useState<string | null>(null);
+    const [hasSearched, setHasSearched] = useState(false);
+    const [inTeam, setInTeam] = useState(false);
+
+    // Whether «Я сам работаю мастером» is offered: the same answer as the owner home.
+    const [selfBusy, setSelfBusy] = useState(false);
+    const overview = useQuery({
+        queryKey: ['manage-overview', bizId],
+        queryFn: async () => {
+            await ensureCurrentBusiness(bizId);
+            return fetchOverview(bizId);
+        },
+        enabled: !link,
+    });
+
+    const byName = !link && mode === 'byName';
+    const choose = (next: typeof mode) => {
+        setMode(next);
+        setError(null);
+    };
+
+    const doSearch = async () => {
+        const normalized = q.trim();
+        // The person chosen in the former search is not in the new one.
+        setResults([]);
+        setSelectedUserId('');
+        setHasSearched(false);
+        setInTeam(false);
+        setError(null);
+        if (!normalized) {
+            setSearchError(t('manageStaff.staff.new.table.empty.enterQuery'));
+            return;
+        }
+        setSearching(true);
+        setSearchError(null);
+        try {
+            const found = await searchUsers(bizId, normalized);
+            setResults(found);
+            // An exact phone or e-mail finds one person: there is nobody to choose between.
+            if (found.length === 1) setSelectedUserId(found[0].id);
+            setHasSearched(true);
+        } catch (cause) {
+            setSearchError(staffErrorMessage(cause, t('manageStaff.searchFailed'), t));
+        } finally {
+            setSearching(false);
+        }
+    };
+
+    /** Runs the command that makes the card; null: refused, and the reason is shown. */
+    const create = async <T,>(command: () => Promise<T>): Promise<T | null> => {
+        setError(null);
+        setSaving(true);
+        try {
+            return await command();
+        } catch (cause) {
+            if (!showPlanError(cause)) setError(staffErrorMessage(cause, t('manageStaff.staff.new.errors.createFailed'), t));
+            return null;
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const addByName = async () => {
+        const fullName = name.trim();
+        const found = { name: !fullName, phone: isPhoneIncomplete(phone) };
+        setProblems(found);
+        if (found.name || found.phone) {
+            (found.name ? nameInput : phoneInput).current?.focus();
+            return;
+        }
+        const made = await create(() => createStaffByName(bizId, { fullName, phone: phone.trim() || null, ...setup.request }));
+        if (made) await onAdded({ id: made.id, title: t('manageStaff.staff.new.byName.created', { name: fullName }), setup: made, master: fullName });
+    };
+
+    const invite = async () => {
+        setInTeam(false);
+        const person = results.find(({ id }) => id === selectedUserId);
+        if (!person) {
+            setError(t('manageStaff.staff.new.errors.selectUser'));
+            return;
+        }
+        const made = await create(() => (link
+            ? inviteToStaffCard(bizId, { userId: person.id, staffId: link.id })
+            : createStaffFromUser(bizId, { userId: person.id, ...setup.request })));
+        if (!made) return;
+        if (made.status === 'already_staff') {
+            setInTeam(true);
+            return;
+        }
+        await onAdded({
+            id: link?.id ?? made.id,
+            title: t('manageStaff.staff.new.invitation.sent', { name: person.full_name }),
+            text: t('manageStaff.staff.new.invitation.sentText'),
+            setup: link ? null : made,
+        });
+    };
+
+    const addSelf = async () => {
+        setSelfBusy(true);
+        try {
+            const made = await createSelfStaffCard(bizId);
+            await onAdded({ id: made.staff_id, title: t('ops.home.launch.selfStaff.created'), setup: made.status === 'created' ? made : null });
+        } catch (cause) {
+            if (showPlanError(cause)) return;
+            showToast(staffErrorMessage(cause, t('ops.home.launch.selfStaff.failed'), t), 'error');
+        } finally {
+            setSelfBusy(false);
+        }
+    };
+
+    const submit = byName
+        ? { title: t('manageStaff.staff.new.byName.submit'), onPress: () => void addByName(), testID: 'manage-staff-new-by-name-submit' }
+        : results.length > 0
+            ? { title: t('manageStaff.staff.new.link.submit'), onPress: () => void invite(), testID: 'manage-staff-new-create' }
+            : null;
 
     return (
         <Screen
             keyboard
             testID="manage-staff-new"
-            footer={<ActionBar primary={{ ...footer, loading: creating }} />}
+            footer={submit ? (
+                <ActionBar primary={{ ...submit, loading: saving }}>
+                    {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
+                    {inTeam ? <FeedbackBanner variant="info" message={t('manageStaff.staff.new.invitation.alreadyInTeam')} compact /> : null}
+                </ActionBar>
+            ) : undefined}
         >
-            {/* The header says "Добавить сотрудника": one muted line names the business. */}
+            {/* The header says «Добавить мастера»: one muted line names the business. */}
             {params.bizName ? <ScreenIntro>{params.bizName}</ScreenIntro> : null}
 
-            {linkStaffId ? (
+            {link ? (
                 <FeedbackBanner
                     variant="info"
-                    title={t('manageStaff.staff.new.link.title', { name: params.staffName ?? '' })}
+                    title={t('manageStaff.staff.new.link.title', { name: link.name })}
                     message={t('manageStaff.staff.new.link.hint')}
                     compact
                 />
             ) : null}
 
-            {canAddSelf ? (
+            {!link && overview.data?.canAddSelfAsStaff ? (
                 <Card variant="plain" padding="md" style={styles.selfCard} testID="manage-staff-new-self">
                     <Button
                         title={t('ops.home.launch.selfStaff.button')}
@@ -278,60 +303,49 @@ export default function ManageStaffNewScreen() {
                 </Card>
             ) : null}
 
-            {!linkStaffId ? (
+            {!link ? (
                 <SegmentedTabs
                     tabs={[
                         { key: 'byName', label: t('manageStaff.staff.new.tab.byName') },
                         { key: 'byAccount', label: t('manageStaff.staff.new.tab.byAccount') },
                     ] as const}
                     value={mode}
-                    onChange={setMode}
+                    onChange={choose}
                     testID="manage-staff-new-mode"
                 />
             ) : null}
 
-            {showByName ? (
-                <>
-                    <Section title={t('manageStaff.staff.new.byName.title')} caption={t('manageStaff.staff.new.byName.hint')}>
-                        {created ? (
-                            <FeedbackBanner variant="success" message={t('manageStaff.staff.new.byName.created', { name: created })} compact />
-                        ) : null}
-                        {nameError ? <FeedbackBanner variant="danger" message={nameError} compact /> : null}
-                        <Input
-                            label={t('manageStaff.staff.new.byName.name')}
-                            value={name}
-                            onChangeText={setName}
-                            placeholder={t('manageStaff.staff.new.byName.namePlaceholder')}
-                            maxLength={100}
-                            required
-                            testID="manage-staff-new-name"
-                        />
-                        <PhoneField
-                            label={t('manageStaff.staff.new.byName.phone')}
-                            value={phone}
-                            onChangeText={setPhone}
-                            autoComplete="off"
-                            testID="manage-staff-new-phone"
-                        />
-                    </Section>
-                    {branchSection}
-                </>
+            {byName ? (
+                <FieldGroup>
+                    <FormField
+                        ref={nameInput}
+                        label={t('manageStaff.staff.new.byName.name')}
+                        value={name}
+                        onChangeText={(value) => { setName(value); setProblems((current) => ({ ...current, name: false })); }}
+                        placeholder={t('manageStaff.staff.new.byName.namePlaceholder')}
+                        maxLength={100}
+                        required
+                        error={problems.name ? t('manageStaff.staff.new.byName.nameRequired') : undefined}
+                        testID="manage-staff-new-name"
+                    />
+                    <PhoneField
+                        ref={phoneInput}
+                        label={t('manageStaff.staff.new.byName.phone')}
+                        value={phone}
+                        onChangeText={(value) => { setPhone(value); setProblems((current) => ({ ...current, phone: false })); }}
+                        autoComplete="off"
+                        error={problems.phone ? t('ui.phone.invalid') : undefined}
+                        testID="manage-staff-new-phone"
+                    />
+                </FieldGroup>
             ) : (
                 <>
-                    {!linkStaffId ? <Text style={ui.muted}>{t('manageStaff.staff.new.byAccount.hint')}</Text> : null}
-                    {invitation ? (
-                        <FeedbackBanner
-                            variant="success"
-                            message={t(invitation === 'pending' ? 'manageStaff.staff.new.invitation.sent' : 'manageStaff.staff.new.invitation.alreadyInTeam')}
-                            action={<Button title={t('manageStaff.staff.new.invitation.toList')} onPress={() => navigation.goBack()} size="sm" variant="outline" />}
-                        />
-                    ) : null}
-
+                    {!link ? <Text style={ui.muted}>{t('manageStaff.staff.new.byAccount.hint')}</Text> : null}
                     <Section title={t('manageStaff.staff.new.search.label')} caption={t('manageStaff.staff.new.search.hint')}>
                         <View style={styles.searchRow}>
                             <Input
                                 value={q}
-                                onChangeText={setQ}
+                                onChangeText={(value) => { setQ(value); setSearchError(null); }}
                                 placeholder={t('manageStaff.staff.new.search.placeholder')}
                                 accessibilityLabel={t('manageStaff.staff.new.search.label')}
                                 leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
@@ -343,17 +357,15 @@ export default function ManageStaffNewScreen() {
                                 testID="manage-staff-new-query"
                             />
                             <Button
-                                title={t(loading ? 'manageStaff.staff.new.search.searching' : 'manageStaff.staff.new.search.button')}
+                                title={t(searching ? 'manageStaff.staff.new.search.searching' : 'manageStaff.staff.new.search.button')}
                                 onPress={() => void doSearch()}
-                                loading={loading}
+                                loading={searching}
                                 variant="secondary"
                                 style={styles.searchButton}
                             />
                         </View>
                         {searchError ? <FeedbackBanner variant="danger" message={searchError} compact /> : null}
-                        {results.length === 0 ? (
-                            hasSearched ? <Text style={ui.muted} accessibilityLiveRegion="polite">{t('manageStaff.staff.new.table.empty.noResults')}</Text> : null
-                        ) : (
+                        {results.length > 0 ? (
                             <OptionList
                                 card
                                 options={results.map((user) => ({
@@ -365,19 +377,13 @@ export default function ManageStaffNewScreen() {
                                 onChange={setSelectedUserId}
                                 testID="manage-staff-new-results"
                             />
-                        )}
+                        ) : hasSearched ? <Text style={ui.muted} accessibilityLiveRegion="polite">{t('manageStaff.staff.new.table.empty.noResults')}</Text> : null}
                     </Section>
-
-                    {/* The rest of the form is for the person found. */}
-                    {results.length > 0 ? branchSection : null}
-
-                    {!linkStaffId && results.length > 0 ? (
-                        <Card variant="plain" padding="md" style={styles.switchCard}>
-                            <ToggleRow label={t('manageStaff.staff.new.active.label')} value={isActive} onChange={setIsActive} />
-                        </Card>
-                    ) : null}
                 </>
             )}
+
+            {/* By account the rest of the form is for the person found. */}
+            {!link && (byName || results.length > 0) ? <NewCardSetupFields branches={branches} setup={setup} disabled={saving} /> : null}
         </Screen>
     );
 }
@@ -386,6 +392,5 @@ const styles = StyleSheet.create({
     searchRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
     searchInput: { flex: 1, width: undefined, marginBottom: 0 },
     searchButton: { minWidth: 88 },
-    switchCard: { paddingVertical: space.xs },
     selfCard: { gap: space.sm },
 });

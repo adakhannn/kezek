@@ -1,4 +1,5 @@
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
@@ -9,6 +10,7 @@ import ScreenIntro from '../../components/ui/ScreenIntro';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
+import { useLaunchGuide } from '../manage/overview/launchNav';
 import { fetchScheduleContext } from './api';
 import { staffErrorMessage } from './errors';
 import { ExplicitScheduleEditor } from './ExplicitScheduleEditor';
@@ -16,7 +18,9 @@ import { staffQueryKeys } from './queryKeys';
 
 /** /dashboard/staff/[id]/schedule: the published schedule of one master and the days off work. */
 export default function ManageStaffScheduleScreen() {
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'ManageStaffSchedule'>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffSchedule'>>();
+    const guide = useLaunchGuide(navigation, { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
     const { t } = useLanguage();
     const tz = resolveBusinessTimeZone(params.tz);
     const context = useQuery({
@@ -59,7 +63,14 @@ export default function ManageStaffScheduleScreen() {
             {/* The header says "Расписание": one muted line with the person and the business. */}
             <ScreenIntro>{intro}</ScreenIntro>
             <BookingsToDecideSection bizId={params.bizId} staffId={staff.id} timezone={tz} />
-            <ExplicitScheduleEditor key={context.dataUpdatedAt} bizId={params.bizId} staffId={staff.id} branches={branches} homeBranchId={staff.branch_id} />
+            <ExplicitScheduleEditor
+                key={context.dataUpdatedAt}
+                bizId={params.bizId}
+                staffId={staff.id}
+                branches={branches}
+                homeBranchId={staff.branch_id}
+                onSaved={() => void guide()}
+            />
         </Screen>
     );
 }

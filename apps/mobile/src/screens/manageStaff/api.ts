@@ -67,19 +67,34 @@ export async function runStaffAction(bizId: string, staffId: string, action: 'di
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/${action}`, { method: 'POST' }), 'staff_action_failed');
 }
 
-/** «Я сам работаю мастером» (POST /api/staff/self): the owner's own card, the owner role is kept. */
-export async function createSelfStaffCard(bizId: string): Promise<{ staff_id: string; status: 'created' | 'reactivated' | 'already_active' }> {
-    return unwrap(await request(bizId, '/api/staff/self', json({})), 'self_staff_failed');
+/** What a new card got together with the name (the server's NewCardSetup). */
+export type NewCardSetup = {
+    /** How many services the card got; null when they could not be saved. */
+    services_linked: number | null;
+    schedule_initialized: boolean;
+    schedule_error: 'branch_hours_missing' | 'failed' | null;
+};
+
+/** What a new card is asked to get: the branch, the services ticked and, with `branchHours`, the hours of the branch as the regular week. */
+export type NewCardRequest = { branchId: string; serviceIds: string[]; branchHours: boolean };
+
+const cardFields = ({ branchId, serviceIds, branchHours }: NewCardRequest) => ({
+    branch_id: branchId, is_active: true, service_ids: serviceIds, ...(branchHours ? { schedule: 'branch' } : {}),
+});
+
+/** «Я сам работаю мастером» (POST /api/staff/self): the owner's own card with every service and the hours of the branch; the owner role is kept. */
+export async function createSelfStaffCard(bizId: string): Promise<{ staff_id: string; status: 'created' | 'reactivated' | 'already_active' } & NewCardSetup> {
+    return unwrap(await request(bizId, '/api/staff/self', json({ set_up: true })), 'self_staff_failed');
 }
 
 /** «Добавить мастера по имени» (POST /api/staff/create): a card without a Kezek account. */
-export async function createStaffByName(bizId: string, input: { fullName: string; phone: string | null; branchId: string }): Promise<{ id: string }> {
-    return unwrap(await request(bizId, '/api/staff/create', json({
-        full_name: input.fullName,
-        phone: input.phone,
-        branch_id: input.branchId,
-        is_active: true,
-    })), 'staff_create_failed');
+export async function createStaffByName(bizId: string, input: { fullName: string; phone: string | null } & NewCardRequest): Promise<{ id: string } & NewCardSetup> {
+    return unwrap(await request(bizId, '/api/staff/create', json({ full_name: input.fullName, phone: input.phone, ...cardFields(input) })), 'staff_create_failed');
+}
+
+/** A one-time link for the master of a card without an account; it is answered once, here. */
+export async function createStaffLink(bizId: string, staffId: string): Promise<{ link: string; expires_at: string }> {
+    return unwrap(await request(bizId, `/api/staff/${id(staffId)}/invitation/link`, { method: 'POST' }), 'invitation_link_failed');
 }
 
 export async function cancelStaffInvitation(bizId: string, staffId: string): Promise<void> {
@@ -123,14 +138,11 @@ export async function searchUsers(bizId: string, q: string): Promise<FoundUser[]
     return response.items ?? [];
 }
 
-export type CreateFromUserResult = { status?: 'pending' | 'already_staff'; staff_id?: string };
+/** `already_staff`: this person is on the team, nothing was created. */
+export type CreateFromUserResult = { id: string; status: 'pending' | 'already_staff' } & NewCardSetup;
 
-export async function createStaffFromUser(bizId: string, input: { userId: string; branchId: string; isActive: boolean }): Promise<CreateFromUserResult> {
-    return unwrap(await request<CreateFromUserResult>(bizId, '/api/staff/create-from-user', json({
-        user_id: input.userId,
-        branch_id: input.branchId,
-        is_active: input.isActive,
-    })), 'staff_create_failed') ?? {};
+export async function createStaffFromUser(bizId: string, input: { userId: string } & NewCardRequest): Promise<CreateFromUserResult> {
+    return unwrap(await request<CreateFromUserResult>(bizId, '/api/staff/create-from-user', json({ user_id: input.userId, ...cardFields(input) })), 'staff_create_failed');
 }
 
 /** «Связать с аккаунтом»: invites the account to an existing card without one (staff_id). */
@@ -138,7 +150,7 @@ export async function inviteToStaffCard(bizId: string, input: { userId: string; 
     return unwrap(await request<CreateFromUserResult>(bizId, '/api/staff/create-from-user', json({
         user_id: input.userId,
         staff_id: input.staffId,
-    })), 'staff_create_failed') ?? {};
+    })), 'staff_create_failed');
 }
 
 export async function fetchManagedFinance(bizId: string, staffId: string, date: string | null): Promise<ManagedFinancePayload> {

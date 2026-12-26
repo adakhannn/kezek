@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
@@ -12,11 +12,10 @@ import RoleApplyScreen from '../../screens/apply/RoleApplyScreen';
 import {
     PROPOSE_CATEGORY_VALUE,
     applicationBusinessName,
-    businessApplicationError,
+    businessApplicationProblems,
     applicationRetryMinutes,
     businessApplicationErrorKey,
     roleApplicationError,
-    selectApplicationEmail,
     selectApplicationPhone,
     EMPTY_BUSINESS_APPLICATION,
     EMPTY_EVIDENCE,
@@ -26,7 +25,12 @@ import { createTestQueryClient } from '../testQueryClient';
 const mockNavigate = jest.fn();
 let mockRouteParams: Record<string, unknown> = {};
 
+let mockOnFocus: (() => void) | null = null;
 jest.mock('@react-navigation/native', () => ({
+    useFocusEffect: (effect: () => void) => {
+        mockOnFocus = effect;
+        jest.requireActual('react').useEffect(effect, [effect]);
+    },
     useNavigation: () => ({ navigate: mockNavigate, popTo: mockNavigate, goBack: jest.fn() }),
     useRoute: () => ({ params: mockRouteParams }),
 }));
@@ -65,30 +69,27 @@ function builder(result: unknown) {
 }
 
 describe('application rules (web business apply / role apply)', () => {
-    test('prefill e-mail: the account address unless internal, else a verified notification address', () => {
-        expect(selectApplicationEmail({ accountEmail: ' Owner@Mail.kg ' })).toBe('owner@mail.kg');
-        expect(selectApplicationEmail({
-            accountEmail: '996555@whatsapp.kezek.kg',
-            notificationEmails: [{ email: 'a@x.kg', enabled: false }, { email: 'b@x.kg', enabled: true }, { email: 'c@x.kg', verified: false, enabled: true }],
-        })).toBe('b@x.kg');
-    });
-
     test('prefill phone: profile, account, metadata, then a confirmed WhatsApp number', () => {
         expect(selectApplicationPhone({ profilePhone: ' ', accountPhone: '+996111' })).toBe('+996111');
         expect(selectApplicationPhone({ whatsAppPhone: '+996222', whatsAppVerified: false })).toBe('');
         expect(selectApplicationPhone({ whatsAppPhone: '+996222', whatsAppVerified: true })).toBe('+996222');
     });
 
-    test('form checks and API error codes', () => {
-        const form = { ...EMPTY_BUSINESS_APPLICATION, contact_name: 'Aida', phone: '+996555000111', email: 'a@x.kg', business_name: 'Salon' };
-        // The contact rule of the website: the phone is required, the e-mail is optional.
-        expect(businessApplicationError({ ...form, email: '' }, 'beauty', '')).toBeNull();
-        expect(businessApplicationError({ ...form, phone: ' ' }, 'beauty', '')).toBe('parity.apply.error.requiredFields');
-        expect(businessApplicationError({ ...form, phone: '+996555' }, 'beauty', '')).toBe('ui.phone.invalid');
-        expect(businessApplicationError({ ...form, email: 'nope' }, 'beauty', '')).toBe('parity.apply.error.invalidEmail');
-        expect(businessApplicationError(form, '', '')).toBe('parity.apply.error.categoryRequired');
-        expect(businessApplicationError(form, PROPOSE_CATEGORY_VALUE, ' ')).toBe('parity.apply.error.proposedCategoryRequired');
-        expect(businessApplicationError(form, 'beauty', '')).toBeNull();
+    test('what is missing is said under its own field; the comment and the links may stay empty', () => {
+        const form = { ...EMPTY_BUSINESS_APPLICATION, contact_name: 'Aida', phone: '+996555000111', business_name: 'Salon' };
+        expect(businessApplicationProblems(form, 'beauty', '')).toEqual({});
+        expect(businessApplicationProblems(EMPTY_BUSINESS_APPLICATION, '', '')).toEqual({
+            business_name: 'parity.apply.problem.businessName',
+            category: 'parity.apply.problem.category',
+            contact_name: 'parity.apply.problem.contactName',
+            phone: 'parity.apply.problem.phone',
+        });
+        expect(businessApplicationProblems({ ...form, phone: '+996555' }, 'beauty', '')).toEqual({ phone: 'ui.phone.invalid' });
+        expect(businessApplicationProblems({ ...form, phone: '+7701' }, 'beauty', '')).toEqual({ phone: 'ui.phone.invalidForeign' });
+        expect(businessApplicationProblems(form, PROPOSE_CATEGORY_VALUE, ' ')).toEqual({ category: 'parity.apply.error.proposedCategoryRequired' });
+    });
+
+    test('API error codes', () => {
         expect(businessApplicationErrorKey({ details: { code: 'business_exists' } })).toBe('parity.apply.error.businessExists');
         expect(businessApplicationErrorKey(new Error('x'))).toBe('parity.apply.error.submit');
         expect(businessApplicationErrorKey({ details: { code: 'rate_limited' } })).toBe('parity.apply.error.rateLimited');
@@ -127,9 +128,9 @@ describe('BusinessApplyScreen', () => {
         });
     });
 
-    test('signed out: explains why and opens the sign-in', () => {
+    test('signed out: says why an account is needed and opens the sign-in', () => {
         renderSignedIn(<BusinessApplyScreen />, false);
-        expect(screen.getByTestId('application-auth-gate')).toBeTruthy();
+        expect(screen.getByText(/^Войдите в Kezek, чтобы заявка и бизнес были в вашем аккаунте/)).toBeTruthy();
         fireEvent.press(screen.getByText('Войти и продолжить'));
         expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
     });
@@ -142,43 +143,56 @@ describe('BusinessApplyScreen', () => {
         openURL.mockRestore();
     });
 
-    test('prefills the applicant and sends the application with the chosen category', async () => {
+    test('asks four things, says what is missing under each and sends the application', async () => {
         renderSignedIn(<BusinessApplyScreen />);
 
         expect(await screen.findByDisplayValue('Aida', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByDisplayValue('owner@mail.kg')).toBeTruthy();
+        expect(screen.getByTestId('apply-phone').props.value).toBe('555 000 111');
+        // The rest is folded.
+        expect(screen.queryByLabelText('Instagram')).toBeNull();
         fireEvent.press(screen.getByText('Отправить заявку'));
-        expect(await screen.findByText('Укажите имя, название бизнеса и телефон.')).toBeTruthy();
+        expect(screen.getByText('Введите название бизнеса.')).toBeTruthy();
+        expect(screen.getByText('Выберите вид услуг.')).toBeTruthy();
+        expect(mockedApi).not.toHaveBeenCalledWith('/business-applications', expect.objectContaining({ method: 'POST' }));
 
-        mockedApi.mockImplementation(async (_endpoint: string, init?: RequestInit) => (
-            init?.method === 'POST' ? { ok: true, id: 'app-1' } : { ok: true, application: PENDING }
-        ));
-        fireEvent.changeText(screen.getByLabelText('Название бизнеса'), 'Salon Aru');
+        fireEvent.changeText(screen.getByTestId('apply-business-name'), ' Salon Aru ');
         fireEvent.press(screen.getByTestId('category-beauty'));
+        expect(screen.queryByText('Введите название бизнеса.')).toBeNull();
+        expect(screen.queryByText('Выберите вид услуг.')).toBeNull();
         fireEvent.press(screen.getByText('Отправить заявку'));
 
         await waitFor(() => expect(mockedApi).toHaveBeenCalledWith('/business-applications', expect.objectContaining({ method: 'POST' })));
         const post = mockedApi.mock.calls.find(([, init]) => init?.method === 'POST');
-        const body = JSON.parse(post?.[1].body as string);
-        expect(body).toEqual(expect.objectContaining({
-            contact_name: 'Aida', phone: '+996555000111', email: 'owner@mail.kg', business_name: 'Salon Aru', category: 'beauty', website: '',
-        }));
+        expect(JSON.parse(post?.[1].body as string)).toEqual({
+            contact_name: 'Aida', phone: '+996555000111', business_name: 'Salon Aru', category: 'beauty', website: '',
+            comment: '', instagram: '', two_gis: '', google_maps: '', yandex_maps: '',
+        });
+        // What happens next replaces the form: the answer, Telegram and what to prepare.
         expect(await screen.findByText('Заявка отправлена')).toBeTruthy();
-        // After sending, the status replaces the form.
-        expect(await screen.findByText('Заявка на рассмотрении')).toBeTruthy();
+        expect(screen.getByText(/^Salon Aru · Красота · Отправлена /)).toBeTruthy();
+        expect(screen.getByText('Пока ждёте, подготовьте')).toBeTruthy();
         expect(screen.queryByText('Отправить заявку')).toBeNull();
+        fireEvent.press(screen.getByTestId('application-connect-telegram'));
+        expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Cabinet', params: { screen: 'Profile' } });
     });
 
-    test('pending: the date and what happens next, without the form', async () => {
+    test('under review: what and when was sent, without the form; the decision is read on coming back', async () => {
         mockedApi.mockResolvedValue({ ok: true, application: PENDING });
+        mockedSupabase.from.mockImplementation((table: string) => builder({
+            data: table === 'categories' ? [{ slug: 'beauty', name_ru: 'Красота' }] : { full_name: 'Aida', telegram_id: 5, telegram_verified: true },
+            error: null,
+        }));
         renderSignedIn(<BusinessApplyScreen />);
 
         expect(await screen.findByText('Заявка на рассмотрении', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText(/^Отправлена 20 ноября 2026/)).toBeTruthy();
-        expect(screen.getByText(/свяжется с вами по телефону или в мессенджере/)).toBeTruthy();
-        expect(screen.getByText('Красота')).toBeTruthy();
+        expect(screen.getByText(/^Salon Aru · Красота · Отправлена 20 ноября 2026/)).toBeTruthy();
+        expect(screen.getByText('Решение придёт вам в Telegram.')).toBeTruthy();
+        expect(screen.queryByTestId('application-connect-telegram')).toBeNull();
         expect(screen.queryByText('Отправить заявку')).toBeNull();
-        expect(mockedApi).toHaveBeenCalledWith('/business-applications');
+
+        mockedApi.mockResolvedValue({ ok: true, application: { ...PENDING, status: 'approved' } });
+        act(() => mockOnFocus?.());
+        expect(await screen.findByText('Бизнес подключён')).toBeTruthy();
     });
 
     test('approved: «Открыть кабинет» reloads the roles and opens the Business tab', async () => {
@@ -198,8 +212,8 @@ describe('BusinessApplyScreen', () => {
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-role'] });
     });
 
-    test('rejected: the reason, then the form again on «Подать новую заявку»', async () => {
-        mockedApi.mockResolvedValue({ ok: true, application: { ...PENDING, status: 'rejected', rejection_reason: 'Нет ссылки на салон' } });
+    test('declined: the reason, then the form with what was sent before', async () => {
+        mockedApi.mockResolvedValue({ ok: true, application: { ...PENDING, category: 'Груминг', status: 'rejected', rejection_reason: 'Нет ссылки на салон' } });
         renderSignedIn(<BusinessApplyScreen />);
 
         expect(await screen.findByText('Заявка отклонена', {}, { timeout: 5000 })).toBeTruthy();
@@ -208,6 +222,10 @@ describe('BusinessApplyScreen', () => {
 
         fireEvent.press(screen.getByText('Подать новую заявку'));
         expect(await screen.findByText('Отправить заявку')).toBeTruthy();
+        expect(screen.getByTestId('apply-business-name').props.value).toBe('Salon Aru');
+        // Not one of the list: the person's own words are kept.
+        expect(screen.getByTestId('proposed-category-input').props.value).toBe('Груминг');
+        fireEvent.press(screen.getByTestId('apply-more'));
         expect(screen.getByLabelText('Instagram').props.keyboardType).toBe('default');
     });
 
@@ -230,7 +248,7 @@ describe('BusinessApplyScreen', () => {
         renderSignedIn(<BusinessApplyScreen />);
 
         await screen.findByDisplayValue('Aida', {}, { timeout: 5000 });
-        fireEvent.changeText(screen.getByLabelText('Название бизнеса'), 'Salon Aru');
+        fireEvent.changeText(screen.getByTestId('apply-business-name'), 'Salon Aru');
         fireEvent.press(screen.getByTestId(`category-${PROPOSE_CATEGORY_VALUE}`));
         fireEvent.changeText(screen.getByTestId('proposed-category-input'), 'Груминг');
         fireEvent.press(screen.getByText('Отправить заявку'));

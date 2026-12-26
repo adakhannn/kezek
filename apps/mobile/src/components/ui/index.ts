@@ -40,4 +40,5 @@ export { default as SlotGrid, type SlotGridGroup, type SlotGridItem } from './Sl
 export { default as StatTile, StatGrid } from './StatTile';
 export { default as SuccessCheck } from './SuccessCheck';
 export { default as SummaryBar } from './SummaryBar';
+export { default as TickList, type TickItem } from './TickList';
 export { default as SegmentedTabs } from '../SegmentedTabs';

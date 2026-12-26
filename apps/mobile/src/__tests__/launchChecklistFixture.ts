@@ -1,4 +1,6 @@
-import type { LaunchChecklist, LaunchStep, LaunchStepKey } from '../screens/manage/overview/overviewData';
+import type { LaunchStepKey } from '@shared-client/launchSteps';
+
+import type { LaunchChecklist, LaunchStep } from '../screens/manage/overview/overviewData';
 
 const TARGETS: Record<LaunchStepKey, LaunchStep['target']> = {
     branch: { screen: 'branchNew' },
@@ -22,8 +24,7 @@ export function launchChecklistFixture(done: LaunchStepKey[] = [], missing: Part
         target: TARGETS[key],
     }));
     const ready = steps.filter((s) => s.required).every((s) => s.done);
-    const next = steps.find((s) => s.required && !s.done) ?? steps.find((s) => !s.done) ?? null;
-    return { steps, ready, bookable: bookable ?? ready, next: next?.key ?? null };
+    return { steps, ready, bookable: bookable ?? ready };
 }
 
 export const ALL_LAUNCH_STEPS = ORDER;

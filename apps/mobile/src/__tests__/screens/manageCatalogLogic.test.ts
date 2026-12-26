@@ -38,8 +38,6 @@ import {
     newServiceForm,
     normalizeDurationInput,
     serviceFormFrom,
-    toggleAllIds,
-    toggleId,
     validateServiceForm,
 } from '../../screens/manage/catalog/serviceForm';
 import { timeZoneLabel, timeZoneOptions } from '../../screens/manage/catalog/settings';
@@ -77,7 +75,7 @@ describe('service form (ServiceForm.tsx)', () => {
             ...NEW_SERVICE_FORM, name_ru: ' ', name_ky: 'x', duration_min: '0', price_from: '-1', price_to: '', branch_ids: [],
         }, ru);
         expect(errors).toEqual({
-            nameRu: 'Название обязательно',
+            nameRu: 'Впишите название услуги.',
             nameKy: 'Введите от 2 до 100 символов',
             duration: 'Укажите целое число не менее 1 минуты',
             priceFrom: 'Цена не может быть отрицательной',
@@ -118,11 +116,7 @@ describe('service form (ServiceForm.tsx)', () => {
         });
     });
 
-    test('branch selection helpers and the duration input', () => {
-        expect(toggleId(['a'], 'b')).toEqual(['a', 'b']);
-        expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);
-        expect(toggleAllIds(['a'], ['a', 'b'])).toEqual(['a', 'b']);
-        expect(toggleAllIds(['a', 'b'], ['a', 'b'])).toEqual([]);
+    test('the duration input drops leading zeros', () => {
         expect(normalizeDurationInput('0045')).toBe('45');
         expect(normalizeDurationInput('0')).toBe('0');
     });

@@ -1,22 +1,21 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
-import FormField, { FieldGroup, FieldRow } from '../../components/ui/FormField';
+import Fold from '../../components/ui/Fold';
+import FormField, { FieldGroup } from '../../components/ui/FormField';
 import PhoneField from '../../components/ui/PhoneField';
 import { KeyValueRow } from '../../components/ui/ListRow';
-import { CheckboxRow } from '../../components/ui/SelectionRow';
 import { SkeletonList } from '../../components/ui/Skeleton';
-import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
+import TickList from '../../components/ui/TickList';
 import { colors } from '../../constants/colors';
-import { radii, space, typeScale } from '../../constants/theme';
+import { space } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
@@ -28,37 +27,54 @@ import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
 import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import { staffQueryKeys } from './queryKeys';
-import { validateStaffForm, withMasterPercent, withSalonPercent, type StaffFormState } from './staffForm';
+import { readShare, restOf, validateStaffForm, type StaffFormProblems, type StaffFormState } from './staffForm';
 import type { StaffService } from './types';
 import { OptionList, SectionTitle, ToggleRow, ui } from './ui';
 
-/** The website's StaffForm: contacts, activity and pay terms of the card. */
-export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; initial: StaffFormState; onSaved: () => void }) {
+/**
+ * The website's StaffForm: the details of a card and what its master is paid. Hiding a card is «Уволить» and bringing it back is
+ * «Восстановить»: the form sends the state as it is. `money: false`: the finance section is off, the terms are kept as they were saved.
+ */
+export function StaffProfileForm({ bizId, initial, money, onSaved }: { bizId: string; initial: StaffFormState; money: boolean; onSaved: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
     const [form, setForm] = useState(initial);
+    const [problems, setProblems] = useState<StaffFormProblems>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const nameInput = useRef<TextInput>(null);
+    const phoneInput = useRef<TextInput>(null);
+    const emailInput = useRef<TextInput>(null);
     useEffect(() => setForm(initial), [initial]);
     const showPlanError = usePlanErrorPrompt({ bizId });
+    const share = readShare(form.percent_master);
 
-    const set = <K extends keyof StaffFormState>(key: K, value: StaffFormState[K]) => setForm((current) => ({ ...current, [key]: value }));
+    const set = (patch: Partial<StaffFormState>, field?: keyof StaffFormProblems) => {
+        setForm((current) => ({ ...current, ...patch }));
+        if (field) setProblems((current) => ({ ...current, [field]: undefined }));
+    };
+    const problem = (field: keyof StaffFormProblems) => { const key = problems[field]; return key ? t(key) : undefined; };
 
     const save = async () => {
         const result = validateStaffForm(form, initial.phone);
-        if (!result.ok) { setError(t(result.error)); return; }
-        setSaving(true);
+        setProblems(result.ok ? {} : result.problems);
         setError(null);
+        if (!result.ok) {
+            const { name, phone, email } = result.problems;
+            (name ? nameInput : phone ? phoneInput : email ? emailInput : null)?.current?.focus();
+            return;
+        }
+        setSaving(true);
         try {
             await updateStaff(bizId, result.body);
             await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(bizId) });
             showToast(t('manageStaff.saved'), 'success');
             onSaved();
         } catch (cause) {
-            // Switching a master on over the plan's limit (409 plan_limit).
+            // 409 plan_limit: the card counts towards the plan.
             if (showPlanError(cause)) return;
-            setError(staffErrorMessage(cause, t('manageStaff.saveFailed'), t));
+            setError(staffErrorMessage(cause, t('manageStaff.staff.form.saveFailed'), t));
         } finally {
             setSaving(false);
         }
@@ -66,90 +82,86 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
 
     return (
         <View style={styles.form}>
-            {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
-            <FieldGroup title={t('manageStaff.form.contacts')}>
+            <FieldGroup>
                 <FormField
+                    ref={nameInput}
                     label={t('manageStaff.staff.form.fullName.label')}
                     required
                     value={form.full_name}
-                    onChangeText={(value) => set('full_name', value)}
-                    placeholder={t('manageStaff.staff.form.fullName.placeholder')}
+                    onChangeText={(full_name) => set({ full_name }, 'name')}
+                    error={problem('name')}
+                    maxLength={100}
                     testID="staff-form-name"
                 />
+                <PhoneField
+                    ref={phoneInput}
+                    label={t('manageStaff.staff.form.phone.label')}
+                    value={form.phone}
+                    onChangeText={(phone) => set({ phone }, 'phone')}
+                    error={problem('phone')}
+                    autoComplete="off"
+                    testID="staff-form-phone"
+                />
                 <FormField
+                    ref={emailInput}
                     label={t('manageStaff.staff.form.email.label')}
                     value={form.email}
-                    onChangeText={(value) => set('email', value)}
-                    placeholder={t('manageStaff.staff.form.email.placeholder')}
+                    onChangeText={(email) => set({ email }, 'email')}
+                    error={problem('email')}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
-                />
-                <PhoneField
-                    label={t('manageStaff.staff.form.phone.label')}
-                    value={form.phone}
-                    onChangeText={(value) => set('phone', value)}
-                    autoComplete="off"
+                    testID="staff-form-email"
                 />
             </FieldGroup>
 
-            <Card variant="plain" padding="md" style={styles.switchCard}>
-                <ToggleRow
-                    label={t('manageStaff.staff.form.active.label')}
-                    hint={t(form.is_active ? 'manageStaff.staff.form.active.working' : 'manageStaff.staff.form.active.inactive')}
-                    value={form.is_active}
-                    onChange={(value) => set('is_active', value)}
-                    testID="staff-form-active"
-                />
-                {form.walk_in_enabled === undefined ? null : (
+            {form.walk_in_enabled === undefined ? null : (
+                <Card variant="plain" padding="md" style={styles.switchCard}>
                     <ToggleRow
                         label={t('manageStaff.staff.form.walkIn.label')}
                         hint={t('manageStaff.staff.form.walkIn.hint')}
                         value={form.walk_in_enabled}
-                        onChange={(value) => set('walk_in_enabled', value)}
+                        onChange={(walk_in_enabled) => set({ walk_in_enabled })}
                         testID="staff-form-walk-in"
                     />
-                )}
-            </Card>
+                </Card>
+            )}
 
-            <FieldGroup title={t('manageStaff.staff.form.income.title')} caption={t('manageStaff.staff.form.income.desc')}>
-                <FieldRow>
-                    <FormField
-                        label={t('manageStaff.form.masterShare')}
-                        value={form.percent_master}
-                        onChangeText={(value) => setForm((current) => withMasterPercent(current, value))}
-                        keyboardType="numeric"
-                        suffix="%"
-                        testID="staff-form-master"
-                    />
-                    <FormField
-                        label={t('manageStaff.form.salonShare')}
-                        value={form.percent_salon}
-                        onChangeText={(value) => setForm((current) => withSalonPercent(current, value))}
-                        keyboardType="numeric"
-                        suffix="%"
-                        testID="staff-form-salon"
-                    />
-                </FieldRow>
-            </FieldGroup>
+            {money ? (
+                <Fold
+                    title={t('manageStaff.staff.form.income.title')}
+                    hint={[
+                        t('manageStaff.staff.form.income.now', { percent: initial.percent_master }),
+                        initial.hourly_rate ? t('manageStaff.staff.form.hourly.now', { rate: initial.hourly_rate }) : null,
+                    ].filter(Boolean).join(', ')}
+                    keepOpen={Boolean(problems.share || problems.rate)}
+                    testID="staff-form-pay"
+                >
+                    <FieldGroup>
+                        <FormField
+                            label={t('manageStaff.staff.form.income.master.label')}
+                            value={form.percent_master}
+                            onChangeText={(percent_master) => set({ percent_master }, 'share')}
+                            hint={share === null ? undefined : t('manageStaff.staff.form.income.rest', { percent: restOf(share) })}
+                            error={problem('share')}
+                            keyboardType="decimal-pad"
+                            testID="staff-form-master"
+                        />
+                        <FormField
+                            label={t('manageStaff.staff.form.hourly.rate.label')}
+                            value={form.hourly_rate}
+                            onChangeText={(hourly_rate) => set({ hourly_rate }, 'rate')}
+                            hint={t('manageStaff.staff.form.hourly.desc')}
+                            error={problem('rate')}
+                            keyboardType="decimal-pad"
+                            testID="staff-form-rate"
+                        />
+                    </FieldGroup>
+                </Fold>
+            ) : null}
 
-            <FieldGroup title={t('manageStaff.staff.form.hourly.title')} caption={t('manageStaff.staff.form.hourly.desc')}>
-                <FormField
-                    label={t('manageStaff.form.hourlyRate')}
-                    value={form.hourly_rate}
-                    onChangeText={(value) => set('hourly_rate', value)}
-                    placeholder={t('manageStaff.form.hourlyNone')}
-                    keyboardType="decimal-pad"
-                    suffix={t('manageStaff.form.perHour')}
-                />
-            </FieldGroup>
-
-            <Button
-                title={t(saving ? 'manageStaff.staff.form.save.saving' : 'manageStaff.staff.form.save.button')}
-                onPress={() => void save()}
-                loading={saving}
-                fullWidth
-            />
+            {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
+            <Button title={t('manageStaff.staff.form.save.button')} onPress={() => void save()} loading={saving} fullWidth testID="staff-form-save" />
         </View>
     );
 }
@@ -157,11 +169,11 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
 const serviceName = (service: StaffService, locale: string) =>
     (locale === 'ky' && service.name_ky) || (locale === 'en' && service.name_en) || service.name_ru;
 
-/** The website's StaffServicesEditor: the services of the staff's branch the person performs; written by the website's route (audit M19). */
-export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: string; staffId: string; branchId: string }) {
+/** The website's StaffServicesEditor: the services of the staff's branch the person performs; every tick is saved at once by the website's route (audit M19). */
+export function StaffServicesEditor({ bizId, staffId, branchId, onAddService }: { bizId: string; staffId: string; branchId: string; onAddService?: () => void }) {
     const { t, locale } = useLanguage();
-    const { showToast } = useToast();
     const [pendingId, setPendingId] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
     const query = useQuery({
         queryKey: staffQueryKeys.services(bizId, staffId, branchId),
         queryFn: async () => {
@@ -180,64 +192,60 @@ export function StaffServicesEditor({ bizId, staffId, branchId }: { bizId: strin
         },
     });
 
-    const toggle = async (serviceId: string) => {
-        if (!query.data || pendingId) return;
-        const has = query.data.allowed.has(serviceId);
+    const toggle = async (serviceId: string, on: boolean) => {
+        if (pendingId) return;
         setPendingId(serviceId);
+        setError(null);
         try {
-            await catalogApi.setServiceMaster(bizId, serviceId, staffId, !has);
+            await catalogApi.setServiceMaster(bizId, serviceId, staffId, on);
             await query.refetch();
-        } catch (error) {
-            showToast(staffErrorMessage(error, t('manageStaff.saveFailed'), t), 'error');
+        } catch (cause) {
+            setError(staffErrorMessage(cause, t('manageStaff.staff.form.saveFailed'), t));
         } finally {
             setPendingId(null);
         }
     };
 
     if (query.isLoading) return <SkeletonList rows={3} avatar={false} />;
-    if (query.error) {
+    if (!query.data) {
         return (
             <ErrorState
                 compact
                 title={t('manageStaff.loadError')}
-                message={staffErrorMessage(query.error, t('manageStaff.loadError'), t)}
+                message={staffErrorMessage(query.error, t('staff.checkConnection'), t)}
                 onRetry={() => void query.refetch()}
             />
         );
     }
-    const services = query.data?.services ?? [];
-    const allowed = query.data?.allowed ?? new Set<string>();
+    const { services, allowed } = query.data;
     if (services.length === 0) {
         return (
-            <EmptyState
-                icon="cut-outline"
-                compact
+            <FeedbackBanner
+                variant="warning"
                 title={t('manageStaff.staff.services.empty.title')}
                 message={t('manageStaff.staff.services.empty.desc')}
+                action={onAddService ? <Button title={t('manageStaff.staff.services.empty.add')} onPress={onAddService} variant="outline" size="sm" testID="staff-service-add" /> : undefined}
             />
         );
     }
     return (
         <View style={ui.gap}>
-            {allowed.size === 0 ? (
+            {services.some(({ id }) => allowed.has(id)) ? null : (
                 <FeedbackBanner variant="warning" title={t('manageStaff.staff.services.none.title')} message={t('manageStaff.staff.services.none.hint')} compact />
-            ) : null}
-            <Card variant="plain" padding="md" style={styles.list}>
-                {services.map((service) => (
-                    <CheckboxRow
-                        key={service.id}
-                        label={serviceName(service, locale)}
-                        hint={`${service.duration_min} ${t('manageStaff.staff.cabinet.services.duration')}`}
-                        checked={allowed.has(service.id)}
-                        onChange={() => void toggle(service.id)}
-                        disabled={!!pendingId}
-                        testID={`staff-service-${service.id}`}
-                    />
-                ))}
-            </Card>
-            <Text style={ui.muted}>
-                {t('manageStaff.staff.services.selected')} {allowed.size} {t('manageStaff.staff.services.selectedOf')} {services.length}
-            </Text>
+            )}
+            <TickList
+                items={services.map((service) => ({
+                    id: service.id,
+                    title: serviceName(service, locale),
+                    note: `${service.duration_min} ${t('manageStaff.staff.cabinet.services.duration')}`,
+                }))}
+                ticked={allowed}
+                onChange={([id], on) => void toggle(id, on)}
+                all={false}
+                disabled={pendingId !== null}
+                error={error ?? undefined}
+                testID="staff-service"
+            />
         </View>
     );
 }
@@ -320,8 +328,8 @@ export function StaffTransferPanel({ bizId, staffId, currentBranchId, branches }
     );
 }
 
-/** The website's DangerActions: a dismissal, confirmed; the data stays. */
-export function StaffDangerZone({ bizId, staffId, staffName, onDone }: {
+/** The website's DangerActions: a dismissal, confirmed; the history stays and the card can be brought back. */
+export function StaffDismissal({ bizId, staffId, staffName, onDone }: {
     bizId: string;
     staffId: string;
     staffName: string;
@@ -337,7 +345,7 @@ export function StaffDangerZone({ bizId, staffId, staffName, onDone }: {
         const accepted = await confirm({
             title: t('manageStaff.staff.danger.dismiss.title'),
             message: t('manageStaff.staff.danger.dismiss.confirm', { name: staffName }),
-            confirmLabel: t('manageStaff.staff.danger.dismiss.button'),
+            confirmLabel: t('manageStaff.staff.actions.dismiss'),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',
         });
@@ -358,25 +366,16 @@ export function StaffDangerZone({ bizId, staffId, staffName, onDone }: {
     return (
         <View style={ui.gap}>
             {error ? <FeedbackBanner variant="danger" message={error} compact /> : null}
-            <View style={styles.dangerCard}>
-                <Pressable
-                    onPress={() => void dismiss()}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('manageStaff.staff.danger.dismiss.button')}
-                    accessibilityHint={t('manageStaff.staff.danger.dismiss.desc')}
-                    accessibilityState={{ disabled: busy, busy }}
-                    style={({ pressed }) => [styles.dangerRow, pressed ? ui.pressed : null]}
-                >
-                    <View style={styles.dangerIcon}>
-                        <Ionicons name="person-remove-outline" size={18} color={colors.tone.danger.fg} />
-                    </View>
-                    <View style={styles.dangerBody}>
-                        <Text style={styles.dangerTitle}>{t(busy ? 'manageStaff.staff.danger.dismiss.processing' : 'manageStaff.staff.danger.dismiss.button')}</Text>
-                        <Text style={styles.dangerText}>{t('manageStaff.staff.danger.dismiss.desc')}</Text>
-                    </View>
-                </Pressable>
-            </View>
+            <Button
+                title={t('manageStaff.staff.danger.dismiss.button')}
+                onPress={() => void dismiss()}
+                variant="outline"
+                textStyle={styles.dangerText}
+                loading={busy}
+                fullWidth
+                testID="staff-dismiss"
+            />
+            <Text style={ui.muted}>{t('manageStaff.staff.danger.dismiss.desc')}</Text>
         </View>
     );
 }
@@ -384,27 +383,8 @@ export function StaffDangerZone({ bizId, staffId, staffName, onDone }: {
 const styles = StyleSheet.create({
     form: { gap: space.lg },
     switchCard: { paddingVertical: space.xs },
-    list: { paddingVertical: space.xs },
     actions: { flexDirection: 'row', gap: space.md },
     secondary: { flex: 1 },
     primary: { flex: 2 },
-    dangerCard: {
-        backgroundColor: colors.surface.card,
-        borderRadius: radii.lg,
-        paddingHorizontal: space.lg,
-        borderWidth: 1,
-        borderColor: colors.tone.danger.border,
-    },
-    dangerRow: { minHeight: MIN_TOUCH_TARGET + 12, flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
-    dangerIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: radii.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.tone.danger.bg,
-    },
-    dangerBody: { flex: 1, gap: space.xxs },
-    dangerTitle: { ...typeScale.bodyStrong, color: colors.tone.danger.fg },
-    dangerText: { ...typeScale.caption, color: colors.text.secondary },
+    dangerText: { color: colors.tone.danger.fg },
 });

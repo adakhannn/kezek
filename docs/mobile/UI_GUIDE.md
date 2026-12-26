@@ -77,6 +77,8 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `FieldRow` | Two or three short fields side by side | Price from/to, percent master/salon, lat/lon. |
 | `FieldGroup` | A titled block of fields inside a form | Overline title ("НАЗВАНИЕ", "ВРЕМЯ И ЦЕНА"); use several groups instead of one long flat stack. |
 | `CheckboxRow` / `RadioRow` / `SwitchRow` | Choices with labels | The whole row toggles. `CheckboxRow` accepts `leading` (an Avatar). Use `SwitchRow` for on/off settings, checkboxes for "which of these". |
+| `TickList` | Ticks in a list: a master's services, a service's masters | One line says how many are ticked and ticks or clears all of them; `all={false}` where every tick is saved at once. |
+| `Fold` | A part of a form most people leave as it is («Дополнительно») | Folded under its name with a hint of what is inside; `keepOpen` while something inside needs attention. |
 | `DateField` | One date | Shows "Чт, 26 ноября 2026" in the app language, opens the native calendar (Android dialog, iOS sheet with inline calendar), `minDate`/`maxDate`, `clearable`, `timeZone` (business tz decides "today"). Values are `YYYY-MM-DD` business dates. |
 | `TimeField` | A time of day | 24-hour native clock, `minuteInterval`, `compact` for schedule rows ("09:00 – 18:00"). Values are `HH:MM`. |
 | `DateRangeField` | A period | Two DateFields side by side; the end follows the start. |

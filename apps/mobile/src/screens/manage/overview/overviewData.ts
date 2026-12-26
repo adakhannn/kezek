@@ -1,3 +1,5 @@
+import type { LaunchStepKey } from '@shared-client/launchSteps';
+
 import type { MobileI18nKey } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { bizHeaders } from '../assistant/assistantApi';
@@ -5,11 +7,9 @@ import { bizHeaders } from '../assistant/assistantApi';
 /*
  * The business dashboard home of the website (/dashboard): GET /api/dashboard/overview gives the
  * same numbers and the same launch checklist the page renders (lib/dashboardHomeData.ts,
- * lib/launchChecklist.ts); the cards and the focus are chosen here by the website's rules
- * (dashboardHomeViewModel).
+ * lib/launchChecklist.ts); which steps are shown is one rule for both (@shared-client/launchSteps), the
+ * cards and the focus are chosen here by the website's rules (dashboardHomeViewModel).
  */
-
-export type LaunchStepKey = 'branch' | 'services' | 'staff' | 'serviceStaff' | 'staffSchedule' | 'contacts' | 'notifications';
 
 /** The screen that fixes a step (the server's LaunchStepTarget). */
 export type LaunchStepTarget =
@@ -37,7 +37,6 @@ export type LaunchChecklist = {
     ready: boolean;
     /** Somebody can be booked already, though a new master or a second branch may still have steps left. */
     bookable: boolean;
-    next: LaunchStepKey | null;
 };
 
 /** «Kezek в этом месяце» (audit P18): online bookings, clients who came for the first time and reviews since the 1st (`from`). */
@@ -55,6 +54,8 @@ export type DashboardOverview = {
     branchesCount: number;
     launchChecklist: LaunchChecklist;
     needOnboarding: boolean;
+    /** Somebody has booked here or stood in the live queue, ever; missing on an older server, then the home keeps its numbers. */
+    hadClients?: boolean;
     /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
     /** The public booking link to share (package 3); missing on an older server, null without a slug. */
@@ -83,6 +84,14 @@ export type DashboardSection =
     | 'branchesNew'
     | 'roleApplications';
 
+/**
+ * Businesses that could not be booked when last looked at: their owner is led from step to step (useLaunchGuide) until the first answer
+ * that says otherwise is told, by the guide or by the home.
+ */
+const launching = new Set<string>();
+export const isLaunching = (bizId: string) => launching.has(bizId);
+export const launchTold = (bizId: string) => { launching.delete(bizId); };
+
 /** The call names the business on screen: with another one current on the server the answer is 409 business_mismatch, not its numbers. */
 export async function fetchOverview(bizId: string): Promise<DashboardOverview> {
     const response = await apiRequest<{ ok?: boolean; data?: DashboardOverview }>('/api/dashboard/overview', { headers: bizHeaders(bizId) });
@@ -90,70 +99,53 @@ export async function fetchOverview(bizId: string): Promise<DashboardOverview> {
         throw new Error('Unexpected overview response');
     }
     const { launchChecklist, needOnboarding } = response.data;
-    // A server from before the launch checklist: no steps are shown, the focus keeps its general text.
+    // A server from before the launch checklist: no steps are shown.
     if (!Array.isArray(launchChecklist?.steps)) {
-        return { ...response.data, launchChecklist: { steps: [], ready: !needOnboarding, bookable: !needOnboarding, next: null } };
+        return { ...response.data, launchChecklist: { steps: [], ready: !needOnboarding, bookable: !needOnboarding } };
     }
     // A server from before `bookable`: only a finished setup counts.
-    return { ...response.data, launchChecklist: { ...launchChecklist, bookable: launchChecklist.bookable ?? launchChecklist.ready } };
+    const bookable = launchChecklist.bookable ?? launchChecklist.ready;
+    if (!bookable) launching.add(bizId);
+    return { ...response.data, launchChecklist: { ...launchChecklist, bookable } };
 }
-
-export const LAUNCH_STEP_TITLE: Record<LaunchStepKey, MobileI18nKey> = {
-    branch: 'ops.home.launch.step.branch.title',
-    services: 'ops.home.launch.step.services.title',
-    staff: 'ops.home.launch.step.staff.title',
-    serviceStaff: 'ops.home.launch.step.serviceStaff.title',
-    staffSchedule: 'ops.home.launch.step.staffSchedule.title',
-    contacts: 'ops.home.launch.step.contacts.title',
-    notifications: 'ops.home.launch.step.notifications.title',
-};
 
 export type LaunchText = { key: MobileI18nKey; params?: Record<string, string | number> };
 
-/** What is left in a step (the website's launchStepHint); «Сделано» for a done one. */
-export function launchStepHint(step: LaunchStep, checklist: LaunchChecklist): LaunchText {
-    if (step.done) return { key: 'ops.home.launch.stepDone' };
-    const isDone = (key: LaunchStepKey) => checklist.steps.find((s) => s.key === key)?.done ?? false;
-    switch (step.key) {
-        case 'branch':
-            return step.target.screen === 'branchHours'
-                ? { key: 'ops.home.launch.step.branch.noHours', params: { name: step.target.name ?? '' } }
-                : { key: 'ops.home.launch.step.branch.noBranch' };
-        case 'services': return { key: 'ops.home.launch.step.services.todo' };
-        case 'staff': return { key: 'ops.home.launch.step.staff.todo' };
-        case 'serviceStaff':
-            return isDone('services') && isDone('staff')
-                ? { key: 'ops.home.launch.step.serviceStaff.todo', params: { count: step.missing } }
-                : { key: 'ops.home.launch.step.serviceStaff.blocked' };
-        case 'staffSchedule':
-            return isDone('staff')
-                ? { key: 'ops.home.launch.step.staffSchedule.todo', params: { count: step.missing } }
-                : { key: 'ops.home.launch.step.staffSchedule.blocked' };
-        case 'contacts': return { key: 'ops.home.launch.step.contacts.todo' };
-        case 'notifications': return { key: 'ops.home.launch.step.notifications.todo' };
+/** A launch step in words: its name, what is left to do there and the button that opens the place (the website's launchStepText). */
+export function launchStepText({ key, target, missing }: LaunchStep): { title: MobileI18nKey; hint: LaunchText; action: MobileI18nKey } {
+    if (key === 'branch') {
+        // A branch without hours is there already: only the hours are missing.
+        return target.screen === 'branchHours'
+            ? {
+                title: 'ops.home.launch.step.branch.title',
+                hint: { key: 'ops.home.launch.step.branch.noHours', params: { name: target.name ?? '' } },
+                action: 'ops.home.launch.step.branch.hoursAction',
+            }
+            : { title: 'ops.home.launch.step.branch.title', hint: { key: 'ops.home.launch.step.branch.noBranch' }, action: 'ops.home.launch.step.branch.action' };
     }
-}
-
-/** The next unfinished step of the checklist, or null when everything is done. */
-export function nextLaunchStep(checklist: LaunchChecklist): LaunchStep | null {
-    return checklist.steps.find((step) => step.key === checklist.next) ?? null;
+    return {
+        title: `ops.home.launch.step.${key}.title`,
+        hint: { key: `ops.home.launch.step.${key}.todo`, params: { count: missing } },
+        action: `ops.home.launch.step.${key}.action`,
+    };
 }
 
 export type HomeFocus = {
-    kind: 'applications' | 'setup' | 'today' | 'growth';
+    kind: 'applications' | 'today' | 'growth';
     titleKey: MobileI18nKey;
     description: LaunchText;
     ctaKey: MobileI18nKey;
     section: DashboardSection;
-    /** setup: the screen of the next checklist step (it wins over `section`). */
-    step?: LaunchStepTarget;
-    tone: 'warning' | 'info' | 'success';
+    tone: 'info' | 'success';
     /** Pending applications, shown with the title. */
     count?: number;
 };
 
-/** The main focus of the day (the website's primaryFocus). */
-export function homeFocus(data: DashboardOverview): HomeFocus {
+/**
+ * The main focus of the day (the website's primaryFocus). None while nobody can be booked, the launch steps say it all, and none before the
+ * first client: there is no day to talk about.
+ */
+export function homeFocus(data: DashboardOverview): HomeFocus | null {
     const pending = data.staffApplications?.pending;
     if (pending != null && pending > 0) {
         return {
@@ -161,18 +153,7 @@ export function homeFocus(data: DashboardOverview): HomeFocus {
             ctaKey: 'ops.home.applications.review', section: 'roleApplications', tone: 'info', count: pending,
         };
     }
-    if (data.needOnboarding) {
-        const next = nextLaunchStep(data.launchChecklist);
-        return {
-            kind: 'setup',
-            titleKey: 'ops.home.focus.setupTitle',
-            description: next ? launchStepHint(next, data.launchChecklist) : { key: 'ops.home.focus.setupDesc' },
-            ctaKey: 'ops.home.focus.setupCta',
-            section: 'bookings',
-            step: next?.target,
-            tone: 'warning',
-        };
-    }
+    if (!data.launchChecklist.bookable || data.hadClients === false) return null;
     if (data.bookingsToday > 0) {
         return {
             kind: 'today', titleKey: 'ops.home.focus.todayTitle', description: { key: 'ops.home.focus.todayDesc' },
@@ -187,21 +168,13 @@ export function homeFocus(data: DashboardOverview): HomeFocus {
 
 export type QuickAction = { key: string; title: MobileI18nKey; hint: MobileI18nKey; section: DashboardSection; icon: string };
 
-/** The website's quick actions in its order. */
+/** The website's quick actions in its order; none while nobody can be booked, the launch steps lead to the same screens. */
 export const QUICK_ACTIONS: QuickAction[] = [
     { key: 'openCalendar', title: 'ops.home.quick.openCalendar', hint: 'ops.home.quick.openCalendarHint', section: 'bookings', icon: 'calendar-outline' },
     { key: 'addStaff', title: 'ops.home.quick.addStaff', hint: 'ops.home.quick.addStaffHint', section: 'staffNew', icon: 'person-add-outline' },
     { key: 'addService', title: 'ops.home.quick.addService', hint: 'ops.home.quick.addServiceHint', section: 'servicesNew', icon: 'add-circle-outline' },
     { key: 'assignServices', title: 'ops.home.quick.assignServices', hint: 'ops.home.quick.assignServicesHint', section: 'staff', icon: 'git-network-outline' },
 ];
-
-/**
- * Nobody can be booked yet: the launch steps stand first and replace the shortcuts to the same screens, as on
- * the website. An older server sends no steps; the page then keeps its usual order.
- */
-export function launchStepsFirst(checklist: LaunchChecklist): boolean {
-    return !checklist.bookable && checklist.steps.length > 0;
-}
 
 /** The website path of a section, for the sections the app has no screen of yet. */
 export const SECTION_WEB_PATH: Record<DashboardSection, string> = {

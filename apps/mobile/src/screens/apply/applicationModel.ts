@@ -2,7 +2,7 @@
  * The website's business and role applications (apps/web/src/app/business/*): defaults, checks
  * before sending and the error texts of the API codes, shared by the app's application screens.
  */
-import { isPhoneIncomplete } from '@shared-client/phoneInput';
+import { isPhoneIncomplete, phoneFieldView } from '@shared-client/phoneInput';
 
 import type { MobileI18nKey } from '../../i18n';
 
@@ -26,7 +26,6 @@ export type MyBusinessApplication = {
 export type BusinessApplicationForm = {
     contact_name: string;
     phone: string;
-    email: string;
     business_name: string;
     comment: string;
     instagram: string;
@@ -38,7 +37,6 @@ export type BusinessApplicationForm = {
 export const EMPTY_BUSINESS_APPLICATION: BusinessApplicationForm = {
     contact_name: '',
     phone: '',
-    email: '',
     business_name: '',
     comment: '',
     instagram: '',
@@ -52,7 +50,6 @@ export const BUSINESS_APPLICATION_ERROR_KEYS: Partial<Record<string, MobileI18nK
     auth_required: 'parity.apply.error.authRequired',
     invalid_request: 'parity.apply.error.invalidRequest',
     required_fields: 'parity.apply.error.requiredFields',
-    invalid_email: 'parity.apply.error.invalidEmail',
     service_unavailable: 'parity.apply.error.serviceUnavailable',
     business_exists: 'parity.apply.error.businessExists',
     recent_duplicate: 'parity.apply.error.recentDuplicate',
@@ -96,47 +93,22 @@ export function resolveCategory(choice: string, proposed: string): string {
     return choice === PROPOSE_CATEGORY_VALUE ? proposed.trim() : choice;
 }
 
-/**
- * The first check of the form before sending, else null (the server checks the rest). The contact
- * rule of the website: the phone is required, the e-mail is optional and checked when given.
- */
-export function businessApplicationError(
-    form: BusinessApplicationForm,
-    choice: string,
-    proposed: string,
-): MobileI18nKey | null {
-    if (!form.contact_name.trim() || !form.phone.trim() || !form.business_name.trim()) {
-        return 'parity.apply.error.requiredFields';
-    }
-    if (isPhoneIncomplete(form.phone)) return 'ui.phone.invalid';
-    const email = form.email.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'parity.apply.error.invalidEmail';
+export type BusinessApplicationProblems = Partial<Record<'business_name' | 'category' | 'contact_name' | 'phone', MobileI18nKey>>;
+
+/** What is still missing, each problem under its own field; the rest is checked by the server. */
+export function businessApplicationProblems(form: BusinessApplicationForm, choice: string, proposed: string): BusinessApplicationProblems {
+    const found: BusinessApplicationProblems = {};
+    if (!form.business_name.trim()) found.business_name = 'parity.apply.problem.businessName';
     if (!resolveCategory(choice, proposed)) {
-        return choice === PROPOSE_CATEGORY_VALUE ? 'parity.apply.error.proposedCategoryRequired' : 'parity.apply.error.categoryRequired';
+        found.category = choice === PROPOSE_CATEGORY_VALUE ? 'parity.apply.error.proposedCategoryRequired' : 'parity.apply.problem.category';
     }
-    return null;
+    if (!form.contact_name.trim()) found.contact_name = 'parity.apply.problem.contactName';
+    if (!form.phone.trim()) found.phone = 'parity.apply.problem.phone';
+    else if (isPhoneIncomplete(form.phone)) found.phone = phoneFieldView(form.phone).local ? 'ui.phone.invalid' : 'ui.phone.invalidForeign';
+    return found;
 }
 
 // Prefill, as apps/web/src/lib/businessApplicationDefaults.ts.
-
-const INTERNAL_EMAIL_DOMAINS = new Set(['whatsapp.kezek.kg']);
-
-export function isUsableAccountEmail(value: unknown): value is string {
-    if (typeof value !== 'string') return false;
-    const email = value.trim().toLowerCase();
-    const domain = email.split('@')[1];
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !!domain && !INTERNAL_EMAIL_DOMAINS.has(domain);
-}
-
-export type AccountEmail = { email: string | null; enabled?: boolean | null; verified?: boolean | null };
-
-export function selectApplicationEmail(params: { accountEmail?: string | null; notificationEmails?: AccountEmail[] | null }): string {
-    if (isUsableAccountEmail(params.accountEmail)) return params.accountEmail.trim().toLowerCase();
-    const candidates = (params.notificationEmails ?? [])
-        .filter((candidate) => candidate.verified !== false && isUsableAccountEmail(candidate.email))
-        .sort((left, right) => Number(right.enabled === true) - Number(left.enabled === true));
-    return candidates[0]?.email?.trim().toLowerCase() ?? '';
-}
 
 export function selectApplicationPhone(params: {
     profilePhone?: string | null;

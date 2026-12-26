@@ -100,5 +100,6 @@ test('the services of a master are switched through the same route, with its ref
     api.mockRejectedValue(new ApiError('Сотрудник не работает в филиале этой услуги', 409, {}));
     await waitFor(() => expect(screen.getByTestId('staff-service-s1').props.accessibilityState).toMatchObject({ disabled: false }));
     fireEvent.press(screen.getByTestId('staff-service-s1'));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Сотрудник не работает в филиале этой услуги', 'error'));
+    // Under the ticks, where the person looks.
+    expect(await screen.findByText('Сотрудник не работает в филиале этой услуги')).toBeTruthy();
 });

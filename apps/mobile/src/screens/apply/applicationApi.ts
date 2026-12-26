@@ -1,7 +1,6 @@
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import {
-    selectApplicationEmail,
     selectApplicationPhone,
     type BusinessApplicationForm,
     type BusinessOption,
@@ -16,12 +15,13 @@ export type BusinessApplicationDefaults = {
     categories: CategoryOption[];
     contact_name: string;
     phone: string;
-    email: string;
+    /** The decision reaches this account in Telegram. */
+    telegram_ready: boolean;
 };
 
 /**
- * What the website's /business/apply page reads before the form: the active categories and the
- * applicant's name, phone and e-mail (profile, account, confirmed WhatsApp, notification e-mails).
+ * What the website's /business/apply page reads before the form: the active categories, the
+ * applicant's name and phone (profile, account, confirmed WhatsApp) and whether Telegram is connected.
  * Read with the user's session; RLS applies as on the website's server component.
  */
 export async function fetchBusinessApplicationDefaults(): Promise<BusinessApplicationDefaults> {
@@ -29,10 +29,13 @@ export async function fetchBusinessApplicationDefaults(): Promise<BusinessApplic
     if (userError) throw userError;
     if (!user) throw new Error('Not signed in');
 
-    const [categoriesResult, profileResult, emailsResult] = await Promise.all([
+    const [categoriesResult, profileResult] = await Promise.all([
         supabase.from('categories').select('slug,name_ru').eq('is_active', true).order('name_ru', { ascending: true }),
-        supabase.from('profiles').select('full_name,phone,whatsapp_phone,whatsapp_verified').eq('id', user.id).maybeSingle(),
-        supabase.from('user_notification_emails').select('email,verified,enabled').eq('user_id', user.id).eq('verified', true),
+        supabase
+            .from('profiles')
+            .select('full_name,phone,whatsapp_phone,whatsapp_verified,telegram_id,telegram_verified,notify_telegram')
+            .eq('id', user.id)
+            .maybeSingle(),
     ]);
     if (categoriesResult.error) throw categoriesResult.error;
 
@@ -43,6 +46,9 @@ export async function fetchBusinessApplicationDefaults(): Promise<BusinessApplic
         phone?: string | null;
         whatsapp_phone?: string | null;
         whatsapp_verified?: boolean | null;
+        telegram_id?: number | null;
+        telegram_verified?: boolean | null;
+        notify_telegram?: boolean | null;
     } | null;
     const metadata = (user.user_metadata ?? {}) as { full_name?: unknown; phone?: unknown };
     const metadataName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : '';
@@ -58,10 +64,7 @@ export async function fetchBusinessApplicationDefaults(): Promise<BusinessApplic
             whatsAppPhone: profile?.whatsapp_phone,
             whatsAppVerified: profile?.whatsapp_verified,
         }),
-        email: selectApplicationEmail({
-            accountEmail: user.email,
-            notificationEmails: (emailsResult.data ?? []) as { email: string | null; verified?: boolean | null; enabled?: boolean | null }[],
-        }),
+        telegram_ready: Boolean(profile?.telegram_id && profile.telegram_verified && profile.notify_telegram !== false),
     };
 }
 
@@ -72,13 +75,15 @@ export async function fetchMyBusinessApplication(): Promise<MyBusinessApplicatio
     return response.application ?? null;
 }
 
-export async function submitBusinessApplication(form: BusinessApplicationForm, category: string): Promise<void> {
-    const response = await apiRequest<{ ok?: boolean; code?: string }>('/business-applications', {
+/** The id of the new application. */
+export async function submitBusinessApplication(form: BusinessApplicationForm, category: string): Promise<string | null> {
+    const response = await apiRequest<{ ok?: boolean; id?: string | null; code?: string }>('/business-applications', {
         method: 'POST',
         // `website` is the website's hidden anti-bot field: always empty from the app.
         body: JSON.stringify({ ...form, website: '', category }),
     });
     if (!response?.ok) throw Object.assign(new Error('Application was not sent'), { details: response });
+    return response.id ?? null;
 }
 
 export async function searchBusinesses(query: string, signal?: AbortSignal): Promise<BusinessOption[]> {

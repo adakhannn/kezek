@@ -122,12 +122,3 @@ export function buildServicePayload(form: ServiceFormState, serviceId?: string, 
         ...(form.specialty !== undefined ? { specialty: form.specialty } : {}),
     };
 }
-
-export function toggleId(ids: string[], id: string): string[] {
-    return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id];
-}
-
-/** "Select all" when not every branch is chosen, otherwise "clear all". */
-export function toggleAllIds(ids: string[], all: string[]): string[] {
-    return all.length > 0 && ids.length === all.length ? [] : [...all];
-}

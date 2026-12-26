@@ -57,8 +57,8 @@ export default function ManageStaffSlotsScreen() {
     const tz = resolveBusinessTimeZone(params.tz);
     const today = businessTodayYmd(tz);
 
-    const [branchId, setBranchId] = useState('');
-    const [serviceId, setServiceId] = useState('');
+    const [pickedBranch, setPickedBranch] = useState('');
+    const [pickedService, setPickedService] = useState('');
     const [date, setDate] = useState(today);
     const [selectedStart, setSelectedStart] = useState('');
     const [creating, setCreating] = useState(false);
@@ -102,12 +102,17 @@ export default function ManageStaffSlotsScreen() {
         },
     });
 
+    // The only branch needs no choosing, and neither does the only service of a branch.
+    const branches = setup.data?.branches ?? [];
+    const branchId = branches.length === 1 ? branches[0].id : pickedBranch;
     const servicesByBranch = useMemo(
         () => (branchId ? (setup.data?.services ?? []).filter((service) => service.branch_id === branchId) : []),
         [setup.data, branchId],
     );
 
-    useEffect(() => { setServiceId(''); }, [branchId]);
+    const serviceId = servicesByBranch.length === 1 ? servicesByBranch[0].id : pickedService;
+    const chooseBranch = (id: string) => { setPickedBranch(id); setPickedService(''); };
+
     useEffect(() => { setSelectedStart(''); }, [branchId, serviceId, date]);
 
     const slots = useQuery({
@@ -169,7 +174,7 @@ export default function ManageStaffSlotsScreen() {
     const slotList = slots.data ?? [];
     const selectedSlot = slotList.find((slot) => slot.start_at === selectedStart) ?? null;
     const selectedService = servicesByBranch.find((service) => service.id === serviceId) ?? null;
-    const selectedBranch = setup.data?.branches.find((branch) => branch.id === branchId) ?? null;
+    const selectedBranch = branches.find((branch) => branch.id === branchId) ?? null;
     const canConfirm = !!selectedSlot && !!selectedService && !slots.isFetching && !creating && canSubmitSlotClient(clientState);
     const time = (iso: string) => formatInTimeZone(new Date(iso), tz, 'HH:mm');
     const durationLabel = (service: SlotService) => t('manageStaff.staff.slots.serviceDuration', { minutes: String(service.duration_min) });
@@ -264,11 +269,11 @@ export default function ManageStaffSlotsScreen() {
             ) : null}
 
             <Section>
-                {setup.data.branches.length > 0 ? (
+                {branches.length > 1 ? (
                     <ChipGroup
-                        options={setup.data.branches.map((branch) => ({ key: branch.id, label: branch.name }))}
+                        options={branches.map((branch) => ({ key: branch.id, label: branch.name }))}
                         value={branchId || null}
-                        onChange={setBranchId}
+                        onChange={chooseBranch}
                         disabled={creating}
                         accessibilityLabel={t('manageStaff.bookings.desk.branch')}
                         testID="slots-branch"
@@ -284,7 +289,7 @@ export default function ManageStaffSlotsScreen() {
                         <OptionList
                             options={servicesByBranch.map((service) => ({ value: service.id, label: service.name, hint: durationLabel(service) }))}
                             value={serviceId}
-                            onChange={setServiceId}
+                            onChange={setPickedService}
                             disabled={creating}
                             testID="slots-service"
                         />

@@ -175,6 +175,9 @@ describe('client side', () => {
 });
 
 describe('owner side', () => {
+    // The form of a new service reads the working masters.
+    beforeEach(() => { jest.mocked(supabase.from).mockImplementation(() => chain({ data: [], error: null }) as never); });
+
     const params = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
     const overview = (businessAudience: 'women' | 'men' | 'all') => ({
         services: [],
@@ -194,21 +197,23 @@ describe('owner side', () => {
     test('a salon for everyone asks «Для кого услуга» and sends the choice', async () => {
         api.mockImplementation(async (endpoint: string) => (endpoint === '/services/create' ? { ok: true, data: { id: 'new' } } : { ok: true, data: overview('all') }));
         render(withQuery(<ServiceEditScreen {...props(params)} />));
-        expect(await screen.findByText('Для кого услуга')).toBeTruthy();
+        fireEvent.press(await screen.findByTestId('service-more'));
+        expect(screen.getByText('Для кого услуга')).toBeTruthy();
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Борода');
-        // The only branch is chosen already.
-        expect(screen.getByTestId('service-branch-b1').props.accessibilityState.checked).toBe(true);
+        // The only branch is not a question.
+        expect(screen.queryByTestId('service-branch-b1')).toBeNull();
         fireEvent.press(screen.getByTestId('service-audience-men'));
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/services/create', expect.objectContaining({ method: 'POST' })));
         const body = JSON.parse((api.mock.calls.find(([e]) => e === '/services/create')![1] as RequestInit).body as string);
-        expect(body.audience).toBe('men');
+        expect(body).toMatchObject({ audience: 'men', branch_ids: ['b1'] });
     });
 
     test('a salon for men shows the inherited caption and sends no audience', async () => {
         api.mockImplementation(async (endpoint: string) => (endpoint === '/services/create' ? { ok: true, data: { id: 'new' } } : { ok: true, data: overview('men') }));
         render(withQuery(<ServiceEditScreen {...props(params)} />));
-        expect(await screen.findByText('Для мужчин, как указано для бизнеса')).toBeTruthy();
+        fireEvent.press(await screen.findByTestId('service-more'));
+        expect(screen.getByText('Для мужчин, как указано для бизнеса')).toBeTruthy();
         expect(screen.queryByTestId('service-audience-men')).toBeNull();
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Борода');
         fireEvent.press(screen.getByText('Сохранить'));

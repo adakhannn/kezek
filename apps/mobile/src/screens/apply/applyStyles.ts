@@ -18,7 +18,12 @@ export const applyStyles = StyleSheet.create({
     hint: { ...typeScale.caption, color: colors.text.secondary },
     hintGap: { marginBottom: space.sm },
     muted: { ...typeScale.caption, color: colors.text.tertiary },
+    problem: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: space.sm },
+    formGap: { gap: space.lg },
+    statusGap: { gap: layout.sectionGap },
     cardGap: { gap: space.md },
+    cardTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
+    cardText: { ...typeScale.body, color: colors.text.primary },
     textArea: {
         minHeight: 110,
         borderWidth: 1,
@@ -63,15 +68,6 @@ export const applyStyles = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
     rowStart: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     rowText: { ...typeScale.body, color: colors.text.primary, flex: 1 },
-    benefit: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-    benefitIcon: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.tone.success.bg,
-    },
     benefitTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
     badge: {
         alignSelf: 'flex-start',

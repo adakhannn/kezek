@@ -22,7 +22,7 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
-import { useLanguage, type MobileI18nKey } from '../../i18n';
+import { useLanguage } from '../../i18n';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
 import {
     cancelTimeOff,
@@ -34,28 +34,18 @@ import {
     resetScheduleDay,
 } from './api';
 import { staffErrorMessage } from './errors';
-import { canEndTimeOffEarly, groupWeek, hasWorkingDays, lostWorkDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours } from './explicitSchedule';
+import {
+    canEndTimeOffEarly, hasWorkingDays, ISO_DAY_KEYS, lostWorkDays, rangesText, sameDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours, weekInWords,
+} from './explicitSchedule';
 import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
 import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
 import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
 import { useCloseDays } from './useCloseDays';
 import { useScheduleDraft, type CycleDraft, type ScheduleBase } from './useScheduleDraft';
 
-const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
-    '1': 'manageStaff.staff.schedule.dayOfWeek.monday',
-    '2': 'manageStaff.staff.schedule.dayOfWeek.tuesday',
-    '3': 'manageStaff.staff.schedule.dayOfWeek.wednesday',
-    '4': 'manageStaff.staff.schedule.dayOfWeek.thursday',
-    '5': 'manageStaff.staff.schedule.dayOfWeek.friday',
-    '6': 'manageStaff.staff.schedule.dayOfWeek.saturday',
-    '7': 'manageStaff.staff.schedule.dayOfWeek.sunday',
-};
-
 const isStale = (error: unknown) => (error as { details?: { error?: string } } | null)?.details?.error === 'SCHEDULE_STALE';
 
 type Notice = { variant: 'success' | 'info' | 'danger'; message: string; stale?: boolean };
-
-const ranges = (items: TimeRange[]) => items.map((range) => `${range.start}–${range.end}`).join(', ');
 
 const CYCLE_PREVIEW_DAYS = 14;
 
@@ -72,14 +62,17 @@ function cycleTemplate(days: Record<string, ScheduleDayPlan>): ScheduleDayPlan {
  * schedule two weeks at a time, then the regular week or one day to change. The regular schedule is
  * «По дням недели» or «Сменный» (2/2, 3/3, an own cycle from its first day). The form opens with the
  * schedule in force and cannot be saved until it is read; saving asks once and names the days that
- * stop being working days. "Reset day" returns a date to the regular week. The server validates and
- * checks bookings.
+ * stop being working days; the first week of a master, offered with the hours of the branch, is saved
+ * without one: there is nothing to lose. "Reset day" returns a date to the regular week. The server
+ * validates and checks bookings.
  */
-export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId }: {
+export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId, onSaved }: {
     bizId: string;
     staffId: string;
     branches: { id: string; name: string }[];
     homeBranchId: string;
+    /** The regular week was saved. */
+    onSaved?: () => void;
 }) {
     const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
@@ -165,7 +158,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
             kindOf === 'custom'
                 ? t('manageStaff.scheduleCycle.summaryCustom', { work: cycleWorkCount(value.days, value.length), count: value.length })
                 : t('manageStaff.scheduleCycle.summaryPreset', { preset: kindOf }),
-            hours ? ranges(hours.intervals) : '',
+            hours ? rangesText(hours.intervals) : '',
         ].filter(Boolean).join(' ');
     };
     const moveTo = (date: string) => { setDraftFrom(date); if (kind === 'week') draft.showWeekOn(date); clearMessages(); };
@@ -220,6 +213,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
             });
         }
         const empty = !hasWorkingDays(days);
+        if (draft.first && !empty) return Promise.resolve(true);
         return confirm({
             title: t(empty ? 'manageStaff.scheduleForm.weekEmptyTitle' : lost.length ? 'manageStaff.scheduleForm.weekLosesTitle' : 'manageStaff.scheduleForm.weekConfirmTitle'),
             message: [
@@ -256,6 +250,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
             const saved = kind === 'day' ? 'manageStaff.scheduleForm.daySaved'
                 : draftFrom > snapshot.today ? 'manageStaff.scheduleForm.weekSavedFrom' : 'manageStaff.scheduleForm.weekSaved';
             setNotice({ variant: 'success', message: t(saved, { date: dmy(draftFrom) }) });
+            if (kind === 'week') onSaved?.();
         } catch (error) {
             failed(error);
         } finally { setSaving(false); }
@@ -309,8 +304,9 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
     const canCloseLater = conflicts.total > 0 && kind === 'day' && !hasWorkingDays(days) && base?.source !== 'absence';
     const branchName = (id: string | null) => branches.find((branch) => branch.id === id)?.name || t('manageStaff.scheduleForm.branchUnavailable');
     const allEmpty = snapshot?.days.every((day) => day.source === 'unconfigured');
+    const offered = kind === 'week' && mode === 'week' && draft.offer !== null && sameDays(days, draft.offer);
     const weekSummary = (week: ScheduleBase) => [
-        ...(week.cycle ? [cycleSummary(week.cycle)] : groupWeek(week.days).map((group) => `${t(ISO_DAY_KEYS[group.from])}${group.from === group.to ? '' : `–${t(ISO_DAY_KEYS[group.to])}`} ${group.intervals.length ? ranges(group.intervals) : t('manageStaff.scheduling.off').toLowerCase()}`)),
+        ...(week.cycle ? [cycleSummary(week.cycle)] : weekInWords(week.days, t)),
         ...(week.branchId === homeBranchId ? [] : [branchName(week.branchId)]),
     ].join(' · ');
     const firstDay = snapshot ? snapshot.days[0]?.date || snapshot.today : '';
@@ -322,7 +318,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                 <ErrorState compact title={loadError} retryLabel={t('manageStaff.scheduleForm.retry')} onRetry={() => void refresh()} />
             ) : null}
 
-            {snapshot ? (
+            {/* Nothing is set from today on: two empty weeks would only push the form down. */}
+            {snapshot && !(allEmpty && from === null) ? (
                 <Section
                     title={t('manageStaff.form.currentSchedule')}
                     caption={t('manageStaff.scheduleForm.breakHint')}
@@ -377,8 +374,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                         <View style={styles.snapshotBody}>
                                             {working ? (
                                                 <>
-                                                    <Text style={ui.text}>{ranges(day.intervals)}</Text>
-                                                    {day.breaks.length ? <Text style={ui.muted}>{t('manageStaff.scheduling.breaks')}: {ranges(day.breaks)}</Text> : null}
+                                                    <Text style={ui.text}>{rangesText(day.intervals)}</Text>
+                                                    {day.breaks.length ? <Text style={ui.muted}>{t('manageStaff.scheduling.breaks')}: {rangesText(day.breaks)}</Text> : null}
                                                     <Text style={ui.muted} numberOfLines={1}>{branchName(day.branch_id)}</Text>
                                                 </>
                                             ) : day.branch_closed ? (
@@ -410,6 +407,14 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
 
             {snapshot ? (
                 <Section title={t('manageStaff.scheduleForm.editorTitle')} caption={t('manageStaff.scheduleForm.editorHint')}>
+                    {offered ? (
+                        <FeedbackBanner
+                            variant="info"
+                            title={t('manageStaff.scheduleForm.offerTitle', { hours: weekInWords(days, t).join(' · ') })}
+                            message={t('manageStaff.scheduleForm.offerText')}
+                            action={<Button title={t('manageStaff.scheduleForm.saveWeek')} onPress={() => void save()} loading={saving} disabled={busy} size="sm" testID="schedule-offer-save" />}
+                        />
+                    ) : null}
                     <SegmentedTabs
                         tabs={(['week', 'day'] as const).map((value) => ({
                             key: value,
@@ -521,7 +526,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId 
                                 disabled={saving}
                             />
                         ) : null}
-                        {base ? (
+                        {base && branches.length > 1 ? (
                             <>
                                 <View style={ui.hairline} />
                                 <Text style={ui.label}>{t('manageStaff.scheduleForm.branch')}</Text>

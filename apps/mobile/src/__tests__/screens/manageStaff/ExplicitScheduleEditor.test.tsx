@@ -98,6 +98,54 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         expect(await screen.findByText('Обычный график сохранён.')).toBeTruthy();
     });
 
+    describe('a master without a schedule', () => {
+        const unset = (rows: unknown[]) => {
+            weekDraft = { revision: 0, days: { '1': off, '2': off, '3': off, '4': off, '5': off, '6': off, '7': off }, branchId: null, source: 'unconfigured' };
+            const previous = api.getMockImplementation()!;
+            api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => {
+                if (endpoint.startsWith('/api/branches/')) return { ok: true, data: { schedule: rows } };
+                if (endpoint === SCHEDULE && !options?.method) {
+                    return { ok: true, data: { revision: 0, timezone: 'Asia/Bishkek', today: TODAY, days: [{ date: TODAY, branch_id: null, tz: 'Asia/Bishkek', source: 'unconfigured', ...off }] } };
+                }
+                return previous(endpoint, options);
+            });
+        };
+
+        test('is offered the hours of the branch, saved in one press and without a question', async () => {
+            unset([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day_of_week: day, intervals: day ? hours.intervals : [], breaks: [] })));
+            renderEditor();
+            await openWeek();
+            expect(screen.getByText('Часы филиала: Пн–Сб 10:00–19:00 · Вс выходной')).toBeTruthy();
+            // Two empty weeks of days and the only branch are not shown above the form.
+            expect(screen.queryByText('График не задан')).toBeNull();
+            expect(screen.queryByText('Центр')).toBeNull();
+            fireEvent.press(screen.getByTestId('schedule-offer-save'));
+            await waitFor(() => expect(post).toHaveBeenCalledWith({
+                kind: 'week', from: TODAY, branchId: BRANCH, expectedRevision: 0, days: { ...WEEK, '6': hours },
+            }));
+            expect(mockConfirm).not.toHaveBeenCalled();
+        });
+
+        test('a changed offer is saved by the button under the days', async () => {
+            unset([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day_of_week: day, intervals: day ? hours.intervals : [], breaks: [] })));
+            renderEditor();
+            await openWeek();
+            removeFirstRange('6');
+            expect(screen.queryByTestId('schedule-offer-save')).toBeNull();
+            fireEvent.press(screen.getByText('Сохранить график'));
+            await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ days: WEEK })));
+            expect(mockConfirm).not.toHaveBeenCalled();
+        });
+
+        test('a branch without hours: the empty week with its hint', async () => {
+            unset([]);
+            renderEditor();
+            await openWeek();
+            expect(screen.getByText('График не задан: укажите часы для рабочих дней.')).toBeTruthy();
+            expect(screen.queryByTestId('schedule-offer-save')).toBeNull();
+        });
+    });
+
     test('a removed working day is named; a declined question saves nothing', async () => {
         mockConfirm.mockResolvedValue(false);
         renderEditor();

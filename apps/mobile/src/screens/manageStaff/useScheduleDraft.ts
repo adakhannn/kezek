@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cycleForEditing, wholeCycle } from '@shared-client/scheduleCycle';
 
-import { fetchScheduleDraft } from './api';
-import { draftDays, emptyWeek, sameDays } from './explicitSchedule';
+import { fetchBranchSchedule, fetchScheduleDraft } from './api';
+import { draftDays, emptyWeek, hasWorkingDays, sameDays, weekFromBranchHours } from './explicitSchedule';
 import type { WeekPlan } from './types';
 
 /** A shift cycle being edited: `start` is its day 1 (may be past), `days` are '1'..'length' (20261231350000). */
@@ -27,6 +27,15 @@ function readWeek(value: { days?: unknown; cycleLength?: number | null; cycleSta
     return days ? { days } : null;
 }
 
+/** Nothing is set and nothing is planned: the first schedule of this master. */
+const isFirst = (current: ScheduleBase, planned: ScheduleBase[]) => current.source === 'unconfigured' && planned.length === 0;
+
+/** The hours of the branch as a master's week; null when there are none, or they could not be read. */
+async function branchWeek(bizId: string, branchId: string): Promise<WeekPlan | null> {
+    const week = weekFromBranchHours(await fetchBranchSchedule(bizId, branchId).catch(() => []));
+    return hasWorkingDays(week) ? week : null;
+}
+
 /** The week in force on `date`: the planned one with the latest start, else the current one. */
 function baseOn(current: ScheduleBase, planned: ScheduleBase[], date: string): ScheduleBase {
     return planned.filter((week) => !!week.from && week.from <= date).pop() ?? current;
@@ -35,7 +44,8 @@ function baseOn(current: ScheduleBase, planned: ScheduleBase[], date: string): S
 /**
  * The editor's working copy: it always starts from the schedule in force and never from an empty
  * form (B-013: an empty week was published over a working one). Until the schedule is read `base`
- * is null and there is nothing to save; a failed read gives `error` and `reload`.
+ * is null and there is nothing to save; a failed read gives `error` and `reload`. A master without
+ * any schedule is offered the hours of the branch (`offer`), as on the website.
  * `date`: the business day the schedule is read for; null until it is known. `start`: the day a week
  * is to start on; from a planned week's start on, that week is the one being changed.
  */
@@ -55,6 +65,7 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
     const [branchId, setBranchId] = useState(homeBranchId);
     const [mode, setMode] = useState<'week' | 'cycle'>('week');
     const [cycle, setCycle] = useState<CycleDraft | null>(null);
+    const [offer, setOffer] = useState<WeekPlan | null>(null);
     const sequence = useRef(0);
     const startRef = useRef(start);
     useEffect(() => { startRef.current = start; }, [start]);
@@ -87,7 +98,10 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
                 dayOff: draft.time_off_kind === 'day_off',
             };
             const shown = baseOn(current, planned, startRef.current);
-            setDays(shown.days);
+            const offered = kind === 'week' && isFirst(current, planned) ? await branchWeek(bizId, shown.branchId) : null;
+            if (requestId !== sequence.current) return;
+            setOffer(offered);
+            setDays(offered ?? shown.days);
             setBranchId(shown.branchId);
             setCycle(shown.cycle ?? null);
             setMode(shown.cycle ? 'cycle' : 'week');
@@ -119,6 +133,10 @@ export function useScheduleDraft({ bizId, staffId, kind, date, start, branchIds,
     };
     return {
         base,
+        /** The first regular schedule of this master. */
+        first: kind === 'week' && !!ready && isFirst(ready.current, ready.planned),
+        /** The branch hours put into the form of a master without a schedule. */
+        offer,
         planned: ready?.planned ?? [],
         error: failure && failure.key === key ? failure.error : null,
         days,

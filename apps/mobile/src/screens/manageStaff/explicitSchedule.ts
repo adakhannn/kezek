@@ -1,5 +1,6 @@
 import { isCycleLength } from '@shared-client/scheduleCycle';
 
+import type { MobileI18nKey, Translate } from '../../i18n';
 import type { BranchHoursWire } from './api';
 import type { ScheduleDayPlan, TimeOff, TimeRange, WeekPlan } from './types';
 
@@ -79,6 +80,28 @@ export function groupWeek(week: WeekPlan): { from: string; to: string; intervals
         else groups.push({ from: key, to: key, intervals });
     }
     return groups;
+}
+
+/** The short names of the ISO weekdays: «Пн» … «Вс». */
+export const ISO_DAY_KEYS: Record<string, MobileI18nKey> = {
+    '1': 'manageStaff.staff.schedule.dayOfWeek.monday',
+    '2': 'manageStaff.staff.schedule.dayOfWeek.tuesday',
+    '3': 'manageStaff.staff.schedule.dayOfWeek.wednesday',
+    '4': 'manageStaff.staff.schedule.dayOfWeek.thursday',
+    '5': 'manageStaff.staff.schedule.dayOfWeek.friday',
+    '6': 'manageStaff.staff.schedule.dayOfWeek.saturday',
+    '7': 'manageStaff.staff.schedule.dayOfWeek.sunday',
+};
+
+/** «10:00–15:00, 16:00–19:00». */
+export const rangesText = (items: TimeRange[]) => items.map((range) => `${range.start}–${range.end}`).join(', ');
+
+/** The week in words, a line per group: «Пн–Пт 10:00–19:00», «Сб 10:00–15:00», «Вс выходной». */
+export function weekInWords(week: WeekPlan, t: Translate): string[] {
+    return groupWeek(week).map(({ from, to, intervals }) => {
+        const days = from === to ? t(ISO_DAY_KEYS[from]) : `${t(ISO_DAY_KEYS[from])}–${t(ISO_DAY_KEYS[to])}`;
+        return `${days} ${intervals.length ? rangesText(intervals) : t('manageStaff.scheduling.off').toLowerCase()}`;
+    });
 }
 
 export function sameDays(a: WeekPlan, b: WeekPlan): boolean {

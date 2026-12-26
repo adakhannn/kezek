@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enUS, ru } from 'date-fns/locale';
+import { launchPlan } from '@shared-client/launchSteps';
 
 import { refreshBookingsToDecide } from '../../../components/bookingsToDecide';
 import BookingsToDecideSection from '../../../components/BookingsToDecideSection';
@@ -18,6 +19,7 @@ import Section from '../../../components/ui/Section';
 import StatTile, { StatGrid } from '../../../components/ui/StatTile';
 import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
+import { useScreenFocused } from '../../../hooks/useScreenFocused';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n';
 import { formatKyDate } from '../../../i18n/kyDate';
 import type { Locale } from '../../../i18n/locale';
@@ -31,7 +33,7 @@ import { BookingLinkSection } from './BookingLinkSection';
 import { KezekMonthCard } from './KezekMonthCard';
 import { LaunchChecklistSection } from './LaunchChecklistSection';
 import { OwnerRankingsSection } from './OwnerRankingsSection';
-import { homeFocus, launchStepsFirst, QUICK_ACTIONS, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
+import { homeFocus, launchTold, QUICK_ACTIONS, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
 import { useOverview } from './useOverview';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -73,9 +75,12 @@ const METRICS: { key: keyof Pick<DashboardOverview, 'bookingsToday' | 'staffActi
     { key: 'branchesCount', title: 'ops.home.kpi.branches', hint: 'ops.home.kpi.branchesHint', action: 'ops.home.kpi.branchesList', section: 'branches', icon: 'business' },
 ];
 
-const FOCUS_ICON = { warning: 'alert-circle', info: 'information-circle', success: 'checkmark-circle' } as const;
+const FOCUS_ICON = { info: 'information-circle', success: 'checkmark-circle' } as const;
 
-/** The website's /dashboard: today's numbers, the main focus, quick links, setup steps and the rating formula. */
+/**
+ * The website's /dashboard: today's numbers, the main focus, quick links, launch steps and the rating formula. Before the first client there
+ * are no zeros and no reports, only what brings that client: the steps, then the link to send.
+ */
 export default function ManageOverviewScreen() {
     const navigation = useNavigation<Nav>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageOverview'>>();
@@ -84,6 +89,11 @@ export default function ManageOverviewScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const queryClient = useQueryClient();
     const query = useOverview(params.bizId, { enabled: business.ready, rereadUntil: 'done', choose: true });
+    // The link for clients is on this page: once it is seen here, nobody has to be told about it after the next save. Under a form this page
+    // is read again too, and then it is the form that tells (useLaunchGuide).
+    const focused = useScreenFocused();
+    const bookable = query.data?.launchChecklist.bookable;
+    useEffect(() => { if (bookable && focused) launchTold(params.bizId); }, [bookable, focused, params.bizId]);
 
     const routeParams: ManageRouteParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
     const openSection = async (section: DashboardSection) => {
@@ -105,9 +115,7 @@ export default function ManageOverviewScreen() {
 
     const data = query.data;
     const focus = homeFocus(data);
-    const focusStep = focus.step;
-    const tone = colors.tone[focus.tone];
-    const stepsFirst = launchStepsFirst(data.launchChecklist);
+    const { stage } = launchPlan(data.launchChecklist);
     const launchSteps = (
         <LaunchChecklistSection
             checklist={data.launchChecklist}
@@ -117,6 +125,45 @@ export default function ManageOverviewScreen() {
             onChanged={() => void query.refetch()}
         />
     );
+    const focusCard = focus ? (
+        <Card variant="plain" padding="md" style={styles.focus} testID={`overview-focus-${focus.kind}`}>
+            <View style={styles.focusHead}>
+                <View style={[styles.focusIcon, { backgroundColor: colors.tone[focus.tone].bg }]}>
+                    <Ionicons name={FOCUS_ICON[focus.tone]} size={20} color={colors.tone[focus.tone].fg} />
+                </View>
+                <Text style={styles.focusTitle} accessibilityRole="header">
+                    {t(focus.titleKey)}{focus.count != null ? ` · ${focus.count}` : ''}
+                </Text>
+            </View>
+            <Text style={ui.muted}>{t(focus.description.key, focus.description.params)}</Text>
+            <Button
+                title={t(focus.ctaKey)}
+                onPress={() => void openSection(focus.section)}
+                fullWidth
+                style={styles.focusButton}
+                testID="overview-focus-cta"
+            />
+        </Card>
+    ) : null;
+    const quickActions = bookable ? (
+        <Section title={t('ops.home.quick.title')}>
+            <ListGroup inset>
+                {QUICK_ACTIONS.map((action) => (
+                    <ListRow
+                        key={action.key}
+                        icon={action.icon as keyof typeof Ionicons.glyphMap}
+                        title={t(action.title)}
+                        subtitle={t(action.hint)}
+                        onPress={() => void openSection(action.section)}
+                        testID={`overview-quick-${action.key}`}
+                    />
+                ))}
+            </ListGroup>
+        </Section>
+    ) : null;
+    const bookingLink = (first: boolean) => (data.bookingLink ? (
+        <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable} first={first} />
+    ) : null);
     // Audit P2: the work index only where the city's ranking is open, as the website's /dashboard.
     const weights = data.workIndexOpen === true ? data.ratingWeights : null;
     const onRefresh = async () => {
@@ -124,6 +171,28 @@ export default function ManageOverviewScreen() {
         refreshBookingsToDecide(queryClient);
         try { await query.refetch(); } finally { setRefreshing(false); }
     };
+
+    if (data.hadClients === false) {
+        return (
+            <Screen refreshing={refreshing} onRefresh={onRefresh} testID="manage-overview-screen">
+                <Text style={styles.heroName} numberOfLines={2} testID="overview-first-steps">{data.bizName || params.bizName || t('ops.home.defaultBizName')}</Text>
+                {bookable ? bookingLink(true) : null}
+                {launchSteps}
+                {bookable ? (
+                    <Button
+                        title={t('ops.bookings.new')}
+                        onPress={() => navigation.navigate('ManageNewBooking', routeParams)}
+                        variant="outline"
+                        leadingIcon={<Ionicons name="add" size={20} color={colors.text.primary} />}
+                        fullWidth
+                        testID="overview-new-booking"
+                    />
+                ) : null}
+                {focusCard}
+                {quickActions}
+            </Screen>
+        );
+    }
 
     return (
         <Screen refreshing={refreshing} onRefresh={onRefresh} testID="manage-overview-screen">
@@ -135,7 +204,7 @@ export default function ManageOverviewScreen() {
 
             <BookingsToDecideSection bizId={params.bizId} timezone={data.timezone} />
 
-            {stepsFirst ? launchSteps : null}
+            {stage === 'advice' ? null : launchSteps}
 
             <StatGrid>
                 {METRICS.map((metric) => (
@@ -154,50 +223,13 @@ export default function ManageOverviewScreen() {
 
             <KezekMonthCard stats={data.kezekMonth} />
 
-            {/* The steps above already say what the setup card would. */}
-            {stepsFirst && focus.kind === 'setup' ? null : (
-                <Card variant="plain" padding="md" style={styles.focus} testID={`overview-focus-${focus.kind}`}>
-                    <View style={styles.focusHead}>
-                        <View style={[styles.focusIcon, { backgroundColor: tone.bg }]}>
-                            <Ionicons name={FOCUS_ICON[focus.tone]} size={20} color={tone.fg} />
-                        </View>
-                        <Text style={styles.focusTitle} accessibilityRole="header">
-                            {t(focus.titleKey)}{focus.count != null ? ` · ${focus.count}` : ''}
-                        </Text>
-                    </View>
-                    <Text style={ui.muted}>{t(focus.description.key, focus.description.params)}</Text>
-                    <Button
-                        title={t(focus.ctaKey)}
-                        onPress={() => (focusStep ? openLaunchTarget(navigation, routeParams, focusStep) : void openSection(focus.section))}
-                        fullWidth
-                        style={styles.focusButton}
-                        testID="overview-focus-cta"
-                    />
-                </Card>
-            )}
+            {focusCard}
 
-            {stepsFirst ? null : (
-                <Section title={t('ops.home.quick.title')}>
-                    <ListGroup inset>
-                        {QUICK_ACTIONS.map((action) => (
-                            <ListRow
-                                key={action.key}
-                                icon={action.icon as keyof typeof Ionicons.glyphMap}
-                                title={t(action.title)}
-                                subtitle={t(action.hint)}
-                                onPress={() => void openSection(action.section)}
-                                testID={`overview-quick-${action.key}`}
-                            />
-                        ))}
-                    </ListGroup>
-                </Section>
-            )}
+            {quickActions}
 
-            {stepsFirst ? null : launchSteps}
+            {stage === 'advice' ? launchSteps : null}
 
-            {data.bookingLink ? (
-                <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} bookable={data.launchChecklist.bookable} />
-            ) : null}
+            {bookingLink(false)}
 
             {data.reviewRequests ? (
                 <Card variant="plain" padding="md" testID="overview-review-requests">

@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { isPhoneIncomplete } from '@shared-client/phoneInput';
+import { isPhoneIncomplete, readablePhone } from '@shared-client/phoneInput';
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 
 import Button from '../../../components/ui/Button';
@@ -20,6 +20,7 @@ import { colors } from '../../../constants/colors';
 import { layout, radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
+import { supabase } from '../../../lib/supabase';
 import type { RootStackParamList } from '../../../navigation/types';
 import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
 import { LoadError } from '../opsKit/ui';
@@ -148,10 +149,28 @@ function contactsFrom(data: Partial<ContactFields> | null | undefined): Record<k
     };
 }
 
+type KnownNumber = { phone: string; label: string };
+
+/** One press instead of typing a number Kezek knows already. */
+function NumberOffer({ known, onTake, testID }: { known: KnownNumber | null; onTake: (phone: string) => void; testID: string }) {
+    return known ? <Button title={known.label} onPress={() => onTake(known.phone)} variant="outline" size="sm" testID={testID} /> : null;
+}
+
+/** The phone of the owner's own profile. */
+async function readOwnPhone(): Promise<string | null> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return null;
+    const { data, error } = await supabase.from('profiles').select('phone').eq('id', session.user.id).maybeSingle();
+    if (error) throw error;
+    return (data as { phone: string | null } | null)?.phone ?? null;
+}
+
 function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSettings }) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [form, setForm] = useState(() => contactsFrom(initial));
+    // Offered while the business has none; when it cannot be read there is simply no button.
+    const { data: ownPhone } = useQuery({ queryKey: ['own-phone'], queryFn: readOwnPhone, enabled: !initial.contact_phone });
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<Message>(null);
 
@@ -182,22 +201,32 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
         }
     };
 
+    const offer = (field: keyof ContactFields): KnownNumber | null => {
+        if (form[field]) return null;
+        if (field === 'contact_phone') return ownPhone ? { phone: ownPhone, label: t('catalog.business.contactSettings.useMine', { phone: readablePhone(ownPhone) }) } : null;
+        return form.contact_phone && !isPhoneIncomplete(form.contact_phone)
+            ? { phone: form.contact_phone, label: t('catalog.business.contactSettings.sameNumber') }
+            : null;
+    };
+
     return (
         <View style={styles.block}>
             {/* A page section like «Часовой пояс» below, not a small form eyebrow. */}
             <Section title={t('catalog.business.contactSettings.heading')} caption={t('catalog.business.contactSettings.description')}>
                 <FieldGroup>
                     {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (keyboard === 'phone-pad' ? (
-                        <PhoneField
-                            key={field}
-                            label={t(label)}
-                            value={form[field]}
-                            onChangeText={(value) => setForm((current) => ({ ...current, [field]: value }))}
-                            hint={hint ? t(hint) : undefined}
-                            foreignHint={field === 'contact_phone'}
-                            autoComplete="off"
-                            testID={`settings-${field}`}
-                        />
+                        <View key={field} style={styles.phone}>
+                            <PhoneField
+                                label={t(label)}
+                                value={form[field]}
+                                onChangeText={(value) => setForm((current) => ({ ...current, [field]: value }))}
+                                hint={hint ? t(hint) : undefined}
+                                foreignHint={field === 'contact_phone'}
+                                autoComplete="off"
+                                testID={`settings-${field}`}
+                            />
+                            <NumberOffer known={offer(field)} onTake={(phone) => setForm((current) => ({ ...current, [field]: phone }))} testID={`settings-${field}-offer`} />
+                        </View>
                     ) : (
                         <FormField
                             key={field}
@@ -524,6 +553,7 @@ function TimeZoneForm({ bizId, initial }: { bizId: string; initial: string }) {
 
 const styles = StyleSheet.create({
     block: { gap: space.md },
+    phone: { gap: space.sm },
     hint: { ...typeScale.caption, color: colors.text.secondary },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.surface.overlay },
     sheet: {

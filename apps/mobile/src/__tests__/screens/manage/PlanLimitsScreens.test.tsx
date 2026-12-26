@@ -73,7 +73,7 @@ describe('staff list and the plan', () => {
         for (const planLimits of [{ ...LIMITS, launched: false }, { ...LIMITS, active_staff: null }, undefined, null]) {
             api.mockImplementation(async () => staffList(planLimits) as never);
             const view = renderWithClient(<ManageStaffListScreen />);
-            expect(await screen.findByText('Бакыт Уулу', undefined, { timeout: 5000 })).toBeTruthy();
+            expect(await screen.findByText('Мастер 0', undefined, { timeout: 5000 })).toBeTruthy();
             expect(screen.queryByTestId('manage-staff-plan-limit')).toBeNull();
             view.unmount();
         }
@@ -88,7 +88,8 @@ describe('staff list and the plan', () => {
             });
         });
         renderWithClient(<ManageStaffListScreen />);
-        fireEvent.press(await screen.findByText('Восстановить', undefined, { timeout: 5000 }));
+        fireEvent.press(await screen.findByTestId('manage-staff-hidden', undefined, { timeout: 5000 }));
+        fireEvent.press(screen.getByText('Восстановить'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Лимит мастеров',
             message: 'Лимит активных мастеров на тарифе «Студия»: 5. Перейдите на тариф «Команда» или отключите мастера.',
