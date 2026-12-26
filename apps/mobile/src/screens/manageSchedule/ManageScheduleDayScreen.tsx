@@ -20,9 +20,9 @@ import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
 import { cancelTimeOff, endTimeOffEarly, fetchBranchSchedule, fetchScheduleContext, fetchScheduleSnapshot, fetchTimeOff, publishSchedule, resetScheduleDay } from '../manageStaff/api';
+import DayHoursFields from '../manageStaff/DayHoursFields';
 import { staffErrorMessage } from '../manageStaff/errors';
-import { RangesEditor } from '../manageStaff/ExplicitScheduleEditor';
-import { canEndTimeOffEarly, weekFromBranchHours } from '../manageStaff/explicitSchedule';
+import { branchFit, branchHoursOn, canEndTimeOffEarly, rangesText } from '../manageStaff/explicitSchedule';
 import { staffQueryKeys } from '../manageStaff/queryKeys';
 import ScheduleConflictList, { scheduleConflictsOf } from '../manageStaff/ScheduleConflictList';
 import type { EffectiveDay, TimeOff, TimeRange } from '../manageStaff/types';
@@ -109,7 +109,7 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
     const refetchBranchHours = branchHours.refetch;
     // Back from the branch page its new hours are read again.
     useFocusEffect(useCallback(() => { if (branchId) void refetchBranchHours(); }, [branchId, refetchBranchHours]));
-    const branchOpen = branchHours.data ? weekFromBranchHours(branchHours.data)[String(isoWeekdayOfYmd(date))].intervals : null;
+    const branchOpen = branchHours.data ? branchHoursOn(branchHours.data, isoWeekdayOfYmd(date)) : null;
     const [chosenIntervals, setIntervals] = useState<TimeRange[] | null>(working ? state.day.intervals : null);
     const intervals = chosenIntervals ?? (branchOpen?.length ? branchOpen : [{ start: '10:00', end: '19:00' }]);
     const [breaks, setBreaks] = useState<TimeRange[]>(working ? state.day.breaks : []);
@@ -135,6 +135,11 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
         if (!intervals.length) { setError(t('manageStaff.scheduleForm.timesRequired')); return; }
         if ([...intervals, ...breaks].some((range) => !range.start || !range.end)) { setError(t('manageStaff.scheduleForm.timesRequired')); return; }
         if (!branchId) { setError(t('manageStaff.scheduleForm.saveError')); return; }
+        const fit = branchOpen ? branchFit(branchOpen, { intervals, breaks }) : 'ok';
+        if (branchOpen && fit !== 'ok') {
+            setError(fit === 'closed' ? t('teamSchedule.branchClosed') : t('manageStaff.scheduleForm.outsideBranch', { hours: rangesText(branchOpen) }));
+            return;
+        }
         setBusy(true);
         try {
             await publishSchedule(bizId, staffId, { kind: 'day', from: date, branchId, expectedRevision: state.revision, days: { day: { intervals, breaks } } });
@@ -187,13 +192,10 @@ function DayForm({ state, onDone, onReload }: { state: DayState; onDone: (notice
                             action={<Button title={t('teamSchedule.branchHoursOpen')} size="sm" variant="outline" disabled={busy}
                                 onPress={() => navigation.navigate('ManageBranchSchedule', { bizId, bizName: params.bizName, branchId })} />} />
                     ) : branchOpen ? (
-                        <Text style={ui.muted}>{t('teamSchedule.branchOpen', { hours: branchOpen.map((range) => `${range.start}–${range.end}`).join(', ') })}</Text>
+                        <Text style={ui.muted}>{t('teamSchedule.branchOpen', { hours: rangesText(branchOpen) })}</Text>
                     ) : null}
-                    <RangesEditor label={t('manageStaff.scheduling.work')} ranges={intervals} disabled={busy}
-                        onChange={(next) => { setIntervals(next); if (!next.length) setBreaks([]); clear(); }} />
-                    {intervals.length ? (
-                        <RangesEditor label={t('manageStaff.scheduling.breaks')} ranges={breaks} disabled={busy} onChange={(next) => { setBreaks(next); clear(); }} />
-                    ) : null}
+                    <DayHoursFields day={{ intervals, breaks }} name={t('teamSchedule.modeWork')} disabled={busy}
+                        onChange={(next) => { setIntervals(next.intervals); setBreaks(next.breaks); clear(); }} />
                 </View>
             ) : null}
             {mode === 'off' ? (

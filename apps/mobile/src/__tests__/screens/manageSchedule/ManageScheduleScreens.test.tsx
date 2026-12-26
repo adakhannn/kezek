@@ -70,6 +70,7 @@ function fallback(endpoint: string) {
     if (endpoint.startsWith('/api/dashboard/schedule/week')) return { ok: true, data: WEEK };
     if (endpoint.startsWith('/api/bookings/to-decide')) return { ok: true, bookings: [], total: 0 };
     if (endpoint.includes('/branches/closures')) return { ok: true, data: { available: true, today: TODAY, items: [] } };
+    if (endpoint.startsWith('/api/branches/')) return { ok: true, data: { schedule: [0, 1, 2, 3, 4, 5, 6].map((day_of_week) => ({ day_of_week, intervals: [{ start: '09:00', end: '21:00' }], breaks: [] })) } };
     return { ok: true, data: {} };
 }
 const httpError = (status: number, details: Record<string, unknown>) => Object.assign(new Error(String(details.message ?? 'x')), { status, details });
@@ -176,6 +177,16 @@ describe('the day card', () => {
         expect(await screen.findByText('Филиал в этот день закрыт — сначала откройте его часы.', {}, { timeout: 5000 })).toBeTruthy();
         fireEvent.press(screen.getByText('Настроить часы филиала'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageBranchSchedule', { bizId: BASE.bizId, bizName: BASE.bizName, branchId: BRANCH });
+    });
+
+    test('hours outside the branch are refused before saving', async () => {
+        open(TODAY, [day(TODAY, works)], (endpoint) => (endpoint === `/api/branches/${BRANCH}/schedule`
+            ? { ok: true, data: { schedule: [{ day_of_week: 3, intervals: [{ start: '12:00', end: '18:00' }], breaks: [] }] } } : undefined));
+        expect(await screen.findByText('Филиал работает: 12:00–18:00', {}, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('day-card-save'));
+        expect(await screen.findByText('Часы мастера должны быть внутри часов филиала: 12:00–18:00.')).toBeTruthy();
+        expect(writes()).toEqual([]);
+        expect(mockPopTo).not.toHaveBeenCalled();
     });
 
     test('another branch for that date only, chosen in the card', async () => {

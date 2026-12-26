@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { closedDayText } from '@shared-client/branchClosures';
 import { NO_SCHEDULE_CONFLICTS } from '@shared-client/scheduleConflicts';
 import {
@@ -11,7 +13,6 @@ import {
 
 import { refreshBookingsToDecide } from '../../components/bookingsToDecide';
 import SegmentedTabs from '../../components/SegmentedTabs';
-import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import ButtonRow from '../../components/ui/ButtonRow';
 import ErrorState from '../../components/ui/ErrorState';
@@ -23,8 +24,11 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
+import { useRereadOnReturn } from '../../hooks/useRereadOnReturn';
 import { useLanguage } from '../../i18n';
+import type { RootStackParamList } from '../../navigation/types';
 import { isoWeekdayOfYmd } from '../../utils/businessWeek';
+import { weekdayName } from '../manage/catalog/WeekdayChips';
 import {
     cancelTimeOff,
     endTimeOffEarly,
@@ -34,29 +38,25 @@ import {
     publishSchedule,
     resetScheduleDay,
 } from './api';
+import DayPlanFields from './DayPlanFields';
 import { staffErrorMessage } from './errors';
 import {
-    canEndTimeOffEarly, hasWorkingDays, ISO_DAY_KEYS, lostWorkDays, rangesText, sameDays, shiftYmd, validPublishSchedule, validTimeOff, weekFromBranchHours, weekInWords,
+    branchFit, branchHoursOn, canEndTimeOffEarly, hasWorkingDays, ISO_DAY_KEYS, lostWorkDays, rangesText, sameDays, shiftYmd, startingHours,
+    validPublishSchedule, validTimeOff, weekFromBranchHours, weekInWords,
 } from './explicitSchedule';
+import { staffQueryKeys } from './queryKeys';
 import ScheduleConflictList, { scheduleConflictsOf } from './ScheduleConflictList';
-import type { ScheduleDayPlan, ScheduleSnapshot, TimeOff, TimeRange } from './types';
-import { Badge, DateStepper, OptionList, TimeField, dmy, ui } from './ui';
+import type { ScheduleSnapshot, TimeOff, WeekPlan } from './types';
+import { Badge, DateStepper, OptionList, dmy, ui } from './ui';
 import { useCloseDays } from './useCloseDays';
 import { useScheduleDraft, type CycleDraft, type ScheduleBase } from './useScheduleDraft';
 
-const isStale = (error: unknown) => (error as { details?: { error?: string } } | null)?.details?.error === 'SCHEDULE_STALE';
+const errorCode = (error: unknown) => (error as { details?: { error?: string } } | null)?.details?.error;
 
-type Notice = { variant: 'success' | 'info' | 'danger'; message: string; stale?: boolean };
+/** `stale`: read the schedule again; `branch`: the hours of the branch are in the way, with the button to them. */
+type Notice = { variant: 'success' | 'info' | 'danger'; message: string; stale?: boolean; branch?: boolean };
 
 const CYCLE_PREVIEW_DAYS = 14;
-
-/** The hours a new cycle starts from: the first filled working day, else empty times to fill in. */
-function cycleTemplate(days: Record<string, ScheduleDayPlan>): ScheduleDayPlan {
-    const day = Object.keys(days).sort((a, b) => Number(a) - Number(b)).map((key) => days[key])
-        .find((value) => value.intervals.length && value.intervals.every((range) => range.start && range.end));
-    return day ? { intervals: day.intervals.map((range) => ({ ...range })), breaks: day.breaks.map((range) => ({ ...range })) }
-        : { intervals: [{ start: '', end: '' }], breaks: [] };
-}
 
 /**
  * The website's ScheduleEditor: the published
@@ -77,6 +77,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
 }) {
     const { t, locale } = useLanguage();
     const { confirm } = useConfirm();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const [from, setFrom] = useState<string | null>(null);
     const [snapshot, setSnapshot] = useState<ScheduleSnapshot | null>(null);
     const [loading, setLoading] = useState(true);
@@ -118,14 +119,19 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
     });
     const { base, days, setDays, branchId, setBranchId, mode, cycle } = draft;
     const cycleMode = kind === 'week' && mode === 'cycle' && !!cycle;
+    // The open hours of the branch stand by the days they differ from; when they could not be read the server alone checks them.
+    const branchHours = useQuery({ queryKey: staffQueryKeys.branchHours(bizId, branchId), queryFn: () => fetchBranchSchedule(bizId, branchId), enabled: !!branchId });
+    useRereadOnReturn(true, branchHours.refetch);
+    const branchRows = branchHours.data ?? null;
+    const openOn = (key: string) => (branchRows ? branchHoursOn(branchRows, key === 'day' ? isoWeekdayOfYmd(draftFrom) : Number(key)) : null);
     // «Свой цикл» stays chosen even while its days happen to look like 2/2.
     const [customChosen, setCustomChosen] = useState(false);
     const preset: CyclePreset = cycle ? (customChosen ? 'custom' : cyclePresetOf(cycle.days, cycle.length)) : '2/2';
 
     const clearMessages = () => { setNotice(null); setConflicts(NO_SCHEDULE_CONFLICTS); };
-    const changeDay = (key: string, value: ScheduleDayPlan) => {
-        if (cycleMode) draft.setCycle((current) => (current ? { ...current, days: { ...current.days, [key]: value } } : current));
-        else setDays((current) => ({ ...current, [key]: value }));
+    const changeDays = (changed: WeekPlan) => {
+        if (cycleMode) draft.setCycle((current) => (current ? { ...current, days: { ...current.days, ...changed } } : current));
+        else setDays((current) => ({ ...current, ...changed }));
         clearMessages();
     };
     /** A cycle's first day decides the date it is saved from: that day, or today when it is past. */
@@ -138,7 +144,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
         if (saving || next === mode || !snapshot) return;
         draft.setMode(next);
         clearMessages();
-        if (next === 'cycle') changeCycle(cycle ?? { length: 4, start: draftFrom || snapshot.today, days: presetCycleDays(2, 2, cycleTemplate(days)) });
+        if (next === 'cycle') changeCycle(cycle ?? { length: 4, start: draftFrom || snapshot.today, days: presetCycleDays(2, 2, startingHours(Object.values(days))) });
         else setDraftFrom(snapshot.today);
     };
     const choosePreset = (next: CyclePreset) => {
@@ -146,7 +152,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
         setCustomChosen(next === 'custom');
         if (next === 'custom') return;
         const { work, off } = CYCLE_PRESETS[next];
-        changeCycle({ ...cycle, length: work + off, days: presetCycleDays(work, off, cycleTemplate(cycle.days)) });
+        changeCycle({ ...cycle, length: work + off, days: presetCycleDays(work, off, startingHours(Object.values(cycle.days))) });
     };
     const resize = (length: number) => {
         if (cycle && length >= CYCLE_MIN_LENGTH && length <= CYCLE_MAX_LENGTH) changeCycle({ ...cycle, length, days: resizeCycle(cycle.days, length) });
@@ -168,14 +174,45 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
     const reloadAll = async () => { clearMessages(); await Promise.all([refresh(), draft.reload()]); };
     const failed = (error: unknown) => {
         setConflicts(scheduleConflictsOf(error));
-        setNotice({ variant: 'danger', message: staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t), stale: isStale(error) });
+        setNotice({
+            variant: 'danger',
+            message: staffErrorMessage(error, t('manageStaff.scheduleForm.saveError'), t),
+            stale: errorCode(error) === 'SCHEDULE_STALE',
+            branch: errorCode(error) === 'SCHEDULE_OUTSIDE_BRANCH_HOURS',
+        });
+    };
+
+    /** What the server would refuse because of the hours of the branch, the days named; '' when they fit or are not known. */
+    const outsideBranch = (): string => {
+        if (!branchRows) return '';
+        if (cycleMode && cycle) {
+            // A cycle walks over the weekdays: a day must fit the branch on one of them.
+            const open = branchRows.flatMap((row) => row.intervals ?? []);
+            const outside = Object.keys(cycle.days).filter((key) => branchFit(open, cycle.days[key]) !== 'ok');
+            return outside.length ? t('manageStaff.scheduleCycle.outsideDays', { days: outside.map(cycleDayName).join(', ') }) : '';
+        }
+        const fits = Object.keys(days).map((key) => ({ key, fit: branchFit(openOn(key) ?? [], days[key]) }));
+        const closed = fits.filter(({ fit }) => fit === 'closed');
+        const outside = fits.filter(({ fit }) => fit === 'outside');
+        if (kind === 'day') {
+            if (closed.length) return t('teamSchedule.branchClosed');
+            return outside.length ? t('manageStaff.scheduleForm.outsideBranch', { hours: rangesText(openOn('day') ?? []) }) : '';
+        }
+        const named = (items: { key: string }[]) => items.map(({ key }) => t(ISO_DAY_KEYS[key])).join(', ');
+        return [
+            closed.length ? t('manageStaff.scheduleForm.weekClosedDays', { days: named(closed) }) : '',
+            outside.length ? t('manageStaff.scheduleForm.weekOutsideDays', { days: named(outside) }) : '',
+        ].filter(Boolean).join(' ');
     };
 
     const fillFromBranch = async () => {
         setSaving(true); clearMessages();
         try {
             const rows = await fetchBranchSchedule(bizId, branchId);
-            if (!rows.length) throw new Error(t('manageStaff.scheduleForm.noBranchHours'));
+            if (!rows.length) {
+                setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.noBranchHours'), branch: true });
+                return;
+            }
             setDays(weekFromBranchHours(rows));
             setNotice({ variant: 'info', message: t('manageStaff.scheduleForm.branchFilled') });
         } catch (error) {
@@ -241,6 +278,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
         }
         if (!validPublishSchedule(body)) { setNotice({ variant: 'danger', message: t('manageStaff.scheduling.invalid') }); return; }
         if (draftFrom < snapshot.today) { setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.pastError') }); return; }
+        const refused = outsideBranch();
+        if (refused) { setNotice({ variant: 'danger', message: refused, branch: true }); return; }
         if (!await confirmSave()) return;
         setSaving(true);
         try {
@@ -286,8 +325,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
             await Promise.all([refresh(), draft.reload()]);
             setNotice({ variant: 'success', message: t('manageStaff.scheduleForm.dayResetSaved', { date: dmy(draftFrom) }) });
         } catch (error) {
-            const code = (error as { details?: { error?: string } } | null)?.details?.error;
-            if (code === 'SCHEDULE_WEEK_REQUIRED') setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.weekRequired') });
+            if (errorCode(error) === 'SCHEDULE_WEEK_REQUIRED') setNotice({ variant: 'danger', message: t('manageStaff.scheduleForm.weekRequired') });
             else failed(error);
         } finally { setSaving(false); }
     };
@@ -304,6 +342,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
     const busy = saving || loading;
     const canCloseLater = conflicts.total > 0 && kind === 'day' && !hasWorkingDays(days) && base?.source !== 'absence';
     const branchName = (id: string | null) => branches.find((branch) => branch.id === id)?.name || t('manageStaff.scheduleForm.branchUnavailable');
+    const openBranchHours = () => navigation.navigate('ManageBranchSchedule', { bizId, branchId, branchName: branchName(branchId) });
     const allEmpty = snapshot?.days.every((day) => day.source === 'unconfigured');
     const offered = kind === 'week' && mode === 'week' && draft.offer !== null && sameDays(days, draft.offer);
     const weekSummary = (week: ScheduleBase) => [
@@ -377,7 +416,7 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
                                                 <>
                                                     <Text style={ui.text}>{rangesText(day.intervals)}</Text>
                                                     {day.breaks.length ? <Text style={ui.muted}>{t('manageStaff.scheduling.breaks')}: {rangesText(day.breaks)}</Text> : null}
-                                                    <Text style={ui.muted} numberOfLines={1}>{branchName(day.branch_id)}</Text>
+                                                    {day.branch_id !== homeBranchId ? <Text style={ui.muted} numberOfLines={1}>{branchName(day.branch_id)}</Text> : null}
                                                 </>
                                             ) : day.branch_closed ? (
                                                 <>
@@ -573,20 +612,18 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
                                     size="sm"
                                 />
                             )}
-                            {Object.entries(cycleMode && cycle ? cycle.days : days).map(([key, day]) => (
-                                <View key={key} style={ui.card} testID={`schedule-edit-${key}`}>
-                                    <View style={styles.dayHeader}>
-                                        <Text style={styles.dayTitle}>
-                                            {key === 'day' ? t('manageStaff.scheduleForm.selectedDay') : cycleMode ? cycleDayName(key) : t(ISO_DAY_KEYS[key])}
-                                        </Text>
-                                        {!day.intervals.length ? <StatusPill label={t('manageStaff.scheduling.off')} tone="neutral" /> : null}
-                                    </View>
-                                    <RangesEditor label={t('manageStaff.scheduling.work')} ranges={day.intervals} disabled={saving} onChange={(intervals) => changeDay(key, { intervals, breaks: intervals.length ? day.breaks : [] })} />
-                                    {day.intervals.length ? (
-                                        <RangesEditor label={t('manageStaff.scheduling.breaks')} ranges={day.breaks} disabled={saving} onChange={(breaks) => changeDay(key, { ...day, breaks })} />
-                                    ) : null}
-                                </View>
-                            ))}
+                            <DayPlanFields
+                                key={cycleMode ? 'cycle' : kind}
+                                rows={Object.entries(cycleMode && cycle ? cycle.days : days).map(([key, day]) => ({
+                                    key,
+                                    day,
+                                    name: key === 'day' ? t('manageStaff.scheduleForm.weekWorks') : cycleMode ? cycleDayName(key) : t(weekdayName(Number(key))),
+                                    open: cycleMode ? null : openOn(key),
+                                }))}
+                                onChange={changeDays}
+                                copyable={kind === 'week' && !cycleMode}
+                                disabled={saving}
+                            />
                             {cycleMode && cycle ? (
                                 <View style={ui.card} testID="cycle-preview">
                                     <Text style={ui.label}>{t('manageStaff.scheduleCycle.preview')}</Text>
@@ -613,7 +650,8 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
                             variant={notice.variant}
                             message={canCloseLater ? t('manageStaff.scheduleForm.closeLaterTitle') : notice.message}
                             compact
-                            action={notice.stale ? <Button title={t('manageStaff.form.refresh')} size="sm" variant="outline" onPress={() => void reloadAll()} /> : undefined}
+                            action={notice.stale ? <Button title={t('manageStaff.form.refresh')} size="sm" variant="outline" onPress={() => void reloadAll()} />
+                                : notice.branch ? <Button title={t('teamSchedule.branchHoursOpen')} size="sm" variant="outline" onPress={openBranchHours} /> : undefined}
                         />
                     ) : null}
                     <ScheduleConflictList bizId={bizId} conflicts={conflicts} timezone={snapshot.timezone} busy={saving}
@@ -631,59 +669,6 @@ export function ExplicitScheduleEditor({ bizId, staffId, branches, homeBranchId,
             ) : null}
 
             <TimeOffEditor bizId={bizId} staffId={staffId} timezone={snapshot?.timezone} onChanged={refresh} />
-        </View>
-    );
-}
-
-/** Working hours or breaks of one day: time pairs, removed one by one, up to eight. Also the day card of «График». */
-export function RangesEditor({ label, ranges: items, onChange, disabled }: {
-    label: string;
-    ranges: TimeRange[];
-    onChange: (ranges: TimeRange[]) => void;
-    disabled?: boolean;
-}) {
-    const { t } = useLanguage();
-    return (
-        <View style={styles.ranges}>
-            <Text style={ui.label}>{label}</Text>
-            {items.map((range, index) => (
-                <View key={index} style={ui.row}>
-                    <TimeField
-                        value={range.start}
-                        label={`${label}: ${t('manageStaff.scheduling.start')} ${index + 1}`}
-                        disabled={disabled}
-                        onChange={(start) => onChange(items.map((item, position) => (position === index ? { ...item, start } : item)))}
-                    />
-                    <Text style={ui.muted}>–</Text>
-                    <TimeField
-                        value={range.end}
-                        label={`${label}: ${t('manageStaff.scheduling.end')} ${index + 1}`}
-                        disabled={disabled}
-                        onChange={(end) => onChange(items.map((item, position) => (position === index ? { ...item, end } : item)))}
-                    />
-                    <Pressable
-                        onPress={() => onChange(items.filter((_, position) => position !== index))}
-                        disabled={disabled}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${label}: ${t('manageStaff.scheduling.remove')} ${index + 1}`}
-                        style={({ pressed }) => [styles.remove, pressed ? ui.pressed : null, disabled ? ui.disabled : null]}
-                    >
-                        <Ionicons name="close" size={20} color={colors.tone.danger.fg} />
-                    </Pressable>
-                </View>
-            ))}
-            {items.length < 8 ? (
-                <Button
-                    title={t('manageStaff.scheduling.add')}
-                    onPress={() => onChange([...items, { start: '', end: '' }])}
-                    disabled={disabled}
-                    variant="ghost"
-                    size="sm"
-                    leadingIcon={<Ionicons name="add" size={16} color={colors.tone.accent.fg} />}
-                    textStyle={styles.addText}
-                    style={styles.add}
-                />
-            ) : null}
         </View>
     );
 }
@@ -887,19 +872,6 @@ const styles = StyleSheet.create({
     snapshotDate: { width: 92, gap: space.xxs },
     snapshotBody: { flex: 1, gap: space.xxs },
     tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-    dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-    dayTitle: { ...typeScale.headline, color: colors.text.primary },
-    ranges: { gap: space.sm },
-    remove: {
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radii.md,
-        backgroundColor: colors.tone.danger.bg,
-    },
-    add: { alignSelf: 'flex-start', paddingHorizontal: space.sm },
-    addText: { color: colors.tone.accent.fg },
     reason: { marginBottom: 0 },
     planned: { gap: space.xs, paddingVertical: space.md },
     lengthRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -149,6 +149,32 @@ export function weekFromBranchHours(rows: BranchHoursWire[]): WeekPlan {
     return draft;
 }
 
+/** Opening hours of the branch on an ISO weekday (Sunday = 7); [] when it is closed that day. */
+export function branchHoursOn(rows: BranchHoursWire[], isoDay: number): TimeRange[] {
+    return rows.find((row) => row.day_of_week === isoDay % 7)?.intervals ?? [];
+}
+
+/**
+ * Whether a day fits the open hours of the branch, as publish_staff_schedule checks it: every working range lies inside one opening
+ * range. Times that are not filled in yet are no problem of the branch.
+ */
+export function branchFit(open: TimeRange[], day: ScheduleDayPlan): 'ok' | 'closed' | 'outside' {
+    if (!dayWorks(day)) return 'ok';
+    if (!open.length) return 'closed';
+    return day.intervals.every((work) => !work.start || !work.end || open.some((range) => range.start <= work.start && range.end >= work.end)) ? 'ok' : 'outside';
+}
+
+export const cloneDay = (day: ScheduleDayPlan): ScheduleDayPlan => ({
+    intervals: day.intervals.map((range) => ({ ...range })),
+    breaks: day.breaks.map((range) => ({ ...range })),
+});
+
+/** The hours a day starts from when it becomes a working one: of the first filled working day, else of the branch that day, else empty times to fill in. */
+export function startingHours(days: ScheduleDayPlan[], open?: TimeRange[] | null): ScheduleDayPlan {
+    const filled = days.find((day) => dayWorks(day) && [...day.intervals, ...day.breaks].every((range) => range.start && range.end));
+    return filled ? cloneDay(filled) : cloneDay({ intervals: open?.length ? open : [{ start: '', end: '' }], breaks: [] });
+}
+
 /** Date shifted by `days` (the period navigation moves two weeks). */
 export function shiftYmd(ymd: string, days: number): string {
     const date = new Date(`${ymd}T12:00:00Z`);

@@ -20,9 +20,11 @@ type BaseProps = {
 };
 
 /** A checkbox with its label: the whole row toggles. Several in a list = multi-select. */
-export function CheckboxRow({ label, hint, checked, onChange, disabled, leading, style, testID }: BaseProps & {
+export function CheckboxRow({ label, accessibilityLabel, hint, checked, onChange, disabled, leading, style, testID }: BaseProps & {
     checked: boolean;
     onChange: (checked: boolean) => void;
+    /** What a tick means when the label alone does not say it («Понедельник: Рабочий день»). */
+    accessibilityLabel?: string;
     /** An element between the box and the label (an Avatar of a master). */
     leading?: ReactNode;
 }) {
@@ -34,7 +36,7 @@ export function CheckboxRow({ label, hint, checked, onChange, disabled, leading,
             }}
             disabled={disabled}
             accessibilityRole="checkbox"
-            accessibilityLabel={label}
+            accessibilityLabel={accessibilityLabel ?? label}
             accessibilityHint={hint}
             accessibilityState={{ checked, disabled: !!disabled }}
             style={({ pressed }) => [styles.row, pressed ? styles.pressed : null, disabled ? styles.disabled : null, style]}
@@ -44,7 +46,7 @@ export function CheckboxRow({ label, hint, checked, onChange, disabled, leading,
                 {checked ? <Ionicons name="checkmark" size={16} color={colors.accent.onFill} /> : null}
             </View>
             {leading}
-            <View style={styles.text}>
+            <View style={styles.tickText}>
                 <Text style={styles.label}>{label}</Text>
                 {hint ? <Text style={styles.hint}>{hint}</Text> : null}
             </View>
@@ -206,6 +208,8 @@ const styles = StyleSheet.create({
     pressed: { opacity: colors.interactive.pressedOpacity },
     disabled: { opacity: colors.interactive.disabledOpacity },
     text: { flex: 1, gap: space.xxs },
+    // Its own width counts: a row beside something else goes to the next line before a word of the label breaks.
+    tickText: { flexGrow: 1, flexShrink: 1, gap: space.xxs },
     label: { ...typeScale.body, color: colors.text.primary },
     hint: { ...typeScale.caption, color: colors.text.secondary },
     box: {

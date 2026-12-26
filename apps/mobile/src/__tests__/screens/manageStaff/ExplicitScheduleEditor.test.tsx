@@ -11,7 +11,10 @@ jest.mock('../../../screens/manage/currentBusiness', () => ({ ensureCurrentBusin
 jest.mock('../../../lib/supabase', () => ({ supabase: { from: jest.fn(), auth: { getSession: jest.fn() } } }));
 
 const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('@react-navigation/native', () => {
+    const { useEffect } = jest.requireActual('react');
+    return { useNavigation: () => ({ navigate: mockNavigate }), useFocusEffect: (effect: () => void) => useEffect(effect, [effect]) };
+});
 
 const mockConfirm = jest.fn();
 jest.mock('../../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
@@ -28,9 +31,13 @@ const off = { intervals: [], breaks: [] };
 /** Monday to Friday, as Aigul of B-013 works. */
 const WEEK = { '1': hours, '2': hours, '3': hours, '4': hours, '5': hours, '6': off, '7': off };
 
+/** The hours of the branch, the same on the named days (0 is Sunday); closed on the others. */
+const openOn = (days: number[], start: string, end: string) => [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day_of_week: day, intervals: days.includes(day) ? [{ start, end }] : [], breaks: [] }));
+
 type Draft = Record<string, unknown>;
 let weekDraft: Draft;
 let failDraft: boolean;
+let branchHours: unknown[];
 let post: jest.Mock;
 
 const SCHEDULE = '/api/staff/staff-1/schedule';
@@ -40,9 +47,11 @@ beforeEach(() => {
     mockConfirm.mockResolvedValue(true);
     weekDraft = { revision: 4, days: WEEK, branchId: BRANCH, source: 'week' };
     failDraft = false;
+    branchHours = openOn([0, 1, 2, 3, 4, 5, 6], '09:00', '21:00');
     post = jest.fn(async () => ({ ok: true, data: { ok: true } }));
     api.mockImplementation(async (endpoint: string, options?: { method?: string; body?: unknown }) => {
         if (endpoint.includes('/time-off')) return { ok: true, data: { today: TODAY, items: [] } };
+        if (endpoint.startsWith('/api/branches/')) return { ok: true, data: { schedule: branchHours } };
         if (endpoint === SCHEDULE && options?.method === 'POST') return post(JSON.parse(String(options.body)));
         if (endpoint.includes('draftKind=week')) {
             if (failDraft) throw Object.assign(new Error('boom'), { status: 500 });
@@ -65,7 +74,15 @@ const renderEditor = () => render(
     </QueryClientProvider>,
 );
 const openWeek = () => screen.findByTestId('schedule-edit-1', undefined, { timeout: 5000 });
-const removeFirstRange = (day: string) => fireEvent.press(within(screen.getByTestId(`schedule-edit-${day}`)).getByLabelText('Рабочее время: Удалить 1'));
+const dayRow = (day: string) => within(screen.getByTestId(`schedule-edit-${day}`));
+/** The tick «работает» of a day. */
+const tickDay = (day: string) => fireEvent.press(dayRow(day).getByRole('checkbox'));
+/** Sets the time of a field in the open clock. */
+const pick = (field: string, hour: number) => {
+    fireEvent.press(screen.getByLabelText(field));
+    fireEvent(screen.getByTestId('native-date-time-picker'), 'change', { type: 'set' }, new Date(2000, 0, 1, hour, 0));
+    fireEvent.press(screen.getByTestId('picker-done'));
+};
 const fillFromBranch = (rows: unknown[]) => {
     const previous = api.getMockImplementation()!;
     api.mockImplementation(async (endpoint: string, options?: Parameters<typeof apiRequest>[1]) => (
@@ -80,6 +97,8 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         await openWeek();
         expect(within(screen.getByTestId('schedule-edit-5')).getByText('10:00')).toBeTruthy();
         expect(within(screen.getByTestId('schedule-edit-6')).getByText('Выходной')).toBeTruthy();
+        // The master's own branch is not named under every day of the list.
+        expect(screen.queryByText('Центр')).toBeNull();
         fireEvent.press(screen.getByText('Сохранить график'));
         expect(mockConfirm).not.toHaveBeenCalled();
         expect(post).not.toHaveBeenCalled();
@@ -130,7 +149,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
             unset([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day_of_week: day, intervals: day ? hours.intervals : [], breaks: [] })));
             renderEditor();
             await openWeek();
-            removeFirstRange('6');
+            tickDay('6');
             expect(screen.queryByTestId('schedule-offer-save')).toBeNull();
             fireEvent.press(screen.getByText('Сохранить график'));
             await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ days: WEEK })));
@@ -141,8 +160,92 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
             unset([]);
             renderEditor();
             await openWeek();
-            expect(screen.getByText('График не задан: укажите часы для рабочих дней.')).toBeTruthy();
+            expect(screen.getByText('График не задан: отметьте рабочие дни и укажите часы.')).toBeTruthy();
             expect(screen.queryByTestId('schedule-offer-save')).toBeNull();
+        });
+    });
+
+    describe('the days as on the website: a tick, the hours under the name', () => {
+        test('a ticked day takes the hours of a working one; «На другие дни» copies the hours with the break', async () => {
+            const short = { intervals: [{ start: '10:00', end: '15:00' }], breaks: [{ start: '12:00', end: '13:00' }] };
+            weekDraft = { ...weekDraft, days: { ...WEEK, '1': short } };
+            renderEditor();
+            await openWeek();
+            tickDay('7');
+            expect(dayRow('7').getByText('15:00')).toBeTruthy();
+            tickDay('7');
+            expect(dayRow('7').getByText('Выходной')).toBeTruthy();
+
+            fireEvent.press(screen.getByLabelText('Понедельник: Скопировать на другие дни'));
+            const panel = within(screen.getByTestId('schedule-copy'));
+            expect(panel.getByText('Скопировать часы (Понедельник) на:')).toBeTruthy();
+            expect(panel.queryByLabelText('Понедельник')).toBeNull();
+            fireEvent.press(panel.getByText('Скопировать'));
+            expect(screen.getByTestId('schedule-copy')).toBeTruthy();
+            fireEvent.press(panel.getByText('Будни'));
+            fireEvent.press(panel.getByLabelText('Пятница'));
+            fireEvent.press(panel.getByLabelText('Суббота'));
+            fireEvent.press(panel.getByText('Скопировать'));
+            expect(screen.queryByTestId('schedule-copy')).toBeNull();
+            fireEvent.press(screen.getByText('Сохранить график'));
+            await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({
+                days: { '1': short, '2': short, '3': short, '4': short, '5': hours, '6': short, '7': off },
+            })));
+        });
+
+        test('a break and more hours come only when asked for; the first hours have no cross', async () => {
+            renderEditor();
+            await openWeek();
+            expect(dayRow('1').queryByLabelText('Понедельник: Удалить')).toBeNull();
+            fireEvent.press(screen.getByLabelText('Понедельник: Добавить перерыв'));
+            fireEvent.press(screen.getByText('Сохранить график'));
+            expect(await screen.findByText('Укажите время начала и окончания.')).toBeTruthy();
+            fireEvent.press(screen.getByLabelText('Понедельник: Перерыв: Удалить'));
+            fireEvent.press(screen.getByLabelText('Понедельник: Добавить ещё часы'));
+            expect(screen.getByLabelText('Понедельник (1): Удалить')).toBeTruthy();
+            fireEvent.press(screen.getByLabelText('Понедельник (2): Удалить'));
+            // As it was: nothing to save.
+            fireEvent.press(screen.getByText('Сохранить график'));
+            expect(mockConfirm).not.toHaveBeenCalled();
+            expect(post).not.toHaveBeenCalled();
+        });
+
+        test('the hours of the branch are named where they differ; days outside them are refused with the way to them', async () => {
+            branchHours = openOn([1, 2, 3, 4], '10:00', '19:00').map((row) => (row.day_of_week === 1 ? { ...row, intervals: [{ start: '12:00', end: '18:00' }] } : row));
+            renderEditor();
+            await openWeek();
+            expect(await dayRow('1').findByText('Филиал: 12:00–18:00')).toBeTruthy();
+            expect(dayRow('2').queryByText(/Филиал/)).toBeNull();
+            expect(dayRow('5').getByText('Филиал закрыт')).toBeTruthy();
+            expect(dayRow('6').getByText('Филиал закрыт')).toBeTruthy();
+            tickDay('6');
+            fireEvent.press(screen.getByText('Сохранить график'));
+            expect(await screen.findByText('Филиал закрыт в эти дни: Пт, Сб. Сначала откройте его часы или сделайте эти дни выходными. Часы выходят за часы филиала: Пн.')).toBeTruthy();
+            expect(mockConfirm).not.toHaveBeenCalled();
+            expect(post).not.toHaveBeenCalled();
+            fireEvent.press(screen.getByText('Настроить часы филиала'));
+            expect(mockNavigate).toHaveBeenCalledWith('ManageBranchSchedule', { bizId: 'biz-1', branchId: BRANCH, branchName: 'Центр' });
+        });
+
+        test('a date and a cycle are checked against the branch too', async () => {
+            branchHours = openOn([1, 2, 4, 5], '12:00', '14:00');
+            renderEditor();
+            await openWeek();
+            fireEvent.press(screen.getByText('Конкретный день'));
+            await screen.findByTestId('schedule-edit-day');
+            expect(await dayRow('day').findByText('Филиал закрыт')).toBeTruthy();
+            pick('Рабочий день: Окончание: 19:00', 18);
+            fireEvent.press(screen.getByText('Сохранить'));
+            expect(await screen.findByText('Филиал в этот день закрыт — сначала откройте его часы.')).toBeTruthy();
+            expect(screen.getByText('Настроить часы филиала')).toBeTruthy();
+            fireEvent.press(screen.getByText('Обычный график'));
+            await openWeek();
+            fireEvent.press(screen.getByText('Сменный'));
+            await screen.findByTestId('cycle-preview');
+            expect(screen.queryByText(/^Филиал/)).toBeNull();
+            fireEvent.press(screen.getByText('Сохранить график'));
+            expect(await screen.findByText('Часы не помещаются в часы филиала ни в один день недели: День 1, День 2.')).toBeTruthy();
+            expect(post).not.toHaveBeenCalled();
         });
     });
 
@@ -150,8 +253,8 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         mockConfirm.mockResolvedValue(false);
         renderEditor();
         await openWeek();
-        removeFirstRange('1');
-        removeFirstRange('3');
+        tickDay('1');
+        tickDay('3');
         fireEvent.press(screen.getByText('Сохранить график'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Убрать рабочие дни?',
@@ -164,7 +267,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
     test('a week with no working days is asked about separately', async () => {
         renderEditor();
         await openWeek();
-        ['1', '2', '3', '4', '5'].forEach(removeFirstRange);
+        ['1', '2', '3', '4', '5'].forEach(tickDay);
         fireEvent.press(screen.getByText('Сохранить график'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Сохранить график без рабочих дней?',
@@ -196,7 +299,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         fireEvent.press(screen.getByText('Конкретный день'));
         const day = await screen.findByTestId('schedule-edit-day');
         expect(within(day).getByText('10:00')).toBeTruthy();
-        removeFirstRange('day');
+        tickDay('day');
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Сделать 16.12.2026 выходным?' })));
         await waitFor(() => expect(post).toHaveBeenCalledWith({ kind: 'day', from: TODAY, branchId: BRANCH, expectedRevision: 4, days: { day: off } }));
@@ -211,7 +314,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         expect(planned.getByText('Пн выходной · Вт–Пт 10:00–19:00 · Сб–Вс выходной')).toBeTruthy();
         expect(screen.queryByText(/он уже запланирован/)).toBeNull();
 
-        removeFirstRange('2');
+        tickDay('2');
         expect(screen.getByText(/С 01\.02\.2027 начнёт действовать другой график, он уже запланирован/)).toBeTruthy();
         fireEvent.press(screen.getByText('Сохранить график'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('будут работать только до 01.02.2027') })));
@@ -219,7 +322,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
 
         fireEvent.press(await screen.findByText('Открыть'));
         expect(within(screen.getByTestId('schedule-edit-1')).getByText('Выходной')).toBeTruthy();
-        removeFirstRange('5');
+        tickDay('5');
         fireEvent.press(screen.getByText('Сохранить график'));
         await waitFor(() => expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2027-02-01', days: { ...WEEK, '1': off, '5': off } })));
         expect(await screen.findByText('График сохранён. Он начнёт действовать с 01.02.2027.')).toBeTruthy();
@@ -313,7 +416,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         }));
         renderEditor();
         await openWeek();
-        removeFirstRange('1');
+        tickDay('1');
         fireEvent.press(screen.getByText('Сохранить график'));
         const row = await screen.findByText('21.12.2026 11:00 · Айгуль');
         expect(screen.getByText('Стрижка, Укладка')).toBeTruthy();
@@ -412,7 +515,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         await openWeek();
         fireEvent.press(screen.getByText('Конкретный день'));
         await screen.findByTestId('schedule-edit-day');
-        removeFirstRange('day');
+        tickDay('day');
         fireEvent.press(screen.getByText('Сохранить'));
         fireEvent.press(await screen.findByTestId('schedule-close-later'));
         expect(await screen.findByText(/Осталось решить по записям: 1\./)).toBeTruthy();
@@ -425,7 +528,7 @@ describe('ExplicitScheduleEditor (B-013: the app could wipe a master\'s week)', 
         }));
         renderEditor();
         await openWeek();
-        removeFirstRange('1');
+        tickDay('1');
         fireEvent.press(screen.getByText('Сохранить график'));
         expect(await screen.findByText(/21\.12\.2026 11:00/)).toBeTruthy();
         expect(screen.queryByText(/abcdef12/)).toBeNull();

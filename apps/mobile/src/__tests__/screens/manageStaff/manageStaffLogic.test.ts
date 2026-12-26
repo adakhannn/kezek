@@ -1,12 +1,15 @@
 import { createTranslate } from '../../../i18n/translate';
 import { isReadableServerMessage, staffErrorMessage } from '../../../screens/manageStaff/errors';
 import {
+    branchFit,
+    branchHoursOn,
     canEndTimeOffEarly,
     draftDays,
     emptyWeek,
     hasWorkingDays,
     lostWorkDays,
     sameDays,
+    startingHours,
     validPublishSchedule,
     validScheduleDay,
     validTimeOff,
@@ -123,6 +126,32 @@ describe('the published schedule and absences', () => {
         expect(lostWorkDays(current, { ...emptyWeek(), '2': work, '6': work })).toEqual(['1']);
         expect(hasWorkingDays(emptyWeek())).toBe(false);
         expect(sameDays(current, { ...emptyWeek(), '1': work, '2': work })).toBe(true);
+    });
+
+    test('a day fits the branch when every working range lies inside one opening range', () => {
+        const rows = [{ day_of_week: 0, intervals: [{ start: '10:00', end: '14:00' }, { start: '15:00', end: '20:00' }] }, { day_of_week: 1, intervals: null }];
+        const works = (...ranges: [string, string][]) => ({ intervals: ranges.map(([start, end]) => ({ start, end })), breaks: [] });
+        expect(branchHoursOn(rows, 7)).toHaveLength(2);
+        expect(branchHoursOn(rows, 1)).toEqual([]);
+        expect(branchHoursOn(rows, 2)).toEqual([]);
+        const open = branchHoursOn(rows, 7);
+        expect(branchFit(open, works(['10:00', '14:00'], ['16:00', '20:00']))).toBe('ok');
+        expect(branchFit(open, works(['10:00', '20:00']))).toBe('outside');
+        expect(branchFit([], works(['10:00', '12:00']))).toBe('closed');
+        // A day off, and times that are not filled in yet, are no problem of the branch.
+        expect(branchFit([], works())).toBe('ok');
+        expect(branchFit(open, works(['', '']))).toBe('ok');
+    });
+
+    test('a new working day starts from the first filled one, else from the branch, else empty', () => {
+        const work = { intervals: [{ start: '09:00', end: '18:00' }], breaks: [{ start: '13:00', end: '14:00' }] };
+        const halfway = { intervals: [{ start: '09:00', end: '' }], breaks: [] };
+        const off = { intervals: [], breaks: [] };
+        const started = startingHours([off, halfway, work]);
+        expect(started).toEqual(work);
+        expect(started.intervals[0]).not.toBe(work.intervals[0]);
+        expect(startingHours([off, halfway], [{ start: '10:00', end: '20:00' }])).toEqual({ intervals: [{ start: '10:00', end: '20:00' }], breaks: [] });
+        expect(startingHours([off], [])).toEqual({ intervals: [{ start: '', end: '' }], breaks: [] });
     });
 
     test('branch hours fill the week with Sunday as day 7', () => {
