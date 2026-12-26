@@ -67,6 +67,7 @@ export const serverStaffRu = {
     'server.staff.linkExpired': 'Срок ссылки истёк. Попросите новую.',
     'server.staff.linkOwnBusiness': 'Эта ссылка для вашего мастера, а вы владелец бизнеса. Отправьте её мастеру.',
     'server.staff.linkAlreadyStaff': 'У вашего аккаунта уже есть карточка мастера в этом бизнесе. Если она скрыта, попросите владельца её восстановить.',
+    'server.staff.cardChanged': 'Карточку уже изменили. Откройте её снова.',
     'server.staff.invalidStaffName': 'Неверное имя сотрудника',
     'server.staff.invalidBranchId': 'Неверный ID филиала',
     'server.staff.targetBranchInactive': 'Целевой филиал неактивен',

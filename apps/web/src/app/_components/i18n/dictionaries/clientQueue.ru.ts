@@ -116,7 +116,7 @@ export const clientQueueRu = {
     'queue.desk.off': 'Этот планшет отключён',
     'queue.desk.offText': 'Скажите мастеру, он добавит вас в очередь.',
     'queue.desk.closed': 'Сейчас встать в очередь нельзя',
-    'queue.desk.nobody': 'Сегодня здесь уже никто не принимает',
+    'queue.desk.nobody': 'На сегодня приёма нет',
     'queue.desk.closedText': 'Можно записаться на удобное время.',
     'queue.desk.team': 'Вы здесь работаете?',
     'queue.desk.queued': 'Вы уже в очереди',

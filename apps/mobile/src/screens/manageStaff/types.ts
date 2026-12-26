@@ -54,7 +54,14 @@ export type StaffCard = {
 };
 
 /** How the master of a card gets into Kezek; `link` is a one-time link nobody has used yet. */
-export type StaffAccessState = { has_account: boolean; own: boolean; invited: boolean; link: { expires_at: string } | null };
+export type StaffAccessState = {
+    has_account: boolean;
+    own: boolean;
+    /** Whose account it is, with a masked address; an older server does not say. */
+    account?: { name: string | null; contact: string | null; administrator: boolean } | null;
+    invited: boolean;
+    link: { expires_at: string } | null;
+};
 
 export type StaffReview = {
     id: string;

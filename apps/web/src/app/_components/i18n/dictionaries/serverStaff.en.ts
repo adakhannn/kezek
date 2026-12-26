@@ -67,6 +67,7 @@ export const serverStaffEn = {
     'server.staff.linkExpired': 'The link has expired. Ask for a new one.',
     'server.staff.linkOwnBusiness': 'This link is for your master, and you own the business. Send it to them.',
     'server.staff.linkAlreadyStaff': 'Your account already has a master card in this business. If it is hidden, ask the owner to restore it.',
+    'server.staff.cardChanged': 'The card has already been changed. Open it again.',
     'server.staff.invalidStaffName': 'Invalid staff member name',
     'server.staff.invalidBranchId': 'Invalid branch ID',
     'server.staff.targetBranchInactive': 'The target branch is inactive',

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **406 route-файлов, 490 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **407 route-файлов, 491 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 1015 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `b3b48a625e982bf7872a4ea2a7a50bd3342bf6706bbde95a28772209e0da7d8a`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 1018 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `fdc8bb0b368e7edb019df26177dab0a58b9af3621219db7ccd0b65fe1e61111f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -372,6 +372,7 @@
 | `/api/staff-invitations/link/accept` | POST | [route](../../apps/web/src/app/api/staff-invitations/link/accept/route.ts) | [runStaffLinkAcceptHttp](../../apps/web/src/lib/staffInvitationLink.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff-invitations/link/preview` | POST | [route](../../apps/web/src/app/api/staff-invitations/link/preview/route.ts) | [runStaffLinkPreviewHttp](../../apps/web/src/lib/staffInvitationLink.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff-invitations` | GET | [route](../../apps/web/src/app/api/staff-invitations/route.ts) | [runListStaffInvitationsHttp](../../apps/web/src/lib/staffInvitationsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/staff/[id]/account/detach` | POST | [route](../../apps/web/src/app/api/staff/[id]/account/detach/route.ts) | [runStaffAccountDetachHttp](../../apps/web/src/lib/staffAccount.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/delete` | POST | [route](../../apps/web/src/app/api/staff/[id]/delete/route.ts) | [runStaffDeleteHttp](../../apps/web/src/lib/staffDeleteHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/dismiss` | POST | [route](../../apps/web/src/app/api/staff/[id]/dismiss/route.ts) | [runStaffDismissHttp](../../apps/web/src/lib/staffDismissHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/[id]/invitation/cancel` | POST | [route](../../apps/web/src/app/api/staff/[id]/invitation/cancel/route.ts) | [runStaffInvitationCancelHttp](../../apps/web/src/lib/staffInvitationCancelHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |

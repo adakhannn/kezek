@@ -3,7 +3,8 @@
  * - человек без имени в профиле подаёт заявку, администратор платформы её одобряет, кабинет открывается в том же аккаунте;
  * - главная ведёт по шагам: филиал сразу с часами, услуга, мастер сразу с услугами и графиком; после каждого сохранения подсказка
  *   ведёт дальше, а в конце «Готово! Клиенты могут записаться» и ссылка;
- * - мастер принимает приглашение по одноразовой ссылке со своего телефона; второй человек по той же ссылке не войдёт;
+ * - ссылку мастера открыл не тот человек: владелец видит чужой аккаунт на карточке и отключает его, тот больше не входит;
+ * - мастер принимает приглашение по новой ссылке со своего телефона; второй человек по той же ссылке не войдёт;
  * - клиент записывается по ссылке салона; владелец и мастер видят его запись и звонят ему, а не в салон.
  *
  * Свой салон и свои аккаунты на каждый запуск. E2E_SHOTS_DIR=<dir>: экраны 375 px.
@@ -136,39 +137,63 @@ test('новый салон: заявка, филиал, услуга, маст�
         await shot(owner, '4-link');
     });
 
-    let invitation = '';
-    await test.step('мастер входит по ссылке со своего телефона', async () => {
+    const access = owner.getByTestId('staff-access');
+    /** A new link of the master's card: only the token, the link itself is made for the public address of the site. */
+    const invite = async () => {
+        await access.getByRole('button', { name: 'Пригласить по ссылке' }).click(FIRST);
+        const message = new URL(await access.getByRole('link', { name: 'Отправить в WhatsApp' }).getAttribute('href', FIRST) ?? '').searchParams.get('text') ?? '';
+        const token = /\/invite(#\S+)/.exec(message)?.[1] ?? '';
+        expect(token.length).toBeGreaterThan(30);
+        return token;
+    };
+    const accept = async (person: Page, token: string) => {
+        await open(person, `/invite${token}`);
+        const page = person.getByTestId('staff-invite');
+        await expect(page).toContainText(`«${name}» приглашает вас работать мастером.`, FIRST);
+        await expect(page).toContainText('Чолпон Е2Е · Центр');
+        await shot(person, '6-offer');
+        await page.getByRole('button', { name: 'Принять' }).click();
+        await page.getByRole('link', { name: 'Открыть мой кабинет' }).click(FIRST);
+        await expect(person).toHaveURL(/\/staff$/, FIRST);
+        await expect(person.getByRole('heading', { name: 'Нет доступа к кабинету сотрудника' })).toHaveCount(0);
+    };
+    const accountOfCard = async () => (await admin.from('staff').select('user_id').eq('biz_id', (await business()).id).single()).data?.user_id;
+    const other = await phoneOf(browser, otherAccount.email);
+
+    await test.step('ссылку открыл не тот человек: владелец видит это и отключает его аккаунт', async () => {
         await open(owner, '/dashboard/staff');
         const row = owner.getByTestId('staff-list').getByRole('link', { name: /Чолпон Е2Е/ });
         await expect(row).toContainText('Нет входа в Kezek', FIRST);
         await row.click();
-        const access = owner.getByTestId('staff-access');
-        await access.getByRole('button', { name: 'Пригласить по ссылке' }).click(FIRST);
-        const message = new URL(await access.getByRole('link', { name: 'Отправить в WhatsApp' }).getAttribute('href', FIRST) ?? '').searchParams.get('text') ?? '';
-        invitation = /\/invite(#\S+)/.exec(message)?.[1] ?? '';
-        expect(invitation.length).toBeGreaterThan(30);
+        const token = await invite();
         await shot(owner, '5-invitation');
+        await accept(other, token);
+        expect(await accountOfCard()).toBe(otherAccount.id);
 
-        // Only the path and the token: the link is made for the public address of the site.
+        await owner.reload();
+        await waitForHydration(owner);
+        await expect(access).toContainText('Аккаунт: e2•••@kezek.test', FIRST);
+        await shot(owner, '6-other-account');
+        await access.getByRole('button', { name: 'Отключить аккаунт' }).click();
+        await owner.getByRole('dialog').getByRole('button', { name: 'Отключить аккаунт' }).click();
+        await expect(access).toContainText('Аккаунт отключён.', FIRST);
+        expect(await accountOfCard()).toBeNull();
+        await open(other, '/staff');
+        await expect(other.getByRole('heading', { name: 'Нет доступа к кабинету сотрудника' })).toBeVisible(FIRST);
+    });
+
+    await test.step('мастер входит по новой ссылке со своего телефона', async () => {
+        const token = await invite();
         const master = await phoneOf(browser, masterAccount.email);
-        await open(master, `/invite${invitation}`);
-        const page = master.getByTestId('staff-invite');
-        await expect(page).toContainText(`«${name}» приглашает вас работать мастером.`, FIRST);
-        await expect(page).toContainText('Чолпон Е2Е · Центр');
-        await shot(master, '6-offer');
-        await page.getByRole('button', { name: 'Принять' }).click();
-        await page.getByRole('link', { name: 'Открыть мой кабинет' }).click(FIRST);
-        await expect(master).toHaveURL(/\/staff$/, FIRST);
+        await accept(master, token);
         await master.context().close();
 
         // The link was for one person.
-        const other = await phoneOf(browser, otherAccount.email);
-        await open(other, `/invite${invitation}`);
+        await open(other, `/invite${token}`);
         await expect(other.getByTestId('staff-invite').getByRole('alert')).toBeVisible(FIRST);
         await expect(other.getByRole('button', { name: 'Принять' })).toHaveCount(0);
         await other.context().close();
-        const { data } = await admin.from('staff').select('user_id').eq('biz_id', (await business()).id).single();
-        expect(data?.user_id).toBe(masterAccount.id);
+        expect(await accountOfCard()).toBe(masterAccount.id);
     });
 
     await test.step('первый клиент записывается, его видят владелец и мастер', async () => {

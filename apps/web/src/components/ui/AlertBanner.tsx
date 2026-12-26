@@ -90,7 +90,7 @@ export function AlertBanner({
             <div className="flex items-start gap-3">
                 {/* A long action leaves the text no room on a phone: it wraps under the text there. */}
                 <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
-                    <div className="flex min-w-0 flex-1 basis-40 items-start gap-3">
+                    <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                         <div className={clsx('mt-0.5 shrink-0', appearance === 'elevated' && iconStyles[variant])} aria-hidden="true">
                             {icon ?? defaultIcons[variant]}
                         </div>

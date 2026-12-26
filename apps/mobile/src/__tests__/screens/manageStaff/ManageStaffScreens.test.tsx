@@ -7,6 +7,8 @@ import { MANAGE_MENU, manageMenuFor } from '../../../screens/manage/manageMenu';
 import ManageStaffDetailScreen from '../../../screens/manageStaff/ManageStaffDetailScreen';
 import ManageStaffFinanceScreen from '../../../screens/manageStaff/ManageStaffFinanceScreen';
 import ManageStaffListScreen from '../../../screens/manageStaff/ManageStaffListScreen';
+import { StaffAccess } from '../../../screens/manageStaff/StaffAccess';
+import type { StaffAccessState } from '../../../screens/manageStaff/types';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -209,6 +211,61 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
         expect(screen.queryByTestId('staff-dismiss')).toBeNull();
         fireEvent.press(screen.getByTestId('manage-staff-restore-staff-1'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/restore', { method: 'POST' }));
+    });
+
+    test('a linked card says whose account it is; another person is taken off it, and the master can be invited again', async () => {
+        const account = { name: 'Айбек', contact: 'ai•••@gmail.com', administrator: true };
+        serveCard({ access: { ...NO_ACCESS, has_account: true, account } });
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByText('Аккаунт: Айбек · ai•••@gmail.com')).toBeTruthy();
+        expect(screen.queryByTestId('staff-access-make')).toBeNull();
+
+        mockConfirm.mockResolvedValueOnce(false);
+        fireEvent.press(screen.getByTestId('staff-access-detach'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(api).not.toHaveBeenCalledWith('/api/staff/staff-1/account/detach', expect.anything());
+        expect(mockConfirm.mock.calls[0][0]).toMatchObject({ variant: 'danger', title: 'Отключить аккаунт?', message: expect.stringMatching(/карточки «Азамат Касымов»[\s\S]*потеряет и права администратора/) });
+
+        fireEvent.press(screen.getByTestId('staff-access-detach'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/account/detach', { method: 'POST' }));
+        expect(await screen.findByText('Аккаунт отключён.')).toBeTruthy();
+        expect(screen.getByTestId('staff-access-make')).toBeTruthy();
+    });
+
+    test('the account that comes by the next link is shown while the card is still open', async () => {
+        const linked = (name: string): StaffAccessState => ({ ...NO_ACCESS, has_account: true, account: { name, contact: null, administrator: false } });
+        const card = (access: StaffAccessState) => (
+            <StaffAccess bizId="biz-1" bizName="Low Fade" tz="Asia/Bishkek" staff={{ id: 'staff-1', name: 'Азамат Касымов' }} access={access} onFind={jest.fn()} onChanged={jest.fn()} />
+        );
+        const { rerender } = render(card(linked('Айбек')));
+        fireEvent.press(screen.getByTestId('staff-access-detach'));
+        expect(await screen.findByText('Аккаунт отключён.')).toBeTruthy();
+        rerender(card(NO_ACCESS));
+        expect(screen.getByText('Аккаунт отключён.')).toBeTruthy();
+        rerender(card(linked('Азамат')));
+        expect(screen.getByText('Аккаунт: Азамат')).toBeTruthy();
+        expect(screen.queryByText('Аккаунт отключён.')).toBeNull();
+    });
+
+    test('a refusal to take the account off stays on the card', async () => {
+        serveCard({ access: { ...NO_ACCESS, has_account: true, account: { name: null, contact: null, administrator: false } } });
+        const read = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, ...rest) => {
+            if (endpoint === '/api/staff/staff-1/account/detach') throw Object.assign(new Error('Карточку уже изменили. Откройте её снова.'), { status: 409 });
+            return read(endpoint, ...rest);
+        });
+        renderWithClient(<ManageStaffDetailScreen />);
+        fireEvent.press(await screen.findByTestId('staff-access-detach'));
+        expect(await screen.findByText('Карточку уже изменили. Откройте её снова.')).toBeTruthy();
+        expect(screen.queryByText(/^Аккаунт:/)).toBeNull();
+        expect(screen.getByTestId('staff-access-detach')).toBeTruthy();
+    });
+
+    test('an older server does not say whose account it is: nothing to press', async () => {
+        serveCard({ access: { ...NO_ACCESS, has_account: true } });
+        renderWithClient(<ManageStaffDetailScreen />);
+        expect(await screen.findByText('Мастер входит в Kezek со своего телефона и видит свои записи и график.')).toBeTruthy();
+        expect(screen.queryByTestId('staff-access-detach')).toBeNull();
     });
 
     test('the pay is folded under what it is now; one share is typed and the business gets the rest', async () => {

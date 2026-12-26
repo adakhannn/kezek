@@ -24,7 +24,7 @@ export const receptionKy: Record<keyof typeof receptionRu, string> = {
     'queue.desk.off': 'Бул планшет ажыратылган',
     'queue.desk.offText': 'Чеберге айтыңыз, ал сизди кезекке кошот.',
     'queue.desk.closed': 'Азыр кезекке турууга болбойт',
-    'queue.desk.nobody': 'Бүгүн бул жерде эч ким кабыл албай калды',
+    'queue.desk.nobody': 'Бүгүнкүгө кабыл алуу жок',
     'queue.desk.closedText': 'Ыңгайлуу убакытка жазыла аласыз.',
     'queue.desk.team': 'Бул жерде иштейсизби?',
     'queue.desk.queued': 'Сиз кезекте турасыз',

@@ -220,7 +220,7 @@ export const cabinetKy = {
     'cabinet.staffLink.loading': 'Чакырууну ачып жатабыз…',
     'cabinet.staffLink.offer': '«{business}» сизди чебер болуп иштөөгө чакырат.',
     'cabinet.staffLink.card': 'Сиздин карточкаңыз',
-    'cabinet.staffLink.can': 'Жазылууларыңызды жана графигиңизди өз телефонуңуздан көрөсүз. Ээси чакырууну кабыл алганыңызды көрөт.',
+    'cabinet.staffLink.can': 'Жазылууларыңызды жана графигиңизди өз телефонуңуздан көрөсүз. Ээси кайсы аккаунт менен киргениңизди көрөт.',
     'cabinet.staffLink.accept': 'Кабыл алуу',
     'cabinet.staffLink.done': 'Даяр. Сиз «{business}» командасындасыз.',
     'cabinet.staffLink.open': 'Кабинетимди ачуу',

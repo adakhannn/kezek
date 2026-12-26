@@ -220,7 +220,7 @@ export const cabinetEn = {
     'cabinet.staffLink.loading': 'Opening the invitation…',
     'cabinet.staffLink.offer': '“{business}” invites you to work as a master.',
     'cabinet.staffLink.card': 'Your card',
-    'cabinet.staffLink.can': 'You will see your bookings and schedule on your phone. The owner will see that you accepted the invitation.',
+    'cabinet.staffLink.can': 'You will see your bookings and schedule on your phone. The owner will see which account you signed in with.',
     'cabinet.staffLink.accept': 'Accept',
     'cabinet.staffLink.done': 'Done. You are on the team of “{business}”.',
     'cabinet.staffLink.open': 'Open my workspace',

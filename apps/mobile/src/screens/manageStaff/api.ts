@@ -101,6 +101,11 @@ export async function cancelStaffInvitation(bizId: string, staffId: string): Pro
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/invitation/cancel`, { method: 'POST' }), 'invitation_cancel_failed');
 }
 
+/** «Отключить аккаунт»: the card stays with its bookings and schedule and can be offered to another person. */
+export async function detachStaffAccount(bizId: string, staffId: string): Promise<void> {
+    unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/account/detach`, { method: 'POST' }), 'account_detach_failed');
+}
+
 export type StaffUpdateBody = {
     id: string;
     full_name: string;

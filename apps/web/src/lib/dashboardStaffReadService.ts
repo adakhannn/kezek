@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError, logWarn } from '@/lib/log';
 import { isBusinessInOpenRankingCity } from '@/lib/rankings/rankingsOpen';
+import { readStaffAccount, type StaffAccount } from '@/lib/staffAccount';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
 import { projectStaffDetailReviews } from '@/lib/staffDetailReviews';
 import { readLiveStaffLinks, type LiveStaffLink } from '@/lib/staffInvitationLink';
@@ -154,6 +155,8 @@ export type StaffAccess = {
     has_account: boolean;
     /** The card of whoever is looking. */
     own: boolean;
+    /** Whose account it is; null: nobody's or one's own. */
+    account: StaffAccount | null;
     /** An account the owner found was invited and has not answered (API-06). */
     invited: boolean;
     /** A link made earlier that nobody has used. */
@@ -248,11 +251,13 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
         return { ok: false, reason: 'load_failed' };
     }
 
-    const [queue, card, readiness, waiting] = await Promise.all([
+    const own = Boolean(staff.user_id) && staff.user_id === userId;
+    const [queue, card, readiness, waiting, account] = await Promise.all([
         readWalkInQueueSettings(admin, bizId),
         admin.from('staff').select('walk_in_enabled').eq('id', id).maybeSingle<{ walk_in_enabled: boolean | null }>(),
         readStaffReadiness(admin, bizId, { tz: ctx.tz, staffId: id }),
         staff.user_id ? null : readWaitingInvitations(admin, bizId, id),
+        staff.user_id && !own ? readStaffAccount(admin, bizId, staff.user_id) : null,
     ]);
     if (card.error) logError('StaffDetailPage', 'Failed to read whether the master takes the live queue', { staffId: id, bizId, error: card.error });
     const walkIn = queue && queue.mode !== 'off' && !card.error ? { accepts: card.data?.walk_in_enabled !== false } : null;
@@ -298,7 +303,8 @@ export async function loadDashboardStaffDetail(ctx: DashboardStaffContext, id: s
             hasSchedule: readiness && readiness.withSchedule.has(id),
             access: {
                 has_account: Boolean(staff.user_id),
-                own: Boolean(staff.user_id) && staff.user_id === userId,
+                own,
+                account,
                 invited: waiting?.invited.has(id) ?? false,
                 link: waiting?.links.get(id) ?? null,
             },

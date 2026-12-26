@@ -67,6 +67,7 @@ export const serverStaffKy = {
     'server.staff.linkExpired': 'Шилтеменин мөөнөтү бүттү. Жаңысын сураңыз.',
     'server.staff.linkOwnBusiness': 'Бул шилтеме чебериңизге арналган, ал эми сиз бизнестин ээсисиз. Аны чеберге жөнөтүңүз.',
     'server.staff.linkAlreadyStaff': 'Аккаунтуңуздун бул бизнесте чебер карточкасы бар. Ал жашырылган болсо, бизнестин ээсинен калыбына келтирүүнү сураңыз.',
+    'server.staff.cardChanged': 'Карточка өзгөртүлгөн. Аны кайра ачыңыз.',
     'server.staff.invalidStaffName': 'Кызматкердин аты туура эмес',
     'server.staff.invalidBranchId': 'Филиалдын ID-си туура эмес',
     'server.staff.targetBranchInactive': 'Тандалган филиал активдүү эмес',

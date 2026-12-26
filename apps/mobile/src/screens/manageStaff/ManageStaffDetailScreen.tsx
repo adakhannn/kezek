@@ -165,6 +165,7 @@ export default function ManageStaffDetailScreen() {
                             tz={tz}
                             staff={{ id: staff.id, name: staff.full_name }}
                             access={access}
+                            active={staff.is_active}
                             onFind={() => navigation.navigate('ManageStaffNew', routeParams)}
                             onChanged={() => void queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) })}
                         />

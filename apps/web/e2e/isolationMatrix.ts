@@ -70,6 +70,7 @@ export const ISOLATION_CASES: IsolationCase[] = [
     { method: 'POST', route: 'staff/[id]/transfer', path: 'staff/{staff}/transfer', body: { expected_branch_id: '{branch}', target_branch_id: '{own:branch}' } },
     { method: 'POST', route: 'staff/[id]/invitation/cancel', path: 'staff/{staff}/invitation/cancel' },
     { method: 'POST', route: 'staff/[id]/invitation/link', path: 'staff/{staff}/invitation/link' },
+    { method: 'POST', route: 'staff/[id]/account/detach', path: 'staff/{staff}/account/detach' },
     { method: 'GET', route: 'staff/[id]/schedule', path: 'staff/{staff}/schedule' },
     { method: 'POST', route: 'staff/[id]/schedule', path: 'staff/{staff}/schedule', body: { action: 'reset-day', from: '{tomorrow}', expectedRevision: 0 } },
     { method: 'GET', route: 'staff/[id]/time-off', path: 'staff/{staff}/time-off' },

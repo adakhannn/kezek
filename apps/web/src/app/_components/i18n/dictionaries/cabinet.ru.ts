@@ -220,7 +220,7 @@ export const cabinetRu = {
     'cabinet.staffLink.loading': 'Открываем приглашение…',
     'cabinet.staffLink.offer': '«{business}» приглашает вас работать мастером.',
     'cabinet.staffLink.card': 'Ваша карточка',
-    'cabinet.staffLink.can': 'Вы будете видеть свои записи и график на своём телефоне. Владелец увидит, что вы приняли приглашение.',
+    'cabinet.staffLink.can': 'Вы будете видеть свои записи и график на своём телефоне. Владелец увидит, с какого аккаунта вы вошли.',
     'cabinet.staffLink.accept': 'Принять',
     'cabinet.staffLink.done': 'Готово. Вы в команде «{business}».',
     'cabinet.staffLink.open': 'Открыть мой кабинет',

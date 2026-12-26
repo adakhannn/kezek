@@ -24,7 +24,7 @@ export const receptionEn: Record<keyof typeof receptionRu, string> = {
     'queue.desk.off': 'This tablet is disconnected',
     'queue.desk.offText': 'Tell a specialist, they will add you to the queue.',
     'queue.desk.closed': 'You cannot join the queue now',
-    'queue.desk.nobody': 'Nobody takes clients here any more today',
+    'queue.desk.nobody': 'No clients are taken here today',
     'queue.desk.closedText': 'You can book a time that suits you.',
     'queue.desk.team': 'Do you work here?',
     'queue.desk.queued': 'You are in the queue already',

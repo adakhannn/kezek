@@ -437,6 +437,24 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/invitation/link/route.ts), [service](../../apps/web/src/lib/staffInvitationLink.ts), [SQL](../../supabase/migrations/20261231800000_staff_invitation_link.sql), [probe](../../scripts/sql/probe-staff-invitation-link.sql).
 
+#### POST `/api/staff/[id]/account/detach`
+
+<!-- api-contract: POST /api/staff/[id]/account/detach -->
+
+«Отключить аккаунт» на карточке мастера (26 декабря 2026): ссылку мог открыть другой человек, или мастер сменил аккаунт. Карточка, записи, график и выплаты остаются, мастера можно пригласить заново. Раньше такую карточку можно было только уволить, а с будущими записями это запрещено.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Manager direct (`getBizContextForManagers`); человека с правами на бизнес отключает только владелец (как при [увольнении](#post-apistaffiddismiss)) |
+| Вход | Body/query не читаются |
+| Limiter | `normal` |
+| Успех | `data: { detached: true }`; `{ detached: false }` — у карточки и так нет аккаунта |
+| Ошибки | 403 `forbidden`; 404 `not_found` (нет или другого бизнеса); 409 `conflict` — пока владелец решал, карточку забрал другой аккаунт; 503 `service_unavailable` — права не прочитались; 500 `internal` |
+
+Меняется только `staff.user_id`, и только если это всё ещё тот аккаунт, который проверили. Роль мастера, права администратора с ждущими приглашениями, доступ к планшету ресепшена и его открытый рабочий экран снимают в той же транзакции триггеры `staff_rights_follow_card` и `staff_rights_follow_desk`. Использованная ссылка снова не сработает.
+
+Источники: [route](../../apps/web/src/app/api/staff/[id]/account/detach/route.ts), [service](../../apps/web/src/lib/staffAccount.ts), [StaffAccess](../../apps/web/src/app/dashboard/staff/StaffAccess.tsx).
+
 #### POST `/api/staff-invitations/link/preview`
 
 <!-- api-contract: POST /api/staff-invitations/link/preview -->
@@ -469,7 +487,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 <!-- api-contract: GET /api/dashboard/staff/[id] -->
 
-`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (и на странице сайта), `walkIn` — `{ accepts }`: «Принимает живую очередь», или `null`, если очередь у бизнеса выключена либо значение не прочиталось: переключатель тогда не показывается. С 2026-12-26: `hasSchedule` (как `has_schedule` в списке) и `access` — «Вход в Kezek»: `has_account`, `own` (карточка того, кто смотрит), `invited` (приглашён аккаунт, ответа нет), `link` (`created_at`, `expires_at` ссылки, которой ещё не воспользовались, или `null`; сама ссылка не хранится, см. [POST /api/staff/[id]/invitation/link](#post-apistaffidinvitationlink)). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
+`data`: `explicitScheduling` (всегда `true`, для установленных сборок приложения), `staff` (через `staff_private_fields`: контакты и условия оплаты), все `branches` бизнеса с `is_active`, `reviews` (до 100 последних броней сотрудника с отзывами, service client с фильтром `biz_id`), `ratingScore`, `ratingWeights` (активный `rating_global_config` или `null`), `workIndexOpen` (аудит P2) — у бизнеса есть активный филиал в городе, где открыт рейтинг ([rankingsOpen](../../apps/web/src/lib/rankings/rankingsOpen.ts): не меньше 10 одобренных бизнесов с отзывами); `false` — блок «Индекс работы» не показывается (и на странице сайта), `walkIn` — `{ accepts }`: «Принимает живую очередь», или `null`, если очередь у бизнеса выключена либо значение не прочиталось: переключатель тогда не показывается. С 2026-12-26: `hasSchedule` (как `has_schedule` в списке) и `access` — «Вход в Kezek»: `has_account`, `own` (карточка того, кто смотрит), `account` — чей это аккаунт, если не свой: `name` из профиля, `contact` (последние цифры номера, иначе `ai•••@gmail.com`, иначе `Telegram`; может быть `null`) и `administrator` (вместе с карточкой снимутся и его права администратора; id аккаунта не отдаётся, см. [отключение](#post-apistaffidaccountdetach)), `invited` (приглашён аккаунт, ответа нет), `link` (`created_at`, `expires_at` ссылки, которой ещё не воспользовались, или `null`; сама ссылка не хранится, см. [POST /api/staff/[id]/invitation/link](#post-apistaffidinvitationlink)). 404 `not_found` «Сотрудник не найден или доступ запрещён» — сотрудник другого бизнеса, отказ функции (42501) или нет строки; 500 `internal` — сбой чтения карточки, филиалов или отзывов.
 
 #### GET `/api/dashboard/staff/[id]/schedule-context`
 

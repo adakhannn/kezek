@@ -153,9 +153,9 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
     });
 
     test.each([
-        ['no account: the link that waits', null, { has_account: false, own: false, invited: true, link: { created_at: '2026-12-26', expires_at: '2027-01-02' } }],
-        ['the card of a master', 'master', { has_account: true, own: false, invited: false, link: null }],
-        ['the own card of the owner', 'u', { has_account: true, own: true, invited: false, link: null }],
+        ['no account: the link that waits', null, { has_account: false, own: false, account: null, invited: true, link: { created_at: '2026-12-26', expires_at: '2027-01-02' } }],
+        ['the card of a master', 'master', { has_account: true, own: false, account: { name: 'Айгуль', contact: 'ai•••@example.kg', administrator: false }, invited: false, link: null }],
+        ['the own card of the owner', 'u', { has_account: true, own: true, account: null, invited: false, link: null }],
     ])('«Вход в Kezek», %s', async (_title, user_id, access) => {
         const { readStaffPrivateFields } = await import('@/lib/staffPrivateFields');
         const { getServiceClient } = await import('@/lib/supabaseService');
@@ -164,11 +164,15 @@ describe('GET /api/dashboard/staff/[id] and /schedule-context', () => {
             staff_invitations: { data: [{ staff_id: staffId }], error: null },
             staff_invitation_links: { data: [{ staff_id: staffId, created_at: '2026-12-26', expires_at: '2027-01-02' }], error: null },
             service_staff: { data: [], error: null }, staff_schedule_versions: { data: [], error: null },
+            profiles: { data: { full_name: 'Айгуль' }, error: null }, branch_admins: { data: [], error: null },
         });
-        (getServiceClient as jest.Mock).mockReturnValue(admin);
+        const getUserById = jest.fn(async () => ({ data: { user: { email: 'aigul@example.kg' } }, error: null }));
+        (getServiceClient as jest.Mock).mockReturnValue({ ...admin, auth: { admin: { getUserById } } });
         const supabase = client({ branches: { data: [{ id: 'b1', name: 'Центр', is_active: true, city: 'osh' }], error: null } });
         await expect(loadDashboardStaffDetail({ supabase: supabase as never, bizId, userId: 'u' }, staffId)).resolves.toMatchObject({ ok: true, data: { hasSchedule: false, access } });
         expect(admin.from.mock.calls.some(([table]) => table === 'staff_invitation_links')).toBe(user_id === null);
+        // The own account is not looked up: the page says it is the card of whoever looks.
+        expect(getUserById.mock.calls).toEqual(user_id === 'master' ? [['master']] : []);
     });
 
     // `explicitScheduling` and `legacy` stay in the answer: installed apps choose their editor by them.

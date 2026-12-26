@@ -124,7 +124,7 @@ export default function StaffDetailPageClient({ staff, branches, reviews, rating
             {staff.is_active || access.has_account ? (
                 <Card padding="md" className="space-y-3">
                     <SectionHeader title={t('staff.access.title')} />
-                    <StaffAccess staff={{ id: staff.id, name: staff.full_name, phone: staff.phone }} bizName={bizName} access={access} />
+                    <StaffAccess staff={{ id: staff.id, name: staff.full_name, phone: staff.phone }} bizName={bizName} access={access} active={staff.is_active} />
                 </Card>
             ) : null}
 

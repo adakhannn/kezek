@@ -13,7 +13,7 @@ jest.mock('@/app/dashboard/staff/[id]/StaffServicesEditor', () => ({ __esModule:
 
 type Props = React.ComponentProps<typeof StaffDetailPageClient>;
 const CENTRE = { id: 'branch', name: 'Центр', is_active: true };
-const NO_ACCESS: Props['access'] = { has_account: false, own: false, invited: false, link: null };
+const NO_ACCESS: Props['access'] = { has_account: false, own: false, account: null, invited: false, link: null };
 const show = (over: Partial<Props> & { active?: boolean } = {}) => render(<StaffDetailPageClient
     staff={{ id: 'staff', full_name: 'Айгуль', email: null, phone: '+996555123456', branch_id: 'branch', is_active: over.active ?? true, percent_master: 60, percent_salon: 40, hourly_rate: null }}
     branches={[CENTRE]} reviews={[]} access={NO_ACCESS} {...over}

@@ -21,7 +21,7 @@ const fetchMock = jest.fn(async (..._args: unknown[]) => saved);
 const show = (walkIn: { accepts: boolean } | null) => render(<StaffDetailPageClient
     staff={{ id: 'staff', full_name: 'Айгуль', email: null, phone: null, branch_id: 'branch', is_active: true, percent_master: 60, percent_salon: 40, hourly_rate: null }}
     branches={[{ id: 'branch', name: 'Центр', is_active: true }]} reviews={[]} walkIn={walkIn}
-    access={{ has_account: true, own: false, invited: false, link: null }}
+    access={{ has_account: true, own: false, account: null, invited: false, link: null }}
 />);
 const toggle = () => screen.queryByRole('checkbox', { name: new RegExp(staffRu['staff.form.walkIn.label']) }) as HTMLInputElement | null;
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
